@@ -36,3 +36,6 @@ Do not mark planned activities as completed until the trip has actually happened
 
 ## Alaska / Cruise Planning Lessons
 - After a major fjord or glacier scenic day, downgrade another long scenic excursion on the following port day unless it adds a materially different experience; account for the opportunity cost of losing most of a short port call.
+
+## Mexico
+- A 2025 solo Mexico trip ran from May 14 to May 18 and included Cancún and Mexico City; the trip focus was cultural sights, tacos, local beers and relaxed experiences rather than fine dining or highly adventurous activities.
