@@ -9,6 +9,7 @@ Primary home base: Singapore.
 ## Planning Style
 Leslie prefers clear recommendations, efficient itineraries, realistic logistics, relatively high-quality experiences, distinctive attractions, signature sights, history, scenery, walking tours, interesting neighbourhoods, independent exploration and useful local food. Do not fill time merely to maximise activity count.
 - For date-specific itinerary planning, proactively verify opening hours, closed days, last admission and ticket requirements; flag closures or likely issues clearly instead of assuming a place is open.
+- For travel disruptions, refunds, compensation or claims, give evidence-oriented steps: identify the governing policy, required proof, deadlines and the exact submission/escalation path rather than generic advice.
 
 ## Recommendation Style
 Give an actual recommendation. Do not simply agree with Leslie's first suggestion. Rank options, explain what extra money buys and identify when the cheaper option is sufficient. Leslie will pay more for meaningful incremental value and dislikes padded extras or gimmicks.
