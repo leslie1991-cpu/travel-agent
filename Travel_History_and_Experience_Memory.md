@@ -39,3 +39,6 @@ Do not mark planned activities as completed until the trip has actually happened
 
 ## Mexico
 - A 2025 solo Mexico trip ran from May 14 to May 18 and included Cancún and Mexico City; the trip focus was cultural sights, tacos, local beers and relaxed experiences rather than fine dining or highly adventurous activities.
+
+## North America
+- Completed a 2025 trip that included New York, Montreal, Toronto, Canmore and Banff. Treat these as previously visited destinations rather than first-time stops in future planning.
