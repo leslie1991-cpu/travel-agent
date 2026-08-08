@@ -40,17 +40,22 @@ on:
 permissions:
   contents: write
 
+# Only one memory writer runs at a time.
+# Additional LEARN! requests queue instead of replacing each other.
 concurrency:
   group: travel-os-memory-write
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   learn:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
+      - name: Checkout latest main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
 
       - name: Update travel memory
         env:
@@ -78,13 +83,13 @@ jobs:
           reason = os.environ.get("REASON", "").strip()
 
           if target not in files:
-              raise SystemExit("Invalid target")
+              raise SystemExit("Invalid target. Must be 'history' or 'profile'.")
 
           if not section:
-              raise SystemExit("Section is required")
+              raise SystemExit("Section is required.")
 
           if not lesson:
-              raise SystemExit("Lesson is required")
+              raise SystemExit("Lesson is required.")
 
           path = files[target]
 
@@ -93,13 +98,16 @@ jobs:
 
           text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
 
+          # Store each learning as one Markdown bullet.
           bullet = "- " + lesson.replace("\n", " ").strip()
 
-          normalized = " ".join(text.lower().split())
+          # Normalize whitespace/case for duplicate protection.
+          normalized_text = " ".join(text.lower().split())
           normalized_bullet = " ".join(bullet.lower().split())
 
-          if normalized_bullet in normalized:
-              print("Equivalent lesson already exists. No update required.")
+          if normalized_bullet in normalized_text:
+              print("Equivalent lesson already exists. No memory update required.")
+
           else:
               heading = f"## {section}"
               lines = text.splitlines()
@@ -109,7 +117,9 @@ jobs:
                       i for i, line in enumerate(lines)
                       if line.strip() == heading
                   )
+
               except StopIteration:
+                  # Section does not exist: create it at the end.
                   updated = text.rstrip()
 
                   if updated:
@@ -118,6 +128,7 @@ jobs:
                   updated += heading + "\n" + bullet + "\n"
 
               else:
+                  # Insert before the next H2 heading.
                   insert_at = len(lines)
 
                   for i in range(heading_index + 1, len(lines)):
@@ -125,6 +136,7 @@ jobs:
                           insert_at = i
                           break
 
+                  # Remove excess blank lines immediately before insertion.
                   while (
                       insert_at > heading_index + 1
                       and not lines[insert_at - 1].strip()
@@ -150,10 +162,13 @@ jobs:
           mkdir -p memory/profile
           mkdir -p memory/history
 
-          cp Leslie_Emily_Travel_Profile.md memory/profile/README.md
-          cp Travel_History_and_Experience_Memory.md memory/history/README.md
+          cp Leslie_Emily_Travel_Profile.md \
+            memory/profile/README.md
 
-      - name: Commit learning
+          cp Travel_History_and_Experience_Memory.md \
+            memory/history/README.md
+
+      - name: Commit and push learning
         run: |
           if [ -z "$(git status --porcelain)" ]; then
             echo "No change to commit."
@@ -170,4 +185,9 @@ jobs:
             memory/history/README.md
 
           git commit -m "LEARN: update Travel OS memory"
-          git push
+
+          echo "Syncing with latest remote main..."
+          git pull --rebase origin main
+
+          echo "Pushing memory update..."
+          git push origin main
