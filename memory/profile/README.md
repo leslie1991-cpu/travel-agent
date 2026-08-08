@@ -41,6 +41,7 @@ Comfortable with active sightseeing, but do not fill every hour. Maintain meal w
 ## Food
 Food matters but usually supports the itinerary. Prefer memorable local specialties and practical locations. Avoid large detours for marginally better food.
 - Prefer practical casual/local food close to the itinerary route over fine dining unless fine dining is specifically the point; avoid overloading recommendations with cafés or pastries, and favour route-efficient choices.
+- For same-day restaurant recommendations, factor in current opening hours, likely queue or wait-time signals, distance/transport convenience and whether the place suits the actual party size; default to practical local options rather than prestige dining.
 
 ## Transport
 Comfortable using Grab, taxis, public transit, trains, airport rail, cruise transfers and walking. Prefers independent transport when organised transfers add little value.
