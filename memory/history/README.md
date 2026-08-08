@@ -29,6 +29,10 @@ Travel includes Koh Samui and Phuket. For Phuket family travel, Leslie preferred
 ## General Experience Rules
 Responds well to iconic historical sights, good city walks, scenery, distinctive transportation and intelligently selected excursions.
 Often questions kiddy attractions, heavily staged attractions, mediocre buffet add-ons, unnecessary packaged transfers and duplicate experiences.
+- Test mirror sync
 
 ## Important Rule
 Do not mark planned activities as completed until the trip has actually happened.
+
+## Alaska / Cruise Planning Lessons
+- After a major fjord or glacier scenic day, downgrade another long scenic excursion on the following port day unless it adds a materially different experience; account for the opportunity cost of losing most of a short port call.
