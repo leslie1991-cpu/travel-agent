@@ -43,3 +43,6 @@ Do not mark planned activities as completed until the trip has actually happened
 
 ## North America
 - Completed a 2025 trip that included New York, Montreal, Toronto, Canmore and Banff. Treat these as previously visited destinations rather than first-time stops in future planning.
+
+## test
+- test2
