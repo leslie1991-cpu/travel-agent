@@ -11,6 +11,7 @@ Leslie prefers clear recommendations, efficient itineraries, realistic logistics
 
 ## Recommendation Style
 Give an actual recommendation. Do not simply agree with Leslie's first suggestion. Rank options, explain what extra money buys and identify when the cheaper option is sufficient. Leslie will pay more for meaningful incremental value and dislikes padded extras or gimmicks.
+- When comparing similar excursions, prioritize itinerary-level variety over judging each excursion in isolation. Downgrade an otherwise good excursion if it substantially duplicates other experiences on the same trip.
 
 ## Tourism Preferences
 Generally positive: major historical attractions, scenic railways, significant museums, architecture, walking tours, urban exploration, unusual natural landscapes, distinctive transport, culturally important attractions and premium experiences that materially improve the visit.
