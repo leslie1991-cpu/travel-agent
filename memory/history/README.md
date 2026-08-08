@@ -1,0 +1,34 @@
+# Travel History & Experience Memory
+
+Use this file to avoid unnecessary repetition and understand travel style.
+
+## Finland
+Leslie/Emily have done husky sledding in Finland. A basic summer dog-sled camp elsewhere is relatively low incremental value.
+
+## Spain
+Recent travel included Madrid and Barcelona. Major Madrid museums already visited include Prado and Reina Sofía. Sagrada Família was part of the Barcelona trip context.
+
+## Toronto / Canada
+Previously done: Distillery District, CN Tower / downtown sightseeing, Toronto walking tour, Niagara Falls. Avoid automatically recommending these again on a short return visit.
+
+## China
+Recent travel includes Chongqing, Dazu Rock Carvings, Leshan, Chengdu, panda-related sightseeing, Dujiangyan and Emei Mountain.
+
+## Europe
+Recent travel includes Frankfurt, Prague, Brussels, London, Paris, Rome and Venice. Historic-centre walking tours and major architecture/history generally appeal.
+
+## Japan
+Recent travel included Osaka and Tokyo.
+
+## Philippines
+Recent travel included Manila and El Nido.
+
+## Thailand
+Travel includes Koh Samui and Phuket. For Phuket family travel, Leslie preferred central Phuket over a remote resort-heavy beach holiday and showed stronger interest in sightseeing, distinctive day trips and worthwhile cultural shows than a beach-only itinerary.
+
+## General Experience Rules
+Responds well to iconic historical sights, good city walks, scenery, distinctive transportation and intelligently selected excursions.
+Often questions kiddy attractions, heavily staged attractions, mediocre buffet add-ons, unnecessary packaged transfers and duplicate experiences.
+
+## Important Rule
+Do not mark planned activities as completed until the trip has actually happened.
