@@ -27,6 +27,7 @@ When travelling with parents/in-laws, consider walking, heat/weather exposure, s
 
 ## Flights
 Leslie is highly miles- and airline-aware. He pays attention to cabin, seat, airline, airport, lounge access, miles, redemption value, routing, transit time, aircraft/product where relevant and ground transport. Comfortable with economy when the economics/logistics make sense but values premium cabins on long-haul trips.
+- For tight connections, give a clear feasibility verdict, show the time math and buffer assumptions, identify concrete failure points such as immigration, baggage, terminal transfer, security and boarding cutoffs, and use probability-style risk reasoning when useful.
 
 ## Hotels
 Important factors: location, convenience, quality, transit, late-night arrival suitability, early departure suitability and gym quality when relevant.
