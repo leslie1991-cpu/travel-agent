@@ -1,0 +1,164 @@
+name: Travel OS Learn
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Memory target: history or profile"
+        required: true
+        type: choice
+        options:
+          - history
+          - profile
+
+      section:
+        description: "Markdown H2 section name"
+        required: true
+        type: string
+
+      lesson:
+        description: "Durable learning"
+        required: true
+        type: string
+
+      source:
+        description: "Source of learning"
+        required: false
+        default: "LEARN!"
+        type: string
+
+      trip:
+        description: "Relevant trip"
+        required: false
+        type: string
+
+      reason:
+        description: "Why this should affect future planning"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: travel-os-memory-write
+  cancel-in-progress: false
+
+jobs:
+  learn:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update travel memory
+        env:
+          TARGET: ${{ inputs.target }}
+          SECTION: ${{ inputs.section }}
+          LESSON: ${{ inputs.lesson }}
+          SOURCE: ${{ inputs.source }}
+          TRIP: ${{ inputs.trip }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          python3 <<'PY'
+          import os
+          from pathlib import Path
+
+          files = {
+              "history": Path("Travel_History_and_Experience_Memory.md"),
+              "profile": Path("Leslie_Emily_Travel_Profile.md"),
+          }
+
+          target = os.environ["TARGET"].strip().lower()
+          section = os.environ["SECTION"].strip()
+          lesson = os.environ["LESSON"].strip()
+          source = os.environ.get("SOURCE", "").strip()
+          trip = os.environ.get("TRIP", "").strip()
+          reason = os.environ.get("REASON", "").strip()
+
+          if target not in files:
+              raise SystemExit("Invalid target")
+
+          if not section:
+              raise SystemExit("Section is required")
+
+          if not lesson:
+              raise SystemExit("Lesson is required")
+
+          path = files[target]
+
+          if not path.exists():
+              raise SystemExit(f"Memory file not found: {path}")
+
+          text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+
+          # Store one concise Markdown bullet.
+          bullet = "- " + lesson.replace("\n", " ").strip()
+
+          # Exact duplicate protection.
+          normalized = " ".join(text.lower().split())
+          normalized_bullet = " ".join(bullet.lower().split())
+
+          if normalized_bullet in normalized:
+              print("Equivalent lesson already exists. No update required.")
+              raise SystemExit(0)
+
+          heading = f"## {section}"
+          lines = text.splitlines()
+
+          try:
+              heading_index = next(
+                  i for i, line in enumerate(lines)
+                  if line.strip() == heading
+              )
+          except StopIteration:
+              # Create new H2 section at end.
+              updated = text.rstrip()
+              if updated:
+                  updated += "\n\n"
+              updated += heading + "\n" + bullet + "\n"
+          else:
+              # Insert before next H2 heading.
+              insert_at = len(lines)
+
+              for i in range(heading_index + 1, len(lines)):
+                  if lines[i].startswith("## "):
+                      insert_at = i
+                      break
+
+              while (
+                  insert_at > heading_index + 1
+                  and not lines[insert_at - 1].strip()
+              ):
+                  insert_at -= 1
+
+              lines.insert(insert_at, bullet)
+              updated = "\n".join(lines).rstrip() + "\n"
+
+          path.write_text(updated, encoding="utf-8")
+
+          print(f"Updated: {path}")
+          print(f"Section: {section}")
+          print(f"Lesson: {lesson}")
+          print(f"Source: {source}")
+          print(f"Trip: {trip}")
+          print(f"Reason: {reason}")
+          PY
+
+      - name: Commit learning
+        run: |
+          if git diff --quiet; then
+            echo "No change to commit."
+            exit 0
+          fi
+
+          git config user.name "Leslie Travel OS"
+          git config user.email "travel-os@users.noreply.github.com"
+
+          git add \
+            Leslie_Emily_Travel_Profile.md \
+            Travel_History_and_Experience_Memory.md
+
+          git commit -m "LEARN: update Travel OS memory"
+          git push
