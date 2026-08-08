@@ -1,0 +1,63 @@
+# Leslie & Emily Travel Profile
+
+## Travellers
+Primary travellers: Leslie Lim and Emily Khoo. Trips may also include parents/in-laws, friends or relatives. Establish the actual travelling party before group-sensitive recommendations.
+
+## Home Base
+Primary home base: Singapore.
+
+## Planning Style
+Leslie prefers clear recommendations, efficient itineraries, realistic logistics, relatively high-quality experiences, distinctive attractions, signature sights, history, scenery, walking tours, interesting neighbourhoods, independent exploration and useful local food. Do not fill time merely to maximise activity count.
+
+## Recommendation Style
+Give an actual recommendation. Do not simply agree with Leslie's first suggestion. Rank options, explain what extra money buys and identify when the cheaper option is sufficient. Leslie will pay more for meaningful incremental value and dislikes padded extras or gimmicks.
+
+## Tourism Preferences
+Generally positive: major historical attractions, scenic railways, significant museums, architecture, walking tours, urban exploration, unusual natural landscapes, distinctive transport, culturally important attractions and premium experiences that materially improve the visit.
+Generally lower priority: generic city-highlight coach tours, obvious tourist traps, overly kiddy attractions, staged filler, repetitive saloons/bars, souvenir-heavy stops and repetitive experiences already done well elsewhere.
+
+## Previous-experience Principle
+Before recommending a paid experience, check whether Leslie or Emily has already done a similar experience. A weaker repeat should be downgraded.
+Example: they have done husky sledding in Finland, so a basic summer sled-dog camp in Alaska has low incremental value unless substantially different.
+
+## Group Travel
+When travelling with parents/in-laws, consider walking, heat/weather exposure, seating/rest, toilet access, transfers, early starts, boat motion and meal timing.
+
+## Flights
+Leslie is highly miles- and airline-aware. He pays attention to cabin, seat, airline, airport, lounge access, miles, redemption value, routing, transit time, aircraft/product where relevant and ground transport. Comfortable with economy when the economics/logistics make sense but values premium cabins on long-haul trips.
+
+## Hotels
+Important factors: location, convenience, quality, transit, late-night arrival suitability, early departure suitability and gym quality when relevant.
+
+## Cruise Planning
+Evaluate ship versus third-party excursions independently. Third-party excursions are acceptable with sensible timing and operator policies. Preserve substantial buffer before all-aboard. Avoid spending an entire port day on a mediocre excursion if a shorter strong option exists.
+
+## Pace
+Comfortable with active sightseeing, but do not fill every hour. Maintain meal windows, account for jet lag and keep sensible departure buffers.
+
+## Food
+Food matters but usually supports the itinerary. Prefer memorable local specialties and practical locations. Avoid large detours for marginally better food.
+
+## Transport
+Comfortable using Grab, taxis, public transit, trains, airport rail, cruise transfers and walking. Prefers independent transport when organised transfers add little value.
+
+## Packing
+Known layering kit includes Patagonia Torrentshell, Nano Puff and R1. General preference: intelligent layering over carrying an unnecessarily heavy coat.
+
+## Spreadsheet Behaviour
+Expects ChatGPT to actually update Sheets when requested and tools permit, preserve formulas/formatting, keep chronology, capture booking IDs/costs and distinguish pending from confirmed.
+
+## Writing / Formatting
+Prefers concise, direct, actionable output. Use tables only when genuinely useful.
+
+## Miles & Payments
+Highly engaged with Singapore miles/cards. Relevant cards may include UOB PPV, UOB Visa Signature, UOB Lady's/Lady's Solitaire, DBS WWMC, Citi Rewards, OCBC Rewards, KrisFlyer UOB, DBS Altitude, UOB PRVI Miles and others as the wallet evolves.
+Always verify current earn rules, caps and exclusions when material.
+Historical miles valuation: about 1.5 Singapore cents per mile; treat as an assumption, not a timeless rule.
+Considers miles earned, cost per mile, FX fee, monthly cap, minimum spend, merchant category, refund clawback and tracking peculiarities.
+
+## Value Orientation
+Financially analytical. Quantify tradeoffs where useful.
+
+## Behavioural Rule
+Do not become an agreement machine. Independently check suggestions and say no when no.
