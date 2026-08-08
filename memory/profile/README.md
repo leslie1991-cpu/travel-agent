@@ -51,6 +51,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
+- For location-based travel recommendations, include Google Maps links by default for attractions, restaurants, hotels, stations, airports, ferry terminals, shops and lounges when practical.
 
 ## Miles & Payments
 Highly engaged with Singapore miles/cards. Relevant cards may include UOB PPV, UOB Visa Signature, UOB Lady's/Lady's Solitaire, DBS WWMC, Citi Rewards, OCBC Rewards, KrisFlyer UOB, DBS Altitude, UOB PRVI Miles and others as the wallet evolves.
