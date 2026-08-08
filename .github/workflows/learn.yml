@@ -93,62 +93,69 @@ jobs:
 
           text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
 
-          # Store one concise Markdown bullet.
           bullet = "- " + lesson.replace("\n", " ").strip()
 
-          # Exact duplicate protection.
           normalized = " ".join(text.lower().split())
           normalized_bullet = " ".join(bullet.lower().split())
 
           if normalized_bullet in normalized:
               print("Equivalent lesson already exists. No update required.")
-              raise SystemExit(0)
-
-          heading = f"## {section}"
-          lines = text.splitlines()
-
-          try:
-              heading_index = next(
-                  i for i, line in enumerate(lines)
-                  if line.strip() == heading
-              )
-          except StopIteration:
-              # Create new H2 section at end.
-              updated = text.rstrip()
-              if updated:
-                  updated += "\n\n"
-              updated += heading + "\n" + bullet + "\n"
           else:
-              # Insert before next H2 heading.
-              insert_at = len(lines)
+              heading = f"## {section}"
+              lines = text.splitlines()
 
-              for i in range(heading_index + 1, len(lines)):
-                  if lines[i].startswith("## "):
-                      insert_at = i
-                      break
+              try:
+                  heading_index = next(
+                      i for i, line in enumerate(lines)
+                      if line.strip() == heading
+                  )
+              except StopIteration:
+                  updated = text.rstrip()
 
-              while (
-                  insert_at > heading_index + 1
-                  and not lines[insert_at - 1].strip()
-              ):
-                  insert_at -= 1
+                  if updated:
+                      updated += "\n\n"
 
-              lines.insert(insert_at, bullet)
-              updated = "\n".join(lines).rstrip() + "\n"
+                  updated += heading + "\n" + bullet + "\n"
 
-          path.write_text(updated, encoding="utf-8")
+              else:
+                  insert_at = len(lines)
 
-          print(f"Updated: {path}")
-          print(f"Section: {section}")
-          print(f"Lesson: {lesson}")
-          print(f"Source: {source}")
-          print(f"Trip: {trip}")
-          print(f"Reason: {reason}")
+                  for i in range(heading_index + 1, len(lines)):
+                      if lines[i].startswith("## "):
+                          insert_at = i
+                          break
+
+                  while (
+                      insert_at > heading_index + 1
+                      and not lines[insert_at - 1].strip()
+                  ):
+                      insert_at -= 1
+
+                  lines.insert(insert_at, bullet)
+                  updated = "\n".join(lines).rstrip() + "\n"
+
+              path.write_text(updated, encoding="utf-8")
+
+              print(f"Updated: {path}")
+              print(f"Section: {section}")
+              print(f"Lesson: {lesson}")
+              print(f"Source: {source}")
+              print(f"Trip: {trip}")
+              print(f"Reason: {reason}")
+
           PY
+
+      - name: Sync readable memory mirrors
+        run: |
+          mkdir -p memory/profile
+          mkdir -p memory/history
+
+          cp Leslie_Emily_Travel_Profile.md memory/profile/README.md
+          cp Travel_History_and_Experience_Memory.md memory/history/README.md
 
       - name: Commit learning
         run: |
-          if git diff --quiet; then
+          if [ -z "$(git status --porcelain)" ]; then
             echo "No change to commit."
             exit 0
           fi
@@ -158,7 +165,9 @@ jobs:
 
           git add \
             Leslie_Emily_Travel_Profile.md \
-            Travel_History_and_Experience_Memory.md
+            Travel_History_and_Experience_Memory.md \
+            memory/profile/README.md \
+            memory/history/README.md
 
           git commit -m "LEARN: update Travel OS memory"
           git push
