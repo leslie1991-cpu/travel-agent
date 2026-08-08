@@ -32,3 +32,6 @@ Often questions kiddy attractions, heavily staged attractions, mediocre buffet a
 
 ## Important Rule
 Do not mark planned activities as completed until the trip has actually happened.
+
+## Alaska / Cruise Planning Lessons
+- After a major fjord or glacier scenic day, downgrade another long scenic excursion on the following port day unless it adds a materially different experience; account for the opportunity cost of losing most of a short port call.
