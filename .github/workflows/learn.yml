@@ -10,28 +10,23 @@ on:
         options:
           - history
           - profile
-
       section:
         description: "Markdown H2 section name"
         required: true
         type: string
-
       lesson:
         description: "Durable learning"
         required: true
         type: string
-
       source:
         description: "Source of learning"
         required: false
         default: "LEARN!"
         type: string
-
       trip:
         description: "Relevant trip"
         required: false
         type: string
-
       reason:
         description: "Why this should affect future planning"
         required: false
@@ -40,8 +35,6 @@ on:
 permissions:
   contents: write
 
-# Only one memory writer runs at a time.
-# Additional LEARN! requests queue instead of replacing each other.
 concurrency:
   group: travel-os-memory-write
   queue: max
@@ -49,6 +42,7 @@ concurrency:
 jobs:
   learn:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout latest main
@@ -58,6 +52,7 @@ jobs:
           fetch-depth: 0
 
       - name: Update travel memory
+        id: update
         env:
           TARGET: ${{ inputs.target }}
           SECTION: ${{ inputs.section }}
@@ -66,112 +61,35 @@ jobs:
           TRIP: ${{ inputs.trip }}
           REASON: ${{ inputs.reason }}
         run: |
-          python3 <<'PY'
-          import os
-          from pathlib import Path
-
-          files = {
-              "history": Path("Travel_History_and_Experience_Memory.md"),
-              "profile": Path("Leslie_Emily_Travel_Profile.md"),
-          }
-
-          target = os.environ["TARGET"].strip().lower()
-          section = os.environ["SECTION"].strip()
-          lesson = os.environ["LESSON"].strip()
-          source = os.environ.get("SOURCE", "").strip()
-          trip = os.environ.get("TRIP", "").strip()
-          reason = os.environ.get("REASON", "").strip()
-
-          if target not in files:
-              raise SystemExit("Invalid target. Must be 'history' or 'profile'.")
-
-          if not section:
-              raise SystemExit("Section is required.")
-
-          if not lesson:
-              raise SystemExit("Lesson is required.")
-
-          path = files[target]
-
-          if not path.exists():
-              raise SystemExit(f"Memory file not found: {path}")
-
-          text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
-
-          # Store each learning as one Markdown bullet.
-          bullet = "- " + lesson.replace("\n", " ").strip()
-
-          # Normalize whitespace/case for duplicate protection.
-          normalized_text = " ".join(text.lower().split())
-          normalized_bullet = " ".join(bullet.lower().split())
-
-          if normalized_bullet in normalized_text:
-              print("Equivalent lesson already exists. No memory update required.")
-
-          else:
-              heading = f"## {section}"
-              lines = text.splitlines()
-
-              try:
-                  heading_index = next(
-                      i for i, line in enumerate(lines)
-                      if line.strip() == heading
-                  )
-
-              except StopIteration:
-                  # Section does not exist: create it at the end.
-                  updated = text.rstrip()
-
-                  if updated:
-                      updated += "\n\n"
-
-                  updated += heading + "\n" + bullet + "\n"
-
-              else:
-                  # Insert before the next H2 heading.
-                  insert_at = len(lines)
-
-                  for i in range(heading_index + 1, len(lines)):
-                      if lines[i].startswith("## "):
-                          insert_at = i
-                          break
-
-                  # Remove excess blank lines immediately before insertion.
-                  while (
-                      insert_at > heading_index + 1
-                      and not lines[insert_at - 1].strip()
-                  ):
-                      insert_at -= 1
-
-                  lines.insert(insert_at, bullet)
-                  updated = "\n".join(lines).rstrip() + "\n"
-
-              path.write_text(updated, encoding="utf-8")
-
-              print(f"Updated: {path}")
-              print(f"Section: {section}")
-              print(f"Lesson: {lesson}")
-              print(f"Source: {source}")
-              print(f"Trip: {trip}")
-              print(f"Reason: {reason}")
-
-          PY
+          set -euo pipefail
+          python3 scripts/learn_memory.py
 
       - name: Sync readable memory mirrors
         run: |
-          mkdir -p memory/profile
-          mkdir -p memory/history
+          set -euo pipefail
+          mkdir -p memory/profile memory/history
+          cp Leslie_Emily_Travel_Profile.md memory/profile/README.md
+          cp Travel_History_and_Experience_Memory.md memory/history/README.md
 
-          cp Leslie_Emily_Travel_Profile.md \
-            memory/profile/README.md
-
-          cp Travel_History_and_Experience_Memory.md \
-            memory/history/README.md
+      - name: Validate memory state
+        run: |
+          set -euo pipefail
+          test -s Leslie_Emily_Travel_Profile.md
+          test -s Travel_History_and_Experience_Memory.md
+          cmp -s Leslie_Emily_Travel_Profile.md memory/profile/README.md
+          cmp -s Travel_History_and_Experience_Memory.md memory/history/README.md
+          git diff --check
 
       - name: Commit and push learning
+        id: commit
+        env:
+          TARGET: ${{ steps.update.outputs.target }}
         run: |
+          set -euo pipefail
+
           if [ -z "$(git status --porcelain)" ]; then
             echo "No change to commit."
+            echo "committed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -184,10 +102,36 @@ jobs:
             memory/profile/README.md \
             memory/history/README.md
 
-          git commit -m "LEARN: update Travel OS memory"
-
-          echo "Syncing with latest remote main..."
+          git commit -m "LEARN: update ${TARGET} memory"
           git pull --rebase origin main
+          git push origin HEAD:main
+          echo "committed=true" >> "$GITHUB_OUTPUT"
 
-          echo "Pushing memory update..."
-          git push origin main
+      - name: Verify committed state
+        if: steps.commit.outputs.committed == 'true'
+        env:
+          MEMORY_PATH: ${{ steps.update.outputs.path }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          test -s "$MEMORY_PATH"
+          cmp -s Leslie_Emily_Travel_Profile.md memory/profile/README.md
+          cmp -s Travel_History_and_Experience_Memory.md memory/history/README.md
+
+      - name: Write workflow summary
+        if: always()
+        env:
+          CHANGED: ${{ steps.update.outputs.changed }}
+          TARGET: ${{ steps.update.outputs.target }}
+          SECTION: ${{ steps.update.outputs.section }}
+          COMMITTED: ${{ steps.commit.outputs.committed }}
+        run: |
+          {
+            echo "## Travel OS LEARN!"
+            echo
+            echo "- Target: \`${TARGET:-unknown}\`"
+            echo "- Section: ${SECTION:-unknown}"
+            echo "- New durable lesson: \`${CHANGED:-unknown}\`"
+            echo "- Commit created: \`${COMMITTED:-false}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
