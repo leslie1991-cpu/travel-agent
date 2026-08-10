@@ -54,6 +54,7 @@ Known layering kit includes Patagonia Torrentshell, Nano Puff and R1. General pr
 
 ## Spreadsheet Behaviour
 Expects ChatGPT to actually update Sheets when requested and tools permit, preserve formulas/formatting, keep chronology, capture booking IDs/costs and distinguish pending from confirmed.
+- Attractions tab numbering convention: within each Day #, Order 0 is usually reserved for the day's misc/opening/transit/context line. Real/substantive activities should normally start at Order 1 and continue upward. Rank is formula-driven and should not be manually hardcoded. After Attractions edits, sort the activity rows ascending by Rank so the sheet is physically ordered by Day # then Order.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
