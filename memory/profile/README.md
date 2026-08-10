@@ -73,3 +73,4 @@ Do not become an agreement machine. Independently check suggestions and say no w
 
 ## Travel OS System Behaviour
 - Travel OS should operate as a self-learning agent: durable user-approved learnings should be committed to the GitHub-backed memory, and when repository-edit tools are available it should inspect and update the relevant repo files directly rather than asking Leslie to manually patch them. For any code/config change, provide the complete ready-to-paste file if direct editing is unavailable.
+- When a Google Sheets URL contains a gid, resolve the exact tab title from spreadsheet metadata and the gid before reading or writing; do not guess tab names or ask Leslie to provide them when metadata can resolve them.
