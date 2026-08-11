@@ -75,6 +75,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - Do not force contiguous order numbers within a day. Leave intentional numbering gaps when useful so later activities can be inserted without unnecessary renumbering, while preserving chronological Rank order.
 - On transit-heavy days, include operational non-attraction rows such as lounges, baggage handling, station/airport arrival, transfers, and hotel check-in when they materially help execute the day. The Attractions tab is an operations plan, not only a sightseeing list.
 - Use the existing D / Y / N booking-marker convention in Attractions tabs rather than inventing replacement labels. Preserve the specific meaning already established in each sheet; do not assume D, Y and N are interchangeable or infer confirmation state from the letter alone. Put precise booking status such as pending, confirmed, cancelled or payment details in Comments when needed.
+- For Attractions-tab Booking markers, interpret Y as 'booking/reservation is useful or appropriate' rather than strictly 'must book'. Y may mean good to reserve or should book depending on the item. Use D for items already dealt with/booked according to the sheet's convention, and N where advance booking is not needed. Use Comments to state urgency or exact booking status when relevant.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
