@@ -67,6 +67,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - Allow decimal sub-orders such as 4.1, 4.2 or 5.1 when several items are operationally nested under one main activity or block. Use sparingly and only when it improves sequencing clarity.
 - Use a Drop status/type for attractions that were considered but intentionally deprioritised, so rejected options can remain visible for context without being mistaken for active itinerary items.
 - For transport rows where missing the planned service would materially affect the day, include useful fallback information such as the next train/bus/flight option, expected delay, or alternative mode. Omit fallback clutter when the consequence is minor.
+- Treat accommodation logistics as real itinerary events when they affect execution: use rows for baggage drop, check-in, hotel return, or hotel positioning when those steps materially shape timing or transfers.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
