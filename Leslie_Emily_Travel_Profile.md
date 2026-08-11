@@ -73,6 +73,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - Place transport rows immediately before the activity, departure, check-in, or other event they enable when that improves execution, even if the transport itself is mundane.
 - Keep Attraction names concise and readable; put operational detail such as meeting points, booking references, route instructions, fallbacks, caveats, payment/status notes, and transfer specifics in Comments rather than overloading the attraction title.
 - Do not force contiguous order numbers within a day. Leave intentional numbering gaps when useful so later activities can be inserted without unnecessary renumbering, while preserving chronological Rank order.
+- On transit-heavy days, include operational non-attraction rows such as lounges, baggage handling, station/airport arrival, transfers, and hotel check-in when they materially help execute the day. The Attractions tab is an operations plan, not only a sightseeing list.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
