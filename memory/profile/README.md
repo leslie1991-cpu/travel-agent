@@ -70,6 +70,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - Treat accommodation logistics as real itinerary events when they affect execution: use rows for baggage drop, check-in, hotel return, or hotel positioning when those steps materially shape timing or transfers.
 - Use meals as practical timing anchors when they help pace the day around transfers, tours, or major attractions. A meal row does not need to represent a fixed restaurant booking; it can protect a realistic lunch/dinner window.
 - Use Open or deliberately loose timing when an activity is flexible. Do not invent false precision just to fill the Time column; keep timing approximate when that better reflects how the day should operate.
+- Place transport rows immediately before the activity, departure, check-in, or other event they enable when that improves execution, even if the transport itself is mundane.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
