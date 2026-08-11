@@ -63,6 +63,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - In Attractions tabs, the Time column should usually represent the operational time Leslie should act or depart (for example leave hotel, arrive at station, or be at the meeting point), while the Attraction text/comments may contain the vendor's actual scheduled departure/start time when different. Use this to make the itinerary executable rather than merely restating booking times.
 - Do not force an Order 0 row onto every day. Use Order 0 only when there is a useful early-wake or first-leg travel instruction; otherwise the day may begin at Order 1 with the first activity.
 - For transport rows, write executable instructions rather than vague labels: include origin→destination, mode/route, realistic leave-by time or arrival target, approximate duration, and any meaningful transfer/check-in/next-train buffer or fallback when relevant.
+- Use Order 9 as an intentional end-of-day anchor when useful, especially for dinner, return-to-hotel/accommodation, or the final meaningful event of the day. It is not mandatory, but it is a useful convention for visually separating the day's close from the main daytime sequence.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
