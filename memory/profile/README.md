@@ -58,6 +58,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - Attractions tab Order convention refinement: Order 0 is generally for day-opening misc/transit/context; substantive activities normally use whole numbers starting at 1. A transport/logistics row that sits between substantive activity 4 and 5 may use a decimal Order such as 4.5 so Rank places it correctly between them. Rank remains formula-driven and should not be hardcoded. After edits, sort ascending by Rank.
 - When adding or changing items in any trip Attractions tab, always restore the tab to its intended sort/order afterward, preserving the sheet's existing sort logic, and verify that the attractions are properly ordered before finishing.
 - For every Attractions-tab task, do not merely preserve intended ordering. Before finishing, explicitly read back the live Rank column, verify the populated rows are sorted ascending by Rank, and if not, reorder the sheet correctly before reporting completion.
+- Across trip Attractions sheets, preserve the standard formula mechanics: City/Day/Date are formula-derived from Dashboard via Day #, and Rank is formula-derived from Day # + Order/10. Never hardcode over those formula-driven fields when adding itinerary rows; copy the existing row formula pattern instead.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
