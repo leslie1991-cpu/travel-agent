@@ -72,6 +72,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - Use Open or deliberately loose timing when an activity is flexible. Do not invent false precision just to fill the Time column; keep timing approximate when that better reflects how the day should operate.
 - Place transport rows immediately before the activity, departure, check-in, or other event they enable when that improves execution, even if the transport itself is mundane.
 - Keep Attraction names concise and readable; put operational detail such as meeting points, booking references, route instructions, fallbacks, caveats, payment/status notes, and transfer specifics in Comments rather than overloading the attraction title.
+- Do not force contiguous order numbers within a day. Leave intentional numbering gaps when useful so later activities can be inserted without unnecessary renumbering, while preserving chronological Rank order.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
