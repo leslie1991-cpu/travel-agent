@@ -69,6 +69,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - For transport rows where missing the planned service would materially affect the day, include useful fallback information such as the next train/bus/flight option, expected delay, or alternative mode. Omit fallback clutter when the consequence is minor.
 - Treat accommodation logistics as real itinerary events when they affect execution: use rows for baggage drop, check-in, hotel return, or hotel positioning when those steps materially shape timing or transfers.
 - Use meals as practical timing anchors when they help pace the day around transfers, tours, or major attractions. A meal row does not need to represent a fixed restaurant booking; it can protect a realistic lunch/dinner window.
+- Use Open or deliberately loose timing when an activity is flexible. Do not invent false precision just to fill the Time column; keep timing approximate when that better reflects how the day should operate.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
