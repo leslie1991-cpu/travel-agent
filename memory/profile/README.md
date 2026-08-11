@@ -62,6 +62,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - Across reference Attractions sheets, use Order 0 only for an operational start-of-day instruction: either an early wake-up when materially needed or the travel needed to reach that day's first activity. The first actual activity should normally be Order 1, with later items incrementing in chronological sequence.
 - In Attractions tabs, the Time column should usually represent the operational time Leslie should act or depart (for example leave hotel, arrive at station, or be at the meeting point), while the Attraction text/comments may contain the vendor's actual scheduled departure/start time when different. Use this to make the itinerary executable rather than merely restating booking times.
 - Do not force an Order 0 row onto every day. Use Order 0 only when there is a useful early-wake or first-leg travel instruction; otherwise the day may begin at Order 1 with the first activity.
+- For transport rows, write executable instructions rather than vague labels: include origin→destination, mode/route, realistic leave-by time or arrival target, approximate duration, and any meaningful transfer/check-in/next-train buffer or fallback when relevant.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
