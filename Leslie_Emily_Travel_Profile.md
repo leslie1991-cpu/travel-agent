@@ -64,6 +64,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - Do not force an Order 0 row onto every day. Use Order 0 only when there is a useful early-wake or first-leg travel instruction; otherwise the day may begin at Order 1 with the first activity.
 - For transport rows, write executable instructions rather than vague labels: include origin→destination, mode/route, realistic leave-by time or arrival target, approximate duration, and any meaningful transfer/check-in/next-train buffer or fallback when relevant.
 - Use Order 9 as an intentional end-of-day anchor when useful, especially for dinner, return-to-hotel/accommodation, or the final meaningful event of the day. It is not mandatory, but it is a useful convention for visually separating the day's close from the main daytime sequence.
+- Allow decimal sub-orders such as 4.1, 4.2 or 5.1 when several items are operationally nested under one main activity or block. Use sparingly and only when it improves sequencing clarity.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
