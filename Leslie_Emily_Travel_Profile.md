@@ -66,6 +66,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - Use Order 9 as an intentional end-of-day anchor when useful, especially for dinner, return-to-hotel/accommodation, or the final meaningful event of the day. It is not mandatory, but it is a useful convention for visually separating the day's close from the main daytime sequence.
 - Allow decimal sub-orders such as 4.1, 4.2 or 5.1 when several items are operationally nested under one main activity or block. Use sparingly and only when it improves sequencing clarity.
 - Use a Drop status/type for attractions that were considered but intentionally deprioritised, so rejected options can remain visible for context without being mistaken for active itinerary items.
+- For transport rows where missing the planned service would materially affect the day, include useful fallback information such as the next train/bus/flight option, expected delay, or alternative mode. Omit fallback clutter when the consequence is minor.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
