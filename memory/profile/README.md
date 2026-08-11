@@ -60,6 +60,7 @@ Expects ChatGPT to actually update Sheets when requested and tools permit, prese
 - For every Attractions-tab task, do not merely preserve intended ordering. Before finishing, explicitly read back the live Rank column, verify the populated rows are sorted ascending by Rank, and if not, reorder the sheet correctly before reporting completion.
 - Across trip Attractions sheets, preserve the standard formula mechanics: City/Day/Date are formula-derived from Dashboard via Day #, and Rank is formula-derived from Day # + Order/10. Never hardcode over those formula-driven fields when adding itinerary rows; copy the existing row formula pattern instead.
 - Across reference Attractions sheets, use Order 0 only for an operational start-of-day instruction: either an early wake-up when materially needed or the travel needed to reach that day's first activity. The first actual activity should normally be Order 1, with later items incrementing in chronological sequence.
+- In Attractions tabs, the Time column should usually represent the operational time Leslie should act or depart (for example leave hotel, arrive at station, or be at the meeting point), while the Attraction text/comments may contain the vendor's actual scheduled departure/start time when different. Use this to make the itinerary executable rather than merely restating booking times.
 
 ## Writing / Formatting
 Prefers concise, direct, actionable output. Use tables only when genuinely useful.
