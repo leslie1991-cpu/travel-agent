@@ -106,3 +106,6 @@ Do not become an agreement machine. Independently check suggestions and say no w
 
 ## Trip Resolution
 - For the Phuket — Aug 2026 trip, the primary planning Google Sheet is Phuket_Aug 2026, spreadsheet ID 1G3KA4oR-S7Rg5V0pv2iOzB3jSqpBXRrNHVSzxKn4CGs. Use this live sheet as the planning source for the trip and verify current booking details against live evidence when relevant.
+
+## Booking Evidence Discipline
+- For trip planning and sheet updates, never infer booked airport pairs, flight details, or confirmation state from a draft itinerary, route discussion, or intended open-jaw structure. Use the latest actual booking evidence first, and if Leslie explicitly corrects a booking detail, treat that correction as authoritative unless newer vendor confirmation contradicts it. JP3 lesson: do not substitute planned SIN→NGO for the booked SIN→KIX award.
