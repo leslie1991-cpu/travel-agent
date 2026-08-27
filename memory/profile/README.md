@@ -117,3 +117,6 @@ Do not become an agreement machine. Independently check suggestions and say no w
 
 ## Travel History Source Rules
 - In the linked master spreadsheet 1QKZBK1-GrQxVkHUt3TpX2ZVS2ym9UGkQf_idm3JFfEk, section/tab 1.2 represents places actually visited before and may be used as completed travel history. Section/tab 3 is only a soft wishlist and must not be treated as completed travel; use it only as weak preference/idea context.
+
+## Future / Wishlist — Unvisited
+- Explicitly unvisited future/wishlist destinations: Iran/Tehran; Ukraine/Kyiv; Egypt/Cairo; Cuba/Havana; Colombia; Venezuela; Maldives; Sri Lanka; Nepal; Pakistan; Bhutan; India; Israel; Jordan/Amman. Treat these as ideas/preferences only, never as completed travel history.
