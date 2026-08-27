@@ -120,3 +120,6 @@ Do not become an agreement machine. Independently check suggestions and say no w
 
 ## Future / Wishlist — Unvisited
 - Explicitly unvisited future/wishlist destinations: Iran/Tehran; Ukraine/Kyiv; Egypt/Cairo; Cuba/Havana; Colombia; Venezuela; Maldives; Sri Lanka; Nepal; Pakistan; Bhutan; India; Israel; Jordan/Amman. Treat these as ideas/preferences only, never as completed travel history.
+
+## Destination Recommendation Rules
+- For future destination recommendations, account for Leslie's extensive travel history and prioritize genuinely new cultural, historical, geographic or natural experiences. Do not recommend a country merely because it is famous if it would feel repetitive versus prior travel. Strong interests: history, geopolitics, how societies developed, distinctive cultures, impressive landscapes, and major historical sites. For already-visited countries, recommend unexplored regions only when materially different. For practical planning, consider Singapore-passport visa requirements, flight connectivity from Singapore, safety/current geopolitics, trip duration, and value for money. Always distinguish visited places from future/wishlist destinations.
