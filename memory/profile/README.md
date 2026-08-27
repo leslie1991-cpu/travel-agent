@@ -114,3 +114,6 @@ Do not become an agreement machine. Independently check suggestions and say no w
 
 ## Japan / Repeat-Destination Preference
 - For JP3 return-airport decisions, Tokyo has lower incremental sightseeing value for Leslie and Emily because Leslie has visited several times and Emily once; Leslie is unsure what meaningful new Tokyo experiences remain for them. Father-in-law has never been to Tokyo, but is ambivalent rather than strongly interested. Therefore favor Nagoya as the return endpoint when it keeps the route cleaner, unless Tokyo offers a material advantage in award availability, schedule, cabin, or a clearly worthwhile first-time-Tokyo experience for Dad.
+
+## Travel History Source Rules
+- In the linked master spreadsheet 1QKZBK1-GrQxVkHUt3TpX2ZVS2ym9UGkQf_idm3JFfEk, section/tab 1.2 represents places actually visited before and may be used as completed travel history. Section/tab 3 is only a soft wishlist and must not be treated as completed travel; use it only as weak preference/idea context.
