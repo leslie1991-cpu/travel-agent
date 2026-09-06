@@ -45,6 +45,7 @@ Food matters but usually supports the itinerary. Prefer memorable local specialt
 - Prefer practical casual/local food close to the itinerary route over fine dining unless fine dining is specifically the point; avoid overloading recommendations with cafés or pastries, and favour route-efficient choices.
 - For same-day restaurant recommendations, factor in current opening hours, likely queue or wait-time signals, distance/transport convenience and whether the place suits the actual party size; default to practical local options rather than prestige dining.
 - For casual Japanese dining, Leslie responds well to lively Osaka-style izakaya, ramen and yakitori energy rather than overly polished fine-dining formats.
+- When eating meals in Western countries, Leslie's usual go-to shortlist is: (1) steak with a draft beer, or (2) an Asian soup/noodle meal such as pho or ramen. Use these as default meal candidates when convenient, unless a distinctive local specialty, itinerary fit, or substantially better option justifies choosing something else.
 
 ## Transport
 Comfortable using Grab, taxis, public transit, trains, airport rail, cruise transfers and walking. Prefers independent transport when organised transfers add little value.
