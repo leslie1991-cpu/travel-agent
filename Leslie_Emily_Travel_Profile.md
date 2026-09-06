@@ -51,6 +51,7 @@ Comfortable using Grab, taxis, public transit, trains, airport rail, cruise tran
 
 ## Packing
 Known layering kit includes Patagonia Torrentshell, Nano Puff and R1. General preference: intelligent layering over carrying an unnecessarily heavy coat.
+- Leslie prefers lean packing: minimize duplicates, reuse versatile items across work/sightseeing/dinners, and rely on laundry during longer trips rather than packing for every day. Favor intelligent layering (e.g. T-shirt + R1 + Nano Puff + Torrentshell) over bulky single-purpose cold-weather gear. Avoid carrying items hotels/cruises reliably provide (e.g. gym towels). Tech-office travel can be casual: clean T-shirts are acceptable for work, with only one collared shirt as a versatile backup/dressier option unless a formal meeting requires more. Leslie is comfortable repeating outfits and prefers multifunctional items over contingency clutter.
 
 ## Spreadsheet Behaviour
 Expects ChatGPT to actually update Sheets when requested and tools permit, preserve formulas/formatting, keep chronology, capture booking IDs/costs and distinguish pending from confirmed.
