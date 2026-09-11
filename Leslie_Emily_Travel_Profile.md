@@ -127,3 +127,6 @@ Do not become an agreement machine. Independently check suggestions and say no w
 
 ## Destination Recommendation Rules
 - For future destination recommendations, account for Leslie's extensive travel history and prioritize genuinely new cultural, historical, geographic or natural experiences. Do not recommend a country merely because it is famous if it would feel repetitive versus prior travel. Strong interests: history, geopolitics, how societies developed, distinctive cultures, impressive landscapes, and major historical sites. For already-visited countries, recommend unexplored regions only when materially different. For practical planning, consider Singapore-passport visa requirements, flight connectivity from Singapore, safety/current geopolitics, trip duration, and value for money. Always distinguish visited places from future/wishlist destinations.
+
+## Money & Departure Prep
+- Leslie prefers card-first travel in card-friendly countries and generally does not want to exchange significant cash unnecessarily. Keep only a small amount of local cash/small notes for walking-guide tips, porters, or rare cash-only situations; Emily may carry some of this backup cash. When doing pre-departure checks, verify visa/ETA validity first, then focus on operational gaps rather than reminding him to exchange money by default.
