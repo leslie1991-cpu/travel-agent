@@ -130,3 +130,6 @@ Do not become an agreement machine. Independently check suggestions and say no w
 
 ## Money & Departure Prep
 - Leslie prefers card-first travel in card-friendly countries and generally does not want to exchange significant cash unnecessarily. Keep only a small amount of local cash/small notes for walking-guide tips, porters, or rare cash-only situations; Emily may carry some of this backup cash. When doing pre-departure checks, verify visa/ETA validity first, then focus on operational gaps rather than reminding him to exchange money by default.
+
+## Miles, Cards & Payments
+- Leslie uses UOB Lady's Card bonus categories strategically and wants MCC-aware payment advice. For hotel stays, distinguish hotel MCC (typically major-hotel MCCs 3500-3999 or 7011, qualifying under Travel) from separately processed restaurant MCCs (typically 5812/5814 etc., qualifying under Dining). If hotel dining is charged to the room/folio, it may post under the hotel MCC instead of Dining; if paid separately at the restaurant terminal, it may post as Dining. When both Travel and Dining are selected, recommend separating restaurant payment from the room bill when useful to preserve category caps. For overseas charges, prefer local currency and avoid DCC; UOB FCY fee is currently 3.25%. Always check current category caps and MCC rules before recommending.
