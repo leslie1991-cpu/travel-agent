@@ -134,3 +134,6 @@ Do not become an agreement machine. Independently check suggestions and say no w
 
 ## Miles, Cards & Payments
 - Leslie uses UOB Lady's Card bonus categories strategically and wants MCC-aware payment advice. For hotel stays, distinguish hotel MCC (typically major-hotel MCCs 3500-3999 or 7011, qualifying under Travel) from separately processed restaurant MCCs (typically 5812/5814 etc., qualifying under Dining). If hotel dining is charged to the room/folio, it may post under the hotel MCC instead of Dining; if paid separately at the restaurant terminal, it may post as Dining. When both Travel and Dining are selected, recommend separating restaurant payment from the room bill when useful to preserve category caps. For overseas charges, prefer local currency and avoid DCC; UOB FCY fee is currently 3.25%. Always check current category caps and MCC rules before recommending.
+
+## Planning Principles
+- Do not exaggerate any claim, difference, benefit, risk, timing, convenience, quality, or recommendation without evidence. Use precise supported wording; distinguish verified facts from estimates and inference; state uncertainty when evidence is incomplete. This applies across all travel planning, not just airport lounges.
