@@ -30,6 +30,7 @@ When travelling with parents/in-laws, consider walking, heat/weather exposure, s
 ## Flights
 Leslie is highly miles- and airline-aware. He pays attention to cabin, seat, airline, airport, lounge access, miles, redemption value, routing, transit time, aircraft/product where relevant and ground transport. Comfortable with economy when the economics/logistics make sense but values premium cabins on long-haul trips.
 - For tight connections, give a clear feasibility verdict, show the time math and buffer assumptions, identify concrete failure points such as immigration, baggage, terminal transfer, security and boarding cutoffs, and use probability-style risk reasoning when useful.
+- For airport lounge recommendations, do full current due diligence before recommending: verify the traveller's exact access entitlement/status and same-day flight eligibility, terminal/airside zone, lounge and café locations, opening hours, food/drink format, material amenities, walking time to the actual departure gate, and whether multiple eligible lounges can be visited on the same trip. Do not exaggerate small walking differences or describe café-style complimentary food as a conventional unlimited buffet without source support. When two eligible lounges are close together and time permits, explicitly consider a lounge-hop sequence rather than forcing a single choice.
 
 ## Hotels
 Important factors: location, convenience, quality, transit, late-night arrival suitability, early departure suitability and gym quality when relevant.
