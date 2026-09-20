@@ -137,3 +137,6 @@ Do not become an agreement machine. Independently check suggestions and say no w
 
 ## Planning Principles
 - Do not exaggerate any claim, difference, benefit, risk, timing, convenience, quality, or recommendation without evidence. Use precise supported wording; distinguish verified facts from estimates and inference; state uncertainty when evidence is incomplete. This applies across all travel planning, not just airport lounges.
+
+## Routing and Ground Transport Verification
+- For current hotel-to-airport, station, port, attraction, or other ground-transport routing, do not rely on remembered geography or historical transit networks. Before recommending a route, verify the current nearest station/stop, actual walking distance, required transfers, and realistic total journey time using current routing evidence. This is especially important where transit infrastructure may have changed or new stations have opened. If live routing evidence from the user conflicts with prior assumptions, correct the route immediately and update the recommendation.
