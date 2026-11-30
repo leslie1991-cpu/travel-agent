@@ -1,0 +1,95 @@
+# Emilie Travel
+
+The standalone [Trip Registry](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit) lists each trip and its own Google spreadsheet. See the shared [Website Schema](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=786202617) tab for supported fields and authoring examples. The importer renders the trip's `Website Data` tab through `src/index.html`. It generates the trip switcher, fallback itineraries, and pages in `dist/`. The first Registry row is the home page and each subsequent slug gets a route.
+
+## Add or edit a trip
+
+Copy `Website Data Template` from JP3 into a new spreadsheet and name it `Website Data`. Fill A:J with the itinerary, starting on Day 1. Each day begins with its overview and its stops are numbered in order. Add the spreadsheet ID to one row in the Registry. The overview, day, and bookings tabs use the same renderer for every trip. Add content in both languages. Keep trip data, map provider selections and archive entries in Sheets.
+
+| Columns | Content |
+| --- | --- |
+| A:J | Dates, day numbers, cities, day summaries, stays and stops. |
+| K | Optional stable stop ID. |
+| L:M | Optional named sections, with one JSON object per row. |
+| O:R | Optional clock times and durations, by date and stop order. |
+| S:X | Chinese day and stop text, plus the agent recommendation in both languages. |
+| Y:AB | Image key, site file path, and alt text in English and Chinese. |
+| AC:AD | Optional Chinese time and category labels. |
+| AE:AF | Photo attribution and source page. |
+
+Place image files in `dist/images/<trip-slug>/` and use their root-relative paths, such as `/images/example/gardens.webp`, in column Z. Reference an image by its key in column Y. The importer checks that the file exists. Add the photographer, license and source page in AE:AF for credited photos. An ordinary HTTPS page can still be the source link for a gallery entry.
+
+### Optional sections in L:M
+
+Bilingual strings can be supplied as `["English", "中文"]`. Copy the corresponding section from JP3 or CN4 for a full example.
+
+| Field | Configuration |
+| --- | --- |
+| `overview` | Bilingual title and places, image key, header layout, artwork sources and optional map provider. |
+| `weather` | City or date keys with `[English name, Chinese name, latitude, longitude]` values. |
+| `stays` | Keys matching the names in column E before the status suffix. For each hotel, set `amenities` with `laundry`, `dryer`, `gym`, and `breakfast`. Use `true` for available, `false` for unavailable, or `null` for unconfirmed. Optional fields include bilingual `displayName`, `nameZh`, `lodgingZh`, bilingual `address`, and `bookingHotel` to show its voucher. |
+| `bookings` | Flight entries and an optional hotel card. The hotel lists its display dates. Each flight can set `departureTerminal` and lists travellers, recorded seats, booking references, and ticket links. Shared references appear once per flight group on the public cards. |
+| `bookingChecklist` | Optional bilingual booking tasks, dates, statuses, estimated sales windows and operator links. The checklist appears in Bookings. |
+| `finances` | An optional currency code and `byCategory` object with recorded travel expenses in integer currency minor units. JP3 and CN4 populate this from their `Finance Summary` tabs. Only category aggregates are exported. |
+| `points` | Map point keys with `[latitude, longitude, English label, Chinese label]` values. |
+| `arrival YYYY-MM-DD` | Transfer title, start, end, transport legs, directions, optional map and photo, and an optional taxi or transit fallback. |
+| `route YYYY-MM-DD` | Optional map and directions, timed stop cards, transport legs, photos, guides, choices, shopping suggestions, and grouped dinner options. Use `sourceOrder` to add media or transport legs to a stop from A:J without copying its time, title, or details. A date without a route uses the stops in A:J. |
+
+For a route with a map, add a `points` row and refer to these point keys in the route. For example, the following can be the value of `route 2027-06-18` after `a` and `b` have been defined in `points`. Keep the date and detailed stop count aligned with the schedule rows.
+
+```json
+{
+  "title": ["Garden walk", "花园步行"],
+  "actions": [["Open walking route", "a", "b", "walking"]],
+  "map": {
+    "fit": ["a", "b"],
+    "markers": [["a", "1"], ["b", "2"]],
+    "walk": ["a", "b"]
+  },
+  "stops": [
+    {"time": "09:00", "title": "Garden entrance", "note": "Meet here."},
+    {"time": "10:00", "title": "Conservatory", "note": "Allow one hour."}
+  ]
+}
+```
+
+## Refresh the site
+
+The site renders a static snapshot. Sheet edits appear after import, validation, and deployment. Keep content intended for the site in the export tabs. The live site's audience applies to every exported field and link.
+
+Run the release gate as the first packaging command. With Node.js 18 or newer, use a short-lived `GOOGLE_SHEETS_ACCESS_TOKEN` with the `spreadsheets.readonly` scope and read access to the Registry and trip Sheets.
+
+```sh
+node scripts/prepare-release.cjs
+```
+
+For a connected Google Drive workspace, perform two fresh reads of the Registry, Past Trips and each registered `Website Data` tab. Capture each independent set of rows as its own private JSON file. Use `registry` for `'Trip Registry'!A:G`, `pastTrips` for `'Past Trips'!A:G`, each trip slug for its `'Website Data'!A:AF`, and `retrievedAt` for its ISO timestamp. Pass the earlier snapshot first. Both reads must agree and be under 15 minutes old.
+
+```sh
+node scripts/prepare-release.cjs /path/to/read1.json /path/to/read2.json
+```
+
+The gate records a digest of the matching data, checks the generated routes against the shared renderer, validates shape and references, and rejects configured trip codes, flight numbers, dates and matching trip content found in rendering source. Add new features to both the validator and the shared Website Schema. Review both trip pages in `dist/` before deployment. Keep tokens and raw connector snapshots out of Git.
+
+Use `node scripts/import-website-data.cjs /path/to/read1.json` for a local preview with one connector read. A preview snapshot does not pass the release gate. Site Refresh reloads the current deployed snapshot.
+
+## Compact rows
+
+Keep icons and disclosure indicators beside their labels in one row. Apply
+`compact-row` to icon-bearing disclosures and map actions, give icons a reserved
+slot, and let only the text wrap when space runs out. Keep hotel labels to the
+brand and the outlet identifier. Use a bilingual `displayName` in `Website Data` when
+the full stay name is too long. Addresses and vouchers stay in the details.
+
+`node scripts/check-trips.cjs` checks the shared row class and the 32-character
+stay label limit. Preview changes at phone width to catch wrapping and overlap.
+
+### Copyable addresses
+
+Render each visible address with `copyableAddress`. Display the copy icon immediately beside that address and copy exactly the text shown. When both languages are displayed, give each its own button. Keep address values structured in the Sheets where possible, and extend the address-rendering checks when adding a new address surface.
+
+### Historical weather fallback
+
+Weather locations and fallback hourly readings come from the trip's `Website Data` tab. The `weatherHistory` row in L:M contains 24 local-hour temperatures per date, with the source and reference seasons. The importer includes that row in the published data. A page reload reads the latest published build. A Sheet edit requires importing and publishing to reach that build.
+
+After changing dates or weather locations, import the itinerary and run `node scripts/refresh-weather-history.cjs`. It prints a fresh JSON value per trip for the Sheet's `weatherHistory` row. Save those values in each Sheet and import again before publishing.
