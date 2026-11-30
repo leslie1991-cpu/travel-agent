@@ -170,7 +170,8 @@
  .day-banner .weather-tile-icon .line-icon{width:1em;height:1em}
  .day-banner .weather-temperatures{font-size:clamp(.75rem,2.65cqw,1.125rem)}
  .day-banner .weather-hourly{grid-column:1/-1;display:flex;align-items:center;gap:4px;
-  white-space:nowrap;font-size:clamp(.75rem,2.3cqw,.9375rem);font-weight:700}
+  white-space:nowrap;font-size:clamp(.75rem,2.3cqw,.9375rem)}
+ .day-banner .weather-hourly-label{font-size:max(.6875rem,.875em);font-weight:500;color:#3a5141}
  .weather-hourly::after{content:"";width:.35em;height:.35em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
  .weather-tile[open] .weather-hourly::after{transform:rotate(225deg)}
  .weather-tile .weather-detail{position:absolute;z-index:20;inset-inline:0;top:calc(100% + 8px);max-height:min(66dvh,425px);overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:15px;box-shadow:0 10px 25px #0003;padding:12px 13px}
@@ -774,7 +775,7 @@ function addDayWeather(day, hourlyButton){
  dayHeading.insertAdjacentHTML('beforeend','<details class="weather-tile"><summary'+(hourlyButton?' class="compact-row"':'')+'><span class="weather-tile-icon" aria-hidden="true">'+
   (hourlyButton?lineIcon('thermometer'):'🌡️')+'</span>'+
   '<span class="weather-temperatures"><span class="weather-low">–</span><span class="weather-high"></span></span>'+
-  (hourlyButton?'<span class="weather-hourly">'+hourlyLabel+'</span>':'<span class="weather-kind">'+weatherLabel+'</span>')+
+  (hourlyButton?'<span class="weather-hourly"><span class="weather-hourly-label">'+hourlyLabel+'</span></span>':'<span class="weather-kind">'+weatherLabel+'</span>')+
   '</summary><div class="weather-detail"></div></details>');
  const box=dayHeading.querySelector('.weather-tile');
  const summary=box.querySelector('summary');
