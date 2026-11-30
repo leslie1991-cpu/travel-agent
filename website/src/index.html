@@ -294,12 +294,35 @@
  .copy-address .line-icon{width:15px;height:15px}
  .copy-feedback{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
  .map-walking-metrics{font-size:.82rem;font-weight:650;color:var(--muted);margin:4px 0 8px}
+ .walking-summary{margin:8px 0 12px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card)}
+ .walking-summary h3{margin:0;font-size:var(--text-support)}
+ .walking-summary p{margin:4px 0;font-size:var(--text-support)}
+ .walking-summary label{display:flex;align-items:center;gap:7px;min-height:44px;font-size:var(--text-support);cursor:pointer}
+ .walking-summary input{width:18px;height:18px;flex:none;margin:0}
+ .walking-summary .walking-caveat,.walking-details{color:var(--muted);font-size:var(--text-label)}
+ .walking-details dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;margin:7px 0}
+ .walking-details dt{font-weight:650}.walking-details dd{margin:0;overflow-wrap:anywhere}
+ .booking-category{margin:12px 0}.booking-category h4{margin:0 0 6px}
+ .booking-category ul{list-style:none;margin:0;padding:0}.booking-category li+li{border-top:1px solid var(--border);margin-top:9px;padding-top:9px}
+ .booking-category p{margin:4px 0}.booking-status{font-weight:650;color:var(--muted)}
+ .booking-status.is-paid{color:#35644f}.booking-status.is-unpaid{color:#965511}.booking-status.is-required{color:#a0342b}
+ [data-theme=dark] .booking-status.is-paid{color:#9ad3ae}[data-theme=dark] .booking-status.is-unpaid{color:#f0c087}[data-theme=dark] .booking-status.is-required{color:#ffaaa1}
+ .highlight-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0}
+ .highlight-card{min-width:0}.highlight-card figure{background:none;border-radius:0}
+ .highlight-card img,.highlight-placeholder{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;display:block}
+ .highlight-placeholder{display:grid;place-items:center;padding:7px;background:color-mix(in srgb,var(--muted) 10%,var(--paper));color:var(--muted);font-size:var(--text-label);text-align:center}
+ .highlight-card figcaption{padding:5px 0;color:var(--ink);font-weight:650;font-size:var(--text-label);overflow-wrap:anywhere}
+ .highlight-card p{margin:3px 0;font-size:var(--text-label);line-height:1.4;overflow-wrap:anywhere}
+ .highlight-card .guide-reference{overflow-wrap:anywhere}
+ .closure-warning{padding:8px 10px;border-inline-start:3px solid var(--accent);background:var(--card)}
+ .planning-list{margin:10px 0;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:10px}
+ .planning-list h3{font-size:var(--text-support);margin:0}.planning-list ul{padding-inline-start:18px;margin:6px 0}.planning-list p{margin:4px 0;font-size:var(--text-support)}
 </style></head><body data-trip="__TRIP_SLUG__"><main><header class="masthead"><div class="masthead-brand"><img src="/leslie-emily.jpeg" width="27" height="27" alt=""><span class="brand">Emilie Travel</span></div><div class="utilities"><button id="language" aria-label="Change language">EN | 中文</button><button id="reload-page" type="button" aria-label="Reload page"></button><button id="appearance" type="button" aria-label="Switch to dark mode">☾</button><details id="trip-menu"><summary aria-label="Menu">☰</summary><div class="popup"><strong id="switch-label">Present/Future Trips</strong>
 <!--TRIP_LINKS-->
 <strong id="past-label">Past Trips</strong>
 <p id="past-status" role="status" hidden></p><button id="about-menu" type="button" data-view="about">About</button></div></details></div></header><div id="trip-range" hidden></div><h1 id="trip-title" hidden></h1><div id="day-heading" hidden></div><nav aria-label="Itinerary navigation" id="day-nav" hidden><div id="day-controls"></div></nav><section id="itinerary-fallback"><!--FALLBACK--></section><aside id="today" hidden></aside><article id="itinerary"></article></main><nav class="bottom-nav" aria-label="Views" hidden><button data-view="overview">Overview</button><button data-view="day">Day</button><button data-view="bookings">Bookings</button></nav><script id="trip-data" type="application/json"><!--TRIP_DATA--></script>
 <script>
-let tripData, activeTrip, trip, pastTrips, localDate, snapshotDate, snapshotVersion;
+let tripData, activeTrip, trip, pastTrips, localDate, snapshotDate, snapshotVersion,sourceVerifiedAt;
 const panel=document.getElementById('itinerary');
 const dateNav=document.getElementById('day-nav');
 const dayHeading=document.getElementById('day-heading');
@@ -379,7 +402,8 @@ function labels(){
  const language=document.getElementById('language');
  language.textContent=local('中文','EN');
  language.setAttribute('aria-label',local('Switch to Chinese','切换至英语'));
- document.getElementById('reload-page').setAttribute('aria-label',local('Reload page','重新加载页面'));
+ document.getElementById('reload-page').setAttribute('aria-label',local('Reload saved snapshot','重新加载已保存的快照'));
+ document.getElementById('reload-page').title=local('Reloads published data; Sheets edits need a verified import.','重新加载已发布数据；表格修改需要经过验证后导入。');
  theme(preferences('travel-theme'));
 
 }
@@ -453,6 +477,9 @@ function flightCards(date){
      (person.seat?'<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+person.seat)+'">'+
       lineIcon('seat')+esc(person.seat)+'</span>':
       '<span class="flight-seat">'+local('Seat not on file','尚未收录座位')+'</span>')+
+     (person.cabin?'<span>'+local('Cabin','舱位')+' · '+esc(person.cabin)+'</span>':'')+
+     (person.baggage?'<span>'+local('Baggage','行李')+' · '+esc(person.baggage)+'</span>':'')+
+     (person.status?'<span>'+local('Status','状态')+' · '+esc(person.status)+'</span>':'')+
      documentLink(local('E-ticket','电子机票'),person.ticket)+'</div>').join('')+'</div>').join('')+
    '</details>';
  }).join('');
@@ -483,6 +510,14 @@ function accommodationCards(){
     (status?'<p>'+esc(status)+'</p>':'')+
     (stay.bookingHotel&&hotel?hotelCard(hotel):stayDetails(stay))+'</details>';
   }).join('')+'</section>';
+}
+function travelDocuments(){
+ const documents=tripData.sections.bookings?.documents??[];
+ if(!documents.length)return '';
+ return '<section class="booking-section"><h3>'+local('Travel documents','旅行文件')+'</h3>'+documents.map(doc=>
+  '<article class="travel-doc"><strong>'+esc(text(doc.name))+'</strong>'+
+  (doc.status==='missing'||!doc.url?'<p>'+local('Document missing · provide the original.','缺少文件，请提供原件。')+'</p>':
+   '<div class="doc-actions">'+documentLink(local('Open document','打开文件'),doc.url)+'</div>')+'</article>').join('')+'</section>';
 }
 function bookingFinances(){
  const finance=tripData.sections.finances;
@@ -524,27 +559,76 @@ function bookingFinances(){
 }
 function bookingChecklist(){
  const config=tripData.sections.bookingChecklist;
- if(!config?.items.length)return '';
+ if(!config?.items?.length)return '';
  const status={
   confirmed:local('Confirmed','已确认'),confirmed_paid:local('Prepaid','已预付'),
   partial:local('Partially confirmed','部分确认'),pending:local('Pending','待预订'),
-  optional:local('Optional','可选'),waiting_window:local('Waiting for booking to open','等待开售')
+  optional:local('Optional','可选'),waiting_window:local('Booking window not open','尚未开售'),
+  confirmed_unpaid:local('Confirmed · unpaid','已确认 · 未付款'),
+  booking_required:local('Booking required','需要预订'),booking_available:local('Booking available','可以预订'),
+  pending_confirmation:local('Pending confirmation','等待确认'),onsite:local('On-site purchase','现场购买'),
+  on_site:local('On-site purchase','现场购买'),decision_pending:local('Decision required','需要决定'),
+  reservation_check:local('Check reservation arrangements','需查询预约安排'),
+  decision_required:local('Decision required','需要决定'),cancelled:local('Cancelled','已取消')
  };
  const dateFormat=new Intl.DateTimeFormat(local('en-GB','zh-CN'),{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
  const dateLabel=value=>dateFormat.format(new Date(value));
  const opening=config.windowDatesAreEstimates?local('Expected opening','预计开售'):local('Booking opens','开售时间');
- const items=config.items.map(item=>{
-  const time=item.releaseTime?formatTimes(item.releaseTime)+' '+item.releaseTimeZone:'';
+ const categories={flight:['Flights','航班'],hotel:['Hotels','酒店'],train:['Trains','火车'],bus:['Buses','巴士'],
+  ferry:['Ferries','渡轮'],attraction:['Attractions','景点'],restaurant:['Restaurants','餐厅'],insurance:['Insurance','保险'],other:['Other reservations','其他预订']};
+ const categoryKey=value=>{
+  const key=String(value).toLowerCase();
+  return Object.keys(categories).find(name=>key===name||key===name+'s'||name==='hotel'&&/accom/.test(key))??'other';
+ };
+ const required=config.items.filter(item=>item.bookingRequired===true&&item.status!=='cancelled');
+ const complete=required.filter(item=>['confirmed','confirmed_paid','confirmed_unpaid'].includes(item.status));
+ const optional=config.items.filter(item=>item.status==='optional');
+ const counts=required.length?'<p>'+required.length+local(' required bookings',' 项必要预订')+' · '+complete.length+
+  local(' confirmed',' 项已确认')+(optional.length?' · '+optional.length+local(' optional',' 项可选'):'')+'</p>':'';
+ const itemMarkup=item=>{
+  const time=item.releaseTime?[formatTimes(item.releaseTime),item.releaseTimeZone].filter(Boolean).join(' '):'';
   const singapore=item.releaseTimeSingapore?' ('+formatTimes(item.releaseTimeSingapore)+local(' Singapore time',' 新加坡时间')+')':'';
   const window=item.bookingOpens?'<p>'+opening+' · '+esc([dateLabel(item.bookingOpens),time].filter(Boolean).join(' · ')+singapore)+'</p>':'';
+  const needsCheck=item.status==='waiting_window'&&item.bookingOpens&&item.bookingOpens<=localDate;
+  const state=needsCheck?local('Opening date reached · check availability','已到预计开售日 · 请查询余票'):status[item.status]??item.status;
+  const color=item.status==='confirmed_paid'?'is-paid':item.status==='confirmed_unpaid'?'is-unpaid':
+   item.bookingRequired===true&&!['confirmed','waiting_window','cancelled'].includes(item.status)?'is-required':'';
+  const mandatory=item.bookingRequired===true&&!['confirmed','confirmed_paid','confirmed_unpaid'].includes(item.status)?'<p class="booking-status '+(item.status==='waiting_window'?'':'is-required')+'">'+
+   local('Booking required','需要预订')+'</p>':'';
+  const passengerCount=Number.isInteger(item.passengerCount)?'<p>'+item.passengerCount+local(' passengers',' 位乘客')+'</p>':'';
+  const deadline=item.deadline?'<p>'+local('Booking deadline','预订截止')+' · '+esc(dateLabel(item.deadline))+'</p>':'';
+  const payment=item.paymentStatus?'<p>'+local('Payment','付款')+' · '+esc(text(item.paymentStatus))+'</p>':'';
+  const paymentDue=item.paymentDue?'<p>'+local('Payment due','付款安排')+' · '+esc(text(item.paymentDue))+'</p>':'';
+  const reference=item.confirmationReference?'<p>'+local('Confirmation reference','确认编号')+' · '+esc(item.confirmationReference)+'</p>':'';
+  const documents=(item.documents??[]).map(doc=>doc.status==='missing'||!doc.url?'<p>'+esc(text(doc.name))+' · '+
+   local('Document missing','缺少文件')+'</p>':documentLink(esc(text(doc.name)),doc.url)).join('');
   const actions=documentLink(local('Booking site','预订网站'),item.bookingUrl)+
    documentLink(local('Release rules','开售规则'),item.releaseSource)+
    documentLink(local('Check release time','查询开售时间'),item.releaseTimeLookup);
-  return '<li><strong>'+esc(text(item.name))+'</strong><p>'+esc([item.date&&dateLabel(item.date),status[item.status]].filter(Boolean).join(' · '))+'</p>'+
-   window+'<p>'+esc(formatTimes(text(item.notes)))+'</p>'+(actions?'<div class="doc-actions">'+actions+'</div>':'')+'</li>';
+  return '<li><strong>'+esc(text(item.name))+'</strong><p class="booking-status '+color+'">'+esc([item.date&&dateLabel(item.date),state].filter(Boolean).join(' · '))+'</p>'+
+   mandatory+passengerCount+window+deadline+payment+paymentDue+reference+'<p>'+esc(formatTimes(text(item.notes)))+'</p>'+
+   (actions||documents?'<div class="doc-actions">'+actions+documents+'</div>':'')+guideRestaurants(item.restaurantOptions)+'</li>';
+ };
+ const order=(config.categoryOrder??[]).map(categoryKey);
+ const rank=key=>order.includes(key)?order.indexOf(key):order.length+Object.keys(categories).indexOf(key);
+ const items=Object.entries(categories).sort(([a],[b])=>rank(a)-rank(b)).map(([key,label])=>{
+  const entries=config.items.filter(item=>categoryKey(item.category)===key);
+  return entries.length?'<section class="booking-category"><h4>'+local(...label)+'</h4><ul>'+entries.map(itemMarkup).join('')+'</ul></section>':'';
  }).join('');
  return '<details class="booking-action"><summary class="compact-row">'+lineIcon('check')+'<span>'+
-  local('Booking checklist','预订清单')+'<small>'+local('Updated','更新于')+' '+esc(dateLabel(config.asOf))+'</small></span></summary><ul>'+items+'</ul></details>';
+  local('Booking checklist','预订清单')+'<small>'+local('Updated','更新于')+' '+esc(dateLabel(config.asOf))+'</small></span></summary>'+counts+items+'</details>';
+}
+function planningItems(date){
+ const items=(tripData.sections.planning?.items??[]).filter(item=>!date||item.proposedDate===date);
+ for(const [day,route] of Object.entries(tripData.sections.route)){
+  if(date&&date!==day)continue;
+  for(const item of route.pendingAlternatives??[])items.push({...item,proposedDate:day,reason:item.notes});
+ }
+ if(!items.length)return '';
+ return '<section class="planning-list"><h3>'+local('Pending itinerary decisions','待决定的行程')+'</h3><p>'+
+  local('These options do not replace the scheduled activities.','这些备选安排不会替换已列行程。')+'</p><ul>'+items.map(item=>
+   '<li><strong>'+esc(text(item.name))+'</strong> · '+(item.status==='deferred'?local('Deferred','暂缓'):local('Decision required','需要决定'))+
+   (item.proposedDate?'<p>'+esc(item.proposedDate)+'</p>':'')+readableParagraph(item.reason)+sourceLinks(item.sources)+'</li>').join('')+'</ul></section>';
 }
 function bookings(){
  document.getElementById('trip-menu').open=false;
@@ -554,11 +638,10 @@ function bookings(){
  const transport=trip.flatMap(day=>day.stops.filter(stop=>/transit/i.test(stop.type)&&/pending|not booked/i.test(stop.note)).map(stop=>day.label+' · '+(translatedDay(day).stops[day.stops.indexOf(stop)]?.title??stop.title)));
  const action=(icon,title,blurb,items)=>'<details class="booking-action"><summary class="compact-row">'+lineIcon(icon)+'<span>'+title+'<small>'+blurb+'</small></span></summary>'+(items.length?'<ul>'+items.map(value=>'<li>'+esc(value)+'</li>').join('')+'</ul>':'')+'</details>';
  panel.innerHTML='<section><div class="booking-intro"><div class="trip-kicker">'+local('Bookings','预订')+'</div><h2 class="view-title">'+local('Bookings','预订')+'</h2><img class="booking-art" src="/booking-vignette.png" alt=""></div>'+
- flightCards()+bookingFinances()+bookingChecklist()+
- action('day',local('Book now','现在预订'),local('Check whether tickets are on sale for these unbooked legs.','查看以下待订交通是否已开售。'),transport)+
- action('bell',local('Set a reminder','设提醒'),local('Add a reminder once you have the operator’s confirmed sale date.','确认开售日期后再设提醒。'),[])+
- action('hour',local('Leave flexible','保持灵活'),local('Keep optional sightseeing and dinner flexible unless a specific time matters.','景点和晚餐可灵活安排。'),[])+
- accommodationCards()+'</section>';
+ flightCards()+bookingFinances()+bookingChecklist()+planningItems()+
+ (transport.length?action('day',local('Transport notes to review','待核对交通安排'),
+  local('Unconfirmed itinerary notes; the checklist identifies which reservations are required.','以下为尚未确认的行程备注；是否必须预订请查看上方清单。'),transport):'')+
+   accommodationCards()+travelDocuments()+'</section>';
 
  window.scrollTo(0,0);
 }
@@ -583,10 +666,13 @@ function about(){
  selectView('about');
  if(map){map.remove();map=null;}
  todayPanel.hidden=true;dateNav.hidden=true;dayHeading.hidden=true;
- const date=new Intl.DateTimeFormat(local('en-GB','zh-CN'),{dateStyle:'long',timeZone:'UTC'}).format(new Date(snapshotDate));
+ const formatter=new Intl.DateTimeFormat(local('en-GB','zh-CN'),{dateStyle:'medium',timeStyle:'short',timeZone:activeTrip.timezone});
+ const date=formatter.format(new Date(snapshotDate));
  panel.innerHTML='<section class="about-page"><h2 class="view-title">'+local('About','关于')+'</h2>'+
   '<p>'+local('Emilie Travel keeps trip plans, bookings and maps in one place.','Emilie Travel 汇集行程、预订和地图。')+'</p>'+
   '<p id="snapshot-date">'+local('Sheet snapshot','行程表快照')+' · '+esc(date)+(snapshotVersion?' · '+esc(snapshotVersion):'')+'</p>'+
+  '<p>'+local('Last verified Sheets refresh','最近验证的表格同步')+' · '+(sourceVerifiedAt?esc(formatter.format(new Date(sourceVerifiedAt))):
+   local('Unverified preview snapshot','未经验证的预览快照'))+'</p>'+
   '<details id="photo-credits"><summary>'+local('Image licenses','图片版权')+'</summary><ul></ul></details></section>';
  renderPhotoCredits();
  window.scrollTo(0,0);
@@ -926,7 +1012,7 @@ function timedStop(title,label,body,{schedule,photo,flight=false}={}){
 }
 function simpleDay(day){
  const d=translatedDay(trip[day]);
- return '<section>'+mapPanel(null,d.date)+'<p>'+esc(formatTimes(d.summary))+'</p><div class="plain-timeline">'+
+ return '<section>'+mapPanel(null,d.date)+dailyWalking(trip[day])+'<p>'+esc(formatTimes(d.summary))+'</p><div class="plain-timeline">'+
   d.stops.map((stop,index)=>routeStop(stop,index,d)).join('')+'</div></section>';
 }
 function choiceLinks(choices){
@@ -979,7 +1065,7 @@ async function drawWalkingRoute(target,route,date){
   target.fitBounds(line.getBounds(),{padding:[24,24],maxZoom:16});
   if(metrics){
    metrics.textContent=walkingMetrics(date,{km:result.summary.length,minutes:Math.round(result.summary.time/60)});
-   metrics.title=local('Mapped walking route and estimated daily steps','地图步行路线及全天预计步数');
+   metrics.title=local('Mapped walking segment only; daily allowances are shown separately.','仅地图步行路段，全天步行量另列。');
   }
  }catch{
   // The caption already has the saved walking summary or a daily estimate.
@@ -1142,6 +1228,8 @@ function practicalInfo(label,info){
   esc(info.checked)+'">'+esc(info.checked)+'</time></p>':'';
  const prices=[
   guidePrice(local('Reference adult admission','成人票参考价'),info.referenceAdultAdmissionCNY,'CNY'),
+  guidePrice(local('Reference adult admission','成人票参考价'),info.referenceAdultAdmissionJPY,'JPY'),
+  guidePrice(local('Reference total','参考总价'),info.referenceTotalJPY,'JPY'),
   guidePrice(local('Reference adult return fare','成人往返参考价'),info.referenceAdultReturnFare,info.currency),
   guidePrice(local('Reference total','参考总价')+(info.travellers?' ('+esc(info.travellers)+local(' travellers)',' 人)'):''),
    info.referenceTotal,info.currency)
@@ -1149,13 +1237,40 @@ function practicalInfo(label,info){
  const window=Number.isInteger(info.bookingWindowDays)?'<p>'+local('Booking window','预订窗口')+' · '+esc(info.bookingWindowDays)+local(' days',' 天')+'</p>':'';
  const status=info.status==='pending'?local('Pending','待预订'):info.status==='reference only; recheck before visit'?
   local('Reference only. Check before visiting.','仅供参考，出发前请确认。'):text(info.status);
- return '<h4>'+label+'</h4>'+readableParagraph(info.notes)+date+channel+prices+window+readableParagraph(status)+checked+
+ const closure=info.closureStart||info.closureEnd?'<p class="closure-warning">'+local('Closure','关闭时间')+' · '+
+  esc([info.closureStart,info.closureEnd].filter(Boolean).join(' – '))+(info.affected?' · '+esc(text(info.affected)):'')+'</p>':'';
+ return '<h4>'+label+'</h4>'+readableParagraph(info.notes)+closure+readableParagraph(info.hours)+
+  readableParagraph(info.admission)+readableParagraph(info.payment)+date+channel+prices+window+readableParagraph(status)+checked+
   sourceLinks(undefined,{url:info.source});
 }
 function guideShops(shops){
  if(!shops?.length)return '';
  return '<h4>'+local('Shops to look for','推荐店铺')+'</h4><ul class="facts">'+shops.map(({name,description})=>
   '<li><strong>'+esc(text(name))+'</strong>'+readableParagraph(description)+'</li>').join('')+'</ul>';
+}
+function guideRestaurants(restaurants){
+ if(!restaurants?.length)return '';
+ return '<h4>'+local('Food and restaurants','餐饮推荐')+'</h4><ul class="facts">'+restaurants.map(item=>
+  '<li><strong>'+esc(text(item.name))+'</strong>'+readableParagraph(item.address)+readableParagraph(item.hours)+
+  readableParagraph(item.priceNote)+readableParagraph(item.notes)+readableParagraph(item.reservationPolicy)+
+  (item.dinnerBudgetJPY?.length===2?'<p>'+local('Reference dinner budget','晚餐参考预算')+' · ¥'+
+   esc(item.dinnerBudgetJPY.join('–¥'))+(item.budgetBasis?' · '+esc(text(item.budgetBasis)):'')+'</p>':'')+
+  (Number.isFinite(item.tabelogRating)?'<p>Tabelog · '+esc(item.tabelogRating)+(Number.isInteger(item.tabelogReviewCount)?' ('+item.tabelogReviewCount+local(' reviews','条评价')+')':'')+'</p>':'')+
+  (item.checked?'<p class="guide-reference">'+local('Last checked','最近核实')+' · '+esc(item.checked)+'</p>':'')+
+  (item.maps?documentLink(local('Map','地图'),item.maps):'')+
+  (item.reservationUrl?documentLink(local('Reservation','预约'),item.reservationUrl):'')+
+  sourceLinks([item.website,item.source,item.tabelogUrl].filter(Boolean))+'</li>').join('')+'</ul>';
+}
+function highlightCards(highlights){
+ if(!highlights.length)return '';
+ return '<h4>'+local('Must-see highlights','必看亮点')+'</h4><div class="highlight-grid">'+highlights.map(item=>{
+  const available=item.image&&Object.hasOwn(tripData.images,item.image);
+  const photo=available?image(item.image):'<span class="highlight-placeholder">'+local('Photo pending','照片待补充')+'</span>';
+  return '<article class="highlight-card"><figure>'+photo+'<figcaption>'+esc(text(item.label))+'</figcaption></figure>'+
+   (item.availability==='closed'?'<p class="closure-warning">'+local('Closed · check visitor information','已关闭 · 请查看参观信息')+'</p>':'')+
+   readableParagraph(item.description)+readableParagraph(item.why)+
+   (item.source?sourceLinks([item.source]):'')+'</article>';
+ }).join('')+'</div>';
 }
 function guideAlternative(alternative){
  if(!alternative)return '';
@@ -1168,20 +1283,20 @@ function attractionGuide(guide){
  if(!guide)return '';
  const more=readableParagraph(guide.aboutExtended);
  const highlights=guide.highlights??[];
- const highlightsLabel=local('Must-see highlights','必看亮点');
- const terms=highlights.filter(item=>!item?.image||!Object.hasOwn(tripData.images,item.image)).map(item=>item?.label??item);
- const gallery=guideGallery(highlights);
- const galleries=gallery?'<h4>'+highlightsLabel+'</h4>'+gallery+guideList('',terms):guideList(highlightsLabel,terms);
+ const galleries=highlightCards(highlights);
  const tips=Array.isArray(guide.tips?.[0])?guideList(local('Tips','游览建议'),guide.tips):
   guide.tips?'<h4>'+local('Tips','游览建议')+'</h4>'+readableParagraph(guide.tips):'';
  const verification=guide.verification?'<p class="guide-reference">'+esc(Array.isArray(guide.verification)?text(guide.verification):
   local('Check details before visiting.','出发前请确认详细信息。'))+'</p>':'';
- const body=readableParagraph(guide.about)+(more?'<details class="read-more"><summary>'+local('Read More','阅读更多')+
+ const about=readableParagraph(guide.about);
+ const body=(more?'<details class="read-more"><summary>'+local('Read More','阅读更多')+
   '</summary>'+more+'</details>':'')+galleries+guideGallery(guide.gallery??[])+
-  guideList(local('Fun facts','趣味知识'),guide.facts)+guideList(local('Photo spots','拍照地点'),guide.photoSpots)+guideShops(guide.shops)+tips+
+  guideList(local('Fun facts','趣味知识'),guide.facts)+guideList(local('Photo spots','拍照地点'),guide.photoSpots)+guideShops(guide.shops)+guideRestaurants(guide.restaurants)+tips+
   practicalInfo(local('Visitor information','参观信息'),guide.visitorInfo)+practicalInfo(local('Booking information','预订信息'),guide.bookingInfo)+
-  guideAlternative(guide.alternative)+verification+sourceLinks(guide.sources,{url:guide.source,label:guide.label});
- return body?'<details class="attraction-guide"><summary>'+local('Attraction guide','景点指南')+'</summary>'+body+'</details>':'';
+  guideAlternative(guide.alternative)+verification+
+  (guide.researchStatus?'<p class="guide-reference">'+local('Research status','资料核实状态')+' · '+esc(text(guide.researchStatus))+'</p>':'')+
+  sourceLinks(guide.sources,{url:guide.source,label:guide.label});
+ return about+(body?'<details class="attraction-guide"><summary>'+local('Attraction guide','景点指南')+'</summary>'+body+'</details>':'');
 }
 function routeStop(stop,index,day){
  const source=stop.sourceOrder?day.stops[stop.sourceOrder-1]:null;
@@ -1190,8 +1305,9 @@ function routeStop(stop,index,day){
  const photos=stop.images?.length?'<div class="photo-strip">'+stop.images.map(key=>image(key)).join('')+'</div>':'';
  const steps=Number.isSafeInteger(stop.estimatedSteps)?'<p class="stop-steps">'+local('Estimated steps','预计步数')+
   ' · '+new Intl.NumberFormat(local('en','zh-CN')).format(stop.estimatedSteps)+'</p>':'';
+ const warnings=guide?.closureWarnings?.length?'<aside class="closure-warning">'+guideList(local('Closure notices','关闭提示'),guide.closureWarnings)+'</aside>':'';
  const photo=guide?.gallery?.find(item=>item.image)?.image??stop.images?.[0];
- return routeLeg(stop.leg)+timedStop(text(stop.title),text(stop.time),readableParagraph(stop.note)+steps+attractionGuide(guide)+
+ return routeLeg(stop.leg)+timedStop(text(stop.title),text(stop.time),readableParagraph(stop.note)+warnings+steps+walkingDetails(stop.walking??stop.walkingEstimate)+attractionGuide(guide)+
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+photos+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':''),{
@@ -1202,18 +1318,102 @@ function walkingMetrics(date,routeSummary){
  const steps=trip.find(day=>day.date===date)?.estimatedSteps??tripData.sections.estimatedSteps?.byDate?.[date];
  const hasSteps=Number.isSafeInteger(steps)&&steps>=0;
  if(!routeSummary&&!hasSteps)return '';
- const km=routeSummary?.km??steps*.0007;
- const minutes=routeSummary?.minutes??Math.round(km*12);
- const approx=routeSummary?'':'~';
+ const km=routeSummary?.km??steps*.00065;
+ const minutes=routeSummary?.minutes??Math.round(km/2.5*60);
+ const approx='~';
  const distance=new Intl.NumberFormat(local('en','zh-CN'),{maximumFractionDigits:1}).format(km);
  const count=hasSteps?new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(steps):'';
- return approx+distance+local(' km',' 公里')+' · '+approx+minutes+local(' min walking',' 分钟步行')+
-  (count?' · '+count+local(' Steps',' 步'):'');
+ return (routeSummary?local('Mapped segment · ','地图路段 · '):local('Daily estimate · ','全天估算 · '))+
+  approx+distance+local(' km',' 公里')+' · '+approx+minutes+local(' min moving',' 分钟行走')+
+  (!routeSummary&&count?' · '+count+local(' Steps',' 步'):'');
+}
+function walkingSummaryData(day){
+ const route=tripData.sections.route[day.date];
+ const estimates=tripData.sections.estimatedSteps??{};
+ const optionalOrders=new Set(route?.walkingPlan?.optionalSourceOrders??[]);
+ const detailed=route?.stops?.length?route.stops:day.stops;
+ const seenSources=new Set(),groups=new Map();
+ let missing=0;
+ for(const [index,overlay] of detailed.entries()){
+  const order=route?.stops?.length?overlay.sourceOrder:index+1;
+  const source=order?day.stops[order-1]:null;
+  const stop={...source,...overlay};
+  const estimate=estimates.perStopByDate?.[day.date]?.find(item=>item.sourceId?item.sourceId===source?.id:item.sourceOrder===order);
+  let steps=stop.estimatedSteps??stop.walking?.steps;
+  if(steps===undefined&&order&&!seenSources.has(order))steps=estimate?.steps;
+  if(steps===undefined&&order&&seenSources.has(order))continue;
+  if(order)seenSources.add(order);
+  if(!Number.isSafeInteger(steps)||steps<0){missing++;continue;}
+  const optional=stop.optional??(optionalOrders.has(order)||/optional|可选/i.test(String(text(stop.type)))||
+   /^\s*(optional|可选)/i.test(String(text(stop.note))));
+  const group=stop.parallelGroup??estimate?.parallelGroup;
+  const key=group?'parallel:'+group:'stop:'+index;
+  const entry=groups.get(key)??{total:0,core:0,parallel:Boolean(group)};
+  entry.total=group?Math.max(entry.total,steps):steps;
+  entry.core=optional?entry.core:group?Math.max(entry.core,steps):steps;
+  groups.set(key,entry);
+ }
+ if(!groups.size){
+  const legacy=day.estimatedSteps??estimates.byDate?.[day.date];
+  return Number.isSafeInteger(legacy)&&legacy>=0?{total:legacy,core:null,optional:null,complete:false,parallel:false}:null;
+ }
+ const total=[...groups.values()].reduce((sum,item)=>sum+item.total,0);
+ const core=[...groups.values()].reduce((sum,item)=>sum+item.core,0);
+ return {total,core,optional:total-core,complete:missing===0,parallel:[...groups.values()].some(item=>item.parallel)};
+}
+function walkingDetails(info){
+ if(!info)return '';
+ const labels={start:['Starting point','起点'],end:['Destination','终点'],entrance:['Entrance','入口'],exit:['Exit','出口'],
+  terrain:['Terrain','地形'],stairs:['Stairs','台阶'],uphill:['Uphill sections','上坡路段'],accessibility:['Accessibility','无障碍情况'],
+  taxiAlternative:['Taxi alternative','出租车备选'],transitAlternative:['Public transport','公共交通'],rest:['Rest opportunities','休息地点']};
+ const lines=Object.entries(labels).filter(([key])=>info[key]!==undefined&&info[key]!==null&&info[key]!=='').map(([key,label])=>
+  '<dt>'+local(...label)+'</dt><dd>'+esc(typeof info[key]==='boolean'?info[key]?local('Yes','有'):local('No','无'):text(info[key]))+'</dd>');
+ const measured=info.measurement==='verified_route'&&info.source;
+ const amount=[Number.isFinite(info.distanceKm)?info.distanceKm+local(' km',' 公里'):'',
+  Number.isFinite(info.minutes??info.movingMinutes)?(info.minutes??info.movingMinutes)+local(' min moving',' 分钟行走'):''].filter(Boolean).join(' · ');
+ if(!lines.length&&!amount&&!info.maps)return '';
+ const kinds={within_attraction:['Within attraction','景点内部'],between_attractions:['Between attractions','景点之间'],
+  station:['Railway station walking','火车站步行'],airport:['Airport walking','机场步行']};
+ return '<details class="walking-details"><summary>'+local('Walking and access','步行与交通')+'</summary>'+
+  (kinds[info.kind]?'<p>'+local(...kinds[info.kind])+'</p>':'')+
+  (amount?'<p>'+local(measured?'Route measurement':'Planning estimate',measured?'路线测量':'规划估算')+' · '+esc(amount)+'</p>':'')+
+  (lines.length?'<dl>'+lines.join('')+'</dl>':'')+
+  (info.maps?documentLink(local('Google Maps walking route','Google 地图步行路线'),info.maps):'')+sourceLinks(info.source?[info.source]:[])+'</details>';
+}
+function dailyWalking(day){
+ const data=walkingSummaryData(day);
+ if(!data)return '';
+ const route=tripData.sections.route[day.date];
+ return '<section class="walking-summary" data-walking-date="'+esc(day.date)+'"><h3>'+local('Daily walking plan','全天步行计划')+'</h3>'+
+  '<div class="walking-values" aria-live="polite"></div>'+
+  (data.optional>0&&data.complete?'<label><input type="checkbox" data-walking-optional checked>'+local('Include optional activities','包含可选活动')+'</label>':'')+
+  '<p class="walking-caveat">'+local('Planning estimate: 0.65 m per step, 2.5 km/h. Moving time excludes visits and breaks.','规划估算：每步0.65米、时速2.5公里。行走时间不包括参观及休息。')+'</p>'+
+  (!data.complete?'<p class="walking-caveat">'+local('Some stop allowances are missing; this is not a complete core/optional breakdown.','部分地点缺少步数，无法提供完整的必要／可选活动步行分项。')+'</p>':'')+
+  '<p class="walking-caveat">'+local('Distance does not establish difficulty; check each stop’s terrain, stairs and access notes.','距离不能反映难度，请查看各站地形、台阶及无障碍说明。')+'</p>'+
+  (data.parallel?'<p class="walking-caveat">'+local('Parallel routes use the largest allowance, rather than adding different travellers’ routes.','并行路线按最大步数计算，不将不同旅客路线相加。')+'</p>':'')+
+  (route?.walkingPlan?.restRule?readableParagraph(route.walkingPlan.restRule):'')+'</section>';
+}
+function updateWalkingSummary(day){
+ const box=panel.querySelector('.walking-summary');
+ if(!box)return;
+ const data=walkingSummaryData(day),toggle=box.querySelector('[data-walking-optional]');
+ const render=()=>{
+  const steps=toggle&&!toggle.checked?data.core:data.total;
+  const km=steps*.00065,minutes=Math.round(km/2.5*60);
+  const number=value=>new Intl.NumberFormat(local('en','zh-CN'),{maximumFractionDigits:1}).format(value);
+  const values='<p><strong>'+(data.complete?'':local('Known allowance · ','已知步行量 · '))+number(steps)+local(' estimated steps',' 预计步数')+'</strong> · ~'+number(km)+local(' km',' 公里')+
+   ' · ~'+minutes+local(' min moving',' 分钟行走')+'</p>'+
+   (data.optional!==null&&data.complete?'<p>'+local('Core','必要活动')+' '+number(data.core)+local(' steps',' 步')+' · '+local('Optional','可选活动')+' '+number(data.optional)+local(' steps',' 步')+'</p>':'')+
+   '<p class="walking-caveat">'+local('The toggle compares walking only; every activity remains in the itinerary.','切换仅比较步行量，所有活动仍保留在行程中。')+'</p>';
+  box.querySelector('.walking-values').innerHTML=values;
+ };
+ toggle?.addEventListener('change',render);render();
 }
 function mapPanel(config,date){
- const metrics=walkingMetrics(date,config?.walkSummary);
- const details=config?.walkSummary?local('Mapped walking route and estimated daily steps','地图步行路线及全天预计步数'):
-  local('Daily walking estimate based on 0.7 m per step and 5 km/h','按每步 0.7 米及每小时 5 公里估算全天步行');
+ const metrics=config?.walkSummary?walkingMetrics(date,config.walkSummary):config?.walk?.length?
+  local('Walking route distance not measured.','步行路线距离尚未测量。'):'';
+ const details=config?.walkSummary?local('Mapped segment only; this is not the entire day’s walking.','仅地图路段，并非全天步行总量。'):
+  local('Daily walking estimate based on 0.65 m per step and 2.5 km/h','按每步 0.65 米及每小时 2.5 公里估算全天步行');
  const mapMarkup=config?'<div id="day-map" class="map" aria-label="'+local('Map of the day’s route','当天路线地图')+'"></div>':'';
  return mapMarkup+(metrics?'<p class="map-walking-metrics" title="'+esc(details)+'">'+esc(metrics)+'</p>':'');
 }
@@ -1221,7 +1421,7 @@ function routePanel(route,day){
  const actions=route.actions?.map(action=>link(...action))??[];
  const locations=route.locations?.map(([label,key])=>mapsButton(text(label),mapPoint(key)))??[];
  const links=[...actions,...locations];
- return mapPanel(route.map,day.date)+(links.length?'<div class="routebar">'+links.join('')+'</div>':'')+
+ return mapPanel(route.map,day.date)+dailyWalking(trip.find(entry=>entry.date===day.date))+(links.length?'<div class="routebar">'+links.join('')+'</div>':'')+
   '<section class="day-timeline">'+route.stops.map((stop,index)=>routeStop(stop,index,day)).join('')+'</section>'+dinnerOptions(route.dinner);
 }
 function addRoutePins(target,markers){
@@ -1279,7 +1479,7 @@ function show(day){
  const banner=header?.illustratedHeader===true;
  dayHeading.hidden=false;
  dayHeading.classList.toggle('day-banner',banner);
- const dayBadge=banner?'':'<small>'+local('Day ','第 ')+(day+1)+local(' · ',' 天 · ')+
+ const dayBadge=banner?'':'<small>'+local('Day ','第 ')+(entry.dayNumber??day+1)+local(' · ',' 天 · ')+
   esc(local(current.label,dayDate(current).date+' '+dayDate(current).weekday))+'</small>';
  dayHeading.innerHTML='<div class="day-title">'+dayBadge+'<h2>'+esc(title)+'</h2></div>'+
   image(arrival?.illustration??route?.illustration,banner?'day-banner-art':'day-illustration',false);
@@ -1288,10 +1488,12 @@ function show(day){
  const hotel=tripData.sections.bookings?.hotel;
  const cards=hotel?.dates?.includes(current.date)?hotelCard(hotel):'';
  const recommendation=dayRecommendation(current,arrival?.agentRecommendation??route?.agentRecommendation??current.agentRecommendation);
- if(arrival)panel.innerHTML=mapPanel(arrival.map,current.date)+cards+airportTransfer(arrival)+recommendation;
+ if(arrival)panel.innerHTML=mapPanel(arrival.map,current.date)+dailyWalking(entry)+cards+airportTransfer(arrival)+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current)+recommendation+cards;
  else panel.innerHTML=simpleDay(day)+cards+recommendation;
  panel.insertAdjacentHTML('afterbegin',flightCards(current.date));
+ panel.insertAdjacentHTML('beforeend',planningItems(current.date));
+ updateWalkingSummary(entry);
  addDayWeather(entry,banner);
  const mapConfig=arrival?.map??route?.map;
  if(mapConfig)showMap(mapConfig,current.date);
@@ -1301,6 +1503,10 @@ panel.addEventListener('error',event=>{
  if(img.tagName!=='IMG')return;
  const figure=img.closest('.gallery figure');
  if(figure)figure.hidden=true;
+ else if(img.closest('.highlight-card')){
+  const placeholder=document.createElement('span');placeholder.className='highlight-placeholder';
+  placeholder.textContent=local('Photo unavailable','照片暂不可用');img.replaceWith(placeholder);
+ }
  else img.remove();
 },true);
 function init(){
@@ -1313,6 +1519,7 @@ function init(){
   trip=tripData.days;
   snapshotDate=data.updated;
   snapshotVersion=data.snapshotVersion;
+  sourceVerifiedAt=data.sourceVerifiedAt??null;
   localDate=new Intl.DateTimeFormat('sv-SE',{timeZone:activeTrip.timezone}).format(new Date());
  document.documentElement.lang=preferences('travel-language')==='zh-Hans'?'zh-Hans':'en';
   theme(preferences('travel-theme')||'system');
