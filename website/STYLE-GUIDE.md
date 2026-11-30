@@ -1,0 +1,28 @@
+# Emilie Travel style guide
+
+## Typography
+
+Use the shared system sans-serif stack for every view, including map labels, form controls, and charts. Chinese text uses sans-serif system fallbacks. Define font families once in the `--font-family` token in `src/index.html`. Components inherit the stack. Avoid component-specific font families and use explicit size, weight, and line-height properties to preserve that inheritance.
+
+| Role | Use |
+| --- | --- |
+| Page title | Use the responsive title scale, with a tight line height and balanced wrapping. |
+| Section and card heading | Use a heavier weight than the surrounding text. |
+| Body | Use the main text token and a comfortable line height. |
+| Supporting text and labels | Use the support and label tokens. Keep secondary details readable in both themes. |
+| Times, temperatures and prices | Use tabular numerals when values sit side by side or align in a column. |
+
+Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-hour format. Keep machine-readable schedule times in 24-hour format.
+
+## Layout and media
+
+- Keep overview metadata on one line at phone widths. Let long hotel names yield space before the night count, payment status, or temperature.
+- Keep icons close to their labels. Show filled hotel amenity icons for available facilities and faded outlines for unavailable or unconfirmed facilities. Keep those amenity icons on the day cards.
+- Keep photo attribution under Image licenses on the About page to preserve readable photo layouts. Retain the source, creator, license, and modification note where the license requires them.
+- Preview layout and typography changes on both trips at phone width, in English and Chinese. Run `node scripts/check-trips.cjs` before packaging.
+
+## Trip illustrations
+
+- Depict a recognizable place, landmark, activity or experience on the relevant itinerary. Check the subject against a reliable visual reference before using it. Record the subject and reference in the trip sheet.
+- Match the destination's season to the travel dates. Check local vegetation, foliage, blossoms and snow before adding them. Use season-neutral scenery when timing is uncertain.
+- Let overview artwork share the background with the heading and metadata. Feather all four edges into the page background, keep the banner compact, and preserve text legibility at phone widths and in both themes.

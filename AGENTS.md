@@ -1,7 +1,7 @@
 # Emilie Travel — agent instructions
 
 ## Scope and sources
-This repository contains travel-agent knowledge; the live website source has not yet been imported or verified. Do not claim synchronization or deployment until demonstrated. Read GPT_Instructions.txt, Travel_Spreadsheet_Operating_Rules.md and relevant travel memory before trip work. Resolve current trips using live Trip Registry and booking evidence; Google Sheets remains the travel data source. Do not replace existing memory automation.
+This repository contains travel-agent knowledge and the Emilie Travel application under `website/`. Treat reviewed GitHub commits as the application code source and Google Sheets as the travel data source. Verify that a GitHub commit is deployed before claiming it is live. Read GPT_Instructions.txt, Travel_Spreadsheet_Operating_Rules.md and relevant travel memory before trip work. Resolve current trips using live Trip Registry and booking evidence; Google Sheets remains the travel data source. Do not replace existing memory automation.
 
 ## Itinerary rules
 Start itineraries at Day 1. Use Day 0 only for a long-haul red-eye. A late same-day arrival still counts as Day 1. Do not add packing or prep days to the itinerary. Before presenting an itinerary or writing it to a spreadsheet, verify the first date and day number.
@@ -16,6 +16,7 @@ Verify opening hours, closures, bookings and transit. Recommendations must be ac
 - Preview representative mobile and desktop widths; obtain approval before applying a new visual design across trips.
 
 ## Development and release
+See [website development and release](docs/website-migration.md) for local preview, checks and the manual Sites publishing workflow.
 Work in feature branches; review diffs and avoid unrelated changes. Before publishing, verify build, responsive layout, bilingual toggle, weather boundaries, expanded/collapsed cards, links, refresh, itinerary numbering and existing functionality. Use synthetic fixtures, never real passenger details or booking references in tests. Keep secrets and private documents out of source, logs and screenshots. No automatic production deployment until source parity, hosting integration and rollback are verified. Record actual test outcomes; unrun tests are not passes.
 
 ## LEARN!

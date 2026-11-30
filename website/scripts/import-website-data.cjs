@@ -1,0 +1,397 @@
+const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+const output = path.join(root, 'dist');
+const dataFile = path.join(output, 'trips.json');
+const registrySpreadsheet = '10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M';
+const registryColumns = ['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Time zone', 'Spreadsheet ID'];
+const archiveColumns = ['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Month', 'Planner filename'];
+const reservedSlugs = new Set(['images', 'assets', 'constructor', 'prototype', 'registry', 'pastTrips', 'retrievedAt', 'updated']);
+const slugPattern = /^[a-z][a-z0-9-]*$/;
+const columns = ['Date', 'Day', 'City', 'Overview', 'Stay', 'Order', 'Time', 'Stop', 'Type', 'Details'];
+const sectionNames = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances']);
+const imageHeaders = ['Image key', 'Site image path', 'Alt (EN)', 'Alt (中文)'];
+const storedImagePattern = /^\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
+const imageExtension = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
+const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+function readRegistry(rows) {
+  assert.ok(Array.isArray(rows) && rows.length, 'Missing Trip Registry data');
+  assert.deepEqual(rows[0], registryColumns, 'Unexpected Trip Registry headers');
+  const registered = new Set();
+  const codes = new Set();
+  const spreadsheets = new Set();
+  const trips = rows.slice(1).filter(row => row.some(Boolean)).map(([key, code, name, nameZh, flag, timezone, spreadsheet]) => {
+    assert.ok(typeof key === 'string' && slugPattern.test(key), 'Invalid trip slug');
+    assert.ok(!reservedSlugs.has(key) && !registered.has(key), 'Reserved or duplicate trip slug: ' + key);
+    assert.ok(code && name && nameZh && timezone && spreadsheet, 'Incomplete bilingual registry row for ' + key);
+    assert.ok(!codes.has(code), 'Duplicate trip code: ' + code);
+    assert.match(spreadsheet, /^[A-Za-z0-9_-]+$/, 'Invalid spreadsheet ID for ' + key);
+    assert.ok(!spreadsheets.has(spreadsheet), 'A trip spreadsheet is registered more than once: ' + key);
+    new Intl.DateTimeFormat('en', { timeZone: timezone });
+    registered.add(key);
+    codes.add(code);
+    spreadsheets.add(spreadsheet);
+    return { key, code, name, nameZh, flag: flag || '', timezone, spreadsheet };
+  });
+  assert.ok(trips.length, 'Trip Registry is empty');
+  return trips;
+}
+
+function readArchive(rows, entries) {
+  if (rows === undefined) return [];
+  assert.deepEqual(rows[0], archiveColumns, 'Unexpected Past Trips headers');
+  const slugs = new Set(entries.map(entry => entry.key));
+  const codes = new Set(entries.map(entry => entry.code));
+  return rows.slice(1).filter(row => row.some(Boolean)).map(([key, code, name, nameZh, flag, month, filename]) => {
+    assert.match(key, slugPattern, 'Invalid Past Trips slug');
+    assert.ok(!reservedSlugs.has(key) && !slugs.has(key), 'Reserved or duplicate Past Trips slug: ' + key);
+    assert.ok(code && name && nameZh && filename, 'Incomplete bilingual Past Trips row for ' + key);
+    assert.ok(!codes.has(code), 'Duplicate trip code: ' + code);
+    assert.match(month, /^\d{4}-(?:0[1-9]|1[0-2])$/, 'Invalid Past Trips month for ' + key);
+    slugs.add(key);
+    codes.add(code);
+    return { key, code, name, nameZh, flag: flag || '', month, filename };
+  });
+}
+
+function sourceDigest(sheets) {
+  const entries = readRegistry(sheets.registry);
+  const parts = [['registry', sheets.registry], ['pastTrips', sheets.pastTrips ?? []], ...entries.map(({ key }) => {
+    assert.ok(Array.isArray(sheets[key]) && sheets[key].length, 'Missing Website Data for ' + key);
+    return [key, sheets[key]];
+  })];
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+}
+
+function freshReadTime(value) {
+  assert.match(value ?? '', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/, 'Expected an ISO UTC retrievedAt timestamp');
+  const timestamp = Date.parse(value);
+  assert.ok(Number.isFinite(timestamp) && timestamp >= Date.now() - 15 * 60_000 && timestamp <= Date.now() + 60_000,
+    'Sheets read is stale or has an invalid timestamp');
+  return timestamp;
+}
+
+async function loadSheets() {
+  const token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN;
+  assert.ok(token, 'Set GOOGLE_SHEETS_ACCESS_TOKEN or pass a Sheets snapshot file');
+
+  async function getRows(spreadsheet, range, label) {
+    const endpoint = new URL('https://sheets.googleapis.com');
+    endpoint.pathname = '/v4/spreadsheets/' + spreadsheet + '/values/' + encodeURIComponent(range);
+    endpoint.searchParams.set('valueRenderOption', 'UNFORMATTED_VALUE');
+    const response = await fetch(endpoint, {
+      headers: { Authorization: 'Bearer ' + token },
+      signal: AbortSignal.timeout(30_000)
+    });
+    assert.ok(response.ok, 'Cannot read ' + label + ' from Google Sheets (HTTP ' + response.status + ')');
+    const { values } = await response.json();
+    assert.ok(values?.length, label + ' has no data');
+    return values;
+  }
+
+  const [registry, pastTrips] = await Promise.all([
+    getRows(registrySpreadsheet, "'Trip Registry'!A:G", 'Trip Registry'),
+    getRows(registrySpreadsheet, "'Past Trips'!A:G", 'Past Trips')
+  ]);
+  const itineraries = await Promise.all(readRegistry(registry).map(async ({ key, spreadsheet }) => {
+    const rows = await getRows(spreadsheet, "'Website Data'!A:AF", key + ' Website Data');
+    return [key, rows];
+  }));
+  return { registry, pastTrips, ...Object.fromEntries(itineraries), retrievedAt: new Date().toISOString() };
+}
+
+function importTrip(rows, key) {
+  assert.deepEqual(rows[0].slice(0, 10), columns, 'Unexpected itinerary headers for ' + key);
+  assert.deepEqual(rows[0].slice(11, 13), ['Website field', 'Configuration (JSON)'], 'Unexpected configuration headers for ' + key);
+  assert.deepEqual(rows[0].slice(24, 28), imageHeaders, 'Unexpected image headers for ' + key);
+  assert.ok(!rows[0][10] || rows[0][10] === 'Stop ID', 'Expected Stop ID in column K for ' + key);
+  assert.deepEqual(rows[0].slice(18, 24), ['Day title (中文)', 'Overview (中文)', 'Stop (中文)', 'Details (中文)',
+    'Agent recommendation (EN)', 'Agent recommendation (中文)'], 'Unexpected translation headers for ' + key);
+
+  const days = [];
+  const sections = { arrival: {}, route: {} };
+  const images = Object.create(null);
+  const schedules = Object.create(null);
+  for (const row of rows.slice(1)) {
+    const [date, dayNumber, title, summary, lodging, order, time, stop, type, note] = row;
+    const [id, field, config, , scheduleDate, scheduleOrder, start, duration] = row.slice(10, 18);
+    const [titleZh, summaryZh, stopZh, noteZh, recommendation, recommendationZh] = row.slice(18, 24);
+    const [image, imagePath, alt, altZh, timeZh, typeZh, imageCredit, imageSource] = row.slice(24, 32);
+
+    if (field || config) {
+      const [section, sectionDate, extra] = String(field).split(' ');
+      const dailySection = section === 'arrival' || section === 'route';
+      assert.ok(dailySection ? sectionDate && !extra : sectionNames.has(section) && !sectionDate, 'Unknown configuration field: ' + field);
+      const target = dailySection ? sections[section] : sections;
+      const id = dailySection ? sectionDate : section;
+      assert.ok(!Object.hasOwn(target, id), 'Duplicate configuration field: ' + field);
+      let value;
+      try {
+        value = JSON.parse(config);
+      } catch {
+        throw new Error('Invalid configuration JSON for ' + key + ': ' + field);
+      }
+      assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'Expected a configuration object for ' + field);
+      if (dailySection) assert.match(sectionDate, /^\d{4}-\d{2}-\d{2}$/);
+      target[id] = value;
+    }
+
+    if (image || imagePath || alt || altZh || imageCredit || imageSource) {
+      assert.match(image, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Invalid image key');
+      assert.ok(!Object.hasOwn(images, image), 'Duplicate image key ' + image);
+      assert.ok(alt && altZh, 'Add alt text in both languages for ' + image);
+      if (storedImagePattern.test(imagePath)) {
+        assert.ok(fs.existsSync(path.join(output, imagePath)), 'Missing stored image ' + imagePath);
+      } else {
+        let url;
+        try { url = new URL(imagePath); } catch { /* Report the image key below. */ }
+        assert.ok(url?.protocol === 'https:' && !url.username && !url.password && imageExtension.test(url.pathname),
+          'Expected a stored image path or a direct HTTPS image URL for ' + image);
+        assert.ok(imageCredit && imageSource, 'Add an attribution and source for external image ' + image);
+      }
+      if (imageCredit || imageSource) {
+        assert.ok(imageCredit && imageSource && new URL(imageSource).protocol === 'https:', 'Invalid photo credit for ' + image);
+      }
+      images[image] = { path: imagePath, alt: [alt, altZh], credit: imageCredit || undefined, source: imageSource || undefined };
+    }
+
+    if (scheduleDate) {
+      assert.match(start, /^(?:[01]\d|2[0-3]):[0-5]\d$/);
+      const minutes = Number(duration);
+      assert.ok(Number.isInteger(minutes) && minutes > 0, 'Invalid duration on ' + scheduleDate);
+      const stops = schedules[scheduleDate] ??= [];
+      assert.equal(Number(scheduleOrder), stops.length + 1, 'Invalid schedule order on ' + scheduleDate);
+      stops.push([start, minutes]);
+    }
+
+    if (!date) {
+      assert.ok(!row.slice(1, 11).some(Boolean) && !row.slice(18, 24).some(Boolean) && !timeZh && !typeZh,
+        'An itinerary or translation row in ' + key + ' is missing its date');
+      continue;
+    }
+    assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
+    const timestamp = new Date(date);
+    assert.ok(Number.isFinite(+timestamp) && timestamp.toISOString().slice(0, 10) === date, 'Invalid itinerary date ' + date);
+    assert.ok(title && time && stop && type && note, 'Incomplete itinerary row on ' + date);
+    if (days.at(-1)?.date !== date) {
+      assert.ok(!days.length || +timestamp - Date.parse(days.at(-1).date) === 86_400_000,
+        'Trip dates must be chronological and consecutive: ' + date);
+      assert.equal(Number(dayNumber), days.length + 1, 'Day numbering must start at 1');
+      assert.ok(summary && titleZh && summaryZh, 'Missing bilingual day title or overview for ' + date);
+      days.push({ date, label: dateLabel.format(timestamp).replace(',', ''), title, titleZh, summary, summaryZh, lodging: lodging || null, stops: [] });
+    }
+    const day = days.at(-1);
+    assert.equal(Number(dayNumber), days.length, 'Incorrect day number for ' + date);
+    assert.equal(Number(order), day.stops.length + 1, 'Invalid stop order on ' + date);
+    assert.ok(stopZh && noteZh && timeZh && typeZh, 'Missing translation for stop ' + order + ' on ' + date);
+    if (id) {
+      assert.match(id, slugPattern, 'Invalid Stop ID on ' + date);
+      assert.ok(!day.stops.some(stop => stop.id === id), 'Duplicate Stop ID ' + id + ' on ' + date);
+    }
+    day.stops.push({ id: id || undefined, time, timeZh, title: stop, titleZh: stopZh, type, typeZh, note, noteZh });
+    if (recommendation || recommendationZh) {
+      assert.ok(recommendation && recommendationZh, 'Missing recommendation translation on ' + date);
+      assert.ok(!day.recommendation, 'Duplicate recommendation cells on ' + date);
+      day.recommendation = [recommendation, recommendationZh];
+    }
+  }
+  assert.ok(days.length, 'Empty itinerary for ' + key);
+  const dates = new Set(days.map(day => day.date));
+  for (const date of [...Object.keys(sections.arrival), ...Object.keys(sections.route), ...Object.keys(schedules)]) {
+    assert.ok(dates.has(date), 'Configuration date is outside the trip: ' + date);
+  }
+  const estimates = sections.estimatedSteps;
+  for (const date of Object.keys(estimates?.perStopByDate ?? {})) {
+    assert.ok(dates.has(date), 'Per-stop estimate date is outside the trip: ' + date);
+  }
+  for (const day of days) reconcileDay(day, sections.route[day.date], schedules, estimates);
+  return { days, sections, images, schedules };
+}
+
+function stopOrder(day, { sourceId, sourceOrder }, label) {
+  if (!sourceId && sourceOrder === undefined) return undefined;
+  const order = sourceId ? day.stops.findIndex(stop => stop.id === sourceId) + 1 : sourceOrder;
+  assert.ok(Number.isInteger(order) && order >= 1 && order <= day.stops.length,
+    'Unknown ' + label + ' source stop on ' + day.date + ': ' + (sourceId ?? sourceOrder));
+  return order;
+}
+
+function reconcileDay(day, route, schedules, estimates = {}) {
+  const date = day.date;
+  const schedule = schedules[date] ?? [];
+  const routeStops = route?.stops ?? [];
+  const parts = new Set();
+  const overlay = routeStops.map((stop, index) => {
+    const sourceOrder = stopOrder(day, stop, 'route');
+    if (stop.sourcePart !== undefined) {
+      assert.ok(sourceOrder, 'A route source part must reference a stop on ' + date);
+      assert.match(stop.sourcePart, slugPattern, 'Invalid route source part on ' + date);
+    }
+    if (sourceOrder) {
+      const key = sourceOrder + ':' + (stop.sourcePart ?? '');
+      assert.ok(!parts.has(key), 'Duplicate source stop overlay on ' + date + ': ' + key);
+      parts.add(key);
+    }
+    return { stop: sourceOrder ? { ...stop, sourceOrder } : stop, time: schedule[index] };
+  });
+
+  let cards = overlay;
+  if (!cards.length || cards.some(({ stop }) => stop.sourceOrder)) {
+    const ordered = day.stops.flatMap((stop, index) => {
+      const sourceOrder = index + 1;
+      const matches = overlay.filter(card => card.stop.sourceOrder === sourceOrder);
+      return matches.length ? matches : [{ stop: { sourceOrder }, time: overlay.length ? undefined : schedule[index] }];
+    });
+    if (overlay.every(({ stop }) => stop.sourceOrder)) cards = ordered;
+    else cards = [...overlay, ...ordered.filter(card => !overlay.includes(card))];
+  }
+
+  if (route) route.stops = cards.map(card => card.stop);
+  if (route && schedule.length) {
+    assert.ok(schedule.length <= Math.max(routeStops.length, cards.length), 'Extra schedule entries on ' + date);
+    if (schedule.length <= routeStops.length) schedules[date] = cards.map(card => card.time ?? null);
+  }
+  const perStop = new Map();
+  for (const entry of estimates.perStopByDate?.[date] ?? []) {
+    const order = stopOrder(day, entry, 'step estimate');
+    assert.ok(order && Number.isSafeInteger(entry.steps) && entry.steps >= 0, 'Invalid per-stop estimate on ' + date);
+    assert.ok(!perStop.has(order), 'Duplicate per-stop estimate on ' + date + ': ' + order);
+    perStop.set(order, entry.steps);
+  }
+  const visible = route ? route.stops : day.stops;
+  const exact = visible.some(stop => stop.estimatedSteps !== undefined);
+  if (perStop.size || exact || estimates.defaultPerStop !== undefined) {
+    const detailedOrders = new Set(visible.filter(stop => stop.estimatedSteps !== undefined).map(stop => stop.sourceOrder));
+    const counted = new Set();
+    let total = 0;
+    for (const [index, stop] of visible.entries()) {
+      const order = route ? stop.sourceOrder : index + 1;
+      let amount = stop.estimatedSteps;
+      if (amount === undefined && (!order || !counted.has(order) && !detailedOrders.has(order))) {
+        amount = perStop.get(order) ?? estimates.defaultPerStop;
+      }
+      if (order) counted.add(order);
+      if (amount === undefined) continue;
+      assert.ok(Number.isSafeInteger(amount) && amount >= 0, 'Invalid stop step estimate on ' + date);
+      stop.estimatedSteps = amount;
+      total += amount;
+    }
+    const roundTo = estimates.roundTo ?? 1;
+    assert.ok(Number.isSafeInteger(roundTo) && roundTo > 0, 'Invalid step rounding increment');
+    day.estimatedSteps = Math.round(total / roundTo) * roundTo;
+    return;
+  }
+  const baseline = estimates.byDate?.[date];
+  if (baseline === undefined) return;
+  const baselineCount = estimates.baselineStopCountByDate?.[date] ?? day.stops.length;
+  const adjustment = estimates.stepsPerAddedAttraction ?? 0;
+  assert.ok([baseline, baselineCount, adjustment].every(value => Number.isSafeInteger(value) && value >= 0),
+    'Invalid legacy step baseline or adjustment on ' + date);
+  const difference = day.stops.length - baselineCount;
+  day.estimatedSteps = Math.max(0, baseline + difference * adjustment);
+}
+
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+
+function english(value) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function fallback(entry, { days, sections }) {
+  const intro = english(sections.overview?.title) ?? entry.name;
+  const markup = days.map(day => {
+    const route = sections.route[day.date];
+    const title = route?.overviewTitle ?? sections.arrival[day.date]?.overviewTitle ?? day.title;
+    const stops = (route?.stops ?? day.stops).map(stop => {
+      const card = stop.sourceOrder ? { ...day.stops[stop.sourceOrder - 1], ...stop } : stop;
+      return '<li><strong>' + escapeHtml(english(card.title)) + '</strong> · ' + escapeHtml(english(card.time)) +
+        '<br>' + escapeHtml(english(card.note)) + '</li>';
+    }).join('');
+    return '<details><summary>' + escapeHtml(day.label + ' · ' + english(title)) + '</summary><p>' +
+      escapeHtml(day.summary) + '</p><ul>' + stops + '</ul></details>';
+  }).join('');
+  return '<h2>' + escapeHtml(intro) + '</h2>' + markup;
+}
+
+async function main() {
+  const [snapshot, verification, extra] = process.argv.slice(2);
+  assert.ok(!extra, 'Usage: node scripts/import-website-data.cjs [snapshot.json] [verification.json]');
+  if (verification) {
+    assert.notEqual(fs.realpathSync(snapshot), fs.realpathSync(verification), 'Verification requires a separate Sheets read');
+  }
+  const sheets = snapshot ? read(snapshot) : await loadSheets();
+  const confirmation = verification ? read(verification) : snapshot ? null : await loadSheets();
+  const digest = sourceDigest(sheets);
+  let sourceVerifiedAt;
+  if (confirmation) {
+    assert.ok(sheets.pastTrips && confirmation.pastTrips, 'Verified releases require the Past Trips tab in both reads');
+    const first = freshReadTime(sheets.retrievedAt);
+    const second = freshReadTime(confirmation.retrievedAt);
+    assert.ok(second > first, 'Verification must be a later Sheets read');
+    assert.equal(sourceDigest(confirmation), digest, 'Google Sheets changed during import. Read both sources again.');
+    sourceVerifiedAt = confirmation.retrievedAt;
+  }
+  const entries = readRegistry(sheets.registry);
+  const pastTrips = readArchive(sheets.pastTrips, entries);
+  const template = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
+  const previous = fs.existsSync(dataFile) ? read(dataFile).registry : [];
+  const registry = entries.map(({ spreadsheet, ...entry }, index) => ({
+    ...entry, href: index === 0 ? '/' : '/' + entry.key + '/'
+  }));
+  const trips = Object.fromEntries(registry.map(({ key }) => {
+    assert.ok(Object.hasOwn(sheets, key), 'Missing Website Data for ' + key);
+    return [key, importTrip(sheets[key], key)];
+  }));
+  const data = {
+    registry, pastTrips, trips,
+    sourceDigest: digest,
+    sourceVerified: Boolean(confirmation),
+    sourceVerifiedAt,
+    snapshotVersion: process.env.SITE_SNAPSHOT_VERSION || undefined,
+    updated: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Singapore' }).format(new Date(sourceVerifiedAt ?? Date.now()))
+  };
+  assert.match(data.updated, /^\d{4}-\d{2}-\d{2}$/, 'Expected a YYYY-MM-DD snapshot date');
+  const pages = renderPages(data, template);
+  for (const [file, html] of pages) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, html);
+  }
+  const paths = new Set(pages.keys());
+  for (const { key } of previous) {
+    if (!/^[a-z][a-z0-9-]*$/.test(key)) continue;
+    const file = path.join(output, key, 'index.html');
+    if (!paths.has(file)) fs.rmSync(file, { force: true });
+  }
+  fs.writeFileSync(dataFile, JSON.stringify(data) + '\n');
+}
+
+function renderPages(data, template) {
+  assert.ok(template.includes('<!--TRIP_LINKS-->') && template.includes('<!--TRIP_DATA-->') &&
+    template.includes('<!--FALLBACK-->'), 'Missing page template placeholders');
+  const json = JSON.stringify(data).replaceAll('<', '\\u003c');
+  const navigation = data.registry.map(entry => '<a href="' + entry.href + '" class="trip-link">' +
+    '<span aria-hidden="true">' + escapeHtml(entry.flag) + '</span><span>' + escapeHtml(entry.name) +
+    '</span><span class="trip-code">#' + escapeHtml(entry.code) + '</span></a>').join('\n');
+  return new Map(data.registry.map(entry => [path.join(output, entry.href, 'index.html'), template
+    .replace('<!--TRIP_LINKS-->', () => navigation)
+    .replace('<!--FALLBACK-->', () => fallback(entry, data.trips[entry.key]))
+    .replace('__TRIP_SLUG__', () => entry.key)
+    .replace('<!--TRIP_DATA-->', () => json)
+  ]));
+}
+
+if (require.main === module) {
+  main().catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { importTrip, readRegistry, renderPages, sourceDigest };

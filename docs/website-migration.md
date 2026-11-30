@@ -1,5 +1,33 @@
-# Website migration
+# Emilie Travel development and release
 
-The website source is not yet imported. Export complete source, assets, dependency manifests and publisher configuration from the owning workspace, excluding secrets and personal booking data. Record the deployed version. Import on a feature branch and verify build and preview against the live site. Preserve Google Sheets Trip Registry and per-trip Website Data contracts. Test mobile layouts, bilingual toggle, weather boundaries, itinerary numbering, booking cards, links and refresh with synthetic fixtures. Verify hosting and rollback before switching production. Do not claim deployment or synchronization until verified.
+The imported baseline is Sites version 68, source commit `8621c91c33bf2c1e6d35afc7764a3f6c25cde6ea`. The application lives in [website/](../website/). Work from feature branches and review application changes in GitHub. Keep the existing memory workflow and travel knowledge in the repository root. [AGENTS.md](../AGENTS.md) governs conflicts with legacy instructions.
 
-Current approved rules override conflicting legacy guidance; retain useful nonconflicting travel knowledge. Archive history through Git rather than duplicating active instructions.
+## Develop and preview
+
+From the repository root:
+
+```sh
+cd website
+node scripts/test-website.cjs
+node scripts/test-website.cjs --preview
+python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
+```
+
+Use Node.js 24. The static application has no npm dependencies. It loads pinned Leaflet 1.9.4 from its CDN and uses the existing map and weather providers at runtime. Python is only used for the local preview server. The synthetic preview has two trips, a Day 2 illustrated weather button and a sample flight. Its second trip is at `/sample/`. The preview command refuses to overwrite an existing snapshot. Use a separate checkout or move the current generated pages and `trips.json` out before switching datasets.
+
+GitHub Actions runs the release validators against synthetic Sheets-shaped data and tests Day 1 numbering, the forecast window and historical fallback. It also checks for tracked generated itinerary files. For layout or interaction changes, preview narrow and desktop widths, switch between English and Chinese, open the hourly panel, collapse and expand a flight card, and use Refresh. The CI job receives no Google credentials.
+
+## Google Sheets and private data
+
+The Trip Registry and each trip's Website Data tab remain the data source. The importer reads them during a build and generates static pages. The Sites Database tab refers to hosted database storage. See the [Sheets release instructions](../website/README.md#refresh-the-site) for verified connector snapshots or a scoped Sheets token. Keep snapshots, generated HTML, `dist/trips.json`, and build archives out of GitHub. Both generated trip pages embed the entire itinerary dataset, including any private booking fields exported by the Sheets. Review the fields and site audience before publishing a data build. Restrict local real-data previews to loopback.
+
+For a local comparison, place the trusted Sites build in a private directory outside the GitHub checkout and run `node scripts/test-website.cjs --baseline /absolute/path/to/baseline/dist` from `website/`. This renders the trusted snapshot in memory and compares each route against the baseline HTML. The comparison emits no itinerary data.
+
+## Publish to the existing Site
+
+1. Check out the reviewed GitHub commit. Run the tests and build a fresh, verified Sheets snapshot with `node scripts/prepare-release.cjs`. Stop if the release gate fails.
+2. Use a separate authenticated checkout of the existing Sites source repository. Carry over that GitHub commit's application files and the verified build, retaining `.openai/hosting.json` and the existing Sites project ID. Record the originating GitHub SHA in the release commit for traceability. Check that the Sites diff consists of the reviewed application changes and the intended data refresh.
+3. Using the Sites publishing workflow, push the exact deployment source to the Sites-managed repository, archive its static output, and save the version from that commit. Verify the archive includes the generated routes and assets and excludes credentials, raw Sheets snapshots and working files.
+4. Record the current live version and verify what archive and commit it uses. Deploy only after preview, parity and rollback are verified and the user authorizes switching production. Verify the published URL and both trips after deployment. If the smoke check fails, redeploy the prior saved Sites version and verify its live URL.
+
+GitHub Actions runs checks only. The available Sites publishing operation uses a commit in the Site's own source repository. A direct GitHub-to-Sites production link is unverified and is not part of this workflow. The GitHub repository is the code authoring location and the Sites repository remains the publishing mirror.

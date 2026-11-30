@@ -1,0 +1,146 @@
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const template = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
+const { importTrip, renderPages } = require('./import-website-data.cjs');
+const headers = [
+  'Date', 'Day', 'City', 'Overview', 'Stay', 'Order', 'Time', 'Stop', 'Type', 'Details',
+  'Stop ID', 'Website field', 'Configuration (JSON)', '', '', '', '', '',
+  'Day title (中文)', 'Overview (中文)', 'Stop (中文)', 'Details (中文)', 'Agent recommendation (EN)',
+  'Agent recommendation (中文)', 'Image key', 'Site image path', 'Alt (EN)', 'Alt (中文)'
+];
+
+function date(offset) {
+  return new Date(Date.UTC(2099, 0, 1 + offset)).toISOString().slice(0, 10);
+}
+
+function tripRows(start) {
+  const day = offset => {
+    const row = [date(start + offset), offset + 1, 'Example City', 'An example itinerary.', '', 1,
+      '09:00am', 'Example Garden', 'Visit', 'Walk through the garden.', 'example-garden'];
+    Object.assign(row, { 18: '示例城市', 19: '示例行程', 20: '示例花园', 21: '游览花园。', 28: '09:00', 29: '游览' });
+    return row;
+  };
+  const section = (name, value) => [...Array(11).fill(''), name, JSON.stringify(value)];
+  const illustration = Array(24).fill('');
+  illustration.push('example-art', '/images/jp3/uji-osaka-banner.webp', 'Sample watercolor', '示例水彩画');
+  const flight = {
+    date: date(start), number: 'ZZ101', departureTerminal: '1',
+    route: 'Example Airport → Sample Airport', routeZh: '示例机场 → 样本机场', time: '09:00',
+    travellers: [{ id: 'example', en: 'Example Traveller', zh: '示例旅客', bookingCode: 'TEST01' }]
+  };
+  return [headers, day(0), day(1), illustration,
+    section('bookings', { flights: [flight] }),
+    section('weather', { [date(start + 1)]: ['Example City', '示例城市', 35, 135] }),
+    section('weatherHistory', {
+      source: 'Synthetic fixture', referenceSeasons: ['2098'],
+      hoursByDate: { [date(start + 1)]: Array.from({ length: 24 }, (_, i) => i) }
+    }),
+    section('route ' + date(start + 1), {
+      title: ['Example Garden Day', '示例花园日'], illustratedHeader: true, illustration: 'example-art',
+      artwork: { subject: ['Garden', '花园'], place: ['Example City', '示例城市'],
+        season: ['Winter', '冬季'], source: 'https://example.org/art' },
+      stops: [{ sourceOrder: 1 }]
+    })
+  ];
+}
+
+function snapshot() {
+  return {
+    registry: [
+      ['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Time zone', 'Spreadsheet ID'],
+      ['example', 'FIX01', 'Example', '示例', '🗺️', 'Asia/Tokyo', 'fixture-example'],
+      ['sample', 'FIX02', 'Sample', '样本', '🗺️', 'Asia/Shanghai', 'fixture-sample']
+    ],
+    pastTrips: [['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Month', 'Planner filename']],
+    example: tripRows(0), sample: tripRows(2)
+  };
+}
+
+async function checkWeather() {
+  const htmlScript = template.match(/<script>\n([\s\S]*?)<\/script>/)[1];
+  const weatherSource = htmlScript.slice(htmlScript.indexOf('const weatherCache'), htmlScript.indexOf('function weatherHeadline'));
+  const forecastSource = htmlScript.slice(htmlScript.indexOf('function forecastHours'), htmlScript.indexOf('function weatherChart'));
+  const conditionSource = htmlScript.match(/^function weatherCondition\(code\)\{[\s\S]*?^\}/m)[0];
+  const context = { AbortSignal, URLSearchParams, local: en => en, localDate: date(0), activeTrip: { timezone: 'Asia/Tokyo' } };
+  const readings = Array.from({ length: 24 }, (_, hour) => hour + 2);
+  context.tripData = { sections: { weather: { 'Example City': ['Example City', '示例城市', 35, 135] },
+    weatherHistory: { hoursByDate: { [date(16)]: readings, [date(1)]: readings } } } };
+  let forecastRequests = 0;
+  context.fetch = async url => {
+    forecastRequests++;
+    const forecastDate = new URL(url).searchParams.get('start_date');
+    if (forecastDate === date(1)) throw new Error('Test forecast failure');
+    return { ok: true, json: async () => ({
+      daily: { time: [forecastDate], weather_code: [2] },
+      hourly: { time: readings.map((_, i) => forecastDate + 'T' + String(i).padStart(2, '0') + ':00'),
+        temperature_2m: readings }
+    }) };
+  };
+  const weather = vm.runInNewContext(weatherSource + forecastSource + conditionSource +
+    '\n({ inForecast, weatherReport, weatherCondition })', context);
+  const day = offset => ({ date: date(offset), title: 'Example City' });
+  assert.equal(weather.inForecast(day(-1)), false);
+  assert.equal(weather.inForecast(day(0)), true);
+  assert.equal(weather.inForecast(day(15)), true);
+  assert.equal(weather.inForecast(day(16)), false);
+  assert.equal((await weather.weatherReport(day(15))).forecast.daily.weather_code[0], 2);
+  assert.equal(weather.weatherCondition(2)[1], '⛅');
+  assert.equal(weather.weatherCondition(undefined)[1], '🌡️');
+  assert.equal((await weather.weatherReport(day(16))).hours.length, 24);
+  assert.equal((await weather.weatherReport(day(1))).forecast, null);
+  assert.equal(forecastRequests, 2);
+}
+
+function checkLiveParity(baseline) {
+  const data = JSON.parse(fs.readFileSync(path.join(baseline, 'trips.json'), 'utf8'));
+  for (const [rendered, html] of renderPages(data, template)) {
+    const file = path.relative(path.join(root, 'dist'), rendered);
+    assert.ok(Buffer.from(html).equals(fs.readFileSync(path.join(baseline, file))), 'Baseline page differs: ' + file);
+  }
+  console.log('Both rendered pages match the production baseline byte for byte.');
+}
+
+async function main() {
+  if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'emilie-fixture-'));
+  try {
+    const fixture = snapshot();
+    const wrongDay = tripRows(0);
+    wrongDay[1][1] = 0;
+    assert.throws(() => importTrip(wrongDay, 'example'), /Day numbering must start at 1/);
+    if (process.argv.includes('--preview')) {
+      assert.ok(!fs.existsSync(path.join(root, 'dist/trips.json')), 'An itinerary snapshot already exists. Move it aside before generating the preview.');
+    }
+    const first = path.join(scratch, 'first.json');
+    const second = path.join(scratch, 'second.json');
+    fs.writeFileSync(first, JSON.stringify({ ...fixture, retrievedAt: new Date(Date.now() - 1000).toISOString() }));
+    fs.writeFileSync(second, JSON.stringify({ ...fixture, retrievedAt: new Date().toISOString() }));
+    if (process.argv.includes('--preview')) {
+      execFileSync(process.execPath, [path.join(__dirname, 'import-website-data.cjs'), first], { stdio: 'inherit' });
+    } else {
+      const app = path.join(scratch, 'website');
+      for (const part of ['src', 'scripts', 'dist']) {
+        fs.cpSync(path.join(root, part), path.join(app, part), {
+          recursive: true,
+          filter: source => {
+            const relative = path.relative(root, source);
+            return !/^dist\/(?:[^/]+\/)?index\.html$/.test(relative) && relative !== 'dist/trips.json';
+          }
+        });
+      }
+      execFileSync(process.execPath, [path.join(app, 'scripts/prepare-release.cjs'), first, second], { stdio: 'inherit' });
+      await checkWeather();
+      console.log('Verified Day 1 numbering, the 15-day forecast boundary, and historical fallback.');
+    }
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+main().catch(error => { console.error(error.message); process.exitCode = 1; });
