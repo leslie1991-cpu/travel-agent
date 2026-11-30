@@ -108,6 +108,86 @@ The gate records a digest of the matching data, checks the generated routes agai
 
 Use `node scripts/import-website-data.cjs /path/to/read1.json` for a local preview with one connector read. A preview snapshot does not pass the release gate. Site Refresh reloads the current deployed snapshot.
 
+## Preservation, privacy and release evidence
+
+Imports compare the proposed dataset with the previous generated dataset before
+replacing any output. Supply `--baseline /private/trusted/trips.json` to compare
+against a separately verified production snapshot. A synthetic preview is never
+a production baseline. A first verified import with no baseline requires explicit
+review and `--initialize-baseline`; do not use that flag to bypass missing history.
+Failed imports and release validation retain the last good output.
+
+Private before/after snapshots and digest-bound comparisons are written to
+`.private/itinerary-history/` (or `SITE_AUDIT_DIR`). Activities, optional stops,
+bookings, documents, stays and pending alternatives are checked for missing
+identities across dates. Moving an item is recorded as rescheduling. Preserve
+displaced items under the Sheet's `planning.items`; never resolve an alternative
+by silently replacing an existing activity.
+
+An explicitly approved destructive change needs `--approval /private/approval.json`:
+
+```json
+{
+  "beforeDigest": "digest from the comparison",
+  "afterDigest": "digest from the comparison",
+  "approvedBy": "reviewer",
+  "approvedAt": "ISO timestamp",
+  "changes": [{"id": "exact comparison identity", "reason": "explicit approval rationale"}]
+}
+```
+
+Private booking references, passenger details and documents require verified
+restricted Sites access. Pass `--site-project-id` and `--audience-evidence` with a
+private JSON file containing `audience: "restricted"`, `projectId`, HTTPS
+`siteUrl`, `checkedAt` and `verifiedBy`. The evidence must be under 15 minutes old
+and match the target project. Verify actual access controls before writing this
+evidence; it is an operator attestation, not an access-control configuration.
+The gate blocks release rather than silently stripping records. It does not
+authenticate the website; static output must never be placed on public hosting
+when it contains private data.
+
+`lastSuccessfulRefreshAt` records a verified fresh two-read/direct-Sheets import.
+The UI refresh button only reloads deployed data. It does not read Sheets or
+advance that timestamp.
+
+### Extended Sheet fields
+
+The local schema and synthetic regression fixtures support the following additive
+fields. Update the shared Website Schema after obtaining access before authoring
+these fields for another trip; existing Sheet content remains authoritative.
+
+- `route.walkingPlan`: stop-derived totals, optional source orders, assumptions,
+  terrain/rest notes and core-versus-all scenarios. `stop.walking` supports route
+  endpoints, terrain, stairs, accessibility, rests, maps and transport alternatives.
+  Step-derived distance uses 0.65 m per step and 2.5 km/h and is labelled estimated.
+- `route.pendingAlternatives` and `planning.items`: bilingual unresolved proposals
+  with stable identities and decision status; displaying them does not approve them.
+- Guide highlights support image keys, bilingual descriptions, closed availability,
+  and image-source proposals. A proposal is not a stored or reviewed photograph.
+  Run `node scripts/audit-images.cjs` to count stored/pending mappings, adding
+  `--require-complete` only when complete photography is a release requirement.
+  File/header checks do not establish subject accuracy or usage rights.
+- Booking checklist entries support passenger counts, required status, opening and
+  release times, payment details and available/missing documents. Optional and
+  on-site items do not count as outstanding required reservations.
+- A genuine long-haul red-eye may declare `itineraryRules.dayZero` with `date`,
+  `longHaulRedEye: true`, bilingual `reason` and HTTPS `source`. Ordinary arrivals
+  start at Day 1. Declaration date and first itinerary date must match.
+
+### Operator commands
+
+These are documented agent workflows, not new executable commands:
+
+- **REFRESH!** Read Registry/schema and every registered Sheet afresh; compare with
+  the trusted baseline, validate, test and follow the existing release workflow.
+  Stop on missing access, destructive differences or validation failures.
+- **AUDIT!** Read and compare current data; report preservation, booking, walking,
+  closure, source, image and document gaps. Do not infer missing confirmations.
+- **DEPLOY!** Test the reviewed commit, obtain fresh Sheet and audience evidence,
+  verify rollback and publish to the existing Sites project only.
+- **LEARN!** Save the exact standing rule and exceptions in repository instructions;
+  separately report whether the external travel plugin was updated.
+
 ## Compact rows
 
 Keep icons and disclosure indicators beside their labels in one row. Apply

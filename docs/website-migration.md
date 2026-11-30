@@ -25,6 +25,13 @@ For a local comparison, place the trusted Sites build in a private directory out
 
 ## Publish to the existing Site
 
+The release gate now also requires a trusted itinerary baseline and checks for
+unapproved missing activities, bookings, documents, stays and pending alternatives.
+See [preservation and privacy evidence](../website/README.md#preservation-privacy-and-release-evidence)
+for flags, digest-bound approvals and restricted-audience attestation. Never use a
+synthetic dataset as the production baseline. Local validation is not proof that
+the live site has been updated.
+
 1. Check out the reviewed GitHub commit. Run the tests and build a fresh, verified Sheets snapshot with `node scripts/prepare-release.cjs`. Stop if the release gate fails.
 2. Use a separate authenticated checkout of the existing Sites source repository. Carry over that GitHub commit's application files and the verified build, retaining `.openai/hosting.json` and the existing Sites project ID. Record the originating GitHub SHA in the release commit for traceability. Check that the Sites diff consists of the reviewed application changes and the intended data refresh.
 3. Using the Sites publishing workflow, push the exact deployment source to the Sites-managed repository, archive its static output, and save the version from that commit. Verify the archive includes the generated routes and assets and excludes credentials, raw Sheets snapshots and working files.
