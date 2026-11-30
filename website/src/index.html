@@ -593,9 +593,10 @@ function bookingChecklist(){
   const state=needsCheck?local('Opening date reached · check availability','已到预计开售日 · 请查询余票'):status[item.status]??item.status;
   const color=item.status==='confirmed_paid'?'is-paid':item.status==='confirmed_unpaid'?'is-unpaid':
    item.bookingRequired===true&&!['confirmed','waiting_window','cancelled'].includes(item.status)?'is-required':'';
-  const mandatory=item.bookingRequired===true&&!['confirmed','confirmed_paid','confirmed_unpaid'].includes(item.status)?'<p class="booking-status '+(item.status==='waiting_window'?'':'is-required')+'">'+
+  const mandatory=item.bookingRequired===true&&!['confirmed','confirmed_paid','confirmed_unpaid','cancelled'].includes(item.status)?'<p class="booking-status '+(item.status==='waiting_window'?'':'is-required')+'">'+
    local('Booking required','需要预订')+'</p>':'';
-  const passengerCount=Number.isInteger(item.passengerCount)?'<p>'+item.passengerCount+local(' passengers',' 位乘客')+'</p>':'';
+  const count=item.passengerCount??item.travellers;
+  const passengerCount=Number.isInteger(count)?'<p>'+count+local(' passengers',' 位乘客')+'</p>':'';
   const deadline=item.deadline?'<p>'+local('Booking deadline','预订截止')+' · '+esc(dateLabel(item.deadline))+'</p>':'';
   const payment=item.paymentStatus?'<p>'+local('Payment','付款')+' · '+esc(text(item.paymentStatus))+'</p>':'';
   const paymentDue=item.paymentDue?'<p>'+local('Payment due','付款安排')+' · '+esc(text(item.paymentDue))+'</p>':'';

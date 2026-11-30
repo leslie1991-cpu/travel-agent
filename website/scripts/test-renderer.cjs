@@ -139,6 +139,12 @@ function checkBookings() {
   assert.match(output, /Booking window not open/); assert.match(output, /Booking required/);
   assert.match(output, /4 passengers/); assert.match(output, /On-site purchase/);
   assert.match(output, /Cancelled/); assert.doesNotMatch(output, /\d+%/);
+  const cancelled=output.match(/<li><strong>cancelled<\/strong>[\s\S]*?<\/li>/)?.[0];
+  assert.ok(cancelled);
+  assert.doesNotMatch(cancelled, /Booking required|is-required/, 'Cancelled reservations must not request a new booking');
+  items[0].travellers=4;
+  delete items[0].passengerCount;
+  assert.match(context.bookingChecklist(), /4 passengers/, 'Legacy passenger-count field remains visible');
   assert.equal((output.match(/class="booking-status is-paid"/g) ?? []).length, 1);
   assert.equal((output.match(/class="booking-status is-unpaid"/g) ?? []).length, 1);
   assert.doesNotMatch(output, /undefined/);
