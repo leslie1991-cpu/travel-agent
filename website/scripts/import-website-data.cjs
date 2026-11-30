@@ -1,7 +1,10 @@
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const schema = require('./website-schema.cjs');
+const { compareItineraries, enforcePreservation, recordAudit } = require('./itinerary-diff.cjs');
+const { checkPrivacy } = require('./privacy-check.cjs');
 
 const root = path.join(__dirname, '..');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -13,7 +16,7 @@ const archiveColumns = ['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag
 const reservedSlugs = new Set(['images', 'assets', 'constructor', 'prototype', 'registry', 'pastTrips', 'retrievedAt', 'updated']);
 const slugPattern = /^[a-z][a-z0-9-]*$/;
 const columns = ['Date', 'Day', 'City', 'Overview', 'Stay', 'Order', 'Time', 'Stop', 'Type', 'Details'];
-const sectionNames = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances']);
+const sectionNames = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'planning']);
 const imageHeaders = ['Image key', 'Site image path', 'Alt (EN)', 'Alt (中文)'];
 const storedImagePattern = /^\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 const imageExtension = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
@@ -117,6 +120,7 @@ function importTrip(rows, key) {
   const sections = { arrival: {}, route: {} };
   const images = Object.create(null);
   const schedules = Object.create(null);
+  const stopIds = new Set();
   for (const row of rows.slice(1)) {
     const [date, dayNumber, title, summary, lodging, order, time, stop, type, note] = row;
     const [id, field, config, , scheduleDate, scheduleOrder, start, duration] = row.slice(10, 18);
@@ -191,7 +195,8 @@ function importTrip(rows, key) {
     assert.ok(stopZh && noteZh && timeZh && typeZh, 'Missing translation for stop ' + order + ' on ' + date);
     if (id) {
       assert.match(id, slugPattern, 'Invalid Stop ID on ' + date);
-      assert.ok(!day.stops.some(stop => stop.id === id), 'Duplicate Stop ID ' + id + ' on ' + date);
+      assert.ok(!stopIds.has(id), 'Duplicate Stop ID across itinerary dates in ' + key + ': ' + id);
+      stopIds.add(id);
     }
     day.stops.push({ id: id || undefined, time, timeZh, title: stop, titleZh: stopZh, type, typeZh, note, noteZh });
     if (recommendation || recommendationZh) {
@@ -320,9 +325,58 @@ function fallback(entry, { days, sections }) {
   return '<h2>' + escapeHtml(intro) + '</h2>' + markup;
 }
 
+function importArguments(args) {
+  const options = { snapshots: [] };
+  const valueFlags = new Map([['--baseline', 'baseline'], ['--approval', 'approval'],
+    ['--audience-evidence', 'audienceEvidence'], ['--site-project-id', 'siteProjectId']]);
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === '--initialize-baseline') options.initializeBaseline = true;
+    else if (arg === '--release') options.release = true;
+    else if (valueFlags.has(arg)) {
+      assert.ok(args[index + 1] && !args[index + 1].startsWith('--'), 'Missing value for ' + arg);
+      options[valueFlags.get(arg)] = args[++index];
+    } else {
+      assert.ok(!arg.startsWith('--'), 'Unknown import option: ' + arg);
+      options.snapshots.push(arg);
+    }
+  }
+  assert.ok(options.snapshots.length <= 2, 'Provide at most two independent Sheets snapshots');
+  return options;
+}
+
+// Preview imports also use a rollback transaction. Releases additionally stage and
+// validate a complete dist directory in prepare-release before swapping it in.
+function writeGeneratedFiles(pages, data, previousRegistry = []) {
+  const files = new Map([...pages, [dataFile, JSON.stringify(data) + '\n']]);
+  const stale = previousRegistry.map(({ key }) => /^[a-z][a-z0-9-]*$/.test(key) ?
+    path.join(output, key, 'index.html') : null).filter(file => file && !files.has(file));
+  const backup = new Map([...files.keys(), ...stale].map(file =>
+    [file, fs.existsSync(file) ? fs.readFileSync(file) : null]));
+  const staged = new Map();
+  try {
+    for (const [file, content] of files) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const temporary = file + '.candidate-' + randomUUID();
+      staged.set(file, temporary);
+      fs.writeFileSync(temporary, content, { flag: 'wx', mode: 0o600 });
+    }
+    for (const [file, temporary] of staged) fs.renameSync(temporary, file);
+    for (const file of stale) fs.rmSync(file, { force: true });
+  } catch (error) {
+    for (const [file, content] of backup) {
+      if (content === null) fs.rmSync(file, { force: true });
+      else fs.writeFileSync(file, content, { mode: 0o600 });
+    }
+    throw error;
+  } finally {
+    for (const temporary of staged.values()) fs.rmSync(temporary, { force: true });
+  }
+}
+
 async function main() {
-  const [snapshot, verification, extra] = process.argv.slice(2);
-  assert.ok(!extra, 'Usage: node scripts/import-website-data.cjs [snapshot.json] [verification.json]');
+  const options = importArguments(process.argv.slice(2));
+  const [snapshot, verification] = options.snapshots;
   if (verification) {
     assert.notEqual(fs.realpathSync(snapshot), fs.realpathSync(verification), 'Verification requires a separate Sheets read');
   }
@@ -338,10 +392,18 @@ async function main() {
     assert.equal(sourceDigest(confirmation), digest, 'Google Sheets changed during import. Read both sources again.');
     sourceVerifiedAt = confirmation.retrievedAt;
   }
+  assert.ok(!options.release || confirmation, 'Release requires two matching independent Sheets reads');
   const entries = readRegistry(sheets.registry);
   const pastTrips = readArchive(sheets.pastTrips, entries);
   const template = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
-  const previous = fs.existsSync(dataFile) ? read(dataFile).registry : [];
+  const baselineFile = options.baseline ? path.resolve(options.baseline) : dataFile;
+  const previousData = fs.existsSync(baselineFile) ? read(baselineFile) : null;
+  assert.ok(!options.baseline || previousData, 'The requested itinerary baseline does not exist');
+  assert.ok(!options.initializeBaseline || !previousData, 'Cannot reinitialize an existing itinerary baseline');
+  if (confirmation && !previousData) {
+    assert.ok(options.initializeBaseline,
+      'First verified import requires --initialize-baseline after explicitly reviewing the initial dataset.');
+  }
   const registry = entries.map(({ spreadsheet, ...entry }, index) => ({
     ...entry, href: index === 0 ? '/' : '/' + entry.key + '/'
   }));
@@ -349,27 +411,39 @@ async function main() {
     assert.ok(Object.hasOwn(sheets, key), 'Missing Website Data for ' + key);
     return [key, importTrip(sheets[key], key)];
   }));
+  for (const [key, trip] of Object.entries(trips)) schema.sectionKeys(trip.sections, key);
   const data = {
     registry, pastTrips, trips,
     sourceDigest: digest,
     sourceVerified: Boolean(confirmation),
     sourceVerifiedAt,
+    lastSuccessfulRefreshAt: sourceVerifiedAt,
     snapshotVersion: process.env.SITE_SNAPSHOT_VERSION || undefined,
     updated: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Singapore' }).format(new Date(sourceVerifiedAt ?? Date.now()))
   };
   assert.match(data.updated, /^\d{4}-\d{2}-\d{2}$/, 'Expected a YYYY-MM-DD snapshot date');
+  const approval = options.approval ? read(path.resolve(options.approval)) : undefined;
+  const report = compareItineraries(previousData, data);
+  const auditDirectory = process.env.SITE_AUDIT_DIR || path.join(root, '.private', 'itinerary-history');
+  try {
+    enforcePreservation(report, approval);
+    if (confirmation) checkPrivacy(data, {
+      restrictedAudience: options.audienceEvidence ? read(path.resolve(options.audienceEvidence)) : undefined,
+      expectedProjectId: options.siteProjectId
+    });
+  } catch (error) {
+    recordAudit(auditDirectory, previousData, data, report, 'blocked', approval);
+    throw error;
+  }
   const pages = renderPages(data, template);
-  for (const [file, html] of pages) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, html);
+  recordAudit(auditDirectory, previousData, data, report, 'prepared', approval);
+  try {
+    writeGeneratedFiles(pages, data, previousData?.registry);
+  } catch (error) {
+    recordAudit(auditDirectory, previousData, data, report, 'write-failed', approval);
+    throw error;
   }
-  const paths = new Set(pages.keys());
-  for (const { key } of previous) {
-    if (!/^[a-z][a-z0-9-]*$/.test(key)) continue;
-    const file = path.join(output, key, 'index.html');
-    if (!paths.has(file)) fs.rmSync(file, { force: true });
-  }
-  fs.writeFileSync(dataFile, JSON.stringify(data) + '\n');
+  recordAudit(auditDirectory, previousData, data, report, options.release ? 'release-staged' : 'local-imported', approval);
 }
 
 function renderPages(data, template) {
@@ -394,4 +468,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { importTrip, readRegistry, renderPages, sourceDigest };
+module.exports = { importArguments, importTrip, readRegistry, renderPages, sourceDigest, writeGeneratedFiles };
