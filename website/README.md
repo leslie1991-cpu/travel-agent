@@ -53,6 +53,41 @@ For a route with a map, add a `points` row and refer to these point keys in the 
 }
 ```
 
+## Day banner artwork
+
+Day banners use the existing shared renderer; each day's artwork is configured in
+Sheets rather than in rendering code. Keep the day title and weather disclosure as
+live HTML. Do not put titles, dates, temperatures, or controls into the image.
+
+1. Read the day's date, number, bilingual title, and stops in `Website Data`.
+   Choose a recognizable subject from those stops and verify its appearance and
+   season using a reliable visual reference.
+2. Prepare a panoramic watercolor image at a 3:1 aspect ratio. The approved
+   reference is 1500 × 500 pixels. Keep the upper-left title area and upper-right
+   weather area quiet, with the main artwork low in the frame and all four edges
+   feathered into warm ivory. The renderer supplies the heading mask and dark-mode
+   treatment. Inspect received artwork before resizing; do not stretch it or crop
+   away its subject. Preserve existing approved files.
+3. Save the reviewed WebP in `dist/images/<trip-code>/`. Add its image key, path,
+   and English/Chinese alt text to `Website Data` columns Y:AB. Keep source and
+   attribution information in AE:AF where applicable.
+4. In that date's existing `arrival YYYY-MM-DD` or `route YYYY-MM-DD` configuration
+   in L:M, set `illustratedHeader` to `true`, `illustration` to the image key, and
+   `artwork` to bilingual `subject`, `place`, and `season` pairs plus a verified
+   HTTPS `source`. Preserve all other configuration fields. Arrival days use the
+   `arrival` configuration when both are present.
+5. Import a private snapshot and run `node scripts/check-trips.cjs`. Confirm that
+   every requested day has an image file, bilingual alt text, and a matching
+   artwork configuration. Preview at narrow phone and desktop widths in both
+   languages; check long titles, light/dark themes, date navigation, and opening
+   and closing Hourly. Run `node scripts/test-website.cjs` before review.
+
+The synthetic preview exercises arrival and route banners without private trip
+data. It deliberately reuses the existing reference illustration; it does not
+stand in for newly commissioned artwork. Report image/renderer changes in the
+code diff and Sheets edits separately. Updating Sheets alone does not publish a
+site; follow the release workflow only when publishing has been authorized.
+
 ## Refresh the site
 
 The site renders a static snapshot. Sheet edits appear after import, validation, and deployment. Keep content intended for the site in the export tabs. The live site's audience applies to every exported field and link.
