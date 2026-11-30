@@ -122,6 +122,15 @@ for (const { key, href, flag } of data.registry) {
     }
   }
   const dates = new Set(days.map(day => day.date));
+  schema.planning(sections.planning, key + '/planning');
+  if (sections.itineraryRules?.dayZero) {
+    const declaration = sections.itineraryRules.dayZero;
+    schema.date(declaration.date, key + '/itineraryRules.dayZero.date');
+    assert.equal(declaration.date, days[0].date, 'Day 0 declaration must match first date: ' + key);
+    assert.equal(declaration.longHaulRedEye, true, 'Day 0 requires an explicitly declared long-haul red-eye: ' + key);
+    schema.pair(declaration.reason, key + '/itineraryRules.dayZero.reason');
+    schema.url(declaration.source, key + '/itineraryRules.dayZero.source');
+  }
   for (const [date, count] of Object.entries(sections.estimatedSteps?.byDate ?? {})) {
     assert.ok(dates.has(date), 'Step estimate date is outside the trip: ' + date);
     assert.ok(Number.isSafeInteger(count) && count >= 0, 'Expected a nonnegative whole step count: ' + date);
@@ -210,6 +219,20 @@ for (const { key, href, flag } of data.registry) {
     route.actions?.forEach(checkDirections);
     checkMap(route.map, date);
     checkDayArtwork(route, date, 'route');
+    const sourceDay = days.find(day => day.date === date);
+    schema.walkingPlan(route.walkingPlan, route.stops, key + '/route ' + date + '.walkingPlan', sourceDay.stops.length);
+    const alternativeIds = new Set();
+    const alternativeNames = new Set();
+    route.pendingAlternatives?.forEach((item, index) => {
+      const label = key + '/route ' + date + '.pendingAlternatives[' + index + ']';
+      schema.pair(item.name, label + '.name');
+      schema.pair(item.notes, label + '.notes');
+      if (item.id) unique(alternativeIds, item.id, 'pending alternative ID: ' + label);
+      unique(alternativeNames, item.name[0], 'pending alternative name: ' + label);
+      assert.ok(schema.present(item.status), 'Missing alternative decision status: ' + label);
+      if (item.proposedDate) schema.date(item.proposedDate, label + '.proposedDate');
+      item.sources?.forEach(source => schema.url(source, label + '.sources'));
+    });
     route.locations?.forEach(([, id]) => checkPoint(id));
     schema.recommendation(route.agentRecommendation, key + '/route ' + date + '.agentRecommendation');
     const routeReferences = new Set();
@@ -230,6 +253,15 @@ for (const { key, href, flag } of data.registry) {
       const title = Array.isArray(stop.title) ? stop.title[0] : stop.title;
       if (title) unique(routeStopNames, title, 'route attraction on ' + date + ': ' + title);
       if (stop.guide) schema.guide(stop.guide, key + '/route ' + date + '/' + (title ?? stop.sourceOrder), checkImage, warnings);
+      if (stop.optional !== undefined) assert.equal(typeof stop.optional, 'boolean', 'Use a boolean for optional stop: ' + date);
+      schema.walking(stop.walking, key + '/route ' + date + '.stops.walking');
+      if (stop.walkingEstimate) {
+        for (const field of ['distanceKm', 'movingMinutes']) {
+          assert.ok(Number.isFinite(stop.walkingEstimate[field]) && stop.walkingEstimate[field] >= 0,
+            'Invalid walking estimate: ' + key + '/route ' + date + '.stops.walkingEstimate.' + field);
+        }
+        assert.ok(schema.present(stop.walkingEstimate.method), 'Label the walking estimate method: ' + date);
+      }
       if (stop.leg) [stop.leg.from, stop.leg.to].forEach(checkPoint);
     }
     if (route.dinner) {
@@ -245,6 +277,13 @@ for (const { key, href, flag } of data.registry) {
     unique(hotelDates, date, 'hotel booking date: ' + date);
   });
   if (hotel?.voucher) schema.url(hotel.voucher, key + '/bookings.hotel.voucher');
+  sections.bookings?.documents?.forEach((document, index) => {
+    const label = key + '/bookings.documents[' + index + ']';
+    schema.pair(document.name, label + '.name');
+    if (document.url) schema.url(document.url, label + '.url');
+    assert.ok(!document.status || ['available', 'missing'].includes(document.status), 'Invalid document status: ' + label);
+    assert.ok(document.url || document.status === 'missing', 'Provide a document link or mark it missing: ' + label);
+  });
   const flightKeys = new Set();
   for (const flight of flights) {
     schema.date(flight.date, key + '/bookings flight ' + flight.number);

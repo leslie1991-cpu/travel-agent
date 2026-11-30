@@ -16,7 +16,7 @@ const archiveColumns = ['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag
 const reservedSlugs = new Set(['images', 'assets', 'constructor', 'prototype', 'registry', 'pastTrips', 'retrievedAt', 'updated']);
 const slugPattern = /^[a-z][a-z0-9-]*$/;
 const columns = ['Date', 'Day', 'City', 'Overview', 'Stay', 'Order', 'Time', 'Stop', 'Type', 'Details'];
-const sectionNames = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'planning']);
+const sectionNames = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'planning', 'itineraryRules']);
 const imageHeaders = ['Image key', 'Site image path', 'Alt (EN)', 'Alt (中文)'];
 const storedImagePattern = /^\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 const imageExtension = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
@@ -116,6 +116,21 @@ function importTrip(rows, key) {
   assert.deepEqual(rows[0].slice(18, 24), ['Day title (中文)', 'Overview (中文)', 'Stop (中文)', 'Details (中文)',
     'Agent recommendation (EN)', 'Agent recommendation (中文)'], 'Unexpected translation headers for ' + key);
 
+  const declarations = rows.slice(1).filter(row => row[11] === 'itineraryRules');
+  assert.ok(declarations.length <= 1, 'Duplicate configuration field: itineraryRules');
+  let dayZero;
+  if (declarations.length) {
+    let rules;
+    try { rules = JSON.parse(declarations[0][12]); } catch { throw new Error('Invalid configuration JSON for ' + key + ': itineraryRules'); }
+    dayZero = rules.dayZero;
+    if (dayZero) {
+      schema.date(dayZero.date, key + '/itineraryRules.dayZero.date');
+      assert.equal(dayZero.longHaulRedEye, true, 'Day 0 requires an explicitly declared long-haul red-eye');
+      schema.pair(dayZero.reason, key + '/itineraryRules.dayZero.reason');
+      schema.url(dayZero.source, key + '/itineraryRules.dayZero.source');
+    }
+  }
+  const firstDay = dayZero ? 0 : 1;
   const days = [];
   const sections = { arrival: {}, route: {} };
   const images = Object.create(null);
@@ -185,12 +200,13 @@ function importTrip(rows, key) {
     if (days.at(-1)?.date !== date) {
       assert.ok(!days.length || +timestamp - Date.parse(days.at(-1).date) === 86_400_000,
         'Trip dates must be chronological and consecutive: ' + date);
-      assert.equal(Number(dayNumber), days.length + 1, 'Day numbering must start at 1');
+      assert.equal(Number(dayNumber), days.length + firstDay, dayZero ? 'Declared red-eye itinerary must start at Day 0' : 'Day numbering must start at 1');
+      if (!days.length && dayZero) assert.equal(date, dayZero.date, 'Day 0 declaration must match the first itinerary date');
       assert.ok(summary && titleZh && summaryZh, 'Missing bilingual day title or overview for ' + date);
-      days.push({ date, label: dateLabel.format(timestamp).replace(',', ''), title, titleZh, summary, summaryZh, lodging: lodging || null, stops: [] });
+      days.push({ date, dayNumber: Number(dayNumber), label: dateLabel.format(timestamp).replace(',', ''), title, titleZh, summary, summaryZh, lodging: lodging || null, stops: [] });
     }
     const day = days.at(-1);
-    assert.equal(Number(dayNumber), days.length, 'Incorrect day number for ' + date);
+    assert.equal(Number(dayNumber), days.length - 1 + firstDay, 'Incorrect day number for ' + date);
     assert.equal(Number(order), day.stops.length + 1, 'Invalid stop order on ' + date);
     assert.ok(stopZh && noteZh && timeZh && typeZh, 'Missing translation for stop ' + order + ' on ' + date);
     if (id) {

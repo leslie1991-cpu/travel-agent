@@ -10,29 +10,43 @@ const shapes = {
   'estimatedSteps.aggregationRules': 'parallel splitDisplayStops newStopFallback roundTo',
   'estimatedSteps.perStopByDate.*[]': 'parallelGroup sourceId sourceOrder steps',
   finances: 'currency byCategory',
-  bookings: 'hotel flights',
-  bookingChecklist: 'asOf windowDatesAreEstimates releaseRulesChecked items',
-  'bookingChecklist.items[]': 'id category name date status bookingOpens notes bookingUrl releaseRule releaseTimeZone releaseTime releaseTimeSingapore releaseRuleVerified releaseSource releaseTimeLookup',
+  bookings: 'hotel flights documents',
+  'bookings.documents[]': 'name url status category',
+  bookingChecklist: 'asOf windowDatesAreEstimates releaseRulesChecked items categoryOrder completionRules',
+  'bookingChecklist.completionRules': 'exclude separate confirmed',
+  'bookingChecklist.items[]': 'id category name date status bookingOpens notes bookingUrl releaseRule releaseTimeZone releaseTime releaseTimeSingapore releaseRuleVerified releaseSource releaseTimeLookup bookingRequired passengerCount travellers deadline paymentStatus confirmationReference documents paymentDue restaurantOptions',
+  'bookingChecklist.items[].documents[]': 'name url status',
   'bookings.hotel': 'address addressZh breakfast breakfastZh cancellation cancellationZh checkIn checkInZh checkOut checkOutZh dates name nameZh phone phoneHref voucher',
   'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope',
   'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh',
   arrival: 'agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
-  route: 'actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title',
+  route: 'actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
+  'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
+  'route.walkingPlan.schedule[]': 'time activity',
+  'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
   'route.dinner': 'city directionLabel from groups intro',
   'route.dinner.groups[][][]': 'dish image name queue rating source',
-  'route.stops[]': 'choices estimatedSteps estimatedStepsMethod guide images leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type',
+  'route.stops[]': 'choices estimatedSteps estimatedStepsMethod guide images leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate',
+  'route.stops[].walkingEstimate': 'distanceKm movingMinutes method',
+  'route.stops[].walking': 'steps distanceKm minutes measurement kind start end entrance exit terrain stairs uphill accessibility taxiAlternative transitAlternative rest maps source difficulty',
   'route.stops[].leg': 'from icons mode preview steps title to',
   'route.stops[].suggestions': 'choices title',
-  'route.stops[].guide': 'about aboutExtended alternative bookingInfo closureWarnings facts gallery highlights label photoSpots restaurants shops source sources tips verification visitorInfo',
+  'route.stops[].guide': 'about aboutExtended alternative bookingInfo closureWarnings facts gallery highlights label photoSpots restaurants shops source sources tips verification visitorInfo researchStatus',
   'route.stops[].guide.alternative': 'name reason referenceAdmissionCNY source',
   'route.stops[].guide.shops[]': 'name description source',
-  'route.stops[].guide.restaurants[]': 'name address hours priceNote website source maps phone notes',
+  'route.stops[].guide.restaurants[]': 'name address hours priceNote website source maps phone notes dinnerBudgetJPY budgetBasis tabelogUrl reservationPolicy checked tabelogRating tabelogReviewCount reservationUrl',
   'route.stops[].guide.sources[]': 'url label',
   'route.stops[].guide.bookingInfo': 'bookingChannel bookingCheckDate bookingWindowDays checked currency notes referenceAdultReturnFare referenceTotal status travellers',
   'route.stops[].guide.gallery[]': 'image label source',
-  'route.stops[].guide.highlights[]': 'image imageSearch imageStatus label source',
-  'route.stops[].guide.visitorInfo': 'checked notes referenceAdultAdmissionCNY source status'
+  'route.stops[].guide.highlights[]': 'image imageSearch imageStatus label source description why imageAsset availability',
+  'route.stops[].guide.highlights[].imageAsset': 'filePage fileName author license status caption',
+  planning: 'items',
+  'planning.items[]': 'id name status reason sourceId proposedDate sources',
+  itineraryRules: 'dayZero',
+  'itineraryRules.dayZero': 'date longHaulRedEye reason source',
+  'route.stops[].guide.visitorInfo': 'checked notes referenceAdultAdmissionCNY source status referenceAdultAdmissionJPY referenceTotalJPY hours payment admission closureStart closureEnd affected'
 };
+shapes['bookingChecklist.items[].restaurantOptions[]'] = shapes['route.stops[].guide.restaurants[]'];
 
 for (const section of ['arrival', 'route']) {
   shapes[section + '.map'] = 'fit label loading markers walk walkSummary';
@@ -44,7 +58,7 @@ for (const section of ['arrival', 'route']) {
 const dictionaries = new Set(['points', 'weather', 'stays', 'finances.byCategory',
   'estimatedSteps.byDate', 'estimatedSteps.perStopByDate', 'estimatedSteps.baselineStopCountByDate',
   'weatherHistory.hoursByDate']);
-const names = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'arrival', 'route']);
+const names = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'arrival', 'route', 'planning', 'itineraryRules']);
 const present = value => typeof value === 'string' && Boolean(value.trim());
 const simpleDate = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -98,6 +112,12 @@ function bookingChecklist(value, label, allowedDates) {
   if (value.releaseRulesChecked) date(value.releaseRulesChecked, label + '.releaseRulesChecked');
   assert.equal(typeof value.windowDatesAreEstimates, 'boolean', label + '.windowDatesAreEstimates must be a boolean');
   assert.ok(Array.isArray(value.items), label + '.items must be an array');
+  if (value.categoryOrder) assert.ok(Array.isArray(value.categoryOrder) && value.categoryOrder.every(present), label + '.categoryOrder must contain category names');
+  if (value.completionRules) {
+    for (const [key, statuses] of Object.entries(value.completionRules)) {
+      assert.ok(Array.isArray(statuses) && statuses.every(present), label + '.completionRules.' + key + ' must contain statuses');
+    }
+  }
   const seen = new Set();
   for (const item of value.items) {
     const location = label + '/' + item.id;
@@ -106,8 +126,32 @@ function bookingChecklist(value, label, allowedDates) {
     seen.add(item.id);
     pair(item.name, location + '.name');
     pair(item.notes, location + '.notes');
-    assert.ok(['confirmed', 'confirmed_paid', 'partial', 'pending', 'optional', 'waiting_window'].includes(item.status),
+    assert.ok(['confirmed', 'confirmed_paid', 'confirmed_unpaid', 'partial', 'pending', 'optional', 'waiting_window',
+      'booking_required', 'booking_available', 'pending_confirmation', 'onsite', 'on_site', 'decision_required',
+      'decision_pending', 'reservation_check', 'cancelled'].includes(item.status),
       'Invalid checklist status: ' + location);
+    if (item.bookingRequired !== undefined) assert.equal(typeof item.bookingRequired, 'boolean', location + '.bookingRequired must be a boolean');
+    for (const field of ['passengerCount', 'travellers']) {
+      if (item[field] !== undefined) assert.ok(Number.isSafeInteger(item[field]) && item[field] > 0, location + '.' + field + ' must be a positive passenger count');
+    }
+    if (item.passengerCount !== undefined && item.travellers !== undefined) assert.equal(item.passengerCount, item.travellers, 'Passenger counts disagree: ' + location);
+    if (item.paymentStatus !== undefined) {
+      assert.ok(['paid', 'unpaid', 'partial', 'unknown', 'not_required'].includes(item.paymentStatus), 'Invalid payment status: ' + location);
+      if (item.status === 'confirmed_paid') assert.equal(item.paymentStatus, 'paid', 'Paid booking contradicts payment status: ' + location);
+      if (item.status === 'confirmed_unpaid') assert.ok(['unpaid', 'partial'].includes(item.paymentStatus), 'Unpaid booking contradicts payment status: ' + location);
+    }
+    if (item.deadline != null) {
+      date(item.deadline, location + '.deadline');
+      assert.ok(!item.date || item.deadline <= item.date, 'Booking deadline follows activity: ' + location);
+    }
+    item.documents?.forEach((document, index) => {
+      const label = location + '.documents[' + index + ']';
+      pair(document.name, label + '.name');
+      if (document.url) url(document.url, label + '.url');
+      assert.ok(!document.status || ['missing', 'available'].includes(document.status), 'Invalid document status: ' + label);
+      assert.ok(document.url || document.status === 'missing', 'Provide a document link or mark it missing: ' + label);
+    });
+    item.restaurantOptions?.forEach((item, index) => restaurant(item, location + '.restaurantOptions[' + index + ']'));
     assert.ok(present(item.category), 'Missing checklist category: ' + location);
     if (item.date !== null) assert.ok(allowedDates.has(item.date), 'Checklist date outside trip and related flights: ' + location);
     if (item.bookingOpens !== null) {
@@ -124,6 +168,17 @@ function bookingChecklist(value, label, allowedDates) {
     if (item.releaseRuleVerified !== undefined) assert.equal(typeof item.releaseRuleVerified, 'boolean', location + '.releaseRuleVerified must be a boolean');
     if (item.releaseRuleVerified || item.releaseRule) url(item.releaseSource, location + '.releaseSource');
   }
+}
+
+function restaurant(value, label) {
+  pair(value.name, label + '.name');
+  for (const field of ['notes', 'reservationPolicy']) if (value[field]) pair(value[field], label + '.' + field);
+  for (const field of ['website', 'source', 'maps', 'tabelogUrl', 'reservationUrl']) if (value[field]) url(value[field], label + '.' + field);
+  if (value.checked) date(value.checked, label + '.checked');
+  if (value.dinnerBudgetJPY) assert.ok(Array.isArray(value.dinnerBudgetJPY) && value.dinnerBudgetJPY.length === 2 &&
+    value.dinnerBudgetJPY.every(amount => Number.isFinite(amount) && amount >= 0) && value.dinnerBudgetJPY[1] >= value.dinnerBudgetJPY[0], 'Invalid dinner budget: ' + label);
+  if (value.tabelogRating !== undefined) assert.ok(Number.isFinite(value.tabelogRating) && value.tabelogRating >= 0 && value.tabelogRating <= 5, 'Invalid restaurant rating: ' + label);
+  if (value.tabelogReviewCount !== undefined) assert.ok(Number.isSafeInteger(value.tabelogReviewCount) && value.tabelogReviewCount >= 0, 'Invalid restaurant review count: ' + label);
 }
 
 function guide(value, label, checkImage, warnings) {
@@ -157,6 +212,7 @@ function guide(value, label, checkImage, warnings) {
       if (restaurant[field]) url(restaurant[field], location + '.' + field);
     }
   });
+  value.restaurants?.forEach((item, index) => restaurant(item, label + '.restaurants[' + index + ']'));
   if (value.alternative) {
     pair(value.alternative.name, label + '.alternative.name');
     pair(value.alternative.reason, label + '.alternative.reason');
@@ -165,6 +221,15 @@ function guide(value, label, checkImage, warnings) {
   value.highlights?.forEach((highlight, index) => {
     const location = label + '.highlights[' + index + ']';
     pair(highlight.label, location + '.label');
+    if (highlight.availability) assert.ok(['closed', 'unavailable', 'unverified', 'available'].includes(highlight.availability), 'Invalid highlight availability: ' + location);
+    for (const field of ['description', 'why']) {
+      if (highlight[field]) pair(highlight[field], location + '.' + field);
+    }
+    if (highlight.imageAsset) {
+      if (highlight.imageAsset.filePage) url(highlight.imageAsset.filePage, location + '.imageAsset.filePage');
+      if (highlight.imageAsset.caption) pair(highlight.imageAsset.caption, location + '.imageAsset.caption');
+      if (!highlight.image) warnings.add('Proposed image assets are not verified stored photographs.');
+    }
     if (highlight.image) checkImage(highlight.image);
     else if (highlight.imageSearch) warnings.add('Photo references remain pending for some highlights.');
     if (highlight.source) url(highlight.source, location + '.source');
@@ -184,6 +249,8 @@ function guide(value, label, checkImage, warnings) {
     for (const key of ['checked', 'bookingCheckDate']) {
       if (info[key]) date(info[key], label + '.' + field + '.' + key);
     }
+    for (const key of ['closureStart', 'closureEnd']) if (info[key]) date(info[key], label + '.' + field + '.' + key);
+    if (info.closureStart && info.closureEnd) assert.ok(info.closureStart <= info.closureEnd, 'Closure ends before it starts: ' + label);
   }
 }
 
@@ -198,4 +265,72 @@ function sectionKeys(sections, trip) {
   }
 }
 
-module.exports = { artwork, bookingChecklist, date, guide, pair, present, recommendation, sectionKeys, shapes, url };
+function walking(value, label) {
+  if (!value) return;
+  for (const field of ['steps', 'distanceKm', 'minutes']) {
+    if (value[field] !== undefined) assert.ok(Number.isFinite(value[field]) && value[field] >= 0,
+      'Expected nonnegative walking measurement: ' + label + '.' + field);
+  }
+  if (value.steps !== undefined) assert.ok(Number.isSafeInteger(value.steps), label + '.steps must be an integer');
+  if (value.measurement) assert.ok(['verified_route', 'estimate'].includes(value.measurement), 'Invalid walking measurement type: ' + label);
+  if (value.kind) assert.ok(['within_attraction', 'between_attractions', 'station', 'airport'].includes(value.kind), 'Invalid walking category: ' + label);
+  for (const field of ['start', 'end', 'entrance', 'exit', 'terrain', 'stairs', 'uphill', 'accessibility', 'taxiAlternative', 'transitAlternative', 'rest', 'difficulty']) {
+    if (value[field] !== undefined) pair(value[field], label + '.' + field);
+  }
+  for (const field of ['maps', 'source']) if (value[field]) url(value[field], label + '.' + field);
+  if (value.measurement === 'verified_route') url(value.source, label + '.source');
+}
+
+function walkingPlan(value, stops, label, sourceCount) {
+  if (!value) return;
+  for (const field of ['totalSteps', 'coreSteps', 'distanceKm', 'coreDistanceKm', 'movingMinutes']) {
+    if (value[field] !== undefined) assert.ok(Number.isFinite(value[field]) && value[field] >= 0, 'Expected nonnegative walking value: ' + label + '.' + field);
+  }
+  if (value.totalSteps !== undefined) assert.ok(Number.isSafeInteger(value.totalSteps), label + '.totalSteps must be an integer');
+  if (value.coreSteps !== undefined) assert.ok(Number.isSafeInteger(value.coreSteps), label + '.coreSteps must be an integer');
+  if (value.coreSteps !== undefined && value.totalSteps !== undefined) assert.ok(value.coreSteps <= value.totalSteps, 'Core steps exceed total steps: ' + label);
+  if (value.coreDistanceKm !== undefined && value.distanceKm !== undefined) assert.ok(value.coreDistanceKm <= value.distanceKm, 'Core distance exceeds total distance: ' + label);
+  const optionalOrders = value.optionalSourceOrders ?? [];
+  assert.ok(Array.isArray(optionalOrders) && optionalOrders.every(order => Number.isInteger(order) && order > 0 && order <= sourceCount),
+    'Invalid optional source stop: ' + label + '.optionalSourceOrders');
+  assert.equal(new Set(optionalOrders).size, optionalOrders.length, 'Duplicate optional source stop: ' + label);
+  if (value.restRule) pair(value.restRule, label + '.restRule');
+  value.schedule?.forEach((entry, index) => {
+    assert.ok(present(entry.time), 'Missing planning time: ' + label + '.schedule[' + index + ']');
+    pair(entry.activity, label + '.schedule[' + index + '].activity');
+  });
+  // Only check stored totals when every allowance is known. Never count unknown as zero.
+  if (stops.length && stops.every(stop => Number.isSafeInteger(stop.estimatedSteps))) {
+    const groups = new Map();
+    for (const [index, stop] of stops.entries()) {
+      const id = stop.parallelGroup ? 'parallel:' + stop.parallelGroup : 'stop:' + index;
+      const previous = groups.get(id) ?? { total: 0, core: 0 };
+      const optional = stop.optional === true || optionalOrders.includes(stop.sourceOrder);
+      previous.total = Math.max(previous.total, stop.estimatedSteps);
+      if (!optional) previous.core = Math.max(previous.core, stop.estimatedSteps);
+      groups.set(id, previous);
+    }
+    const total = [...groups.values()].reduce((sum, group) => sum + group.total, 0);
+    const core = [...groups.values()].reduce((sum, group) => sum + group.core, 0);
+    if (value.totalSteps !== undefined) assert.equal(value.totalSteps, total, 'Walking total differs from stop allowances: ' + label + '.totalSteps');
+    if (value.coreSteps !== undefined) assert.equal(value.coreSteps, core, 'Core walking total differs from stop allowances: ' + label + '.coreSteps');
+  }
+}
+
+function planning(value, label) {
+  if (!value) return;
+  assert.ok(Array.isArray(value.items), 'Expected planning items: ' + label);
+  const ids = new Set();
+  for (const item of value.items) {
+    assert.match(item.id, /^[a-z][a-z0-9-]*$/, 'Expected stable planning ID: ' + label);
+    assert.ok(!ids.has(item.id), 'Duplicate planning ID: ' + label);
+    ids.add(item.id);
+    pair(item.name, label + '/' + item.id + '.name');
+    pair(item.reason, label + '/' + item.id + '.reason');
+    assert.ok(['pending', 'deferred'].includes(item.status), 'Invalid planning status: ' + label);
+    if (item.proposedDate) date(item.proposedDate, label + '/' + item.id + '.proposedDate');
+    item.sources?.forEach(source => url(source, label + '/' + item.id + '.sources'));
+  }
+}
+
+module.exports = { artwork, bookingChecklist, date, guide, pair, present, planning, recommendation, sectionKeys, shapes, url, walking, walkingPlan };
