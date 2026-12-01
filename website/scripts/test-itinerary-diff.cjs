@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { compareItineraries, digest, enforcePreservation, inventory, recordAudit } = require('./itinerary-diff.cjs');
+const { compareItineraries, digest, enforcePreservation, inventory, recordAudit, removedFields } = require('./itinerary-diff.cjs');
 const { importTrip } = require('./import-website-data.cjs');
 
 const clone = value => structuredClone(value);
@@ -109,6 +109,40 @@ function testDiffs() {
 
   const serialized = JSON.stringify(compareItineraries(before, dataset()));
   assert.ok(!serialized.includes('TEST01') && !serialized.includes('ticket.pdf') && !serialized.includes('Example Museum'));
+}
+
+function testGuideLabels() {
+  const before = dataset();
+  before.trips.example.sections.route['2099-01-01'] = { stops: [{ sourceOrder: 1, guide: {
+    highlights: [{ label: ['Historic engine', '历史发动机'], imageSearch: 'Engine detail',
+      description: ['Keep the moving demonstration.', '保留动态演示。'], source: 'https://example.org/engine' },
+    { label: ['Original workshop', '原始工坊'], imageSearch: 'Workshop detail' }]
+  } }] };
+  const guide = value => value.trips.example.sections.route['2099-01-01'].stops[0].guide;
+  const after = clone(before);
+  guide(after).highlights[0].image = 'reviewed-engine';
+  guide(after).highlights.reverse();
+  enforcePreservation(compareItineraries(before, after));
+  for (const mutate of [
+    value => { delete guide(value).highlights[0].description; },
+    value => { delete guide(value).highlights[0].source; },
+    value => { guide(value).highlights.shift(); },
+    value => { guide(value).highlights[0].label = ['Different exhibit', '其他展品']; },
+    value => { guide(value).highlights[0].label[1] = '其他展品'; }
+  ]) {
+    const changed = clone(before); mutate(changed);
+    assert.throws(() => enforcePreservation(compareItineraries(before, changed)), /Unapproved itinerary/);
+  }
+  const labels = [{ label: ['Same title', '相同标题'], detail: ['First detail', '第一条'] },
+    { label: ['Same title', '相同标题'], detail: ['Second detail', '第二条'] }];
+  const changed = clone(labels); changed[0].detail = ['Changed detail', '已修改'];
+  assert.ok(removedFields(labels, changed, 'guide.highlights').length, 'Repeated labels cannot authorize an ambiguous rewrite');
+  const otherList = [{ label: ['Some label', '某标签'], text: ['Original content', '原内容'] }];
+  const enriched = clone(otherList); enriched[0].extra = 'Added';
+  assert.ok(removedFields(otherList, enriched, 'unrelatedList').length,
+    'Label matching is scoped to known guide lists, not arbitrary labelled data');
+  assert.ok(removedFields([['Original full account', '原有完整说明']], [['Short rewrite', '简短改写']]).length,
+    'Unreviewed bilingual rewrites in guide lists remain flagged');
 }
 
 const headers = ['Date', 'Day', 'City', 'Overview', 'Stay', 'Order', 'Time', 'Stop', 'Type', 'Details',
@@ -218,5 +252,6 @@ function testImportAndRelease() {
 }
 
 testDiffs();
+testGuideLabels();
 testImportAndRelease();
 console.log('Verified itinerary preservation, rescheduling, deferrals, explicit approvals, private audits, and transactional release failures.');

@@ -18,6 +18,19 @@ const populated = value => value !== undefined && value !== null && value !== ''
   (typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length > 0);
 const nameOf = value => value?.name ?? value?.title ?? value?.number;
 
+function listIdentity(value, allowLabels) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (populated(value.id) && String(value.id).trim()) return 'id:' + value.id;
+  const name = nameOf(value);
+  if (populated(name)) return 'name:' + normalize(name);
+  // Enhanced guides identify highlights/gallery entries by their bilingual label.
+  // Require BOTH languages; never infer equivalence from position or fuzzy text.
+  if (allowLabels && Array.isArray(value.label) && value.label.length === 2 && value.label.every(item => typeof item === 'string' && item.trim())) {
+    return 'label:' + digest(value.label.map(item => normalize(item)));
+  }
+  return null;
+}
+
 // No names, passenger details, references, or document URLs are emitted in reports.
 // Full versions are retained only in the private history directory.
 function inventory(data) {
@@ -115,11 +128,16 @@ function removedFields(before, after, prefix = '') {
     }
     const missing = [];
     const used = new Set();
+    const allowLabels = /^guide\.(?:highlights|gallery)$/.test(prefix);
     for (const [index, item] of before.entries()) {
-      const identity = item?.id ?? (item && typeof item === 'object' ? normalize(nameOf(item)) : null);
+      const identity = listIdentity(item, allowLabels);
       let next = after.findIndex((candidate, position) => !used.has(position) && digest(candidate) === digest(item));
-      if (next < 0 && identity) next = after.findIndex((candidate, position) => !used.has(position) &&
-        (candidate?.id ?? normalize(nameOf(candidate))) === identity);
+      // Duplicate label-only identities need exact matches or explicit review.
+      const unambiguousLabel = !identity?.startsWith('label:') ||
+        (before.filter(candidate => listIdentity(candidate, allowLabels) === identity).length === 1 &&
+         after.filter(candidate => listIdentity(candidate, allowLabels) === identity).length === 1);
+      if (next < 0 && identity && unambiguousLabel) next = after.findIndex((candidate, position) => !used.has(position) &&
+        listIdentity(candidate, allowLabels) === identity);
       if (next < 0) missing.push(prefix + '[' + index + ']');
       else {
         used.add(next);

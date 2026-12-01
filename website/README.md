@@ -124,6 +124,13 @@ identities across dates. Moving an item is recorded as rescheduling. Preserve
 displaced items under the Sheet's `planning.items`; never resolve an alternative
 by silently replacing an existing activity.
 
+Within guide highlights and galleries, an unchanged, unique bilingual `label`
+identifies the same item when it gains photos, descriptions or sources, or moves
+within the list. The checker still compares every existing field for loss. Both
+languages must match; duplicate labels, renamed highlights and rewritten facts or
+photo advice remain flagged for individual review. Do not copy obsolete wording
+back into Sheets merely to clear a flag, or blanket-approve all guide changes.
+
 An explicitly approved destructive change needs `--approval /private/approval.json`:
 
 ```json
