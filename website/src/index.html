@@ -91,6 +91,14 @@
  .day-timeline .leg-icon,.plain-timeline .leg-icon{left:calc(6px - var(--timeline-inset) - .75rem);top:.58rem;width:1.5rem;height:1.5rem;background:var(--paper)}
  .timeline-marker{position:absolute;left:6px;top:1.46rem;transform:translate(-50%,-50%);display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--border);border-radius:50%;background:var(--paper);color:var(--ink);pointer-events:none}
  .timeline-marker .line-icon{width:14px;height:14px}
+ .hotel-endpoint{position:relative;padding-inline-start:var(--timeline-inset);margin:.65rem 0}
+ .hotel-endpoint>.timeline-marker{top:1.1rem;z-index:1}
+ .hotel-endpoint::after{content:'';position:absolute;left:5px;top:1.1rem;bottom:-1rem;width:3px;background:var(--paper);pointer-events:none}
+ .hotel-endpoint>.stay-widget{margin:0;border-radius:14px}
+ .transfer-timeline>.hotel-endpoint{padding-inline-start:0}
+ .transfer-timeline>.hotel-endpoint>.timeline-marker{left:calc(0px - var(--transfer-rail-gap) - .5px)}
+ .transfer-timeline>.hotel-endpoint::after{left:calc(0px - var(--transfer-rail-gap) - 2px)}
+ .day-timeline:has(>.hotel-endpoint)::before,.plain-timeline:has(>.hotel-endpoint)::before{bottom:0}
  .timed-stop:has(>.rail-time)>.timeline-marker,.day-timeline:has(>.timed-stop:first-child>.rail-time)::before,.plain-timeline:has(>.timed-stop:first-child>.rail-time)::before{top:.62rem}
  .timed-stop.stop{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;padding:0 0 0 var(--timeline-inset);margin:.65rem 0;position:relative}
  .timed-stop.stop>.rail-time,.journey-time>.rail-time{justify-self:start;margin:0;padding:0 .45rem;border-radius:.38rem;background:color-mix(in srgb,var(--primary) 9%,var(--paper));color:var(--ink);font-size:.8rem;line-height:1.55;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -839,6 +847,12 @@ function stayWidget(day,headline){
  return '<details class="day-overnight stay-widget"><summary class="compact-row">'+headline+
   '</summary>'+stayDetails(stayFor(day))+'</details>';
 }
+function hotelEndpoint(day){
+ const index=trip.findIndex(entry=>entry.date===day.date);
+ if(index<0)return '';
+ const label=overnightLabel(index,{showAmenities:true});
+ return label?'<div class="hotel-endpoint">'+timelineMarker('bed')+stayWidget(day,label)+'</div>':'';
+}
 const hourlyHistoryCache=new Map();
 function historicalHours(day,place){
  const key=day.date+'|'+place[2]+'|'+place[3];
@@ -895,8 +909,6 @@ function weatherChart(hours,forecast){
    '<text x="'+x(hour)+'" y="123">'+abbreviated(Number(hour.time.slice(0,2)))+'</text>').join('')+'</svg>';
 }
 function addDayWeather(day, hourlyButton){
- const stay=overnightLabel(trip.indexOf(day),{showAmenities:true});
- if(stay)panel.insertAdjacentHTML('afterbegin',stayWidget(day,stay));
  const place=weatherPlace(day);
  if(!place)return;
 
@@ -1079,7 +1091,7 @@ function timedStop(title,label,body,{schedule,photo,flight=false,type}={}){
 function simpleDay(day){
  const d=translatedDay(trip[day]);
  return '<section>'+mapPanel(null)+dailyWalking(trip[day])+'<p>'+esc(formatTimes(d.summary))+'</p><div class="plain-timeline">'+
-  d.stops.map((stop,index)=>routeStop(stop,index,d)).join('')+'</div></section>';
+  d.stops.map((stop,index)=>routeStop(stop,index,d)).join('')+hotelEndpoint(d)+'</div></section>';
 }
 function choiceLinks(choices){
  return choices.map(([name,note,source])=>'<a class="meal-choice" href="'+esc(externalUrl(source))+
@@ -1202,14 +1214,15 @@ function transferDetail(value){
  const address=value.match(/^(?:Hotel address:|酒店地址：)\s*(.+?)[.。]?$/);
  return address?copyableAddress(address[1]):'<p>'+esc(value)+'</p>';
 }
-function airportTransfer(arrival){
+function airportTransfer(arrival,day){
  const {start,note,end,legs,direction,fallback}=arrival;
+ const hotel=day?hotelEndpoint(day):'';
  return '<div class="transfer-timeline"><p class="transfer-endpoint">'+timelineMarker('flight')+esc(formatTimes(text(start)))+'</p>'+
  '<p class="mapnote">'+esc(text(note))+'</p>'+
  legs.map(([icon,title,caption,detail],index)=>'<details class="transfer-leg transfer-step"><summary class="compact-row"><span class="step-number">'+
   (index+1)+'</span>'+timelineMarker(timelineIcon([icon]))+'<span><strong>'+esc(text(title))+'</strong><small>'+esc(text(caption))+
   '</small></span></summary>'+transferDetail(text(detail))+'</details>').join('')+
- '<p class="transfer-endpoint">'+timelineMarker('bed')+esc(text(end))+'</p></div>'+
+ (hotel||'<p class="transfer-endpoint">'+timelineMarker('bed')+esc(text(end))+'</p>')+'</div>'+
  (direction?'<div class="transfer-links">'+link(...direction)+'</div>':'')+
  (fallback?'<details class="transfer-leg transfer-fallback"><summary class="compact-row">'+lineIcon('pin')+'<span><strong>'+
   esc(text(fallback[0]))+'</strong><small>'+esc(text(fallback[1]))+'</small></span></summary><p>'+
@@ -1504,7 +1517,7 @@ function routePanel(route,day){
  const locations=route.locations?.map(([label,key])=>mapsButton(text(label),mapPoint(key)))??[];
  const links=[...actions,...locations];
  return mapPanel(route.map)+dailyWalking(trip.find(entry=>entry.date===day.date))+(links.length?'<div class="routebar">'+links.join('')+'</div>':'')+
-  '<section class="day-timeline">'+journeyGroups(route,'start')+route.stops.map((stop,index)=>routeStop(stop,index,day)).join('')+journeyGroups(route,'dinner')+dinnerOptions(route.dinner)+journeyGroups(route,'end')+'</section>';
+  '<section class="day-timeline">'+journeyGroups(route,'start')+route.stops.map((stop,index)=>routeStop(stop,index,day)).join('')+journeyGroups(route,'dinner')+dinnerOptions(route.dinner)+journeyGroups(route,'end')+hotelEndpoint(day)+'</section>';
 }
 function addRoutePins(target,markers){
  const layer=L.layerGroup().addTo(target);
@@ -1571,7 +1584,7 @@ function show(day){
  const inlineHotel=route?.stops.some(stop=>bookedHotelForStop({...current.stops[stop.sourceOrder-1],...stop},current.date));
  const cards=hotel?.dates?.includes(current.date)&&!inlineHotel?hotelCard(hotel):'';
  const recommendation=dayRecommendation(current,arrival?.agentRecommendation??route?.agentRecommendation??current.agentRecommendation);
- if(arrival)panel.innerHTML=mapPanel(arrival.map)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
+ if(arrival)panel.innerHTML=mapPanel(arrival.map)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival,entry)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current)+recommendation+cards;
  else panel.innerHTML=simpleDay(day)+cards+recommendation;
  panel.insertAdjacentHTML('afterbegin',renderCityGuide(header?.cityGuide)+flightCards(current.date));

@@ -583,6 +583,7 @@ function checkAllDayTimelines() {
   const ctx = renderer(['routePanel', 'dinnerOptions', ...helpers], {
     trip: [day], mapPanel: () => '', dailyWalking: () => '', image: () => '',
     routeStop: () => '<article data-stop="garden"></article>',
+    hotelEndpoint: () => '<div class="hotel-endpoint">Example Hotel</div>',
     journeyGroups: (_route, placement) => '<div data-placement="'+placement+'"></div>',
     mapsDirections: () => 'https://example.org/map', point: () => [0, 0, 'Example Hotel'], externalUrl: url => url
   });
@@ -595,6 +596,7 @@ function checkAllDayTimelines() {
     assert.ok(rail.indexOf('data-stop="garden"') < rail.indexOf('data-placement="dinner"'));
     assert.ok(rail.indexOf('data-placement="dinner"') < rail.indexOf('Example Restaurant'));
     assert.ok(rail.indexOf('Example Restaurant') < rail.indexOf('data-placement="end"'));
+    assert.ok(rail.indexOf('data-placement="end"') < rail.indexOf('hotel-endpoint'), 'The final return leads to the hotel on the same rail');
     assert.match(rail, /class="timed-stop-card"/);
     assert.match(rail, /data-timeline-icon="food"/);
     assert.match(rail, /https:\/\/example.org\/restaurant/);
@@ -602,6 +604,7 @@ function checkAllDayTimelines() {
   const fallback = renderer(['simpleDay', 'routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'airportTransfer', 'transferDetail', 'readableParagraph', ...helpers], {
     trip: [day], tripData: { sections: { route: {}, arrival: {} }, schedules: {} }, translatedDay: value => value,
     image: () => '', mapPanel: () => '', dailyWalking: () => '', journeyGroups: () => '',
+    hotelEndpoint: () => '<div class="hotel-endpoint">Example Hotel</div>',
     routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => ''
   });
   for (const language of ['en', 'zh-Hans']) {
@@ -611,11 +614,34 @@ function checkAllDayTimelines() {
     assert.match(out, /class="timed-stop-card"/);
     assert.match(out, /data-timeline-icon="attraction"/);
     assert.match(out, /datetime="09:00"/);
+    assert.match(out, /hotel-endpoint/);
     const arrival = fallback.airportTransfer({ start: ['Airport', '机场'], end: ['Example Hotel', '示例酒店'],
       note: ['Collect bags.', '领取行李。'], legs: [['train', ['Airport train', '机场列车'], ['To city', '前往市区'], ['Board here.', '在此上车。']]] });
     for (const icon of ['flight', 'train', 'bed']) assert.match(arrival, new RegExp('data-timeline-icon="'+icon+'"'));
   }
   console.log('All-day timeline covers start/dinner/end journeys, grouped meals, arrival transfers and days without route overlays.');
+}
+
+function checkHotelTimelineEndpoint() {
+  const day = { date: '2099-01-01', lodging: 'Example Hotel' };
+  let hasStay = true;
+  const ctx = renderer(['hotelEndpoint', 'stayWidget', 'timelineMarker', 'lineIcon', 'airportTransfer', 'transferDetail', 'formatTimes'], {
+    trip: [day], overnightLabel: () => hasStay ? 'Example Hotel (1/2)' : '',
+    stayFor: () => ({ name: 'Example Hotel' }), stayDetails: () => '<a href="https://example.org/hotel">Hotel map</a>'
+  });
+  const before = JSON.stringify(day);
+  const endpoint = ctx.hotelEndpoint({ ...day });
+  assert.equal((endpoint.match(/class="hotel-endpoint"/g) ?? []).length, 1);
+  assert.match(endpoint, /data-timeline-icon="bed"/);
+  assert.equal((endpoint.match(/class="day-overnight stay-widget"/g) ?? []).length, 1);
+  assert.match(endpoint, /https:\/\/example.org\/hotel/);
+  const arrival = ctx.airportTransfer({ start: 'Airport', end: 'Example Hotel', legs: [], note: 'Arrival note.' }, day);
+  assert.equal((arrival.match(/Example Hotel/g) ?? []).length, 1, 'Move the existing stay widget to the arrival endpoint without a duplicate hotel label');
+  hasStay = false;
+  assert.equal(ctx.hotelEndpoint(day), '', 'Do not invent an overnight stay on a departure day');
+  assert.equal(ctx.hotelEndpoint({ date: '2099-01-02' }), '');
+  assert.equal(JSON.stringify(day), before);
+  console.log('The existing stay widget ends the timeline once, with a bed marker and preserved hotel links; no invented stays.');
 }
 
 function checkTimelineIcons() {
@@ -650,6 +676,7 @@ function checkTimelineIcons() {
 }
 
 async function main() {
+  checkHotelTimelineEndpoint();
   checkAllDayTimelines();
   checkTimelineIcons();
   checkCityGuide();

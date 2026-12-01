@@ -16,6 +16,7 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 
 ## Layout and media
 
+- The timeline continues through the final return to its hotel endpoint. Move the existing stay disclosure there with a bed icon in the rail circle; preserve hotel links, amenities and status, and avoid duplicating the hotel widget. Do not add an overnight endpoint when the source has no stay.
 - Apply the approved Uji timeline to every day in every trip, including arrival, departure and fallback pages: shared time pills for suggested starts and activities; one icon in each rail circle for attractions, food, shopping, hotels or transport. Mixed journeys show their main transport, with flight/train/ferry/bus/car taking priority over walking. Keep the rail separate from the aligned note/card column. Start/dinner/end journeys share the activity rail, and grouped dinners use the same activity-card component. Missing times stay missing; retain the single-widget booking rules below.
 - First-visit city profiles use one content-width “About [place]” disclosure, closed by default. The expanded profile provides readable encyclopedia-style context with bilingual paragraphs, selected facts and references. Keep the main itinerary compact, avoid duplicate profiles on later days, and label optional visits.
 - Follow the "no ai slop" rule in [AGENTS.md](../AGENTS.md#website-design). Itinerary notes supplement booking cards rather than repeating their fields; keep useful exceptions and connections concise in both languages.
