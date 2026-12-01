@@ -428,3 +428,9 @@ Flight UI follows the [enforced flight widget standard](../docs/flight-widget-st
 for every trip and carrier. The existing Node 24 renderer suite tests all eight
 combinations of missing/present seats, cabins and tickets, shared-component
 delegation and both languages/views; GitHub Actions runs the same suite.
+
+The About view includes the [completed-travel atlas](../docs/travel-atlas.md).
+Its self-hosted English/Chinese, light/dark SVG artwork and generated count
+summary live in `dist/images/travel-history/`. Ship the complete asset directory
+with the renderer. This is derived artwork from the approved travel-history
+list; it does not modify trip Sheets or automatically mark future trips visited.

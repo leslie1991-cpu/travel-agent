@@ -1027,7 +1027,71 @@ function checkTimelineIcons() {
   console.log('Timeline markers show activity icons and one main transport; existing scheduled time pills remain intact.');
 }
 
+function checkTravelAtlasAbout() {
+  for (const language of ['en', 'zh-Hans']) {
+    const panel = { innerHTML: '' }, menu = { open: true }, visibility = {};
+    let selected, credits = 0;
+    const ctx = renderer(['travelAtlas', 'about'], {
+      document: { documentElement: { lang: language }, getElementById: () => menu },
+      panel, todayPanel: visibility, dateNav: {}, dayHeading: {}, map: null,
+      snapshotDate: '2099-01-01', snapshotVersion: 'synthetic-preview', sourceVerifiedAt: null,
+      activeTrip: { timezone: 'UTC' }, window: { scrollTo() {} },
+      selectView: value => { selected = value; }, renderPhotoCredits: () => { credits++; }, renderAtlasStats() {}
+    }, language);
+    ctx.about();
+    assert.equal(selected, 'about');
+    assert.equal(menu.open, false);
+    assert.equal(visibility.hidden, true);
+    assert.equal(credits, 1, 'Existing image credits remain available');
+    assert.match(panel.innerHTML, /id="snapshot-date"/, 'Source refresh status remains available');
+    assert.match(panel.innerHTML, /id="photo-credits"/, 'Existing license disclosure remains');
+    const code = language === 'en' ? 'en' : 'zh';
+    for (const dark of [false, true]) {
+      const asset = '/images/travel-history/world-visited-' + code + (dark ? '-dark' : '') + '.svg';
+      assert.ok(panel.innerHTML.includes('src="' + asset + '"'));
+      assert.equal(panel.innerHTML.split('href="' + asset + '"').length - 1, 2, 'Image and compact action open the full-size artwork');
+    }
+    assert.equal((panel.innerHTML.match(/class="travel-atlas"/g) ?? []).length, 1);
+    assert.match(panel.innerHTML, language === 'en' ? /Where I’ve been/ : /去过的地方/);
+    assert.match(panel.innerHTML, /loading="lazy" alt="[^\"]+"/);
+    assert.doesNotMatch(panel.innerHTML, /<iframe|<object|maps\.google|tile\.openstreetmap|api[_-]?key/i, 'Atlas does not need a map API or embedded service');
+  }
+  assert.match(html, /\[data-theme=dark\] \.atlas-light\{display:none\}/);
+  assert.match(html, /\[data-theme=dark\] \.atlas-dark\{display:block\}/);
+  console.log('About travel atlas preserves refresh status and credits, offers bilingual self-hosted full-size artwork and follows the selected theme.');
+}
+
+async function checkAtlasSummary() {
+  for (const language of ['en', 'zh-Hans']) {
+    for (const [data, ok, valid] of [
+      [{ countries: 2, places: 3, continents: 1 }, true, true],
+      [{ countries: 2, places: 1, continents: 1 }, true, false],
+      [{ countries: 2, places: 3, continents: 8 }, true, false],
+      [{ countries: 2, places: 3, continents: 1, unexpected: 'ignored?' }, true, false],
+      [null, true, false], [{}, false, false]
+    ]) {
+      const target = { isConnected: true, innerHTML: '', hidden: false };
+      const ctx = renderer(['renderAtlasStats'], { panel: { querySelector: () => target },
+        fetch: async url => { assert.equal(url, '/images/travel-history/summary.json'); return { ok, json: async () => data }; }
+      }, language);
+      await ctx.renderAtlasStats();
+      assert.equal(target.hidden, !valid);
+      if (valid) {
+        assert.equal((target.innerHTML.match(/<strong>/g) ?? []).length, 3);
+        assert.match(target.innerHTML, language === 'en' ? /countries &amp; regions/ : /个国家及地区/);
+      } else assert.equal(target.innerHTML, '', 'No invented or invalid counters');
+    }
+  }
+  const target = { isConnected: false, innerHTML: '' };
+  const ctx = renderer(['renderAtlasStats'], { panel: { querySelector: () => target },
+    fetch: async () => ({ ok: true, json: async () => ({ countries: 2, places: 3, continents: 1 }) }) });
+  await ctx.renderAtlasStats();
+  assert.equal(target.innerHTML, '', 'Late responses cannot update a departed About view');
+}
+
 async function main() {
+  checkTravelAtlasAbout();
+  await checkAtlasSummary();
   checkHotelWidgetStandard();
   checkAirlinePassengerStandard();
   checkFlightSeatPopup();
