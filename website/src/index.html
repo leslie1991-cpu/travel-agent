@@ -293,7 +293,6 @@
  .copy-address{display:grid;place-items:center;flex:none;width:28px;min-height:24px;padding:0;border:0;background:transparent;color:var(--ink);cursor:pointer}
  .copy-address .line-icon{width:15px;height:15px}
  .copy-feedback{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
- .map-walking-metrics{font-size:.82rem;font-weight:650;color:var(--muted);margin:4px 0 8px}
  .walking-summary{margin:8px 0 12px;padding:0;color:var(--muted);font-size:clamp(.75rem,3.6vw,.875rem);white-space:nowrap;overflow-x:auto}
  .walking-details{color:var(--muted);font-size:var(--text-label)}
  .overview-row .row-copy{min-width:0;overflow:hidden}
@@ -1020,7 +1019,7 @@ function timedStop(title,label,body,{schedule,photo,flight=false}={}){
 }
 function simpleDay(day){
  const d=translatedDay(trip[day]);
- return '<section>'+mapPanel(null,d.date)+dailyWalking(trip[day])+'<p>'+esc(formatTimes(d.summary))+'</p><div class="plain-timeline">'+
+ return '<section>'+mapPanel(null)+dailyWalking(trip[day])+'<p>'+esc(formatTimes(d.summary))+'</p><div class="plain-timeline">'+
   d.stops.map((stop,index)=>routeStop(stop,index,d)).join('')+'</div></section>';
 }
 function choiceLinks(choices){
@@ -1052,8 +1051,7 @@ function decodeShape(encoded){
  while(index<encoded.length){lat+=delta();lon+=delta();line.push([lat/1e6,lon/1e6]);}
  return line;
 }
-async function drawWalkingRoute(target,route,date){
- const metrics=document.querySelector('.map-walking-metrics');
+async function drawWalkingRoute(target,route){
  try{
   const key=route.walk.join('|');
   if(!walkingRoutes.has(key)){
@@ -1071,12 +1069,8 @@ async function drawWalkingRoute(target,route,date){
   if(map!==target)return;
   const line=L.polyline(result.legs.map(leg=>decodeShape(leg.shape)),{color:'#bb5836',weight:5,opacity:.96}).addTo(target);
   target.fitBounds(line.getBounds(),{padding:[24,24],maxZoom:16});
-  if(metrics){
-   metrics.textContent=walkingMetrics(date,{km:result.summary.length,minutes:Math.round(result.summary.time/60)});
-   metrics.title=local('Mapped walking segment only; daily allowances are shown separately.','仅地图步行路段，全天步行量另列。');
-  }
  }catch{
-  // The caption already has the saved walking summary or a daily estimate.
+  // Keep the saved map when the walking route service is unavailable.
  }
 }
 function point(key){return tripData.sections.points[key];}
@@ -1319,19 +1313,6 @@ function routeStop(stop,index,day){
     schedule:tripData.schedules[day.date]?.[index],photo,flight:/flight|航班/i.test(text(stop.type))
    });
 }
-function walkingMetrics(date,routeSummary){
- const steps=trip.find(day=>day.date===date)?.estimatedSteps??tripData.sections.estimatedSteps?.byDate?.[date];
- const hasSteps=Number.isSafeInteger(steps)&&steps>=0;
- if(!routeSummary&&!hasSteps)return '';
- const km=routeSummary?.km??steps*.00065;
- const minutes=routeSummary?.minutes??Math.round(km/2.5*60);
- const approx='~';
- const distance=new Intl.NumberFormat(local('en','zh-CN'),{maximumFractionDigits:1}).format(km);
- const count=hasSteps?new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(steps):'';
- return (routeSummary?local('Mapped segment · ','地图路段 · '):local('Daily estimate · ','全天估算 · '))+
-  approx+distance+local(' km',' 公里')+' · '+approx+minutes+local(' min moving',' 分钟行走')+
-  (!routeSummary&&count?' · '+count+local(' Steps',' 步'):'');
-}
 function walkingSummaryData(day){
  const route=tripData.sections.route[day.date];
  const estimates=tripData.sections.estimatedSteps??{};
@@ -1390,8 +1371,10 @@ function dailyWalking(day){
  if(!data)return '';
  const steps=data.total,km=steps*.00065,minutes=Math.round(km/2.5*60);
  const number=value=>new Intl.NumberFormat(local('en','zh-CN'),{maximumFractionDigits:1}).format(value);
- return '<p class="walking-summary">'+number(steps)+local(' steps',' 预计步数')+' · '+number(km)+local(' km',' 公里')+
-  ' · '+minutes+local(' min moving',' 分钟行走')+'</p>';
+ const explanation=local('Estimated daily walking at 0.65 m per step and 2.5 km/h; moving time excludes stops.',
+  '按每步 0.65 米及每小时 2.5 公里估算全天步行；行走时间不含停留。');
+ return '<p class="walking-summary" title="'+esc(explanation)+'">~'+number(km)+local(' km',' 公里')+' · '+number(steps)+local(' steps',' 步')+
+  ' · ~'+minutes+local(' min',' 分钟')+'</p>';
 }
 function journeyGroups(config,placement,sourceOrder){
  return (config?.journey??[]).filter(group=>group.placement===placement&&
@@ -1401,19 +1384,14 @@ function journeyGroups(config,placement,sourceOrder){
    esc(text(leg.mode))+' · '+esc(text(leg.duration))+'</p>'+readableParagraph(leg.note)+
    mapsButton(local('Map for this leg','这一段地图'),externalUrl(leg.map))+'</li>').join('')+'</ol></details>').join('');
 }
-function mapPanel(config,date){
- const metrics=config?.walkSummary?walkingMetrics(date,config.walkSummary):config?.walk?.length?
-  local('Walking route distance not measured.','步行路线距离尚未测量。'):'';
- const details=config?.walkSummary?local('Mapped segment only; this is not the entire day’s walking.','仅地图路段，并非全天步行总量。'):
-  local('Daily walking estimate based on 0.65 m per step and 2.5 km/h','按每步 0.65 米及每小时 2.5 公里估算全天步行');
- const mapMarkup=config?'<div id="day-map" class="map" aria-label="'+local('Map of the day’s route','当天路线地图')+'"></div>':'';
- return mapMarkup+(metrics?'<p class="map-walking-metrics" title="'+esc(details)+'">'+esc(metrics)+'</p>':'');
+function mapPanel(config){
+ return config?'<div id="day-map" class="map" aria-label="'+local('Map of the day’s route','当天路线地图')+'"></div>':'';
 }
 function routePanel(route,day){
  const actions=route.actions?.map(action=>link(...action))??[];
  const locations=route.locations?.map(([label,key])=>mapsButton(text(label),mapPoint(key)))??[];
  const links=[...actions,...locations];
- return mapPanel(route.map,day.date)+dailyWalking(trip.find(entry=>entry.date===day.date))+(links.length?'<div class="routebar">'+links.join('')+'</div>':'')+
+ return mapPanel(route.map)+dailyWalking(trip.find(entry=>entry.date===day.date))+(links.length?'<div class="routebar">'+links.join('')+'</div>':'')+
   journeyGroups(route,'start')+'<section class="day-timeline">'+route.stops.map((stop,index)=>routeStop(stop,index,day)).join('')+'</section>'+journeyGroups(route,'dinner')+dinnerOptions(route.dinner)+journeyGroups(route,'end');
 }
 function addRoutePins(target,markers){
@@ -1458,7 +1436,7 @@ function showMap(route,date){
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:19}).addTo(map);
  map.fitBounds(route.fit.map(key=>point(key).slice(0,2)),{padding:[26,26],maxZoom:15});
  addRoutePins(map,route.markers);
- if(route.walk?.length)drawWalkingRoute(map,route,date);
+ if(route.walk?.length)drawWalkingRoute(map,route);
 }
 function show(day){
  selectedDay=day;selectView('day');
@@ -1480,7 +1458,7 @@ function show(day){
  const hotel=tripData.sections.bookings?.hotel;
  const cards=hotel?.dates?.includes(current.date)?hotelCard(hotel):'';
  const recommendation=dayRecommendation(current,arrival?.agentRecommendation??route?.agentRecommendation??current.agentRecommendation);
- if(arrival)panel.innerHTML=mapPanel(arrival.map,current.date)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
+ if(arrival)panel.innerHTML=mapPanel(arrival.map)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current)+recommendation+cards;
  else panel.innerHTML=simpleDay(day)+cards+recommendation;
  panel.insertAdjacentHTML('afterbegin',flightCards(current.date));

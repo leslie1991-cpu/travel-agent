@@ -46,7 +46,7 @@ function walkingFixture(stops, overlays, extra = {}) {
   const day = { date: '2099-01-01', stops };
   const route = overlays ? { stops: overlays } : undefined;
   const tripData = { sections: { route: route ? { [day.date]: route } : {}, estimatedSteps: {} }, images: {} };
-  const context = renderer(['walkingSummaryData', 'walkingDetails', 'dailyWalking'], {
+  const context = renderer(['walkingSummaryData', 'walkingDetails', 'dailyWalking', 'mapPanel'], {
     tripData, sourceLinks: () => '', documentLink: () => '', readableParagraph: () => '', ...extra
   });
   return { day, route, tripData, context };
@@ -68,11 +68,14 @@ function checkWalking() {
   delete route.stops[1].optional;
 
   const walking = context.dailyWalking(day);
-  assert.match(walking, /3,000 steps · 2 km · 47 min moving/, 'Keep the walking estimates on one compact line');
+  assert.match(walking, /~2 km · 3,000 steps · ~47 min/, 'Daily distance, steps and moving time stay in one compact row');
+  const mappedDay = context.mapPanel({ walkSummary: { km: 2.3, minutes: 27 }, walk: ['hotel', 'garden'] }) + walking;
+  assert.equal((mappedDay.match(/<p\b/g) ?? []).length, 1, 'Mapped segments must not add a second metrics line');
+  assert.doesNotMatch(mappedDay, /Mapped segment|map-walking-metrics|2\.3 km|27 min/);
   assert.doesNotMatch(walking, /<section|<h3|<input|Core|Optional|caveat/);
   assert.equal(JSON.stringify(fixture.tripData), before, 'Rendering must not mutate itinerary data');
   context.document.documentElement.lang = 'zh-Hans';
-  assert.match(context.dailyWalking(day), /预计步数.*公里.*分钟行走/);
+  assert.match(context.dailyWalking(day), /~2 公里 · 3,000 步 · ~47 分钟/);
   context.document.documentElement.lang = 'en';
 
   route.stops = [
@@ -83,6 +86,10 @@ function checkWalking() {
     total: 3500, core: 2000, optional: 1500, complete: true, parallel: true
   });
   assert.match(context.dailyWalking(day), /3,500 steps/);
+
+  const screenshotDay = walkingFixture([{ type: 'Visit', estimatedSteps: 10000 }]);
+  assert.match(screenshotDay.context.dailyWalking(screenshotDay.day), /~6\.5 km · 10,000 steps · ~156 min/);
+  assert.ok(html.includes('white-space:nowrap;overflow-x:auto'), 'Keep the summary on one line without clipping');
 
   const split = walkingFixture([{ id: 'garden', type: 'Visit' }], [{ sourceOrder: 1 }, { sourceOrder: 1 }]);
   split.tripData.sections.estimatedSteps.perStopByDate = {
