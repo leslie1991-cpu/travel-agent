@@ -421,8 +421,49 @@ function checkBrokenHighlightPhoto() {
   console.log('Broken highlight photographs fall back to text without a pending/unavailable box.');
 }
 
+function checkHomeTripSelection() {
+  for (const language of ['en', 'zh-Hans']) {
+    const context = renderer(['defaultTrip', 'tripForPage', 'tripHref'], { Intl, Date }, language);
+    const data = {
+      registry: [
+        { key: 'later', href: '/', timezone: 'Asia/Tokyo' },
+        { key: 'next', href: '/next/', timezone: 'Asia/Shanghai' },
+        { key: 'past', href: '/past/', timezone: 'Asia/Singapore' }
+      ],
+      trips: {
+        later: { days: [{ date: '2099-03-01' }, { date: '2099-03-05' }] },
+        next: { days: [{ date: '2099-01-01' }, { date: '2099-01-05' }] },
+        past: { days: [{ date: '2098-12-01' }, { date: '2098-12-05' }] }
+      }
+    };
+    const before = JSON.stringify(data);
+    const choose = (instant, options = {}) => context.tripForPage(data, {
+      routeTrip: 'later', now: new Date(instant), ...options
+    }).key;
+    assert.equal(choose('2098-12-20T00:00:00Z'), 'next', 'Home must use dates rather than Registry order');
+    assert.equal(choose('2098-12-20T00:00:00Z', { pathname: '/index.html' }), 'next');
+    assert.equal(choose('2099-01-03T00:00:00Z'), 'next', 'A trip in progress stays on the homepage');
+    assert.equal(choose('2099-01-05T15:59:59Z'), 'next', 'Keep the trip through its final local day');
+    assert.equal(choose('2099-01-05T16:00:00Z'), 'later', 'Advance at destination midnight, not UTC midnight');
+    assert.equal(choose('2099-04-01T00:00:00Z'), 'later', 'With no upcoming trips, show the most recently completed');
+    assert.equal(choose('2098-12-20T00:00:00Z', { search: '?trip=later' }), 'later', 'Explicit first-trip selection remains accessible');
+    assert.equal(choose('2098-12-20T00:00:00Z', { search: '?trip=past' }), 'past');
+    assert.equal(choose('2099-04-01T00:00:00Z', { pathname: '/next/', routeTrip: 'next' }), 'next', 'Direct trip routes must not jump to a different trip');
+    assert.equal(choose('2098-12-20T00:00:00Z', { search: '?trip=unknown' }), 'next');
+    assert.equal(context.tripHref(data.registry[0]), '/?trip=later');
+    assert.equal(context.tripHref(data.registry[1]), '/next/');
+    const single = { registry: [data.registry[0]], trips: { later: data.trips.later } };
+    assert.equal(context.defaultTrip(single, new Date('2098-12-20T00:00:00Z')).key, 'later');
+    const tied = structuredClone(data);
+    tied.trips.later.days = tied.trips.next.days;
+    assert.equal(context.defaultTrip(tied, new Date('2098-12-20T00:00:00Z')).key, 'later', 'Date ties preserve Registry order');
+    assert.equal(JSON.stringify(data), before, 'Choosing a homepage must not reorder or edit source data');
+  }
+  console.log('Homepage selects current/nearest upcoming trips using destination dates; explicit trips, routes, rollover and bilingual selection passed.');
+}
+
 async function main() {
-  checkWalking(); checkDatePaging(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
+  checkHomeTripSelection(); checkWalking(); checkDatePaging(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
   console.log('Renderer regression checks passed. Browser layout remains a separate verification.');
 }
 

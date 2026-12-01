@@ -1528,12 +1528,37 @@ panel.addEventListener('error',event=>{
  }
  else img.remove();
 },true);
+function defaultTrip(data,now=new Date()){
+ const trips=data.registry.map(entry=>{
+  const days=data.trips[entry.key]?.days;
+  if(!days?.length)return null;
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:entry.timezone}).format(now);
+  return {entry,start:days[0].date,end:days.at(-1).date,today};
+ }).filter(Boolean);
+ const byStart=(a,b)=>a.start.localeCompare(b.start);
+ const current=trips.filter(item=>item.start<=item.today&&item.end>=item.today).sort(byStart);
+ const upcoming=trips.filter(item=>item.start>item.today).sort(byStart);
+ const recent=trips.filter(item=>item.end<item.today).sort((a,b)=>b.end.localeCompare(a.end));
+ return (current[0]??upcoming[0]??recent[0])?.entry??data.registry[0];
+}
+function tripForPage(data,{search='',pathname='/',routeTrip='',now=new Date()}={}){
+ const requested=new URLSearchParams(search).get('trip');
+ const explicit=data.registry.find(entry=>entry.key===requested);
+ if(explicit)return explicit;
+ if(pathname!=='/'&&pathname!=='/index.html'){
+  const routed=data.registry.find(entry=>entry.key===routeTrip);
+  if(routed)return routed;
+ }
+ return defaultTrip(data,now);
+}
+function tripHref(entry){
+ return entry.href==='/'?'/?trip='+encodeURIComponent(entry.key):entry.href;
+}
 function init(){
  try{
   const data=JSON.parse(document.getElementById('trip-data').textContent);
   pastTrips=data.pastTrips??[];
-  const requested=new URLSearchParams(location.search).get('trip')||document.body.dataset.trip;
-  activeTrip=data.registry.find(entry=>entry.key===requested)??data.registry[0];
+  activeTrip=tripForPage(data,{search:location.search,pathname:location.pathname,routeTrip:document.body.dataset.trip});
   tripData=data.trips[activeTrip.key];
   trip=tripData.days;
   snapshotDate=data.updated;
@@ -1558,7 +1583,7 @@ function init(){
   popup.querySelectorAll('.trip-link:not([data-past])').forEach(link=>link.remove());
   const orderedTrips=[...data.registry].sort((a,b)=>data.trips[a.key].days[0].date.localeCompare(data.trips[b.key].days[0].date));
   const tripLinks=orderedTrips.map(entry=>{
-   const href=entry.href;
+   const href=tripHref(entry);
    const start=data.trips[entry.key].days[0].date;
    const month=new Intl.DateTimeFormat('en',{month:'short',timeZone:'UTC'}).format(new Date(start));
    const dateTag=month+" '"+start.slice(2,4);
