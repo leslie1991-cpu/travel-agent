@@ -26,7 +26,7 @@ const shapes = {
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
   'route.walkingPlan.schedule[]': 'time activity',
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
-  'route.dinner': 'city directionLabel from groups intro',
+  'route.dinner': 'city directionLabel from groups intro suggestedStart',
   'route.dinner.groups[][][]': 'dish image name queue rating source',
   'route.stops[]': 'choices estimatedSteps estimatedStepsMethod guide images leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate',
   'route.stops[].walkingEstimate': 'distanceKm movingMinutes method',
@@ -55,7 +55,7 @@ for (const section of ['arrival', 'route']) {
   shapes[section + '.cityGuide.sources[]'] = 'url label';
   shapes[section + '.regionGuide'] = shapes[section + '.cityGuide'];
   shapes[section + '.regionGuide.sources[]'] = shapes[section + '.cityGuide.sources[]'];
-  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart';
+  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart suggestedArrival';
   shapes[section + '.journey[].legs[]'] = 'from to mode duration map note';
   shapes[section + '.map'] = 'fit label loading markers walk walkSummary';
   shapes[section + '.map.walkSummary'] = 'km minutes';
@@ -272,6 +272,12 @@ function sectionKeys(sections, trip, options) {
       Object.entries(value).forEach(([day, config]) => {
         const label = trip + '/' + name + ' ' + day;
         keys(config, name, label, options);
+        if (config.dinner?.suggestedStart !== undefined) clock(config.dinner.suggestedStart, label + '.dinner.suggestedStart');
+        for (const group of config.journey ?? []) {
+          if (group.suggestedArrival === undefined) continue;
+          assert.equal(group.placement, 'end', 'Suggested arrival belongs to an end journey: ' + label);
+          clock(group.suggestedArrival, label + '.journey.suggestedArrival');
+        }
         for (const field of ['cityGuide', 'regionGuide']) {
           if (config[field] === undefined) continue;
           cityGuide(config[field], label + '.' + field);
@@ -307,6 +313,10 @@ function cityGuide(guide, label) {
     pair(source.label, label + '.sources[' + index + '].label');
   });
   if (guide.optional !== undefined) assert.equal(typeof guide.optional, 'boolean', 'Expected optional city visit flag: ' + label);
+}
+
+function clock(value, label) {
+  assert.ok(typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value), 'Expected planning time HH:MM: ' + label);
 }
 
 function walking(value, label) {
@@ -393,6 +403,10 @@ function journey(groups, label, sourceCount, provider = 'google') {
     else assert.equal(group.sourceOrder, undefined, 'Only before groups take sourceOrder: ' + where);
     pair(group.title, where + '.title');
     if (group.suggestedStart !== undefined) assert.ok(typeof group.suggestedStart === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(group.suggestedStart), 'Expected suggested start HH:MM: ' + where + '.suggestedStart');
+    if (group.suggestedArrival !== undefined) {
+      assert.equal(group.placement, 'end', 'Suggested arrival belongs to an end journey: ' + where);
+      clock(group.suggestedArrival, where + '.suggestedArrival');
+    }
     if (group.note) pair(group.note, where + '.note');
     group.sources?.forEach(link => url(link, where + '.sources'));
     assert.ok(Array.isArray(group.legs) && group.legs.length, 'Journey needs legs: ' + where);

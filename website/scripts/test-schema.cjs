@@ -241,6 +241,19 @@ const amap = clone(journey); amap[0].legs[0].map = 'https://uri.amap.com/navigat
 schema.journey(amap, 'fixture/journey', 2, 'amap');
 assert.throws(() => schema.journey(journey, 'fixture/journey', 2, 'amap'), /map provider/);
 console.log('Journey schema validates anchors, stable IDs, bilingual endpoints, duration and trip map provider.');
+const returnJourney = [{ ...clone(journey[0]), id: 'hotel-return', placement: 'end', suggestedArrival: '21:00' }];
+delete returnJourney[0].sourceOrder;
+schema.journey(returnJourney, 'fixture/return', 2);
+schema.sectionKeys({ route: { [date]: { dinner: { suggestedStart: '18:30' }, journey: returnJourney } } }, 'fixture');
+for (const invalid of ['24:00', '18:60', '6:30pm', '', null, 1830, ['18:30']]) {
+  assert.throws(() => schema.sectionKeys({ route: { [date]: { dinner: { suggestedStart: invalid } } } }, 'fixture'));
+  const bad = clone(returnJourney); bad[0].suggestedArrival = invalid;
+  assert.throws(() => schema.journey(bad, 'fixture/return', 2));
+  assert.throws(() => schema.sectionKeys({ route: { [date]: { journey: bad } } }, 'fixture'));
+}
+const wrongPlacement = clone(journey); wrongPlacement[0].suggestedArrival = '21:00';
+assert.throws(() => schema.journey(wrongPlacement, 'fixture/return', 2), /end journey/);
+assert.throws(() => schema.sectionKeys({ route: { [date]: { journey: wrongPlacement } } }, 'fixture'), /end journey/);
 
 const cityGuide = { id: 'example-city', name: ['Example City', '示例城市'],
   overview: ['A city beside a broad river.', '一座位于大河畔的城市。'], culture: ['Pottery and tea traditions.', '陶器与茶文化。'],

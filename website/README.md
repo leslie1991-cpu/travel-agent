@@ -190,6 +190,21 @@ For a route with a map, add a `points` row and refer to these point keys in the 
 }
 ```
 
+## Dinner and hotel-return timing
+
+The approved Uji day layout is the shared standard through dinner and the final
+hotel endpoint. Optional `route.<date>.dinner.suggestedStart` stores a planning
+dinner time as `HH:MM`. Optional `arrival/route.<date>.journey[].suggestedArrival`
+stores a planning arrival time as `HH:MM` and is allowed only on `placement: end`
+groups. The final end group's arrival time appears above the existing overnight
+hotel disclosure, with its bed marker. It does not create a hotel on departure
+days or add another hotel card. Both fields reuse the activity time-pill style,
+with bilingual suggested/estimated labels. Unknown fields and invalid times
+remain rejected. No clock time is inferred from leg durations, check-in hours or
+generic “Evening” text. Missing values remain absent and need source planning.
+Append these definitions to the shared Website Schema and verify the append
+before release; that workbook is currently inaccessible to this session.
+
 ## Date navigation
 
 The date-bar arrows browse the previous or next group of five dates without

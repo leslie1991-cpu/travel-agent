@@ -299,6 +299,20 @@ function testCityGuidePreservation() {
 }
 
 testCityGuidePreservation();
+// Planning times are source data too; removing them must not bypass preservation.
+{
+  const before = dataset();
+  before.trips.example.sections.route['2099-01-01'] = { title: ['Example day', '示例日'],
+    dinner: { suggestedStart: '18:30' },
+    journey: [{ id: 'hotel-return', placement: 'end', suggestedArrival: '21:00' }] };
+  for (const remove of [
+    config => { delete config.dinner.suggestedStart; },
+    config => { delete config.journey[0].suggestedArrival; }
+  ]) {
+    const after = clone(before); remove(after.trips.example.sections.route['2099-01-01']);
+    assert.throws(() => enforcePreservation(compareItineraries(before, after)), /Unapproved itinerary/);
+  }
+}
 testDiffs();
 testGuideLabels();
 testImportAndRelease();

@@ -94,6 +94,8 @@
  .timeline-marker .line-icon{width:14px;height:14px}
  .hotel-endpoint{position:relative;padding-inline-start:var(--timeline-inset);margin:.65rem 0}
  .hotel-endpoint>.timeline-marker{top:1.1rem;z-index:1}
+ .hotel-endpoint:has(>.journey-time)>.timeline-marker{top:.62rem}
+ .hotel-endpoint:has(>.journey-time)::after{top:.62rem}
  .hotel-endpoint::after{content:'';position:absolute;left:5px;top:1.1rem;bottom:-1rem;width:3px;background:var(--paper);pointer-events:none}
  .hotel-endpoint>.stay-widget{margin:0;border-radius:14px}
  .hotel-endpoint>.stay-widget>summary{font-size:var(--text-stop);line-height:1.3;color:var(--ink);padding:3px 0}
@@ -104,6 +106,7 @@
  .transfer-timeline>.hotel-endpoint::after{left:calc(0px - var(--transfer-rail-gap) - 2px)}
  .day-timeline:has(>.hotel-endpoint)::before,.plain-timeline:has(>.hotel-endpoint)::before{bottom:0}
  .timed-stop:has(>.rail-time)>.timeline-marker,.day-timeline:has(>.timed-stop:first-child>.rail-time)::before,.plain-timeline:has(>.timed-stop:first-child>.rail-time)::before{top:.62rem}
+ .timed-stop:has(>.journey-time)>.timeline-marker{top:.62rem}
  .timed-stop.stop{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;padding:0 0 0 var(--timeline-inset);margin:.65rem 0;position:relative}
  .timed-stop.stop>.rail-time,.journey-time>.rail-time{justify-self:start;margin:0;padding:0 .45rem;border-radius:.38rem;background:color-mix(in srgb,var(--primary) 9%,var(--paper));color:var(--ink);font-size:.8rem;line-height:1.55;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
  .transfer-endpoint::before,.transfer-step>summary::before{display:none}
@@ -1055,7 +1058,10 @@ function hotelEndpoint(day){
  const index=trip.findIndex(entry=>entry.date===day.date);
  if(index<0)return '';
  const label=overnightLabel(index,{showAmenities:true});
- return label?'<div class="hotel-endpoint">'+timelineMarker('bed')+stayWidget(day,label)+'</div>':'';
+ const config=tripData.sections.arrival?.[day.date]??tripData.sections.route?.[day.date];
+ const arrival=(config?.journey??[]).filter(group=>group.placement==='end').at(-1)?.suggestedArrival;
+ return label?'<div class="hotel-endpoint">'+timelineMarker('bed')+
+  timelineTime(arrival,local('Estimated hotel arrival','预计抵达酒店'))+stayWidget(day,label)+'</div>':'';
 }
 const hourlyHistoryCache=new Map();
 function historicalHours(day,place){
@@ -1297,7 +1303,12 @@ function activityIcon(type,title){
 function timelineMarker(icon){
  return '<span class="timeline-marker" data-timeline-icon="'+esc(icon)+'" aria-hidden="true">'+lineIcon(icon)+'</span>';
 }
-function timedStop(title,label,body,{schedule,photo,flight=false,type}={}){
+function timelineTime(value,caption){
+ if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value??''))return '';
+ const time='<time class="rail-time" datetime="'+esc(value)+'">'+esc(formatTimes(value))+'</time>';
+ return caption?'<p class="journey-time">'+time+'<span>'+esc(caption)+'</span></p>':time;
+}
+function timedStop(title,label,body,{schedule,photo,flight=false,type,timingLabel}={}){
  const span=label.trim().match(/^(\d{2}:\d{2})[–-](\d{2}:\d{2})$/);
  const start=schedule?.[0]??(!flight&&span?span[1]:label);
  const startTime=/^\d{2}:\d{2}$/.test(start);
@@ -1305,7 +1316,7 @@ function timedStop(title,label,body,{schedule,photo,flight=false,type}={}){
  const minutes=schedule?.[1]??(span&&!flight?toMinutes(span[2])-toMinutes(span[1]):0);
  const duration=minutes>0?local((minutes>=60?Math.floor(minutes/60)+'h ':'')+(minutes%60?minutes%60+'m':''),(minutes>=60?Math.floor(minutes/60)+'小时':'')+(minutes%60?minutes%60+'分钟':'' )).trim():'';
  const timeLabel=esc(formatTimes(start));
- const time=startTime?'<time class="rail-time" datetime="'+start+'">'+timeLabel+'</time>':'';
+ const time=startTime?timelineTime(start,timingLabel):'';
  return '<div class="stop timed-stop">'+time+timelineMarker(flight?'flight':activityIcon(type,title))+
   '<details class="timed-stop-card"><summary class="compact-row">'+image(photo)+
   '<span class="stop-copy">'+(!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
@@ -1333,7 +1344,8 @@ function dinnerOptions(dinner){
     '<a href="'+esc(mapsDirections([place.name,dinner.city].filter(Boolean).join(', '),point(dinner.from)[2],'walking'))+
     '" target="_blank" rel="noopener">'+esc(text(dinner.directionLabel))+'</a> · <a href="'+esc(externalUrl(place.source))+
     '" target="_blank" rel="noopener">'+local('Details','详情')+'</a></div>').join('')+'</details>').join('');
- return timedStop(local('Choose dinner','选择晚餐'),local('Dinner','晚餐'),body,{type:'Food'});
+ return timedStop(local('Choose dinner','选择晚餐'),dinner.suggestedStart??local('Dinner','晚餐'),body,
+  {type:'Food',timingLabel:dinner.suggestedStart?local('Suggested dinner','建议晚餐时间'):undefined});
 }
 let map;
 const walkingRoutes=new Map();
@@ -1731,7 +1743,7 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
   const references=group.legs.map(leg=>'<li><a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
    esc(journeyReferenceLabel(leg))+' · '+esc(text(leg.from))+' → '+esc(text(leg.to))+'</a></li>').join('');
   return '<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode)))+
-  (group.suggestedStart?'<p class="journey-time"><time class="rail-time" datetime="'+esc(group.suggestedStart)+'">'+esc(formatTimes(group.suggestedStart))+'</time><span>'+local('Suggested start','建议出发')+'</span></p>':'')+
+  timelineTime(group.suggestedStart,local('Suggested start','建议出发'))+
   '<details class="journey-group"><summary>'+esc(text(group.title))+'</summary>'+
   readableParagraph(group.note)+(index===0?supplementalBody:'')+(map?mapsButton(local('Route','全程'),map):'')+
   '<ol class="journey-steps">'+group.legs.map(leg=>'<li><p><strong>'+esc(text(leg.mode))+'</strong> · '+esc(text(leg.duration))+'</p>'+

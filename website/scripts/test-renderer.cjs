@@ -34,7 +34,7 @@ function renderer(functions, additions = {}, language = 'en') {
     ...additions
   });
   const helpers = ['local', 'text', 'bilingual', 'esc'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['stayDisplayLabel', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['stayDisplayLabel', 'timelineTime', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -993,6 +993,12 @@ function checkAllDayTimelines() {
     assert.match(rail, /class="timed-stop-card"/);
     assert.match(rail, /data-timeline-icon="food"/);
     assert.match(rail, /https:\/\/example.org\/restaurant/);
+    assert.doesNotMatch(out, /Suggested dinner|建议晚餐时间|datetime=/, 'Do not invent a dinner time');
+    const timed = ctx.routePanel({ stops: [{}], dinner: { ...dinner, suggestedStart: '18:30' } }, day);
+    assert.equal((timed.match(/datetime="18:30"/g) ?? []).length, 1);
+    assert.match(timed, language === 'en' ? /06:30pm/ : />18:30</);
+    assert.match(timed, language === 'en' ? /Suggested dinner/ : /建议晚餐时间/);
+    assert.match(timed, /data-timeline-icon="food"/);
   }
   const fallback = renderer(['simpleDay', 'routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'airportTransfer', 'transferDetail', 'readableParagraph', ...helpers], {
     trip: [day], tripData: { sections: { route: {}, arrival: {} }, schedules: {} }, translatedDay: value => value,
@@ -1029,6 +1035,18 @@ function checkHotelTimelineEndpoint() {
   assert.match(endpoint, /data-timeline-icon="bed"/);
   assert.equal((endpoint.match(/class="day-overnight stay-widget"/g) ?? []).length, 1);
   assert.match(endpoint, /https:\/\/example.org\/hotel/);
+  assert.doesNotMatch(endpoint, /Estimated hotel arrival|预计抵达酒店|datetime=/, 'Missing source times stay missing');
+  ctx.tripData.sections.route[day.date] = { journey: [{ placement: 'end', suggestedArrival: '21:00' }] };
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const timed = ctx.hotelEndpoint(day);
+    assert.equal((timed.match(/datetime="21:00"/g) ?? []).length, 1);
+    assert.match(timed, language === 'en' ? /09:00pm/ : />21:00</);
+    assert.match(timed, language === 'en' ? /Estimated hotel arrival/ : /预计抵达酒店/);
+    assert.match(timed, /data-timeline-icon="bed"/);
+    assert.equal((timed.match(/class="day-overnight stay-widget"/g) ?? []).length, 1);
+  }
+  ctx.document.documentElement.lang = 'en';
   const arrival = ctx.airportTransfer({ start: 'Airport', end: 'Example Hotel', legs: [], note: 'Arrival note.' }, day);
   assert.equal((arrival.match(/Example Hotel/g) ?? []).length, 1, 'Move the existing stay widget to the arrival endpoint without a duplicate hotel label');
   hasStay = false;
