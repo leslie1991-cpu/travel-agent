@@ -1,0 +1,168 @@
+[
+  {
+    "filename": "sanfang-qixiang-banner.webp",
+    "subject": [
+      "Sanfang Qixiang saddle-shaped walls and historic lane",
+      "三坊七巷马鞍墙与古巷"
+    ],
+    "place": [
+      "Fuzhou",
+      "福州"
+    ],
+    "season": [
+      "Late December / early January coastal winter",
+      "十二月下旬至一月初沿海冬季"
+    ],
+    "visualReference": "https://wb.fj.gov.cn/English/momentsinfujian/202507/t20250721_6969489.htm",
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-flare",
+    "prompt": "Use case: illustration-story.\nAsset type: a panoramic 3:1 watercolor day-heading illustration for Emilie Travel, matching the approved Japan travel-journal banners.\nStyle: delicate hand-painted transparent watercolor washes, fine pigment variation on warm ivory textured paper, soft blue-grey shadows and muted natural color accents. Airy and elegant rather than cartoonish or photorealistic.\nComposition: concentrate the subject in the lower half of the wide frame. Upper left and upper right remain quiet warm ivory so live title and weather controls can sit there. Feather ALL FOUR edges softly into ivory; no hard rectangle, border or frame. Keep the entire main architectural subject visible, with breathing room around it. Do not fill empty space with unrelated landmarks.\nSeason: late December / early January in coastal Fujian: cool soft light, restrained evergreen foliage where appropriate. No snow, cherry blossoms, autumn-red foliage, spring flower beds or blooming lotus.\nConstraints: artwork only. No text, captions, signs, dates, numbers, logos, watermark, UI, weather symbols or buttons; no portraits or large crowds. Depict the specified place with recognizable architecture; avoid generic invented Chinese palaces or Japanese architecture. A stylized illustration, not a claim of an exact route or future weather.\n\nSubject: Sanfang Qixiang historic residential quarter in Fuzhou: white-plaster merchant residences, grey tiled roofs, graceful curved saddle-shaped firewalls, wood doorways, a stone-paved lane and a few subtle red lanterns. Keep it an enclosed historic street scene with no lake, riverside promenade or invented waterfront.\nVisual reference (appearance only, not a photograph to reproduce): https://wb.fj.gov.cn/English/momentsinfujian/202507/t20250721_6969489.htm\n",
+    "processing": "Resized proportionally to 1500x500 WebP; original alpha preserved where present. Existing renderer supplies heading mask and theme treatment.",
+    "reviewReferences": [
+      "https://fujian.gov.cn/english/cultureandtravel/attractions/202501/t20250107_6619442.htm"
+    ]
+  },
+  {
+    "filename": "quanzhou-west-street-banner.webp",
+    "subject": [
+      "West Street traditional shophouses at dusk",
+      "暮色中的西街传统店屋"
+    ],
+    "place": [
+      "Quanzhou",
+      "泉州"
+    ],
+    "season": [
+      "Late December / early January coastal winter",
+      "十二月下旬至一月初沿海冬季"
+    ],
+    "visualReference": "https://wb.fj.gov.cn/English/latest/202402/t20240207_6393886.htm",
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-flare",
+    "prompt": "Use case: illustration-story.\nAsset type: a panoramic 3:1 watercolor day-heading illustration for Emilie Travel, matching the approved Japan travel-journal banners.\nStyle: delicate hand-painted transparent watercolor washes, fine pigment variation on warm ivory textured paper, soft blue-grey shadows and muted natural color accents. Airy and elegant rather than cartoonish or photorealistic.\nComposition: concentrate the subject in the lower half of the wide frame. Upper left and upper right remain quiet warm ivory so live title and weather controls can sit there. Feather ALL FOUR edges softly into ivory; no hard rectangle, border or frame. Keep the entire main architectural subject visible, with breathing room around it. Do not fill empty space with unrelated landmarks.\nSeason: late December / early January in coastal Fujian: cool soft light, restrained evergreen foliage where appropriate. No snow, cherry blossoms, autumn-red foliage, spring flower beds or blooming lotus.\nConstraints: artwork only. No text, captions, signs, dates, numbers, logos, watermark, UI, weather symbols or buttons; no portraits or large crowds. Depict the specified place with recognizable architecture; avoid generic invented Chinese palaces or Japanese architecture. A stylized illustration, not a claim of an exact route or future weather.\n\nSubject: Quanzhou West Street at early evening: intimate rows of old Minnan brick-and-plaster shophouses with low terracotta tiled roofs and gently upturned swallowtail ridge details, narrow street receding into warm soft lantern light. Traditional street architecture, not huge palace buildings. Keep light sparse and welcoming; no readable signage, no pagoda dominating this street-focused scene.\nVisual reference (appearance only, not a photograph to reproduce): https://wb.fj.gov.cn/English/latest/202402/t20240207_6393886.htm\n",
+    "processing": "Resized proportionally to 1500x500 WebP; original alpha preserved where present. Existing renderer supplies heading mask and theme treatment."
+  },
+  {
+    "filename": "kaiyuan-temple-banner.webp",
+    "subject": [
+      "Kaiyuan Temple twin stone pagodas",
+      "开元寺东西石塔"
+    ],
+    "place": [
+      "Quanzhou",
+      "泉州"
+    ],
+    "season": [
+      "Late December / early January coastal winter",
+      "十二月下旬至一月初沿海冬季"
+    ],
+    "visualReference": "https://wb.fj.gov.cn/English/latest/202402/t20240207_6393886.htm",
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-flare",
+    "prompt": "Use case: illustration-story.\nAsset type: a panoramic 3:1 watercolor day-heading illustration for Emilie Travel, matching the approved Japan travel-journal banners.\nStyle: delicate hand-painted transparent watercolor washes, fine pigment variation on warm ivory textured paper, soft blue-grey shadows and muted natural color accents. Airy and elegant rather than cartoonish or photorealistic.\nComposition: concentrate the subject in the lower half of the wide frame. Upper left and upper right remain quiet warm ivory so live title and weather controls can sit there. Feather ALL FOUR edges softly into ivory; no hard rectangle, border or frame. Keep the entire main architectural subject visible, with breathing room around it. Do not fill empty space with unrelated landmarks.\nSeason: late December / early January in coastal Fujian: cool soft light, restrained evergreen foliage where appropriate. No snow, cherry blossoms, autumn-red foliage, spring flower beds or blooming lotus.\nConstraints: artwork only. No text, captions, signs, dates, numbers, logos, watermark, UI, weather symbols or buttons; no portraits or large crowds. Depict the specified place with recognizable architecture; avoid generic invented Chinese palaces or Japanese architecture. A stylized illustration, not a claim of an exact route or future weather.\n\nSubject: Kaiyuan Temple twin stone pagodas in Quanzhou: two distinct, tall five-storey octagonal grey-granite towers with projecting stone eaves, the east and west pagodas. Show both whole towers above the lower warm orange temple roofline and evergreen trees. Match southern Fujian stone towers, no gold multi-tier Japanese castle, no invented third tower. Wide low composition; towers may rise into the middle but not the upper corners.\nVisual reference (appearance only, not a photograph to reproduce): https://wb.fj.gov.cn/English/latest/202402/t20240207_6393886.htm\n",
+    "processing": "Resized proportionally to 1500x500 WebP; original alpha preserved where present. Existing renderer supplies heading mask and theme treatment."
+  },
+  {
+    "filename": "shapowei-harbour-banner.webp",
+    "subject": [
+      "Shapowei fishing harbour and waterfront houses",
+      "沙坡尾渔港与滨水民居"
+    ],
+    "place": [
+      "Xiamen",
+      "厦门"
+    ],
+    "season": [
+      "Late December / early January coastal winter",
+      "十二月下旬至一月初沿海冬季"
+    ],
+    "visualReference": "https://commons.wikimedia.org/wiki/File:Fishing_boats_in_Shapowei,_Xiamen.jpg",
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-flare",
+    "prompt": "Use case: illustration-story.\nAsset type: a panoramic 3:1 watercolor day-heading illustration for Emilie Travel, matching the approved Japan travel-journal banners.\nStyle: delicate hand-painted transparent watercolor washes, fine pigment variation on warm ivory textured paper, soft blue-grey shadows and muted natural color accents. Airy and elegant rather than cartoonish or photorealistic.\nComposition: concentrate the subject in the lower half of the wide frame. Upper left and upper right remain quiet warm ivory so live title and weather controls can sit there. Feather ALL FOUR edges softly into ivory; no hard rectangle, border or frame. Keep the entire main architectural subject visible, with breathing room around it. Do not fill empty space with unrelated landmarks.\nSeason: late December / early January in coastal Fujian: cool soft light, restrained evergreen foliage where appropriate. No snow, cherry blossoms, autumn-red foliage, spring flower beds or blooming lotus.\nConstraints: artwork only. No text, captions, signs, dates, numbers, logos, watermark, UI, weather symbols or buttons; no portraits or large crowds. Depict the specified place with recognizable architecture; avoid generic invented Chinese palaces or Japanese architecture. A stylized illustration, not a claim of an exact route or future weather.\n\nSubject: Shapowei historic shelter harbour in Xiamen: a compact curved waterfront of modest weathered pastel buildings and fishing boats moored in calm sheltered blue-green water, subtle ropes and dock reflections. The boats and everyday low-rise harbour buildings are the recognizable focus; no cruise ships, tropical resort, giant modern skyline, extra landmarks or exaggerated cliffs.\nVisual reference (appearance only, not a photograph to reproduce): https://commons.wikimedia.org/wiki/File:Fishing_boats_in_Shapowei,_Xiamen.jpg\n",
+    "processing": "Resized proportionally to 1500x500 WebP; original alpha preserved where present. Existing renderer supplies heading mask and theme treatment."
+  },
+  {
+    "filename": "south-putuo-banner.webp",
+    "subject": [
+      "South Putuo Temple roofs beneath Wulao Peak",
+      "五老峰下的南普陀寺屋顶"
+    ],
+    "place": [
+      "Xiamen",
+      "厦门"
+    ],
+    "season": [
+      "Late December / early January coastal winter",
+      "十二月下旬至一月初沿海冬季"
+    ],
+    "visualReference": "https://commons.wikimedia.org/wiki/Category:South_Putuo_Temple",
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-flare",
+    "prompt": "Use case: illustration-story.\nAsset type: a panoramic 3:1 watercolor day-heading illustration for Emilie Travel, matching the approved Japan travel-journal banners.\nStyle: delicate hand-painted transparent watercolor washes, fine pigment variation on warm ivory textured paper, soft blue-grey shadows and muted natural color accents. Airy and elegant rather than cartoonish or photorealistic.\nComposition: concentrate the subject in the lower half of the wide frame. Upper left and upper right remain quiet warm ivory so live title and weather controls can sit there. Feather ALL FOUR edges softly into ivory; no hard rectangle, border or frame. Keep the entire main architectural subject visible, with breathing room around it. Do not fill empty space with unrelated landmarks.\nSeason: late December / early January in coastal Fujian: cool soft light, restrained evergreen foliage where appropriate. No snow, cherry blossoms, autumn-red foliage, spring flower beds or blooming lotus.\nConstraints: artwork only. No text, captions, signs, dates, numbers, logos, watermark, UI, weather symbols or buttons; no portraits or large crowds. Depict the specified place with recognizable architecture; avoid generic invented Chinese palaces or Japanese architecture. A stylized illustration, not a claim of an exact route or future weather.\n\nSubject: South Putuo (Nanputuo) Temple in Xiamen: identifiable red-pillared temple halls with layered ochre-orange tiled roofs and elaborate upturned Minnan eaves, nestled at the base of the tree-covered rocky Wulao hills. A restrained stone forecourt at the bottom, evergreen subtropical trees around the halls. No blooming lotus, no generic tall pagoda, no giant Buddha statue, no snow. Keep architecture low and softly atmospheric.\nVisual reference (appearance only, not a photograph to reproduce): https://commons.wikimedia.org/wiki/Category:South_Putuo_Temple\n",
+    "processing": "Resized proportionally to 1500x500 WebP; original alpha preserved where present. Existing renderer supplies heading mask and theme treatment."
+  },
+  {
+    "filename": "gulangyu-bagua-banner.webp",
+    "subject": [
+      "Gulangyu Bagua Building red dome and island villas",
+      "鼓浪屿八卦楼红色圆顶与岛上别墅"
+    ],
+    "place": [
+      "Xiamen · Gulangyu",
+      "厦门·鼓浪屿"
+    ],
+    "season": [
+      "Late December / early January coastal winter",
+      "十二月下旬至一月初沿海冬季"
+    ],
+    "visualReference": "https://en.chinaculture.org/a/202608/10/WS6a79067aa310986e2b469c88.html",
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-flare",
+    "prompt": "Use case: illustration-story.\nAsset type: a panoramic 3:1 watercolor day-heading illustration for Emilie Travel, matching the approved Japan travel-journal banners.\nStyle: delicate hand-painted transparent watercolor washes, fine pigment variation on warm ivory textured paper, soft blue-grey shadows and muted natural color accents. Airy and elegant rather than cartoonish or photorealistic.\nComposition: concentrate the subject in the lower half of the wide frame. Upper left and upper right remain quiet warm ivory so live title and weather controls can sit there. Feather ALL FOUR edges softly into ivory; no hard rectangle, border or frame. Keep the entire main architectural subject visible, with breathing room around it. Do not fill empty space with unrelated landmarks.\nSeason: late December / early January in coastal Fujian: cool soft light, restrained evergreen foliage where appropriate. No snow, cherry blossoms, autumn-red foliage, spring flower beds or blooming lotus.\nConstraints: artwork only. No text, captions, signs, dates, numbers, logos, watermark, UI, weather symbols or buttons; no portraits or large crowds. Depict the specified place with recognizable architecture; avoid generic invented Chinese palaces or Japanese architecture. A stylized illustration, not a claim of an exact route or future weather.\n\nSubject: Gulangyu island, Xiamen: the unmistakable Bagua Building (Organ Museum), a broad pale historic mansion with a single prominent reddish terracotta dome on a round drum, surrounded by smaller cream colonial villas with red tiled roofs and evergreen trees. Subtle sea and distant Xiamen shoreline low in the composition. The dome is the focus; do not depict onion domes, the Eiffel Tower, generic Chinese pagodas or a giant cathedral.\nVisual reference (appearance only, not a photograph to reproduce): https://en.chinaculture.org/a/202608/10/WS6a79067aa310986e2b469c88.html\n",
+    "processing": "Resized proportionally to 1500x500 WebP; original alpha preserved where present. Existing renderer supplies heading mask and theme treatment.",
+    "reviewReferences": [
+      "https://commons.wikimedia.org/wiki/File:Modern_Building_Complex_of_Kulangsu_montage.png"
+    ]
+  },
+  {
+    "filename": "zhongshan-road-banner.webp",
+    "subject": [
+      "Zhongshan Road historic covered arcades",
+      "中山路历史骑楼街景"
+    ],
+    "place": [
+      "Xiamen",
+      "厦门"
+    ],
+    "season": [
+      "Late December / early January coastal winter",
+      "十二月下旬至一月初沿海冬季"
+    ],
+    "visualReference": "https://zjt.fujian.gov.cn/xxgk/gzdt/bmdt/202603/t20260304_7104758.htm",
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-flare",
+    "prompt": "Use case: illustration-story.\nAsset type: a panoramic 3:1 watercolor day-heading illustration for Emilie Travel, matching the approved Japan travel-journal banners.\nStyle: delicate hand-painted transparent watercolor washes, fine pigment variation on warm ivory textured paper, soft blue-grey shadows and muted natural color accents. Airy and elegant rather than cartoonish or photorealistic.\nComposition: concentrate the subject in the lower half of the wide frame. Upper left and upper right remain quiet warm ivory so live title and weather controls can sit there. Feather ALL FOUR edges softly into ivory; no hard rectangle, border or frame. Keep the entire main architectural subject visible, with breathing room around it. Do not fill empty space with unrelated landmarks.\nSeason: late December / early January in coastal Fujian: cool soft light, restrained evergreen foliage where appropriate. No snow, cherry blossoms, autumn-red foliage, spring flower beds or blooming lotus.\nConstraints: artwork only. No text, captions, signs, dates, numbers, logos, watermark, UI, weather symbols or buttons; no portraits or large crowds. Depict the specified place with recognizable architecture; avoid generic invented Chinese palaces or Japanese architecture. A stylized illustration, not a claim of an exact route or future weather.\n\nSubject: Zhongshan Road pedestrian street in Xiamen: elegant early twentieth-century Nanyang-style pale cream covered arcades (qilou), repeated archways and slender columns at ground level, pastel upper facades with shuttered windows and restrained warm evening illumination. A gentle perspective along the street. Quiet relaxed New Year eve feeling without invented event decorations or crowds. No fireworks, Christmas trees, banners, readable signs or countdown numbers.\nVisual reference (appearance only, not a photograph to reproduce): https://zjt.fujian.gov.cn/xxgk/gzdt/bmdt/202603/t20260304_7104758.htm\n",
+    "processing": "Resized proportionally to 1500x500 WebP; original alpha preserved where present. Existing renderer supplies heading mask and theme treatment."
+  },
+  {
+    "filename": "xiamen-departure-banner.webp",
+    "subject": [
+      "Gaoqi Terminal 3 circular-window departure corridor",
+      "高崎机场T3圆窗出发走廊"
+    ],
+    "place": [
+      "Xiamen",
+      "厦门"
+    ],
+    "season": [
+      "Late December / early January coastal winter",
+      "十二月下旬至一月初沿海冬季"
+    ],
+    "visualReference": "https://commons.wikimedia.org/wiki/File:Xiamen_Gaoqi_International_Airport_Terminal_3_Interior_05.jpg",
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-flare",
+    "prompt": "Use case: illustration-story.\nAsset type: a panoramic 3:1 watercolor day-heading illustration for Emilie Travel, matching the approved Japan travel-journal banners.\nStyle: delicate hand-painted transparent watercolor washes, fine pigment variation on warm ivory textured paper, soft blue-grey shadows and muted natural color accents. Airy and elegant rather than cartoonish or photorealistic.\nComposition: concentrate the subject in the lower half of the wide frame. Upper left and upper right remain quiet warm ivory so live title and weather controls can sit there. Feather ALL FOUR edges softly into ivory; no hard rectangle, border or frame. Keep the entire main architectural subject visible, with breathing room around it. Do not fill empty space with unrelated landmarks.\nSeason: late December / early January in coastal Fujian: cool soft light, restrained evergreen foliage where appropriate. No snow, cherry blossoms, autumn-red foliage, spring flower beds or blooming lotus.\nConstraints: artwork only. No text, captions, signs, dates, numbers, logos, watermark, UI, weather symbols or buttons; no portraits or large crowds. Depict the specified place with recognizable architecture; avoid generic invented Chinese palaces or Japanese architecture. A stylized illustration, not a claim of an exact route or future weather.\n\nSubject: Xiamen Gaoqi International Airport Terminal 3 interior, inspired by the documented departure-corridor photograph: a long quiet pale corridor with a repeated row of large distinctive circular porthole-style windows, structural frames and soft floor reflections. Through the windows suggest only pale airfield daylight and a tiny neutral airplane silhouette. Keep architecture airy and painterly across the lower half. No invented terminal exterior, no other airport, no Jewel waterfall, airline logos, readable flight screens or booking details.\nVisual reference (appearance only, not a photograph to reproduce): https://commons.wikimedia.org/wiki/File:Xiamen_Gaoqi_International_Airport_Terminal_3_Interior_05.jpg\n",
+    "processing": "Resized proportionally to 1500x500 WebP; original alpha preserved where present. Existing renderer supplies heading mask and theme treatment."
+  }
+]
