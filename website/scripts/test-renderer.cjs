@@ -518,7 +518,28 @@ function checkIncrementalHotelAndWalking() {
   console.log('Hotel check-in uses one booking card with incremental notes; repeated estimate-only disclosures omitted, practical access details preserved.');
 }
 
+function checkNaturalRecommendations() {
+  const ctx = renderer(['dayRecommendation', 'formatTimes'], { sourceLinks: sources => sources?.length ? '<a href="https://example.org/operator">Operator</a>' : '' });
+  const plan = { ahead: ['Take the short riverside loop.', '沿河短逛即可。'], behind: ['Rest if arrival runs late.', '抵达晚则休息。'],
+    next: ['Confirm tomorrow’s departure station.', '确认明天的出发车站。'], sources: ['https://example.org/operator'] };
+  const before = JSON.stringify(plan);
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const output = ctx.dayRecommendation({}, plan);
+    assert.equal((output.match(/<li>/g) ?? []).length, 3);
+    assert.doesNotMatch(output, /<dt>|<dd>|If you’re ahead|If you’re behind|Looking ahead|如果进度|下一步安排/);
+    assert.match(output, language === 'en' ? /short riverside loop/ : /沿河短逛/);
+    assert.match(output, /https:\/\/example.org\/operator/);
+    assert.equal((ctx.dayRecommendation({}, { ahead: plan.ahead, behind: plan.ahead }).match(/<li>/g) ?? []).length, 1, 'Repeat advice once; do not fill a quota');
+    assert.equal(ctx.dayRecommendation({}, {}), '');
+    assert.equal((ctx.dayRecommendation({ recommendation: plan.ahead }).match(/<li>/g) ?? []).length, 1, 'Legacy bilingual notes also use natural bullets');
+  }
+  assert.equal(JSON.stringify(plan), before);
+  console.log('Recommendations use natural bilingual bullets, preserve useful advice and sources, omit empty/repeated items and retain source fields.');
+}
+
 async function main() {
+  checkNaturalRecommendations();
   checkIncrementalHotelAndWalking();
   checkSingleFlightWidget();
   checkTransferThenCheckIn();

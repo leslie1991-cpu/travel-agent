@@ -19,6 +19,7 @@ Verify opening hours, closures, bookings and transit. Recommendations must be ac
 
 ## Website design
 - Leslie's standing rule: "no ai slop". Each note must add useful information: an action, exception, connection, constraint, or unresolved issue. Do not repeat booking details already visible in the relevant card (passengers, references, cabin, route, terminals, dates, times or status), generic travel advice, boilerplate disclaimers, or statements about not inventing information. Keep structured booking records intact; shorten presentation notes instead. Keep essential uncertainty and destination-search labels accurate and concise. Apply the same meaning in English and Chinese, and preserve useful details that appear nowhere else.
+- Agent recommendations should sound like a helpful response to the whole day's plan: a few natural, specific bullets. Do not force “If you’re ahead / If you’re behind / Looking ahead” categories or fill a fixed quota. Include only useful adjustments, tradeoffs or preparation; omit empty or repeated advice.
 - Use Emilie Travel branding and preserve English/Chinese toggle.
 - Keep mobile layouts compact: shorten display-only hotel names while retaining outlet identifiers and full underlying booking details. Avoid orphan icons and unnecessary line wraps; ensure no clipping.
 - Use reusable components, not one-off styling. Watercolor artwork should match the actual trip and season, blend into the heading and feather into the page. Keep headings, dates, weather and buttons live, never baked into artwork.

@@ -17,6 +17,7 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 ## Layout and media
 
 - Follow the "no ai slop" rule in [AGENTS.md](../AGENTS.md#website-design). Itinerary notes supplement booking cards rather than repeating their fields; keep useful exceptions and connections concise in both languages.
+- Render Agent Recommendation as a short list of natural advice, following AGENTS.md; omit the fixed ahead/behind/looking-ahead headings. Existing structured Sheet fields may remain for compatibility. Do not invent filler to populate them.
 - Show one flight widget for a flight on a given day. When a timeline flight matches that day's booking widget, retain its unique notes and transport context without repeating its heading or timing in another card. Keep the timeline card when there is no matching booking widget.
 - Show a common cabin, baggage allowance or status once when every passenger has the same recorded value. Keep differing or partially recorded values with their passengers, and use one missing-seat notice per flight. Never infer missing passenger details.
 - When a journey already explains a transfer, retain useful transfer notes without adding another card for the same trip. For hotel arrivals, show the journey and then check-in; avoid a separate luggage-drop journey that duplicates arrival at the hotel.

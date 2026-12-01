@@ -105,9 +105,8 @@
  .attraction-guide .gallery{margin:.45rem 0 .75rem}
  .attraction-guide .read-more{border:0;background:none;padding:0}
  .stop .attraction-guide summary,.stop .read-more summary{padding-block:.35rem}
- .agent-cases{margin:.6rem 0}
- .agent-cases dt{margin-top:.55rem;font-size:var(--text-support);font-weight:700}
- .agent-cases dd{margin:.15rem 0 0}
+ .agent-notes{margin:.6rem 0;padding-inline-start:1.2rem;font-size:var(--text-support)}
+ .agent-notes li+li{margin-top:.4rem}
  .guide-reference,.stop-steps{font-size:var(--text-support);color:var(--muted)}
  .action.external-route,.routebar a.action.external-route,[data-theme=dark] .routebar a.action.external-route:first-child{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:fit-content;min-width:0;max-width:100%;min-height:32px;padding:4px 7px;background:var(--card);color:var(--ink);border:1px solid var(--border);border-radius:6px;font-size:.78rem;font-weight:500;line-height:1.25;text-decoration:none;text-align:start}
  .action.external-route:hover,.routebar a.action.external-route:hover{background:color-mix(in srgb,var(--ink) 7%,var(--card));border-color:var(--muted)}
@@ -1198,14 +1197,10 @@ function sourceLinks(sources,preferred){
 }
 function dayRecommendation(day,plan){
  const structured=plan&&typeof plan==='object'&&!Array.isArray(plan);
- const cases=structured?[
-  [local('If you’re ahead','如果进度超前'),plan.ahead],
-  [local('If you’re behind','如果进度落后'),plan.behind],
-  [local('Looking ahead','下一步安排'),plan.next]
- ].filter(([,value])=>text(value)):[];
- const advice=cases.length?'<dl class="agent-cases">'+cases.map(([label,value])=>
-  '<dt>'+label+'</dt><dd>'+esc(formatTimes(text(value)))+'</dd>').join('')+'</dl>'+
-  sourceLinks(plan.sources):readableParagraph(plan&&!structured?plan:day.recommendation);
+ const values=structured?[plan.ahead,plan.behind,plan.next]:[plan??day.recommendation];
+ const items=[...new Set(values.map(value=>text(value)?.trim()).filter(Boolean))];
+ const advice=items.length?'<ul class="agent-notes">'+items.map(value=>
+  '<li>'+esc(formatTimes(value))+'</li>').join('')+'</ul>'+(structured?sourceLinks(plan.sources):''):'';
  return advice?'<details class="agent-suggestion"><summary>'+local('Agent Recommendation','行程助手建议')+
   '</summary>'+advice+'</details>':'';
 }
