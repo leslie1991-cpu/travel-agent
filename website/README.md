@@ -35,6 +35,34 @@ Bilingual strings can be supplied as `["English", "中文"]`. Copy the correspon
 | `arrival YYYY-MM-DD` | Transfer title, start, end, transport legs, directions, optional map and photo, and an optional taxi or transit fallback. |
 | `route YYYY-MM-DD` | Optional map and directions, timed stop cards, transport legs, photos, guides, choices, shopping suggestions, and grouped dinner options. Use `sourceOrder` to add media or transport legs to a stop from A:J without copying its time, title, or details. A date without a route uses the stops in A:J. |
 
+### Journey groups
+
+Both `route YYYY-MM-DD` and `arrival YYYY-MM-DD` accept a `journey` array.
+Each group has a stable, trip-wide unique `id`, bilingual `title`, optional
+bilingual `note`, optional HTTPS `sources` retained for fact-checking, and a
+nonempty `legs` array. Each leg requires bilingual `from`, `to`, `mode` and
+`duration`, an HTTPS `map`, and an optional bilingual `note`. Mark estimated
+or unconfirmed timings in the data. Use Google Maps for a Google trip and Amap
+for an Amap trip. A destination-search link must explicitly say that navigation
+is incomplete until its origin/entrance is selected; do not claim it is verified
+turn-by-turn directions.
+
+`placement` is `start`, `before`, `dinner`, or `end`. A `before` group also takes
+`sourceOrder`, referring to the original A:J stop order, never an overlay-card
+index. Other placements must omit it. Arrival configurations use start/dinner/end;
+source-anchored groups belong in routes. Groups collapse independently. A group
+before a split source stop appears once, while the existing leg between its
+split attraction cards remains visible. A replacement transport group hides the
+old incoming leg at that anchor without deleting it from Sheets. Dinner groups
+appear before the existing grouped dinner options; end groups follow them.
+
+Keep original stops, optional branches, bookings and guides intact. Show
+alternative legs explicitly as alternatives, and retain unresolved hotel, station,
+service or restaurant selections as gaps. Journey removals and loss of leg
+fields participate in preservation checks, with stable IDs allowing rescheduling.
+This local schema addition still needs copying to the shared Website Schema;
+the connected account currently cannot access that spreadsheet.
+
 For a route with a map, add a `points` row and refer to these point keys in the route. For example, the following can be the value of `route 2027-06-18` after `a` and `b` have been defined in `points`. Keep the date and detailed stop count aligned with the schedule rows.
 
 ```json
@@ -143,15 +171,75 @@ An explicitly approved destructive change needs `--approval /private/approval.js
 }
 ```
 
-Private booking references, passenger details and documents require verified
-restricted Sites access. Pass `--site-project-id` and `--audience-evidence` with a
-private JSON file containing `audience: "restricted"`, `projectId`, HTTPS
+Public flight details require an explicit release opt-in:
+
+```sh
+node scripts/prepare-release.cjs /private/read1.json /private/read2.json \
+  --baseline /private/trusted/trips.json --include-public-flight-details
+```
+
+The same `--include-public-flight-details` option is accepted by
+`import-website-data.cjs`. Without it, flight traveller arrays remain private and
+require restricted-audience evidence. With it, the exception applies only to
+names (`en`/`zh`), assigned `seat`, `bookingCode` and e-ticket `ticket` under
+`trips.<slug>.sections.bookings.flights[].travellers[]`. It does not grant access
+to linked tickets. Cabin, baggage, status and stable traveller IDs remain
+supported metadata. Unexpected fields fail schema validation, even when they
+would be inside an omitted document. Keep cards collapsed by default and use synthetic passenger details,
+references and ticket URLs in GitHub, tests and screenshots.
+
+Source-only `confirmationEmail` is accepted as a string only on flight travellers
+and is excluded from every export, including the JSON embedded in every page.
+The following additional metadata is also validated only in source, retained in
+Sheets/private audits, and omitted from every export:
+
+| Source path under `bookings` | Shape |
+| --- | --- |
+| `flights[].travellers[].fareClass`, `.cabinBaggage`, `.seatSelection` | String |
+| `flights[].travellers[].addOns` | Array of strings (may be empty) |
+| `flights[].preTrip` | Boolean |
+| `flights[].status` | String; distinct from supported traveller-level `status` |
+| `paymentReceipts` | Array of the receipt records described below |
+
+Each receipt requires string `bookingCode`, `currency`, `status`, `source`, and
+finite numeric `total`, `baseFare`, `taxes`. Optional `processingFee` and `changeFee`
+are finite numbers; optional `approvedPayments` is an array of finite numbers.
+Other receipt keys, nested objects, misplaced metadata and incorrect types fail
+before export filtering. These metadata fields grant no additional public-flight
+permissions and are omitted from restricted exports too.
+
+Source-only `preTrip` does not generate a public `scope` or waive flight-date
+validation. An out-of-itinerary flight still needs the existing `scope` field
+set to `pre-trip` or `post-trip`, with a matching date before or after the trip.
+
+With no `--audience-evidence`,
+the public projection also omits `bookings.hotel.voucher`, entries in
+`bookings.documents` categorized as `hotel` or `insurance`, and `documents`
+on hotel/insurance checklist items. Booking and task metadata stay intact. This
+projection applies with or without the flight opt-in; the opt-in remains required
+to publish the four flight details. Other private records/links still block public
+release. Do not delete source documents to pass a check, or resume the paused
+restricted-access review.
+
+The importer validates source fields strictly before projection and compares the
+complete imported source against the trusted baseline before omitting anything.
+Use a trusted full-source baseline to protect private documents as well as public
+content; a previous public export cannot detect deletions of fields it omitted.
+Private source audits retain the full comparison. The release wrapper separately
+audits the generated output against the same projection of the baseline. The
+generic preservation comparator has no privacy exemptions.
+
+For those other private fields, pass `--site-project-id` and `--audience-evidence`
+with a private JSON file containing `audience: "restricted"`, `projectId`, HTTPS
 `siteUrl`, `checkedAt` and `verifiedBy`. The evidence must be under 15 minutes old
 and match the target project. Verify actual access controls before writing this
 evidence; it is an operator attestation, not an access-control configuration.
-The gate blocks release rather than silently stripping records. It does not
-authenticate the website; static output must never be placed on public hosting
-when it contains private data.
+An evidence-backed restricted export retains hotel/insurance documents and must
+pass the audience gate; it still omits source-only metadata. The gate does not
+authenticate the website. Do not fabricate evidence to bypass a public blocker.
+
+The local source-only metadata rules still need documenting in the shared Website
+Schema when that workbook is accessible. No Sheet edits are part of this change.
 
 `lastSuccessfulRefreshAt` records a verified fresh two-read/direct-Sheets import.
 The UI refresh button only reloads deployed data. It does not read Sheets or

@@ -18,3 +18,27 @@ assert.throws(() => checkPrivacy(data, { restrictedAudience: evidence, expectedP
 assert.throws(() => checkPrivacy(data, { restrictedAudience: { ...evidence, checkedAt: new Date(Date.now() - 16 * 60_000).toISOString() }, expectedProjectId: 'appgprj_example' }), /older than 15 minutes/);
 assert.deepEqual(data.trips.sample.bookings, { bookingCode: 'SYNTHETIC', ticket: 'https://example.org/private.pdf' });
 console.log('Verified privacy release blocks, audience binding, expiration, safe diagnostics and record preservation.');
+
+const flightExport = { trips: { sample: { sections: { bookings: { flights: [{ travellers: [{
+  en: 'Synthetic Person', zh: '示例旅客', seat: '12A', bookingCode: 'SYNTHETIC', ticket: 'https://drive.google.com/file/d/synthetic/view'
+}] }] } } } } };
+const publicFlightOption = { includePublicFlightDetails: true };
+assert.throws(() => checkPrivacy(flightExport), /verified restricted Sites access/);
+assert.equal(checkPrivacy(flightExport, publicFlightOption).privateFieldCount, 0);
+for (const otherPrivate of [
+  value => { value.trips.sample.sections.bookings.hotel = { voucher: 'https://example.org/voucher' }; },
+  value => { value.trips.sample.sections.bookings.documents = [{ category: 'insurance', url: 'https://example.org/policy' }]; },
+  value => { value.trips.sample.sections.bookings.flights[0].travellers[0].passportNumber = 'SYNTHETIC'; },
+  value => { value.trips.sample.sections.bookings.flights[0].travellers[0].en = { privateNote: 'Synthetic secret' }; },
+  value => { value.trips.sample.sections.bookings.flights[0].travellers[0].notes = 'Synthetic private note'; },
+  value => { value.trips.sample.sections.bookings.flights[0].confirmationReference = 'SYNTHETIC'; },
+  value => { value.trips.sample.sections.bookings.hotel = { travellers: [{ en: 'Synthetic Person', seat: '12A' }] }; },
+  value => { value.trips.sample.sections.bookings.flights[0].travellers[0].documents = [{ url: 'https://example.org/private' }]; }
+]) {
+  const candidate = structuredClone(flightExport); otherPrivate(candidate);
+  assert.throws(() => checkPrivacy(candidate, publicFlightOption), /verified restricted Sites access/, 'Public-flight opt-in cannot exempt other private data');
+}
+const { importArguments } = require('./import-website-data.cjs');
+assert.equal(importArguments(['--include-public-flight-details']).includePublicFlightDetails, true);
+assert.equal(importArguments([]).includePublicFlightDetails, undefined);
+console.log('Explicit public flight export permits only names, seats, bookingCode and ticket at the flight traveller path.');

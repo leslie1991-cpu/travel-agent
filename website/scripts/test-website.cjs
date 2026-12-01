@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -21,21 +21,30 @@ function date(offset) {
 
 function tripRows(start) {
   const day = offset => {
-    const row = [date(start + offset), offset + 1, 'Example City', 'An example itinerary.', '', 1,
+    const row = [date(start + offset), offset + 1, 'Example City', 'Temple and museum · riverside lunch · matcha · return for Osaka Shopping', '', 1,
       '09:00am', 'Example Garden', 'Visit', 'Walk through the garden.', 'example-garden-' + (offset + 1)];
-    Object.assign(row, { 18: '示例城市', 19: '示例行程', 20: '示例花园', 21: '游览花园。', 28: '09:00', 29: '游览' });
+    Object.assign(row, { 18: '示例城市', 19: '寺庙与博物馆、河畔午餐与抹茶，然后返回市区购物及晚餐', 20: '示例花园', 21: '游览花园。', 28: '09:00', 29: '游览' });
     return row;
   };
   const section = (name, value) => [...Array(11).fill(''), name, JSON.stringify(value)];
   const illustration = Array(24).fill('');
   illustration.push('example-art', '/images/jp3/uji-osaka-banner.webp', 'Sample watercolor', '示例水彩画');
   const flight = {
-    date: date(start), number: 'ZZ101', departureTerminal: '1',
-    route: 'Example Airport → Sample Airport', routeZh: '示例机场 → 样本机场', time: '09:00',
-    travellers: [{ id: 'example', en: 'Example Traveller', zh: '示例旅客', bookingCode: 'TEST01' }]
+    date: date(start), label: '1 January 2099', number: 'SQ622', departureTerminal: '2',
+    route: 'Singapore → Osaka Kansai', routeZh: '新加坡 → 大阪关西', time: '14:25–21:25',
+    preTrip: true, status: 'private-metadata-flight-status',
+    travellers: [{ id: 'example', en: 'Example Traveller', zh: '示例旅客', bookingCode: 'TEST01', seat: '12A', ticket: 'https://drive.google.com/file/d/synthetic-ticket/view', confirmationEmail: 'synthetic-only@example.invalid',
+      fareClass: 'private-metadata-fare', addOns: ['private-metadata-addon'],
+      cabinBaggage: 'private-metadata-baggage', seatSelection: 'private-metadata-seat-selection' }]
   };
   return [headers, day(0), day(1), illustration,
-    section('bookings', { flights: [flight] }),
+    section('overview', { mapProvider: start === 0 ? 'google' : 'amap' }),
+    section('bookings', { hotel: { name: 'Example Hotel', voucher: 'https://example.org/private-voucher.pdf' },
+      paymentReceipts: [{ bookingCode: 'PRIVATE-RECEIPT', currency: 'SGD', total: 123.45, baseFare: 100,
+        taxes: 20, processingFee: 3.45, status: 'private-metadata-receipt-status', source: 'private-metadata-receipt-source' }],
+      documents: [{ name: ['Insurance', '保险'], category: 'insurance', url: 'https://example.org/private-insurance.pdf' }],
+      flights: [flight, { date: date(start + 1), label: '2 January 2099', number: 'ZZ102', route: 'Example Airport → Sample Airport', routeZh: '示例机场 → 样本机场', time: '09:00' }] }),
+    section('finances', { currency: 'SGD', byCategory: { Flights: 300000, Activities: 15194 } }),
     section('weather', {
       [date(start)]: ['Example City', '示例城市', 35, 135],
       [date(start + 1)]: ['Example City', '示例城市', 35, 135]
@@ -62,7 +71,16 @@ function tripRows(start) {
       illustratedHeader: true, illustration: 'example-art',
       artwork: { subject: ['Garden', '花园'], place: ['Example City', '示例城市'],
         season: ['Winter', '冬季'], source: 'https://example.org/art' },
-      stops: [{ sourceOrder: 1 }]
+      journey: [{ id: 'outbound-' + start, placement: 'before', sourceOrder: 1,
+        title: ['Hotel to garden', '酒店到花园'], legs: [{ from: ['Example Hotel', '示例酒店'],
+          to: ['Example Garden', '示例花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'],
+          map: start === 0 ? 'https://www.google.com/maps/' : 'https://uri.amap.com/search?keyword=example' }] }],
+      stops: [{ sourceOrder: 1, estimatedSteps: 11000, guide: { about: ['An example guide', '示例指南'],
+        sources: [{ url: 'https://example.org/source', label: ['Official source', '官方资料'] }],
+        highlights: [{ label: ['Rooftop phoenix replica', '屋顶凤凰复制品'], image: 'example-art',
+          description: ['Synthetic photo fixture only', '仅为测试图片'] },
+          { label: ['Original bronze phoenixes in museum', '馆内铜凤凰原件'],
+            description: ['Museum originals remain distinct from roof replicas.', '馆内原件与屋顶复制品分开展示。'] }] } }]
     })
   ];
 }
@@ -126,7 +144,7 @@ function checkLiveParity(baseline) {
 async function main() {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
   if (!process.argv.includes('--preview')) {
-    for (const test of ['test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-renderer.cjs']) {
+    for (const test of ['test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-export-policy.cjs', 'test-renderer.cjs']) {
       execFileSync(process.execPath, [path.join(__dirname, test)], { stdio: 'inherit' });
     }
   }
@@ -149,9 +167,6 @@ async function main() {
     }
     const first = path.join(scratch, 'first.json');
     const second = path.join(scratch, 'second.json');
-    const audience = path.join(scratch, 'synthetic-audience.json');
-    fs.writeFileSync(audience, JSON.stringify({ audience: 'restricted', projectId: 'appgprj_fixture',
-      siteUrl: 'https://example.chatgpt.site/', checkedAt: new Date().toISOString(), verifiedBy: 'synthetic regression fixture' }));
     fs.writeFileSync(first, JSON.stringify({ ...fixture, retrievedAt: new Date(Date.now() - 1000).toISOString() }));
     fs.writeFileSync(second, JSON.stringify({ ...fixture, retrievedAt: new Date().toISOString() }));
     if (process.argv.includes('--preview')) {
@@ -167,8 +182,55 @@ async function main() {
           }
         });
       }
+      const sourceData = { registry: fixture.registry.slice(1).map(([key]) => ({ key })),
+        trips: Object.fromEntries(['example', 'sample'].map(key => [key, importTrip(fixture[key], key)])) };
+      const baselineFile = path.join(scratch, 'source-baseline.json');
+      fs.writeFileSync(baselineFile, JSON.stringify(sourceData));
       execFileSync(process.execPath, [path.join(app, 'scripts/prepare-release.cjs'), first, second,
-        '--initialize-baseline', '--audience-evidence', audience, '--site-project-id', 'appgprj_fixture'], { stdio: 'inherit' });
+        '--baseline', baselineFile, '--include-public-flight-details'], { stdio: 'inherit' });
+      const exported = JSON.parse(fs.readFileSync(path.join(app, 'dist/trips.json')));
+      assert.equal(exported.trips.example.sections.bookings.flights[0].travellers[0].bookingCode, 'TEST01', 'Explicit public flight opt-in preserves synthetic references through the release wrapper');
+      const { projectExport } = require('./export-policy.cjs');
+      const { checkPrivacy } = require('./privacy-check.cjs');
+      const { compareItineraries, enforcePreservation } = require('./itinerary-diff.cjs');
+      const projected = projectExport(sourceData);
+      enforcePreservation(compareItineraries(projected, exported));
+      checkPrivacy(exported, { includePublicFlightDetails: true });
+      const files = ['trips.json', 'index.html', 'sample/index.html'];
+      for (const file of files) {
+        const text = fs.readFileSync(path.join(app, 'dist', file), 'utf8');
+        assert.doesNotMatch(text, /confirmationEmail|synthetic-only@example.invalid|private-voucher|private-insurance|fareClass|addOns|cabinBaggage|seatSelection|preTrip|paymentReceipts|private-metadata|PRIVATE-RECEIPT/);
+        for (const detail of ['Example Traveller', '示例旅客', '12A', 'TEST01', 'https://drive.google.com/file/d/synthetic-ticket/view']) {
+          assert.ok(text.includes(detail), 'Authorized flight detail missing from ' + file);
+        }
+      }
+      assert.ok(fs.readFileSync(first, 'utf8').includes('confirmationEmail'), 'Source snapshot must retain email metadata');
+      assert.equal(JSON.stringify(JSON.parse(fs.readFileSync(first)).example), JSON.stringify(fixture.example), 'All source-only metadata must remain intact');
+      const outputBefore = files.map(file => fs.readFileSync(path.join(app, 'dist', file), 'utf8'));
+      for (const [change, errorPattern] of [
+        [bookings => { delete bookings.hotel.voucher; }, /Unapproved itinerary/],
+        [bookings => { bookings.documents.pop(); }, /Unapproved itinerary/],
+        [bookings => { delete bookings.flights[0].travellers[0].ticket; }, /Unapproved itinerary/],
+        [bookings => { bookings.paymentReceipts.pop(); }, /Unapproved itinerary/],
+        [bookings => { bookings.paymentReceipts[0].unexpected = 'private-metadata-unknown'; }, /Unsupported Website Data field/],
+        [bookings => { bookings.flights[0].travellers[0].addOns = [{}]; }, /Invalid source metadata shape/],
+        [bookings => { bookings.flights[0].date = date(-1); }, /Flight date\/scope does not match/],
+        [bookings => { bookings.flights[0].travellers[0].unexpectedEmail = 'synthetic@example.invalid'; }, /Unsupported Website Data field/]
+      ]) {
+        const altered = structuredClone(fixture);
+        const row = altered.example.find(row => row[11] === 'bookings');
+        const bookings = JSON.parse(row[12]); change(bookings); row[12] = JSON.stringify(bookings);
+        fs.writeFileSync(first, JSON.stringify({ ...altered, retrievedAt: new Date(Date.now() - 1000).toISOString() }));
+        fs.writeFileSync(second, JSON.stringify({ ...altered, retrievedAt: new Date().toISOString() }));
+        const result = spawnSync(process.execPath, [path.join(app, 'scripts/prepare-release.cjs'), first, second,
+          '--baseline', baselineFile, '--include-public-flight-details'], { encoding: 'utf8' });
+        assert.equal(result.status, 1, 'Source deletion/unknown field must fail the release wrapper');
+        const diagnostic = fs.readFileSync(path.join(app, '.private/itinerary-history/last-release-error.txt'), 'utf8');
+        assert.match(diagnostic, errorPattern);
+        assert.deepEqual(files.map(file => fs.readFileSync(path.join(app, 'dist', file), 'utf8')), outputBefore,
+          'A blocked release must retain every previous generated file');
+      }
+      console.log('Verified explicit --include-public-flight-details release forwarding without restricted-audience evidence.');
       await checkWeather();
       console.log('Verified Day 1 numbering, the 15-day forecast boundary, and historical fallback.');
     }

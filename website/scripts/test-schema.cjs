@@ -199,3 +199,21 @@ testWalking();
 testBookingAndPlanning();
 testPendingAlternativesInChecker();
 console.log('Verified enhanced schema compatibility, walking arithmetic, booking/payment distinctions, planning uniqueness and unverified image proposals.');
+
+const journey = [{ id: 'outbound', placement: 'before', sourceOrder: 1, title: pair, legs: [{
+  from: pair, to: pair, mode: pair, duration: pair, map: 'https://www.google.com/maps/'
+}] }];
+schema.sectionKeys({ route: { [date]: { journey } } }, 'fixture');
+schema.journey(journey, 'fixture/journey', 2);
+for (const mutate of [
+  v => { v[0].sourceOrder = 3; }, v => { v[0].legs[0].duration = ['English only']; },
+  v => { v[0].legs[0].map = 'https://example.org/'; }, v => { v.push(clone(v[0])); },
+  v => { v[0].placement = 'invalid'; }
+]) {
+  const bad = clone(journey); mutate(bad);
+  assert.throws(() => schema.journey(bad, 'fixture/journey', 2));
+}
+const amap = clone(journey); amap[0].legs[0].map = 'https://uri.amap.com/navigation';
+schema.journey(amap, 'fixture/journey', 2, 'amap');
+assert.throws(() => schema.journey(journey, 'fixture/journey', 2, 'amap'), /map provider/);
+console.log('Journey schema validates anchors, stable IDs, bilingual endpoints, duration and trip map provider.');

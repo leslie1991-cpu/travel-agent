@@ -46,7 +46,7 @@ function walkingFixture(stops, overlays, extra = {}) {
   const day = { date: '2099-01-01', stops };
   const route = overlays ? { stops: overlays } : undefined;
   const tripData = { sections: { route: route ? { [day.date]: route } : {}, estimatedSteps: {} }, images: {} };
-  const context = renderer(['walkingSummaryData', 'walkingDetails', 'dailyWalking', 'updateWalkingSummary'], {
+  const context = renderer(['walkingSummaryData', 'walkingDetails', 'dailyWalking'], {
     tripData, sourceLinks: () => '', documentLink: () => '', readableParagraph: () => '', ...extra
   });
   return { day, route, tripData, context };
@@ -67,21 +67,13 @@ function checkWalking() {
   assert.equal(context.walkingSummaryData(day).core, 3000, 'Explicit core classification takes precedence');
   delete route.stops[1].optional;
 
-  let change;
-  const values = { innerHTML: '' };
-  const toggle = { checked: true, addEventListener: (event, callback) => {
-    assert.equal(event, 'change'); change = callback;
-  } };
-  const box = { querySelector: selector => selector === '[data-walking-optional]' ? toggle : values };
-  context.panel = { querySelector: () => box };
-  context.updateWalkingSummary(day);
-  assert.match(values.innerHTML, /3,000 estimated steps/);
-  assert.match(values.innerHTML, /47 min moving/, 'Moving time uses 0.65 m and 2.5 km/h');
-  toggle.checked = false; change();
-  assert.match(values.innerHTML, /2,000 estimated steps/);
-  assert.match(values.innerHTML, /31 min moving/);
-  assert.match(values.innerHTML, /every activity remains in the itinerary/);
-  assert.equal(JSON.stringify(fixture.tripData), before, 'Scenario comparison must not mutate itinerary data');
+  const walking = context.dailyWalking(day);
+  assert.match(walking, /3,000 steps · 2 km · 47 min moving/, 'Keep the walking estimates on one compact line');
+  assert.doesNotMatch(walking, /<section|<h3|<input|Core|Optional|caveat/);
+  assert.equal(JSON.stringify(fixture.tripData), before, 'Rendering must not mutate itinerary data');
+  context.document.documentElement.lang = 'zh-Hans';
+  assert.match(context.dailyWalking(day), /预计步数.*公里.*分钟行走/);
+  context.document.documentElement.lang = 'en';
 
   route.stops = [
     { sourceOrder: 1, estimatedSteps: 2000, parallelGroup: 'family-choice' },
@@ -90,7 +82,7 @@ function checkWalking() {
   assert.deepEqual(plain(context.walkingSummaryData(day)), {
     total: 3500, core: 2000, optional: 1500, complete: true, parallel: true
   });
-  assert.match(context.dailyWalking(day), /Parallel routes use the largest allowance/);
+  assert.match(context.dailyWalking(day), /3,500 steps/);
 
   const split = walkingFixture([{ id: 'garden', type: 'Visit' }], [{ sourceOrder: 1 }, { sourceOrder: 1 }]);
   split.tripData.sections.estimatedSteps.perStopByDate = {
@@ -105,7 +97,7 @@ function checkWalking() {
   const incomplete = walkingFixture([{ type: 'Visit', estimatedSteps: 1000 }, { type: 'Optional' }]);
   assert.equal(incomplete.context.walkingSummaryData(incomplete.day).complete, false);
   assert.doesNotMatch(incomplete.context.dailyWalking(incomplete.day), /data-walking-optional/);
-  assert.match(incomplete.context.dailyWalking(incomplete.day), /allowances are missing/);
+  assert.match(incomplete.context.dailyWalking(incomplete.day), /1,000 steps/);
   const missing = walkingFixture([{ type: 'Visit' }]);
   assert.equal(missing.context.walkingSummaryData(missing.day), null);
   missing.day.estimatedSteps = 0;
@@ -119,7 +111,7 @@ function checkWalking() {
   assert.match(warning, /Uneven &lt;stone&gt;/); assert.doesNotMatch(warning, /<stone>/);
   assert.match(context.walkingDetails({ distanceKm: 1.2, measurement: 'verified_route', source: 'https://example.org/route' }), /Route measurement/);
   assert.equal(context.walkingDetails(undefined), '');
-  console.log('Renderer walking scenarios, incomplete estimates, access notes and non-destructive toggles passed.');
+  console.log('Renderer walking scenarios, incomplete estimates, access notes and standalone bilingual totals passed.');
 }
 
 function checkBookings() {
@@ -174,8 +166,10 @@ function checkHighlightsAndPlanning() {
       imageSearch: 'actual object', description: ['Not a photograph yet', '尚未有照片'] },
     { label: ['Closed object', '已关闭展品'], availability: 'closed' }
   ]);
-  assert.equal((output.match(/class="highlight-card"/g) ?? []).length, 3);
-  assert.equal((output.match(/class="highlight-placeholder"/g) ?? []).length, 2);
+  assert.equal((output.match(/class="highlight-card(?: text-only)?"/g) ?? []).length, 3);
+  assert.equal((output.match(/class="highlight-card text-only"/g) ?? []).length, 2);
+  assert.equal((output.match(/<img /g) ?? []).length, 1);
+  assert.doesNotMatch(output, /Photo pending|Photo unavailable|Sources|资料来源/);
   assert.match(output, /Actual object &lt;detail&gt;/); assert.match(output, /Fine &lt;detail&gt;/);
   assert.match(output, /A distinctive object/); assert.match(output, /Closed · check visitor information/);
   assert.doesNotMatch(output, /<img[^>]+example.org\/reference/, 'A reference page is not a licensed local photograph');
@@ -194,7 +188,7 @@ function checkHighlightsAndPlanning() {
   assert.equal(JSON.stringify(tripData), before, 'Rendering pending decisions must preserve their data');
   context.document.documentElement.lang = 'zh-Hans';
   assert.match(context.planningItems(), /海岛备选/);
-  console.log('Renderer highlight placeholders, bilingual descriptions, closure warnings and preserved pending alternatives passed.');
+  console.log('Renderer photo-only tiles, text-only highlights, bilingual descriptions, closure warnings and preserved pending alternatives passed.');
 }
 
 async function checkForecastFailure() {
@@ -235,8 +229,97 @@ async function checkForecastFailure() {
   console.log('Renderer forecast outage, incomplete forecast, historical icon and forecast-window behavior passed.');
 }
 
+function checkFlightFinanceAndJourneys() {
+  const flight = { date: '2099-01-01', label: '1 January', number: 'SQ622', departureTerminal: '2',
+    route: 'Singapore → Osaka Kansai', routeZh: '新加坡 → 大阪关西', time: '14:25–21:25',
+    travellers: [
+      { en: 'Synthetic Person A', zh: '示例甲', bookingCode: 'TEST-A', seat: '12A', ticket: 'https://example.org/synthetic-ticket' },
+      { en: 'Synthetic Person B', zh: '示例乙', bookingCode: 'test-a', seat: '12B' },
+      { en: 'Synthetic Person C', zh: '示例丙', bookingCode: 'TEST-B' }
+    ] };
+  const tripData = { sections: { bookings: { flights: [flight] }, finances: { currency: 'SGD', byCategory: { Flights: 300000, Activities: 15194 } } }, images: {} };
+  const ctx = renderer(['flightCards', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'readableParagraph', 'externalUrl'], {
+    tripData, panel: { addEventListener: () => {} }, lineIcon: () => '', documentLink: (label, url) => url ? '<a href="'+url+'">'+label+'</a>' : '',
+    mapsButton: (label, url) => '<a href="'+url+'">'+label+'</a>'
+  });
+  for (const lang of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = lang;
+    const cards = ctx.flightCards();
+    assert.match(cards, /<details class="travel-doc flight-card">/);
+    assert.doesNotMatch(cards, /<details[^>]*\bopen/);
+    assert.equal((cards.match(/class="flight-party"/g) ?? []).length, 2, 'Case-insensitive references group once');
+    assert.match(cards, /12A/); assert.match(cards, /synthetic-ticket/);
+    assert.match(cards, /T2/); assert.match(cards, lang === 'en' ? /02:25pm/ : /14:25/);
+    const finance = ctx.bookingFinances();
+    assert.match(finance, /S\$\s?3,151\.94/);
+    assert.ok(finance.indexOf('finance-total') < finance.indexOf('finance-body'));
+    assert.match(finance, /class="finance-ring"[^>]*><\/div>/, 'Donut has no center label');
+    const group = { id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to garden', '酒店到花园'],
+      legs: [{ from: ['Hotel', '酒店'], to: ['Station', '车站'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
+    assert.match(ctx.journeyGroups({ journey: [group] }, 'before', 1), /https:\/\/www.google.com\/maps\//);
+    assert.equal(ctx.journeyGroups({ journey: [group] }, 'before', 2), '', 'Journey belongs only before its source stop');
+    assert.equal(ctx.journeyGroups({}, 'start'), '');
+  }
+  ctx.document.documentElement.lang = 'en';
+  assert.match(ctx.flightCards(), /SQ622 · Singapore \(T2\) → Osaka Kansai/);
+  flight.travellers = [{}];
+  const summary = ctx.flightCards();
+  assert.match(summary, /flight-summary/); assert.doesNotMatch(summary, /<details|<summary/);
+  delete flight.travellers;
+  assert.doesNotMatch(ctx.flightCards(), /<details/);
+  assert.match(html, /\.overview-row \.row-copy\{min-width:0;overflow:hidden\}/);
+  assert.match(html, /\.day-summary\{[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
+  assert.match(html, /\.finance-total\{[^}]*white-space:nowrap/);
+  console.log('Synthetic SQ622 disclosure, empty flight summary, bilingual finance, overview ellipsis and journey anchoring passed.');
+}
+
+function checkJourneyTimelineAndGuideSources() {
+  const day = { date: '2099-01-01', stops: [{ title: ['Temple', '寺庙'] }, { title: ['Lunch', '午餐'] }] };
+  const group = { id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to temple', '酒店到寺庙'],
+    legs: [{ from: ['Hotel', '酒店'], to: ['Temple', '寺庙'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
+  const route = { journey: [group], stops: [{ sourceOrder: 1 }, { sourceOrder: 1, title: ['Museum', '博物馆'], leg: {} }, { sourceOrder: 2 }] };
+  const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
+  const ctx = renderer(['routeStop', 'journeyGroups', 'readableParagraph', 'externalUrl', 'formatTimes',
+    'attractionGuide', 'highlightCards', 'guideList', 'guideGallery', 'guideShops', 'guideRestaurants',
+    'practicalInfo', 'guideAlternative', 'guidePrice'], {
+    tripData, walkingDetails: () => '', routeLeg: leg => leg ? '<div>INTRA-ATTRACTION-LEG</div>' : '',
+    timedStop: (title, time, content) => '<article>'+title+content+'</article>', mapsButton: () => '<a>Map</a>', documentLink: () => '<a>Action</a>',
+    sourceLinks: () => { throw Error('Attraction guide must not render source lists'); }
+  });
+  for (const lang of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = lang;
+    const out = route.stops.map((stop, index) => ctx.routeStop(stop, index, day)).join('');
+    assert.equal((out.match(/class="journey-group"/g) ?? []).length, 1, 'Split source cards show the transport once');
+    assert.ok(out.indexOf('journey-group') < out.indexOf('<article>'));
+    assert.match(out, /INTRA-ATTRACTION-LEG/, 'Keep the existing walk between split attraction cards');
+    const guide = ctx.attractionGuide({ about: ['Temple', '寺庙'], sources: ['https://example.org/guide'],
+      source: 'https://example.org/temple',
+      highlights: [{ label: ['Museum originals', '馆内原件'], description: ['Original bronze phoenixes', '铜凤凰原件'], source: 'https://example.org/museum' }],
+      visitorInfo: { source: 'https://example.org/access', notes: ['Check hours', '核对时间'] },
+      bookingInfo: { source: 'https://example.org/booking' },
+      alternative: { name: ['Alternative house', '备选民居'], reason: ['Closed Wednesday', '周三关闭'], source: 'https://example.org/house' },
+      restaurants: [{ name: ['Dinner', '晚餐'], website: 'https://example.org/dinner', maps: 'https://www.google.com/maps/' }]
+    });
+    assert.doesNotMatch(guide, /Sources|资料来源|Photo pending|Photo unavailable/);
+    assert.match(guide, lang === 'en' ? /Original bronze phoenixes/ : /铜凤凰原件/);
+  }
+  console.log('Split-source journey chronology retains internal legs; all nested guide source lists are hidden in both languages.');
+}
+
+function checkBrokenHighlightPhoto() {
+  const handler = script.match(/panel\.addEventListener\('error',[\s\S]*?^\},true\);/m)?.[0];
+  assert.ok(handler);
+  let errorHandler, removed = false, textOnly = false;
+  const card = { classList: { add: name => { assert.equal(name, 'text-only'); textOnly = true; } } };
+  const img = { tagName: 'IMG', closest: selector => selector === '.highlight-card' ? card : null, remove: () => { removed = true; } };
+  vm.runInNewContext(handler, { panel: { addEventListener: (type, callback, capture) => { assert.equal(type, 'error'); assert.equal(capture, true); errorHandler = callback; } } });
+  errorHandler({ target: img });
+  assert.ok(removed && textOnly, 'Broken highlight images become compact text; the label and description remain in the card');
+  console.log('Broken highlight photographs fall back to text without a pending/unavailable box.');
+}
+
 async function main() {
-  checkWalking(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
+  checkWalking(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
   console.log('Renderer regression checks passed. Browser layout remains a separate verification.');
 }
 

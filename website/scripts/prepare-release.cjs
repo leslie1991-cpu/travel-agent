@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { importArguments } = require('./import-website-data.cjs');
 const { compareItineraries, recordAudit } = require('./itinerary-diff.cjs');
+const { projectExport } = require('./export-policy.cjs');
 
 const inputs = process.argv.slice(2);
 const options = importArguments(inputs);
@@ -22,6 +23,7 @@ const backup = path.join(scratch, 'previous-dist');
 let swapped = false;
 let previousData;
 let candidateData;
+let exportBaseline;
 let currentStep = 'prepare';
 
 function run(script, args = []) {
@@ -36,6 +38,7 @@ function run(script, args = []) {
 try {
   previousData = fs.existsSync(baseline) ? JSON.parse(fs.readFileSync(baseline, 'utf8')) : null;
   if (options.baseline) assert.ok(previousData, 'The requested itinerary baseline does not exist');
+  exportBaseline = projectExport(previousData, { restrictedAudience: Boolean(options.audienceEvidence) });
   for (const directory of ['scripts', 'src', 'dist']) {
     fs.cpSync(path.join(root, directory), path.join(candidate, directory), {
       recursive: true,
@@ -47,6 +50,7 @@ try {
   }
   const importInputs = [...options.snapshots.map(file => path.resolve(file)), '--release'];
   if (previousData) importInputs.push('--baseline', baseline);
+  if (options.includePublicFlightDetails) importInputs.push('--include-public-flight-details');
   if (options.initializeBaseline) importInputs.push('--initialize-baseline');
   if (options.approval) importInputs.push('--approval', path.resolve(options.approval));
   if (options.audienceEvidence) importInputs.push('--audience-evidence', path.resolve(options.audienceEvidence));
@@ -63,7 +67,7 @@ try {
     if (fs.existsSync(backup)) fs.renameSync(backup, output);
     throw error;
   }
-  recordAudit(history, previousData, candidateData, compareItineraries(previousData, candidateData),
+  recordAudit(history, exportBaseline, candidateData, compareItineraries(exportBaseline, candidateData),
     'release-validated-local', options.approval ? JSON.parse(fs.readFileSync(path.resolve(options.approval), 'utf8')) : undefined);
 } catch (error) {
   if (swapped) {
@@ -74,8 +78,8 @@ try {
   fs.mkdirSync(history, { recursive: true, mode: 0o700 });
   const diagnostic = [currentStep, error.stderr?.toString() || error.message].join('\n');
   fs.writeFileSync(path.join(history, 'last-release-error.txt'), diagnostic + '\n', { mode: 0o600 });
-  if (candidateData) recordAudit(history, previousData, candidateData,
-    compareItineraries(previousData, candidateData), 'validation-failed');
+  if (candidateData) recordAudit(history, exportBaseline, candidateData,
+    compareItineraries(exportBaseline, candidateData), 'validation-failed');
   console.error('Release failed during ' + currentStep + '; the previous dataset was retained.' +
     ' Details: ' + path.join(history, 'last-release-error.txt'));
   process.exitCode = 1;

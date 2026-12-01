@@ -5,6 +5,7 @@ const path = require('node:path');
 const schema = require('./website-schema.cjs');
 const { compareItineraries, enforcePreservation, recordAudit } = require('./itinerary-diff.cjs');
 const { checkPrivacy } = require('./privacy-check.cjs');
+const { projectExport } = require('./export-policy.cjs');
 
 const root = path.join(__dirname, '..');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -348,6 +349,7 @@ function importArguments(args) {
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
     if (arg === '--initialize-baseline') options.initializeBaseline = true;
+    else if (arg === '--include-public-flight-details') options.includePublicFlightDetails = true;
     else if (arg === '--release') options.release = true;
     else if (valueFlags.has(arg)) {
       assert.ok(args[index + 1] && !args[index + 1].startsWith('--'), 'Missing value for ' + arg);
@@ -427,8 +429,8 @@ async function main() {
     assert.ok(Object.hasOwn(sheets, key), 'Missing Website Data for ' + key);
     return [key, importTrip(sheets[key], key)];
   }));
-  for (const [key, trip] of Object.entries(trips)) schema.sectionKeys(trip.sections, key);
-  const data = {
+  for (const [key, trip] of Object.entries(trips)) schema.sectionKeys(trip.sections, key, { source: true });
+  const sourceData = {
     registry, pastTrips, trips,
     sourceDigest: digest,
     sourceVerified: Boolean(confirmation),
@@ -437,29 +439,35 @@ async function main() {
     snapshotVersion: process.env.SITE_SNAPSHOT_VERSION || undefined,
     updated: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Singapore' }).format(new Date(sourceVerifiedAt ?? Date.now()))
   };
-  assert.match(data.updated, /^\d{4}-\d{2}-\d{2}$/, 'Expected a YYYY-MM-DD snapshot date');
+  assert.match(sourceData.updated, /^\d{4}-\d{2}-\d{2}$/, 'Expected a YYYY-MM-DD snapshot date');
   const approval = options.approval ? read(path.resolve(options.approval)) : undefined;
-  const report = compareItineraries(previousData, data);
+  const report = compareItineraries(previousData, sourceData);
   const auditDirectory = process.env.SITE_AUDIT_DIR || path.join(root, '.private', 'itinerary-history');
+  let data;
   try {
     enforcePreservation(report, approval);
+    const exportOptions = { restrictedAudience: Boolean(options.audienceEvidence) };
+    data = projectExport(sourceData, exportOptions);
+    // Source preservation is authoritative, including its digest-bound approvals.
+    // The release wrapper audits output against the identically projected baseline.
     if (confirmation) checkPrivacy(data, {
       restrictedAudience: options.audienceEvidence ? read(path.resolve(options.audienceEvidence)) : undefined,
-      expectedProjectId: options.siteProjectId
+      expectedProjectId: options.siteProjectId,
+      includePublicFlightDetails: options.includePublicFlightDetails
     });
   } catch (error) {
-    recordAudit(auditDirectory, previousData, data, report, 'blocked', approval);
+    recordAudit(auditDirectory, previousData, sourceData, report, 'blocked', approval);
     throw error;
   }
   const pages = renderPages(data, template);
-  recordAudit(auditDirectory, previousData, data, report, 'prepared', approval);
+  recordAudit(auditDirectory, previousData, sourceData, report, 'prepared', approval);
   try {
     writeGeneratedFiles(pages, data, previousData?.registry);
   } catch (error) {
-    recordAudit(auditDirectory, previousData, data, report, 'write-failed', approval);
+    recordAudit(auditDirectory, previousData, sourceData, report, 'write-failed', approval);
     throw error;
   }
-  recordAudit(auditDirectory, previousData, data, report, options.release ? 'release-staged' : 'local-imported', approval);
+  recordAudit(auditDirectory, previousData, sourceData, report, options.release ? 'release-staged' : 'local-imported', approval);
 }
 
 function renderPages(data, template) {
