@@ -8,10 +8,15 @@ const source = { registry: [{ key: 'example' }], trips: { example: {
   days: [{ date: '2099-01-01', stops: [{ id: 'garden', title: 'Example garden' }] }],
   sections: { bookings: {
     hotel: { name: 'Example Hotel', voucher: 'https://example.org/private-voucher.pdf' },
-    flights: [{ number: 'ZZ101', date: '2099-01-01', travellers: [{
+    paymentReceipts: [{ bookingCode: 'PRIVATE-RECEIPT', currency: 'SGD', total: 123.45,
+      baseFare: 100, taxes: 20, processingFee: 3.45, status: 'private-metadata-paid', source: 'private-metadata-source' },
+    { bookingCode: 'PRIVATE-CHANGE', currency: 'SGD', total: 110, baseFare: 100, taxes: 5,
+      changeFee: 5, approvedPayments: [10.5, 99.5], status: 'private-metadata-change', source: 'private-metadata-change-source' }],
+    flights: [{ number: 'ZZ101', date: '2099-01-01', preTrip: false, status: 'private-metadata-flight-status', travellers: [{
       id: 'example', en: 'Example Passenger', zh: '示例旅客', seat: '12A',
       bookingCode: 'TEST01', ticket: 'https://example.org/public-ticket.pdf',
-      confirmationEmail: 'synthetic-only@example.invalid'
+      status: 'confirmed', confirmationEmail: 'synthetic-only@example.invalid', fareClass: 'private-metadata-fare',
+      addOns: ['private-metadata-addon'], cabinBaggage: 'private-metadata-baggage', seatSelection: 'private-metadata-seat-selection'
     }] }],
     documents: [{ category: 'insurance', name: ['Insurance', '保险'], url: 'https://example.org/private-insurance.pdf' }]
   }, bookingChecklist: { items: ['hotel', 'insurance'].map(category => ({
@@ -23,13 +28,15 @@ const original = structuredClone(source);
 const publicData = projectExport(source);
 assert.deepEqual(source, original, 'Projection must never mutate source records');
 const json = JSON.stringify(publicData);
-assert.doesNotMatch(json, /confirmationEmail|synthetic-only|private-voucher|private-insurance|private-checklist/);
+assert.doesNotMatch(json, /confirmationEmail|synthetic-only|private-voucher|private-insurance|private-checklist|private-metadata|PRIVATE-RECEIPT|PRIVATE-CHANGE/);
+assert.equal(Object.hasOwn(publicData.trips.example.sections.bookings, 'paymentReceipts'), false);
+for (const field of ['preTrip', 'status']) assert.equal(Object.hasOwn(publicData.trips.example.sections.bookings.flights[0], field), false);
 assert.deepEqual(publicData.trips.example.sections.bookings.flights[0].travellers[0], {
   id: 'example', en: 'Example Passenger', zh: '示例旅客', seat: '12A',
-  bookingCode: 'TEST01', ticket: 'https://example.org/public-ticket.pdf'
+  bookingCode: 'TEST01', ticket: 'https://example.org/public-ticket.pdf', status: 'confirmed'
 });
 schema.sectionKeys(publicData.trips.example.sections, 'example');
-assert.throws(() => schema.sectionKeys(source.trips.example.sections, 'example'), /confirmationEmail/);
+assert.throws(() => schema.sectionKeys(source.trips.example.sections, 'example'), /Unsupported Website Data field/);
 checkPrivacy(publicData, { includePublicFlightDetails: true });
 assert.throws(() => checkPrivacy(publicData), /restricted Sites access/);
 enforcePreservation(compareItineraries(source, structuredClone(source)));
@@ -42,6 +49,8 @@ for (const remove of [
   d => delete d.trips.example.sections.bookings.hotel.voucher,
   d => d.trips.example.sections.bookings.documents.pop(),
   d => delete d.trips.example.sections.bookings.flights[0].travellers[0].ticket,
+  d => delete d.trips.example.sections.bookings.flights[0].travellers[0].fareClass,
+  d => d.trips.example.sections.bookings.paymentReceipts.pop(),
   d => d.trips.example.sections.bookingChecklist.items[0].documents.pop()
 ]) {
   const deleted = structuredClone(source); remove(deleted);
@@ -52,17 +61,52 @@ for (const change of [
   d => d.trips.example.sections.bookings.flights[0].travellers[0].confirmationEmail = { nested: 'invalid' },
   d => d.trips.example.sections.bookings.hotel.confirmationEmail = 'synthetic@example.invalid',
   d => d.trips.example.sections.bookings.documents[0].unexpected = 'must not be filtered',
-  d => d.trips.example.sections.bookings.paymentReceipts = []
+  d => d.trips.example.sections.bookings.paymentReceipt = [],
+  d => d.trips.example.sections.bookings.paymentReceipts[0].unexpected = 'must not be filtered',
+  d => d.trips.example.sections.bookings.paymentReceipts[0].source = { nested: 'must not be filtered' },
+  d => d.trips.example.sections.bookings.paymentReceipts[0].approvedPayments = ['invalid'],
+  d => delete d.trips.example.sections.bookings.paymentReceipts[0].total,
+  d => d.trips.example.sections.bookings.paymentReceipts[0].total = Infinity,
+  d => d.trips.example.sections.bookings.paymentReceipts[0].processingFee = 'invalid',
+  d => d.trips.example.sections.bookings.paymentReceipts = [null],
+  d => d.trips.example.sections.bookings.paymentReceipts = {},
+  d => d.trips.example.sections.bookings.flights[0].preTrip = 'invalid',
+  d => d.trips.example.sections.bookings.flights[0].status = {},
+  d => d.trips.example.sections.bookings.flights[0].travellers[0].fareClass = [],
+  d => d.trips.example.sections.bookings.flights[0].travellers[0].addOns = [{ unexpected: 'invalid' }],
+  d => d.trips.example.sections.bookings.flights[0].travellers[0].addOns = 'invalid',
+  d => d.trips.example.sections.bookings.flights[0].travellers[0].cabinBaggage = 1,
+  d => d.trips.example.sections.bookings.flights[0].travellers[0].seatSelection = null,
+  d => d.trips.example.sections.bookings.hotel.fareClass = 'wrong path',
+  d => d.trips.example.sections.bookings.flights[0].paymentReceipts = []
 ]) {
   const invalid = structuredClone(source); change(invalid);
-  assert.throws(() => projectExport(invalid), /Unsupported Website Data field|Expected source metadata string/);
+  assert.throws(() => projectExport(invalid), /Unsupported Website Data field|Invalid source metadata shape|Missing source metadata field|Expected source receipt object/);
 }
+// Every source-only field is forbidden by the export schema independently.
+for (const [schemaPath, fields] of [
+  ['traveller', ['confirmationEmail', 'fareClass', 'addOns', 'cabinBaggage', 'seatSelection']],
+  ['flight', ['preTrip', 'status']], ['booking', ['paymentReceipts']]
+]) {
+  for (const field of fields) {
+    const value = schemaPath === 'traveller' ? source.trips.example.sections.bookings.flights[0].travellers[0][field] :
+      schemaPath === 'flight' ? source.trips.example.sections.bookings.flights[0][field] : source.trips.example.sections.bookings[field];
+    const bookings = schemaPath === 'booking' ? { [field]: value } : {
+      flights: [schemaPath === 'flight' ? { [field]: value } : { travellers: [{ [field]: value }] }]
+    };
+    schema.sectionKeys({ bookings }, 'example', { source: true });
+    assert.throws(() => schema.sectionKeys({ bookings }, 'example'), /Unsupported Website Data field/);
+  }
+}
+const emptyAddOns = structuredClone(source);
+emptyAddOns.trips.example.sections.bookings.flights[0].travellers[0].addOns = [];
+projectExport(emptyAddOns);
 const otherPrivate = structuredClone(source);
 otherPrivate.trips.example.sections.bookings.documents.push({ category: 'other', url: 'https://example.org/private-other.pdf' });
 assert.throws(() => checkPrivacy(projectExport(otherPrivate), { includePublicFlightDetails: true }), /restricted Sites access/);
 const restricted = projectExport(source, { restrictedAudience: true });
 assert.equal(restricted.trips.example.sections.bookings.hotel.voucher, source.trips.example.sections.bookings.hotel.voucher);
 assert.equal(restricted.trips.example.sections.bookings.documents.length, 1);
-assert.doesNotMatch(JSON.stringify(restricted), /confirmationEmail|synthetic-only/);
+assert.doesNotMatch(JSON.stringify(restricted), /confirmationEmail|synthetic-only|private-metadata|PRIVATE-RECEIPT|PRIVATE-CHANGE/);
 assert.throws(() => checkPrivacy(restricted, { includePublicFlightDetails: true }), /restricted Sites access/);
 console.log('Export policy passed: strict source/public schemas, narrow privacy projection, immutable source and strict preservation.');

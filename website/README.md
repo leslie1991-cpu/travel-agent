@@ -190,7 +190,29 @@ references and ticket URLs in GitHub, tests and screenshots.
 
 Source-only `confirmationEmail` is accepted as a string only on flight travellers
 and is excluded from every export, including the JSON embedded in every page.
-It remains in Sheets and private source audits. With no `--audience-evidence`,
+The following additional metadata is also validated only in source, retained in
+Sheets/private audits, and omitted from every export:
+
+| Source path under `bookings` | Shape |
+| --- | --- |
+| `flights[].travellers[].fareClass`, `.cabinBaggage`, `.seatSelection` | String |
+| `flights[].travellers[].addOns` | Array of strings (may be empty) |
+| `flights[].preTrip` | Boolean |
+| `flights[].status` | String; distinct from supported traveller-level `status` |
+| `paymentReceipts` | Array of the receipt records described below |
+
+Each receipt requires string `bookingCode`, `currency`, `status`, `source`, and
+finite numeric `total`, `baseFare`, `taxes`. Optional `processingFee` and `changeFee`
+are finite numbers; optional `approvedPayments` is an array of finite numbers.
+Other receipt keys, nested objects, misplaced metadata and incorrect types fail
+before export filtering. These metadata fields grant no additional public-flight
+permissions and are omitted from restricted exports too.
+
+Source-only `preTrip` does not generate a public `scope` or waive flight-date
+validation. An out-of-itinerary flight still needs the existing `scope` field
+set to `pre-trip` or `post-trip`, with a matching date before or after the trip.
+
+With no `--audience-evidence`,
 the public projection also omits `bookings.hotel.voucher`, entries in
 `bookings.documents` categorized as `hotel` or `insurance`, and `documents`
 on hotel/insurance checklist items. Booking and task metadata stay intact. This
@@ -213,10 +235,10 @@ with a private JSON file containing `audience: "restricted"`, `projectId`, HTTPS
 and match the target project. Verify actual access controls before writing this
 evidence; it is an operator attestation, not an access-control configuration.
 An evidence-backed restricted export retains hotel/insurance documents and must
-pass the audience gate; it still omits confirmation emails. The gate does not
+pass the audience gate; it still omits source-only metadata. The gate does not
 authenticate the website. Do not fabricate evidence to bypass a public blocker.
 
-The local source-only email rule still needs documenting in the shared Website
+The local source-only metadata rules still need documenting in the shared Website
 Schema when that workbook is accessible. No Sheet edits are part of this change.
 
 `lastSuccessfulRefreshAt` records a verified fresh two-read/direct-Sheets import.

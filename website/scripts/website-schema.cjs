@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
   overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork',
@@ -73,11 +74,7 @@ function keys(value, schemaPath, sheetPath, { source = false } = {}) {
   const allowed = shapes[schemaPath]?.split(' ');
   assert.ok(allowed || dictionaries.has(schemaPath), 'Unsupported configuration object at ' + sheetPath);
   for (const [key, item] of Object.entries(value)) {
-    // Recognized source-only metadata, never part of the public schema.
-    if (source && schemaPath === 'bookings.flights[].travellers[]' && key === 'confirmationEmail') {
-      assert.equal(typeof item, 'string', 'Expected source metadata string: ' + sheetPath + '.' + key);
-      continue;
-    }
+    if (source && validateSourceField(schemaPath, key, item, sheetPath + '.' + key)) continue;
     if (allowed && !allowed.includes(key)) {
       throw new Error('Unsupported Website Data field: ' + sheetPath + '.' + key);
     }

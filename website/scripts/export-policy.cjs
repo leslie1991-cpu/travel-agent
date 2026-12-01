@@ -1,4 +1,5 @@
 const schema = require('./website-schema.cjs');
+const { omitSourceFields } = require('./source-metadata.cjs');
 
 // Validate BEFORE projecting. An unexpected field must never disappear into an
 // output filter. Keep the source intact for its own preservation comparison.
@@ -10,8 +11,10 @@ function projectExport(source, { restrictedAudience = false } = {}) {
   const data = structuredClone(source);
   for (const [slug, trip] of Object.entries(data.trips)) {
     const { bookings, bookingChecklist } = trip.sections;
+    omitSourceFields(bookings, 'bookings');
     for (const flight of bookings?.flights ?? []) {
-      for (const traveller of flight.travellers ?? []) delete traveller.confirmationEmail;
+      omitSourceFields(flight, 'bookings.flights[]');
+      for (const traveller of flight.travellers ?? []) omitSourceFields(traveller, 'bookings.flights[].travellers[]');
     }
     if (!restrictedAudience) {
       if (bookings?.hotel) delete bookings.hotel.voucher;
