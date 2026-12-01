@@ -1,0 +1,201 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const schema = require('./website-schema.cjs');
+const { renderPages } = require('./import-website-data.cjs');
+
+const clone = value => structuredClone(value);
+const pair = ['Example', '示例'];
+const date = '2099-01-01';
+const allowedDates = new Set([date]);
+
+function checklist(item = {}) {
+  return { asOf: date, windowDatesAreEstimates: true,
+    categoryOrder: ['train', 'ferry'], completionRules: {
+      exclude: ['optional', 'cancelled'], separate: ['waiting_window'], confirmed: ['confirmed', 'confirmed_paid', 'confirmed_unpaid']
+    }, items: [{ id: 'example-train', category: 'train', name: pair, notes: pair,
+      date, bookingOpens: null, status: 'waiting_window', bookingRequired: true,
+      passengerCount: 4, travellers: 4, ...item }] };
+}
+
+function enhancedSections() {
+  return {
+    arrival: {},
+    route: { [date]: {
+      title: pair,
+      walkingPlan: { method: 'Stop allowance estimate', totalSteps: 1500, coreSteps: 1000,
+        distanceKm: 0.975, coreDistanceKm: 0.65, movingMinutes: 24,
+        optionalSourceOrders: [2], restRule: pair, schedule: [{ time: '10:00', activity: pair }] },
+      pendingAlternatives: [{ id: 'example-island', name: pair, status: 'decision_required',
+        notes: pair, proposedDate: date, sourceId: 'island', sources: ['https://example.org/ferry'] }],
+      stops: [{ sourceOrder: 1, optional: false, estimatedSteps: 1000,
+        walkingEstimate: { distanceKm: 0.65, movingMinutes: 16, method: 'Derived estimate' },
+        walking: { steps: 1000, distanceKm: 0.65, minutes: 16, measurement: 'estimate',
+          kind: 'within_attraction', start: pair, end: pair, entrance: pair, exit: pair, terrain: pair,
+          stairs: pair, uphill: pair, accessibility: pair, taxiAlternative: pair,
+          transitAlternative: pair, rest: pair, difficulty: pair, maps: 'https://maps.google.com/' },
+        guide: { about: pair, aboutExtended: pair, facts: [pair, pair, pair], photoSpots: [pair],
+          closureWarnings: [pair], researchStatus: 'editorial enhancement; not fully verified',
+          highlights: [{ label: pair, description: pair, why: pair, availability: 'closed',
+            imageSearch: 'Example architectural detail', imageStatus: 'photo pending',
+            imageAsset: { filePage: 'https://example.org/file', fileName: 'Example.jpg', author: 'Example creator',
+              license: 'CC BY 4.0', status: 'license checked; download pending', caption: pair } }],
+          restaurants: [{ name: pair, address: pair, hours: pair, notes: pair,
+            dinnerBudgetJPY: [2000, 4000], budgetBasis: pair, tabelogUrl: 'https://example.org/restaurant',
+            reservationPolicy: pair, checked: date, tabelogRating: 3.5, tabelogReviewCount: 40,
+            reservationUrl: 'https://example.org/reserve' }],
+          visitorInfo: { checked: date, notes: pair, referenceAdultAdmissionJPY: 1000,
+            referenceTotalJPY: 4000, hours: pair, payment: pair, admission: pair,
+            closureStart: date, closureEnd: '2099-01-03', affected: true, source: 'https://example.org/closure' }
+        } }, { sourceOrder: 2, optional: true, estimatedSteps: 500 }]
+    } },
+    bookings: { documents: [{ name: pair, category: 'insurance', status: 'missing' }] },
+    bookingChecklist: checklist({ documents: [{ name: pair, status: 'missing' }],
+      restaurantOptions: [{ name: pair, dinnerBudgetJPY: [1000, 2000], reservationPolicy: pair }] }),
+    planning: { items: [{ id: 'example-deferred', name: pair, status: 'deferred', reason: pair,
+      sourceId: 'example-stop', proposedDate: date, sources: ['https://example.org/planning'] }] },
+    itineraryRules: { dayZero: { date, longHaulRedEye: true, reason: pair, source: 'https://example.org/flight' } }
+  };
+}
+
+function testCompatibilityAndGuides() {
+  const sections = enhancedSections();
+  schema.sectionKeys(sections, 'fixture');
+  schema.bookingChecklist(sections.bookingChecklist, 'fixture/bookingChecklist', allowedDates);
+  schema.planning(sections.planning, 'fixture/planning');
+  const route = sections.route[date];
+  schema.walkingPlan(route.walkingPlan, route.stops, 'fixture/walkingPlan', 2);
+  schema.walking(route.stops[0].walking, 'fixture/walking');
+  const warnings = new Set(), images = [];
+  const guide = route.stops[0].guide;
+  schema.guide(guide, 'fixture/guide', key => images.push(key), warnings);
+  assert.equal(images.length, 0, 'A proposed imageAsset must not be treated as a stored photograph');
+  assert.ok(warnings.has('Proposed image assets are not verified stored photographs.'));
+  assert.ok(warnings.has('Photo references remain pending for some highlights.'));
+  const stored = clone(guide);
+  stored.highlights[0].image = 'example-detail';
+  images.length = 0;
+  schema.guide(stored, 'fixture/guide', key => images.push(key), new Set());
+  assert.deepEqual(images, ['example-detail']);
+
+  const bad = clone(sections);
+  bad.route[date].stops[0].guide.highlights[0].imageAsset.unverifiedDirectUrl = 'https://example.org/picture.jpg';
+  assert.throws(() => schema.sectionKeys(bad, 'fixture'), /Unsupported Website Data field:.*unverifiedDirectUrl/);
+  const invalidImage = clone(guide);
+  invalidImage.highlights[0].imageAsset.filePage = 'http://example.org/file';
+  assert.throws(() => schema.guide(invalidImage, 'fixture/guide', () => {}, new Set()), /Expected HTTPS/);
+  const invalidClosure = clone(guide);
+  invalidClosure.visitorInfo.closureEnd = '2098-12-31';
+  assert.throws(() => schema.guide(invalidClosure, 'fixture/guide', () => {}, new Set()), /Closure ends before/);
+  const invalidBilingual = clone(guide);
+  invalidBilingual.highlights[0].why = ['English only'];
+  assert.throws(() => schema.guide(invalidBilingual, 'fixture/guide', () => {}, new Set()), /English and Chinese/);
+  const invalidRestaurant = clone(guide);
+  invalidRestaurant.restaurants[0].dinnerBudgetJPY = [4000, 1000];
+  assert.throws(() => schema.guide(invalidRestaurant, 'fixture/guide', () => {}, new Set()), /Invalid dinner budget/);
+  const invalidRating = clone(guide);
+  invalidRating.restaurants[0].tabelogRating = 6;
+  assert.throws(() => schema.guide(invalidRating, 'fixture/guide', () => {}, new Set()), /Invalid restaurant rating/);
+}
+
+function testWalking() {
+  const stops = [{ sourceOrder: 1, estimatedSteps: 1000 }, { sourceOrder: 2, estimatedSteps: 500 }];
+  const plan = { totalSteps: 1500, coreSteps: 1000, optionalSourceOrders: [2] };
+  schema.walkingPlan(plan, stops, 'fixture/walkingPlan', 2);
+  assert.throws(() => schema.walkingPlan({ ...plan, totalSteps: 1600 }, stops, 'fixture/walkingPlan', 2), /Walking total differs/);
+  assert.throws(() => schema.walkingPlan({ ...plan, coreSteps: 1500 }, stops, 'fixture/walkingPlan', 2), /Core walking total differs/);
+  assert.throws(() => schema.walkingPlan({ ...plan, optionalSourceOrders: [2, 2] }, stops, 'fixture/walkingPlan', 2), /Duplicate optional source/);
+  assert.throws(() => schema.walkingPlan({ ...plan, optionalSourceOrders: [3] }, stops, 'fixture/walkingPlan', 2), /Invalid optional source/);
+  assert.throws(() => schema.walkingPlan({ totalSteps: -1 }, [], 'fixture/walkingPlan', 2), /nonnegative/);
+  assert.throws(() => schema.walkingPlan({ coreSteps: 1.5 }, [], 'fixture/walkingPlan', 2), /integer/);
+  assert.throws(() => schema.walkingPlan({ totalSteps: 100, coreSteps: 101 }, [], 'fixture/walkingPlan', 2), /Core.*total|coreSteps.*totalSteps/i);
+  assert.throws(() => schema.walkingPlan({ distanceKm: 1, coreDistanceKm: 2 }, [], 'fixture/walkingPlan', 2), /Core.*distance|coreDistanceKm.*distanceKm/i);
+  // Alternatives for different parties run in parallel, so take the group maximum.
+  schema.walkingPlan({ totalSteps: 1300, coreSteps: 1100 }, [
+    { sourceOrder: 1, estimatedSteps: 300, parallelGroup: 'split' },
+    { sourceOrder: 2, estimatedSteps: 500, parallelGroup: 'split', optional: true },
+    { sourceOrder: 3, estimatedSteps: 800 }
+  ], 'fixture/parallel', 3);
+  // Unknown allowances must not silently be counted as zero.
+  schema.walkingPlan({ totalSteps: 2000, coreSteps: 1000 }, [{ sourceOrder: 1, estimatedSteps: 500 }, { sourceOrder: 2 }], 'fixture/unknown', 2);
+  schema.walking({ distanceKm: 1, minutes: 24, measurement: 'estimate', kind: 'between_attractions' }, 'fixture/walking');
+  assert.throws(() => schema.walking({ steps: 1.5 }, 'fixture/walking'), /integer/);
+  assert.throws(() => schema.walking({ minutes: -1 }, 'fixture/walking'), /nonnegative/);
+  assert.throws(() => schema.walking({ measurement: 'verified_route', distanceKm: 1 }, 'fixture/walking'), /Expected HTTPS/);
+  schema.walking({ measurement: 'verified_route', distanceKm: 1, source: 'https://example.org/pedestrian-route' }, 'fixture/walking');
+}
+
+function testBookingAndPlanning() {
+  for (const status of ['confirmed', 'confirmed_paid', 'confirmed_unpaid', 'partial', 'pending', 'optional',
+    'waiting_window', 'booking_required', 'booking_available', 'pending_confirmation', 'onsite', 'on_site',
+    'decision_required', 'decision_pending', 'reservation_check', 'cancelled']) {
+    schema.bookingChecklist(checklist({ status }), 'fixture/checklist', allowedDates);
+  }
+  schema.bookingChecklist(checklist({ status: 'confirmed_paid', paymentStatus: 'paid' }), 'fixture/checklist', allowedDates);
+  schema.bookingChecklist(checklist({ status: 'confirmed_unpaid', paymentStatus: 'unpaid' }), 'fixture/checklist', allowedDates);
+  // Payment is not proof of booking confirmation.
+  schema.bookingChecklist(checklist({ status: 'pending_confirmation', paymentStatus: 'paid' }), 'fixture/checklist', allowedDates);
+  assert.throws(() => schema.bookingChecklist(checklist({ status: 'confirmed_paid', paymentStatus: 'unpaid' }), 'fixture/checklist', allowedDates), /payment|paid/i);
+  assert.throws(() => schema.bookingChecklist(checklist({ status: 'confirmed_unpaid', paymentStatus: 'paid' }), 'fixture/checklist', allowedDates), /payment|unpaid/i);
+  assert.throws(() => schema.bookingChecklist(checklist({ paymentStatus: 'settled-ish' }), 'fixture/checklist', allowedDates), /payment/i);
+  assert.throws(() => schema.bookingChecklist(checklist({ passengerCount: 0 }), 'fixture/checklist', allowedDates), /positive passenger/);
+  assert.throws(() => schema.bookingChecklist(checklist({ passengerCount: 4, travellers: 3 }), 'fixture/checklist', allowedDates), /passenger|travellers/i);
+  assert.throws(() => schema.bookingChecklist(checklist({ bookingRequired: 'true' }), 'fixture/checklist', allowedDates), /boolean/);
+  assert.throws(() => schema.bookingChecklist(checklist({ releaseTime: '25:00' }), 'fixture/checklist', allowedDates), /HH:MM/);
+  assert.throws(() => schema.bookingChecklist(checklist({ bookingOpens: '2099-01-02' }), 'fixture/checklist', allowedDates), /opens after activity/);
+  assert.throws(() => schema.bookingChecklist(checklist({ deadline: '2099-01-02' }), 'fixture/checklist', allowedDates), /deadline follows activity/);
+  assert.throws(() => schema.bookingChecklist(checklist({ documents: [{ name: pair, status: 'available' }] }), 'fixture/checklist', allowedDates), /document link or mark it missing/);
+  const duplicate = checklist(); duplicate.items.push(clone(duplicate.items[0]));
+  assert.throws(() => schema.bookingChecklist(duplicate, 'fixture/checklist', allowedDates), /Duplicate checklist ID/);
+  const planning = { items: [{ id: 'example-pending', name: pair, status: 'pending', reason: pair }] };
+  schema.planning(planning, 'fixture/planning');
+  planning.items.push(clone(planning.items[0]));
+  assert.throws(() => schema.planning(planning, 'fixture/planning'), /Duplicate planning ID/);
+}
+
+function testPendingAlternativesInChecker() {
+  const root = path.resolve(__dirname, '..');
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'emilie-schema-'));
+  try {
+    for (const directory of ['src', 'scripts']) fs.cpSync(path.join(root, directory), path.join(scratch, directory), { recursive: true });
+    const out = path.join(scratch, 'dist'); fs.mkdirSync(out);
+    const entry = { key: 'example', code: 'FIX01', name: 'Example', nameZh: '示例', flag: '🗺️', href: '/', timezone: 'Asia/Tokyo' };
+    const stop = { id: 'example-stop', title: 'Example Visit', titleZh: '示例参观', time: '09:00', timeZh: '09:00',
+      type: 'Visit', typeZh: '游览', note: 'Example note.', noteZh: '示例说明。' };
+    const data = { registry: [entry], trips: { example: { days: [{ date, dayNumber: 1, label: 'Thu 1 Jan', title: 'Example City',
+      titleZh: '示例城市', summary: 'Example day.', summaryZh: '示例行程。', stops: [stop] }], images: {}, schedules: {},
+      sections: { arrival: {}, route: { [date]: { title: pair, stops: [{ sourceOrder: 1 }],
+        pendingAlternatives: [{ id: 'example-island', name: pair, notes: pair, status: 'decision_required' }] } } } } } };
+    function check(candidate) {
+      fs.writeFileSync(path.join(out, 'trips.json'), JSON.stringify(candidate));
+      for (const [file, html] of renderPages(candidate, fs.readFileSync(path.join(scratch, 'src/index.html'), 'utf8'))) {
+        const target = path.join(out, path.relative(path.join(root, 'dist'), file));
+        fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, html);
+      }
+      return spawnSync(process.execPath, [path.join(scratch, 'scripts/check-trips.cjs')], { encoding: 'utf8' });
+    }
+    let result = check(data); assert.equal(result.status, 0, result.stderr);
+    const duplicateId = clone(data);
+    duplicateId.trips.example.sections.route[date].pendingAlternatives.push({ id: 'example-island',
+      name: ['Other island', '另一个岛屿'], notes: pair, status: 'decision_required' });
+    result = check(duplicateId);
+    assert.notEqual(result.status, 0, 'Duplicate pending-alternative IDs must fail release checks');
+    assert.match(result.stderr, /Duplicate.*alternative/i);
+    const duplicateName = clone(data);
+    duplicateName.trips.example.sections.route[date].pendingAlternatives.push({ id: 'another-id',
+      name: pair, notes: pair, status: 'decision_required' });
+    result = check(duplicateName);
+    assert.notEqual(result.status, 0, 'Duplicate pending-alternative names must fail release checks');
+    assert.match(result.stderr, /Duplicate.*alternative/i);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+testCompatibilityAndGuides();
+testWalking();
+testBookingAndPlanning();
+testPendingAlternativesInChecker();
+console.log('Verified enhanced schema compatibility, walking arithmetic, booking/payment distinctions, planning uniqueness and unverified image proposals.');

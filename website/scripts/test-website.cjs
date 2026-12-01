@@ -22,7 +22,7 @@ function date(offset) {
 function tripRows(start) {
   const day = offset => {
     const row = [date(start + offset), offset + 1, 'Example City', 'An example itinerary.', '', 1,
-      '09:00am', 'Example Garden', 'Visit', 'Walk through the garden.', 'example-garden'];
+      '09:00am', 'Example Garden', 'Visit', 'Walk through the garden.', 'example-garden-' + (offset + 1)];
     Object.assign(row, { 18: '示例城市', 19: '示例行程', 20: '示例花园', 21: '游览花园。', 28: '09:00', 29: '游览' });
     return row;
   };
@@ -36,13 +36,30 @@ function tripRows(start) {
   };
   return [headers, day(0), day(1), illustration,
     section('bookings', { flights: [flight] }),
-    section('weather', { [date(start + 1)]: ['Example City', '示例城市', 35, 135] }),
+    section('weather', {
+      [date(start)]: ['Example City', '示例城市', 35, 135],
+      [date(start + 1)]: ['Example City', '示例城市', 35, 135]
+    }),
     section('weatherHistory', {
       source: 'Synthetic fixture', referenceSeasons: ['2098'],
-      hoursByDate: { [date(start + 1)]: Array.from({ length: 24 }, (_, i) => i) }
+      hoursByDate: {
+        [date(start)]: Array.from({ length: 24 }, (_, i) => i),
+        [date(start + 1)]: Array.from({ length: 24 }, (_, i) => i)
+      }
+    }),
+    section('arrival ' + date(start), {
+      title: ['Example Arrival', '示例抵达'],
+      start: ['Example Airport', '示例机场'], end: ['Example City', '示例城市'],
+      legs: [['train', ['Airport train', '机场列车'], ['Airport to city', '机场前往市区'],
+        ['Take the train to the city.', '乘列车前往市区。']]],
+      illustratedHeader: true, illustration: 'example-art',
+      artwork: { subject: ['Garden', '花园'], place: ['Example City', '示例城市'],
+        season: ['Winter', '冬季'], source: 'https://example.org/art' }
     }),
     section('route ' + date(start + 1), {
-      title: ['Example Garden Day', '示例花园日'], illustratedHeader: true, illustration: 'example-art',
+      title: start === 0 ? ['Example Garden Day', '示例花园日'] :
+        ['Example Garden and Heritage Museum', '示例花园与文化博物馆'],
+      illustratedHeader: true, illustration: 'example-art',
       artwork: { subject: ['Garden', '花园'], place: ['Example City', '示例城市'],
         season: ['Winter', '冬季'], source: 'https://example.org/art' },
       stops: [{ sourceOrder: 1 }]
@@ -108,17 +125,33 @@ function checkLiveParity(baseline) {
 
 async function main() {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
+  if (!process.argv.includes('--preview')) {
+    for (const test of ['test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-renderer.cjs']) {
+      execFileSync(process.execPath, [path.join(__dirname, test)], { stdio: 'inherit' });
+    }
+  }
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'emilie-fixture-'));
   try {
     const fixture = snapshot();
     const wrongDay = tripRows(0);
     wrongDay[1][1] = 0;
     assert.throws(() => importTrip(wrongDay, 'example'), /Day numbering must start at 1/);
+    const redEye = tripRows(0);
+    redEye.filter(row => row[0] && row[0] !== 'Date').forEach(row => { row[1] -= 1; });
+    const dayZero = { date: date(0), longHaulRedEye: true, reason: ['Long-haul overnight flight', '长途过夜航班'], source: 'https://example.org/flight' };
+    redEye.push([...Array(11).fill(''), 'itineraryRules', JSON.stringify({ dayZero })]);
+    assert.deepEqual(importTrip(redEye, 'example').days.map(day => day.dayNumber), [0, 1]);
+    const sameDayArrival = structuredClone(redEye);
+    sameDayArrival.at(-1)[12] = JSON.stringify({ dayZero: { ...dayZero, longHaulRedEye: false } });
+    assert.throws(() => importTrip(sameDayArrival, 'example'), /long-haul red-eye/);
     if (process.argv.includes('--preview')) {
       assert.ok(!fs.existsSync(path.join(root, 'dist/trips.json')), 'An itinerary snapshot already exists. Move it aside before generating the preview.');
     }
     const first = path.join(scratch, 'first.json');
     const second = path.join(scratch, 'second.json');
+    const audience = path.join(scratch, 'synthetic-audience.json');
+    fs.writeFileSync(audience, JSON.stringify({ audience: 'restricted', projectId: 'appgprj_fixture',
+      siteUrl: 'https://example.chatgpt.site/', checkedAt: new Date().toISOString(), verifiedBy: 'synthetic regression fixture' }));
     fs.writeFileSync(first, JSON.stringify({ ...fixture, retrievedAt: new Date(Date.now() - 1000).toISOString() }));
     fs.writeFileSync(second, JSON.stringify({ ...fixture, retrievedAt: new Date().toISOString() }));
     if (process.argv.includes('--preview')) {
@@ -134,7 +167,8 @@ async function main() {
           }
         });
       }
-      execFileSync(process.execPath, [path.join(app, 'scripts/prepare-release.cjs'), first, second], { stdio: 'inherit' });
+      execFileSync(process.execPath, [path.join(app, 'scripts/prepare-release.cjs'), first, second,
+        '--initialize-baseline', '--audience-evidence', audience, '--site-project-id', 'appgprj_fixture'], { stdio: 'inherit' });
       await checkWeather();
       console.log('Verified Day 1 numbering, the 15-day forecast boundary, and historical fallback.');
     }

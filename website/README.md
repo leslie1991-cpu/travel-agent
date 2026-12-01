@@ -53,6 +53,41 @@ For a route with a map, add a `points` row and refer to these point keys in the 
 }
 ```
 
+## Day banner artwork
+
+Day banners use the existing shared renderer; each day's artwork is configured in
+Sheets rather than in rendering code. Keep the day title and weather disclosure as
+live HTML. Do not put titles, dates, temperatures, or controls into the image.
+
+1. Read the day's date, number, bilingual title, and stops in `Website Data`.
+   Choose a recognizable subject from those stops and verify its appearance and
+   season using a reliable visual reference.
+2. Prepare a panoramic watercolor image at a 3:1 aspect ratio. The approved
+   reference is 1500 × 500 pixels. Keep the upper-left title area and upper-right
+   weather area quiet, with the main artwork low in the frame and all four edges
+   feathered into warm ivory. The renderer supplies the heading mask and dark-mode
+   treatment. Inspect received artwork before resizing; do not stretch it or crop
+   away its subject. Preserve existing approved files.
+3. Save the reviewed WebP in `dist/images/<trip-code>/`. Add its image key, path,
+   and English/Chinese alt text to `Website Data` columns Y:AB. Keep source and
+   attribution information in AE:AF where applicable.
+4. In that date's existing `arrival YYYY-MM-DD` or `route YYYY-MM-DD` configuration
+   in L:M, set `illustratedHeader` to `true`, `illustration` to the image key, and
+   `artwork` to bilingual `subject`, `place`, and `season` pairs plus a verified
+   HTTPS `source`. Preserve all other configuration fields. Arrival days use the
+   `arrival` configuration when both are present.
+5. Import a private snapshot and run `node scripts/check-trips.cjs`. Confirm that
+   every requested day has an image file, bilingual alt text, and a matching
+   artwork configuration. Preview at narrow phone and desktop widths in both
+   languages; check long titles, light/dark themes, date navigation, and opening
+   and closing Hourly. Run `node scripts/test-website.cjs` before review.
+
+The synthetic preview exercises arrival and route banners without private trip
+data. It deliberately reuses the existing reference illustration; it does not
+stand in for newly commissioned artwork. Report image/renderer changes in the
+code diff and Sheets edits separately. Updating Sheets alone does not publish a
+site; follow the release workflow only when publishing has been authorized.
+
 ## Refresh the site
 
 The site renders a static snapshot. Sheet edits appear after import, validation, and deployment. Keep content intended for the site in the export tabs. The live site's audience applies to every exported field and link.
@@ -72,6 +107,93 @@ node scripts/prepare-release.cjs /path/to/read1.json /path/to/read2.json
 The gate records a digest of the matching data, checks the generated routes against the shared renderer, validates shape and references, and rejects configured trip codes, flight numbers, dates and matching trip content found in rendering source. Add new features to both the validator and the shared Website Schema. Review both trip pages in `dist/` before deployment. Keep tokens and raw connector snapshots out of Git.
 
 Use `node scripts/import-website-data.cjs /path/to/read1.json` for a local preview with one connector read. A preview snapshot does not pass the release gate. Site Refresh reloads the current deployed snapshot.
+
+## Preservation, privacy and release evidence
+
+Imports compare the proposed dataset with the previous generated dataset before
+replacing any output. Supply `--baseline /private/trusted/trips.json` to compare
+against a separately verified production snapshot. A synthetic preview is never
+a production baseline. A first verified import with no baseline requires explicit
+review and `--initialize-baseline`; do not use that flag to bypass missing history.
+Failed imports and release validation retain the last good output.
+
+Private before/after snapshots and digest-bound comparisons are written to
+`.private/itinerary-history/` (or `SITE_AUDIT_DIR`). Activities, optional stops,
+bookings, documents, stays and pending alternatives are checked for missing
+identities across dates. Moving an item is recorded as rescheduling. Preserve
+displaced items under the Sheet's `planning.items`; never resolve an alternative
+by silently replacing an existing activity.
+
+Within guide highlights and galleries, an unchanged, unique bilingual `label`
+identifies the same item when it gains photos, descriptions or sources, or moves
+within the list. The checker still compares every existing field for loss. Both
+languages must match; duplicate labels, renamed highlights and rewritten facts or
+photo advice remain flagged for individual review. Do not copy obsolete wording
+back into Sheets merely to clear a flag, or blanket-approve all guide changes.
+
+An explicitly approved destructive change needs `--approval /private/approval.json`:
+
+```json
+{
+  "beforeDigest": "digest from the comparison",
+  "afterDigest": "digest from the comparison",
+  "approvedBy": "reviewer",
+  "approvedAt": "ISO timestamp",
+  "changes": [{"id": "exact comparison identity", "reason": "explicit approval rationale"}]
+}
+```
+
+Private booking references, passenger details and documents require verified
+restricted Sites access. Pass `--site-project-id` and `--audience-evidence` with a
+private JSON file containing `audience: "restricted"`, `projectId`, HTTPS
+`siteUrl`, `checkedAt` and `verifiedBy`. The evidence must be under 15 minutes old
+and match the target project. Verify actual access controls before writing this
+evidence; it is an operator attestation, not an access-control configuration.
+The gate blocks release rather than silently stripping records. It does not
+authenticate the website; static output must never be placed on public hosting
+when it contains private data.
+
+`lastSuccessfulRefreshAt` records a verified fresh two-read/direct-Sheets import.
+The UI refresh button only reloads deployed data. It does not read Sheets or
+advance that timestamp.
+
+### Extended Sheet fields
+
+The local schema and synthetic regression fixtures support the following additive
+fields. Update the shared Website Schema after obtaining access before authoring
+these fields for another trip; existing Sheet content remains authoritative.
+
+- `route.walkingPlan`: stop-derived totals, optional source orders, assumptions,
+  terrain/rest notes and core-versus-all scenarios. `stop.walking` supports route
+  endpoints, terrain, stairs, accessibility, rests, maps and transport alternatives.
+  Step-derived distance uses 0.65 m per step and 2.5 km/h and is labelled estimated.
+- `route.pendingAlternatives` and `planning.items`: bilingual unresolved proposals
+  with stable identities and decision status; displaying them does not approve them.
+- Guide highlights support image keys, bilingual descriptions, closed availability,
+  and image-source proposals. A proposal is not a stored or reviewed photograph.
+  Run `node scripts/audit-images.cjs` to count stored/pending mappings, adding
+  `--require-complete` only when complete photography is a release requirement.
+  File/header checks do not establish subject accuracy or usage rights.
+- Booking checklist entries support passenger counts, required status, opening and
+  release times, payment details and available/missing documents. Optional and
+  on-site items do not count as outstanding required reservations.
+- A genuine long-haul red-eye may declare `itineraryRules.dayZero` with `date`,
+  `longHaulRedEye: true`, bilingual `reason` and HTTPS `source`. Ordinary arrivals
+  start at Day 1. Declaration date and first itinerary date must match.
+
+### Operator commands
+
+These are documented agent workflows, not new executable commands:
+
+- **REFRESH!** Read Registry/schema and every registered Sheet afresh; compare with
+  the trusted baseline, validate, test and follow the existing release workflow.
+  Stop on missing access, destructive differences or validation failures.
+- **AUDIT!** Read and compare current data; report preservation, booking, walking,
+  closure, source, image and document gaps. Do not infer missing confirmations.
+- **DEPLOY!** Test the reviewed commit, obtain fresh Sheet and audience evidence,
+  verify rollback and publish to the existing Sites project only.
+- **LEARN!** Save the exact standing rule and exceptions in repository instructions;
+  separately report whether the external travel plugin was updated.
 
 ## Compact rows
 
