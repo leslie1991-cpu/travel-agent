@@ -8,4 +8,4 @@ Follow [STYLE-GUIDE.md](STYLE-GUIDE.md) when changing the renderer or designing 
 
 ## Compact mobile rows
 
-- Keep overview metadata on a single line at phone widths. Reserve space for the night count, payment status, and temperature, and let the hotel name shorten or truncate before any of those fields wraps. Verify both trips at a narrow phone width before publishing overview layout changes.
+- Overview hotel metadata contains only the bed icon, shortened hotel name, current/total night count with a night label, and available destination temperature, all on one line. Omit payment, shortlist and confirmation/pending labels, including status suffixes embedded in display names. Reserve count and temperature space; truncate only the hotel name. Keep booking/payment states in the expanded hotel card and preserve source records. Verify both trips at a narrow phone width before publication.

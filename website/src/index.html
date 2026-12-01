@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Emilie Travel</title><link rel="icon" href="/favicon.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="Emilie Travel"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script async src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><style>
-*{box-sizing:border-box}body{margin:0;background:#f5f2eb;color:#23332e;font-family:var(--font-family);font-size:16px}main{max-width:760px;margin:auto;padding:22px 18px 48px}header{padding:20px 0 24px}small,.eyebrow{font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:.83rem;color:#52645a}h1,h2{font-weight:400;margin:.2em 0;line-height:1.03}h1{font-size:clamp(3rem,10vw,5.4rem);letter-spacing:-.06em}h2{font-size:2.65rem;letter-spacing:-.045em}nav{display:flex;gap:8px;position:sticky;top:0;background:#f5f2eb;padding:10px 0;z-index:1}button,a.action{min-height:44px;border:1px solid #bec6b9;border-radius:9px;padding:11px 14px;background:#fffdf8;color:#23332e;font:inherit;font-weight:650;cursor:pointer}nav button{flex:1;padding:10px 5px}button[aria-pressed=true]{background:#204236;color:white;border-color:#204236}figure{margin:0;background:#204236;border-radius:18px;overflow:hidden}.cover{width:100%;height:clamp(205px,45vw,360px);display:block;object-fit:cover;color:white}figcaption{padding:9px 15px;color:#fff;font-size:.83rem}figcaption a{color:inherit}section{padding:24px 0 0}.stop{display:grid;grid-template-columns:85px 1fr;gap:15px;border-top:1px solid #d3d8cd;padding:17px 0}.stop h3{margin:0;font-size:1.1rem}.stop p{margin:6px 0 10px;line-height:1.5}.stop time{color:#52645a;font-weight:650}a.action{display:inline-flex;align-items:center;text-decoration:none}details{margin-top:12px;border:1px solid #bbc6b8;padding:15px;border-radius:11px;background:#fffdf8}summary{cursor:pointer;font-weight:700}footer{margin-top:24px;color:#52645a}p{line-height:1.5}:focus-visible{outline:3px solid #aa552f;outline-offset:3px}.map{height:clamp(310px,52vw,410px);background:#e5e9df;border-radius:16px;z-index:0}.routebar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.leg{border-left:3px solid #668575;margin:0 0 15px 15px;padding:0 0 0 13px;color:#435a50}.leg a{color:#244b3e;font-weight:650}.photo{width:100%;aspect-ratio:2/1;object-fit:cover;border-radius:10px;margin:9px 0 0}.pin{background:#204236;color:white;border:2px solid white;border-radius:50%;text-align:center;font-weight:750;line-height:24px}.mapnote{font-size:.86rem;color:#52645a;margin:6px 0 12px}.stop{grid-template-columns:76px 1fr}.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}.gallery figure{background:none;border-radius:0}.gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}.gallery figcaption{padding:5px 0;color:#45584e;font-size:.83rem}.facts{padding-left:1.2rem;line-height:1.55}.facts li{margin:.45rem 0}.method{display:inline-block;background:#e1ebe2;color:#234a37;padding:4px 9px;border-radius:6px;font-weight:700}.leg p{margin:6px 0 9px}@media(max-width:420px){.stop{grid-template-columns:1fr;gap:4px}}main{padding-top:8px}header{padding:6px 0 4px}h1{font-weight:700;font-size:1.25rem;letter-spacing:-.025em;margin:3px 0 0}h2{font-size:clamp(1.65rem,6vw,2.3rem);margin:4px 0 8px}nav{padding:6px 0;gap:5px}nav button{font-size:.86rem;padding:6px 3px}section{padding-top:8px}.map{height:clamp(220px,33vh,330px)}.mapnote{margin:4px 0}.routebar{margin:7px 0}.stop{padding:10px 0}.stop p{margin:4px 0}.stop time{font-size:.9rem}.leg{border:1px solid #c6d2c7;border-left:3px solid #668575;border-radius:8px;margin:0 0 8px;padding:7px 10px;background:#fafbf6}.leg p{margin:4px 0;font-size:.9rem}.leg a{min-height:36px;padding:6px 9px;font-size:.9rem}.photo{max-height:155px}.gallery{max-width:380px}.facts{margin:.4rem 0;padding-left:1.15rem}#today{background:#e4ede4;padding:8px 10px;border-radius:8px;margin:3px 0 5px}#today p{margin:2px 0}#today[hidden]{display:none}.route-points{font-size:.85rem}.stop details{margin:6px 0 0;padding:6px 8px}.stop summary{font-size:.9rem}.steps{margin:5px 0 8px;padding-left:1.2rem;font-size:.9rem;line-height:1.45}.steps li+li{margin-top:3px}.trip-links{font-size:.9rem}.trip-links a{color:#305a4b}nav{overflow-x:auto}nav button{flex:0 0 auto;padding:7px 10px}.overview-row{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10px}.overview-row span{display:block;font-weight:400;margin-top:2px}.route-image{width:100%;height:auto;display:block;border-radius:12px}.leg summary{list-style-position:inside}.leg details{border:0;margin:0;padding:0;background:none}.dinner-row{border-top:1px solid #d3d8cd;padding:8px 0}.dinner-row a{color:#244b3e}.dinner-row p{margin:2px 0}.dinner-group{margin:7px 0}#day-nav{overflow:visible;align-items:center;justify-content:space-between;gap:8px}#day-controls{display:flex;min-width:0;align-items:center;gap:6px}#day-controls[hidden]{display:none}#day-controls details{position:relative;padding:0;margin:0}#day-controls summary{display:grid;place-items:center;min-width:44px;min-height:44px;list-style:none;font-size:1.4rem}#day-controls summary::-webkit-details-marker{display:none}#day-controls summary[aria-disabled=true]{opacity:.42;cursor:default}#current-day{text-align:center;font-size:.85rem;font-weight:650;white-space:nowrap}.jump-options{position:absolute;right:0;top:calc(100% + 4px);min-width:130px;padding:4px;border:1px solid #bec6b9;border-radius:9px;background:#fffdf8;box-shadow:0 5px 16px #23332e26}.jump-options button{display:block;width:100%;text-align:left;border:0}.jump-options button:hover{background:#e4ede4}html{color-scheme:light;--paper:#f7f3e9;--card:#fdf9ef;--ink:#172e24;--muted:#4c6053;--border:#d1d6c8;--accent:#934326;--primary:#214636}html[data-theme=dark]{color-scheme:dark;--paper:#16221c;--card:#203127;--ink:#f4eee3;--muted:#c0cbbf;--border:#4e6255;--accent:#f5ad89;--primary:#38634e}body,#day-nav{background:var(--paper);color:var(--ink)}main{padding:0 12px 58px}.masthead{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:4px 0;border-bottom:1px solid var(--border)}.brand{font-weight:700;font-size:clamp(.83rem,4vw,1.14rem)}.utilities{display:flex;align-items:center;gap:2px}.utilities button,.utilities summary{padding:4px 6px;min-height:44px}.utilities summary{display:grid;place-items:center;min-width:34px;font-size:1.15rem;list-style:none}.utilities summary::-webkit-details-marker{display:none}.utilities details{position:relative;padding:0;margin:0;border:0}.popup{position:absolute;right:0;top:100%;min-width:150px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:8px;z-index:5;box-shadow:0 4px 16px #0002}.popup a,.popup button,.popup strong{display:block;padding:8px;color:var(--ink);white-space:nowrap}.popup a[aria-current=page]{font-weight:750}.popup button{width:100%;text-align:left}.overview-row,.jump-options,details,button,a.action,.leg,#today{background:var(--card);border-color:var(--border);color:var(--ink)}#today{background:transparent;padding:3px 0}#today h2{font-size:2rem;margin:8px 0 14px}.overview-row{padding:10px 12px;margin:7px 0}.overview-row strong{color:var(--accent);font-weight:700;font-size:1.1rem}.overview-row span{font-size:.9rem}.overview-row[aria-current=date]{border-color:var(--primary);border-width:2px}.map{height:clamp(240px,43vh,430px);background:var(--card);border:1px solid var(--border)}[data-theme=dark] .leaflet-tile-pane{filter:brightness(.64) contrast(1.2) saturate(.68)}.mapnote,small,.stop time,footer,.leg,.leg a,.dinner-row a{color:var(--muted)}.routebar a.action:first-child{background:var(--primary);color:white;border-color:var(--primary)}.gallery{max-width:430px}.gallery figcaption{color:var(--muted)}.photo-strip{display:flex;gap:6px;margin:7px 0}.photo-strip img{width:min(46%,155px);height:76px;object-fit:cover;border-radius:8px}h2{color:var(--ink)}.method{background:var(--primary);color:white}.stop{border-color:var(--border)}.stop-number{display:inline-grid;place-items:center;min-width:23px;height:23px;margin-right:6px;border-radius:50%;background:var(--primary);color:white;font-size:.77rem}.bottom-nav{position:fixed;top:auto;bottom:0;align-items:center;left:0;right:0;display:flex;justify-content:center;gap:8px;padding:4px 10px calc(4px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--border);z-index:2}.bottom-nav button{min-width:88px}.bottom-nav button[aria-current=page]{color:white;background:var(--primary);border-color:var(--primary)}.booking-group{margin-top:10px}.booking-group li{margin:6px 0}.masthead details:not([open]) .popup{display:none}#day-nav[hidden]{display:none}#day-nav{padding:6px 0}#day-controls{display:grid;grid-template-columns:28px repeat(5,minmax(0,1fr)) 28px;width:100%;gap:3px}#day-controls button{display:grid;place-items:center;gap:1px;min-width:0;min-height:44px;padding:3px 1px;line-height:1.15}#day-controls button span{font-size:.75rem}#day-controls button strong{font-size:.85rem;white-space:nowrap}#day-controls button[aria-current=date]{color:white;background:var(--primary);border-color:var(--primary)}.stop-heading{display:flex;align-items:center;gap:6px}.info-toggle{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--accent);font-size:1.2rem}.stop-info{padding:8px 10px;margin:3px 0 8px;border:1px solid var(--border);border-radius:8px;background:var(--card)}.stop-info[hidden]{display:none}.stop-info a{color:var(--ink)}#day-controls button:disabled{opacity:.35;cursor:default}.walking-route{display:block}.routebar{margin:8px 0 14px}.routebar a.action:first-child{background:var(--accent);border-color:var(--accent);color:var(--card)} .routebar a.action{justify-content:center} .day-timeline{border-left:1px solid var(--border);padding-left:10px;margin-left:4px}.day-timeline{position:relative;border:0;margin:0;padding:0 0 0 34px}.day-timeline:before{content:"";position:absolute;left:13px;top:17px;bottom:15px;border-left:1px solid var(--border)}.day-timeline .stop{display:block;position:relative;padding:9px 0;border:0}.day-timeline .stop time{display:block;margin-bottom:2px}.day-timeline .stop-number,.leg-icon{position:absolute;left:-34px;top:12px;width:27px;height:27px;display:grid;place-items:center;border-radius:50%;margin:0}.leg-icon{top:8px;background:var(--paper);border:1px solid var(--border);color:var(--ink);font-size:.85rem}.day-timeline .leg{position:relative;margin:5px 0;padding:7px 9px;border-left:1px solid var(--border)}.leg summary{list-style:none}.leg summary::-webkit-details-marker{display:none}.leg summary:after{content:"⌄";float:right}.leg summary small{display:block;letter-spacing:0;text-transform:none;font-weight:400}.routebar a.action:first-child{min-width:100%}.photo-strip img{width:calc(50% - 3px);max-width:180px;height:82px}.station-pin{background:var(--primary);color:#fff;border:1px solid #fff;border-radius:6px;text-align:center}.leg-title{font-weight:700}.routebar a.action:first-child{color:#fff}[data-theme=dark] .routebar a.action:first-child{background:#934326;border-color:#934326}.travel-doc{border:1px solid var(--border);border-radius:10px;padding:12px;margin:10px 0;background:var(--card)}.travel-doc h3{margin:0 0 5px}.travel-doc p{margin:5px 0}.doc-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.doc-actions .action,.doc-actions button{font-size:.88rem}.travel-doc .doc-local{font-weight:650}.travel-doc details{padding:7px;margin:7px 0}.travel-doc a{color:var(--ink)}.bottom-nav[hidden]{display:none}.weather{padding:7px 10px;margin:6px 0}.weather summary{font-size:.9rem}.overview-row .weather-summary{color:var(--muted);font-size:.83rem}#itinerary-fallback[hidden]{display:none}#itinerary-fallback li{margin:8px 0}
+*{box-sizing:border-box}body{margin:0;background:#f5f2eb;color:#23332e;font-family:var(--font-family);font-size:16px}main{max-width:760px;margin:auto;padding:22px 18px 48px}header{padding:20px 0 24px}small,.eyebrow{font-weight:700;letter-spacing:.02em;text-transform:none;font-size:.83rem;color:#52645a}h1,h2{font-weight:400;margin:.2em 0;line-height:1.03}h1{font-size:clamp(3rem,10vw,5.4rem);letter-spacing:-.06em}h2{font-size:2.65rem;letter-spacing:-.045em}nav{display:flex;gap:8px;position:sticky;top:0;background:#f5f2eb;padding:10px 0;z-index:1}button,a.action{min-height:44px;border:1px solid #bec6b9;border-radius:9px;padding:11px 14px;background:#fffdf8;color:#23332e;font:inherit;font-weight:650;cursor:pointer}nav button{flex:1;padding:10px 5px}button[aria-pressed=true]{background:#204236;color:white;border-color:#204236}figure{margin:0;background:#204236;border-radius:18px;overflow:hidden}.cover{width:100%;height:clamp(205px,45vw,360px);display:block;object-fit:cover;color:white}figcaption{padding:9px 15px;color:#fff;font-size:.83rem}figcaption a{color:inherit}section{padding:24px 0 0}.stop{display:grid;grid-template-columns:85px 1fr;gap:15px;border-top:1px solid #d3d8cd;padding:17px 0}.stop h3{margin:0;font-size:1.1rem}.stop p{margin:6px 0 10px;line-height:1.5}.stop time{color:#52645a;font-weight:650}a.action{display:inline-flex;align-items:center;text-decoration:none}details{margin-top:12px;border:1px solid #bbc6b8;padding:15px;border-radius:11px;background:#fffdf8}summary{cursor:pointer;font-weight:700}footer{margin-top:24px;color:#52645a}p{line-height:1.5}:focus-visible{outline:3px solid #aa552f;outline-offset:3px}.map{height:clamp(310px,52vw,410px);background:#e5e9df;border-radius:16px;z-index:0}.routebar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.leg{border-left:3px solid #668575;margin:0 0 15px 15px;padding:0 0 0 13px;color:#435a50}.leg a{color:#244b3e;font-weight:650}.photo{width:100%;aspect-ratio:2/1;object-fit:cover;border-radius:10px;margin:9px 0 0}.pin{background:#204236;color:white;border:2px solid white;border-radius:50%;text-align:center;font-weight:750;line-height:24px}.mapnote{font-size:.86rem;color:#52645a;margin:6px 0 12px}.stop{grid-template-columns:76px 1fr}.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}.gallery figure{background:none;border-radius:0}.gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}.gallery figcaption{padding:5px 0;color:#45584e;font-size:.83rem}.facts{padding-left:1.2rem;line-height:1.55}.facts li{margin:.45rem 0}.method{display:inline-block;background:#e1ebe2;color:#234a37;padding:4px 9px;border-radius:6px;font-weight:700}.leg p{margin:6px 0 9px}@media(max-width:420px){.stop{grid-template-columns:1fr;gap:4px}}main{padding-top:8px}header{padding:6px 0 4px}h1{font-weight:700;font-size:1.25rem;letter-spacing:-.025em;margin:3px 0 0}h2{font-size:clamp(1.65rem,6vw,2.3rem);margin:4px 0 8px}nav{padding:6px 0;gap:5px}nav button{font-size:.86rem;padding:6px 3px}section{padding-top:8px}.map{height:clamp(220px,33vh,330px)}.mapnote{margin:4px 0}.routebar{margin:7px 0}.stop{padding:10px 0}.stop p{margin:4px 0}.stop time{font-size:.9rem}.leg{border:1px solid #c6d2c7;border-left:3px solid #668575;border-radius:8px;margin:0 0 8px;padding:7px 10px;background:#fafbf6}.leg p{margin:4px 0;font-size:.9rem}.leg a{min-height:36px;padding:6px 9px;font-size:.9rem}.photo{max-height:155px}.gallery{max-width:380px}.facts{margin:.4rem 0;padding-left:1.15rem}#today{background:#e4ede4;padding:8px 10px;border-radius:8px;margin:3px 0 5px}#today p{margin:2px 0}#today[hidden]{display:none}.route-points{font-size:.85rem}.stop details{margin:6px 0 0;padding:6px 8px}.stop summary{font-size:.9rem}.steps{margin:5px 0 8px;padding-left:1.2rem;font-size:.9rem;line-height:1.45}.steps li+li{margin-top:3px}.trip-links{font-size:.9rem}.trip-links a{color:#305a4b}nav{overflow-x:auto}nav button{flex:0 0 auto;padding:7px 10px}.overview-row{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10px}.overview-row>span{display:block;font-weight:400;margin-top:2px}.route-image{width:100%;height:auto;display:block;border-radius:12px}.leg summary{list-style-position:inside}.leg details{border:0;margin:0;padding:0;background:none}.dinner-row{border-top:1px solid #d3d8cd;padding:8px 0}.dinner-row a{color:#244b3e}.dinner-row p{margin:2px 0}.dinner-group{margin:7px 0}#day-nav{overflow:visible;align-items:center;justify-content:space-between;gap:8px}#day-controls{display:flex;min-width:0;align-items:center;gap:6px}#day-controls[hidden]{display:none}#day-controls details{position:relative;padding:0;margin:0}#day-controls summary{display:grid;place-items:center;min-width:44px;min-height:44px;list-style:none;font-size:1.4rem}#day-controls summary::-webkit-details-marker{display:none}#day-controls summary[aria-disabled=true]{opacity:.42;cursor:default}#current-day{text-align:center;font-size:.85rem;font-weight:650;white-space:nowrap}.jump-options{position:absolute;right:0;top:calc(100% + 4px);min-width:130px;padding:4px;border:1px solid #bec6b9;border-radius:9px;background:#fffdf8;box-shadow:0 5px 16px #23332e26}.jump-options button{display:block;width:100%;text-align:left;border:0}.jump-options button:hover{background:#e4ede4}html{color-scheme:light;--paper:#f7f3e9;--card:#fdf9ef;--ink:#172e24;--muted:#4c6053;--border:#d1d6c8;--accent:#934326;--primary:#214636}html[data-theme=dark]{color-scheme:dark;--paper:#16221c;--card:#203127;--ink:#f4eee3;--muted:#c0cbbf;--border:#4e6255;--accent:#f5ad89;--primary:#38634e}body,#day-nav{background:var(--paper);color:var(--ink)}main{padding:0 12px 58px}.masthead{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:4px 0;border-bottom:1px solid var(--border)}.brand{font-weight:700;font-size:clamp(.83rem,4vw,1.14rem)}.utilities{display:flex;align-items:center;gap:2px}.utilities button,.utilities summary{padding:4px 6px;min-height:44px}.utilities summary{display:grid;place-items:center;min-width:34px;font-size:1.15rem;list-style:none}.utilities summary::-webkit-details-marker{display:none}.utilities details{position:relative;padding:0;margin:0;border:0}.popup{position:absolute;right:0;top:100%;min-width:150px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:8px;z-index:5;box-shadow:0 4px 16px #0002}.popup a,.popup button,.popup strong{display:block;padding:8px;color:var(--ink);white-space:nowrap}.popup a[aria-current=page]{font-weight:750}.popup button{width:100%;text-align:left}.overview-row,.jump-options,details,button,a.action,.leg,#today{background:var(--card);border-color:var(--border);color:var(--ink)}#today{background:transparent;padding:3px 0}#today h2{font-size:2rem;margin:8px 0 14px}.overview-row{padding:10px 12px;margin:7px 0}.overview-row strong{color:var(--accent);font-weight:700;font-size:1.1rem}.overview-row span{font-size:.9rem}.overview-row[aria-current=date]{border-color:var(--primary);border-width:2px}.map{height:clamp(240px,43vh,430px);background:var(--card);border:1px solid var(--border)}[data-theme=dark] .leaflet-tile-pane{filter:brightness(.64) contrast(1.2) saturate(.68)}.mapnote,small,.stop time,footer,.leg,.leg a,.dinner-row a{color:var(--muted)}.routebar a.action:first-child{background:var(--primary);color:white;border-color:var(--primary)}.gallery{max-width:430px}.gallery figcaption{color:var(--muted)}.photo-strip{display:flex;gap:6px;margin:7px 0}.photo-strip img{width:min(46%,155px);height:76px;object-fit:cover;border-radius:8px}h2{color:var(--ink)}.method{background:var(--primary);color:white}.stop{border-color:var(--border)}.stop-number{display:inline-grid;place-items:center;min-width:23px;height:23px;margin-right:6px;border-radius:50%;background:var(--primary);color:white;font-size:.77rem}.bottom-nav{position:fixed;top:auto;bottom:0;align-items:center;left:0;right:0;display:flex;justify-content:center;gap:8px;padding:4px 10px calc(4px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--border);z-index:2}.bottom-nav button{min-width:88px}.bottom-nav button[aria-current=page]{color:white;background:var(--primary);border-color:var(--primary)}.booking-group{margin-top:10px}.booking-group li{margin:6px 0}.masthead details:not([open]) .popup{display:none}#day-nav[hidden]{display:none}#day-nav{padding:6px 0}#day-controls{display:grid;grid-template-columns:28px repeat(5,minmax(0,1fr)) 28px;width:100%;gap:3px}#day-controls button{display:grid;place-items:center;gap:1px;min-width:0;min-height:44px;padding:3px 1px;line-height:1.15}#day-controls button span{font-size:.75rem}#day-controls button strong{font-size:.85rem;white-space:nowrap}#day-controls button[aria-current=date]{color:white;background:var(--primary);border-color:var(--primary)}.stop-heading{display:flex;align-items:center;gap:6px}.info-toggle{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--accent);font-size:1.2rem}.stop-info{padding:8px 10px;margin:3px 0 8px;border:1px solid var(--border);border-radius:8px;background:var(--card)}.stop-info[hidden]{display:none}.stop-info a{color:var(--ink)}#day-controls button:disabled{opacity:.35;cursor:default}.walking-route{display:block}.routebar{margin:8px 0 14px}.routebar a.action:first-child{background:var(--accent);border-color:var(--accent);color:var(--card)} .routebar a.action{justify-content:center} .day-timeline{border-left:1px solid var(--border);padding-left:10px;margin-left:4px}.day-timeline{position:relative;border:0;margin:0;padding:0 0 0 34px}.day-timeline:before{content:"";position:absolute;left:13px;top:17px;bottom:15px;border-left:1px solid var(--border)}.day-timeline .stop{display:block;position:relative;padding:9px 0;border:0}.day-timeline .stop time{display:block;margin-bottom:2px}.day-timeline .stop-number,.leg-icon{position:absolute;left:-34px;top:12px;width:27px;height:27px;display:grid;place-items:center;border-radius:50%;margin:0}.leg-icon{top:8px;background:var(--paper);border:1px solid var(--border);color:var(--ink);font-size:.85rem}.day-timeline .leg{position:relative;margin:5px 0;padding:7px 9px;border-left:1px solid var(--border)}.leg summary{list-style:none}.leg summary::-webkit-details-marker{display:none}.leg summary:after{content:"⌄";float:right}.leg summary small{display:block;letter-spacing:0;text-transform:none;font-weight:400}.routebar a.action:first-child{min-width:100%}.photo-strip img{width:calc(50% - 3px);max-width:180px;height:82px}.station-pin{background:var(--primary);color:#fff;border:1px solid #fff;border-radius:6px;text-align:center}.leg-title{font-weight:700}.routebar a.action:first-child{color:#fff}[data-theme=dark] .routebar a.action:first-child{background:#934326;border-color:#934326}.travel-doc{border:1px solid var(--border);border-radius:10px;padding:12px;margin:10px 0;background:var(--card)}.travel-doc h3{margin:0 0 5px}.travel-doc p{margin:5px 0}.doc-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.doc-actions .action,.doc-actions button{font-size:.88rem}.travel-doc .doc-local{font-weight:650}.travel-doc details{padding:7px;margin:7px 0}.travel-doc a{color:var(--ink)}.bottom-nav[hidden]{display:none}.weather{padding:7px 10px;margin:6px 0}.weather summary{font-size:.9rem}.overview-row .weather-summary{color:var(--muted);font-size:.83rem}#itinerary-fallback[hidden]{display:none}#itinerary-fallback li{margin:8px 0}
  body{margin:0}.masthead{padding:4px 0;min-height:52px}.brand{letter-spacing:-.02em}
  #today h2,.view-title{font-size:clamp(1.9rem,6vw,2.5rem);margin:16px 0 10px;line-height:1.1}
  .overview-meta{font-size:.85rem;color:var(--muted);margin:0 0 13px}
@@ -35,7 +35,7 @@
  .masthead{min-height:48px}
 
  .trip-intro h2,#day-heading h2,#today h2,.view-title{font-size:clamp(1.7rem,6.1vw,2rem);font-weight:500;margin:2px 0 11px;line-height:1.12;letter-spacing:-.04em}
- .trip-kicker,#day-heading small{color:var(--accent);font-size:.72rem;font-weight:750;text-transform:uppercase;letter-spacing:.11em}
+ .trip-kicker,#day-heading small{color:var(--accent);font-size:.72rem;font-weight:750;text-transform:none;letter-spacing:.02em}
 
  .overview-meta{margin:4px 0;font-size:.79rem}
  .overview-row{grid-template-columns:42px minmax(0,1fr) 12px;padding-block:7px}
@@ -64,6 +64,7 @@
  #trip-menu .menu-host img{width:26px;height:26px}
  #trip-menu[open]>summary{font-size:0}#trip-menu[open]>summary:after{content:"×";font-size:1.42rem}
 
+ .overview-weather[hidden]{display:none}
  .overview-meta{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:.78rem}
  .line-icon{width:17px;height:17px;flex:none;vertical-align:middle}.tab-icon .line-icon{width:21px;height:21px}
  .bottom-nav button{font-weight:560}.overview-row .row-copy .weather-summary{font-size:.69rem;opacity:.85}
@@ -95,6 +96,9 @@
  .hotel-endpoint>.timeline-marker{top:1.1rem;z-index:1}
  .hotel-endpoint::after{content:'';position:absolute;left:5px;top:1.1rem;bottom:-1rem;width:3px;background:var(--paper);pointer-events:none}
  .hotel-endpoint>.stay-widget{margin:0;border-radius:14px}
+ .hotel-endpoint>.stay-widget>summary{font-size:var(--text-stop);line-height:1.3;color:var(--ink);padding:3px 0}
+ .hotel-endpoint .night-label{white-space:normal;flex-wrap:wrap}
+ .hotel-endpoint .stay-name{font-weight:700;overflow:visible}
  .transfer-timeline>.hotel-endpoint{padding-inline-start:0}
  .transfer-timeline>.hotel-endpoint>.timeline-marker{left:calc(0px - var(--transfer-rail-gap) - .5px)}
  .transfer-timeline>.hotel-endpoint::after{left:calc(0px - var(--transfer-rail-gap) - 2px)}
@@ -258,20 +262,25 @@
  .booking-action summary.compact-row::after,.transfer-leg summary.compact-row::after,.leg summary.compact-row::after{margin-inline-start:auto}
  .routebar a.compact-row{padding-inline:.8rem}
  .stay-widget{border-radius:14px}
+ .stay-widget>summary{font-size:var(--text-stop);color:var(--ink)}
+ .stay-widget .stay-timing{font-size:var(--text-label);white-space:nowrap;overflow-x:auto}
  .stay-cost{font-variant-numeric:tabular-nums;font-size:var(--text-support);white-space:nowrap;overflow-x:auto}
  .stay-widget .doc-actions .action{min-height:28px;padding:3px 7px;font-size:var(--text-label)}
  .stay-widget>summary::before{content:'';flex:none;border-block:4px solid transparent;border-inline-start:5px solid currentColor}
  .stay-widget[open]>summary::before{transform:rotate(90deg)}
  .night-label .line-icon{flex:none}
  .overview-row .row-copy .overnight-meta{flex-wrap:nowrap;gap:5px;white-space:nowrap}
- .overnight-meta .night-label{min-width:0;gap:4px}
- .overnight-meta .stay-status,.overnight-meta .weather-summary{flex:none}
- .overview-row .overnight-meta .stay-payment{display:inline}
+ .overnight-meta .night-label{min-width:0;gap:4px;flex:0 1 auto;white-space:nowrap}
+ .overnight-meta .stay-status,.overnight-meta .stay-count,.overnight-meta .weather-summary{flex:none;white-space:nowrap}
+ .overview-row .overnight-meta .stay-status{display:inline-flex;align-items:center;gap:3px}
+ .overview-row .overnight-meta .stay-payment{display:inline-flex;align-items:center;gap:3px}
  .overview-row .row-copy .overnight-meta .weather-summary{margin:0}
  .overnight-meta .night-label+.weather-summary:not(:empty)::before{margin-inline-end:5px}
  .night-label.has-amenities{min-width:0;max-width:100%;gap:4px;white-space:nowrap}
  .night-label .stay-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+ .overview-row .overnight-meta .stay-name{flex:0 1 auto;white-space:nowrap}
  .night-label .stay-payment,.night-label .amenity-separator{color:var(--muted)}
+ .stay-separator{display:inline-block;font-size:var(--text-support);font-weight:500;line-height:1;color:var(--muted);margin-inline:2px}
  .stay-amenities{display:inline-flex;flex:none;align-items:center;gap:3px;color:#111}
  [data-theme=dark] .stay-amenities{color:var(--ink)}
  .stay-amenities .line-icon{width:12px;height:12px;stroke-width:1.7}
@@ -280,6 +289,8 @@
  .amenity-available .amenity-body{fill:currentColor}
  .amenity-available .amenity-detail{stroke:var(--card)}
  .accommodation-card>summary{cursor:pointer;min-height:44px}
+ .stay-widget[open]>summary{min-height:32px}
+ .stay-widget .stay-cost{margin:2px 0 6px}
  .accommodation-card>summary small{display:block;margin-top:2px;text-transform:none;letter-spacing:normal;color:var(--muted)}
  .finance-card{padding:16px;margin:10px 0 14px}
  .finance-card h3{margin:0 0 12px;color:var(--ink);font-size:1.125rem}
@@ -310,8 +321,34 @@
  .flight-card .flight-party{border-top:1px solid var(--border);margin:0 12px 8px;padding-top:6px}
  .flight-passenger{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin:3px 0;font-size:var(--text-support)}
  .flight-seat,.flight-cabin{display:inline-flex;align-items:center;gap:3px;color:var(--muted);white-space:nowrap}
+ .flight-seat-actions{padding:6px 0 0}.flight-seat-actions .action{min-height:28px;padding:3px 7px;font-size:var(--text-label)}
+ .flight-seats-dialog{width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--border);border-radius:18px;background:var(--paper);color:var(--ink);overflow:auto;box-shadow:0 20px 80px #0003}
+ .flight-seats-dialog::backdrop{background:#0006;backdrop-filter:blur(3px)}
+ .seat-popup-content{padding:clamp(16px,4vw,28px)}
+ .seat-popup-header{display:flex;align-items:flex-start;gap:10px;padding:0;margin:0}
+ .seat-popup-header>div{min-width:0;flex:1}.seat-popup-header h2{font-size:clamp(1.05rem,4vw,1.4rem);line-height:1.3;margin:0}
+ .seat-popup-header p,.seat-popup-caption{font-size:var(--text-support);color:var(--muted);margin:6px 0 0}
+ .seat-popup-close{min-width:32px;min-height:32px;padding:0;font-size:1.4rem;line-height:1;background:transparent;border:0;flex:none}
+ .seat-popup-caption{margin:16px 0}.seat-row{padding:0;margin:18px 0 0}.seat-row h3{font-size:var(--text-support);margin:0 0 10px;color:var(--muted);font-weight:500}
+ .seat-grid{display:grid;grid-template-columns:repeat(var(--seat-count),minmax(0,1fr));gap:clamp(8px,3vw,22px)}
+ .seat-person{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;text-align:center}
+ .seat-shape{width:100%;max-width:128px;aspect-ratio:4/5;position:relative;display:grid;place-items:center;padding:30px 4px 8px;border:2px solid var(--primary);border-radius:20px;background:color-mix(in srgb,var(--primary) 10%,var(--paper))}
+ .seat-headrest{position:absolute;top:12px;left:15%;width:70%;height:14%;border-radius:8px;background:color-mix(in srgb,var(--primary) 40%,var(--paper))}
+ .seat-shape>strong{font-size:clamp(1.05rem,5vw,2rem);font-variant-numeric:tabular-nums}.seat-shape.is-missing{border-style:dotted;background:transparent;color:var(--muted)}
+ .seat-person-name{font-size:var(--text-support);font-weight:650;overflow-wrap:anywhere}.seat-person-cabin{font-size:var(--text-label);color:var(--muted)}
+ .flight-missing{display:inline-block;border:1px dotted var(--muted);border-radius:999px;padding:1px 6px;font-size:var(--text-label);line-height:1.3;color:var(--muted)}
+ .flight-passenger .action[data-missing]{border:1px dotted var(--muted);background:transparent;color:var(--muted);opacity:.75;cursor:default}
  .flight-seat .line-icon,.flight-cabin .line-icon{width:14px;height:14px;flex:none}
  .flight-passenger .action{margin:0;margin-inline-start:auto;min-height:28px;padding:3px 7px;font-size:var(--text-label)}
+ @supports(grid-template-columns:subgrid){
+  .flight-passengers{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content max-content;column-gap:8px;margin:0 12px 8px}
+  .flight-passengers .flight-party{display:grid;grid-template-columns:subgrid;grid-column:1/-1;margin:0 0 8px}
+  .flight-passengers .flight-party>p{grid-column:1/-1}
+  .flight-passengers .flight-passenger{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;gap:2px 8px}
+  .flight-passenger>strong{min-width:0;overflow-wrap:anywhere}
+  .flight-passenger .flight-cabin{white-space:normal;min-width:0}
+  .flight-passenger .action{justify-self:end}
+ }
  .address-line{display:flex;align-items:center;gap:.25rem;margin:0;line-height:1.3;position:relative}
  .address-text{min-width:0}
  .copy-address{display:grid;place-items:center;flex:none;width:28px;min-height:24px;padding:0;border:0;background:transparent;color:var(--ink);cursor:pointer}
@@ -468,13 +505,18 @@ function copyableAddress(address){
   '</button><span class="copy-feedback" role="status"></span></div>';
 }
 function hotelBookingDetails(hotel){
- const bookingHours=(en,zh)=>esc(formatTimes(bilingual(en,zh)));
- const timing=[['Check-in','入住','checkIn'],['Check-out','退房','checkOut']].filter(([, ,key])=>hotel[key]||hotel[key+'Zh'])
-  .map(([en,zh,key])=>local(en,zh)+' · '+bookingHours(hotel[key],hotel[key+'Zh']));
- const conditions=[['Breakfast','早餐','breakfast'],['Cancellation','取消政策','cancellation']].filter(([, ,key])=>hotel[key]||hotel[key+'Zh'])
-  .map(([en,zh,key])=>'<p>'+local(en,zh)+' · '+bookingHours(hotel[key],hotel[key+'Zh'])+'</p>');
- return (timing.length?'<p>'+timing.join('<br>')+'</p>':'')+
-  (conditions.length?'<details><summary>'+local('Breakfast & cancellation','早餐与取消')+'</summary>'+conditions.join('')+'</details>':'');
+ const clock=key=>{
+  const value=String(bilingual(hotel[key],hotel[key+'Zh'])??'');
+  const match=value.match(/\b(?:[01]?\d|2[0-3]):[0-5]\d(?:\s*[ap]m)?\b/i);
+  return match?formatTimes(match[0]):'';
+ };
+ const start=clock('checkIn'),end=clock('checkOut');
+ const timing=[start?local('Check-in from ','入住 ')+start:'',end?local('Check-out by ','退房 ')+end:''].filter(Boolean).join(' · ');
+ const breakfast=String(bilingual(hotel.breakfast,hotel.breakfastZh)??'')
+  .replace(/\s*Ask the hotel for price and availability\.?/i,'')
+  .replace(/[，,]?价格及供应请向酒店确认[。.]?/,'');
+ return (timing?'<p class="stay-timing">'+esc(timing)+'</p>':'')+
+  (breakfast?'<p class="stay-breakfast">'+esc(formatTimes(breakfast))+'</p>':'');
 }
 function hotelCard(hotel){
  const linked=Object.entries(tripData.sections.stays??{}).find(([,stay])=>stay.bookingHotel);
@@ -492,6 +534,8 @@ function flightTime(flight){
  return esc(local(flight.label,date))+' · '+esc(local(formatTimes(flight.time),flight.timeZh||flight.time));
 }
 panel.addEventListener('click',async event=>{
+ const seatButton=event.target.closest('[data-seat-flight]');
+ if(seatButton){openFlightSeats(Number(seatButton.dataset.seatFlight));return;}
  const button=event.target.closest('.copy-address');
  if(!button)return;
  const row=button.closest('.address-line');
@@ -520,11 +564,53 @@ function flightCabin(value){
 // All airlines and both booking views use this passenger row. Source metadata stays untouched.
 function flightPassenger(person){
  const cabin=flightCabin(person.cabin);
+ const missing='<span class="flight-missing">'+local('Missing','缺失')+'</span>';
+ const seat=String(person.seat??'').trim();
  return '<div class="flight-passenger"><strong>'+esc(bilingual(person.en,person.zh))+'</strong>'+
-  (person.seat?'<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+person.seat)+'">'+
-   lineIcon('seat')+esc(String(person.seat).replace(/^(\d+)\s*([A-Z])$/i,'$1 $2'))+'</span>':'')+
-  (cabin?'<span class="flight-cabin">'+lineIcon('cabin')+esc(cabin)+'</span>':'')+
-  documentLink(local('E-ticket','电子机票'),person.ticket)+'</div>';
+  '<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+(seat||local('missing','缺失')))+'">'+
+   lineIcon('seat')+(seat?esc(seat.replace(/^(\d+)\s*([A-Z])$/i,'$1 $2')):missing)+'</span>'+
+  '<span class="flight-cabin" aria-label="'+esc(local('Cabin ','舱位 ')+(cabin||local('missing','缺失')))+'">'+lineIcon('cabin')+(cabin?esc(cabin):missing)+'</span>'+
+  (person.ticket?documentLink(local('E-ticket','电子机票'),person.ticket):
+   '<button type="button" class="action" data-missing="true" disabled aria-label="'+local('E-ticket missing','电子机票缺失')+'">'+local('E-ticket','电子机票')+'</button>')+'</div>';
+}
+function flightSeatContent(flight){
+ const people=(flight.travellers??[]).filter(person=>[person.en,person.zh,person.seat,person.cabin].some(Boolean));
+ const rows=new Map();
+ for(const person of people){
+  const seat=String(person.seat??'').replace(/\s+/g,'').toUpperCase();
+  const row=seat.match(/^(\d+)[A-Z]$/)?.[1]??null;
+  if(!rows.has(row))rows.set(row,[]);
+  rows.get(row).push({person,seat});
+ }
+ const cabins=people.map(person=>flightCabin(person.cabin));
+ const cabin=cabins.length&&cabins.every(value=>value&&value===cabins[0])?cabins[0]:'';
+ const date=new Intl.DateTimeFormat(local('en-GB','zh-CN'),{dateStyle:'long',timeZone:'UTC'}).format(new Date(flight.date));
+ return '<div class="seat-popup-content"><header class="seat-popup-header"><div><h2 id="flight-seats-title">'+esc(flight.number)+(cabin?' · '+esc(cabin):'')+
+  '</h2><p>'+esc(date)+' · '+esc(bilingual(flight.route,flight.routeZh))+'</p></div><button type="button" class="seat-popup-close" data-close-seats aria-label="'+local('Close seat overview','关闭座位概览')+'">×</button></header>'+
+  '<p class="seat-popup-caption">'+local('Assigned seats by row · aisle positions unverified','按已分配排号分组 · 过道位置未核实')+'</p>'+
+  [...rows].sort(([a],[b])=>a===null?1:b===null?-1:Number(a)-Number(b)).map(([row,entries])=>{
+   entries.sort((a,b)=>a.seat.localeCompare(b.seat,undefined,{numeric:true}));
+   return '<section class="seat-row"><h3>'+esc(row?local('Row ','第 ')+row+local('',' 排'):local('Seats pending','座位待确认'))+'</h3><div class="seat-grid" style="--seat-count:'+Math.min(entries.length,4)+'">'+entries.map(({person,seat})=>
+    '<div class="seat-person"><div class="seat-shape'+(seat?'':' is-missing')+'"><span class="seat-headrest" aria-hidden="true"></span><strong>'+(seat?esc(seat):'<span class="flight-missing">'+local('Missing','缺失')+'</span>')+'</strong></div><strong class="seat-person-name">'+esc(bilingual(person.en,person.zh))+'</strong>'+
+    (cabin?'':'<span class="seat-person-cabin">'+esc(flightCabin(person.cabin)||local('Cabin missing','舱位缺失'))+'</span>')+'</div>'
+   ).join('')+'</div></section>';
+  }).join('')+(people.length?'':'<p>'+local('No passenger seats recorded','尚未记录旅客座位')+'</p>')+'</div>';
+}
+function openFlightSeats(index){
+ const flight=tripData.sections.bookings?.flights?.[index];
+ if(!flight)return;
+ const previous=document.activeElement;
+ const dialog=document.createElement('dialog');
+ dialog.className='flight-seats-dialog';dialog.setAttribute('aria-labelledby','flight-seats-title');
+ dialog.innerHTML=flightSeatContent(flight);
+ dialog.querySelector('[data-close-seats]').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('click',event=>{
+  if(event.target!==dialog)return;
+  const box=dialog.getBoundingClientRect();
+  if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();
+ });
+ dialog.addEventListener('close',()=>{dialog.remove();previous?.focus();},{once:true});
+ document.body.append(dialog);dialog.showModal();
 }
 function flightCards(date){
  const flights=tripData.sections.bookings?.flights??[];
@@ -536,18 +622,16 @@ function flightCards(date){
    parties.get(key).push(passenger);
   }
   if(!parties.size)return '<article class="travel-doc flight-summary"><span class="flight-heading">'+flightHeading(flight)+'</span><span class="flight-time">'+flightTime(flight)+'</span></article>';
-  const allPassengers=[...parties.values()].flat();
   return '<details class="travel-doc flight-card"><summary class="compact-row"><span>'+
    '<span class="flight-heading">'+flightHeading(flight)+'</span>'+
    '<span class="flight-time">'+flightTime(flight)+'</span></span></summary>'+
-   [...parties].map(([reference,passengers])=>{
+   '<div class="flight-seat-actions"><button type="button" class="action compact-row" data-seat-flight="'+flights.indexOf(flight)+'">'+lineIcon('seat')+local('Our seats','我们的座位')+'</button></div>'+
+   '<div class="flight-passengers">'+[...parties].map(([reference,passengers])=>{
     return '<div class="flight-party"><p>'+
     (reference?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+reference)+'">'+esc(reference)+'</strong>':
      local('Booking reference not on file','尚未收录预订编号'))+'</p>'+
     passengers.map(flightPassenger).join('')+'</div>';
-   }).join('')+
-   (allPassengers.some(person=>!person.seat)?'<p class="flight-seat-note">'+
-    (allPassengers.every(person=>!person.seat)?local('Seats not on file','尚未收录座位'):local('Some seats not on file','部分座位尚未收录'))+'</p>':'')+'</details>';
+   }).join('')+'</div></details>';
  }).join('');
 }
 function accommodationCards(){
@@ -560,19 +644,20 @@ function accommodationCards(){
   else sections.push({first:day,last:day});
  }
  if(!sections.length)return '';
- const dates=new Intl.DateTimeFormat(local('en-GB','zh-CN'),{month:'short',day:'numeric',timeZone:'UTC'});
  return '<section class="booking-section"><h3>'+local('Accommodation','住宿')+'</h3>'+
   sections.map(({first,last})=>{
    const stay=stayFor(first);
    const name=stayName(stay);
    const checkOut=new Date(Date.parse(last.date)+86400000);
-   const range=dates.formatRange(new Date(first.date),checkOut);
    const nights=Math.round((checkOut-new Date(first.date))/86400000);
-   const nightLabel=nights+local(nights===1?' Night':' Nights','晚');
-   const status=bilingual(first.lodging,stay.lodgingZh).split(/ — | · /).slice(1).join(' · ');
+   const nightLabel=nights+local(nights===1?' night':' nights','晚');
+   const status=stayDisplayLabel(first.lodging.split(/ — | · /).slice(1).filter(label=>label.trim().toUpperCase()!=='CONFIRMED').map(label=>{
+    const labels={PREPAID:'已预付',SHORTLISTED:'候选','NOT BOOKED':'尚未预订',PENDING:'待确认','PAY AT PROPERTY':'到店付款','PAY AT CHECKOUT':'退房时付款'};
+    return local(label,labels[label.trim().toUpperCase()]??label);
+   }).join(' · '));
    return accommodationWidget(stay,lineIcon('bed')+
-    '<span><strong>'+esc(name)+' ('+esc(nightLabel)+')</strong>'+(status?' <span class="stay-status">· '+esc(status)+'</span>':'')+
-    ' '+stayAmenities(stay.amenities)+'<small>'+esc(range)+'</small></span>',{context:'bookings'});
+    '<span><strong>'+esc(name)+' ('+esc(nightLabel)+')</strong>'+(status?' <span class="stay-status"><span class="stay-separator" aria-hidden="true">·</span> '+esc(status)+'</span>':'')+
+    ' '+stayAmenities(stay.amenities)+'</span>',{context:'bookings'});
   }).join('')+'</section>';
 }
 function travelDocuments(){
@@ -764,7 +849,9 @@ function image(key,className='',lazy=true){
 const weatherCache=new Map();
 function weatherPlace(day){
  const places=tripData.sections.weather??{};
- return places[day.date]??places[day.title];
+ const place=places[day.date]??places[day.title];
+ // Singapore is the home departure/return point, not destination weather.
+ return place&& !/singapore|新加坡|changi|樟宜/i.test(place.slice(0,2).join(' '))?place:undefined;
 }
 function inForecast(day){const gap=(Date.parse(day.date)-Date.parse(localDate))/86400000;return gap>=0&&gap<16;}
 function getWeather(day){
@@ -792,6 +879,7 @@ function daytimeRange(hours){
  return {low:Math.round(Math.min(...readings)),high:Math.round(Math.max(...readings))};
 }
 async function weatherReport(day){
+ if(!weatherPlace(day))return {forecast:null,hours:[]};
  const forecast=await getWeather(day);
  const hours=forecastHours(forecast?.hourly);
  if(daytimeRange(hours))return {forecast,hours};
@@ -845,8 +933,17 @@ function stayFor(day){
  const name=lodging?.split(/ — | · /,1)[0];
  return {name,...tripData.sections.stays?.[name]};
 }
+function stayDisplayLabel(value){
+ // Format only known booking labels; retain official names, references and source records.
+ const labels={'TBC':'To confirm','NOT BOOKED':'Not booked','SHORTLISTED':'Shortlisted',
+  'CONFIRMED':'Confirmed','PREPAID':'Prepaid','PAY AT CHECKOUT':'Pay at checkout',
+  'PAY AT PROPERTY':'Pay at hotel','POST PAID':'Pay at hotel','POST-PAID':'Pay at hotel',
+  'PENDING':'Pending','CANCELLED':'Cancelled','COMPLETED':'Completed',
+  'REQUESTED':'Requested','WAITLIST':'Waitlist','IDEA':'Idea'};
+ return String(value??'').replace(/\b(?:PAY AT CHECKOUT|PAY AT PROPERTY|POST[ -]PAID|NOT BOOKED|SHORTLISTED|CONFIRMED|PREPAID|PENDING|CANCELLED|COMPLETED|REQUESTED|WAITLIST|IDEA|TBC)\b/g,label=>labels[label]);
+}
 function stayName(stay){
- return text(stay.displayName)??bilingual(stay.name,stay.nameZh||stay.lodgingZh?.split(/ — | · /,1)[0]);
+ return stayDisplayLabel(text(stay.displayName)??bilingual(stay.name,stay.nameZh||stay.lodgingZh?.split(/ — | · /,1)[0]));
 }
 function stayCost(cost){
  if(!cost)return '';
@@ -860,17 +957,34 @@ function stayCost(cost){
  const prefix=currency+(symbol===currency?' ':symbol);
  return '<p class="stay-cost">'+esc(prefix+number(amount)+' ('+symbol+number(amount/travellers/nights)+local('/pp/night)','/人/晚)'))+'</p>';
 }
+function compactStayAddress(address){
+ const original=String(address??'').trim();
+ const places=Object.values(tripData.sections.weather??{});
+ const cities=[...new Set(places.flatMap(place=>place.slice(0,2)).filter(value=>typeof value==='string'&&value))];
+ const parts=original.split(/,\s*/).map(part=>part.trim());
+ const cityIndex=parts.findIndex(part=>cities.some(city=>part.replace(/\s+\d{3}-?\d{3,4}$/, '')===city));
+ if(cityIndex>=0){
+  return parts.slice(0,cityIndex+1).filter(part=>!/^\d+(?:st|nd|rd|th)?\s*(?:floor|fl\.?)$/i.test(part)&&!/\sDistrict$/i.test(part))
+   .map(part=>part.replace(/\s+\d{3}-?\d{3,4}$/, '')).join(', ');
+ }
+ const city=cities.filter(name=>/[^\x00-\x7F]/.test(name)).sort((a,b)=>b.length-a.length)
+  .find(name=>original.includes(name+'市')||original.includes(name));
+ if(city){
+  const position=original.includes(city+'市')?original.indexOf(city+'市'):original.indexOf(city);
+  return original.slice(position).replace(/\s*\d+\s*[楼階]$/, '');
+ }
+ return original;
+}
 function stayDetails({name,nameZh,address,bookingHotel,cost}){
  const hotel=bookingHotel&&tripData.sections.bookings?.hotel;
  const voucher=hotel?.voucher;
- const addresses=[...new Set([...(address??[]),...(!address?.length&&hotel?[hotel.address,hotel.addressZh]:[])].filter(Boolean))];
- const destination=usesAmap()?(addresses[1]||addresses[0]||nameZh||name):
-  addresses.length?name+' '+addresses[0]:name;
+ const sourceAddresses=[...new Set([...(address??[]),...(!address?.length&&hotel?[hotel.address,hotel.addressZh]:[])].filter(Boolean))];
+ const addresses=sourceAddresses.map(compactStayAddress);
+ const destination=usesAmap()?(sourceAddresses[1]||sourceAddresses[0]||nameZh||name):
+  sourceAddresses.length?name+' '+sourceAddresses[0]:name;
  return stayCost(cost)+addresses.map(copyableAddress).join('')+
-  '<div class="doc-actions">'+mapsButton(usesAmap()?local('Find stay','查找住宿'):
-   local('Directions','路线'),mapsDirections(destination))+
-  documentLink(local('Open check-in voucher','打开入住凭证'),voucher)+
-  (hotel?.phone?'<a class="action" href="tel:'+esc((hotel.phoneHref||hotel.phone).replace(/[^0-9+;=a-z]/gi,''))+'">'+local('Call hotel','致电酒店')+'</a>':'')+'</div>'+
+  '<div class="doc-actions">'+mapsButton(local('Find stay','查找住宿'),mapsDirections(destination))+
+  documentLink(local('Open check-in voucher','打开入住凭证'),voucher)+'</div>'+
   (hotel?hotelBookingDetails(hotel):'');
 }
 // The only accommodation disclosure template: day endpoints, Bookings and standalone cards.
@@ -1012,14 +1126,14 @@ function translatedDay(day){
 function stayAmenities(amenities){
  if(!amenities)return '';
  const labels={laundry:['Laundry','洗衣'],dryer:['Dryer','烘干机'],gym:['Gym','健身房'],breakfast:['Breakfast','早餐']};
- return '<span class="stay-amenities">'+Object.entries(labels).map(([key,[en,zh]])=>{
+ return '<span class="stay-amenities"><span class="stay-separator amenity-separator" aria-hidden="true">·</span> '+Object.entries(labels).map(([key,[en,zh]])=>{
   const available=amenities[key];
   const status=available===true?local('Available','有'):available===false?local('Unavailable','无'):local('Unconfirmed','未确认');
   const label=esc(local(en,zh)+' · '+status);
   return '<span role="img" aria-label="'+label+'" title="'+label+'">'+lineIcon(key,available===true?'amenity-available':'')+'</span>';
  }).join('')+'</span>';
 }
-function overnightLabel(index,{showAmenities=false}={}){
+function overnightLabel(index,{showAmenities=false,overview=false}={}){
  const booking=trip[index].lodging;
  if(!booking)return '';
  let first=index,last=index;
@@ -1028,14 +1142,25 @@ function overnightLabel(index,{showAmenities=false}={}){
  const stay=stayFor(trip[index]);
  const name=stayName(stay);
  const number=index-first+1,total=last-first+1;
+ if(overview){
+  const displayName=name.replace(/\s*[·—]\s*(?:To confirm|TBC|Not booked|Shortlisted|Confirmed|Prepaid|Pending|待确认|待定|未确认|尚未预订|候选|已预付|已确认)$/i,'');
+  const count='('+number+'/'+total+local(total===1?' night':' nights','晚')+')';
+  return '<span class="night-label">'+lineIcon('bed')+'<span class="stay-name" title="'+esc(displayName)+'">'+esc(displayName)+
+   '</span><span class="stay-count">'+count+'</span></span>';
+ }
+
  const payment=/PREPAID/i.test(booking)?local('Prepaid','已预付')
-  :/PAY AT CHECKOUT|PAY AT PROPERTY|POST[ -]?PAID/i.test(booking)?local('Post Paid','到店付款')
+  :/PAY AT CHECKOUT|PAY AT PROPERTY|POST[ -]?PAID/i.test(booking)?local('Pay at hotel','到店付款')
   :/SHORTLISTED/i.test(booking)?local('Shortlisted','候选'):'';
- const status='('+number+'/'+total+local('','晚')+')'+(payment?' <span class="stay-payment">· '+payment+'</span>':'');
+ const status='('+number+'/'+total+local('','晚')+')'+(payment?' <span class="stay-payment"><span class="stay-separator" aria-hidden="true">·</span> '+payment+'</span>':'');
  if(showAmenities&&stay.amenities)return '<span class="night-label has-amenities"><span class="stay-name" title="'+esc(name)+'">'+
-  esc(name)+'</span><span>'+status+' <span class="amenity-separator" aria-hidden="true">·</span></span>'+stayAmenities(stay.amenities)+'</span>';
+  esc(name)+'</span><span>'+status+'</span>'+stayAmenities(stay.amenities)+'</span>';
  return '<span class="night-label">'+lineIcon('bed')+'<span class="stay-name" title="'+esc(name)+'">'+
   esc(name)+'</span><span class="stay-status">'+status+'</span></span>';
+}
+function tripWeatherRange(ranges){
+ if(!ranges.length||ranges.some(range=>!range||!Number.isFinite(range.low)||!Number.isFinite(range.high)))return '';
+ return Math.min(...ranges.map(range=>range.low))+'–'+Math.max(...ranges.map(range=>range.high))+' °C';
 }
 function overview(){
  selectView('overview');
@@ -1057,9 +1182,12 @@ function overview(){
   rangeFormatter.formatRange(first,last)
  );
  const length=trip.length+local(trip.length===1?' day':' days','天');
+ const weatherRanges=new Map(trip.filter(day=>weatherPlace(day)).map(day=>[day.date,daytimeRange(bundledHours(day))]));
+ const weatherRange=tripWeatherRange([...weatherRanges.values()]);
  const places=text(metadata.places)??[...new Set(trip.map(day=>translatedDay(day).title))].join(' · ');
  todayPanel.innerHTML='<div class="trip-intro'+(metadata.compactArtwork?' compact-artwork':'')+(metadata.illustratedHeader?' illustrated-header':'')+'"><div class="trip-intro-copy">'+heading+
-  '<p class="overview-meta">'+lineIcon('day')+esc(range)+' ('+length+')</p><p class="overview-meta">'+lineIcon('pin')+esc(places)+'</p></div>'+
+  '<p class="overview-meta">'+lineIcon('day')+esc(range)+' ('+length+')</p><p class="overview-meta">'+lineIcon('pin')+esc(places)+'</p>'+
+  '<p class="overview-meta overview-weather"'+(weatherRange?'':' hidden')+' title="'+local('9 am–9 pm · Forecast where available; historical averages otherwise','09:00–21:00 · 优先使用预报，否则使用历年同期平均')+'">'+lineIcon('thermometer')+'<span>'+esc(weatherRange)+'</span></p></div>'+
   image(metadata.image,'trip-art',false)+'</div>'+trip.map((entry,i)=>{
   const day=translatedDay(entry);
   let [weekday,number,month]=day.label.split(' ');
@@ -1070,15 +1198,22 @@ function overview(){
   const details=tripData.sections.route[day.date]??tripData.sections.arrival[day.date];
   const title=bilingual(details?.overviewTitle??day.title,day.title);
   const now=day.date===localDate;
-  return '<button class="overview-row" data-index="'+i+'"'+(now?' aria-current="date"':'')+'><span class="date-tile">'+esc(month)+'<b>'+esc(number)+'</b>'+esc(weekday)+'</span><span class="row-copy"><strong>'+esc(title)+(now?local(' · Today',' · 今天'):'')+'</strong><span class="day-summary" title="'+esc(formatTimes(day.summary))+'">'+esc(formatTimes(day.summary))+'</span><span class="overnight-meta">'+overnightLabel(i)+'<span class="weather-summary"></span></span></span><span class="row-chevron" aria-hidden="true">›</span></button>';
+  return '<button class="overview-row" data-index="'+i+'"'+(now?' aria-current="date"':'')+'><span class="date-tile">'+esc(month)+'<b>'+esc(number)+'</b>'+esc(weekday)+'</span><span class="row-copy"><strong>'+esc(title)+(now?local(' · Today',' · 今天'):'')+'</strong><span class="day-summary" title="'+esc(formatTimes(day.summary))+'">'+esc(formatTimes(day.summary))+'</span><span class="overnight-meta">'+overnightLabel(i,{overview:true})+'<span class="weather-summary"></span></span></span><span class="row-chevron" aria-hidden="true">›</span></button>';
  }).join('');
 
+ const overviewWeather=todayPanel.querySelector('.overview-weather');
  todayPanel.querySelectorAll('button').forEach(button=>{
   const index=Number(button.dataset.index),day=trip[index];
   button.addEventListener('click',()=>show(index));
   if(weatherPlace(day))weatherReport(day).then(report=>{
    const temperature=button.querySelector('.weather-summary');
    const range=daytimeRange(report.hours);
+   weatherRanges.set(day.date,range);
+   const tripRange=tripWeatherRange([...weatherRanges.values()]);
+   if(overviewWeather&&overviewWeather===todayPanel.querySelector('.overview-weather')){
+    overviewWeather.hidden=!tripRange;
+    overviewWeather.querySelector('span').textContent=tripRange;
+   }
    temperature.textContent=range?range.low+'–'+range.high+'°C':'';
    temperature.title=range?local('9 am–9 pm · ','09:00–21:00 · ')+
     (report.forecast?local('Forecast','预报'):local('Historical averages','历年同期平均')):weatherHeadline(day,null);
@@ -1431,14 +1566,16 @@ function routeStop(stop,index,day){
  const photo=guide?.gallery?.find(item=>item.image)?.image??stop.images?.[0];
  const route=tripData.sections.route[day.date];
  const first=!(route?.stops??[]).slice(0,index).some(item=>item.sourceOrder===stop.sourceOrder);
- const groups=first?journeyGroups(route,'before',stop.sourceOrder):'';
- const journeyCoversTransfer=groups&&/transit|transfer|交通|接送/i.test(text(stop.type));
+ const journeyCoversTransfer=first&&/transit|transfer|交通|接送/i.test(text(stop.type))&&
+  (route?.journey??[]).some(group=>group.placement==='before'&&group.sourceOrder===stop.sourceOrder);
  const flight=bookedFlightForStop(stop,day.date),hotel=bookedHotelForStop(stop,day.date);
  const note=String(text(stop.note)??'').trim()===String(text(guide?.about)??'').trim()?'':stop.note;
  const body=readableParagraph(note)+warnings+(flight?'':walkingDetails(stop.walking))+attractionGuide(guide)+
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+(flight?'':photos)+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
+ const groups=first?journeyGroups(route,'before',stop.sourceOrder,journeyCoversTransfer?body:''):'';
+ if(journeyCoversTransfer)return groups;
  if(hotel&&!(day.lodging&&stayFor(day).bookingHotel))return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop">'+timelineMarker('bed')+'<div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
  return groups+(groups?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?(body?'<div class="timeline-note">'+body+'</div>':''):timedStop(text(stop.title),text(stop.time),body,{
     schedule:tripData.schedules[day.date]?.[index],photo,type:stop.type,flight:/flight|航班/i.test(text(stop.type))
@@ -1528,16 +1665,16 @@ function journeyReferenceLabel(leg){
  }catch{}
  return local('Leg map','分段地图');
 }
-function journeyGroups(config,placement,sourceOrder){
+function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
  return (config?.journey??[]).filter(group=>group.placement===placement&&
-  (placement!=='before'||group.sourceOrder===sourceOrder)).map(group=>{
+  (placement!=='before'||group.sourceOrder===sourceOrder)).map((group,index)=>{
   const map=journeyMap(group);
   const references=group.legs.map(leg=>'<li><a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
    esc(journeyReferenceLabel(leg))+' · '+esc(text(leg.from))+' → '+esc(text(leg.to))+'</a></li>').join('');
   return '<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode)))+
   (group.suggestedStart?'<p class="journey-time"><time class="rail-time" datetime="'+esc(group.suggestedStart)+'">'+esc(formatTimes(group.suggestedStart))+'</time><span>'+local('Suggested start','建议出发')+'</span></p>':'')+
   '<details class="journey-group"><summary>'+esc(text(group.title))+'</summary>'+
-  readableParagraph(group.note)+(map?mapsButton(local('Route','全程'),map):'')+
+  readableParagraph(group.note)+(index===0?supplementalBody:'')+(map?mapsButton(local('Route','全程'),map):'')+
   '<ol class="journey-steps">'+group.legs.map(leg=>'<li><p><strong>'+esc(text(leg.mode))+'</strong> · '+esc(text(leg.duration))+'</p>'+
    '<p class="journey-path">'+esc(text(leg.from))+' → '+esc(text(leg.to))+'</p>'+readableParagraph(leg.note)+
    (map?'':'<a class="journey-leg-map" href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+esc(journeyReferenceLabel(leg))+'</a>')+'</li>').join('')+'</ol>'+

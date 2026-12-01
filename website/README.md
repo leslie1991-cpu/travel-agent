@@ -423,3 +423,8 @@ Render each visible address with `copyableAddress`. Display the copy icon immedi
 Weather locations and fallback hourly readings come from the trip's `Website Data` tab. The `weatherHistory` row in L:M contains 24 local-hour temperatures per date, with the source and reference seasons. The importer includes that row in the published data. A page reload reads the latest published build. A Sheet edit requires importing and publishing to reach that build.
 
 After changing dates or weather locations, import the itinerary and run `node scripts/refresh-weather-history.cjs`. It prints a fresh JSON value per trip for the Sheet's `weatherHistory` row. Save those values in each Sheet and import again before publishing.
+
+Flight UI follows the [enforced flight widget standard](../docs/flight-widget-standard.md)
+for every trip and carrier. The existing Node 24 renderer suite tests all eight
+combinations of missing/present seats, cabins and tickets, shared-component
+delegation and both languages/views; GitHub Actions runs the same suite.
