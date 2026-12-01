@@ -288,7 +288,7 @@ function checkJourneyTimelineAndGuideSources() {
     legs: [{ from: ['Hotel', '酒店'], to: ['Temple', '寺庙'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
   const route = { journey: [group], stops: [{ sourceOrder: 1 }, { sourceOrder: 1, title: ['Museum', '博物馆'], leg: {} }, { sourceOrder: 2 }] };
   const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
-  const ctx = renderer(['routeStop', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes',
+  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes',
     'attractionGuide', 'highlightCards', 'guideList', 'guideGallery', 'guideShops', 'guideRestaurants',
     'practicalInfo', 'guideAlternative', 'guidePrice'], {
     tripData, walkingDetails: () => '', routeLeg: leg => leg ? '<div>INTRA-ATTRACTION-LEG</div>' : '',
@@ -421,7 +421,34 @@ function checkBrokenHighlightPhoto() {
   console.log('Broken highlight photographs fall back to text without a pending/unavailable box.');
 }
 
+function checkSingleFlightWidget() {
+  const day = { date: '2099-01-01', stops: [{ title: ['ZZ101 Airport A → Airport B', 'ZZ101 机场甲 → 机场乙'],
+    type: ['Flight', '航班'], time: '07:00–11:40', note: ['Parents connect the previous day.', '父母于前一天接驳。'] }] };
+  const route = { stops: [{ sourceOrder: 1 }], journey: [] };
+  const tripData = { sections: { route: { [day.date]: route }, bookings: { flights: [{ date: day.date, number: 'ZZ101' }] } }, schedules: {}, images: {} };
+  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'readableParagraph', 'formatTimes'], {
+    tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => '',
+    timedStop: title => '<details class="test-flight-stop">'+title+'</details>'
+  });
+  const before = JSON.stringify({ day, tripData });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const result = ctx.routeStop(route.stops[0], 0, day);
+    assert.doesNotMatch(result, /test-flight-stop|ZZ101|07:00/);
+    assert.match(result, language === 'en' ? /Parents connect the previous day/ : /父母于前一天接驳/);
+  }
+  assert.equal(JSON.stringify({ day, tripData }), before, 'Display deduplication preserves source records');
+  for (const change of [{ number: 'ZZ10' }, { number: 'ZZ101', date: '2099-01-02' }]) {
+    Object.assign(tripData.sections.bookings.flights[0], { date: day.date, number: 'ZZ101' }, change);
+    assert.match(ctx.routeStop(route.stops[0], 0, day), /test-flight-stop/, 'Different flights and dates keep their timeline cards');
+  }
+  tripData.sections.bookings.flights = [];
+  assert.match(ctx.routeStop(route.stops[0], 0, day), /test-flight-stop/, 'Without a booking widget, keep the flight stop');
+  console.log('One flight widget per matched flight/date; unique bilingual notes and source data retained; unmatched flights keep timeline cards.');
+}
+
 async function main() {
+  checkSingleFlightWidget();
   checkWalking(); checkDatePaging(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
   console.log('Renderer regression checks passed. Browser layout remains a separate verification.');
 }
