@@ -1390,8 +1390,8 @@ function dailyWalking(day){
  if(!data)return '';
  const steps=data.total,km=steps*.00065,minutes=Math.round(km/2.5*60);
  const number=value=>new Intl.NumberFormat(local('en','zh-CN'),{maximumFractionDigits:1}).format(value);
- return '<p class="walking-summary">'+number(steps)+local(' estimated steps',' 预计步数')+' · ~'+number(km)+local(' km',' 公里')+
-  ' · ~'+minutes+local(' min moving',' 分钟行走')+'</p>';
+ return '<p class="walking-summary">'+number(steps)+local(' steps',' 预计步数')+' · '+number(km)+local(' km',' 公里')+
+  ' · '+minutes+local(' min moving',' 分钟行走')+'</p>';
 }
 function journeyGroups(config,placement,sourceOrder){
  return (config?.journey??[]).filter(group=>group.placement===placement&&

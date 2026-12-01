@@ -68,8 +68,7 @@ function checkWalking() {
   delete route.stops[1].optional;
 
   const walking = context.dailyWalking(day);
-  assert.match(walking, /3,000 estimated steps/);
-  assert.match(walking, /47 min moving/, 'Moving time keeps the default 0.65 m and 2.5 km/h calculation');
+  assert.match(walking, /3,000 steps · 2 km · 47 min moving/, 'Keep the walking estimates on one compact line');
   assert.doesNotMatch(walking, /<section|<h3|<input|Core|Optional|caveat/);
   assert.equal(JSON.stringify(fixture.tripData), before, 'Rendering must not mutate itinerary data');
   context.document.documentElement.lang = 'zh-Hans';
@@ -83,7 +82,7 @@ function checkWalking() {
   assert.deepEqual(plain(context.walkingSummaryData(day)), {
     total: 3500, core: 2000, optional: 1500, complete: true, parallel: true
   });
-  assert.match(context.dailyWalking(day), /3,500 estimated steps/);
+  assert.match(context.dailyWalking(day), /3,500 steps/);
 
   const split = walkingFixture([{ id: 'garden', type: 'Visit' }], [{ sourceOrder: 1 }, { sourceOrder: 1 }]);
   split.tripData.sections.estimatedSteps.perStopByDate = {
@@ -98,7 +97,7 @@ function checkWalking() {
   const incomplete = walkingFixture([{ type: 'Visit', estimatedSteps: 1000 }, { type: 'Optional' }]);
   assert.equal(incomplete.context.walkingSummaryData(incomplete.day).complete, false);
   assert.doesNotMatch(incomplete.context.dailyWalking(incomplete.day), /data-walking-optional/);
-  assert.match(incomplete.context.dailyWalking(incomplete.day), /1,000 estimated steps/);
+  assert.match(incomplete.context.dailyWalking(incomplete.day), /1,000 steps/);
   const missing = walkingFixture([{ type: 'Visit' }]);
   assert.equal(missing.context.walkingSummaryData(missing.day), null);
   missing.day.estimatedSteps = 0;
