@@ -308,6 +308,12 @@
  .journey-group ol{padding-inline-start:20px;margin:8px 0}
  .journey-group li+li{margin-top:10px}
  .journey-group p{margin:3px 0;font-size:var(--text-support)}
+ .journey-group .journey-steps{margin:10px 0;padding-inline-start:20px}
+ .journey-group .journey-steps li+li{margin-top:8px}
+ .journey-path,.journey-map-note{color:var(--muted)}
+ .journey-map-references{margin:8px 0 0;padding:6px 8px;background:transparent}
+ .journey-map-references summary,.journey-map-references a{font-size:var(--text-label)}
+ .journey-map-references a,.journey-leg-map{color:var(--muted);overflow-wrap:anywhere;font-size:var(--text-label)}
  .highlight-card.text-only{grid-column:1/-1}
  .highlight-card.text-only figure{margin:0}
  .highlight-card.text-only figcaption{font-size:var(--text-support)}
@@ -1382,15 +1388,44 @@ function dailyWalking(day){
  return '<p class="walking-summary" title="'+esc(explanation)+'">~'+number(km)+local(' km',' 公里')+' · '+number(steps)+local(' steps',' 步')+
   ' · ~'+minutes+local(' min',' 分钟')+'</p>';
 }
+function journeyMap(group){
+ const legs=group.legs??[];
+ if(!legs.length)return null;
+ const urls=legs.map(leg=>{try{return new URL(leg.map);}catch{return null;}});
+ if(!urls.every(url=>url&&['www.google.com','maps.google.com'].includes(url.hostname)&&
+  url.pathname.startsWith('/maps/dir')&&url.searchParams.get('origin')&&url.searchParams.get('destination')&&
+  ['walking','transit'].includes(url.searchParams.get('travelmode'))))return null;
+ const url=new URL('https://www.google.com/maps/dir/');
+ url.searchParams.set('api','1');
+ url.searchParams.set('origin',urls[0].searchParams.get('origin'));
+ url.searchParams.set('destination',urls.at(-1).searchParams.get('destination'));
+ url.searchParams.set('travelmode',urls.some(url=>url.searchParams.get('travelmode')==='transit')?'transit':'walking');
+ return url.href;
+}
+function journeyReferenceLabel(leg){
+ try{
+  const url=new URL(leg.map);
+  if(['uri.amap.com','www.amap.com','ditu.amap.com'].includes(url.hostname)&&url.pathname==='/search')return local('Destination search','目的地搜索');
+ }catch{}
+ return local('Leg map','分段地图');
+}
 function journeyGroups(config,placement,sourceOrder){
  return (config?.journey??[]).filter(group=>group.placement===placement&&
-  (placement!=='before'||group.sourceOrder===sourceOrder)).map(group=>
-  '<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+
+  (placement!=='before'||group.sourceOrder===sourceOrder)).map(group=>{
+  const map=journeyMap(group);
+  const references=group.legs.map(leg=>'<li><a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
+   esc(journeyReferenceLabel(leg))+' · '+esc(text(leg.from))+' → '+esc(text(leg.to))+'</a></li>').join('');
+  return '<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+
   (group.suggestedStart?'<p class="journey-time"><time class="rail-time" datetime="'+esc(group.suggestedStart)+'">'+esc(formatTimes(group.suggestedStart))+'</time><span>'+local('Suggested start','建议出发')+'</span></p>':'')+
   '<details class="journey-group"><summary>'+esc(text(group.title))+'</summary>'+
-  readableParagraph(group.note)+'<ol>'+group.legs.map(leg=>'<li><strong>'+esc(text(leg.from))+' → '+esc(text(leg.to))+'</strong><p>'+
-   esc(text(leg.mode))+' · '+esc(text(leg.duration))+'</p>'+readableParagraph(leg.note)+
-   mapsButton(local('Map for this leg','这一段地图'),externalUrl(leg.map))+'</li>').join('')+'</ol></details></div>').join('');
+  readableParagraph(group.note)+(map?mapsButton(local('Open journey in Google Maps','在 Google 地图打开全程'),map)+
+   '<p class="journey-map-note">'+local('Google Maps may suggest different services; check against the transfer plan below.',
+    'Google 地图可能推荐不同班次，请核对下方换乘计划。')+'</p>':'')+
+  '<ol class="journey-steps">'+group.legs.map(leg=>'<li><p><strong>'+esc(text(leg.mode))+'</strong> · '+esc(text(leg.duration))+'</p>'+
+   '<p class="journey-path">'+esc(text(leg.from))+' → '+esc(text(leg.to))+'</p>'+readableParagraph(leg.note)+
+   (map?'':'<a class="journey-leg-map" href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+esc(journeyReferenceLabel(leg))+'</a>')+'</li>').join('')+'</ol>'+
+  (map?'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+'</details></div>';
+ }).join('');
 }
 function mapPanel(config){
  return config?'<div id="day-map" class="map" aria-label="'+local('Map of the day’s route','当天路线地图')+'"></div>':'';

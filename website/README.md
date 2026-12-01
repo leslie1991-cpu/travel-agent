@@ -56,6 +56,16 @@ timeline marker without inventing a time. The marker aligns travel groups with
 the activity rail so the line starts at a circle rather than inside a card.
 This additive field still needs documenting in the shared Website Schema.
 
+For a journey whose saved links are Google Maps walking/transit directions, the
+renderer provides one primary end-to-end directions button using the first origin
+and final destination. The transfer list stays compact, and the original leg maps
+remain in a closed “Individual map references” disclosure. Google Maps may choose
+different trains or paths: transit links cannot force intermediate waypoints, so
+the UI retains the saved transfer plan and its timetable caveats. These generated
+directions are not a claim that a particular service or interchange was verified.
+Other map providers retain small links alongside the relevant steps; Amap search
+links stay labelled “Destination search” / “目的地搜索”. No Sheet links are replaced.
+
 `placement` is `start`, `before`, `dinner`, or `end`. A `before` group also takes
 `sourceOrder`, referring to the original A:J stop order, never an overlay-card
 index. Other placements must omit it. Arrival configurations use start/dinner/end;

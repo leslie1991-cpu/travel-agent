@@ -245,7 +245,7 @@ function checkFlightFinanceAndJourneys() {
       { en: 'Synthetic Person C', zh: '示例丙', bookingCode: 'TEST-B' }
     ] };
   const tripData = { sections: { bookings: { flights: [flight] }, finances: { currency: 'SGD', byCategory: { Flights: 300000, Activities: 15194 } } }, images: {} };
-  const ctx = renderer(['flightCards', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'readableParagraph', 'externalUrl'], {
+  const ctx = renderer(['flightCards', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl'], {
     tripData, panel: { addEventListener: () => {} }, lineIcon: () => '', documentLink: (label, url) => url ? '<a href="'+url+'">'+label+'</a>' : '',
     mapsButton: (label, url) => '<a href="'+url+'">'+label+'</a>'
   });
@@ -288,11 +288,11 @@ function checkJourneyTimelineAndGuideSources() {
     legs: [{ from: ['Hotel', '酒店'], to: ['Temple', '寺庙'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
   const route = { journey: [group], stops: [{ sourceOrder: 1 }, { sourceOrder: 1, title: ['Museum', '博物馆'], leg: {} }, { sourceOrder: 2 }] };
   const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
-  const ctx = renderer(['routeStop', 'journeyGroups', 'readableParagraph', 'externalUrl', 'formatTimes',
+  const ctx = renderer(['routeStop', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes',
     'attractionGuide', 'highlightCards', 'guideList', 'guideGallery', 'guideShops', 'guideRestaurants',
     'practicalInfo', 'guideAlternative', 'guidePrice'], {
     tripData, walkingDetails: () => '', routeLeg: leg => leg ? '<div>INTRA-ATTRACTION-LEG</div>' : '',
-    timedStop: (title, time, content) => '<article>'+title+content+'</article>', mapsButton: () => '<a>Map</a>', documentLink: () => '<a>Action</a>',
+    timedStop: (title, time, content) => '<article>'+title+content+'</article>', mapsButton: (label, url) => '<a class="test-map-action" href="'+url+'">'+label+'</a>', documentLink: () => '<a>Action</a>',
     sourceLinks: () => { throw Error('Attraction guide must not render source lists'); }
   });
   for (const lang of ['en', 'zh-Hans']) {
@@ -318,6 +318,50 @@ function checkJourneyTimelineAndGuideSources() {
   console.log('Split-source journey chronology retains internal legs; all nested guide source lists are hidden in both languages.');
 }
 
+function checkContinuousJourney() {
+  const direction = (origin, destination, mode) => {
+    const url = new URL('https://www.google.com/maps/dir/');
+    for (const [key, value] of Object.entries({ api: '1', origin, destination, travelmode: mode })) url.searchParams.set(key, value);
+    return url.href;
+  };
+  const group = { id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to garden', '酒店到花园'],
+    note: ['Check the timetable.', '请核对时刻表。'], legs: [
+      { from: ['Example Hotel', '示例酒店'], to: ['First Station', '第一站'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: direction('Example Hotel', 'First Station', 'walking') },
+      { from: ['First Station', '第一站'], to: ['Last Station', '末站'], mode: ['Train', '列车'], duration: ['~30 min + wait', '约30分钟，另加候车'], map: direction('First Station', 'Last Station', 'transit') },
+      { from: ['Last Station', '末站'], to: ['Example Garden', '示例花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: direction('Last Station', 'Example Garden', 'walking'), note: ['Use the north exit.', '请从北出口出站。'] }
+    ] };
+  const original = JSON.stringify(group);
+  const ctx = renderer(['journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes'], {
+    mapsButton: (label, href) => '<a class="primary-journey-map" href="'+href+'">'+label+'</a>'
+  });
+  const url = new URL(ctx.journeyMap(group));
+  assert.equal(url.searchParams.get('origin'), 'Example Hotel');
+  assert.equal(url.searchParams.get('destination'), 'Example Garden');
+  assert.equal(url.searchParams.get('travelmode'), 'transit');
+  assert.equal(url.searchParams.has('waypoints'), false, 'Google Maps transit directions do not support forcing intermediate waypoints');
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const rendered = ctx.journeyGroups({ journey: [group] }, 'before', 1);
+    assert.equal((rendered.match(/class="primary-journey-map"/g) ?? []).length, 1, 'One primary map action for a continuous journey');
+    assert.equal((rendered.match(/class="journey-path"/g) ?? []).length, 3, 'Every transfer remains available');
+    assert.match(rendered, /<details class="journey-map-references"><summary>/, 'Individual maps are secondary and closed by default');
+    assert.doesNotMatch(rendered, /Map for this leg|这一段地图/);
+    for (const leg of group.legs) assert.ok(rendered.includes(leg.map.replaceAll('&', '&amp;')), 'Preserve every original map reference');
+    assert.match(rendered, language === 'en' ? /Google Maps may suggest different services/ : /Google 地图可能推荐不同班次/);
+    assert.match(rendered, language === 'en' ? /Use the north exit/ : /请从北出口出站/);
+  }
+  assert.equal(JSON.stringify(group), original, 'Presentation must not rewrite the saved journey');
+  assert.equal(new URL(ctx.journeyMap({ legs: [group.legs[0]] })).searchParams.get('travelmode'), 'walking');
+  const search = { ...group, legs: [{ ...group.legs[0], map: 'https://uri.amap.com/search?keyword=example' }] };
+  assert.equal(ctx.journeyMap(search), null, 'Never manufacture a combined verified route from an Amap search');
+  ctx.document.documentElement.lang = 'en';
+  assert.match(ctx.journeyGroups({ journey: [search] }, 'before', 1), /class="journey-leg-map"[^>]*>Destination search/);
+  ctx.document.documentElement.lang = 'zh-Hans';
+  assert.match(ctx.journeyGroups({ journey: [search] }, 'before', 1), /class="journey-leg-map"[^>]*>目的地搜索/);
+  assert.equal(ctx.journeyMap({ legs: [{ ...group.legs[0], map: 'https://www.google.com/maps/' }] }), null);
+  console.log('Continuous journeys use one end-to-end map action, retain transfer references, and keep Amap destination searches labelled.');
+}
+
 function checkBrokenHighlightPhoto() {
   const handler = script.match(/panel\.addEventListener\('error',[\s\S]*?^\},true\);/m)?.[0];
   assert.ok(handler);
@@ -331,7 +375,7 @@ function checkBrokenHighlightPhoto() {
 }
 
 async function main() {
-  checkWalking(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
+  checkWalking(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
   console.log('Renderer regression checks passed. Browser layout remains a separate verification.');
 }
 
