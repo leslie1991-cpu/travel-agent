@@ -100,6 +100,12 @@ For a route with a map, add a `points` row and refer to these point keys in the 
 }
 ```
 
+## Date navigation
+
+The date-bar arrows browse the previous or next group of five dates without
+changing the open itinerary. Tap a visible date to open that day. Arrows disable
+at the first and last pages; labels are available in English and Chinese.
+
 ## Day banner artwork
 
 Day banners use the existing shared renderer; each day's artwork is configured in

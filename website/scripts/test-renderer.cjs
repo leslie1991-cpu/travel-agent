@@ -362,6 +362,53 @@ function checkContinuousJourney() {
   console.log('Continuous journeys use one end-to-end map action, retain transfer references, and keep Amap destination searches labelled.');
 }
 
+function checkDatePaging() {
+  for (const language of ['en', 'zh-Hans']) {
+    const buttons = [];
+    let focused, selected;
+    const controls = {
+      children: buttons,
+      replaceChildren: () => { buttons.length = 0; },
+      append: button => buttons.push(button),
+      get firstElementChild() { return buttons[0]; },
+      get lastElementChild() { return buttons.at(-1); },
+      get childElementCount() { return buttons.length; },
+      querySelector: () => buttons.find(button => button.attributes['aria-current'] === 'date')
+    };
+    const ctx = renderer(['updateDayNavigation'], {
+      controls, dateNav: { hidden: true }, datePageSize: 5,
+      trip: Array.from({ length: 23 }, (_, index) => ({ index })),
+      dayDate: day => ({ weekday: 'Example', date: String(day.index + 1) }),
+      show: index => { selected = index; ctx.updateDayNavigation(index); }
+    }, language);
+    ctx.document.createElement = () => ({
+      attributes: {},
+      setAttribute(name, value) { this.attributes[name] = value; },
+      addEventListener(event, callback) { this[event] = callback; },
+      focus() { focused = this; }
+    });
+    const dates = () => buttons.slice(1, -1).map(button => Number(button.innerHTML.match(/<strong>(\d+)<\/strong>/)[1]));
+    ctx.updateDayNavigation(0);
+    assert.deepEqual(dates(), [1, 2, 3, 4, 5]);
+    assert.equal(buttons[0].disabled, true);
+    assert.equal(buttons.at(-1).attributes['aria-label'], language === 'en' ? 'Next page of dates' : '下一页日期');
+    for (let page = 1; page <= 4; page++) buttons.at(-1).click();
+    assert.deepEqual(dates(), [21, 22, 23], 'Four arrow taps reach the last page of a 23-day trip');
+    assert.equal(selected, undefined, 'Paging dates must not change the open itinerary');
+    assert.equal(buttons.at(-1).disabled, true);
+    assert.equal(focused, buttons[1], 'At the last page, focus moves from the disabled arrow to a date');
+    buttons[0].click();
+    assert.deepEqual(dates(), [16, 17, 18, 19, 20], 'Left arrow moves back one full page');
+    assert.equal(buttons[0].attributes['aria-label'], language === 'en' ? 'Previous page of dates' : '上一页日期');
+    buttons[3].click();
+    assert.equal(selected, 17, 'Tapping a visible date opens that exact itinerary');
+    assert.equal(focused.attributes['aria-current'], 'date');
+    ctx.updateDayNavigation(0);
+    assert.equal(buttons[1].attributes['aria-current'], 'date');
+  }
+  console.log('Date arrows page five dates without changing the itinerary; long-trip boundaries, date selection, focus and bilingual labels passed.');
+}
+
 function checkBrokenHighlightPhoto() {
   const handler = script.match(/panel\.addEventListener\('error',[\s\S]*?^\},true\);/m)?.[0];
   assert.ok(handler);
@@ -375,7 +422,7 @@ function checkBrokenHighlightPhoto() {
 }
 
 async function main() {
-  checkWalking(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
+  checkWalking(); checkDatePaging(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
   console.log('Renderer regression checks passed. Browser layout remains a separate verification.');
 }
 
