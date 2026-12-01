@@ -159,7 +159,7 @@ function checkLiveParity(baseline) {
 async function main() {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
   if (!process.argv.includes('--preview')) {
-    for (const test of ['test-design.cjs', 'test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-export-policy.cjs', 'test-travel-atlas.cjs', 'test-renderer.cjs']) {
+    for (const test of ['test-design.cjs', 'test-itinerary-flow.cjs', 'test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-export-policy.cjs', 'test-travel-atlas.cjs', 'test-renderer.cjs']) {
       execFileSync(process.execPath, [path.join(__dirname, test)], { stdio: 'inherit' });
     }
   }

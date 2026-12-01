@@ -333,5 +333,7 @@ for (const { key, href, flag } of data.registry) {
   else new Script(pageScript);
   renderer = pageScript;
 }
+const flowReview = require('./audit-itinerary-flow.cjs').auditItineraryFlow(data);
+console.log('Itinerary flow: ' + flowReview.daysReviewed + ' days screened; ' + flowReview.days.reduce((sum, day) => sum + day.findings.length, 0) + ' planning observations require semantic review, not a route-completeness pass.');
 for (const warning of warnings) console.warn(warning);
 console.log('Verified ' + slugs.length + ' trips, shared renderer, fallback pages, assets, map references and booking links.');

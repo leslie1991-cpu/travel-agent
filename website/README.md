@@ -441,3 +441,10 @@ suite and release checker also enforce them. `scripts/audit-rendered-ui.cjs`
 exports a read-only audit for an approved browser's current rendered state.
 Source contracts, DOM-stub tests and palette arithmetic do not establish browser
 layout, keyboard behavior, complete accessibility or visual quality.
+
+For a full hotel-to-hotel/airport itinerary audit, follow
+[the day-flow review](../docs/itinerary-flow-review.md). Run
+`node scripts/audit-itinerary-flow.cjs /private/path/imported-trips.json` for
+read-only meal, anchor, optional-branch and junction evidence. The existing trip
+validator summarizes review counts; these are planning observations, not verified
+navigation or a completeness certificate. Keep actual trip reviews private.
