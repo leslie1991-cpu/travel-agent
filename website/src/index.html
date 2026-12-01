@@ -1323,11 +1323,12 @@ function routeStop(stop,index,day){
  const photo=guide?.gallery?.find(item=>item.image)?.image??stop.images?.[0];
  const first=!tripData.sections.route[day.date].stops.slice(0,index).some(item=>item.sourceOrder===stop.sourceOrder);
  const groups=first?journeyGroups(tripData.sections.route[day.date],'before',stop.sourceOrder):'';
- const body=readableParagraph(stop.note)+warnings+steps+walkingDetails(stop.walking??stop.walkingEstimate)+attractionGuide(guide)+
+ const journeyCoversTransfer=groups&&/transit|transfer|交通|接送/i.test(text(stop.type));
+ const body=readableParagraph(stop.note)+warnings+(journeyCoversTransfer?'':steps+walkingDetails(stop.walking??stop.walkingEstimate))+attractionGuide(guide)+
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+photos+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
- return groups+(groups?'':routeLeg(stop.leg))+(bookedFlightForStop(stop,day.date)?body:timedStop(text(stop.title),text(stop.time),body,{
+ return groups+(groups?'':routeLeg(stop.leg))+(bookedFlightForStop(stop,day.date)||journeyCoversTransfer?body:timedStop(text(stop.title),text(stop.time),body,{
     schedule:tripData.schedules[day.date]?.[index],photo,flight:/flight|航班/i.test(text(stop.type))
    }));
 }

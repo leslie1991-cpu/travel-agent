@@ -447,8 +447,37 @@ function checkSingleFlightWidget() {
   console.log('One flight widget per matched flight/date; unique bilingual notes and source data retained; unmatched flights keep timeline cards.');
 }
 
+function checkTransferThenCheckIn() {
+  const day = { date: '2099-01-01', stops: [
+    { type: ['Transit (On Demand)', '交通'], title: ['Airport → hotel', '机场 → 酒店'], note: ['Drop bags and rest.', '寄存行李并休息。'] },
+    { type: ['Accommodation', '住宿'], title: ['Hotel check-in', '酒店入住'], note: ['Hotel not booked.', '酒店尚未预订。'] }
+  ] };
+  const route = { stops: [{ sourceOrder: 1, estimatedSteps: 300, walkingEstimate: {} }, { sourceOrder: 2 }] };
+  const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
+  let hasJourney = true;
+  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'readableParagraph', 'formatTimes'], {
+    tripData, journeyGroups: (_route, _placement, order) => hasJourney && order === 1 ? '<details>Taxi · ~50–75 min</details>' : '',
+    routeLeg: () => '', walkingDetails: () => '<details>Walking estimate</details>', attractionGuide: () => '',
+    timedStop: title => '<details class="test-stop">'+title+'</details>'
+  });
+  const before = JSON.stringify({ day, tripData });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const output = route.stops.map((stop, index) => ctx.routeStop(stop, index, day)).join('');
+    assert.equal((output.match(/<details/g) ?? []).length, 2, 'Journey followed directly by check-in; no duplicate transfer or walking-estimate widget');
+    assert.match(output, /Taxi · ~50–75 min/);
+    assert.match(output, language === 'en' ? /Hotel check-in/ : /酒店入住/);
+    assert.match(output, language === 'en' ? /Drop bags and rest/ : /寄存行李并休息/);
+  }
+  assert.equal(JSON.stringify({ day, tripData }), before);
+  hasJourney = false;
+  assert.match(ctx.routeStop(route.stops[0], 0, day), /test-stop/, 'Transfers without a journey retain their card');
+  console.log('Hotel arrival renders journey then check-in, retaining unique notes and source data; transfers without journeys remain visible.');
+}
+
 async function main() {
   checkSingleFlightWidget();
+  checkTransferThenCheckIn();
   checkWalking(); checkDatePaging(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
   console.log('Renderer regression checks passed. Browser layout remains a separate verification.');
 }
