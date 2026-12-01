@@ -34,7 +34,7 @@ function renderer(functions, additions = {}, language = 'en') {
     ...additions
   });
   const helpers = ['local', 'text', 'bilingual', 'esc'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(functions)].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['stayDisplayLabel', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -835,6 +835,30 @@ function checkTransferThenCheckIn() {
   console.log('Hotel arrival renders journey then check-in, retaining unique notes and source data; transfers without journeys remain visible.');
 }
 
+function checkBookingStateProse() {
+  const source = { date: '2099-01-01', stops: [{ title: ['Example Hotel', '示例酒店'],
+    type: ['Accommodation', '住宿'], time: ['Check-in', '入住'],
+    note: ['NOT BOOKED · one night; elevator and two rooms. JI Hotel · SGD · ZZ101 · REF8Q', '尚未预订 · 一晚；需电梯及两间房。'] }] };
+  const tripData = { sections: { route: {} }, schedules: {}, images: {} };
+  const ctx = renderer(['routeStop', 'readableParagraph', 'formatTimes', 'bookedFlightForStop', 'bookedHotelForStop'], {
+    tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => '',
+    timedStop: (title, time, body) => '<details><summary>'+title+'</summary>'+body+'</details>'
+  });
+  const before = JSON.stringify(source);
+  for (const lang of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = lang;
+    const output = ctx.routeStop(source.stops[0], 0, source);
+    assert.match(output, lang === 'en' ? /Not booked · one night; elevator and two rooms/ : /尚未预订 · 一晚/);
+    assert.doesNotMatch(output, /NOT BOOKED/);
+    if (lang === 'en') assert.match(output, /JI Hotel · SGD · ZZ101 · REF8Q/, 'Brands, currencies, flight numbers and references stay intact');
+    for (const [raw, display] of [['NOT BOOKED','Not booked'], ['SHORTLISTED','Shortlisted'],
+      ['PENDING','Pending'], ['CONFIRMED','Confirmed'], ['PREPAID','Prepaid']]) {
+      assert.equal(ctx.readableParagraph([raw, '待确认']), '<p>'+(lang === 'en' ? display : '待确认')+'</p>');
+    }
+  }
+  assert.equal(JSON.stringify(source), before, 'Sentence case is a display rule, never a source rewrite');
+}
+
 function checkIncrementalHotelAndWalking() {
   const day = { date: '2099-01-01', stops: [
     { title: ['Example Hotel / Station', '示例车站酒店'], type: ['Accommodation', '住宿'], time: ['Check-in', '入住'], note: ['Adjoining rooms pending.', '相邻房间待确认。'] },
@@ -1119,6 +1143,7 @@ async function main() {
   checkCityGuide();
   checkNaturalRecommendations();
   checkIncrementalHotelAndWalking();
+  checkBookingStateProse();
   checkSingleFlightWidget();
   checkTransferThenCheckIn();
   checkWalking(); checkDatePaging(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();

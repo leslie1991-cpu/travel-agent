@@ -822,7 +822,8 @@ function bookings(){
  window.scrollTo(0,0);
 }
 function formatTimes(value){
- const text=String(value??'');
+ // Prose can contain raw booking states as well as times; format for display only.
+ const text=stayDisplayLabel(value);
  if(document.documentElement.lang==='zh-Hans')return text;
  return text.replace(/(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?:[ \t]*(am|pm)\b)?(?![\d:])|\b(0?[1-9]|1[0-2])([0-5]\d)[ \t]*(am|pm)\b/gi,(_,hour24,minute24,suffix,hour12,minute12,compactSuffix)=>{
   const hh=hour24??hour12,mm=minute24??minute12,meridiem=suffix??compactSuffix;
