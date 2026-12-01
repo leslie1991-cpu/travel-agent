@@ -21,6 +21,8 @@ const warnings = new Set();
 let renderer;
 const template = fs.readFileSync(path.resolve(__dirname, '../src/index.html'), 'utf8');
 const styles = template.match(/<style>([\s\S]*?)<\/style>/)[1];
+const design = require('./check-design.cjs').auditSource(template);
+assert.equal(design.failures.length, 0, 'Source design contracts failed: ' + design.failures.map(item => item.id + ': ' + item.message).join('; '));
 assert.equal([...styles.matchAll(/--font-family\s*:/g)].length, 1, 'Define the shared font stack once');
 for (const [, stack] of (styles.replace(/--font-family\s*:[^;}]+/, '').matchAll(/\bfont-family\s*:\s*([^;}]+)/g))) {
   assert.equal(stack.trim(), 'var(--font-family)', 'Use the shared font stack');

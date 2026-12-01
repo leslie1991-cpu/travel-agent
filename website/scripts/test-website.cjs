@@ -159,7 +159,7 @@ function checkLiveParity(baseline) {
 async function main() {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
   if (!process.argv.includes('--preview')) {
-    for (const test of ['test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-export-policy.cjs', 'test-travel-atlas.cjs', 'test-renderer.cjs']) {
+    for (const test of ['test-design.cjs', 'test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-export-policy.cjs', 'test-travel-atlas.cjs', 'test-renderer.cjs']) {
       execFileSync(process.execPath, [path.join(__dirname, test)], { stdio: 'inherit' });
     }
   }
@@ -225,6 +225,18 @@ async function main() {
       }
       assert.equal(JSON.stringify(JSON.parse(fs.readFileSync(first)).example), JSON.stringify(fixture.example), 'All source-only metadata must remain intact');
       const outputBefore = files.map(file => fs.readFileSync(path.join(app, 'dist', file), 'utf8'));
+      const sourceFile = path.join(app, 'src/index.html');
+      const validSource = fs.readFileSync(sourceFile, 'utf8');
+      try {
+        fs.writeFileSync(sourceFile, validSource.replace('--card-action-inset:12px', '--card-action-inset:0px'));
+        const brokenDesign = spawnSync(process.execPath, [path.join(app, 'scripts/prepare-release.cjs'), first, second,
+          '--baseline', baselineFile, '--include-public-flight-details'], { encoding: 'utf8' });
+        assert.equal(brokenDesign.status, 1, 'Broken design contracts must block release promotion');
+        const diagnostic = fs.readFileSync(path.join(app, '.private/itinerary-history/last-release-error.txt'), 'utf8');
+        assert.match(diagnostic, /Source design contracts failed/);
+        assert.deepEqual(files.map(file => fs.readFileSync(path.join(app, 'dist', file), 'utf8')), outputBefore,
+          'A design failure must retain the last good generated files');
+      } finally { fs.writeFileSync(sourceFile, validSource); }
       for (const [change, errorPattern] of [
         [bookings => { delete bookings.hotel.voucher; }, /Unapproved itinerary/],
         [bookings => { bookings.documents.pop(); }, /Unapproved itinerary/],

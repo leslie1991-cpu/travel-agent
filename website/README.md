@@ -434,3 +434,10 @@ Its self-hosted English/Chinese, light/dark SVG artwork and generated count
 summary live in `dist/images/travel-history/`. Ship the complete asset directory
 with the renderer. This is derived artwork from the approved travel-history
 list; it does not modify trip Sheets or automatically mark future trips visited.
+
+Design research and enforcement are documented in [design quality](../docs/design-quality.md).
+Run `node scripts/check-design.cjs` for shared source contracts; the full Node 24
+suite and release checker also enforce them. `scripts/audit-rendered-ui.cjs`
+exports a read-only audit for an approved browser's current rendered state.
+Source contracts, DOM-stub tests and palette arithmetic do not establish browser
+layout, keyboard behavior, complete accessibility or visual quality.

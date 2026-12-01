@@ -1,5 +1,11 @@
 # Emilie Travel style guide
 
+Read [design principles and enforcement](../docs/design-quality.md) for the
+research, practical rules, CI contracts and browser audit. Judge hierarchy,
+alignment and proportion together; token values are reviewed local defaults,
+not a formula for beauty. Padding is necessary but must stay restrained.
+Automated checks do not replace rendered visual review.
+
 ## Typography
 
 Use sentence case for ordinary website text, including headings, buttons, labels and booking statuses. Never use ALL CAPS for emphasis or force uppercase with CSS. Preserve official brand capitalization and meaningful acronyms/codes (for example, JI Hotel, SGD, flight numbers and booking references). Format source booking states for display without changing their stored values.
@@ -27,7 +33,7 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
   as the content, with at least 8px above and below. Neither the button border
   nor its focus outline should collide with the card border or divider. Keep
   buttons content-width; do not use oversized controls to compensate for missing
-  spacing. Preserve separately approved icon-only and dense passenger-row
+  spacing. Preserve separately approved compact map, icon-only and dense passenger-row
   controls. Apply spacing in shared components so both languages and every trip
   receive the same treatment; check the narrow layout before release.
 

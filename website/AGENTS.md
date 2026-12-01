@@ -1,6 +1,9 @@
 # Travel site data
 
 Follow [STYLE-GUIDE.md](STYLE-GUIDE.md) when changing the renderer or designing site components.
+Read [design quality](../docs/design-quality.md) for the research and enforcement
+boundaries. The Node suite and release checker enforce source design contracts;
+actual browser geometry, bilingual layout and visual review remain required.
 
 - For every new site feature, put trip-specific content and settings in the trip's Google Sheet under `Website Data`. Use the Trip Registry for trip registration and site-wide trip metadata. Keep the shared renderer generic.
 - Keep image files in site storage. Put their paths and bilingual alt text in `Website Data`.
