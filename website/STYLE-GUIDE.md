@@ -18,6 +18,7 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 
 - Keep overview metadata on one line at phone widths. Let long hotel names yield space before the night count, payment status, or temperature.
 - Keep icons close to their labels. Show filled hotel amenity icons for available facilities and faded outlines for unavailable or unconfirmed facilities. Keep those amenity icons on the day cards.
+- Keep map buttons compact, with a single pin icon, a light border, and width that fits the label. Omit provider names from button labels; use short actions such as Directions, Route, or Find stay. Preserve destination-search wording when a link searches for a place rather than providing a verified route.
 - Keep photo attribution under Image licenses on the About page to preserve readable photo layouts. Retain the source, creator, license, and modification note where the license requires them.
 - Preview layout and typography changes on both trips at phone width, in English and Chinese. Run `node scripts/check-trips.cjs` before packaging.
 
