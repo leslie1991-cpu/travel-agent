@@ -220,18 +220,35 @@ Sheets/private audits, and omitted from every export:
 
 | Source path under `bookings` | Shape |
 | --- | --- |
-| `flights[].travellers[].fareClass`, `.cabinBaggage`, `.seatSelection` | String |
+| `flights[].travellers[].fareClass`, `.cabinBaggage`, `.checkedBaggage`, `.seatSelection` | String |
 | `flights[].travellers[].addOns` | Array of strings (may be empty) |
 | `flights[].preTrip` | Boolean |
 | `flights[].status` | String; distinct from supported traveller-level `status` |
 | `paymentReceipts` | Array of the receipt records described below |
+| `hotel.roomCount` | Positive safe integer |
+| `hotel.roomType`, `hotel.currency`, `hotel.paymentMethod` | String |
+| `hotel.totalPaid` | Finite number |
+| `hotel.specialRequests` | Array of strings (may be empty) |
 
-Each receipt requires string `bookingCode`, `currency`, `status`, `source`, and
+An airfare receipt requires string `bookingCode`, `currency`, `status`, `source`, and
 finite numeric `total`, `baseFare`, `taxes`. Optional `processingFee` and `changeFee`
 are finite numbers; optional `approvedPayments` is an array of finite numbers.
+The separate mileage-redemption receipt shape requires string `bookingCode`,
+`currency` and `source`, finite numeric `total`, nonnegative safe-integer `miles`,
+and a string array `includes`. Optional `milesDiscount` is a finite number.
+The presence of `miles`, `milesDiscount` or `includes` selects this shape; mixing
+airfare-only fields into it is rejected. Airfare receipts retain all their
+existing required fields. Neither receipt shape is exported.
 Other receipt keys, nested objects, misplaced metadata and incorrect types fail
 before export filtering. These metadata fields grant no additional public-flight
 permissions and are omitted from restricted exports too.
+
+Hotel room, payment and special-request metadata is recognized only at
+`bookings.hotel`, preserved in Sheets/private source audits, and omitted from
+both public and restricted exports. Adding these six source fields does not
+change the public hotel card or authorize exposing hotel payments or requests.
+Unexpected hotel keys and nested request objects still fail validation before
+filtering; the full source remains subject to the unchanged preservation gate.
 
 Source-only `preTrip` does not generate a public `scope` or waive flight-date
 validation. An out-of-itinerary flight still needs the existing `scope` field
