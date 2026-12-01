@@ -271,6 +271,17 @@ function checkFlightFinanceAndJourneys() {
   }
   ctx.document.documentElement.lang = 'en';
   assert.match(ctx.flightCards(), /SQ622 · Singapore \(T2\) → Osaka Kansai/);
+  flight.travellers.forEach(person => { person.cabin = 'Economy'; person.status = 'Confirmed'; });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const output = ctx.flightCards();
+    assert.equal((output.match(/Economy/g) ?? []).length, 1, 'Common cabin appears once per flight');
+    assert.equal((output.match(/Confirmed/g) ?? []).length, 1, 'Common status appears once per flight');
+    assert.equal((output.match(/flight-seat-note/g) ?? []).length, 1, 'One missing-seat note, without inventing an assignment');
+    assert.match(output, /12A/); assert.match(output, /12B/); assert.match(output, /synthetic-ticket/);
+  }
+  flight.travellers[1].cabin = 'Business';
+  assert.match(ctx.flightCards(), /Business/, 'Keep different passenger cabins distinct');
   flight.travellers = [{}];
   const summary = ctx.flightCards();
   assert.match(summary, /flight-summary/); assert.doesNotMatch(summary, /<details|<summary/);
@@ -288,7 +299,7 @@ function checkJourneyTimelineAndGuideSources() {
     legs: [{ from: ['Hotel', '酒店'], to: ['Temple', '寺庙'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
   const route = { journey: [group], stops: [{ sourceOrder: 1 }, { sourceOrder: 1, title: ['Museum', '博物馆'], leg: {} }, { sourceOrder: 2 }] };
   const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
-  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes',
+  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes',
     'attractionGuide', 'highlightCards', 'guideList', 'guideGallery', 'guideShops', 'guideRestaurants',
     'practicalInfo', 'guideAlternative', 'guidePrice'], {
     tripData, walkingDetails: () => '', routeLeg: leg => leg ? '<div>INTRA-ATTRACTION-LEG</div>' : '',
@@ -347,7 +358,7 @@ function checkContinuousJourney() {
     assert.match(rendered, /<details class="journey-map-references"><summary>/, 'Individual maps are secondary and closed by default');
     assert.doesNotMatch(rendered, /Map for this leg|这一段地图/);
     for (const leg of group.legs) assert.ok(rendered.includes(leg.map.replaceAll('&', '&amp;')), 'Preserve every original map reference');
-    assert.match(rendered, language === 'en' ? /Google Maps may suggest different services/ : /Google 地图可能推荐不同班次/);
+    assert.doesNotMatch(rendered, /Google Maps may suggest different services|Google 地图可能推荐不同班次/);
     assert.match(rendered, language === 'en' ? /Use the north exit/ : /请从北出口出站/);
   }
   assert.equal(JSON.stringify(group), original, 'Presentation must not rewrite the saved journey');
@@ -426,7 +437,7 @@ function checkSingleFlightWidget() {
     type: ['Flight', '航班'], time: '07:00–11:40', note: ['Parents connect the previous day.', '父母于前一天接驳。'] }] };
   const route = { stops: [{ sourceOrder: 1 }], journey: [] };
   const tripData = { sections: { route: { [day.date]: route }, bookings: { flights: [{ date: day.date, number: 'ZZ101' }] } }, schedules: {}, images: {} };
-  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'readableParagraph', 'formatTimes'], {
+  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
     tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => '',
     timedStop: title => '<details class="test-flight-stop">'+title+'</details>'
   });
@@ -455,9 +466,9 @@ function checkTransferThenCheckIn() {
   const route = { stops: [{ sourceOrder: 1, estimatedSteps: 300, walkingEstimate: {} }, { sourceOrder: 2 }] };
   const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
   let hasJourney = true;
-  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'readableParagraph', 'formatTimes'], {
+  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
     tripData, journeyGroups: (_route, _placement, order) => hasJourney && order === 1 ? '<details>Taxi · ~50–75 min</details>' : '',
-    routeLeg: () => '', walkingDetails: () => '<details>Walking estimate</details>', attractionGuide: () => '',
+    routeLeg: () => '', walkingDetails: info => info ? '<details>Walking and access</details>' : '', attractionGuide: () => '',
     timedStop: title => '<details class="test-stop">'+title+'</details>'
   });
   const before = JSON.stringify({ day, tripData });
@@ -475,7 +486,40 @@ function checkTransferThenCheckIn() {
   console.log('Hotel arrival renders journey then check-in, retaining unique notes and source data; transfers without journeys remain visible.');
 }
 
+function checkIncrementalHotelAndWalking() {
+  const day = { date: '2099-01-01', stops: [
+    { title: ['Example Hotel / Station', '示例车站酒店'], type: ['Accommodation', '住宿'], time: ['Check-in', '入住'], note: ['Adjoining rooms pending.', '相邻房间待确认。'] },
+    { title: ['Garden', '花园'], type: ['Visit', '游览'], time: '15:00', note: ['Quiet garden.', '安静的花园。'] }
+  ] };
+  const route = { stops: [{ sourceOrder: 1 }, { sourceOrder: 2, estimatedSteps: 2000, walkingEstimate: { distanceKm: 1.3, movingMinutes: 31 } }] };
+  const hotel = { name: 'Example Hotel · Station', nameZh: '示例车站酒店', dates: [day.date] };
+  const tripData = { sections: { route: { [day.date]: route }, bookings: { hotel } }, schedules: {}, images: {} };
+  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
+    tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: value => value ? '<details>Step-free entrance</details>' : '', attractionGuide: () => '',
+    hotelCard: () => '<article class="test-hotel">Booking details</article>',
+    timedStop: (title, time, body) => '<details class="test-stop">'+title+body+'</details>'
+  });
+  const before = JSON.stringify({ day, tripData });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const hotelOutput = ctx.routeStop(route.stops[0], 0, day);
+    assert.equal((hotelOutput.match(/test-hotel/g) ?? []).length, 1);
+    assert.doesNotMatch(hotelOutput, /test-stop/);
+    assert.match(hotelOutput, language === 'en' ? /Adjoining rooms pending/ : /相邻房间待确认/);
+    const garden = ctx.routeStop(route.stops[1], 1, day);
+    assert.doesNotMatch(garden, /Step-free entrance|stop-steps/);
+    route.stops[1].walking = { accessibility: ['Step-free entrance', '无台阶入口'] };
+    assert.match(ctx.routeStop(route.stops[1], 1, day), /Step-free entrance/, 'Retain useful access details');
+    delete route.stops[1].walking;
+    assert.equal(ctx.bookedHotelForStop({ ...day.stops[0], title: ['Different Hotel', '另一酒店'] }, day.date), null);
+    assert.equal(ctx.bookedHotelForStop(day.stops[0], '2099-01-02'), null);
+  }
+  assert.equal(JSON.stringify({ day, tripData }), before, 'Presentation keeps booking and walking records intact');
+  console.log('Hotel check-in uses one booking card with incremental notes; repeated estimate-only disclosures omitted, practical access details preserved.');
+}
+
 async function main() {
+  checkIncrementalHotelAndWalking();
   checkSingleFlightWidget();
   checkTransferThenCheckIn();
   checkWalking(); checkDatePaging(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
