@@ -57,6 +57,7 @@ function auditItineraryFlow(data) {
         });
         groups.forEach(group => {
           inspect(group.title, group.path + '.title');
+          inspect(group.note, group.path + '.note');
           (group.legs || []).forEach((leg, i) => {
             inspect(leg.from, group.path + '.legs[' + i + '].from');
             inspect(leg.to, group.path + '.legs[' + i + '].to');

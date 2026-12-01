@@ -69,8 +69,9 @@ emits dates, day numbers, field paths, evidence status and a review queue, witho
 booking values, notes, passenger names or URLs. Keep real-data reports private.
 It examines arrival/route precedence, previous/current hotel roles, meal context
 in both languages, start/return groups, unsettled endpoints, optional branches,
-within-group junction differences and destination searches. Source meals in
-notes count as evidence to inspect, not proof of an actual dining plan.
+within-group junction differences and destination searches. Meals in source,
+overlay and journey notes count as evidence to inspect, not proof of a selected
+dining venue or verified service.
 
 Missing explicit full-day meal context and missing return/start anchors are
 surfaced. Boundary days require judgment. All optional branches are queued for

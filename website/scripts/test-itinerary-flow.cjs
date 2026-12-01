@@ -40,6 +40,10 @@ input.trips.example.days[1].stops = [stop('Early meal', '上午', '餐饮', { no
 assert.equal(auditItineraryFlow(input).days[1].meals.lunch.status, 'recorded-context-review-specific-place', 'Bilingual source notes are meal evidence');
 input.trips.example.days[1].stops = [stop('Airline', 'Afternoon', 'Flight', { note: 'Lunch and dinner mentioned in airline notes' })];
 assert.equal(auditItineraryFlow(input).days[1].meals.lunch.status, 'missing-explicit-plan', 'Flight notes do not satisfy a ground meal plan');
+input.trips.example.sections.route['2030-06-02'] = { journey: [group('before', [leg(['Hotel', '酒店'], ['Museum', '博物馆'])], { sourceOrder: 1, note: ['Lunch on the island; restaurant not selected.', '在岛上吃午餐；餐厅待选。'] })] };
+const journeyMeal = auditItineraryFlow(input).days[1].meals.lunch;
+assert.equal(journeyMeal.status, 'recorded-context-review-specific-place', 'Journey notes can hold an existing meal intention; do not flag it as absent');
+assert.ok(journeyMeal.evidence.some(path => path.endsWith('.journey[0].note')));
 
 input = fixture();
 const route = input.trips.example.sections.route['2030-06-02'];
