@@ -306,8 +306,8 @@
  .flight-card p{margin:3px 0;color:var(--muted);font-size:var(--text-support)}
  .flight-card .flight-party{border-top:1px solid var(--border);margin:0 12px 8px;padding-top:6px}
  .flight-passenger{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin:3px 0;font-size:var(--text-support)}
- .flight-seat{display:inline-flex;align-items:center;gap:3px;color:var(--muted);white-space:nowrap}
- .flight-seat .line-icon{width:14px;height:14px;flex:none}
+ .flight-seat,.flight-cabin{display:inline-flex;align-items:center;gap:3px;color:var(--muted);white-space:nowrap}
+ .flight-seat .line-icon,.flight-cabin .line-icon{width:14px;height:14px;flex:none}
  .flight-passenger .action{margin:0;margin-inline-start:auto;min-height:28px;padding:3px 7px;font-size:var(--text-label)}
  .address-line{display:flex;align-items:center;gap:.25rem;margin:0;line-height:1.3;position:relative}
  .address-text{min-width:0}
@@ -394,6 +394,7 @@ function dayDate(day){
 }
 function lineIcon(name, modifier=''){
  const paths={
+  cabin:'<path d="M5 3h2l5 10h6a3 3 0 0 1 3 3v2H10L4 6a2 2 0 0 1 1-3Zm5 15v3m8-3v3M9 21h11"/>',
   attraction:'<path d="m3 9 9-6 9 6H3Zm2 2v8m5-8v8m4-8v8m5-8v8M3 21h18"/>',
   food:'<path d="M5 3v6m3-6v6M3 3v4a4 4 0 0 0 8 0V3M7 11v10M19 3c-3 3-4 6-4 10h4m0-10v18"/>',
   flight:'<path d="M12 2c-1 0-2 1-2 2v5l-8 4v2l8-2v6l-3 2v1l5-1 5 1v-1l-3-2v-6l8 2v-2l-8-4V4c0-1-1-2-2-2Z"/>',
@@ -506,10 +507,10 @@ panel.addEventListener('click',async event=>{
 });
 function flightCabin(value){
  const cabin=String(value??'').trim().replace(/\s*\([A-Z0-9]{1,3}\)\s*$/i,'').replace(/\s+[A-Z]$/,'').replace(/\s+Class$/i,'').trim();
- if(/^(premium economy|豪华经济舱|优选经济舱)$/i.test(cabin))return local('Premium Economy Class','豪华经济舱');
- if(/^(economy|经济舱)$/i.test(cabin))return local('Economy Class','经济舱');
- if(/^(business|商务舱)$/i.test(cabin))return local('Business Class','商务舱');
- if(/^(first|头等舱)$/i.test(cabin))return local('First Class','头等舱');
+ if(/^(premium economy|豪华经济舱|优选经济舱)$/i.test(cabin))return local('Premium Economy','豪华经济舱');
+ if(/^(economy|经济舱)$/i.test(cabin))return local('Economy','经济舱');
+ if(/^(business|商务舱)$/i.test(cabin))return local('Business','商务舱');
+ if(/^(first|头等舱)$/i.test(cabin))return local('First','头等舱');
  if(/^suites$/i.test(cabin))return local('Suites','套房');
  return '';
 }
@@ -528,16 +529,13 @@ function flightCards(date){
    '<span class="flight-heading">'+flightHeading(flight)+'</span>'+
    '<span class="flight-time">'+flightTime(flight)+'</span></span></summary>'+
    [...parties].map(([reference,passengers])=>{
-    const cabins=passengers.map(person=>flightCabin(person.cabin));
-    const sharedCabin=cabins[0]&&cabins.every(cabin=>cabin===cabins[0])?cabins[0]:'';
     return '<div class="flight-party"><p>'+
     (reference?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+reference)+'">'+esc(reference)+'</strong>':
-     local('Booking reference not on file','尚未收录预订编号'))+
-    (sharedCabin?' <span class="flight-cabin">· '+esc(sharedCabin)+'</span>':'')+'</p>'+
+     local('Booking reference not on file','尚未收录预订编号'))+'</p>'+
     passengers.map(person=>'<div class="flight-passenger"><strong>'+esc(bilingual(person.en,person.zh))+'</strong>'+
      (person.seat?'<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+person.seat)+'">'+
-      lineIcon('seat')+esc(person.seat)+'</span>':'')+
-     (!sharedCabin&&flightCabin(person.cabin)?'<span class="flight-cabin">'+esc(flightCabin(person.cabin))+'</span>':'')+
+      lineIcon('seat')+esc(String(person.seat).replace(/^(\d+)\s*([A-Z])$/i,'$1 $2'))+'</span>':'')+
+     (flightCabin(person.cabin)?'<span class="flight-cabin">'+lineIcon('cabin')+esc(flightCabin(person.cabin))+'</span>':'')+
      documentLink(local('E-ticket','电子机票'),person.ticket)+'</div>').join('')+'</div>';
    }).join('')+
    (allPassengers.some(person=>!person.seat)?'<p class="flight-seat-note">'+

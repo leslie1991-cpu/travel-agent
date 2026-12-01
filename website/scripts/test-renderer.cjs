@@ -275,7 +275,12 @@ function checkFlightFinanceAndJourneys() {
   for (const language of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = language;
     const output = ctx.flightCards();
-    assert.equal((output.match(language === 'en' ? /Economy Class/g : /经济舱/g) ?? []).length, 2, 'Cabin appears once per booking group');
+    assert.equal((output.match(language === 'en' ? /Economy/g : /经济舱/g) ?? []).length, 3, 'Cabin appears in each passenger row');
+    assert.equal((output.match(/class="flight-cabin"><svg/g) ?? []).length, 3, 'Each cabin label has its own class icon');
+    for (const reference of output.matchAll(/<div class="flight-party"><p>([\s\S]*?)<\/p>/g)) {
+      assert.doesNotMatch(reference[1], /flight-cabin/, 'Booking reference line contains no shared class label');
+    }
+    assert.match(output, /<\/svg>12 A<\/span>/, 'Seat number and letter have readable display spacing');
     assert.doesNotMatch(output, /\(X\)|30 kg|Confirmed|Baggage|行李|Status|状态/, 'Fare code, baggage and status remain hidden');
     assert.equal((output.match(/flight-seat-note/g) ?? []).length, 1, 'One missing-seat note, without inventing an assignment');
     assert.match(output, /12A/); assert.match(output, /12B/); assert.match(output, /synthetic-ticket/);
@@ -284,11 +289,11 @@ function checkFlightFinanceAndJourneys() {
   const sourceMetadata = JSON.stringify(flight);
   ctx.document.documentElement.lang = 'en';
   const mixed = ctx.flightCards();
-  assert.match(mixed, /Business Class/); assert.match(mixed, /Economy Class/);
+  assert.match(mixed, /Business/); assert.match(mixed, /Economy/);
   assert.doesNotMatch(mixed, /\(X\)|30 kg|Confirmed/, 'Mixed cabins retain only the generic class label');
   flight.travellers[1].cabin = undefined;
   assert.equal(ctx.flightCabin(undefined), '', 'Never infer an unrecorded cabin');
-  assert.doesNotMatch(ctx.flightCards(), /Business Class/, 'A passenger without a recorded class does not inherit it from the group');
+  assert.doesNotMatch(ctx.flightCards(), /Business/, 'A passenger without a recorded class does not inherit it from the group');
   flight.travellers[1].cabin = 'Business';
   assert.equal(JSON.stringify(flight), sourceMetadata, 'Display filtering preserves complete source records');
   flight.travellers = [{ cabin: 'Economy', baggage: '30 kg', status: 'Confirmed' }];
