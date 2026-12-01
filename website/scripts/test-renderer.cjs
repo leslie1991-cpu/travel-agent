@@ -554,6 +554,9 @@ function checkFlightSeatPopup() {
  assert.equal(JSON.stringify(tripData),before,'Seat popup never changes source assignments');
  const pending=ctx.flightSeatContent({...flight,travellers:[{en:'Example',cabin:'Business'}]});
  assert.match(pending,/is-missing/);assert.doesNotMatch(pending,/17[A-Z]|18[A-Z]/);
+ assert.match(html,/--compact-action-pad-block:6px;--compact-action-pad-inline:10px;--compact-action-gap:6px;--card-action-inset:12px/,'Compact buttons retain their approved shared spacing');
+ assert.match(html,/\.flight-seat-actions\{padding:8px var\(--card-action-inset\) 10px\}/,'Seat action stays inset from card edges and clear of the divider');
+ assert.match(html,/\.flight-seat-actions \.action\{[^}]*min-height:32px;[^}]*padding:var\(--compact-action-pad-block\) var\(--compact-action-pad-inline\);gap:var\(--compact-action-gap\)/,'Seat button keeps balanced inner padding and icon separation');
  console.log('Seat popup preserves actual row assignments, missing seats, bilingual escaping, modal dismissal/focus and immutable source; no invented aircraft or aisles.');
 }
 

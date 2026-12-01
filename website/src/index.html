@@ -321,7 +321,9 @@
  .flight-card .flight-party{border-top:1px solid var(--border);margin:0 12px 8px;padding-top:6px}
  .flight-passenger{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin:3px 0;font-size:var(--text-support)}
  .flight-seat,.flight-cabin{display:inline-flex;align-items:center;gap:3px;color:var(--muted);white-space:nowrap}
- .flight-seat-actions{padding:6px 0 0}.flight-seat-actions .action{min-height:28px;padding:3px 7px;font-size:var(--text-label)}
+ :root{--compact-action-pad-block:6px;--compact-action-pad-inline:10px;--compact-action-gap:6px;--card-action-inset:12px}
+ .flight-seat-actions{padding:8px var(--card-action-inset) 10px}
+ .flight-seat-actions .action{min-height:32px;padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);gap:var(--compact-action-gap);font-size:var(--text-label);font-weight:500;line-height:1.25}
  .flight-seats-dialog{width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--border);border-radius:18px;background:var(--paper);color:var(--ink);overflow:auto;box-shadow:0 20px 80px #0003}
  .flight-seats-dialog::backdrop{background:#0006;backdrop-filter:blur(3px)}
  .seat-popup-content{padding:clamp(16px,4vw,28px)}

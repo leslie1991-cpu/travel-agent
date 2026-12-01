@@ -18,6 +18,16 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 
 ## Layout and media
 
+- Compact icon-and-label buttons need deliberate breathing room: use the shared
+  action tokens for 6px vertical padding, 10px horizontal padding, a 6px icon/text
+  gap and at least 32px height. In a card, inset the action row by the same 12px
+  as the content, with at least 8px above and below. Neither the button border
+  nor its focus outline should collide with the card border or divider. Keep
+  buttons content-width; do not use oversized controls to compensate for missing
+  spacing. Preserve separately approved icon-only and dense passenger-row
+  controls. Apply spacing in shared components so both languages and every trip
+  receive the same treatment; check the narrow layout before release.
+
 - All current and future trips follow the [enforced flight widget standard](../docs/flight-widget-standard.md); supply new trip data through the existing shared component instead of creating a separate passenger layout.
 
 - For every passenger, retain the seat icon, cabin icon and final E-ticket position even when data is absent. Show a compact dotted capsule labelled Missing / 缺失 beside a missing seat or cabin icon. Render an absent ticket as a disabled E-ticket button with a dotted outline and an accessible missing-ticket label, without a URL. Valid values and ticket links keep the normal style. Do not repeat a flight-wide missing-seat notice or invent missing data.

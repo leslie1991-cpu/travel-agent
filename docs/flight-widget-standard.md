@@ -44,6 +44,9 @@ Local inspection: http://127.0.0.1:8080/flight-standard/
 ## Our seats popup
 
 Each populated flight card offers one compact Our seats / 我们的座位 action.
+Inset its action row 12px to align with the booking content, with at least 8px
+above and below. Use the shared 6px/10px inner-padding and 6px icon-gap tokens,
+with at least 32px button height. Never place its border against the card edge.
 Use the shared `flightSeatContent` and `openFlightSeats` functions in both day
 and Bookings views. Group recorded assignments by numeric seat row, with a
 seat-shaped card, recorded seat label and passenger name. Show missing seats
