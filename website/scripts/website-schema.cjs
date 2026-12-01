@@ -21,8 +21,8 @@ const shapes = {
   'bookings.hotel': 'address addressZh breakfast breakfastZh cancellation cancellationZh checkIn checkInZh checkOut checkOutZh dates name nameZh phone phoneHref voucher',
   'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope',
   'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh',
-  arrival: 'cityGuide journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
-  route: 'cityGuide journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
+  arrival: 'cityGuide regionGuide journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
+  route: 'cityGuide regionGuide journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
   'route.walkingPlan.schedule[]': 'time activity',
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
@@ -53,6 +53,8 @@ shapes['bookingChecklist.items[].restaurantOptions[]'] = shapes['route.stops[].g
 for (const section of ['arrival', 'route']) {
   shapes[section + '.cityGuide'] = 'id name overview history culture significance knownFor facts sources optional';
   shapes[section + '.cityGuide.sources[]'] = 'url label';
+  shapes[section + '.regionGuide'] = shapes[section + '.cityGuide'];
+  shapes[section + '.regionGuide.sources[]'] = shapes[section + '.cityGuide.sources[]'];
   shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart';
   shapes[section + '.journey[].legs[]'] = 'from to mode duration map note';
   shapes[section + '.map'] = 'fit label loading markers walk walkSummary';
@@ -270,10 +272,11 @@ function sectionKeys(sections, trip, options) {
       Object.entries(value).forEach(([day, config]) => {
         const label = trip + '/' + name + ' ' + day;
         keys(config, name, label, options);
-        if (config.cityGuide !== undefined) {
-          cityGuide(config.cityGuide, label + '.cityGuide');
-          assert.ok(!cities.has(config.cityGuide.id), 'City guide must appear once per trip: ' + label);
-          cities.add(config.cityGuide.id);
+        for (const field of ['cityGuide', 'regionGuide']) {
+          if (config[field] === undefined) continue;
+          cityGuide(config[field], label + '.' + field);
+          assert.ok(!cities.has(config[field].id), (field === 'cityGuide' ? 'City' : 'Region') + ' guide must appear once per trip: ' + label);
+          cities.add(config[field].id);
         }
       });
     } else {

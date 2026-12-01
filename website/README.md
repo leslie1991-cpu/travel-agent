@@ -93,6 +93,18 @@ visit without confirming it. Unexpected keys and duplicate destination IDs fail
 validation. The profile remains public editorial content; do not include private
 booking or traveller details.
 
+For broader province/state context, add optional `regionGuide` beside `cityGuide`
+on the region's first itinerary date. It uses exactly the same strict bilingual
+profile shape and required sources. IDs must be unique across both guide fields,
+arrival/route sections and dates in a trip; do not repeat the regional disclosure
+on every day. Both disclosures reuse the same compact book-icon component,
+sit beside each other when space permits and wrap naturally. Opening either
+gives its text the full content width. Keep province-wide background distinct
+from the city's profile and from planned stops; adding context does not add an
+itinerary visit. Either profile can also appear alone. The local schema supports
+this addition; shared Website Schema documentation remains pending until its
+workbook can be read and the append verified.
+
 ```json
 {
   "cityGuide": {

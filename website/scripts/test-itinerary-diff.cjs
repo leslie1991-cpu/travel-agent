@@ -279,15 +279,22 @@ function testCityGuidePreservation() {
   before.trips.example.sections.route['2099-01-01'] = { title: ['Example day', '示例日'],
     cityGuide: { id: 'example-city', history: ['A trading port.', '贸易港口。'],
       sources: [{ url: 'https://example.org/history', label: ['City archive', '城市档案'] }] } };
+  before.trips.example.sections.route['2099-01-01'].regionGuide = {
+    id: 'example-region', history: ['Mountain valleys and coastal ports.', '山谷与沿海港口。'],
+    sources: [{ url: 'https://example.org/region', label: ['Regional archive', '地区档案'] }]
+  };
   for (const remove of [
     config => { delete config.cityGuide; },
     config => { delete config.cityGuide.history; },
-    config => { config.cityGuide.sources = []; }
+    config => { config.cityGuide.sources = []; },
+    config => { delete config.regionGuide; },
+    config => { delete config.regionGuide.history; },
+    config => { config.regionGuide.sources = []; }
   ]) {
     const after = clone(before);
     remove(after.trips.example.sections.route['2099-01-01']);
     assert.throws(() => enforcePreservation(compareItineraries(before, after)), /Unapproved itinerary/,
-      'City profile text and references participate in the existing removal gate');
+      'City and regional profile text and references participate in the existing removal gate');
   }
 }
 

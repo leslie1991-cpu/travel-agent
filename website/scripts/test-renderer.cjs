@@ -895,13 +895,15 @@ function checkNaturalRecommendations() {
 }
 
 function checkCityGuide() {
-  const ctx = renderer(['renderCityGuide', 'lineIcon', 'readableParagraph', 'guideList', 'sourceLinks', 'externalUrl', 'formatTimes']);
+  const ctx = renderer(['renderCityGuide', 'renderPlaceGuides', 'lineIcon', 'readableParagraph', 'guideList', 'sourceLinks', 'externalUrl', 'formatTimes']);
   const guide = { id: 'example-city', name: ['Example City', '示例城市'], history: ['A former trading town.', '昔日的贸易城镇。'],
     overview: ['A city on a river.', '河畔城市。'], culture: ['Traditional crafts.', '传统工艺。'],
     significance: ['A centre for regional crafts.', '区域工艺中心。'], knownFor: [['Local tea', '当地茶叶']],
     facts: [['The old town follows the river.', '旧城沿河发展。']], sources: [{ url: 'https://example.org/history', label: ['City museum', '城市博物馆'] }] };
   const before = JSON.stringify(guide);
   assert.equal(ctx.renderCityGuide(undefined), '');
+  assert.equal(ctx.renderPlaceGuides(undefined), '');
+  assert.equal(ctx.renderPlaceGuides({}), '');
   for (const language of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = language;
     const output = ctx.renderCityGuide(guide);
@@ -916,10 +918,24 @@ function checkCityGuide() {
     assert.match(output, /https:\/\/example.org\/history/);
     const optional = ctx.renderCityGuide({ ...guide, optional: true });
     assert.match(optional, language === 'en' ? /optional visit/ : /可选行程/);
+    const region = { ...guide, id: 'example-region', name: ['Example Region', '示例地区'],
+      history: ['The region linked mountains and coast.', '这个地区连接山地与海岸。'] };
+    const config = { cityGuide: guide, regionGuide: region }, configBefore = JSON.stringify(config);
+    const combined = ctx.renderPlaceGuides(config);
+    assert.equal((combined.match(/<details class="city-guide"/g) ?? []).length, 2);
+    assert.doesNotMatch(combined, /<details[^>]*\bopen/);
+    assert.match(combined, /class="place-guides"/);
+    const names = language === 'en' ? ['About Example City', 'About Example Region'] : ['认识示例城市', '认识示例地区'];
+    assert.ok(combined.indexOf(names[0]) < combined.indexOf(names[1]), 'City stays first, region follows');
+    assert.match(combined, language === 'en' ? /The region linked mountains and coast/ : /这个地区连接山地与海岸/);
+    assert.equal((ctx.renderPlaceGuides({ regionGuide: region }).match(/<details/g) ?? []).length, 1);
+    assert.equal(JSON.stringify(config), configBefore);
   }
   assert.equal(JSON.stringify(guide), before);
   ctx.document.documentElement.lang = 'en';
   assert.match(ctx.renderCityGuide({ ...guide, name: ['City <script>', '示例城市'] }), /City &lt;script&gt;/);
+  assert.match(ctx.renderPlaceGuides({ regionGuide: { ...guide, name: ['Region <script>', '示例地区'] } }), /Region &lt;script&gt;/);
+  assert.match(sourceForFunction('show'), /renderPlaceGuides\(header\)/, 'Both arrival and route headers render the shared disclosures');
   console.log('City introductions are one closed bilingual About disclosure with history, significance, specialties, facts and sources; optional visits labelled.');
 }
 

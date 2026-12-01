@@ -260,4 +260,21 @@ for (const mutate of [
 }
 for (const bad of [null, false, []]) assert.throws(() => schema.sectionKeys({ route: { [date]: { cityGuide: bad } } }, 'fixture'));
 assert.throws(() => schema.sectionKeys({ arrival: { [date]: { cityGuide } }, route: { '2099-01-02': { cityGuide } } }, 'fixture'), /once per trip/);
+const regionGuide = { ...clone(cityGuide), id: 'example-region', name: ['Example Region', '示例地区'] };
+for (const section of ['arrival', 'route']) {
+  schema.sectionKeys({ [section]: { [date]: { cityGuide, regionGuide } } }, 'fixture');
+  schema.sectionKeys({ [section]: { [date]: { regionGuide } } }, 'fixture');
+  for (const mutate of [v => { v.history = null; }, v => { v.name = ['English only']; },
+    v => { v.sources = []; }, v => { v.sources[0].url = 'javascript:alert(1)'; },
+    v => { v.extra = 'unexpected'; }, v => { v.sources[0].extra = 'unexpected'; }]) {
+    const invalid = clone(regionGuide); mutate(invalid);
+    assert.throws(() => schema.sectionKeys({ [section]: { [date]: { regionGuide: invalid } } }, 'fixture'));
+  }
+  for (const invalid of [null, false, [], 'Example Region']) {
+    assert.throws(() => schema.sectionKeys({ [section]: { [date]: { regionGuide: invalid } } }, 'fixture'));
+  }
+}
+assert.throws(() => schema.sectionKeys({ arrival: { [date]: { regionGuide } },
+  route: { '2099-01-02': { regionGuide } } }, 'fixture'), /once per trip/);
+assert.throws(() => schema.sectionKeys({ route: { [date]: { cityGuide, regionGuide: cityGuide } } }, 'fixture'), /once per trip/);
 console.log('City guides require bilingual, sourced content, reject unexpected fields and appear only once per trip.');

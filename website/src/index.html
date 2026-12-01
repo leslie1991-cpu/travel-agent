@@ -127,6 +127,9 @@
  .stop .attraction-guide summary,.stop .read-more summary{padding-block:.35rem}
  .agent-notes{margin:.6rem 0;padding-inline-start:1.2rem;font-size:var(--text-support)}
  .agent-notes li+li{margin-top:.4rem}
+ .place-guides{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:8px;margin:4px 0}
+ .place-guides>.city-guide{max-width:100%;margin:4px 0}
+ .place-guides>.city-guide[open]{flex-basis:100%}
  .city-guide{margin:8px 0;padding:0;border:0;background:transparent}
  .city-guide>summary{display:inline-flex;align-items:center;gap:7px;max-width:100%;min-height:32px;padding:5px 10px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border));border-radius:999px;background:color-mix(in srgb,var(--accent) 8%,var(--card));color:var(--accent);font-size:var(--text-support);font-weight:600;list-style:none}
  .city-guide>summary::-webkit-details-marker{display:none}
@@ -1489,10 +1492,14 @@ function renderCityGuide(guide){
   (guide.optional?esc(local(' (optional visit)','（可选行程）')):'')+'</span></summary><div class="city-guide-body">'+
   readableParagraph(guide.overview)+
   '<h4>'+local('History','历史')+'</h4>'+readableParagraph(guide.history)+
-  '<h4>'+local('Culture and character','文化与城市性格')+'</h4>'+readableParagraph(guide.culture)+
+  '<h4>'+local('Culture and character','文化与特色')+'</h4>'+readableParagraph(guide.culture)+
   '<h4>'+local('Why it matters','重要之处')+'</h4>'+readableParagraph(guide.significance)+
   guideList(local('Known for','当地特色'),guide.knownFor)+guideList(local('A few interesting facts','趣味小知识'),guide.facts)+
   sourceLinks(guide.sources)+'</div></details>';
+}
+function renderPlaceGuides(config){
+ const guides=[config?.cityGuide,config?.regionGuide].filter(Boolean);
+ return guides.length?'<div class="place-guides">'+guides.map(renderCityGuide).join('')+'</div>':'';
 }
 function routeLeg(leg){
  if(!leg)return '';
@@ -1810,7 +1817,7 @@ function show(day){
  if(arrival)panel.innerHTML=mapPanel(arrival.map)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival,entry)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current)+recommendation+cards;
  else panel.innerHTML=simpleDay(day)+cards+recommendation;
- panel.insertAdjacentHTML('afterbegin',renderCityGuide(header?.cityGuide)+flightCards(current.date));
+ panel.insertAdjacentHTML('afterbegin',renderPlaceGuides(header)+flightCards(current.date));
  panel.insertAdjacentHTML('beforeend',planningItems(current.date));
  addDayWeather(entry,banner);
  const mapConfig=arrival?.map??route?.map;
