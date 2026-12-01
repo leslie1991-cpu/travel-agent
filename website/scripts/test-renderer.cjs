@@ -34,7 +34,7 @@ function renderer(functions, additions = {}, language = 'en') {
     ...additions
   });
   const helpers = ['local', 'text', 'bilingual', 'esc'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + functions.map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(functions)].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -245,7 +245,7 @@ function checkFlightFinanceAndJourneys() {
       { en: 'Synthetic Person C', zh: '示例丙', bookingCode: 'TEST-B' }
     ] };
   const tripData = { sections: { bookings: { flights: [flight] }, finances: { currency: 'SGD', byCategory: { Flights: 300000, Activities: 15194 } } }, images: {} };
-  const ctx = renderer(['flightCards', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl'], {
+  const ctx = renderer(['flightCards', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl'], {
     tripData, panel: { addEventListener: () => {} }, lineIcon: () => '', documentLink: (label, url) => url ? '<a href="'+url+'">'+label+'</a>' : '',
     mapsButton: (label, url) => '<a href="'+url+'">'+label+'</a>'
   });
@@ -299,7 +299,7 @@ function checkJourneyTimelineAndGuideSources() {
     legs: [{ from: ['Hotel', '酒店'], to: ['Temple', '寺庙'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
   const route = { journey: [group], stops: [{ sourceOrder: 1 }, { sourceOrder: 1, title: ['Museum', '博物馆'], leg: {} }, { sourceOrder: 2 }] };
   const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
-  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes',
+  const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes',
     'attractionGuide', 'highlightCards', 'guideList', 'guideGallery', 'guideShops', 'guideRestaurants',
     'practicalInfo', 'guideAlternative', 'guidePrice'], {
     tripData, walkingDetails: () => '', routeLeg: leg => leg ? '<div>INTRA-ATTRACTION-LEG</div>' : '',
@@ -342,7 +342,7 @@ function checkContinuousJourney() {
       { from: ['Last Station', '末站'], to: ['Example Garden', '示例花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: direction('Last Station', 'Example Garden', 'walking'), note: ['Use the north exit.', '请从北出口出站。'] }
     ] };
   const original = JSON.stringify(group);
-  const ctx = renderer(['journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes'], {
+  const ctx = renderer(['journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes'], {
     mapsButton: (label, href) => '<a class="primary-journey-map" href="'+href+'">'+label+'</a>'
   });
   const url = new URL(ctx.journeyMap(group));
@@ -437,7 +437,7 @@ function checkSingleFlightWidget() {
     type: ['Flight', '航班'], time: '07:00–11:40', note: ['Parents connect the previous day.', '父母于前一天接驳。'] }] };
   const route = { stops: [{ sourceOrder: 1 }], journey: [] };
   const tripData = { sections: { route: { [day.date]: route }, bookings: { flights: [{ date: day.date, number: 'ZZ101' }] } }, schedules: {}, images: {} };
-  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
+  const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
     tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => '',
     timedStop: title => '<details class="test-flight-stop">'+title+'</details>'
   });
@@ -467,7 +467,7 @@ function checkTransferThenCheckIn() {
   const route = { stops: [{ sourceOrder: 1, estimatedSteps: 300, walkingEstimate: {} }, { sourceOrder: 2 }] };
   const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
   let hasJourney = true;
-  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
+  const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
     tripData, journeyGroups: (_route, _placement, order) => hasJourney && order === 1 ? '<details>Taxi · ~50–75 min</details>' : '',
     routeLeg: () => '', walkingDetails: info => info ? '<details>Walking and access</details>' : '', attractionGuide: () => '',
     timedStop: title => '<details class="test-stop">'+title+'</details>'
@@ -496,7 +496,7 @@ function checkIncrementalHotelAndWalking() {
   const route = { stops: [{ sourceOrder: 1 }, { sourceOrder: 2, estimatedSteps: 2000, walkingEstimate: { distanceKm: 1.3, movingMinutes: 31 } }] };
   const hotel = { name: 'Example Hotel · Station', nameZh: '示例车站酒店', dates: [day.date] };
   const tripData = { sections: { route: { [day.date]: route }, bookings: { hotel } }, schedules: {}, images: {} };
-  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
+  const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
     tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: value => value ? '<details>Step-free entrance</details>' : '', attractionGuide: () => '',
     hotelCard: () => '<article class="test-hotel">Booking details</article>',
     timedStop: (title, time, body) => '<details class="test-stop">'+title+body+'</details>'
@@ -571,7 +571,39 @@ function checkCityGuide() {
 }
 
 
+function checkTimelineIcons() {
+  const ctx = renderer(['timelineIcon', 'activityIcon', 'timelineMarker', 'lineIcon', 'timedStop', 'routeLeg', 'formatTimes'], {
+    image: () => '', transportSteps: () => '', mapsButton: () => '', directions: () => '',
+    point: () => [0, 0, 'Example', '示例']
+  });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    for (const [modes, expected] of [
+      [[['Walk', '步行'], ['JR train', 'JR列车']], 'train'],
+      [[['Walk', '步行'], ['Flight', '航班']], 'flight'],
+      [[['Walk', '步行'], ['Ferry', '轮渡']], 'boat'],
+      [[['Walk', '步行'], ['Bus', '巴士']], 'bus'],
+      [[['Taxi', '出租车'], ['Walk', '步行']], 'car'],
+      [[['Walk', '步行']], 'walk'], [[['Transport pending', '交通待定']], 'pin']
+    ]) assert.equal(ctx.timelineIcon(modes), expected, 'Choose one main transport consistently in either language');
+    for (const [category, expected] of [
+      [['Attraction - Must do', '必游景点'], 'attraction'], [['Food', '美食'], 'food'],
+      [['Shopping', '购物'], 'shopping'], [['Accomodation', '住宿'], 'bed'], [['Flight', '航班'], 'flight']
+    ]) {
+      const out = ctx.timedStop('Example stop', '09:00', '<p>Useful note.</p>', { type: category });
+      assert.equal((out.match(/class="timeline-marker"/g) ?? []).length, 1);
+      assert.match(out, new RegExp('data-timeline-icon="'+expected+'"'));
+      assert.match(out, /<time class="rail-time" datetime="09:00">/);
+    }
+    const leg = ctx.routeLeg({ icons: ['walk', 'train'], title: ['Transfer', '接驳'], from: 'a', to: 'b' });
+    assert.equal((leg.match(/<svg /g) ?? []).length, 1, 'Mixed transfer marker contains one symbol');
+    assert.ok(leg.includes(ctx.lineIcon('train')));
+  }
+  console.log('Timeline markers show activity icons and one main transport; existing scheduled time pills remain intact.');
+}
+
 async function main() {
+  checkTimelineIcons();
   checkCityGuide();
   checkNaturalRecommendations();
   checkIncrementalHotelAndWalking();

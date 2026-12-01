@@ -16,6 +16,7 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 
 ## Layout and media
 
+- Follow the approved Uji timeline: shared time pills for suggested starts and activities; one icon in each rail circle for attractions, food, shopping, hotels or transport. Mixed journeys show their main transport, with flight/train/ferry/bus/car taking priority over walking. Keep the rail separate from the aligned note/card column.
 - First-visit city profiles use one content-width “About [place]” disclosure, closed by default. The expanded profile provides readable encyclopedia-style context with bilingual paragraphs, selected facts and references. Keep the main itinerary compact, avoid duplicate profiles on later days, and label optional visits.
 - Follow the "no ai slop" rule in [AGENTS.md](../AGENTS.md#website-design). Itinerary notes supplement booking cards rather than repeating their fields; keep useful exceptions and connections concise in both languages.
 - Render Agent Recommendation as a short list of natural advice, following AGENTS.md; omit the fixed ahead/behind/looking-ahead headings. Existing structured Sheet fields may remain for compatibility. Do not invent filler to populate them.

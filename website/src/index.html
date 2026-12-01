@@ -80,18 +80,24 @@
  .overnight-meta{display:flex!important;gap:4px 7px;align-items:center;flex-wrap:wrap;color:var(--muted);margin-top:4px!important}.night-label{display:inline-flex!important;align-items:center;gap:5px}.overview-row .row-copy .night-label span,.overview-row .row-copy .weather-summary{font-size:.73rem}.night-label .line-icon{width:14px;height:14px}.weather-summary:empty{display:none}.night-label+.weather-summary:not(:empty):before{content:"·";margin-right:7px}.masthead-brand{display:flex;min-width:0;align-items:center;gap:6px}.masthead-brand img{width:27px;height:27px;border-radius:50%;object-fit:cover;flex:none}.masthead-brand .brand{font-size:clamp(.8rem,3.65vw,.96rem)}footer{margin:14px 0 0}footer small{font-size:.63rem;letter-spacing:.01em;text-transform:none;font-weight:400;opacity:.66}.booking-section{margin:12px 0}.booking-section h3{font-weight:700;font-size:1.15rem;margin:0 0 6px}.traveller-card{margin:5px 0;padding:8px 10px}.traveller-flight{padding:6px 0;border-top:1px solid var(--border)}.traveller-flight p{margin:3px 0;font-size:.85rem}.traveller-flight strong{font-size:.89rem}.traveller-flight .action{margin-top:3px;min-height:34px;padding:5px 9px;font-size:.85rem}.transfer-step summary{grid-template-columns:20px 17px 1fr 12px}.step-number{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--primary);color:white;font-size:.74rem}.transfer-fallback{border-style:dashed;margin-top:12px}.day-overnight{padding:0 9px 7px;color:var(--muted);font-size:.82rem}.meal-choices{margin:7px 0}.meal-choice{display:grid;grid-template-columns:18px 1fr 12px;align-items:center;gap:6px;padding:8px 9px;margin:5px 0;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);text-decoration:none;font-size:.86rem}.meal-choice small{display:block;text-transform:none;letter-spacing:0;font-weight:400}.meal-choice-group{background:var(--card);border-color:var(--border)}.meal-choice-group summary{font-size:.88rem}#trip-menu .popup{width:191px}#trip-menu .popup a.trip-link{display:flex;align-items:center;gap:6px}#trip-menu .trip-code{color:#62685f;font-weight:450;font-size:.74rem}#trip-menu a[aria-current=page]:after{content:"✓";margin-left:auto;color:#315843}#past-label{margin-top:5px;border-top:1px solid #dedbcc}#past-status{padding:2px 7px;margin:3px 0;color:#62685f;font-size:.71rem}.stay-widget{padding:6px 10px;margin:5px 0 9px}.stay-widget summary{cursor:pointer}.stay-widget p{margin:7px 0;font-size:.84rem}.leg-icon .line-icon{width:13px;height:13px}.leg-icon:has(.line-icon+.line-icon){grid-auto-flow:column;gap:0}.step-rail{list-style:none;margin:8px 0;padding:0}.step-rail li{display:grid;grid-template-columns:22px 1fr;gap:7px;align-items:start;padding:5px 0}.rail-marker{display:grid;place-items:center}.step-rail strong{font-size:.84rem}.step-rail small{display:block;text-transform:none;letter-spacing:0;font-weight:400}.agent-suggestion{margin:8px 0;background:var(--card)}.photo-strip img{flex:1 1 0;min-width:0;max-width:none}.dinner-photo{float:right;width:65px;height:57px;margin:0 0 5px 8px;object-fit:cover;border-radius:7px}.dinner-row{display:flow-root}.gallery figure[hidden]{display:none}
  :root:not([data-theme=dark]) .panel .day-overnight,.day-overnight{color:#000}
  [data-theme=dark] .day-overnight{color:var(--ink)}
+ :root{--timeline-inset:1.65rem}
  .day-timeline{padding-left:0}
  .day-timeline:before,.plain-timeline:before{left:6px;top:1.15rem;bottom:1rem;border-color:var(--primary)}
  .plain-timeline{position:relative}
  .plain-timeline:before{content:'';position:absolute;border-left:1px solid var(--primary)}
- .day-timeline .leg{margin-left:1.25rem}
- .timeline-note{padding-inline-start:1.25rem;margin:.4rem 0 .65rem;min-width:0}
+ .day-timeline .leg{margin-left:var(--timeline-inset)}
+ .timeline-note{padding-inline-start:var(--timeline-inset);margin:.4rem 0 .65rem;min-width:0}
  .timeline-note>p{margin:.3rem 0;font-size:var(--text-support)}
- .day-timeline .leg-icon{left:-1.62rem;top:.58rem;width:1.5rem;height:1.5rem;background:var(--paper)}
- .timed-stop::before{content:'';position:absolute;left:6px;top:1.46rem;transform:translate(-50%,-50%);width:9px;height:9px;border:1.5px solid var(--primary);border-radius:50%;background:var(--paper)}
- .timed-stop:has(>.rail-time)::before,.day-timeline:has(>.timed-stop:first-child>.rail-time)::before,.plain-timeline:has(>.timed-stop:first-child>.rail-time)::before{top:.62rem}
- .timed-stop.stop{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;padding:0 0 0 1.25rem;margin:.65rem 0;position:relative}
- .timed-stop.stop>.rail-time{justify-self:start;margin:0;padding:0 .45rem;border-radius:.38rem;background:color-mix(in srgb,var(--primary) 9%,var(--paper));color:var(--ink);font-size:.8rem;line-height:1.55;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+ .day-timeline .leg-icon{left:calc(6px - var(--timeline-inset) - .75rem);top:.58rem;width:1.5rem;height:1.5rem;background:var(--paper)}
+ .timeline-marker{position:absolute;left:6px;top:1.46rem;transform:translate(-50%,-50%);display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--border);border-radius:50%;background:var(--paper);color:var(--ink);pointer-events:none}
+ .timeline-marker .line-icon{width:14px;height:14px}
+ .timed-stop:has(>.rail-time)>.timeline-marker,.day-timeline:has(>.timed-stop:first-child>.rail-time)::before,.plain-timeline:has(>.timed-stop:first-child>.rail-time)::before{top:.62rem}
+ .timed-stop.stop{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;padding:0 0 0 var(--timeline-inset);margin:.65rem 0;position:relative}
+ .timed-stop.stop>.rail-time,.journey-time>.rail-time{justify-self:start;margin:0;padding:0 .45rem;border-radius:.38rem;background:color-mix(in srgb,var(--primary) 9%,var(--paper));color:var(--ink);font-size:.8rem;line-height:1.55;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+ .transfer-endpoint::before,.transfer-step>summary::before{display:none}
+ .transfer-endpoint>.timeline-marker{left:calc(0px - var(--transfer-rail-gap) - .5px);top:.65em}
+ .transfer-step>summary>.timeline-marker{left:calc(0px - var(--transfer-rail-gap) - var(--transfer-card-inset) - 1.5px);top:50%}
+ .transfer-step>summary{grid-template-columns:20px 1fr 12px}
  .timed-stop .stop-number{display:none}
  .timed-stop-card{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:14px}
  .timed-stop-card>summary{display:flex;align-items:center;gap:.65rem;list-style:none;padding:.6rem;cursor:pointer}
@@ -305,9 +311,9 @@
  .overview-row .row-copy{min-width:0;overflow:hidden}
  .overview-row .row-copy .day-summary{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .flight-summary{padding:10px 12px}
- .journey-stop{position:relative;margin:.65rem 0;padding-inline-start:1.25rem}
- .journey-stop::before{content:'';position:absolute;left:6px;top:1.1rem;transform:translate(-50%,-50%);width:9px;height:9px;border:1.5px solid var(--primary);border-radius:50%;background:var(--paper)}
- .journey-stop.has-suggested-start::before{top:.62rem}
+ .journey-stop{position:relative;margin:.65rem 0;padding-inline-start:var(--timeline-inset)}
+ .journey-stop>.timeline-marker{top:1.1rem}
+ .journey-stop.has-suggested-start>.timeline-marker{top:.62rem}
  .day-timeline:has(>.journey-stop:first-child)::before,.plain-timeline:has(>.journey-stop:first-child)::before{top:1.1rem}
  .day-timeline:has(>.journey-stop.has-suggested-start:first-child)::before,.plain-timeline:has(>.journey-stop.has-suggested-start:first-child)::before{top:.62rem}
  .journey-time{display:flex;align-items:center;gap:.45rem;margin:0 0 .3rem;color:var(--muted);font-size:var(--text-label)}
@@ -380,6 +386,13 @@ function dayDate(day){
 }
 function lineIcon(name, modifier=''){
  const paths={
+  attraction:'<path d="m3 9 9-6 9 6H3Zm2 2v8m5-8v8m4-8v8m5-8v8M3 21h18"/>',
+  food:'<path d="M5 3v6m3-6v6M3 3v4a4 4 0 0 0 8 0V3M7 11v10M19 3c-3 3-4 6-4 10h4m0-10v18"/>',
+  flight:'<path d="M12 2c-1 0-2 1-2 2v5l-8 4v2l8-2v6l-3 2v1l5-1 5 1v-1l-3-2v-6l8 2v-2l-8-4V4c0-1-1-2-2-2Z"/>',
+  bus:'<rect x="4" y="3" width="16" height="16" rx="3"/><path d="M4 11h16M9 3v8M7 19v2m10-2v2M7 15h1m8 0h1"/>',
+  car:'<path d="m4 10 2-6h12l2 6M3 10h18v8H3zM5 18v3m14-3v3M6 14h2m8 0h2"/>',
+  boat:'<path d="M4 15 12 20l8-5-8-3-8 3Zm3-2V6h10v7M12 6V3M2 21q2-2 4 0t4 0t4 0t4 0t4 0"/>',
+  shopping:'<path d="M4 8h16l1 13H3L4 8Zm4 0V6a4 4 0 0 1 8 0v2"/>',
   book:'<path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   thermometer:'<path d="M9 14.5V5a3 3 0 1 1 6 0v9.5a5 5 0 1 1-6 0Z"/><path d="M12 10v8"/><circle cx="12" cy="18" r="1"/>',
@@ -1026,7 +1039,28 @@ function overview(){
  });
  window.scrollTo(0,0);
 }
-function timedStop(title,label,body,{schedule,photo,flight=false}={}){
+function timelineIcon(values,fallback='pin'){
+ const modes=[values].flat(Infinity).join(' ').toLowerCase();
+ if(/\b(flight|plane|aircraft)\b|航班|飞机|飛機/.test(modes))return 'flight';
+ if(/\b(train|rail|railway|metro|subway|shinkansen|jr|mrt|hida)\b|火车|火車|铁路|鐵路|列车|列車|地铁|地鐵|高铁|高鐵|新干线|新幹線|特急/.test(modes))return 'train';
+ if(/\b(ferry|boat|cruise)\b|轮渡|輪渡|渡轮|渡輪|游船|遊船/.test(modes))return 'boat';
+ if(/\b(bus|coach|shuttle)\b|巴士|公交|公车|公車|接驳|接駁/.test(modes))return 'bus';
+ if(/\b(taxi|car|drive|driving)\b|出租车|出租車|打车|打車|包车|包車/.test(modes))return 'car';
+ if(/\b(walk|walking)\b|步行/.test(modes))return 'walk';
+ return fallback;
+}
+function activityIcon(type,title){
+ const category=[type].flat(Infinity).join(' ');
+ if(/food|meal|dining|lunch|dinner|breakfast|餐|饮食|飲食|美食/i.test(category))return 'food';
+ if(/accom{1,2}odation|hotel|住宿|入住/i.test(category))return 'bed';
+ if(/shopping|购物|購物/i.test(category))return 'shopping';
+ if(/attraction|visit|景点|景點|参观|參觀/i.test(category))return 'attraction';
+ return timelineIcon([type,title],'attraction');
+}
+function timelineMarker(icon){
+ return '<span class="timeline-marker" data-timeline-icon="'+esc(icon)+'" aria-hidden="true">'+lineIcon(icon)+'</span>';
+}
+function timedStop(title,label,body,{schedule,photo,flight=false,type}={}){
  const span=label.trim().match(/^(\d{2}:\d{2})[–-](\d{2}:\d{2})$/);
  const start=schedule?.[0]??(!flight&&span?span[1]:label);
  const startTime=/^\d{2}:\d{2}$/.test(start);
@@ -1035,7 +1069,7 @@ function timedStop(title,label,body,{schedule,photo,flight=false}={}){
  const duration=minutes>0?local((minutes>=60?Math.floor(minutes/60)+'h ':'')+(minutes%60?minutes%60+'m':''),(minutes>=60?Math.floor(minutes/60)+'小时':'')+(minutes%60?minutes%60+'分钟':'' )).trim():'';
  const timeLabel=esc(formatTimes(start));
  const time=startTime?'<time class="rail-time" datetime="'+start+'">'+timeLabel+'</time>':'';
- return '<div class="stop timed-stop">'+time+
+ return '<div class="stop timed-stop">'+time+timelineMarker(flight?'flight':activityIcon(type,title))+
   '<details class="timed-stop-card"><summary class="compact-row">'+image(photo)+
   '<span class="stop-copy">'+(!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
   '<h3>'+esc(title)+'</h3>'+
@@ -1170,12 +1204,12 @@ function transferDetail(value){
 }
 function airportTransfer(arrival){
  const {start,note,end,legs,direction,fallback}=arrival;
- return '<div class="transfer-timeline"><p class="transfer-endpoint">'+esc(formatTimes(text(start)))+'</p>'+
+ return '<div class="transfer-timeline"><p class="transfer-endpoint">'+timelineMarker('flight')+esc(formatTimes(text(start)))+'</p>'+
  '<p class="mapnote">'+esc(text(note))+'</p>'+
  legs.map(([icon,title,caption,detail],index)=>'<details class="transfer-leg transfer-step"><summary class="compact-row"><span class="step-number">'+
-  (index+1)+'</span>'+lineIcon(icon)+'<span><strong>'+esc(text(title))+'</strong><small>'+esc(text(caption))+
+  (index+1)+'</span>'+timelineMarker(timelineIcon([icon]))+'<span><strong>'+esc(text(title))+'</strong><small>'+esc(text(caption))+
   '</small></span></summary>'+transferDetail(text(detail))+'</details>').join('')+
- '<p class="transfer-endpoint">'+esc(text(end))+'</p></div>'+
+ '<p class="transfer-endpoint">'+timelineMarker('bed')+esc(text(end))+'</p></div>'+
  (direction?'<div class="transfer-links">'+link(...direction)+'</div>':'')+
  (fallback?'<details class="transfer-leg transfer-fallback"><summary class="compact-row">'+lineIcon('pin')+'<span><strong>'+
   esc(text(fallback[0]))+'</strong><small>'+esc(text(fallback[1]))+'</small></span></summary><p>'+
@@ -1228,7 +1262,7 @@ function renderCityGuide(guide){
 }
 function routeLeg(leg){
  if(!leg)return '';
- return '<div class="leg"><span class="leg-icon" aria-hidden="true">'+leg.icons.map(lineIcon).join('')+
+ return '<div class="leg"><span class="leg-icon" aria-hidden="true">'+lineIcon(timelineIcon(leg.icons))+
   '</span><details><summary class="compact-row"><span class="leg-title">'+esc(text(leg.title))+
   (leg.preview?'<small>'+esc(text(leg.preview))+'</small>':'')+'</span></summary><p>'+
   esc(text(point(leg.from).slice(2,4)))+' → '+esc(text(point(leg.to).slice(2,4)))+'</p>'+
@@ -1356,9 +1390,9 @@ function routeStop(stop,index,day){
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+(flight?'':photos)+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
- if(hotel)return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop"><div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
+ if(hotel)return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop">'+timelineMarker('bed')+'<div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
  return groups+(groups?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?(body?'<div class="timeline-note">'+body+'</div>':''):timedStop(text(stop.title),text(stop.time),body,{
-    schedule:tripData.schedules[day.date]?.[index],photo,flight:/flight|航班/i.test(text(stop.type))
+    schedule:tripData.schedules[day.date]?.[index],photo,type:stop.type,flight:/flight|航班/i.test(text(stop.type))
    }));
 }
 function walkingSummaryData(day){
@@ -1451,7 +1485,7 @@ function journeyGroups(config,placement,sourceOrder){
   const map=journeyMap(group);
   const references=group.legs.map(leg=>'<li><a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
    esc(journeyReferenceLabel(leg))+' · '+esc(text(leg.from))+' → '+esc(text(leg.to))+'</a></li>').join('');
-  return '<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+
+  return '<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode)))+
   (group.suggestedStart?'<p class="journey-time"><time class="rail-time" datetime="'+esc(group.suggestedStart)+'">'+esc(formatTimes(group.suggestedStart))+'</time><span>'+local('Suggested start','建议出发')+'</span></p>':'')+
   '<details class="journey-group"><summary>'+esc(text(group.title))+'</summary>'+
   readableParagraph(group.note)+(map?mapsButton(local('Route','全程'),map):'')+
