@@ -18,7 +18,10 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 
 ## Layout and media
 
-- Compact icon-and-label buttons need deliberate breathing room: use the shared
+- Padding must be present but restrained: use only enough to separate content
+  from its border and neighboring elements. Do not stack wrapper padding,
+  margins and button padding into large empty bands or inflate compact controls.
+  Compact icon-and-label buttons use the shared
   action tokens for 6px vertical padding, 10px horizontal padding, a 6px icon/text
   gap and at least 32px height. In a card, inset the action row by the same 12px
   as the content, with at least 8px above and below. Neither the button border
