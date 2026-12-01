@@ -508,28 +508,22 @@ function flightCards(date){
  const flights=tripData.sections.bookings?.flights??[];
  return flights.filter(flight=>!date||flight.date===date).map(flight=>{
   const parties=new Map();
-  for(const passenger of (flight.travellers??[]).filter(person=>[person.en,person.zh,person.seat,person.bookingCode,person.ticket,person.cabin,person.baggage,person.status].some(Boolean))){
+  for(const passenger of (flight.travellers??[]).filter(person=>[person.en,person.zh,person.seat,person.bookingCode,person.ticket].some(Boolean))){
    const key=passenger.bookingCode?.trim().toUpperCase()||'';
    if(!parties.has(key))parties.set(key,[]);
    parties.get(key).push(passenger);
   }
   if(!parties.size)return '<article class="travel-doc flight-summary"><span class="flight-heading">'+flightHeading(flight)+'</span><span class="flight-time">'+flightTime(flight)+'</span></article>';
   const allPassengers=[...parties.values()].flat();
-  const shared=Object.fromEntries(['cabin','baggage','status'].filter(key=>allPassengers[0][key]&&allPassengers.every(person=>person[key]===allPassengers[0][key])).map(key=>[key,allPassengers[0][key]]));
-  const common=[shared.cabin,shared.baggage?local('Baggage','行李')+' · '+shared.baggage:'',shared.status].filter(Boolean);
   return '<details class="travel-doc flight-card"><summary class="compact-row"><span>'+
    '<span class="flight-heading">'+flightHeading(flight)+'</span>'+
    '<span class="flight-time">'+flightTime(flight)+'</span></span></summary>'+
-   (common.length?'<p class="flight-shared">'+esc(common.join(' · '))+'</p>':'')+
    [...parties].map(([reference,passengers])=>'<div class="flight-party"><p>'+
     (reference?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+reference)+'">'+esc(reference)+'</strong>':
      local('Booking reference not on file','尚未收录预订编号'))+'</p>'+
     passengers.map(person=>'<div class="flight-passenger"><strong>'+esc(bilingual(person.en,person.zh))+'</strong>'+
      (person.seat?'<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+person.seat)+'">'+
       lineIcon('seat')+esc(person.seat)+'</span>':'')+
-     (person.cabin&&!shared.cabin?'<span>'+esc(person.cabin)+'</span>':'')+
-     (person.baggage&&!shared.baggage?'<span>'+local('Baggage','行李')+' · '+esc(person.baggage)+'</span>':'')+
-     (person.status&&!shared.status?'<span>'+local('Status','状态')+' · '+esc(person.status)+'</span>':'')+
      documentLink(local('E-ticket','电子机票'),person.ticket)+'</div>').join('')+'</div>').join('')+
    (allPassengers.some(person=>!person.seat)?'<p class="flight-seat-note">'+
     (allPassengers.every(person=>!person.seat)?local('Seats not on file','尚未收录座位'):local('Some seats not on file','部分座位尚未收录'))+'</p>':'')+'</details>';

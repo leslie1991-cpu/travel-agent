@@ -271,17 +271,20 @@ function checkFlightFinanceAndJourneys() {
   }
   ctx.document.documentElement.lang = 'en';
   assert.match(ctx.flightCards(), /SQ622 · Singapore \(T2\) → Osaka Kansai/);
-  flight.travellers.forEach(person => { person.cabin = 'Economy'; person.status = 'Confirmed'; });
+  flight.travellers.forEach(person => { person.cabin = 'Economy'; person.baggage = '30 kg'; person.status = 'Confirmed'; });
   for (const language of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = language;
     const output = ctx.flightCards();
-    assert.equal((output.match(/Economy/g) ?? []).length, 1, 'Common cabin appears once per flight');
-    assert.equal((output.match(/Confirmed/g) ?? []).length, 1, 'Common status appears once per flight');
+    assert.doesNotMatch(output, /Economy|30 kg|Confirmed|Baggage|行李|Status|状态|flight-shared/, 'Cabin, baggage and status are omitted from the flight widget');
     assert.equal((output.match(/flight-seat-note/g) ?? []).length, 1, 'One missing-seat note, without inventing an assignment');
     assert.match(output, /12A/); assert.match(output, /12B/); assert.match(output, /synthetic-ticket/);
   }
   flight.travellers[1].cabin = 'Business';
-  assert.match(ctx.flightCards(), /Business/, 'Keep different passenger cabins distinct');
+  const sourceMetadata = JSON.stringify(flight);
+  assert.doesNotMatch(ctx.flightCards(), /Business|Economy|30 kg|Confirmed/, 'Differing metadata is also omitted');
+  assert.equal(JSON.stringify(flight), sourceMetadata, 'Display filtering preserves complete source records');
+  flight.travellers = [{ cabin: 'Economy', baggage: '30 kg', status: 'Confirmed' }];
+  assert.match(ctx.flightCards(), /flight-summary/, 'Hidden metadata alone must not create a blank passenger row');
   flight.travellers = [{}];
   const summary = ctx.flightCards();
   assert.match(summary, /flight-summary/); assert.doesNotMatch(summary, /<details|<summary/);
