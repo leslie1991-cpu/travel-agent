@@ -46,7 +46,7 @@ function walkingFixture(stops, overlays, extra = {}) {
   const day = { date: '2099-01-01', stops };
   const route = overlays ? { stops: overlays } : undefined;
   const tripData = { sections: { route: route ? { [day.date]: route } : {}, estimatedSteps: {} }, images: {} };
-  const context = renderer(['walkingSummaryData', 'walkingDetails', 'dailyWalking'], {
+  const context = renderer(['walkingSummaryData', 'walkingDetails', 'dailyWalking', 'mapPanel'], {
     tripData, sourceLinks: () => '', documentLink: () => '', readableParagraph: () => '', ...extra
   });
   return { day, route, tripData, context };
@@ -68,11 +68,14 @@ function checkWalking() {
   delete route.stops[1].optional;
 
   const walking = context.dailyWalking(day);
-  assert.match(walking, /3,000 steps · 2 km · 47 min moving/, 'Keep the walking estimates on one compact line');
+  assert.match(walking, /~2 km · 3,000 steps · ~47 min/, 'Daily distance, steps and moving time stay in one compact row');
+  const mappedDay = context.mapPanel({ walkSummary: { km: 2.3, minutes: 27 }, walk: ['hotel', 'garden'] }) + walking;
+  assert.equal((mappedDay.match(/<p\b/g) ?? []).length, 1, 'Mapped segments must not add a second metrics line');
+  assert.doesNotMatch(mappedDay, /Mapped segment|map-walking-metrics|2\.3 km|27 min/);
   assert.doesNotMatch(walking, /<section|<h3|<input|Core|Optional|caveat/);
   assert.equal(JSON.stringify(fixture.tripData), before, 'Rendering must not mutate itinerary data');
   context.document.documentElement.lang = 'zh-Hans';
-  assert.match(context.dailyWalking(day), /预计步数.*公里.*分钟行走/);
+  assert.match(context.dailyWalking(day), /~2 公里 · 3,000 步 · ~47 分钟/);
   context.document.documentElement.lang = 'en';
 
   route.stops = [
@@ -83,6 +86,10 @@ function checkWalking() {
     total: 3500, core: 2000, optional: 1500, complete: true, parallel: true
   });
   assert.match(context.dailyWalking(day), /3,500 steps/);
+
+  const screenshotDay = walkingFixture([{ type: 'Visit', estimatedSteps: 10000 }]);
+  assert.match(screenshotDay.context.dailyWalking(screenshotDay.day), /~6\.5 km · 10,000 steps · ~156 min/);
+  assert.ok(html.includes('white-space:nowrap;overflow-x:auto'), 'Keep the summary on one line without clipping');
 
   const split = walkingFixture([{ id: 'garden', type: 'Visit' }], [{ sourceOrder: 1 }, { sourceOrder: 1 }]);
   split.tripData.sections.estimatedSteps.perStopByDate = {
@@ -238,7 +245,7 @@ function checkFlightFinanceAndJourneys() {
       { en: 'Synthetic Person C', zh: '示例丙', bookingCode: 'TEST-B' }
     ] };
   const tripData = { sections: { bookings: { flights: [flight] }, finances: { currency: 'SGD', byCategory: { Flights: 300000, Activities: 15194 } } }, images: {} };
-  const ctx = renderer(['flightCards', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'readableParagraph', 'externalUrl'], {
+  const ctx = renderer(['flightCards', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl'], {
     tripData, panel: { addEventListener: () => {} }, lineIcon: () => '', documentLink: (label, url) => url ? '<a href="'+url+'">'+label+'</a>' : '',
     mapsButton: (label, url) => '<a href="'+url+'">'+label+'</a>'
   });
@@ -257,6 +264,8 @@ function checkFlightFinanceAndJourneys() {
     const group = { id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to garden', '酒店到花园'],
       legs: [{ from: ['Hotel', '酒店'], to: ['Station', '车站'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
     assert.match(ctx.journeyGroups({ journey: [group] }, 'before', 1), /https:\/\/www.google.com\/maps\//);
+    assert.match(ctx.journeyGroups({ journey: [group] }, 'before', 1), /class="journey-stop"/);
+    assert.doesNotMatch(ctx.journeyGroups({ journey: [group] }, 'before', 1), /journey-time|Suggested start|建议出发/, 'Never invent a departure time when the Sheet has none');
     assert.equal(ctx.journeyGroups({ journey: [group] }, 'before', 2), '', 'Journey belongs only before its source stop');
     assert.equal(ctx.journeyGroups({}, 'start'), '');
   }
@@ -275,21 +284,24 @@ function checkFlightFinanceAndJourneys() {
 
 function checkJourneyTimelineAndGuideSources() {
   const day = { date: '2099-01-01', stops: [{ title: ['Temple', '寺庙'] }, { title: ['Lunch', '午餐'] }] };
-  const group = { id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to temple', '酒店到寺庙'],
+  const group = { id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to temple', '酒店到寺庙'], suggestedStart: '07:00',
     legs: [{ from: ['Hotel', '酒店'], to: ['Temple', '寺庙'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
   const route = { journey: [group], stops: [{ sourceOrder: 1 }, { sourceOrder: 1, title: ['Museum', '博物馆'], leg: {} }, { sourceOrder: 2 }] };
   const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
-  const ctx = renderer(['routeStop', 'journeyGroups', 'readableParagraph', 'externalUrl', 'formatTimes',
+  const ctx = renderer(['routeStop', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes',
     'attractionGuide', 'highlightCards', 'guideList', 'guideGallery', 'guideShops', 'guideRestaurants',
     'practicalInfo', 'guideAlternative', 'guidePrice'], {
     tripData, walkingDetails: () => '', routeLeg: leg => leg ? '<div>INTRA-ATTRACTION-LEG</div>' : '',
-    timedStop: (title, time, content) => '<article>'+title+content+'</article>', mapsButton: () => '<a>Map</a>', documentLink: () => '<a>Action</a>',
+    timedStop: (title, time, content) => '<article>'+title+content+'</article>', mapsButton: (label, url) => '<a class="test-map-action" href="'+url+'">'+label+'</a>', documentLink: () => '<a>Action</a>',
     sourceLinks: () => { throw Error('Attraction guide must not render source lists'); }
   });
   for (const lang of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = lang;
     const out = route.stops.map((stop, index) => ctx.routeStop(stop, index, day)).join('');
     assert.equal((out.match(/class="journey-group"/g) ?? []).length, 1, 'Split source cards show the transport once');
+    assert.equal((out.match(/class="journey-stop has-suggested-start"/g) ?? []).length, 1, 'Travel gets a single timeline anchor before its activity');
+    assert.match(out, lang === 'en' ? /07:00am.*Suggested start/ : /07:00.*建议出发/);
+    assert.ok(out.indexOf('journey-time') < out.indexOf('journey-group'), 'Suggested departure precedes the travel disclosure');
     assert.ok(out.indexOf('journey-group') < out.indexOf('<article>'));
     assert.match(out, /INTRA-ATTRACTION-LEG/, 'Keep the existing walk between split attraction cards');
     const guide = ctx.attractionGuide({ about: ['Temple', '寺庙'], sources: ['https://example.org/guide'],
@@ -306,6 +318,97 @@ function checkJourneyTimelineAndGuideSources() {
   console.log('Split-source journey chronology retains internal legs; all nested guide source lists are hidden in both languages.');
 }
 
+function checkContinuousJourney() {
+  const direction = (origin, destination, mode) => {
+    const url = new URL('https://www.google.com/maps/dir/');
+    for (const [key, value] of Object.entries({ api: '1', origin, destination, travelmode: mode })) url.searchParams.set(key, value);
+    return url.href;
+  };
+  const group = { id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to garden', '酒店到花园'],
+    note: ['Check the timetable.', '请核对时刻表。'], legs: [
+      { from: ['Example Hotel', '示例酒店'], to: ['First Station', '第一站'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: direction('Example Hotel', 'First Station', 'walking') },
+      { from: ['First Station', '第一站'], to: ['Last Station', '末站'], mode: ['Train', '列车'], duration: ['~30 min + wait', '约30分钟，另加候车'], map: direction('First Station', 'Last Station', 'transit') },
+      { from: ['Last Station', '末站'], to: ['Example Garden', '示例花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: direction('Last Station', 'Example Garden', 'walking'), note: ['Use the north exit.', '请从北出口出站。'] }
+    ] };
+  const original = JSON.stringify(group);
+  const ctx = renderer(['journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes'], {
+    mapsButton: (label, href) => '<a class="primary-journey-map" href="'+href+'">'+label+'</a>'
+  });
+  const url = new URL(ctx.journeyMap(group));
+  assert.equal(url.searchParams.get('origin'), 'Example Hotel');
+  assert.equal(url.searchParams.get('destination'), 'Example Garden');
+  assert.equal(url.searchParams.get('travelmode'), 'transit');
+  assert.equal(url.searchParams.has('waypoints'), false, 'Google Maps transit directions do not support forcing intermediate waypoints');
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const rendered = ctx.journeyGroups({ journey: [group] }, 'before', 1);
+    assert.equal((rendered.match(/class="primary-journey-map"/g) ?? []).length, 1, 'One primary map action for a continuous journey');
+    assert.equal((rendered.match(/class="journey-path"/g) ?? []).length, 3, 'Every transfer remains available');
+    assert.match(rendered, /<details class="journey-map-references"><summary>/, 'Individual maps are secondary and closed by default');
+    assert.doesNotMatch(rendered, /Map for this leg|这一段地图/);
+    for (const leg of group.legs) assert.ok(rendered.includes(leg.map.replaceAll('&', '&amp;')), 'Preserve every original map reference');
+    assert.match(rendered, language === 'en' ? /Google Maps may suggest different services/ : /Google 地图可能推荐不同班次/);
+    assert.match(rendered, language === 'en' ? /Use the north exit/ : /请从北出口出站/);
+  }
+  assert.equal(JSON.stringify(group), original, 'Presentation must not rewrite the saved journey');
+  assert.equal(new URL(ctx.journeyMap({ legs: [group.legs[0]] })).searchParams.get('travelmode'), 'walking');
+  const search = { ...group, legs: [{ ...group.legs[0], map: 'https://uri.amap.com/search?keyword=example' }] };
+  assert.equal(ctx.journeyMap(search), null, 'Never manufacture a combined verified route from an Amap search');
+  ctx.document.documentElement.lang = 'en';
+  assert.match(ctx.journeyGroups({ journey: [search] }, 'before', 1), /class="journey-leg-map"[^>]*>Destination search/);
+  ctx.document.documentElement.lang = 'zh-Hans';
+  assert.match(ctx.journeyGroups({ journey: [search] }, 'before', 1), /class="journey-leg-map"[^>]*>目的地搜索/);
+  assert.equal(ctx.journeyMap({ legs: [{ ...group.legs[0], map: 'https://www.google.com/maps/' }] }), null);
+  console.log('Continuous journeys use one end-to-end map action, retain transfer references, and keep Amap destination searches labelled.');
+}
+
+function checkDatePaging() {
+  for (const language of ['en', 'zh-Hans']) {
+    const buttons = [];
+    let focused, selected;
+    const controls = {
+      children: buttons,
+      replaceChildren: () => { buttons.length = 0; },
+      append: button => buttons.push(button),
+      get firstElementChild() { return buttons[0]; },
+      get lastElementChild() { return buttons.at(-1); },
+      get childElementCount() { return buttons.length; },
+      querySelector: () => buttons.find(button => button.attributes['aria-current'] === 'date')
+    };
+    const ctx = renderer(['updateDayNavigation'], {
+      controls, dateNav: { hidden: true }, datePageSize: 5,
+      trip: Array.from({ length: 23 }, (_, index) => ({ index })),
+      dayDate: day => ({ weekday: 'Example', date: String(day.index + 1) }),
+      show: index => { selected = index; ctx.updateDayNavigation(index); }
+    }, language);
+    ctx.document.createElement = () => ({
+      attributes: {},
+      setAttribute(name, value) { this.attributes[name] = value; },
+      addEventListener(event, callback) { this[event] = callback; },
+      focus() { focused = this; }
+    });
+    const dates = () => buttons.slice(1, -1).map(button => Number(button.innerHTML.match(/<strong>(\d+)<\/strong>/)[1]));
+    ctx.updateDayNavigation(0);
+    assert.deepEqual(dates(), [1, 2, 3, 4, 5]);
+    assert.equal(buttons[0].disabled, true);
+    assert.equal(buttons.at(-1).attributes['aria-label'], language === 'en' ? 'Next page of dates' : '下一页日期');
+    for (let page = 1; page <= 4; page++) buttons.at(-1).click();
+    assert.deepEqual(dates(), [21, 22, 23], 'Four arrow taps reach the last page of a 23-day trip');
+    assert.equal(selected, undefined, 'Paging dates must not change the open itinerary');
+    assert.equal(buttons.at(-1).disabled, true);
+    assert.equal(focused, buttons[1], 'At the last page, focus moves from the disabled arrow to a date');
+    buttons[0].click();
+    assert.deepEqual(dates(), [16, 17, 18, 19, 20], 'Left arrow moves back one full page');
+    assert.equal(buttons[0].attributes['aria-label'], language === 'en' ? 'Previous page of dates' : '上一页日期');
+    buttons[3].click();
+    assert.equal(selected, 17, 'Tapping a visible date opens that exact itinerary');
+    assert.equal(focused.attributes['aria-current'], 'date');
+    ctx.updateDayNavigation(0);
+    assert.equal(buttons[1].attributes['aria-current'], 'date');
+  }
+  console.log('Date arrows page five dates without changing the itinerary; long-trip boundaries, date selection, focus and bilingual labels passed.');
+}
+
 function checkBrokenHighlightPhoto() {
   const handler = script.match(/panel\.addEventListener\('error',[\s\S]*?^\},true\);/m)?.[0];
   assert.ok(handler);
@@ -319,7 +422,7 @@ function checkBrokenHighlightPhoto() {
 }
 
 async function main() {
-  checkWalking(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
+  checkWalking(); checkDatePaging(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
   console.log('Renderer regression checks passed. Browser layout remains a separate verification.');
 }
 

@@ -166,12 +166,13 @@ function snapshot(itinerary = rows()) {
 function testJourneyPreservation() {
   const before = dataset();
   before.trips.example.sections.route['2099-01-01'] = { title: ['Garden day', '花园日'],
-    journey: [{ id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to garden', '酒店到花园'],
+    journey: [{ id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to garden', '酒店到花园'], suggestedStart: '08:40',
       legs: [{ from: ['Hotel', '酒店'], to: ['Garden', '花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] }] };
   for (const mutate of [
     v => { v.trips.example.sections.route['2099-01-01'].journey = []; },
     v => { delete v.trips.example.sections.route['2099-01-01'].journey[0].legs[0].map; },
-    v => { delete v.trips.example.sections.route['2099-01-01'].journey[0].legs[0].duration; }
+    v => { delete v.trips.example.sections.route['2099-01-01'].journey[0].legs[0].duration; },
+    v => { delete v.trips.example.sections.route['2099-01-01'].journey[0].suggestedStart; }
   ]) {
     const after = clone(before); mutate(after);
     assert.throws(() => enforcePreservation(compareItineraries(before, after)), /Unapproved itinerary/);

@@ -50,7 +50,7 @@ const shapes = {
 shapes['bookingChecklist.items[].restaurantOptions[]'] = shapes['route.stops[].guide.restaurants[]'];
 
 for (const section of ['arrival', 'route']) {
-  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources';
+  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart';
   shapes[section + '.journey[].legs[]'] = 'from to mode duration map note';
   shapes[section + '.map'] = 'fit label loading markers walk walkSummary';
   shapes[section + '.map.walkSummary'] = 'km minutes';
@@ -352,6 +352,7 @@ function journey(groups, label, sourceCount, provider = 'google') {
     if (group.placement === 'before') assert.ok(Number.isInteger(group.sourceOrder) && group.sourceOrder > 0 && group.sourceOrder <= sourceCount, 'Invalid journey source order: ' + where);
     else assert.equal(group.sourceOrder, undefined, 'Only before groups take sourceOrder: ' + where);
     pair(group.title, where + '.title');
+    if (group.suggestedStart !== undefined) assert.ok(typeof group.suggestedStart === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(group.suggestedStart), 'Expected suggested start HH:MM: ' + where + '.suggestedStart');
     if (group.note) pair(group.note, where + '.note');
     group.sources?.forEach(link => url(link, where + '.sources'));
     assert.ok(Array.isArray(group.legs) && group.legs.length, 'Journey needs legs: ' + where);

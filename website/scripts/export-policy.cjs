@@ -12,6 +12,7 @@ function projectExport(source, { restrictedAudience = false } = {}) {
   for (const [slug, trip] of Object.entries(data.trips)) {
     const { bookings, bookingChecklist } = trip.sections;
     omitSourceFields(bookings, 'bookings');
+    omitSourceFields(bookings?.hotel, 'bookings.hotel');
     for (const flight of bookings?.flights ?? []) {
       omitSourceFields(flight, 'bookings.flights[]');
       for (const traveller of flight.travellers ?? []) omitSourceFields(traveller, 'bookings.flights[].travellers[]');

@@ -3,6 +3,14 @@
 ## Scope and sources
 This repository contains travel-agent knowledge and the Emilie Travel application under `website/`. Treat reviewed GitHub commits as the application code source and Google Sheets as the travel data source. Verify that a GitHub commit is deployed before claiming it is live. Read GPT_Instructions.txt, Travel_Spreadsheet_Operating_Rules.md and relevant travel memory before trip work. Resolve current trips using live Trip Registry and booking evidence; Google Sheets remains the travel data source. Do not replace existing memory automation.
 
+## Standing Sheets authorization
+
+Leslie's standing instruction: "u shuld go ahead and change sheets if deem fit". Make necessary Google Sheets edits within the active task without asking for routine confirmation or deferring edits to Work chat. Inspect current cells, preserve newer edits and existing itinerary requirements, reread every write, and run the relevant schema/privacy/preservation checks. Report the exact cells changed. A later explicit task-specific restriction takes precedence. This authorization does not waive the itinerary-removal rules below or authorize merging or publishing; publishing still requires an explicit instruction.
+
+## Completion handover
+
+Leslie's standing instruction: "whenever ua re done, give me a promopt to \"handover \" to wokr chat + aksing worjdchat to publih on lvie site". At task completion, include a paste-ready Work chat handover stating completed code and Sheets changes, verification results, remaining access/review checks, the PR and the existing Sites project. Include the request for Work chat to publish the verified changes to the live site after the required release checks; stop on blockers. Providing this handover does not authorize Codex to deploy or bypass review/release gates. Keep restricted-access review paused unless separately authorized. Report external travel-plugin synchronization as pending until verified.
+
 ## Itinerary rules
 Never silently remove any existing destination, attraction, restaurant, activity, booking, transport arrangement, accommodation, document or itinerary requirement. This includes optional activities. Before every update capture the existing itinerary, compare stable identities across dates, and report additions, removals, replacements, rescheduling and modifications. Block unexplained missing items and destructive changes without explicit approval. Preserve displaced activities in the trip Sheet's pending/deferred planning data, maintain a private auditable change log, and compare the published dataset against the approved change set. Rescheduling is not deletion. Never resolve a pending alternative by replacing approved activities without approval.
 

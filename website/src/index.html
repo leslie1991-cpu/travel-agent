@@ -109,11 +109,12 @@
  .agent-cases dt{margin-top:.55rem;font-size:var(--text-support);font-weight:700}
  .agent-cases dd{margin:.15rem 0 0}
  .guide-reference,.stop-steps{font-size:var(--text-support);color:var(--muted)}
- .action.external-route,.routebar a.action.external-route,[data-theme=dark] .routebar a.action.external-route:first-child{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;min-height:44px;padding:.55rem .8rem;background:#984625;color:#fff;border:1px solid #984625;font-weight:700;text-decoration:none}
- .action.external-route:hover,.routebar a.action.external-route:hover{filter:brightness(.9)}
- .external-route .line-icon{width:1.1em;height:1.1em;flex:none}
- .routebar .external-route{position:relative;width:100%;padding-inline:2rem}
- .routebar .external-route .external-icon{position:absolute;right:.8rem;display:inline-flex}
+ .action.external-route,.routebar a.action.external-route,[data-theme=dark] .routebar a.action.external-route:first-child{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:fit-content;min-width:0;max-width:100%;min-height:36px;padding:6px 9px;background:var(--card);color:var(--ink);border:1px solid var(--border);border-radius:7px;font-size:.8rem;font-weight:600;line-height:1.3;text-decoration:none;text-align:start}
+ .action.external-route:hover,.routebar a.action.external-route:hover{background:color-mix(in srgb,var(--ink) 7%,var(--card));border-color:var(--muted)}
+ .action.external-route:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+ .external-route .line-icon{width:15px;height:15px;flex:none}
+ .external-route .external-icon{display:inline-flex;flex:none;opacity:.65}
+ .external-route .external-icon .line-icon{width:12px;height:12px}
  #day-heading:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;position:relative}
  #day-heading .day-title{min-width:0}
  #day-heading:has(.day-illustration){column-gap:clamp(6px,2vw,16px)}
@@ -293,16 +294,27 @@
  .copy-address{display:grid;place-items:center;flex:none;width:28px;min-height:24px;padding:0;border:0;background:transparent;color:var(--ink);cursor:pointer}
  .copy-address .line-icon{width:15px;height:15px}
  .copy-feedback{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
- .map-walking-metrics{font-size:.82rem;font-weight:650;color:var(--muted);margin:4px 0 8px}
  .walking-summary{margin:8px 0 12px;padding:0;color:var(--muted);font-size:clamp(.75rem,3.6vw,.875rem);white-space:nowrap;overflow-x:auto}
  .walking-details{color:var(--muted);font-size:var(--text-label)}
  .overview-row .row-copy{min-width:0;overflow:hidden}
  .overview-row .row-copy .day-summary{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .flight-summary{padding:10px 12px}
- .journey-group{margin:8px 0;padding:8px 10px}
+ .journey-stop{position:relative;margin:.65rem 0;padding-inline-start:1.25rem}
+ .journey-stop::before{content:'';position:absolute;left:6px;top:1.1rem;transform:translate(-50%,-50%);width:9px;height:9px;border:1.5px solid var(--primary);border-radius:50%;background:var(--paper)}
+ .journey-stop.has-suggested-start::before{top:.62rem}
+ .day-timeline:has(>.journey-stop:first-child)::before,.plain-timeline:has(>.journey-stop:first-child)::before{top:1.1rem}
+ .day-timeline:has(>.journey-stop.has-suggested-start:first-child)::before,.plain-timeline:has(>.journey-stop.has-suggested-start:first-child)::before{top:.62rem}
+ .journey-time{display:flex;align-items:center;gap:.45rem;margin:0 0 .3rem;color:var(--muted);font-size:var(--text-label)}
+ .journey-group{margin:0;padding:8px 10px;min-width:0}
  .journey-group ol{padding-inline-start:20px;margin:8px 0}
  .journey-group li+li{margin-top:10px}
  .journey-group p{margin:3px 0;font-size:var(--text-support)}
+ .journey-group .journey-steps{margin:10px 0;padding-inline-start:20px}
+ .journey-group .journey-steps li+li{margin-top:8px}
+ .journey-path,.journey-map-note{color:var(--muted)}
+ .journey-map-references{margin:8px 0 0;padding:6px 8px;background:transparent}
+ .journey-map-references summary,.journey-map-references a{font-size:var(--text-label)}
+ .journey-map-references a,.journey-leg-map{color:var(--muted);overflow-wrap:anywhere;font-size:var(--text-label)}
  .highlight-card.text-only{grid-column:1/-1}
  .highlight-card.text-only figure{margin:0}
  .highlight-card.text-only figcaption{font-size:var(--text-support)}
@@ -780,7 +792,14 @@ function mapsDirections(destination,origin,mode){
  return 'https://www.google.com/maps/dir/?'+query;
 }
 function mapsButton(label,url,mode){
- return '<a class="action external-route compact-row" href="'+esc(url)+'" target="_blank" rel="noopener">'+(mode==='walking'?lineIcon('walk'):'')+'<span>'+esc(label)+'</span><span class="external-icon">'+lineIcon('external')+'</span></a>';
+ let provider=local('Maps','地图');
+ try{
+  const host=new URL(url).hostname;
+  if(['www.google.com','maps.google.com','maps.app.goo.gl','goo.gl'].includes(host))provider=local('Google Maps','Google 地图');
+  else if(['uri.amap.com','www.amap.com','ditu.amap.com'].includes(host))provider=local('Amap','高德地图');
+ }catch{}
+ const caption=provider+' · '+label;
+ return '<a class="action external-route compact-row" href="'+esc(url)+'" target="_blank" rel="noopener" aria-label="'+esc(caption+local(' (opens in a new tab)','（在新标签页打开）'))+'">'+lineIcon('pin')+'<span>'+esc(caption)+'</span><span class="external-icon">'+lineIcon('external')+'</span></a>';
 }
 function stayFor(day){
  const name=day.lodging?.split(/ — | · /,1)[0];
@@ -794,8 +813,8 @@ function stayDetails({name,nameZh,address,bookingHotel}){
  const destination=usesAmap()?(address?.[1]||address?.[0]||nameZh||name):
   address?name+' '+address[0]:name;
  return (address?address.map(copyableAddress).join(''):'')+
-  '<div class="doc-actions">'+mapsButton(usesAmap()?local('Find stay in Amap','在高德地图查找住宿'):
-   local('Directions from my location','从当前位置出发'),mapsDirections(destination))+
+  '<div class="doc-actions">'+mapsButton(usesAmap()?local('Find stay','查找住宿'):
+   local('From here','从当前位置出发'),mapsDirections(destination))+
   documentLink(local('Open check-in voucher','打开入住凭证'),voucher)+'</div>';
 }
 function stayWidget(day,headline){
@@ -1020,7 +1039,7 @@ function timedStop(title,label,body,{schedule,photo,flight=false}={}){
 }
 function simpleDay(day){
  const d=translatedDay(trip[day]);
- return '<section>'+mapPanel(null,d.date)+dailyWalking(trip[day])+'<p>'+esc(formatTimes(d.summary))+'</p><div class="plain-timeline">'+
+ return '<section>'+mapPanel(null)+dailyWalking(trip[day])+'<p>'+esc(formatTimes(d.summary))+'</p><div class="plain-timeline">'+
   d.stops.map((stop,index)=>routeStop(stop,index,d)).join('')+'</div></section>';
 }
 function choiceLinks(choices){
@@ -1052,8 +1071,7 @@ function decodeShape(encoded){
  while(index<encoded.length){lat+=delta();lon+=delta();line.push([lat/1e6,lon/1e6]);}
  return line;
 }
-async function drawWalkingRoute(target,route,date){
- const metrics=document.querySelector('.map-walking-metrics');
+async function drawWalkingRoute(target,route){
  try{
   const key=route.walk.join('|');
   if(!walkingRoutes.has(key)){
@@ -1071,12 +1089,8 @@ async function drawWalkingRoute(target,route,date){
   if(map!==target)return;
   const line=L.polyline(result.legs.map(leg=>decodeShape(leg.shape)),{color:'#bb5836',weight:5,opacity:.96}).addTo(target);
   target.fitBounds(line.getBounds(),{padding:[24,24],maxZoom:16});
-  if(metrics){
-   metrics.textContent=walkingMetrics(date,{km:result.summary.length,minutes:Math.round(result.summary.time/60)});
-   metrics.title=local('Mapped walking segment only; daily allowances are shown separately.','仅地图步行路段，全天步行量另列。');
-  }
  }catch{
-  // The caption already has the saved walking summary or a daily estimate.
+  // Keep the saved map when the walking route service is unavailable.
  }
 }
 function point(key){return tripData.sections.points[key];}
@@ -1205,7 +1219,7 @@ function routeLeg(leg){
   '</span><details><summary class="compact-row"><span class="leg-title">'+esc(text(leg.title))+
   (leg.preview?'<small>'+esc(text(leg.preview))+'</small>':'')+'</span></summary><p>'+
   esc(text(point(leg.from).slice(2,4)))+' → '+esc(text(point(leg.to).slice(2,4)))+'</p>'+
-  transportSteps(leg.steps)+mapsButton(local('Directions for this leg','打开这一段路线'),directions(leg.from,leg.to,leg.mode))+
+  transportSteps(leg.steps)+mapsButton(local('Directions','路线'),directions(leg.from,leg.to,leg.mode))+
   '</details></div>';
 }
 function guideList(label,items){
@@ -1319,19 +1333,6 @@ function routeStop(stop,index,day){
     schedule:tripData.schedules[day.date]?.[index],photo,flight:/flight|航班/i.test(text(stop.type))
    });
 }
-function walkingMetrics(date,routeSummary){
- const steps=trip.find(day=>day.date===date)?.estimatedSteps??tripData.sections.estimatedSteps?.byDate?.[date];
- const hasSteps=Number.isSafeInteger(steps)&&steps>=0;
- if(!routeSummary&&!hasSteps)return '';
- const km=routeSummary?.km??steps*.00065;
- const minutes=routeSummary?.minutes??Math.round(km/2.5*60);
- const approx='~';
- const distance=new Intl.NumberFormat(local('en','zh-CN'),{maximumFractionDigits:1}).format(km);
- const count=hasSteps?new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(steps):'';
- return (routeSummary?local('Mapped segment · ','地图路段 · '):local('Daily estimate · ','全天估算 · '))+
-  approx+distance+local(' km',' 公里')+' · '+approx+minutes+local(' min moving',' 分钟行走')+
-  (!routeSummary&&count?' · '+count+local(' Steps',' 步'):'');
-}
 function walkingSummaryData(day){
  const route=tripData.sections.route[day.date];
  const estimates=tripData.sections.estimatedSteps??{};
@@ -1390,30 +1391,58 @@ function dailyWalking(day){
  if(!data)return '';
  const steps=data.total,km=steps*.00065,minutes=Math.round(km/2.5*60);
  const number=value=>new Intl.NumberFormat(local('en','zh-CN'),{maximumFractionDigits:1}).format(value);
- return '<p class="walking-summary">'+number(steps)+local(' steps',' 预计步数')+' · '+number(km)+local(' km',' 公里')+
-  ' · '+minutes+local(' min moving',' 分钟行走')+'</p>';
+ const explanation=local('Estimated daily walking at 0.65 m per step and 2.5 km/h; moving time excludes stops.',
+  '按每步 0.65 米及每小时 2.5 公里估算全天步行；行走时间不含停留。');
+ return '<p class="walking-summary" title="'+esc(explanation)+'">~'+number(km)+local(' km',' 公里')+' · '+number(steps)+local(' steps',' 步')+
+  ' · ~'+minutes+local(' min',' 分钟')+'</p>';
+}
+function journeyMap(group){
+ const legs=group.legs??[];
+ if(!legs.length)return null;
+ const urls=legs.map(leg=>{try{return new URL(leg.map);}catch{return null;}});
+ if(!urls.every(url=>url&&['www.google.com','maps.google.com'].includes(url.hostname)&&
+  url.pathname.startsWith('/maps/dir')&&url.searchParams.get('origin')&&url.searchParams.get('destination')&&
+  ['walking','transit'].includes(url.searchParams.get('travelmode'))))return null;
+ const url=new URL('https://www.google.com/maps/dir/');
+ url.searchParams.set('api','1');
+ url.searchParams.set('origin',urls[0].searchParams.get('origin'));
+ url.searchParams.set('destination',urls.at(-1).searchParams.get('destination'));
+ url.searchParams.set('travelmode',urls.some(url=>url.searchParams.get('travelmode')==='transit')?'transit':'walking');
+ return url.href;
+}
+function journeyReferenceLabel(leg){
+ try{
+  const url=new URL(leg.map);
+  if(['uri.amap.com','www.amap.com','ditu.amap.com'].includes(url.hostname)&&url.pathname==='/search')return local('Destination search','目的地搜索');
+ }catch{}
+ return local('Leg map','分段地图');
 }
 function journeyGroups(config,placement,sourceOrder){
  return (config?.journey??[]).filter(group=>group.placement===placement&&
-  (placement!=='before'||group.sourceOrder===sourceOrder)).map(group=>
+  (placement!=='before'||group.sourceOrder===sourceOrder)).map(group=>{
+  const map=journeyMap(group);
+  const references=group.legs.map(leg=>'<li><a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
+   esc(journeyReferenceLabel(leg))+' · '+esc(text(leg.from))+' → '+esc(text(leg.to))+'</a></li>').join('');
+  return '<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+
+  (group.suggestedStart?'<p class="journey-time"><time class="rail-time" datetime="'+esc(group.suggestedStart)+'">'+esc(formatTimes(group.suggestedStart))+'</time><span>'+local('Suggested start','建议出发')+'</span></p>':'')+
   '<details class="journey-group"><summary>'+esc(text(group.title))+'</summary>'+
-  readableParagraph(group.note)+'<ol>'+group.legs.map(leg=>'<li><strong>'+esc(text(leg.from))+' → '+esc(text(leg.to))+'</strong><p>'+
-   esc(text(leg.mode))+' · '+esc(text(leg.duration))+'</p>'+readableParagraph(leg.note)+
-   mapsButton(local('Map for this leg','这一段地图'),externalUrl(leg.map))+'</li>').join('')+'</ol></details>').join('');
+  readableParagraph(group.note)+(map?mapsButton(local('Full route','全程'),map)+
+   '<p class="journey-map-note">'+local('Google Maps may suggest different services; check against the transfer plan below.',
+    'Google 地图可能推荐不同班次，请核对下方换乘计划。')+'</p>':'')+
+  '<ol class="journey-steps">'+group.legs.map(leg=>'<li><p><strong>'+esc(text(leg.mode))+'</strong> · '+esc(text(leg.duration))+'</p>'+
+   '<p class="journey-path">'+esc(text(leg.from))+' → '+esc(text(leg.to))+'</p>'+readableParagraph(leg.note)+
+   (map?'':'<a class="journey-leg-map" href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+esc(journeyReferenceLabel(leg))+'</a>')+'</li>').join('')+'</ol>'+
+  (map?'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+'</details></div>';
+ }).join('');
 }
-function mapPanel(config,date){
- const metrics=config?.walkSummary?walkingMetrics(date,config.walkSummary):config?.walk?.length?
-  local('Walking route distance not measured.','步行路线距离尚未测量。'):'';
- const details=config?.walkSummary?local('Mapped segment only; this is not the entire day’s walking.','仅地图路段，并非全天步行总量。'):
-  local('Daily walking estimate based on 0.65 m per step and 2.5 km/h','按每步 0.65 米及每小时 2.5 公里估算全天步行');
- const mapMarkup=config?'<div id="day-map" class="map" aria-label="'+local('Map of the day’s route','当天路线地图')+'"></div>':'';
- return mapMarkup+(metrics?'<p class="map-walking-metrics" title="'+esc(details)+'">'+esc(metrics)+'</p>':'');
+function mapPanel(config){
+ return config?'<div id="day-map" class="map" aria-label="'+local('Map of the day’s route','当天路线地图')+'"></div>':'';
 }
 function routePanel(route,day){
  const actions=route.actions?.map(action=>link(...action))??[];
  const locations=route.locations?.map(([label,key])=>mapsButton(text(label),mapPoint(key)))??[];
  const links=[...actions,...locations];
- return mapPanel(route.map,day.date)+dailyWalking(trip.find(entry=>entry.date===day.date))+(links.length?'<div class="routebar">'+links.join('')+'</div>':'')+
+ return mapPanel(route.map)+dailyWalking(trip.find(entry=>entry.date===day.date))+(links.length?'<div class="routebar">'+links.join('')+'</div>':'')+
   journeyGroups(route,'start')+'<section class="day-timeline">'+route.stops.map((stop,index)=>routeStop(stop,index,day)).join('')+'</section>'+journeyGroups(route,'dinner')+dinnerOptions(route.dinner)+journeyGroups(route,'end');
 }
 function addRoutePins(target,markers){
@@ -1458,7 +1487,7 @@ function showMap(route,date){
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:19}).addTo(map);
  map.fitBounds(route.fit.map(key=>point(key).slice(0,2)),{padding:[26,26],maxZoom:15});
  addRoutePins(map,route.markers);
- if(route.walk?.length)drawWalkingRoute(map,route,date);
+ if(route.walk?.length)drawWalkingRoute(map,route);
 }
 function show(day){
  selectedDay=day;selectView('day');
@@ -1480,7 +1509,7 @@ function show(day){
  const hotel=tripData.sections.bookings?.hotel;
  const cards=hotel?.dates?.includes(current.date)?hotelCard(hotel):'';
  const recommendation=dayRecommendation(current,arrival?.agentRecommendation??route?.agentRecommendation??current.agentRecommendation);
- if(arrival)panel.innerHTML=mapPanel(arrival.map,current.date)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
+ if(arrival)panel.innerHTML=mapPanel(arrival.map)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current)+recommendation+cards;
  else panel.innerHTML=simpleDay(day)+cards+recommendation;
  panel.insertAdjacentHTML('afterbegin',flightCards(current.date));

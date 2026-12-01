@@ -35,13 +35,17 @@ function tripRows(start) {
     preTrip: true, status: 'private-metadata-flight-status',
     travellers: [{ id: 'example', en: 'Example Traveller', zh: '示例旅客', bookingCode: 'TEST01', seat: '12A', ticket: 'https://drive.google.com/file/d/synthetic-ticket/view', confirmationEmail: 'synthetic-only@example.invalid',
       fareClass: 'private-metadata-fare', addOns: ['private-metadata-addon'],
-      cabinBaggage: 'private-metadata-baggage', seatSelection: 'private-metadata-seat-selection' }]
+      cabinBaggage: 'private-metadata-baggage', checkedBaggage: 'private-metadata-checked-baggage', seatSelection: 'private-metadata-seat-selection' }]
   };
   return [headers, day(0), day(1), illustration,
     section('overview', { mapProvider: start === 0 ? 'google' : 'amap' }),
-    section('bookings', { hotel: { name: 'Example Hotel', voucher: 'https://example.org/private-voucher.pdf' },
+    section('bookings', { hotel: { name: 'Example Hotel', voucher: 'https://example.org/private-voucher.pdf',
+      roomCount: 2, roomType: 'private-metadata-room', totalPaid: 432.10, currency: 'USD',
+      paymentMethod: 'private-metadata-payment', specialRequests: ['private-metadata-request'] },
       paymentReceipts: [{ bookingCode: 'PRIVATE-RECEIPT', currency: 'SGD', total: 123.45, baseFare: 100,
-        taxes: 20, processingFee: 3.45, status: 'private-metadata-receipt-status', source: 'private-metadata-receipt-source' }],
+        taxes: 20, processingFee: 3.45, status: 'private-metadata-receipt-status', source: 'private-metadata-receipt-source' },
+        { bookingCode: 'PRIVATE-MILEAGE', currency: 'USD', total: 100, miles: 1000, milesDiscount: 10,
+          includes: ['private-metadata-inclusion'], source: 'private-metadata-redemption' }],
       documents: [{ name: ['Insurance', '保险'], category: 'insurance', url: 'https://example.org/private-insurance.pdf' }],
       flights: [flight, { date: date(start + 1), label: '2 January 2099', number: 'ZZ102', route: 'Example Airport → Sample Airport', routeZh: '示例机场 → 样本机场', time: '09:00' }] }),
     section('finances', { currency: 'SGD', byCategory: { Flights: 300000, Activities: 15194 } }),
@@ -72,6 +76,7 @@ function tripRows(start) {
       artwork: { subject: ['Garden', '花园'], place: ['Example City', '示例城市'],
         season: ['Winter', '冬季'], source: 'https://example.org/art' },
       journey: [{ id: 'outbound-' + start, placement: 'before', sourceOrder: 1,
+        suggestedStart: '08:40',
         title: ['Hotel to garden', '酒店到花园'], legs: [{ from: ['Example Hotel', '示例酒店'],
           to: ['Example Garden', '示例花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'],
           map: start === 0 ? 'https://www.google.com/maps/' : 'https://uri.amap.com/search?keyword=example' }] }],
@@ -199,12 +204,15 @@ async function main() {
       const files = ['trips.json', 'index.html', 'sample/index.html'];
       for (const file of files) {
         const text = fs.readFileSync(path.join(app, 'dist', file), 'utf8');
-        assert.doesNotMatch(text, /confirmationEmail|synthetic-only@example.invalid|private-voucher|private-insurance|fareClass|addOns|cabinBaggage|seatSelection|preTrip|paymentReceipts|private-metadata|PRIVATE-RECEIPT/);
+        assert.doesNotMatch(text, /confirmationEmail|synthetic-only@example.invalid|private-voucher|private-insurance|fareClass|addOns|cabinBaggage|checkedBaggage|seatSelection|preTrip|paymentReceipts|roomCount|roomType|totalPaid|paymentMethod|specialRequests|private-metadata|PRIVATE-RECEIPT/);
         for (const detail of ['Example Traveller', '示例旅客', '12A', 'TEST01', 'https://drive.google.com/file/d/synthetic-ticket/view']) {
           assert.ok(text.includes(detail), 'Authorized flight detail missing from ' + file);
         }
       }
       assert.ok(fs.readFileSync(first, 'utf8').includes('confirmationEmail'), 'Source snapshot must retain email metadata');
+      for (const trip of Object.values(JSON.parse(fs.readFileSync(path.join(app, 'dist/trips.json'), 'utf8')).trips)) {
+        assert.equal(Object.hasOwn(trip.sections.bookings.hotel, 'currency'), false, 'Hotel currency remains source-only');
+      }
       assert.equal(JSON.stringify(JSON.parse(fs.readFileSync(first)).example), JSON.stringify(fixture.example), 'All source-only metadata must remain intact');
       const outputBefore = files.map(file => fs.readFileSync(path.join(app, 'dist', file), 'utf8'));
       for (const [change, errorPattern] of [
@@ -212,6 +220,10 @@ async function main() {
         [bookings => { bookings.documents.pop(); }, /Unapproved itinerary/],
         [bookings => { delete bookings.flights[0].travellers[0].ticket; }, /Unapproved itinerary/],
         [bookings => { bookings.paymentReceipts.pop(); }, /Unapproved itinerary/],
+        [bookings => { delete bookings.hotel.roomCount; }, /Unapproved itinerary/],
+        [bookings => { bookings.hotel.specialRequests = [{}]; }, /Invalid source metadata shape/],
+        [bookings => { bookings.hotel.unexpected = 'private-metadata-unknown'; }, /Unsupported Website Data field/],
+        [bookings => { delete bookings.paymentReceipts[1].includes; }, /Missing source metadata field/],
         [bookings => { bookings.paymentReceipts[0].unexpected = 'private-metadata-unknown'; }, /Unsupported Website Data field/],
         [bookings => { bookings.flights[0].travellers[0].addOns = [{}]; }, /Invalid source metadata shape/],
         [bookings => { bookings.flights[0].date = date(-1); }, /Flight date\/scope does not match/],

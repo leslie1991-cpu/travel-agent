@@ -47,6 +47,25 @@ for an Amap trip. A destination-search link must explicitly say that navigation
 is incomplete until its origin/entrance is selected; do not claim it is verified
 turn-by-turn directions.
 
+An optional `suggestedStart` stores a local `HH:MM` departure time on a journey
+group. It appears above the travel disclosure as “Suggested start” / “建议出发”,
+using 12-hour English and 24-hour Chinese time. Keep it a planning suggestion,
+supported by the first activity's scheduled time and door-to-door transfer
+allowance; retain timetable caveats in `note`. If absent, the renderer shows the
+timeline marker without inventing a time. The marker aligns travel groups with
+the activity rail so the line starts at a circle rather than inside a card.
+This additive field still needs documenting in the shared Website Schema.
+
+For a journey whose saved links are Google Maps walking/transit directions, the
+renderer provides one primary end-to-end directions button using the first origin
+and final destination. The transfer list stays compact, and the original leg maps
+remain in a closed “Individual map references” disclosure. Google Maps may choose
+different trains or paths: transit links cannot force intermediate waypoints, so
+the UI retains the saved transfer plan and its timetable caveats. These generated
+directions are not a claim that a particular service or interchange was verified.
+Other map providers retain small links alongside the relevant steps; Amap search
+links stay labelled “Destination search” / “目的地搜索”. No Sheet links are replaced.
+
 `placement` is `start`, `before`, `dinner`, or `end`. A `before` group also takes
 `sourceOrder`, referring to the original A:J stop order, never an overlay-card
 index. Other placements must omit it. Arrival configurations use start/dinner/end;
@@ -80,6 +99,12 @@ For a route with a map, add a `points` row and refer to these point keys in the 
   ]
 }
 ```
+
+## Date navigation
+
+The date-bar arrows browse the previous or next group of five dates without
+changing the open itinerary. Tap a visible date to open that day. Arrows disable
+at the first and last pages; labels are available in English and Chinese.
 
 ## Day banner artwork
 
@@ -195,18 +220,35 @@ Sheets/private audits, and omitted from every export:
 
 | Source path under `bookings` | Shape |
 | --- | --- |
-| `flights[].travellers[].fareClass`, `.cabinBaggage`, `.seatSelection` | String |
+| `flights[].travellers[].fareClass`, `.cabinBaggage`, `.checkedBaggage`, `.seatSelection` | String |
 | `flights[].travellers[].addOns` | Array of strings (may be empty) |
 | `flights[].preTrip` | Boolean |
 | `flights[].status` | String; distinct from supported traveller-level `status` |
 | `paymentReceipts` | Array of the receipt records described below |
+| `hotel.roomCount` | Positive safe integer |
+| `hotel.roomType`, `hotel.currency`, `hotel.paymentMethod` | String |
+| `hotel.totalPaid` | Finite number |
+| `hotel.specialRequests` | Array of strings (may be empty) |
 
-Each receipt requires string `bookingCode`, `currency`, `status`, `source`, and
+An airfare receipt requires string `bookingCode`, `currency`, `status`, `source`, and
 finite numeric `total`, `baseFare`, `taxes`. Optional `processingFee` and `changeFee`
 are finite numbers; optional `approvedPayments` is an array of finite numbers.
+The separate mileage-redemption receipt shape requires string `bookingCode`,
+`currency` and `source`, finite numeric `total`, nonnegative safe-integer `miles`,
+and a string array `includes`. Optional `milesDiscount` is a finite number.
+The presence of `miles`, `milesDiscount` or `includes` selects this shape; mixing
+airfare-only fields into it is rejected. Airfare receipts retain all their
+existing required fields. Neither receipt shape is exported.
 Other receipt keys, nested objects, misplaced metadata and incorrect types fail
 before export filtering. These metadata fields grant no additional public-flight
 permissions and are omitted from restricted exports too.
+
+Hotel room, payment and special-request metadata is recognized only at
+`bookings.hotel`, preserved in Sheets/private source audits, and omitted from
+both public and restricted exports. Adding these six source fields does not
+change the public hotel card or authorize exposing hotel payments or requests.
+Unexpected hotel keys and nested request objects still fail validation before
+filtering; the full source remains subject to the unchanged preservation gate.
 
 Source-only `preTrip` does not generate a public `scope` or waive flight-date
 validation. An out-of-itinerary flight still needs the existing `scope` field
