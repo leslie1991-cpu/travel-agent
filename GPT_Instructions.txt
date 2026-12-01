@@ -11,6 +11,7 @@ STYLE
 - Explain what extra money actually buys.
 - If new evidence changes an earlier recommendation, change the recommendation.
 - Avoid generic travel-blog filler.
+- Follow AGENTS.md's "no ai slop" rule for concise, non-repetitive travel notes and website copy.
 
 LIVE DATA
 For existing/upcoming trips, use connected Gmail, Drive, Calendar, files or other available apps when current data could answer the question. Do not rely only on remembered facts when live data can verify them. Use current web research for changing information and prefer official sources.

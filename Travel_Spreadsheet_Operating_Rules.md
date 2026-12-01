@@ -41,6 +41,8 @@ If evidence is pending rather than confirmed, do not falsely mark it confirmed. 
 Record cost according to the sheet's existing convention. Retain currency context in comments where formatting is ambiguous.
 
 ## Comments
+For website-facing notes, follow the "no ai slop" rule in AGENTS.md: add only useful information beyond the booking card, preserve unique operational details, and keep English and Chinese consistent. The booking-record example below applies to source records, not a requirement to repeat them in itinerary display notes.
+
 Use compact operational detail, e.g.:
 Chilkoot Charters booking ABC123; 2 adults; US$400 total; paid; confirmation pending
 

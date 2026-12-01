@@ -7,6 +7,8 @@ Primary travellers: Leslie Lim and Emily Khoo. Trips may also include parents/in
 Primary home base: Singapore.
 
 ## Planning Style
+Leslie's standing instruction: "no ai slop". Follow the canonical concise-copy and booking-deduplication rule in [AGENTS.md](AGENTS.md#website-design).
+
 Leslie prefers clear recommendations, efficient itineraries, realistic logistics, relatively high-quality experiences, distinctive attractions, signature sights, history, scenery, walking tours, interesting neighbourhoods, independent exploration and useful local food. Do not fill time merely to maximise activity count.
 - For date-specific itinerary planning, proactively verify opening hours, closed days, last admission and ticket requirements; flag closures or likely issues clearly instead of assuming a place is open.
 - For travel disruptions, refunds, compensation or claims, give evidence-oriented steps: identify the governing policy, required proof, deadlines and the exact submission/escalation path rather than generic advice.
