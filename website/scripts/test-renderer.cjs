@@ -446,6 +446,7 @@ function checkSingleFlightWidget() {
     ctx.document.documentElement.lang = language;
     const result = ctx.routeStop(route.stops[0], 0, day);
     assert.doesNotMatch(result, /test-flight-stop|ZZ101|07:00/);
+    assert.match(result, /^<div class="timeline-note"><p>/, 'Standalone flight notes stay in the content column beside the rail');
     assert.match(result, language === 'en' ? /Parents connect the previous day/ : /父母于前一天接驳/);
   }
   assert.equal(JSON.stringify({ day, tripData }), before, 'Display deduplication preserves source records');
@@ -477,6 +478,7 @@ function checkTransferThenCheckIn() {
     const output = route.stops.map((stop, index) => ctx.routeStop(stop, index, day)).join('');
     assert.equal((output.match(/<details/g) ?? []).length, 2, 'Journey followed directly by check-in; no duplicate transfer or walking-estimate widget');
     assert.match(output, /Taxi · ~50–75 min/);
+    assert.match(output, /<\/details><div class="timeline-note"><p>/, 'Transfer notes align with the journey card, clear of the rail');
     assert.match(output, language === 'en' ? /Hotel check-in/ : /酒店入住/);
     assert.match(output, language === 'en' ? /Drop bags and rest/ : /寄存行李并休息/);
   }
@@ -504,6 +506,7 @@ function checkIncrementalHotelAndWalking() {
     ctx.document.documentElement.lang = language;
     const hotelOutput = ctx.routeStop(route.stops[0], 0, day);
     assert.equal((hotelOutput.match(/test-hotel/g) ?? []).length, 1);
+    assert.match(hotelOutput, /class="timed-stop stop"/, 'Hotel check-in uses the same timeline column as other stops');
     assert.doesNotMatch(hotelOutput, /test-stop/);
     assert.match(hotelOutput, language === 'en' ? /Adjoining rooms pending/ : /相邻房间待确认/);
     const garden = ctx.routeStop(route.stops[1], 1, day);

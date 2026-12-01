@@ -85,6 +85,8 @@
  .plain-timeline{position:relative}
  .plain-timeline:before{content:'';position:absolute;border-left:1px solid var(--primary)}
  .day-timeline .leg{margin-left:1.25rem}
+ .timeline-note{padding-inline-start:1.25rem;margin:.4rem 0 .65rem;min-width:0}
+ .timeline-note>p{margin:.3rem 0;font-size:var(--text-support)}
  .day-timeline .leg-icon{left:-1.62rem;top:.58rem;width:1.5rem;height:1.5rem;background:var(--paper)}
  .timed-stop::before{content:'';position:absolute;left:6px;top:1.46rem;transform:translate(-50%,-50%);width:9px;height:9px;border:1.5px solid var(--primary);border-radius:50%;background:var(--paper)}
  .timed-stop:has(>.rail-time)::before,.day-timeline:has(>.timed-stop:first-child>.rail-time)::before,.plain-timeline:has(>.timed-stop:first-child>.rail-time)::before{top:.62rem}
@@ -1354,8 +1356,8 @@ function routeStop(stop,index,day){
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+(flight?'':photos)+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
- if(hotel)return groups+(groups?'':routeLeg(stop.leg))+'<div class="stop"><div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
- return groups+(groups?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?body:timedStop(text(stop.title),text(stop.time),body,{
+ if(hotel)return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop"><div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
+ return groups+(groups?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?(body?'<div class="timeline-note">'+body+'</div>':''):timedStop(text(stop.title),text(stop.time),body,{
     schedule:tripData.schedules[day.date]?.[index],photo,flight:/flight|航班/i.test(text(stop.type))
    }));
 }
