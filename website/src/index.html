@@ -107,6 +107,13 @@
  .stop .attraction-guide summary,.stop .read-more summary{padding-block:.35rem}
  .agent-notes{margin:.6rem 0;padding-inline-start:1.2rem;font-size:var(--text-support)}
  .agent-notes li+li{margin-top:.4rem}
+ .city-guide{margin:8px 0;padding:0;border:0;background:transparent}
+ .city-guide>summary{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--card);font-size:var(--text-support);font-weight:500;list-style:none}
+ .city-guide>summary::-webkit-details-marker{display:none}
+ .city-guide>summary::after{content:"+";font-size:1rem}
+ .city-guide[open]>summary::after{content:"−"}
+ .city-guide-body{margin-top:7px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--card);font-size:var(--text-main);overflow-wrap:anywhere}
+ .city-guide-body h4{margin:12px 0 4px}.city-guide-body h4:first-child{margin-top:0}.city-guide-body p{margin:4px 0}.city-guide-body ul{margin:4px 0;padding-inline-start:1.2rem}
  .guide-reference,.stop-steps{font-size:var(--text-support);color:var(--muted)}
  .action.external-route,.routebar a.action.external-route,[data-theme=dark] .routebar a.action.external-route:first-child{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:fit-content;min-width:0;max-width:100%;min-height:32px;padding:4px 7px;background:var(--card);color:var(--ink);border:1px solid var(--border);border-radius:6px;font-size:.78rem;font-weight:500;line-height:1.25;text-decoration:none;text-align:start}
  .action.external-route:hover,.routebar a.action.external-route:hover{background:color-mix(in srgb,var(--ink) 7%,var(--card));border-color:var(--muted)}
@@ -1204,6 +1211,18 @@ function dayRecommendation(day,plan){
  return advice?'<details class="agent-suggestion"><summary>'+local('Agent Recommendation','行程助手建议')+
   '</summary>'+advice+'</details>':'';
 }
+function renderCityGuide(guide){
+ if(!guide)return '';
+ const name=text(guide.name);
+ return '<details class="city-guide"><summary>'+esc(local('About ','认识')+name)+
+  (guide.optional?esc(local(' (optional visit)','（可选行程）')):'')+'</summary><div class="city-guide-body">'+
+  readableParagraph(guide.overview)+
+  '<h4>'+local('History','历史')+'</h4>'+readableParagraph(guide.history)+
+  '<h4>'+local('Culture and character','文化与城市性格')+'</h4>'+readableParagraph(guide.culture)+
+  '<h4>'+local('Why it matters','重要之处')+'</h4>'+readableParagraph(guide.significance)+
+  guideList(local('Known for','当地特色'),guide.knownFor)+guideList(local('A few interesting facts','趣味小知识'),guide.facts)+
+  sourceLinks(guide.sources)+'</div></details>';
+}
 function routeLeg(leg){
  if(!leg)return '';
  return '<div class="leg"><span class="leg-icon" aria-hidden="true">'+leg.icons.map(lineIcon).join('')+
@@ -1517,7 +1536,7 @@ function show(day){
  if(arrival)panel.innerHTML=mapPanel(arrival.map)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current)+recommendation+cards;
  else panel.innerHTML=simpleDay(day)+cards+recommendation;
- panel.insertAdjacentHTML('afterbegin',flightCards(current.date));
+ panel.insertAdjacentHTML('afterbegin',renderCityGuide(header?.cityGuide)+flightCards(current.date));
  panel.insertAdjacentHTML('beforeend',planningItems(current.date));
  addDayWeather(entry,banner);
  const mapConfig=arrival?.map??route?.map;

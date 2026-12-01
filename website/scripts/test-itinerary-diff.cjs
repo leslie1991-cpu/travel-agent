@@ -274,6 +274,24 @@ function testImportAndRelease() {
   }
 }
 
+function testCityGuidePreservation() {
+  const before = dataset();
+  before.trips.example.sections.route['2099-01-01'] = { title: ['Example day', '示例日'],
+    cityGuide: { id: 'example-city', history: ['A trading port.', '贸易港口。'],
+      sources: [{ url: 'https://example.org/history', label: ['City archive', '城市档案'] }] } };
+  for (const remove of [
+    config => { delete config.cityGuide; },
+    config => { delete config.cityGuide.history; },
+    config => { config.cityGuide.sources = []; }
+  ]) {
+    const after = clone(before);
+    remove(after.trips.example.sections.route['2099-01-01']);
+    assert.throws(() => enforcePreservation(compareItineraries(before, after)), /Unapproved itinerary/,
+      'City profile text and references participate in the existing removal gate');
+  }
+}
+
+testCityGuidePreservation();
 testDiffs();
 testGuideLabels();
 testImportAndRelease();

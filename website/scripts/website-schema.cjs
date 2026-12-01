@@ -20,8 +20,8 @@ const shapes = {
   'bookings.hotel': 'address addressZh breakfast breakfastZh cancellation cancellationZh checkIn checkInZh checkOut checkOutZh dates name nameZh phone phoneHref voucher',
   'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope',
   'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh',
-  arrival: 'journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
-  route: 'journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
+  arrival: 'cityGuide journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
+  route: 'cityGuide journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
   'route.walkingPlan.schedule[]': 'time activity',
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
@@ -50,6 +50,8 @@ const shapes = {
 shapes['bookingChecklist.items[].restaurantOptions[]'] = shapes['route.stops[].guide.restaurants[]'];
 
 for (const section of ['arrival', 'route']) {
+  shapes[section + '.cityGuide'] = 'id name overview history culture significance knownFor facts sources optional';
+  shapes[section + '.cityGuide.sources[]'] = 'url label';
   shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart';
   shapes[section + '.journey[].legs[]'] = 'from to mode duration map note';
   shapes[section + '.map'] = 'fit label loading markers walk walkSummary';
@@ -259,14 +261,39 @@ function guide(value, label, checkImage, warnings) {
 }
 
 function sectionKeys(sections, trip, options) {
+  const cities = new Set();
   for (const [name, value] of Object.entries(sections)) {
     assert.ok(names.has(name), 'Unsupported Website Data configuration: ' + trip + '/' + name);
     if (name === 'arrival' || name === 'route') {
-      Object.entries(value).forEach(([day, config]) => keys(config, name, trip + '/' + name + ' ' + day, options));
+      Object.entries(value).forEach(([day, config]) => {
+        const label = trip + '/' + name + ' ' + day;
+        keys(config, name, label, options);
+        if (config.cityGuide !== undefined) {
+          cityGuide(config.cityGuide, label + '.cityGuide');
+          assert.ok(!cities.has(config.cityGuide.id), 'City guide must appear once per trip: ' + label);
+          cities.add(config.cityGuide.id);
+        }
+      });
     } else {
       keys(value, name, trip + '/' + name, options);
     }
   }
+}
+
+function cityGuide(guide, label) {
+  assert.ok(guide && typeof guide === 'object' && !Array.isArray(guide), 'Expected city guide object: ' + label);
+  assert.match(guide.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable city guide ID: ' + label);
+  for (const field of ['name', 'overview', 'history', 'culture', 'significance']) pair(guide[field], label + '.' + field);
+  for (const field of ['knownFor', 'facts']) {
+    assert.ok(Array.isArray(guide[field]) && guide[field].length > 0, 'Add city guide ' + field + ': ' + label);
+    guide[field].forEach((item, index) => pair(item, label + '.' + field + '[' + index + ']'));
+  }
+  assert.ok(Array.isArray(guide.sources) && guide.sources.length > 0, 'Add city guide sources: ' + label);
+  guide.sources.forEach((source, index) => {
+    url(source.url, label + '.sources[' + index + '].url');
+    pair(source.label, label + '.sources[' + index + '].label');
+  });
+  if (guide.optional !== undefined) assert.equal(typeof guide.optional, 'boolean', 'Expected optional city visit flag: ' + label);
 }
 
 function walking(value, label) {
@@ -337,7 +364,7 @@ function planning(value, label) {
   }
 }
 
-module.exports = { artwork, bookingChecklist, date, guide, pair, present, planning, recommendation, sectionKeys, shapes, url, walking, walkingPlan };
+module.exports = { artwork, bookingChecklist, cityGuide, date, guide, pair, present, planning, recommendation, sectionKeys, shapes, url, walking, walkingPlan };
 
 // Additive transport groups are anchored to original source orders, never new stop indices.
 function journey(groups, label, sourceCount, provider = 'google') {

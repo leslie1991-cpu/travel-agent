@@ -35,6 +35,44 @@ Bilingual strings can be supplied as `["English", "中文"]`. Copy the correspon
 | `arrival YYYY-MM-DD` | Transfer title, start, end, transport legs, directions, optional map and photo, and an optional taxi or transit fallback. |
 | `route YYYY-MM-DD` | Optional map and directions, timed stop cards, transport legs, photos, guides, choices, shopping suggestions, and grouped dinner options. Use `sourceOrder` to add media or transport legs to a stop from A:J without copying its time, title, or details. A date without a route uses the stops in A:J. |
 
+### First-visit destination profiles
+
+Add `cityGuide` to the existing `arrival YYYY-MM-DD` or `route YYYY-MM-DD`
+configuration on the destination's first visit date. Use one stable, lowercase
+slug `id` per destination, unique across both section types within a trip.
+The renderer shows a compact, initially closed “About [place]” / “认识[地点]”
+disclosure. Keep profiles factual, referenced and independent of the day's
+activity descriptions. Write an approachable encyclopedia entry with meaningful
+geographic, historical and cultural context, rather than a short tourism slogan.
+
+Required bilingual `[English, Chinese]` fields are `name`, `overview`, `history`,
+`culture` and `significance`. `knownFor` and `facts` are nonempty arrays of
+bilingual pairs. `sources` is a nonempty array of `{url, label}` objects, with
+an HTTPS URL and a bilingual label. Optional `optional: true` labels a pending
+visit without confirming it. Unexpected keys and duplicate destination IDs fail
+validation. The profile remains public editorial content; do not include private
+booking or traveller details.
+
+```json
+{
+  "cityGuide": {
+    "id": "example-city",
+    "name": ["Example City", "示例城市"],
+    "overview": ["A regional centre beside a river.", "河畔的地区中心。"],
+    "history": ["Its river port supported regional trade.", "河港支持了区域贸易。"],
+    "culture": ["Traditional crafts remain part of daily life.", "传统工艺仍融入日常生活。"],
+    "significance": ["The port connected neighbouring regions.", "港口连接周边地区。"],
+    "knownFor": [["River markets", "河畔市场"]],
+    "facts": [["The old market became a public square.", "老市场成为公共广场。"]],
+    "sources": [{"url": "https://example.org/history", "label": ["City archive", "城市档案"]}]
+  }
+}
+```
+
+The shared Website Schema must document this addition before release. If its
+workbook is inaccessible, report the exact access failure and hand over the
+field definitions above for a verified append; do not claim synchronization.
+
 ### Journey groups
 
 Both `route YYYY-MM-DD` and `arrival YYYY-MM-DD` accept a `journey` array.

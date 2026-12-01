@@ -538,7 +538,38 @@ function checkNaturalRecommendations() {
   console.log('Recommendations use natural bilingual bullets, preserve useful advice and sources, omit empty/repeated items and retain source fields.');
 }
 
+function checkCityGuide() {
+  const ctx = renderer(['renderCityGuide', 'readableParagraph', 'guideList', 'sourceLinks', 'externalUrl', 'formatTimes']);
+  const guide = { id: 'example-city', name: ['Example City', '示例城市'], history: ['A former trading town.', '昔日的贸易城镇。'],
+    overview: ['A city on a river.', '河畔城市。'], culture: ['Traditional crafts.', '传统工艺。'],
+    significance: ['A centre for regional crafts.', '区域工艺中心。'], knownFor: [['Local tea', '当地茶叶']],
+    facts: [['The old town follows the river.', '旧城沿河发展。']], sources: [{ url: 'https://example.org/history', label: ['City museum', '城市博物馆'] }] };
+  const before = JSON.stringify(guide);
+  assert.equal(ctx.renderCityGuide(undefined), '');
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const output = ctx.renderCityGuide(guide);
+    assert.equal((output.match(/<details/g) ?? []).length, 1, 'A single compact disclosure, without nested widgets');
+    assert.doesNotMatch(output, /<details[^>]*\bopen/);
+    assert.match(output, language === 'en' ? /About Example City/ : /认识示例城市/);
+    assert.match(output, language === 'en' ? /A city on a river/ : /河畔城市/);
+    assert.match(output, language === 'en' ? /A former trading town/ : /昔日的贸易城镇/);
+    assert.match(output, language === 'en' ? /Traditional crafts/ : /传统工艺/);
+    assert.match(output, language === 'en' ? /Local tea/ : /当地茶叶/);
+    assert.match(output, language === 'en' ? /The old town follows the river/ : /旧城沿河发展/);
+    assert.match(output, /https:\/\/example.org\/history/);
+    const optional = ctx.renderCityGuide({ ...guide, optional: true });
+    assert.match(optional, language === 'en' ? /optional visit/ : /可选行程/);
+  }
+  assert.equal(JSON.stringify(guide), before);
+  ctx.document.documentElement.lang = 'en';
+  assert.match(ctx.renderCityGuide({ ...guide, name: ['City <script>', '示例城市'] }), /City &lt;script&gt;/);
+  console.log('City introductions are one closed bilingual About disclosure with history, significance, specialties, facts and sources; optional visits labelled.');
+}
+
+
 async function main() {
+  checkCityGuide();
   checkNaturalRecommendations();
   checkIncrementalHotelAndWalking();
   checkSingleFlightWidget();

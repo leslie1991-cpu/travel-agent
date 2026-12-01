@@ -16,6 +16,7 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 
 ## Layout and media
 
+- First-visit city profiles use one content-width “About [place]” disclosure, closed by default. The expanded profile provides readable encyclopedia-style context with bilingual paragraphs, selected facts and references. Keep the main itinerary compact, avoid duplicate profiles on later days, and label optional visits.
 - Follow the "no ai slop" rule in [AGENTS.md](../AGENTS.md#website-design). Itinerary notes supplement booking cards rather than repeating their fields; keep useful exceptions and connections concise in both languages.
 - Render Agent Recommendation as a short list of natural advice, following AGENTS.md; omit the fixed ahead/behind/looking-ahead headings. Existing structured Sheet fields may remain for compatibility. Do not invent filler to populate them.
 - Show one flight widget for a flight on a given day. When a timeline flight matches that day's booking widget, retain its unique notes and transport context without repeating its heading or timing in another card. Keep the timeline card when there is no matching booking widget.

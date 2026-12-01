@@ -62,6 +62,13 @@ function tripRows(start) {
     }),
     section('arrival ' + date(start), {
       title: ['Example Arrival', '示例抵达'],
+      cityGuide: { id: 'example-city', name: ['Example City', '示例城市'],
+        overview: ['A riverside regional centre.', '河畔地区中心。'],
+        history: ['The city grew around its river port.', '城市沿河港发展。'],
+        culture: ['Local craft traditions remain part of daily life.', '地方工艺仍融入日常生活。'],
+        significance: ['The port connected neighbouring regions.', '港口连接周边地区。'],
+        knownFor: [['River markets', '河畔市场']], facts: [['The old market became a public square.', '老市场成为公共广场。']],
+        sources: [{ url: 'https://example.org/city-history', label: ['City archive', '城市档案'] }] },
       start: ['Example Airport', '示例机场'], end: ['Example City', '示例城市'],
       legs: [['train', ['Airport train', '机场列车'], ['Airport to city', '机场前往市区'],
         ['Take the train to the city.', '乘列车前往市区。']]],

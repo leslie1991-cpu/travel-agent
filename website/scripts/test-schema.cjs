@@ -219,3 +219,23 @@ const amap = clone(journey); amap[0].legs[0].map = 'https://uri.amap.com/navigat
 schema.journey(amap, 'fixture/journey', 2, 'amap');
 assert.throws(() => schema.journey(journey, 'fixture/journey', 2, 'amap'), /map provider/);
 console.log('Journey schema validates anchors, stable IDs, bilingual endpoints, duration and trip map provider.');
+
+const cityGuide = { id: 'example-city', name: ['Example City', '示例城市'],
+  overview: ['A city beside a broad river.', '一座位于大河畔的城市。'], culture: ['Pottery and tea traditions.', '陶器与茶文化。'],
+  history: ['A riverside trading town.', '一座沿河贸易城镇。'], significance: ['A regional craft centre.', '区域工艺中心。'],
+  knownFor: [['Tea and pottery', '茶与陶器']], facts: [['The river shaped the old street plan.', '旧街巷沿河流形成。']],
+  sources: [{ url: 'https://example.org/city-history', label: ['City museum', '城市博物馆'] }], optional: false };
+schema.sectionKeys({ arrival: { [date]: { cityGuide } } }, 'fixture');
+for (const mutate of [
+  v => { v.name = ['Only English']; }, v => { v.overview = null; }, v => { v.history = null; }, v => { v.culture = ''; }, v => { v.significance = ''; },
+  v => { v.knownFor = []; }, v => { v.facts = [['English only']]; },
+  v => { v.sources = []; }, v => { v.sources[0].url = 'javascript:alert(1)'; },
+  v => { v.sources[0].label = ['English only']; }, v => { v.optional = 'maybe'; },
+  v => { v.passport = 'unexpected'; }
+]) {
+  const bad = clone(cityGuide); mutate(bad);
+  assert.throws(() => schema.sectionKeys({ route: { [date]: { cityGuide: bad } } }, 'fixture'));
+}
+for (const bad of [null, false, []]) assert.throws(() => schema.sectionKeys({ route: { [date]: { cityGuide: bad } } }, 'fixture'));
+assert.throws(() => schema.sectionKeys({ arrival: { [date]: { cityGuide } }, route: { '2099-01-02': { cityGuide } } }, 'fixture'), /once per trip/);
+console.log('City guides require bilingual, sourced content, reject unexpected fields and appear only once per trip.');
