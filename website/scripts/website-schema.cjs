@@ -19,8 +19,8 @@ const shapes = {
   'bookings.hotel': 'address addressZh breakfast breakfastZh cancellation cancellationZh checkIn checkInZh checkOut checkOutZh dates name nameZh phone phoneHref voucher',
   'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope',
   'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh',
-  arrival: 'agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
-  route: 'actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
+  arrival: 'journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
+  route: 'journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
   'route.walkingPlan.schedule[]': 'time activity',
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
@@ -49,6 +49,8 @@ const shapes = {
 shapes['bookingChecklist.items[].restaurantOptions[]'] = shapes['route.stops[].guide.restaurants[]'];
 
 for (const section of ['arrival', 'route']) {
+  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources';
+  shapes[section + '.journey[].legs[]'] = 'from to mode duration map note';
   shapes[section + '.map'] = 'fit label loading markers walk walkSummary';
   shapes[section + '.map.walkSummary'] = 'km minutes';
   shapes[section + '.agentRecommendation'] = 'ahead behind next sources timingType';
@@ -334,3 +336,31 @@ function planning(value, label) {
 }
 
 module.exports = { artwork, bookingChecklist, date, guide, pair, present, planning, recommendation, sectionKeys, shapes, url, walking, walkingPlan };
+
+// Additive transport groups are anchored to original source orders, never new stop indices.
+function journey(groups, label, sourceCount, provider = 'google') {
+  if (groups === undefined) return;
+  assert.ok(Array.isArray(groups), 'Expected journey array: ' + label);
+  const ids = new Set();
+  for (const group of groups) {
+    const where = label + '/' + group.id;
+    assert.match(group.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable journey ID: ' + where);
+    assert.ok(!ids.has(group.id), 'Duplicate journey ID: ' + where); ids.add(group.id);
+    assert.ok(['start', 'before', 'dinner', 'end'].includes(group.placement), 'Invalid journey placement: ' + where);
+    if (group.placement === 'before') assert.ok(Number.isInteger(group.sourceOrder) && group.sourceOrder > 0 && group.sourceOrder <= sourceCount, 'Invalid journey source order: ' + where);
+    else assert.equal(group.sourceOrder, undefined, 'Only before groups take sourceOrder: ' + where);
+    pair(group.title, where + '.title');
+    if (group.note) pair(group.note, where + '.note');
+    group.sources?.forEach(link => url(link, where + '.sources'));
+    assert.ok(Array.isArray(group.legs) && group.legs.length, 'Journey needs legs: ' + where);
+    for (const [i, leg] of group.legs.entries()) {
+      const at = where + '.legs[' + i + ']';
+      for (const key of ['from', 'to', 'mode', 'duration']) pair(leg[key], at + '.' + key);
+      if (leg.note) pair(leg.note, at + '.note');
+      url(leg.map, at + '.map');
+      const host = new URL(leg.map).hostname;
+      assert.ok(provider === 'amap' ? ['uri.amap.com', 'www.amap.com', 'ditu.amap.com'].includes(host) : ['www.google.com', 'maps.google.com'].includes(host), 'Journey map provider differs from trip: ' + at);
+    }
+  }
+}
+module.exports.journey = journey;

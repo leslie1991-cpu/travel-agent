@@ -212,6 +212,7 @@ for (const { key, href, flag } of data.registry) {
     checkImage(arrival.image);
     checkDayArtwork(arrival, date, 'arrival');
     checkMap(arrival.map, date);
+    schema.journey(arrival.journey, key + '/arrival ' + date + '.journey', 0, sections.overview?.mapProvider);
     schema.recommendation(arrival.agentRecommendation, key + '/arrival ' + date + '.agentRecommendation');
   }
   for (const [date, route] of Object.entries(sections.route)) {
@@ -220,6 +221,7 @@ for (const { key, href, flag } of data.registry) {
     checkMap(route.map, date);
     checkDayArtwork(route, date, 'route');
     const sourceDay = days.find(day => day.date === date);
+    schema.journey(route.journey, key + '/route ' + date + '.journey', sourceDay.stops.length, sections.overview?.mapProvider);
     schema.walkingPlan(route.walkingPlan, route.stops, key + '/route ' + date + '.walkingPlan', sourceDay.stops.length);
     const alternativeIds = new Set();
     const alternativeNames = new Set();
@@ -300,7 +302,8 @@ for (const { key, href, flag } of data.registry) {
         'Use an arrow between airports in the flight route: ' + flight.number);
     }
     const ids = new Set();
-    for (const traveller of flight.travellers) {
+    assert.ok(flight.travellers === undefined || Array.isArray(flight.travellers), 'Flight travellers must be an array: ' + flight.number);
+    for (const traveller of flight.travellers ?? []) {
       const { id, en, zh, ticket, bookingCode } = traveller;
       if (bookingCode) {
         assert.match(bookingCode.trim(), /^[A-Z0-9]{6}$/i, 'Invalid booking reference: ' + flight.number);

@@ -163,6 +163,28 @@ function snapshot(itinerary = rows()) {
     pastTrips: [['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Month', 'Planner filename']], example: itinerary };
 }
 
+function testJourneyPreservation() {
+  const before = dataset();
+  before.trips.example.sections.route['2099-01-01'] = { title: ['Garden day', '花园日'],
+    journey: [{ id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to garden', '酒店到花园'],
+      legs: [{ from: ['Hotel', '酒店'], to: ['Garden', '花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] }] };
+  for (const mutate of [
+    v => { v.trips.example.sections.route['2099-01-01'].journey = []; },
+    v => { delete v.trips.example.sections.route['2099-01-01'].journey[0].legs[0].map; },
+    v => { delete v.trips.example.sections.route['2099-01-01'].journey[0].legs[0].duration; }
+  ]) {
+    const after = clone(before); mutate(after);
+    assert.throws(() => enforcePreservation(compareItineraries(before, after)), /Unapproved itinerary/);
+  }
+  const moved = clone(before);
+  moved.trips.example.sections.route['2099-01-02'] = { title: ['Sample day', '样本日'], journey: moved.trips.example.sections.route['2099-01-01'].journey };
+  moved.trips.example.sections.route['2099-01-01'].journey = [];
+  const report = compareItineraries(before, moved);
+  assert.ok(report.changes.some(c => c.entityType === 'journey' && c.kind === 'rescheduled'));
+  enforcePreservation(report);
+}
+testJourneyPreservation();
+
 function testImportAndRelease() {
   const duplicate = rows(); duplicate[2][10] = duplicate[1][10];
   assert.throws(() => importTrip(duplicate, 'example'), /Duplicate Stop ID across itinerary dates/);

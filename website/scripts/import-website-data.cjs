@@ -348,6 +348,7 @@ function importArguments(args) {
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
     if (arg === '--initialize-baseline') options.initializeBaseline = true;
+    else if (arg === '--include-public-flight-details') options.includePublicFlightDetails = true;
     else if (arg === '--release') options.release = true;
     else if (valueFlags.has(arg)) {
       assert.ok(args[index + 1] && !args[index + 1].startsWith('--'), 'Missing value for ' + arg);
@@ -445,7 +446,8 @@ async function main() {
     enforcePreservation(report, approval);
     if (confirmation) checkPrivacy(data, {
       restrictedAudience: options.audienceEvidence ? read(path.resolve(options.audienceEvidence)) : undefined,
-      expectedProjectId: options.siteProjectId
+      expectedProjectId: options.siteProjectId,
+      includePublicFlightDetails: options.includePublicFlightDetails
     });
   } catch (error) {
     recordAudit(auditDirectory, previousData, data, report, 'blocked', approval);

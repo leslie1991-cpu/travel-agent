@@ -35,6 +35,34 @@ Bilingual strings can be supplied as `["English", "中文"]`. Copy the correspon
 | `arrival YYYY-MM-DD` | Transfer title, start, end, transport legs, directions, optional map and photo, and an optional taxi or transit fallback. |
 | `route YYYY-MM-DD` | Optional map and directions, timed stop cards, transport legs, photos, guides, choices, shopping suggestions, and grouped dinner options. Use `sourceOrder` to add media or transport legs to a stop from A:J without copying its time, title, or details. A date without a route uses the stops in A:J. |
 
+### Journey groups
+
+Both `route YYYY-MM-DD` and `arrival YYYY-MM-DD` accept a `journey` array.
+Each group has a stable, trip-wide unique `id`, bilingual `title`, optional
+bilingual `note`, optional HTTPS `sources` retained for fact-checking, and a
+nonempty `legs` array. Each leg requires bilingual `from`, `to`, `mode` and
+`duration`, an HTTPS `map`, and an optional bilingual `note`. Mark estimated
+or unconfirmed timings in the data. Use Google Maps for a Google trip and Amap
+for an Amap trip. A destination-search link must explicitly say that navigation
+is incomplete until its origin/entrance is selected; do not claim it is verified
+turn-by-turn directions.
+
+`placement` is `start`, `before`, `dinner`, or `end`. A `before` group also takes
+`sourceOrder`, referring to the original A:J stop order, never an overlay-card
+index. Other placements must omit it. Arrival configurations use start/dinner/end;
+source-anchored groups belong in routes. Groups collapse independently. A group
+before a split source stop appears once, while the existing leg between its
+split attraction cards remains visible. A replacement transport group hides the
+old incoming leg at that anchor without deleting it from Sheets. Dinner groups
+appear before the existing grouped dinner options; end groups follow them.
+
+Keep original stops, optional branches, bookings and guides intact. Show
+alternative legs explicitly as alternatives, and retain unresolved hotel, station,
+service or restaurant selections as gaps. Journey removals and loss of leg
+fields participate in preservation checks, with stable IDs allowing rescheduling.
+This local schema addition still needs copying to the shared Website Schema;
+the connected account currently cannot access that spreadsheet.
+
 For a route with a map, add a `points` row and refer to these point keys in the route. For example, the following can be the value of `route 2027-06-18` after `a` and `b` have been defined in `points`. Keep the date and detailed stop count aligned with the schedule rows.
 
 ```json
@@ -143,15 +171,37 @@ An explicitly approved destructive change needs `--approval /private/approval.js
 }
 ```
 
-Private booking references, passenger details and documents require verified
-restricted Sites access. Pass `--site-project-id` and `--audience-evidence` with a
-private JSON file containing `audience: "restricted"`, `projectId`, HTTPS
+Public flight details require an explicit release opt-in:
+
+```sh
+node scripts/prepare-release.cjs /private/read1.json /private/read2.json \
+  --baseline /private/trusted/trips.json --include-public-flight-details
+```
+
+The same `--include-public-flight-details` option is accepted by
+`import-website-data.cjs`. Without it, flight traveller arrays remain private and
+require restricted-audience evidence. With it, the exception applies only to
+names (`en`/`zh`), assigned `seat`, `bookingCode` and e-ticket `ticket` under
+`trips.<slug>.sections.bookings.flights[].travellers[]`. It does not strip data
+or grant access to linked tickets. Cabin, baggage, status and stable traveller
+IDs remain supported metadata; unknown traveller fields still require restricted
+review. Keep cards collapsed by default and use synthetic passenger details,
+references and ticket URLs in GitHub, tests and screenshots.
+
+Hotel vouchers, insurance documents, passport/policy fields, non-flight passenger
+records and other private fields still require verified restricted Sites access.
+The flight option alone cannot publish a dataset containing a hotel voucher.
+Do not remove a voucher to pass this check or resume a paused restricted-access
+review without authorization.
+
+For those other private fields, pass `--site-project-id` and `--audience-evidence`
+with a private JSON file containing `audience: "restricted"`, `projectId`, HTTPS
 `siteUrl`, `checkedAt` and `verifiedBy`. The evidence must be under 15 minutes old
 and match the target project. Verify actual access controls before writing this
 evidence; it is an operator attestation, not an access-control configuration.
 The gate blocks release rather than silently stripping records. It does not
-authenticate the website; static output must never be placed on public hosting
-when it contains private data.
+authenticate the website. The explicit flight exception supersedes the previous
+blanket restriction for those four flight fields only.
 
 `lastSuccessfulRefreshAt` records a verified fresh two-read/direct-Sheets import.
 The UI refresh button only reloads deployed data. It does not read Sheets or

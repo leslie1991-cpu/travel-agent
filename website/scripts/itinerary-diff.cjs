@@ -64,8 +64,11 @@ function inventory(data) {
     for (const [section, configurations] of Object.entries(sections)) {
       if (!['arrival', 'route'].includes(section)) continue;
       for (const [date, config] of Object.entries(configurations ?? {})) {
-        const { stops, pendingAlternatives, ...rest } = config;
+        const { stops, pendingAlternatives, journey, ...rest } = config;
         add(trip, section, rest, { name: config.title, date });
+        for (const [position, group] of (journey ?? []).entries()) {
+          add(trip, 'journey', group, { id: group.id, date, position });
+        }
         const day = value.days?.find(item => item.date === date);
         for (const [position, stop] of (stops ?? []).entries()) {
           const source = stop.sourceId ? day?.stops?.find(item => item.id === stop.sourceId) :

@@ -47,6 +47,7 @@ try {
   }
   const importInputs = [...options.snapshots.map(file => path.resolve(file)), '--release'];
   if (previousData) importInputs.push('--baseline', baseline);
+  if (options.includePublicFlightDetails) importInputs.push('--include-public-flight-details');
   if (options.initializeBaseline) importInputs.push('--initialize-baseline');
   if (options.approval) importInputs.push('--approval', path.resolve(options.approval));
   if (options.audienceEvidence) importInputs.push('--audience-evidence', path.resolve(options.audienceEvidence));

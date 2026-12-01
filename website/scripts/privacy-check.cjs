@@ -2,15 +2,23 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 // Report field paths only. Never put references, document URLs or passenger data in logs.
-function privateFields(data) {
+function privateFields(data, { includePublicFlightDetails = false } = {}) {
   const fields = new Set();
   function visit(value, location) {
     if (Array.isArray(value)) return value.forEach((entry, i) => visit(entry, location + '[' + i + ']'));
     if (!value || typeof value !== 'object') return;
     for (const [key, entry] of Object.entries(value)) {
       const path = location + '.' + key;
+      const flightParty = /^dataset\.trips\.[^.]+\.sections\.bookings\.flights\[\d+\]\.travellers$/.test(path);
+      const flightPerson = /^dataset\.trips\.[^.]+\.sections\.bookings\.flights\[\d+\]\.travellers\[\d+\]$/.test(location);
+      // This opt-in exempts exactly the public flight fields. Other fields still recurse.
+      if (includePublicFlightDetails && flightPerson) {
+        if (!['id', 'en', 'zh', 'seat', 'bookingCode', 'ticket', 'cabin', 'baggage', 'status'].includes(key) ||
+            (entry !== null && typeof entry === 'object')) fields.add(path);
+        if (typeof entry === 'string' && ['en', 'zh', 'seat', 'bookingCode', 'ticket'].includes(key)) continue;
+      }
       // Names and assigned seats are private even when a reference or document is absent.
-      if (/^(?:travellers|passengers)$/i.test(key) && Array.isArray(entry) && entry.length) fields.add(path);
+      if (/^(?:travellers|passengers)$/i.test(key) && Array.isArray(entry) && entry.length && !(includePublicFlightDetails && flightParty)) fields.add(path);
       if (typeof entry === 'string' && entry.trim()) {
         if (/^(?:bookingCode|confirmationReference|passportNumber|policyNumber|ticket|voucher|insuranceDocument)$/i.test(key)) fields.add(path);
         if (/^https?:\/\//i.test(entry)) {
@@ -26,8 +34,8 @@ function privateFields(data) {
   return [...fields].sort();
 }
 
-function checkPrivacy(data, { restrictedAudience, expectedProjectId } = {}) {
-  const fields = privateFields(data);
+function checkPrivacy(data, { restrictedAudience, expectedProjectId, includePublicFlightDetails = false } = {}) {
+  const fields = privateFields(data, { includePublicFlightDetails });
   if (!fields.length) return { privateFieldCount: 0, restrictedAudienceRequired: false };
   assert.ok(restrictedAudience,
     'Private booking/document fields require verified restricted Sites access before release (' + fields.length + ' fields). Supply --audience-evidence; no records have been stripped.');
@@ -47,11 +55,13 @@ function checkPrivacy(data, { restrictedAudience, expectedProjectId } = {}) {
 
 if (require.main === module) {
   try {
-    const [datasetPath, evidencePath, expectedProjectId] = process.argv.slice(2);
-    assert.ok(datasetPath, 'Usage: node privacy-check.cjs DATASET [PRIVATE_AUDIENCE_EVIDENCE] [SITE_PROJECT_ID]');
+    const args = process.argv.slice(2);
+    const includePublicFlightDetails = args.includes('--include-public-flight-details');
+    const [datasetPath, evidencePath, expectedProjectId] = args.filter(arg => arg !== '--include-public-flight-details');
+    assert.ok(datasetPath, 'Usage: node privacy-check.cjs DATASET [PRIVATE_AUDIENCE_EVIDENCE] [SITE_PROJECT_ID] [--include-public-flight-details]');
     const result = checkPrivacy(JSON.parse(fs.readFileSync(datasetPath, 'utf8')), {
       restrictedAudience: evidencePath ? JSON.parse(fs.readFileSync(evidencePath, 'utf8')) : undefined,
-      expectedProjectId
+      expectedProjectId, includePublicFlightDetails
     });
     console.log('Privacy release check passed (' + result.privateFieldCount + ' restricted fields).');
   } catch (error) {
