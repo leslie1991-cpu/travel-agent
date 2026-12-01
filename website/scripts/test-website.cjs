@@ -72,6 +72,7 @@ function tripRows(start) {
       artwork: { subject: ['Garden', '花园'], place: ['Example City', '示例城市'],
         season: ['Winter', '冬季'], source: 'https://example.org/art' },
       journey: [{ id: 'outbound-' + start, placement: 'before', sourceOrder: 1,
+        suggestedStart: '08:40',
         title: ['Hotel to garden', '酒店到花园'], legs: [{ from: ['Example Hotel', '示例酒店'],
           to: ['Example Garden', '示例花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'],
           map: start === 0 ? 'https://www.google.com/maps/' : 'https://uri.amap.com/search?keyword=example' }] }],

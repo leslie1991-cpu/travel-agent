@@ -264,6 +264,8 @@ function checkFlightFinanceAndJourneys() {
     const group = { id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to garden', '酒店到花园'],
       legs: [{ from: ['Hotel', '酒店'], to: ['Station', '车站'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
     assert.match(ctx.journeyGroups({ journey: [group] }, 'before', 1), /https:\/\/www.google.com\/maps\//);
+    assert.match(ctx.journeyGroups({ journey: [group] }, 'before', 1), /class="journey-stop"/);
+    assert.doesNotMatch(ctx.journeyGroups({ journey: [group] }, 'before', 1), /journey-time|Suggested start|建议出发/, 'Never invent a departure time when the Sheet has none');
     assert.equal(ctx.journeyGroups({ journey: [group] }, 'before', 2), '', 'Journey belongs only before its source stop');
     assert.equal(ctx.journeyGroups({}, 'start'), '');
   }
@@ -282,7 +284,7 @@ function checkFlightFinanceAndJourneys() {
 
 function checkJourneyTimelineAndGuideSources() {
   const day = { date: '2099-01-01', stops: [{ title: ['Temple', '寺庙'] }, { title: ['Lunch', '午餐'] }] };
-  const group = { id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to temple', '酒店到寺庙'],
+  const group = { id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to temple', '酒店到寺庙'], suggestedStart: '07:00',
     legs: [{ from: ['Hotel', '酒店'], to: ['Temple', '寺庙'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
   const route = { journey: [group], stops: [{ sourceOrder: 1 }, { sourceOrder: 1, title: ['Museum', '博物馆'], leg: {} }, { sourceOrder: 2 }] };
   const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
@@ -297,6 +299,9 @@ function checkJourneyTimelineAndGuideSources() {
     ctx.document.documentElement.lang = lang;
     const out = route.stops.map((stop, index) => ctx.routeStop(stop, index, day)).join('');
     assert.equal((out.match(/class="journey-group"/g) ?? []).length, 1, 'Split source cards show the transport once');
+    assert.equal((out.match(/class="journey-stop has-suggested-start"/g) ?? []).length, 1, 'Travel gets a single timeline anchor before its activity');
+    assert.match(out, lang === 'en' ? /07:00am.*Suggested start/ : /07:00.*建议出发/);
+    assert.ok(out.indexOf('journey-time') < out.indexOf('journey-group'), 'Suggested departure precedes the travel disclosure');
     assert.ok(out.indexOf('journey-group') < out.indexOf('<article>'));
     assert.match(out, /INTRA-ATTRACTION-LEG/, 'Keep the existing walk between split attraction cards');
     const guide = ctx.attractionGuide({ about: ['Temple', '寺庙'], sources: ['https://example.org/guide'],

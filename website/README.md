@@ -47,6 +47,15 @@ for an Amap trip. A destination-search link must explicitly say that navigation
 is incomplete until its origin/entrance is selected; do not claim it is verified
 turn-by-turn directions.
 
+An optional `suggestedStart` stores a local `HH:MM` departure time on a journey
+group. It appears above the travel disclosure as “Suggested start” / “建议出发”,
+using 12-hour English and 24-hour Chinese time. Keep it a planning suggestion,
+supported by the first activity's scheduled time and door-to-door transfer
+allowance; retain timetable caveats in `note`. If absent, the renderer shows the
+timeline marker without inventing a time. The marker aligns travel groups with
+the activity rail so the line starts at a circle rather than inside a card.
+This additive field still needs documenting in the shared Website Schema.
+
 `placement` is `start`, `before`, `dinner`, or `end`. A `before` group also takes
 `sourceOrder`, referring to the original A:J stop order, never an overlay-card
 index. Other placements must omit it. Arrival configurations use start/dinner/end;

@@ -298,7 +298,13 @@
  .overview-row .row-copy{min-width:0;overflow:hidden}
  .overview-row .row-copy .day-summary{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .flight-summary{padding:10px 12px}
- .journey-group{margin:8px 0;padding:8px 10px}
+ .journey-stop{position:relative;margin:.65rem 0;padding-inline-start:1.25rem}
+ .journey-stop::before{content:'';position:absolute;left:6px;top:1.1rem;transform:translate(-50%,-50%);width:9px;height:9px;border:1.5px solid var(--primary);border-radius:50%;background:var(--paper)}
+ .journey-stop.has-suggested-start::before{top:.62rem}
+ .day-timeline:has(>.journey-stop:first-child)::before,.plain-timeline:has(>.journey-stop:first-child)::before{top:1.1rem}
+ .day-timeline:has(>.journey-stop.has-suggested-start:first-child)::before,.plain-timeline:has(>.journey-stop.has-suggested-start:first-child)::before{top:.62rem}
+ .journey-time{display:flex;align-items:center;gap:.45rem;margin:0 0 .3rem;color:var(--muted);font-size:var(--text-label)}
+ .journey-group{margin:0;padding:8px 10px;min-width:0}
  .journey-group ol{padding-inline-start:20px;margin:8px 0}
  .journey-group li+li{margin-top:10px}
  .journey-group p{margin:3px 0;font-size:var(--text-support)}
@@ -1379,10 +1385,12 @@ function dailyWalking(day){
 function journeyGroups(config,placement,sourceOrder){
  return (config?.journey??[]).filter(group=>group.placement===placement&&
   (placement!=='before'||group.sourceOrder===sourceOrder)).map(group=>
+  '<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+
+  (group.suggestedStart?'<p class="journey-time"><time class="rail-time" datetime="'+esc(group.suggestedStart)+'">'+esc(formatTimes(group.suggestedStart))+'</time><span>'+local('Suggested start','建议出发')+'</span></p>':'')+
   '<details class="journey-group"><summary>'+esc(text(group.title))+'</summary>'+
   readableParagraph(group.note)+'<ol>'+group.legs.map(leg=>'<li><strong>'+esc(text(leg.from))+' → '+esc(text(leg.to))+'</strong><p>'+
    esc(text(leg.mode))+' · '+esc(text(leg.duration))+'</p>'+readableParagraph(leg.note)+
-   mapsButton(local('Map for this leg','这一段地图'),externalUrl(leg.map))+'</li>').join('')+'</ol></details>').join('');
+   mapsButton(local('Map for this leg','这一段地图'),externalUrl(leg.map))+'</li>').join('')+'</ol></details></div>').join('');
 }
 function mapPanel(config){
  return config?'<div id="day-map" class="map" aria-label="'+local('Map of the day’s route','当天路线地图')+'"></div>':'';

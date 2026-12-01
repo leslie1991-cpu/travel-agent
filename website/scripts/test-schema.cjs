@@ -200,7 +200,7 @@ testBookingAndPlanning();
 testPendingAlternativesInChecker();
 console.log('Verified enhanced schema compatibility, walking arithmetic, booking/payment distinctions, planning uniqueness and unverified image proposals.');
 
-const journey = [{ id: 'outbound', placement: 'before', sourceOrder: 1, title: pair, legs: [{
+const journey = [{ id: 'outbound', placement: 'before', sourceOrder: 1, title: pair, suggestedStart: '07:00', legs: [{
   from: pair, to: pair, mode: pair, duration: pair, map: 'https://www.google.com/maps/'
 }] }];
 schema.sectionKeys({ route: { [date]: { journey } } }, 'fixture');
@@ -208,7 +208,9 @@ schema.journey(journey, 'fixture/journey', 2);
 for (const mutate of [
   v => { v[0].sourceOrder = 3; }, v => { v[0].legs[0].duration = ['English only']; },
   v => { v[0].legs[0].map = 'https://example.org/'; }, v => { v.push(clone(v[0])); },
-  v => { v[0].placement = 'invalid'; }
+  v => { v[0].placement = 'invalid'; },
+  v => { v[0].suggestedStart = '24:00'; }, v => { v[0].suggestedStart = '7am'; },
+  v => { v[0].suggestedStart = { time: '07:00' }; }
 ]) {
   const bad = clone(journey); mutate(bad);
   assert.throws(() => schema.journey(bad, 'fixture/journey', 2));
