@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Memory target: history or profile"
+        description: "Learning target: history, profile or reviewed additive rules"
         required: true
         type: choice
         options:
           - history
           - profile
+          - rules
       section:
         description: "Markdown H2 section name"
         required: true
@@ -71,6 +72,12 @@ jobs:
           cp Leslie_Emily_Travel_Profile.md memory/profile/README.md
           cp Travel_History_and_Experience_Memory.md memory/history/README.md
 
+      - name: Regenerate canonical instructions and check sync status
+        run: |
+          python3 scripts/sync_instructions.py build
+          python3 scripts/sync_instructions.py check
+          python3 scripts/test_instruction_sync.py
+
       - name: Validate memory state
         run: |
           set -euo pipefail
@@ -100,10 +107,22 @@ jobs:
             Leslie_Emily_Travel_Profile.md \
             Travel_History_and_Experience_Memory.md \
             memory/profile/README.md \
-            memory/history/README.md
+            memory/history/README.md \
+            rules/travel-operating-rules.md \
+            GPT_Instructions.txt \
+            integrations/leslie-travel-agent/sources.lock.json
 
           git commit -m "LEARN: update ${TARGET} memory"
           git pull --rebase origin main
+          # Rebase may bring newer canonical sources; validate before pushing.
+          python3 scripts/sync_instructions.py build
+          python3 scripts/sync_instructions.py check
+          python3 scripts/test_instruction_sync.py
+          git add GPT_Instructions.txt integrations/leslie-travel-agent/sources.lock.json
+          if ! git diff --cached --quiet; then
+            git commit --amend --no-edit
+          fi
+          git diff --check
           git push origin HEAD:main
           echo "committed=true" >> "$GITHUB_OUTPUT"
 
@@ -118,6 +137,7 @@ jobs:
           test -s "$MEMORY_PATH"
           cmp -s Leslie_Emily_Travel_Profile.md memory/profile/README.md
           cmp -s Travel_History_and_Experience_Memory.md memory/history/README.md
+          python3 scripts/sync_instructions.py check
 
       - name: Write workflow summary
         if: always()
@@ -133,5 +153,6 @@ jobs:
             echo "- Target: \`${TARGET:-unknown}\`"
             echo "- Section: ${SECTION:-unknown}"
             echo "- New durable lesson: \`${CHANGED:-unknown}\`"
+            python3 scripts/sync_instructions.py status
             echo "- Commit created: \`${COMMITTED:-false}\`"
           } >> "$GITHUB_STEP_SUMMARY"

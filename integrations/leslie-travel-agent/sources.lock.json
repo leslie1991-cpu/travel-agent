@@ -1,0 +1,60 @@
+{
+  "formatVersion": 1,
+  "pluginId": "plugin_a8870798c5b88191a40c2f415e2ea2f3",
+  "sourceDigest": "542ca61997ea2cbf008d1a725565dd918010d7481494232341192e707791cd37",
+  "sources": [
+    {
+      "path": "rules/travel-operating-rules.md",
+      "sha256": "e16692f7d7c23b65950e4adb88f2b6b6ad84a31f1fe04136f71aa8fa494237df"
+    },
+    {
+      "path": "Travel_Spreadsheet_Operating_Rules.md",
+      "sha256": "19c2aeecb998042278a3b68c251451c43ba5f094f9243ed3a2014c6fc1417abe"
+    },
+    {
+      "path": "rules/website-operating-rules.md",
+      "sha256": "53ad0c21dd066b64d701cce3c98ceffd81df033ef13e4ace72ee35faafaba4b7"
+    },
+    {
+      "path": "website/STYLE-GUIDE.md",
+      "sha256": "8bab28e5f001e0aa8460adc8f09a213404e426ca9de65409e77c5158ef5e67e6"
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "d67584e8311997e2a7d04c08a3802d71665d5db588834c418839e2309f1befb4"
+    },
+    {
+      "path": "website/AGENTS.md",
+      "sha256": "1573697514bc17cfae3ac18eb23bf97d543d843688a1e3c6610d808e7c3d4464"
+    },
+    {
+      "path": "website/README.md",
+      "sha256": "2febee38e4d0449ae3c250dcd7f591e00149c1623f8e55d4b54eb77d5897e7eb"
+    },
+    {
+      "path": "docs/website-migration.md",
+      "sha256": "d2b566f04b31f513095bceccf7e8dcbdbabef7e07712810b346b4ee528963577"
+    },
+    {
+      "path": "website/scripts/website-schema.cjs",
+      "sha256": "e4a5427c7b53c902ae34f88cca4574d7ecf5c7d435427f6d1095755fe4648f40"
+    },
+    {
+      "path": "website/scripts/source-metadata.cjs",
+      "sha256": "077413f897538e7120ea573207396b489a2779488d00b12ac86240475341309d"
+    },
+    {
+      "path": "website/scripts/export-policy.cjs",
+      "sha256": "0aade32843b892e59a1d1b4843e902fde2e6e18f027d17b51a99e5c510c0b0bc"
+    },
+    {
+      "path": "docs/instruction-sync.md",
+      "sha256": "9571664d76b2aee39b5ee0f4bf55010a2620a289a206607777f3298ea0e4eec8"
+    },
+    {
+      "path": "docs/plugin-creator-handover.md",
+      "sha256": "31a68b5bc6af6197bb1973fc0e888b0fc4e65c546b7b76e0fb1c920fa1c34210"
+    }
+  ],
+  "snapshotSha256": "6fbbb48da4d31b4b2edfa71b76cd5c78cf2d2f2a45162a551fc16cf76928f4f3"
+}
