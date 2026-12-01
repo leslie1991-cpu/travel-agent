@@ -109,11 +109,12 @@
  .agent-cases dt{margin-top:.55rem;font-size:var(--text-support);font-weight:700}
  .agent-cases dd{margin:.15rem 0 0}
  .guide-reference,.stop-steps{font-size:var(--text-support);color:var(--muted)}
- .action.external-route,.routebar a.action.external-route,[data-theme=dark] .routebar a.action.external-route:first-child{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;min-height:44px;padding:.55rem .8rem;background:#984625;color:#fff;border:1px solid #984625;font-weight:700;text-decoration:none}
- .action.external-route:hover,.routebar a.action.external-route:hover{filter:brightness(.9)}
- .external-route .line-icon{width:1.1em;height:1.1em;flex:none}
- .routebar .external-route{position:relative;width:100%;padding-inline:2rem}
- .routebar .external-route .external-icon{position:absolute;right:.8rem;display:inline-flex}
+ .action.external-route,.routebar a.action.external-route,[data-theme=dark] .routebar a.action.external-route:first-child{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:fit-content;max-width:100%;min-height:36px;padding:6px 9px;background:var(--card);color:var(--ink);border:1px solid var(--border);border-radius:7px;font-size:.8rem;font-weight:600;line-height:1.3;text-decoration:none;text-align:start}
+ .action.external-route:hover,.routebar a.action.external-route:hover{background:color-mix(in srgb,var(--ink) 7%,var(--card));border-color:var(--muted)}
+ .action.external-route:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+ .external-route .line-icon{width:15px;height:15px;flex:none}
+ .external-route .external-icon{display:inline-flex;flex:none;opacity:.65}
+ .external-route .external-icon .line-icon{width:12px;height:12px}
  #day-heading:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;position:relative}
  #day-heading .day-title{min-width:0}
  #day-heading:has(.day-illustration){column-gap:clamp(6px,2vw,16px)}
@@ -791,7 +792,14 @@ function mapsDirections(destination,origin,mode){
  return 'https://www.google.com/maps/dir/?'+query;
 }
 function mapsButton(label,url,mode){
- return '<a class="action external-route compact-row" href="'+esc(url)+'" target="_blank" rel="noopener">'+(mode==='walking'?lineIcon('walk'):'')+'<span>'+esc(label)+'</span><span class="external-icon">'+lineIcon('external')+'</span></a>';
+ let provider=local('Maps','地图');
+ try{
+  const host=new URL(url).hostname;
+  if(['www.google.com','maps.google.com','maps.app.goo.gl','goo.gl'].includes(host))provider=local('Google Maps','Google 地图');
+  else if(['uri.amap.com','www.amap.com','ditu.amap.com'].includes(host))provider=local('Amap','高德地图');
+ }catch{}
+ const caption=provider+' · '+label;
+ return '<a class="action external-route compact-row" href="'+esc(url)+'" target="_blank" rel="noopener" aria-label="'+esc(caption+local(' (opens in a new tab)','（在新标签页打开）'))+'">'+lineIcon('pin')+'<span>'+esc(caption)+'</span><span class="external-icon">'+lineIcon('external')+'</span></a>';
 }
 function stayFor(day){
  const name=day.lodging?.split(/ — | · /,1)[0];
@@ -805,8 +813,8 @@ function stayDetails({name,nameZh,address,bookingHotel}){
  const destination=usesAmap()?(address?.[1]||address?.[0]||nameZh||name):
   address?name+' '+address[0]:name;
  return (address?address.map(copyableAddress).join(''):'')+
-  '<div class="doc-actions">'+mapsButton(usesAmap()?local('Find stay in Amap','在高德地图查找住宿'):
-   local('Directions from my location','从当前位置出发'),mapsDirections(destination))+
+  '<div class="doc-actions">'+mapsButton(usesAmap()?local('Find stay','查找住宿'):
+   local('From here','从当前位置出发'),mapsDirections(destination))+
   documentLink(local('Open check-in voucher','打开入住凭证'),voucher)+'</div>';
 }
 function stayWidget(day,headline){
@@ -1211,7 +1219,7 @@ function routeLeg(leg){
   '</span><details><summary class="compact-row"><span class="leg-title">'+esc(text(leg.title))+
   (leg.preview?'<small>'+esc(text(leg.preview))+'</small>':'')+'</span></summary><p>'+
   esc(text(point(leg.from).slice(2,4)))+' → '+esc(text(point(leg.to).slice(2,4)))+'</p>'+
-  transportSteps(leg.steps)+mapsButton(local('Directions for this leg','打开这一段路线'),directions(leg.from,leg.to,leg.mode))+
+  transportSteps(leg.steps)+mapsButton(local('Directions','路线'),directions(leg.from,leg.to,leg.mode))+
   '</details></div>';
 }
 function guideList(label,items){
@@ -1418,7 +1426,7 @@ function journeyGroups(config,placement,sourceOrder){
   return '<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+
   (group.suggestedStart?'<p class="journey-time"><time class="rail-time" datetime="'+esc(group.suggestedStart)+'">'+esc(formatTimes(group.suggestedStart))+'</time><span>'+local('Suggested start','建议出发')+'</span></p>':'')+
   '<details class="journey-group"><summary>'+esc(text(group.title))+'</summary>'+
-  readableParagraph(group.note)+(map?mapsButton(local('Open journey in Google Maps','在 Google 地图打开全程'),map)+
+  readableParagraph(group.note)+(map?mapsButton(local('Full route','全程'),map)+
    '<p class="journey-map-note">'+local('Google Maps may suggest different services; check against the transfer plan below.',
     'Google 地图可能推荐不同班次，请核对下方换乘计划。')+'</p>':'')+
   '<ol class="journey-steps">'+group.legs.map(leg=>'<li><p><strong>'+esc(text(leg.mode))+'</strong> · '+esc(text(leg.duration))+'</p>'+
