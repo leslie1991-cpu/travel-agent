@@ -5,6 +5,7 @@ from pathlib import Path
 FILES = {
     "history": Path("Travel_History_and_Experience_Memory.md"),
     "profile": Path("Leslie_Emily_Travel_Profile.md"),
+    "rules": Path("rules/travel-operating-rules.md"),
 }
 
 def clean(value):
@@ -21,7 +22,7 @@ trip = clean(os.environ.get("TRIP", ""))
 reason = clean(os.environ.get("REASON", ""))
 
 if target not in FILES:
-    raise SystemExit("Invalid target: use history or profile.")
+    raise SystemExit("Invalid target: use history, profile or rules.")
 if not section or section.startswith("#"):
     raise SystemExit("Section must be an H2 name without # characters.")
 if not lesson:

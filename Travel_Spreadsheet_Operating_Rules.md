@@ -4,7 +4,7 @@
 Every trip spreadsheet may differ. Inspect before editing. Never assume the current trip uses exactly the same schema as a previous trip.
 
 ## Editing Authorization
-Follow the standing Sheets authorization in AGENTS.md: make necessary source-data edits within the active task without routine confirmation, verify the readback, and report the changed cells. Preserve newer edits and existing itinerary requirements. Honor later task-specific restrictions; destructive itinerary changes and publishing retain their separate approval requirements.
+Follow the standing Sheets authorization in rules/travel-operating-rules.md: make necessary source-data edits within the active task without routine confirmation, verify the readback, and report the changed cells. Preserve newer edits and existing itinerary requirements. Honor later task-specific restrictions; destructive itinerary changes and publishing retain their separate approval requirements.
 
 ## Before Any Write
 Read spreadsheet metadata, target tab, headers, nearby rows, formulas and validations where relevant. Determine formula-derived fields, manually entered fields, sorted/calculated fields and dropdown-controlled fields.

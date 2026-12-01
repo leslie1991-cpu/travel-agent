@@ -1,0 +1,60 @@
+{
+  "formatVersion": 1,
+  "repository": "leslie1991-cpu/travel-agent",
+  "branch": "main",
+  "pluginId": "plugin_a8870798c5b88191a40c2f415e2ea2f3",
+  "sources": [
+    {
+      "path": "rules/travel-operating-rules.md",
+      "snapshot": true
+    },
+    {
+      "path": "Travel_Spreadsheet_Operating_Rules.md",
+      "snapshot": true
+    },
+    {
+      "path": "rules/website-operating-rules.md",
+      "snapshot": true
+    },
+    {
+      "path": "website/STYLE-GUIDE.md",
+      "snapshot": true
+    },
+    {
+      "path": "AGENTS.md",
+      "snapshot": false
+    },
+    {
+      "path": "website/AGENTS.md",
+      "snapshot": false
+    },
+    {
+      "path": "website/README.md",
+      "snapshot": false
+    },
+    {
+      "path": "docs/website-migration.md",
+      "snapshot": false
+    },
+    {
+      "path": "website/scripts/website-schema.cjs",
+      "snapshot": false
+    },
+    {
+      "path": "website/scripts/source-metadata.cjs",
+      "snapshot": false
+    },
+    {
+      "path": "website/scripts/export-policy.cjs",
+      "snapshot": false
+    },
+    {
+      "path": "docs/instruction-sync.md",
+      "snapshot": false
+    },
+    {
+      "path": "docs/plugin-creator-handover.md",
+      "snapshot": false
+    }
+  ]
+}
