@@ -571,6 +571,53 @@ function checkCityGuide() {
 }
 
 
+function checkAllDayTimelines() {
+  const day = { date: '2099-01-01', summary: 'Example day', stops: [
+    { title: ['Example garden', '示例花园'], type: ['Attraction', '景点'], time: '09:00', note: ['Garden visit.', '参观花园。'] }
+  ] };
+  const dinner = { intro: ['Choose one restaurant.', '选择一家餐厅。'], city: 'Example City', from: 'hotel',
+    directionLabel: ['Directions', '路线'], groups: [[['Local food', '当地美食'], [
+      { name: 'Example Restaurant', dish: ['Regional dish', '地方菜'], queue: ['Walk-in', '现场候位'], source: 'https://example.org/restaurant' }
+    ]]] };
+  const helpers = ['timedStop', 'timelineMarker', 'timelineIcon', 'activityIcon', 'lineIcon', 'formatTimes'];
+  const ctx = renderer(['routePanel', 'dinnerOptions', ...helpers], {
+    trip: [day], mapPanel: () => '', dailyWalking: () => '', image: () => '',
+    routeStop: () => '<article data-stop="garden"></article>',
+    journeyGroups: (_route, placement) => '<div data-placement="'+placement+'"></div>',
+    mapsDirections: () => 'https://example.org/map', point: () => [0, 0, 'Example Hotel'], externalUrl: url => url
+  });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const out = ctx.routePanel({ stops: [{}], dinner }, day);
+    const rail = out.match(/^<section class="day-timeline">([\s\S]*)<\/section>$/)?.[1];
+    assert.ok(rail, 'One timeline encloses all start/activity/dinner/end content');
+    assert.ok(rail.indexOf('data-placement="start"') < rail.indexOf('data-stop="garden"'));
+    assert.ok(rail.indexOf('data-stop="garden"') < rail.indexOf('data-placement="dinner"'));
+    assert.ok(rail.indexOf('data-placement="dinner"') < rail.indexOf('Example Restaurant'));
+    assert.ok(rail.indexOf('Example Restaurant') < rail.indexOf('data-placement="end"'));
+    assert.match(rail, /class="timed-stop-card"/);
+    assert.match(rail, /data-timeline-icon="food"/);
+    assert.match(rail, /https:\/\/example.org\/restaurant/);
+  }
+  const fallback = renderer(['simpleDay', 'routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'airportTransfer', 'transferDetail', 'readableParagraph', ...helpers], {
+    trip: [day], tripData: { sections: { route: {}, arrival: {} }, schedules: {} }, translatedDay: value => value,
+    image: () => '', mapPanel: () => '', dailyWalking: () => '', journeyGroups: () => '',
+    routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => ''
+  });
+  for (const language of ['en', 'zh-Hans']) {
+    fallback.document.documentElement.lang = language;
+    const out = fallback.simpleDay(0);
+    assert.match(out, /class="plain-timeline"/);
+    assert.match(out, /class="timed-stop-card"/);
+    assert.match(out, /data-timeline-icon="attraction"/);
+    assert.match(out, /datetime="09:00"/);
+    const arrival = fallback.airportTransfer({ start: ['Airport', '机场'], end: ['Example Hotel', '示例酒店'],
+      note: ['Collect bags.', '领取行李。'], legs: [['train', ['Airport train', '机场列车'], ['To city', '前往市区'], ['Board here.', '在此上车。']]] });
+    for (const icon of ['flight', 'train', 'bed']) assert.match(arrival, new RegExp('data-timeline-icon="'+icon+'"'));
+  }
+  console.log('All-day timeline covers start/dinner/end journeys, grouped meals, arrival transfers and days without route overlays.');
+}
+
 function checkTimelineIcons() {
   const ctx = renderer(['timelineIcon', 'activityIcon', 'timelineMarker', 'lineIcon', 'timedStop', 'routeLeg', 'formatTimes'], {
     image: () => '', transportSteps: () => '', mapsButton: () => '', directions: () => '',
@@ -603,6 +650,7 @@ function checkTimelineIcons() {
 }
 
 async function main() {
+  checkAllDayTimelines();
   checkTimelineIcons();
   checkCityGuide();
   checkNaturalRecommendations();

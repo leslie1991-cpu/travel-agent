@@ -85,10 +85,10 @@
  .day-timeline:before,.plain-timeline:before{left:6px;top:1.15rem;bottom:1rem;border-color:var(--primary)}
  .plain-timeline{position:relative}
  .plain-timeline:before{content:'';position:absolute;border-left:1px solid var(--primary)}
- .day-timeline .leg{margin-left:var(--timeline-inset)}
+ .day-timeline .leg,.plain-timeline .leg{margin-left:var(--timeline-inset)}
  .timeline-note{padding-inline-start:var(--timeline-inset);margin:.4rem 0 .65rem;min-width:0}
  .timeline-note>p{margin:.3rem 0;font-size:var(--text-support)}
- .day-timeline .leg-icon{left:calc(6px - var(--timeline-inset) - .75rem);top:.58rem;width:1.5rem;height:1.5rem;background:var(--paper)}
+ .day-timeline .leg-icon,.plain-timeline .leg-icon{left:calc(6px - var(--timeline-inset) - .75rem);top:.58rem;width:1.5rem;height:1.5rem;background:var(--paper)}
  .timeline-marker{position:absolute;left:6px;top:1.46rem;transform:translate(-50%,-50%);display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--border);border-radius:50%;background:var(--paper);color:var(--ink);pointer-events:none}
  .timeline-marker .line-icon{width:14px;height:14px}
  .timed-stop:has(>.rail-time)>.timeline-marker,.day-timeline:has(>.timed-stop:first-child>.rail-time)::before,.plain-timeline:has(>.timed-stop:first-child>.rail-time)::before{top:.62rem}
@@ -1088,15 +1088,15 @@ function choiceLinks(choices){
 }
 function dinnerOptions(dinner){
  if(!dinner)return '';
- return '<div class="stop"><time>'+local('Dinner','晚餐')+'</time><div><h3>'+local('Choose dinner','选择晚餐')+
-  '</h3><p>'+esc(text(dinner.intro))+'</p>'+dinner.groups.map(([cuisine,places])=>
+ const body='<p>'+esc(text(dinner.intro))+'</p>'+dinner.groups.map(([cuisine,places])=>
    '<details class="dinner-group meal-choice-group"><summary>'+esc(text(cuisine))+' · '+places.length+local(' options','个选择')+
    '</summary>'+places.map(place=>'<div class="dinner-row">'+image(place.image,'dinner-photo')+'<strong>'+esc(place.name)+
     '</strong><p>'+(place.rating?'Google '+esc(place.rating)+' / 5 · ':local('Google rating unverified · ','Google 评分未核实 · '))+
     esc(text(place.dish))+'</p><p>'+esc(text(place.queue))+'</p>'+
     '<a href="'+esc(mapsDirections([place.name,dinner.city].filter(Boolean).join(', '),point(dinner.from)[2],'walking'))+
     '" target="_blank" rel="noopener">'+esc(text(dinner.directionLabel))+'</a> · <a href="'+esc(externalUrl(place.source))+
-    '" target="_blank" rel="noopener">'+local('Details','详情')+'</a></div>').join('')+'</details>').join('')+'</div></div>';
+    '" target="_blank" rel="noopener">'+local('Details','详情')+'</a></div>').join('')+'</details>').join('');
+ return timedStop(local('Choose dinner','选择晚餐'),local('Dinner','晚餐'),body,{type:'Food'});
 }
 let map;
 const walkingRoutes=new Map();
@@ -1381,8 +1381,9 @@ function routeStop(stop,index,day){
  const photos=stop.images?.length?'<div class="photo-strip">'+stop.images.map(key=>image(key)).join('')+'</div>':'';
  const warnings=guide?.closureWarnings?.length?'<aside class="closure-warning">'+guideList(local('Closure notices','关闭提示'),guide.closureWarnings)+'</aside>':'';
  const photo=guide?.gallery?.find(item=>item.image)?.image??stop.images?.[0];
- const first=!tripData.sections.route[day.date].stops.slice(0,index).some(item=>item.sourceOrder===stop.sourceOrder);
- const groups=first?journeyGroups(tripData.sections.route[day.date],'before',stop.sourceOrder):'';
+ const route=tripData.sections.route[day.date];
+ const first=!(route?.stops??[]).slice(0,index).some(item=>item.sourceOrder===stop.sourceOrder);
+ const groups=first?journeyGroups(route,'before',stop.sourceOrder):'';
  const journeyCoversTransfer=groups&&/transit|transfer|交通|接送/i.test(text(stop.type));
  const flight=bookedFlightForStop(stop,day.date),hotel=bookedHotelForStop(stop,day.date);
  const note=String(text(stop.note)??'').trim()===String(text(guide?.about)??'').trim()?'':stop.note;
@@ -1503,7 +1504,7 @@ function routePanel(route,day){
  const locations=route.locations?.map(([label,key])=>mapsButton(text(label),mapPoint(key)))??[];
  const links=[...actions,...locations];
  return mapPanel(route.map)+dailyWalking(trip.find(entry=>entry.date===day.date))+(links.length?'<div class="routebar">'+links.join('')+'</div>':'')+
-  journeyGroups(route,'start')+'<section class="day-timeline">'+route.stops.map((stop,index)=>routeStop(stop,index,day)).join('')+'</section>'+journeyGroups(route,'dinner')+dinnerOptions(route.dinner)+journeyGroups(route,'end');
+  '<section class="day-timeline">'+journeyGroups(route,'start')+route.stops.map((stop,index)=>routeStop(stop,index,day)).join('')+journeyGroups(route,'dinner')+dinnerOptions(route.dinner)+journeyGroups(route,'end')+'</section>';
 }
 function addRoutePins(target,markers){
  const layer=L.layerGroup().addTo(target);
