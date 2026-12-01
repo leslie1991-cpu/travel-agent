@@ -494,7 +494,7 @@ function flightCards(date){
      (person.seat?'<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+person.seat)+'">'+
       lineIcon('seat')+esc(person.seat)+'</span>':
       '<span class="flight-seat">'+local('Seat not on file','尚未收录座位')+'</span>')+
-     (person.cabin?'<span>'+local('Cabin','舱位')+' · '+esc(person.cabin)+'</span>':'')+
+     (person.cabin?'<span>'+esc(person.cabin)+'</span>':'')+
      (person.baggage?'<span>'+local('Baggage','行李')+' · '+esc(person.baggage)+'</span>':'')+
      (person.status?'<span>'+local('Status','状态')+' · '+esc(person.status)+'</span>':'')+
      documentLink(local('E-ticket','电子机票'),person.ticket)+'</div>').join('')+'</div>').join('')+
