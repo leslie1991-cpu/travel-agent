@@ -539,7 +539,7 @@ function checkNaturalRecommendations() {
 }
 
 function checkCityGuide() {
-  const ctx = renderer(['renderCityGuide', 'readableParagraph', 'guideList', 'sourceLinks', 'externalUrl', 'formatTimes']);
+  const ctx = renderer(['renderCityGuide', 'lineIcon', 'readableParagraph', 'guideList', 'sourceLinks', 'externalUrl', 'formatTimes']);
   const guide = { id: 'example-city', name: ['Example City', '示例城市'], history: ['A former trading town.', '昔日的贸易城镇。'],
     overview: ['A city on a river.', '河畔城市。'], culture: ['Traditional crafts.', '传统工艺。'],
     significance: ['A centre for regional crafts.', '区域工艺中心。'], knownFor: [['Local tea', '当地茶叶']],

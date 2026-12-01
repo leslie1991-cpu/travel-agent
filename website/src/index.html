@@ -108,10 +108,10 @@
  .agent-notes{margin:.6rem 0;padding-inline-start:1.2rem;font-size:var(--text-support)}
  .agent-notes li+li{margin-top:.4rem}
  .city-guide{margin:8px 0;padding:0;border:0;background:transparent}
- .city-guide>summary{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--card);font-size:var(--text-support);font-weight:500;list-style:none}
+ .city-guide>summary{display:inline-flex;align-items:center;gap:7px;max-width:100%;min-height:32px;padding:5px 10px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border));border-radius:999px;background:color-mix(in srgb,var(--accent) 8%,var(--card));color:var(--accent);font-size:var(--text-support);font-weight:600;list-style:none}
  .city-guide>summary::-webkit-details-marker{display:none}
- .city-guide>summary::after{content:"+";font-size:1rem}
- .city-guide[open]>summary::after{content:"−"}
+ .city-guide>summary .line-icon{width:16px;height:16px;flex:none}
+ .city-guide>summary:hover,.city-guide[open]>summary{background:color-mix(in srgb,var(--accent) 14%,var(--card));border-color:var(--accent)}
  .city-guide-body{margin-top:7px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--card);font-size:var(--text-main);overflow-wrap:anywhere}
  .city-guide-body h4{margin:12px 0 4px}.city-guide-body h4:first-child{margin-top:0}.city-guide-body p{margin:4px 0}.city-guide-body ul{margin:4px 0;padding-inline-start:1.2rem}
  .guide-reference,.stop-steps{font-size:var(--text-support);color:var(--muted)}
@@ -378,6 +378,7 @@ function dayDate(day){
 }
 function lineIcon(name, modifier=''){
  const paths={
+  book:'<path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   thermometer:'<path d="M9 14.5V5a3 3 0 1 1 6 0v9.5a5 5 0 1 1-6 0Z"/><path d="M12 10v8"/><circle cx="12" cy="18" r="1"/>',
   check:'<path d="m5 12 4 4L19 6"/>',
@@ -1214,8 +1215,8 @@ function dayRecommendation(day,plan){
 function renderCityGuide(guide){
  if(!guide)return '';
  const name=text(guide.name);
- return '<details class="city-guide"><summary>'+esc(local('About ','认识')+name)+
-  (guide.optional?esc(local(' (optional visit)','（可选行程）')):'')+'</summary><div class="city-guide-body">'+
+ return '<details class="city-guide"><summary class="compact-row">'+lineIcon('book')+'<span>'+esc(local('About ','认识')+name)+
+  (guide.optional?esc(local(' (optional visit)','（可选行程）')):'')+'</span></summary><div class="city-guide-body">'+
   readableParagraph(guide.overview)+
   '<h4>'+local('History','历史')+'</h4>'+readableParagraph(guide.history)+
   '<h4>'+local('Culture and character','文化与城市性格')+'</h4>'+readableParagraph(guide.culture)+
