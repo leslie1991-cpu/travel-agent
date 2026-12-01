@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -32,11 +32,13 @@ function tripRows(start) {
   const flight = {
     date: date(start), label: '1 January 2099', number: 'SQ622', departureTerminal: '2',
     route: 'Singapore → Osaka Kansai', routeZh: '新加坡 → 大阪关西', time: '14:25–21:25',
-    travellers: [{ id: 'example', en: 'Example Traveller', zh: '示例旅客', bookingCode: 'TEST01', seat: '12A', ticket: 'https://drive.google.com/file/d/synthetic-ticket/view' }]
+    travellers: [{ id: 'example', en: 'Example Traveller', zh: '示例旅客', bookingCode: 'TEST01', seat: '12A', ticket: 'https://drive.google.com/file/d/synthetic-ticket/view', confirmationEmail: 'synthetic-only@example.invalid' }]
   };
   return [headers, day(0), day(1), illustration,
     section('overview', { mapProvider: start === 0 ? 'google' : 'amap' }),
-    section('bookings', { flights: [flight, { date: date(start + 1), label: '2 January 2099', number: 'ZZ102', route: 'Example Airport → Sample Airport', routeZh: '示例机场 → 样本机场', time: '09:00' }] }),
+    section('bookings', { hotel: { name: 'Example Hotel', voucher: 'https://example.org/private-voucher.pdf' },
+      documents: [{ name: ['Insurance', '保险'], category: 'insurance', url: 'https://example.org/private-insurance.pdf' }],
+      flights: [flight, { date: date(start + 1), label: '2 January 2099', number: 'ZZ102', route: 'Example Airport → Sample Airport', routeZh: '示例机场 → 样本机场', time: '09:00' }] }),
     section('finances', { currency: 'SGD', byCategory: { Flights: 300000, Activities: 15194 } }),
     section('weather', {
       [date(start)]: ['Example City', '示例城市', 35, 135],
@@ -137,7 +139,7 @@ function checkLiveParity(baseline) {
 async function main() {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
   if (!process.argv.includes('--preview')) {
-    for (const test of ['test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-renderer.cjs']) {
+    for (const test of ['test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-export-policy.cjs', 'test-renderer.cjs']) {
       execFileSync(process.execPath, [path.join(__dirname, test)], { stdio: 'inherit' });
     }
   }
@@ -175,10 +177,49 @@ async function main() {
           }
         });
       }
+      const sourceData = { registry: fixture.registry.slice(1).map(([key]) => ({ key })),
+        trips: Object.fromEntries(['example', 'sample'].map(key => [key, importTrip(fixture[key], key)])) };
+      const baselineFile = path.join(scratch, 'source-baseline.json');
+      fs.writeFileSync(baselineFile, JSON.stringify(sourceData));
       execFileSync(process.execPath, [path.join(app, 'scripts/prepare-release.cjs'), first, second,
-        '--initialize-baseline', '--include-public-flight-details'], { stdio: 'inherit' });
+        '--baseline', baselineFile, '--include-public-flight-details'], { stdio: 'inherit' });
       const exported = JSON.parse(fs.readFileSync(path.join(app, 'dist/trips.json')));
       assert.equal(exported.trips.example.sections.bookings.flights[0].travellers[0].bookingCode, 'TEST01', 'Explicit public flight opt-in preserves synthetic references through the release wrapper');
+      const { projectExport } = require('./export-policy.cjs');
+      const { checkPrivacy } = require('./privacy-check.cjs');
+      const { compareItineraries, enforcePreservation } = require('./itinerary-diff.cjs');
+      const projected = projectExport(sourceData);
+      enforcePreservation(compareItineraries(projected, exported));
+      checkPrivacy(exported, { includePublicFlightDetails: true });
+      const files = ['trips.json', 'index.html', 'sample/index.html'];
+      for (const file of files) {
+        const text = fs.readFileSync(path.join(app, 'dist', file), 'utf8');
+        assert.doesNotMatch(text, /confirmationEmail|synthetic-only@example.invalid|private-voucher|private-insurance/);
+        for (const detail of ['Example Traveller', '示例旅客', '12A', 'TEST01', 'https://drive.google.com/file/d/synthetic-ticket/view']) {
+          assert.ok(text.includes(detail), 'Authorized flight detail missing from ' + file);
+        }
+      }
+      assert.ok(fs.readFileSync(first, 'utf8').includes('confirmationEmail'), 'Source snapshot must retain email metadata');
+      const outputBefore = files.map(file => fs.readFileSync(path.join(app, 'dist', file), 'utf8'));
+      for (const [change, errorPattern] of [
+        [bookings => { delete bookings.hotel.voucher; }, /Unapproved itinerary/],
+        [bookings => { bookings.documents.pop(); }, /Unapproved itinerary/],
+        [bookings => { delete bookings.flights[0].travellers[0].ticket; }, /Unapproved itinerary/],
+        [bookings => { bookings.flights[0].travellers[0].unexpectedEmail = 'synthetic@example.invalid'; }, /Unsupported Website Data field/]
+      ]) {
+        const altered = structuredClone(fixture);
+        const row = altered.example.find(row => row[11] === 'bookings');
+        const bookings = JSON.parse(row[12]); change(bookings); row[12] = JSON.stringify(bookings);
+        fs.writeFileSync(first, JSON.stringify({ ...altered, retrievedAt: new Date(Date.now() - 1000).toISOString() }));
+        fs.writeFileSync(second, JSON.stringify({ ...altered, retrievedAt: new Date().toISOString() }));
+        const result = spawnSync(process.execPath, [path.join(app, 'scripts/prepare-release.cjs'), first, second,
+          '--baseline', baselineFile, '--include-public-flight-details'], { encoding: 'utf8' });
+        assert.equal(result.status, 1, 'Source deletion/unknown field must fail the release wrapper');
+        const diagnostic = fs.readFileSync(path.join(app, '.private/itinerary-history/last-release-error.txt'), 'utf8');
+        assert.match(diagnostic, errorPattern);
+        assert.deepEqual(files.map(file => fs.readFileSync(path.join(app, 'dist', file), 'utf8')), outputBefore,
+          'A blocked release must retain every previous generated file');
+      }
       console.log('Verified explicit --include-public-flight-details release forwarding without restricted-audience evidence.');
       await checkWeather();
       console.log('Verified Day 1 numbering, the 15-day forecast boundary, and historical fallback.');

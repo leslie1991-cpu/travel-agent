@@ -64,19 +64,24 @@ const names = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estim
 const present = value => typeof value === 'string' && Boolean(value.trim());
 const simpleDate = /^\d{4}-\d{2}-\d{2}$/;
 
-function keys(value, schemaPath, sheetPath) {
+function keys(value, schemaPath, sheetPath, { source = false } = {}) {
   if (Array.isArray(value)) {
-    value.forEach((item, index) => keys(item, schemaPath + '[]', sheetPath + '[' + index + ']'));
+    value.forEach((item, index) => keys(item, schemaPath + '[]', sheetPath + '[' + index + ']', { source }));
     return;
   }
   if (!value || typeof value !== 'object') return;
   const allowed = shapes[schemaPath]?.split(' ');
   assert.ok(allowed || dictionaries.has(schemaPath), 'Unsupported configuration object at ' + sheetPath);
   for (const [key, item] of Object.entries(value)) {
+    // Recognized source-only metadata, never part of the public schema.
+    if (source && schemaPath === 'bookings.flights[].travellers[]' && key === 'confirmationEmail') {
+      assert.equal(typeof item, 'string', 'Expected source metadata string: ' + sheetPath + '.' + key);
+      continue;
+    }
     if (allowed && !allowed.includes(key)) {
       throw new Error('Unsupported Website Data field: ' + sheetPath + '.' + key);
     }
-    keys(item, schemaPath + '.' + (allowed ? key : '*'), sheetPath + '.' + key);
+    keys(item, schemaPath + '.' + (allowed ? key : '*'), sheetPath + '.' + key, { source });
   }
 }
 
@@ -256,13 +261,13 @@ function guide(value, label, checkImage, warnings) {
   }
 }
 
-function sectionKeys(sections, trip) {
+function sectionKeys(sections, trip, options) {
   for (const [name, value] of Object.entries(sections)) {
     assert.ok(names.has(name), 'Unsupported Website Data configuration: ' + trip + '/' + name);
     if (name === 'arrival' || name === 'route') {
-      Object.entries(value).forEach(([day, config]) => keys(config, name, trip + '/' + name + ' ' + day));
+      Object.entries(value).forEach(([day, config]) => keys(config, name, trip + '/' + name + ' ' + day, options));
     } else {
-      keys(value, name, trip + '/' + name);
+      keys(value, name, trip + '/' + name, options);
     }
   }
 }

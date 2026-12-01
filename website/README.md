@@ -182,26 +182,42 @@ The same `--include-public-flight-details` option is accepted by
 `import-website-data.cjs`. Without it, flight traveller arrays remain private and
 require restricted-audience evidence. With it, the exception applies only to
 names (`en`/`zh`), assigned `seat`, `bookingCode` and e-ticket `ticket` under
-`trips.<slug>.sections.bookings.flights[].travellers[]`. It does not strip data
-or grant access to linked tickets. Cabin, baggage, status and stable traveller
-IDs remain supported metadata; unknown traveller fields still require restricted
-review. Keep cards collapsed by default and use synthetic passenger details,
+`trips.<slug>.sections.bookings.flights[].travellers[]`. It does not grant access
+to linked tickets. Cabin, baggage, status and stable traveller IDs remain
+supported metadata. Unexpected fields fail schema validation, even when they
+would be inside an omitted document. Keep cards collapsed by default and use synthetic passenger details,
 references and ticket URLs in GitHub, tests and screenshots.
 
-Hotel vouchers, insurance documents, passport/policy fields, non-flight passenger
-records and other private fields still require verified restricted Sites access.
-The flight option alone cannot publish a dataset containing a hotel voucher.
-Do not remove a voucher to pass this check or resume a paused restricted-access
-review without authorization.
+Source-only `confirmationEmail` is accepted as a string only on flight travellers
+and is excluded from every export, including the JSON embedded in every page.
+It remains in Sheets and private source audits. With no `--audience-evidence`,
+the public projection also omits `bookings.hotel.voucher`, entries in
+`bookings.documents` categorized as `hotel` or `insurance`, and `documents`
+on hotel/insurance checklist items. Booking and task metadata stay intact. This
+projection applies with or without the flight opt-in; the opt-in remains required
+to publish the four flight details. Other private records/links still block public
+release. Do not delete source documents to pass a check, or resume the paused
+restricted-access review.
+
+The importer validates source fields strictly before projection and compares the
+complete imported source against the trusted baseline before omitting anything.
+Use a trusted full-source baseline to protect private documents as well as public
+content; a previous public export cannot detect deletions of fields it omitted.
+Private source audits retain the full comparison. The release wrapper separately
+audits the generated output against the same projection of the baseline. The
+generic preservation comparator has no privacy exemptions.
 
 For those other private fields, pass `--site-project-id` and `--audience-evidence`
 with a private JSON file containing `audience: "restricted"`, `projectId`, HTTPS
 `siteUrl`, `checkedAt` and `verifiedBy`. The evidence must be under 15 minutes old
 and match the target project. Verify actual access controls before writing this
 evidence; it is an operator attestation, not an access-control configuration.
-The gate blocks release rather than silently stripping records. It does not
-authenticate the website. The explicit flight exception supersedes the previous
-blanket restriction for those four flight fields only.
+An evidence-backed restricted export retains hotel/insurance documents and must
+pass the audience gate; it still omits confirmation emails. The gate does not
+authenticate the website. Do not fabricate evidence to bypass a public blocker.
+
+The local source-only email rule still needs documenting in the shared Website
+Schema when that workbook is accessible. No Sheet edits are part of this change.
 
 `lastSuccessfulRefreshAt` records a verified fresh two-read/direct-Sheets import.
 The UI refresh button only reloads deployed data. It does not read Sheets or

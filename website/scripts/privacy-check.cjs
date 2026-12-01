@@ -38,7 +38,7 @@ function checkPrivacy(data, { restrictedAudience, expectedProjectId, includePubl
   const fields = privateFields(data, { includePublicFlightDetails });
   if (!fields.length) return { privateFieldCount: 0, restrictedAudienceRequired: false };
   assert.ok(restrictedAudience,
-    'Private booking/document fields require verified restricted Sites access before release (' + fields.length + ' fields). Supply --audience-evidence; no records have been stripped.');
+    'Private booking/document fields require verified restricted Sites access before release (' + fields.length + ' fields). Supply --audience-evidence; these fields are not authorized for public export.');
   assert.equal(restrictedAudience.audience, 'restricted', 'Sites audience must be verified as restricted for private travel data');
   assert.ok(expectedProjectId, 'Bind restricted audience verification to --site-project-id before releasing private travel data');
   assert.match(restrictedAudience.projectId ?? '', /^appgprj_[a-zA-Z0-9]+$/, 'Audience evidence needs the existing Sites project ID');
