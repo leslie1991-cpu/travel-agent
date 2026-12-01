@@ -245,7 +245,7 @@ function checkFlightFinanceAndJourneys() {
       { en: 'Synthetic Person C', zh: '示例丙', bookingCode: 'TEST-B' }
     ] };
   const tripData = { sections: { bookings: { flights: [flight] }, finances: { currency: 'SGD', byCategory: { Flights: 300000, Activities: 15194 } } }, images: {} };
-  const ctx = renderer(['flightCards', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl'], {
+  const ctx = renderer(['flightCards', 'flightCabin', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl'], {
     tripData, panel: { addEventListener: () => {} }, lineIcon: () => '', documentLink: (label, url) => url ? '<a href="'+url+'">'+label+'</a>' : '',
     mapsButton: (label, url) => '<a href="'+url+'">'+label+'</a>'
   });
@@ -271,17 +271,25 @@ function checkFlightFinanceAndJourneys() {
   }
   ctx.document.documentElement.lang = 'en';
   assert.match(ctx.flightCards(), /SQ622 · Singapore \(T2\) → Osaka Kansai/);
-  flight.travellers.forEach(person => { person.cabin = 'Economy'; person.baggage = '30 kg'; person.status = 'Confirmed'; });
+  flight.travellers.forEach(person => { person.cabin = 'Economy (X)'; person.baggage = '30 kg'; person.status = 'Confirmed'; });
   for (const language of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = language;
     const output = ctx.flightCards();
-    assert.doesNotMatch(output, /Economy|30 kg|Confirmed|Baggage|行李|Status|状态|flight-shared/, 'Cabin, baggage and status are omitted from the flight widget');
+    assert.equal((output.match(language === 'en' ? /Economy Class/g : /经济舱/g) ?? []).length, 2, 'Cabin appears once per booking group');
+    assert.doesNotMatch(output, /\(X\)|30 kg|Confirmed|Baggage|行李|Status|状态/, 'Fare code, baggage and status remain hidden');
     assert.equal((output.match(/flight-seat-note/g) ?? []).length, 1, 'One missing-seat note, without inventing an assignment');
     assert.match(output, /12A/); assert.match(output, /12B/); assert.match(output, /synthetic-ticket/);
   }
   flight.travellers[1].cabin = 'Business';
   const sourceMetadata = JSON.stringify(flight);
-  assert.doesNotMatch(ctx.flightCards(), /Business|Economy|30 kg|Confirmed/, 'Differing metadata is also omitted');
+  ctx.document.documentElement.lang = 'en';
+  const mixed = ctx.flightCards();
+  assert.match(mixed, /Business Class/); assert.match(mixed, /Economy Class/);
+  assert.doesNotMatch(mixed, /\(X\)|30 kg|Confirmed/, 'Mixed cabins retain only the generic class label');
+  flight.travellers[1].cabin = undefined;
+  assert.equal(ctx.flightCabin(undefined), '', 'Never infer an unrecorded cabin');
+  assert.doesNotMatch(ctx.flightCards(), /Business Class/, 'A passenger without a recorded class does not inherit it from the group');
+  flight.travellers[1].cabin = 'Business';
   assert.equal(JSON.stringify(flight), sourceMetadata, 'Display filtering preserves complete source records');
   flight.travellers = [{ cabin: 'Economy', baggage: '30 kg', status: 'Confirmed' }];
   assert.match(ctx.flightCards(), /flight-summary/, 'Hidden metadata alone must not create a blank passenger row');

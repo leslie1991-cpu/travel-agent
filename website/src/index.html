@@ -504,6 +504,15 @@ panel.addEventListener('click',async event=>{
   feedback.textContent=local('Address selected. Copy it to continue.','已选取地址，请复制。');
  }
 });
+function flightCabin(value){
+ const cabin=String(value??'').trim().replace(/\s*\([A-Z0-9]{1,3}\)\s*$/i,'').replace(/\s+[A-Z]$/,'').replace(/\s+Class$/i,'').trim();
+ if(/^(premium economy|豪华经济舱|优选经济舱)$/i.test(cabin))return local('Premium Economy Class','豪华经济舱');
+ if(/^(economy|经济舱)$/i.test(cabin))return local('Economy Class','经济舱');
+ if(/^(business|商务舱)$/i.test(cabin))return local('Business Class','商务舱');
+ if(/^(first|头等舱)$/i.test(cabin))return local('First Class','头等舱');
+ if(/^suites$/i.test(cabin))return local('Suites','套房');
+ return '';
+}
 function flightCards(date){
  const flights=tripData.sections.bookings?.flights??[];
  return flights.filter(flight=>!date||flight.date===date).map(flight=>{
@@ -518,13 +527,19 @@ function flightCards(date){
   return '<details class="travel-doc flight-card"><summary class="compact-row"><span>'+
    '<span class="flight-heading">'+flightHeading(flight)+'</span>'+
    '<span class="flight-time">'+flightTime(flight)+'</span></span></summary>'+
-   [...parties].map(([reference,passengers])=>'<div class="flight-party"><p>'+
+   [...parties].map(([reference,passengers])=>{
+    const cabins=passengers.map(person=>flightCabin(person.cabin));
+    const sharedCabin=cabins[0]&&cabins.every(cabin=>cabin===cabins[0])?cabins[0]:'';
+    return '<div class="flight-party"><p>'+
     (reference?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+reference)+'">'+esc(reference)+'</strong>':
-     local('Booking reference not on file','尚未收录预订编号'))+'</p>'+
+     local('Booking reference not on file','尚未收录预订编号'))+
+    (sharedCabin?' <span class="flight-cabin">· '+esc(sharedCabin)+'</span>':'')+'</p>'+
     passengers.map(person=>'<div class="flight-passenger"><strong>'+esc(bilingual(person.en,person.zh))+'</strong>'+
      (person.seat?'<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+person.seat)+'">'+
       lineIcon('seat')+esc(person.seat)+'</span>':'')+
-     documentLink(local('E-ticket','电子机票'),person.ticket)+'</div>').join('')+'</div>').join('')+
+     (!sharedCabin&&flightCabin(person.cabin)?'<span class="flight-cabin">'+esc(flightCabin(person.cabin))+'</span>':'')+
+     documentLink(local('E-ticket','电子机票'),person.ticket)+'</div>').join('')+'</div>';
+   }).join('')+
    (allPassengers.some(person=>!person.seat)?'<p class="flight-seat-note">'+
     (allPassengers.every(person=>!person.seat)?local('Seats not on file','尚未收录座位'):local('Some seats not on file','部分座位尚未收录'))+'</p>':'')+'</details>';
  }).join('');
