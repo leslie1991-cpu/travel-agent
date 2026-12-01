@@ -40,9 +40,18 @@ for (const language of ['en', 'zh']) for (const dark of [false, true]) {
   assert.match(svg, /data-country="DDD" class="unvisited"/);
   assert.match(svg, /aria-labelledby="atlas-title atlas-desc"/);
   assert.match(svg, language === 'en' ? /countries &amp; regions/ : /个国家及地区/);
-  assert.ok(svg.includes(dark ? '#16221c' : '#f7f3e9'));
+  assert.ok(svg.includes(dark ? '#292720' : '#f7f3e9'));
   assert.equal(svg, renderAtlas(geography, visits, { language, dark }), 'Artwork is reproducible');
 }
+// Label coordinates are optional: never guess pins for features lacking them.
+const labelled = structuredClone(geography);
+Object.assign(labelled.features[0].properties, { LABEL_X: 1, LABEL_Y: 1, LABELRANK: 1 });
+const labelledSvg = renderAtlas(labelled, visits);
+assert.equal((labelledSvg.match(/class="country-pin"/g) ?? []).length, 1);
+assert.match(labelledSvg, /not a city coordinate/);
+assert.match(labelledSvg, /class="compass"/);
+assert.match(labelledSvg, /pattern id="grain"/);
+assert.doesNotMatch(renderAtlas(geography, visits), /class="country-pin"/);
 assert.equal(JSON.stringify(geography), before, 'Source geography is not modified');
 
 // Actual artwork must remain self-contained and shipped, but tests never embed its visits.

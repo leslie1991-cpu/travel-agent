@@ -109,8 +109,8 @@ function atlasSummary(geography, visits) {
 function renderAtlas(geography, visits, { language = 'en', dark = false } = {}) {
   const zh = language === 'zh', local = (english, chinese) => zh ? chinese : english;
   const palette = dark
-    ? { paper: '#16221c', ocean: '#1b2c24', land: '#35483c', visited: '#9bae91', ink: '#f4eee3', muted: '#b7c3b0', grid: '#405447', border: '#1d3026', accent: '#f0b391' }
-    : { paper: '#f7f3e9', ocean: '#f1f0e4', land: '#dddFcf', visited: '#54745e', ink: '#233e30', muted: '#67735f', grid: '#d8dbce', border: '#f7f3e9', accent: '#a65d3d' };
+    ? { paper: '#292720', ocean: '#343127', land: '#49473b', visited: '#99947b', ink: '#eee1c6', muted: '#c2b699', grid: '#6b624d', border: '#706956', accent: '#d3a17b', shades: ['#99947b', '#a39379', '#858e7c', '#a29e87'] }
+    : { paper: '#f7f3e9', ocean: '#eee4cc', land: '#e4dcc5', visited: '#b8b59a', ink: '#554b38', muted: '#85775d', grid: '#b9aa87', border: '#9f947b', accent: '#9a5f45', shades: ['#b8b59a', '#c7b69b', '#abb5a0', '#c1bea9'] };
   const features = geography.features.filter(feature => feature.properties.ADM0_A3 !== 'ATA');
   const codes = new Set(features.map(feature => feature.properties.ADM0_A3));
   for (const code of visits.regions.keys()) assert.ok(codes.has(code), 'Visited region missing from map geometry');
@@ -124,27 +124,44 @@ function renderAtlas(geography, visits, { language = 'en', dark = false } = {}) 
   const shapes = features.map(feature => {
     const visited = visits.regions.get(feature.properties.ADM0_A3);
     const title = countryName(feature) + (visited ? ' · ' + visited.join(', ') : '');
-    return '<path data-country="' + xml(feature.properties.ADM0_A3) + '" class="' + (visited ? 'visited' : 'unvisited') + '" d="' + featurePath(feature) + '"><title>' + xml(title) + '</title></path>';
+    return '<path data-country="' + xml(feature.properties.ADM0_A3) + '" class="' + (visited ? 'visited' : 'unvisited') + '"' + (visited ? ' fill="' + palette.shades[[...feature.properties.ADM0_A3].reduce((sum, c) => sum + c.charCodeAt(0), 0) % palette.shades.length] + '"' : '') + ' d="' + featurePath(feature) + '"><title>' + xml(title) + '</title></path>';
   }).join('');
-  // Natural Earth's label position makes this island visible at world scale.
-  // It is a country marker, not an inferred hotel/city coordinate.
-  const singapore = features.find(feature => feature.properties.ADM0_A3 === 'SGP');
-  let home = '';
-  if (singapore && visits.countries.has('SGP')) {
-    const [x, y] = point([singapore.properties.LABEL_X, singapore.properties.LABEL_Y]);
-    home = '<g class="home"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="8" fill="' + palette.paper + '"/><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.5" fill="' + palette.accent + '"/><path d="M' + (x - 7).toFixed(1) + ',' + (y + 7).toFixed(1) + 'l-35,75h-105" fill="none" stroke="' + palette.accent + '" stroke-width="1.3"/><text x="' + (x - 47).toFixed(1) + '" y="' + (y + 74).toFixed(1) + '" text-anchor="end" fill="' + palette.accent + '" font-size="19">' + local('Singapore', '新加坡') + '</text></g>';
+  // Country label points come only from Natural Earth. These are not city pins.
+  // Large countries get labels first; a collision pass keeps the small atlas quiet.
+  const occupied = [];
+  let labels = '', pins = '';
+  const candidates = features.filter(feature => Number.isFinite(feature.properties.LABEL_X) &&
+    Number.isFinite(feature.properties.LABEL_Y)).sort((a, b) =>
+    (b.properties.LABELRANK ?? 9) - (a.properties.LABELRANK ?? 9));
+  candidates.reverse();
+  for (const feature of candidates) {
+    const p = feature.properties, visited = visits.regions.has(p.ADM0_A3);
+    const [x, y] = point([p.LABEL_X, p.LABEL_Y]);
+    const rank = p.LABELRANK ?? 9;
+    if (rank > 3 && !visited) continue;
+    const name = zh ? countryName(feature) : p.NAME || p.NAME_EN || p.ADMIN, size = rank <= 2 ? 15 : 12;
+    const width = (zh ? name.length * size : name.length * size * 0.53) + 12;
+    const box = { x: x - width / 2, y: y - 11, width, height: 25 };
+    if (occupied.some(other => box.x < other.x + other.width && box.x + box.width > other.x &&
+      box.y < other.y + other.height && box.y + box.height > other.y)) continue;
+    occupied.push(box);
+    labels += '<text x="' + x.toFixed(1) + '" y="' + (y + 3).toFixed(1) + '" font-size="' + size + '">' + xml(name) + '</text>';
+    if (visited) {
+      pins += '<g class="country-pin" data-region="' + xml(p.ADM0_A3) + '"><title>' + xml(name + ' · ' + local('Visited country or region; not a city coordinate', '到访国家或地区，非城市坐标')) + '</title><path d="M' + x.toFixed(1) + ',' + (y - 13).toFixed(1) + 'l2,-8" stroke="' + palette.ink + '" stroke-width="1"/><circle cx="' + (x + 2).toFixed(1) + '" cy="' + (y - 23).toFixed(1) + '" r="3.5" fill="url(#pin)" stroke="' + palette.accent + '" stroke-width="0.8"/></g>';
+    }
   }
+  const compass = '<g class="compass" transform="translate(210 625)" stroke="' + palette.muted + '" stroke-width="0.8"><circle r="36" fill="none" opacity="0.5"/><circle r="28" fill="none" opacity="0.4"/><path d="M0 -46L8 0L0 46L-8 0Z" fill="' + palette.paper + '"/><path d="M-46 0L0 -8L46 0L0 8Z" fill="' + palette.paper + '"/><path d="M0 -46L0 0L8 0Z M46 0L0 0L0 8Z M0 46L0 0L-8 0Z M-46 0L0 0L0 -8Z" fill="' + palette.muted + '"/><circle r="3" fill="' + palette.accent + '"/><text y="-55" text-anchor="middle" stroke="none" fill="' + palette.muted + '" font-size="14">' + local('N', '北') + '</text></g>';
   const stats = [[visits.countries.size, local('countries & regions', '个国家及地区')],
     [visits.placeCount, local('places visited', '处足迹')], [continents.size, local('continents', '大洲')]];
   return '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="940" viewBox="0 0 1600 940" role="img" aria-labelledby="atlas-title atlas-desc" lang="' + (zh ? 'zh-Hans' : 'en') + '">' +
     '<title id="atlas-title">' + local('Places I have been', '去过的地方') + '</title><desc id="atlas-desc">' + xml(inventory) + '</desc>' +
     '<metadata>Original Emilie Travel artwork. Natural Earth 5.1.2, 1:50m Admin 0 countries, public domain. Equal Earth projection. Completed visits supplied by the owner; no planned trips included.</metadata>' +
-    '<style>text{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.visited{fill:' + palette.visited + '}.unvisited{fill:' + palette.land + '}path.visited:hover{fill:' + palette.accent + '}</style>' +
-    '<defs><radialGradient id="paper"><stop stop-color="' + palette.ocean + '"/><stop offset="1" stop-color="' + palette.paper + '"/></radialGradient><clipPath id="world-clip"><rect x="30" y="45" width="1540" height="695" rx="18"/></clipPath></defs>' +
+    '<style>text{font-family:Georgia,"Times New Roman","Noto Serif CJK SC",serif}.unvisited{fill:' + palette.land + '}path.visited:hover{fill:' + palette.accent + '}</style>' +
+    '<defs><radialGradient id="pin" cx="30%" cy="25%"><stop stop-color="' + palette.paper + '"/><stop offset="0.45" stop-color="' + palette.accent + '"/><stop offset="1" stop-color="' + palette.ink + '"/></radialGradient><pattern id="grain" width="7" height="11" patternUnits="userSpaceOnUse"><path d="M1 2h1M5 8h1" stroke="' + palette.muted + '" stroke-width="0.6" opacity="0.12"/></pattern><radialGradient id="paper"><stop stop-color="' + palette.ocean + '"/><stop offset="1" stop-color="' + palette.paper + '"/></radialGradient><clipPath id="world-clip"><rect x="30" y="45" width="1540" height="695" rx="18"/></clipPath></defs>' +
     '<rect width="1600" height="940" fill="' + palette.paper + '"/><rect x="30" y="45" width="1540" height="695" rx="18" fill="url(#paper)"/>' +
-    '<g clip-path="url(#world-clip)"><g fill="none" stroke="' + palette.grid + '" stroke-width="0.7" opacity="0.7">' + graticule + '</g>' +
-    '<g stroke="' + palette.border + '" stroke-width="0.7" stroke-linejoin="round" fill-rule="evenodd">' + shapes + '</g>' + home + '</g>' +
-    '<g fill="' + palette.muted + '" font-size="19" font-style="italic" text-anchor="middle"><text x="295" y="478">' + local('Pacific Ocean', '太平洋') + '</text><text x="708" y="412">' + local('Atlantic Ocean', '大西洋') + '</text><text x="1054" y="593">' + local('Indian Ocean', '印度洋') + '</text></g>' +
+    '<g clip-path="url(#world-clip)"><g fill="none" stroke="' + palette.grid + '" stroke-width="0.6" opacity="0.35">' + graticule + '</g>' +
+    '<g stroke="' + palette.border + '" stroke-width="0.55" stroke-linejoin="round" fill-rule="evenodd">' + shapes + '</g>' + '<g fill="' + palette.ink + '" text-anchor="middle" style="paint-order:stroke;stroke:' + palette.land + ';stroke-width:2px;stroke-linejoin:round">' + labels + '</g>' + pins + '</g>' +
+    '<rect x="30" y="45" width="1540" height="695" fill="url(#grain)" pointer-events="none"/>' + compass + '<g fill="' + palette.muted + '" font-size="19" font-style="italic" text-anchor="middle"><text x="295" y="478">' + local('Pacific Ocean', '太平洋') + '</text><text x="708" y="412">' + local('Atlantic Ocean', '大西洋') + '</text><text x="1054" y="593">' + local('Indian Ocean', '印度洋') + '</text></g>' +
     '<path d="M96 773H1504" stroke="' + palette.grid + '"/>' +
     stats.map(([count, label], index) => '<g transform="translate(' + (290 + index * 510) + ' 846)" text-anchor="middle"><text fill="' + palette.ink + '" font-size="57" font-weight="500" style="font-variant-numeric:tabular-nums">' + count + '</text><text y="36" fill="' + palette.muted + '" font-size="23">' + xml(label) + '</text></g>').join('') + '</svg>\n';
 }

@@ -7,9 +7,16 @@ Planned trips and wishlist entries must never be added automatically.
 
 ## Design and geography
 
-The artwork uses warm paper, muted land, green visited countries and regions,
-light graticules and a terracotta Singapore marker. Dark artwork uses the site's
-forest background with light sage visited regions. English and Chinese assets
+The original vintage-atlas treatment uses warm parchment, subtle vector paper
+grain, muted sage/taupe visited countries, fine boundaries and a quiet compass
+rose. Dark artwork uses warm charcoal with parchment ink. Cartographic labels
+inside the artwork use serif type; application UI retains the system sans stack.
+Country labels use Natural Earth's label points, with collision suppression;
+small pin accents identify selected visited countries/regions, **not exact city
+locations**. Shading and the accessible inventory retain every supplied visit,
+even where a pin or label is omitted to avoid clutter. No geocoding is inferred.
+This is an original interpretation of the supplied vintage-map reference, without
+copying its branding, emblem or proprietary map artwork. English and Chinese assets
 share identical geography and counts. Website headings, links and the language
 and theme controls remain live HTML. A compact full-size link opens the vector
 artwork; individual country titles include the supplied places. The About view
