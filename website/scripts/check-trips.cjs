@@ -31,8 +31,7 @@ for (const [, font] of styles.matchAll(/\bfont\s*:\s*([^;}]+)/g)) {
 assert.doesNotMatch(template, /class=["']photo-credit\b/, 'Keep image attribution on the About page');
 // Address fields are rendered through the shared, accessible copy control.
 for (const renderAddress of [
-  'copyableAddress(hotel.addressZh)+copyableAddress(hotel.address)',
-  'address.map(copyableAddress)',
+  'addresses.map(copyableAddress)',
   'address?copyableAddress(address[1])',
   'transferDetail(text(detail))'
 ]) {

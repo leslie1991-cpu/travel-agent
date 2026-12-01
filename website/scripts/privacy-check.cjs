@@ -9,6 +9,16 @@ function privateFields(data, { includePublicFlightDetails = false } = {}) {
     if (!value || typeof value !== 'object') return;
     for (const [key, entry] of Object.entries(value)) {
       const path = location + '.' + key;
+      // Booking prose is not a loophole for payment details. Keep the source
+      // intact and require its owner to prepare safe website-facing notes.
+      const hotelStop = /\.days\[\d+\]\.stops\[\d+\]$/.test(location) &&
+        /accom{1,2}odation|hotel|住宿/i.test([value.type, value.typeZh].flat().join(' '));
+      const hotelTask = /\.sections\.bookingChecklist\.items\[\d+\]$/.test(location) && value.category === 'hotel';
+      const paymentDetail = /gift[ -]?card|trip coins|礼品卡|赠币/i;
+      if (hotelStop && /^(note|noteZh)$/.test(key) && typeof entry === 'string' && paymentDetail.test(entry)) fields.add(path);
+      if (hotelTask && key === 'notes' && Array.isArray(entry)) entry.forEach((note, index) => {
+        if (typeof note === 'string' && paymentDetail.test(note)) fields.add(path + '[' + index + ']');
+      });
       const flightParty = /^dataset\.trips\.[^.]+\.sections\.bookings\.flights\[\d+\]\.travellers$/.test(path);
       const flightPerson = /^dataset\.trips\.[^.]+\.sections\.bookings\.flights\[\d+\]\.travellers\[\d+\]$/.test(location);
       // This opt-in exempts exactly the public flight fields. Other fields still recurse.

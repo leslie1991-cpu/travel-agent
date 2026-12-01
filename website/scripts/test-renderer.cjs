@@ -236,6 +236,140 @@ async function checkForecastFailure() {
   console.log('Renderer forecast outage, incomplete forecast, historical icon and forecast-window behavior passed.');
 }
 
+function checkHotelWidgetStandard() {
+  const day = { date: '2099-01-01', lodging: 'Example Hotel — PREPAID' };
+  const hotel = { name: 'Example Hotel', nameZh: '示例酒店', address: 'Example street', addressZh: '示例街',
+    phone: '+6500000000', checkIn: '15:00', checkOut: '11:00', breakfast: 'Included', cancellation: 'Refundable until deadline' };
+  const stay = { nameZh: '示例酒店', address: ['Example street', '示例街'], bookingHotel: true,
+    amenities: { laundry: true, dryer: false, gym: null, breakfast: true },
+    cost: { currency: 'SGD', totalMinor: 200000, travellers: 2, nights: 4 } };
+  const tripData = { sections: { stays: { 'Example Hotel': stay }, bookings: { hotel } } };
+  const before = JSON.stringify(tripData);
+  const ctx = renderer(['stayFor', 'stayName', 'stayCost', 'stayDetails', 'stayWidget', 'accommodationWidget', 'stayAmenities', 'overnightLabel',
+    'accommodationCards', 'hotelCard', 'hotelBookingDetails', 'copyableAddress', 'documentLink', 'externalUrl', 'lineIcon', 'formatTimes',
+    'usesAmap', 'amapUrl', 'mapSearch', 'mapsDirections', 'mapsButton'], { trip: [day], tripData });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const currentStay = ctx.stayFor(day);
+    for (const context of ['day', 'bookings', 'standalone']) {
+      const widget = ctx.accommodationWidget(currentStay, '<strong>Example Hotel</strong>', { context });
+      const summaryEnd = widget.indexOf('</summary>');
+      assert.match(widget, /^<details class="[^"]*stay-widget[^\"]*"><summary class="compact-row">/);
+      assert.doesNotMatch(widget.slice(0, summaryEnd), /stay-cost|address-line|doc-actions/, 'Summary never expands into costs, addresses or buttons');
+      assert.doesNotMatch(widget, /<details[^>]*\bopen/);
+      assert.equal((widget.match(/class="stay-cost"/g) ?? []).length, 1, 'Exactly one cost line in every context');
+      assert.ok(widget.indexOf('class="stay-cost"') > summaryEnd);
+      assert.ok(widget.indexOf('class="stay-cost"') < widget.indexOf('class="address-line"'));
+      assert.equal((widget.match(/class="address-line"/g) ?? []).length, 2, 'Both copyable addresses are retained');
+      assert.equal((widget.match(/class="action external-route compact-row"/g) ?? []).length, 1, 'One compact map action');
+      assert.equal((widget.match(/tel:\+6500000000/g) ?? []).length, 1);
+    }
+    const output = ctx.stayWidget(day, ctx.overnightLabel(0, { showAmenities: true }));
+    assert.doesNotMatch(output, /<details[^>]*\bopen/);
+    const summaryEnd = output.indexOf('</summary>');
+    assert.ok(summaryEnd < output.indexOf('class="stay-cost"'), 'Cost stays inside the collapsed body');
+    assert.ok(output.indexOf('class="stay-cost"') < output.indexOf('class="address-line"'), 'One cost line comes before addresses');
+    assert.equal((output.match(/class="stay-cost"/g) ?? []).length, 1);
+    assert.ok(output.includes(language === 'en' ? 'SGD$2,000.00 ($250.00/pp/night)' : 'SGD$2,000.00 ($250.00/人/晚)'));
+    assert.match(output, /Example street/); assert.match(output, /示例街/);
+    assert.match(output, /15:00|03:00pm/); assert.match(output, /Included/); assert.match(output, /Refundable until deadline/);
+    assert.match(output, /tel:\+6500000000/);
+    assert.doesNotMatch(output, /voucher|undefined/);
+    const bookings = ctx.accommodationCards();
+    assert.equal((bookings.match(/class="stay-cost"/g) ?? []).length, 1);
+    assert.match(bookings, /stay-amenities/);
+    assert.doesNotMatch(bookings, /<h3>Example Hotel/, 'Expanded body does not repeat its hotel heading');
+    assert.match(ctx.hotelCard(hotel), language === 'en' ? /Example Hotel/ : /示例酒店/);
+    assert.match(ctx.hotelCard(hotel), /stay-cost/, 'Standalone checkout-day cards retain the prepared booking cost');
+    assert.match(ctx.hotelCard(hotel), /stay-amenities/, 'Standalone cards retain the shared hotel amenities');
+    assert.equal(ctx.hotelBookingDetails({}), '', 'Missing booking fields produce no empty rows');
+    assert.equal(ctx.stayCost(), '', 'Missing cost is never invented');
+    assert.equal(ctx.stayCost({ ...stay.cost, travellers: 0 }), '');
+    for (const [cost, expected] of [
+      [{ currency: 'SGD', totalMinor: 123457, travellers: 4, nights: 3 }, 'SGD$1,234.57 ($102.88'],
+      [{ currency: 'JPY', totalMinor: 123457, travellers: 4, nights: 3 }, 'JPY¥123,457 (¥10,288'],
+      [{ currency: 'JPY', totalMinor: 901, travellers: 2, nights: 1 }, 'JPY¥901 (¥451'],
+      [{ currency: 'KWD', totalMinor: 1001, travellers: 2, nights: 1 }, 'KWD']
+    ]) {
+      const result = ctx.stayCost(cost);
+      assert.ok(result.includes(expected), 'Use currency-specific minor units and final display precision');
+      assert.ok(result.includes(language === 'en' ? '/pp/night)' : '/人/晚)'));
+      if (cost.currency === 'KWD') assert.match(result, /0\.501/, 'Three-decimal currencies retain final precision');
+    }
+    assert.equal(ctx.stayCost({ ...stay.cost, currency: 'ZZZ' }), '', 'Never render an unsupported currency');
+    assert.equal(ctx.stayFor({ ...day, lodging: '示例酒店 — 已预付' }).name, 'Example Hotel', 'Translated display names retain the original stay identity');
+  }
+  // Replacing the shared component must affect every public accommodation entry
+  // point. A bespoke template in any of these paths fails this regression.
+  const calls = [];
+  ctx.accommodationWidget = (record, headline, options = {}) => {
+    calls.push({ record, headline, context: options.context ?? 'day' });
+    return 'SHARED-ACCOMMODATION-COMPONENT';
+  };
+  assert.equal(ctx.stayWidget(day, 'Daily heading'), 'SHARED-ACCOMMODATION-COMPONENT');
+  assert.equal(ctx.hotelCard(hotel), 'SHARED-ACCOMMODATION-COMPONENT');
+  assert.match(ctx.accommodationCards(), /SHARED-ACCOMMODATION-COMPONENT/);
+  assert.deepEqual(calls.map(call => call.context), ['day', 'standalone', 'bookings']);
+  assert.ok(calls.every(call => call.record.name === 'Example Hotel' && call.headline), 'Every entry point passes its stay and summary to the shared component');
+  assert.equal(JSON.stringify(tripData), before, 'Hotel display preserves source data');
+  console.log('Shared collapsed hotel details, bilingual names, one cost line above addresses, amenities and useful booking conditions passed.');
+}
+
+function checkAirlinePassengerStandard() {
+  const travellers = [
+    { en: 'Example <A>', zh: '示例<甲>', bookingCode: 'SYNTHETIC', seat: '19D', cabin: 'Business Class (X)', ticket: 'https://example.org/ticket?a=1&b=2' },
+    { en: 'Example B', zh: '示例乙', bookingCode: 'synthetic', seat: '12 A', cabin: 'Economy H' },
+    { en: 'Example C', zh: '示例丙', bookingCode: 'SYNTHETIC', cabin: 'Premium Economy' },
+    { en: 'Example D', zh: '示例丁', bookingCode: 'SYNTHETIC', seat: '3F' },
+    { en: 'Example E', zh: '示例戊', bookingCode: 'SYNTHETIC', cabin: 'Unconfirmed' }
+  ].map(person => Object.freeze({ ...person, baggage: 'PRIVATE BAGGAGE', status: 'PRIVATE STATUS', fareClass: 'PRIVATE FARE' }));
+  const flights = ['ZZ101', 'YY202', 'XX303'].map((number, index) => Object.freeze({
+    number, date: '2099-01-0' + (index + 1), route: 'Origin → Destination', routeZh: '起点 → 终点',
+    time: '07:00–11:40', travellers: Object.freeze([...travellers])
+  }));
+  const tripData = { sections: { bookings: { flights: Object.freeze(flights) } } };
+  const before = JSON.stringify(tripData);
+  const ctx = renderer(['flightCards', 'flightPassenger', 'flightCabin', 'flightHeading', 'flightTime', 'formatTimes', 'lineIcon', 'documentLink', 'externalUrl'], { tripData, panel: { addEventListener: () => {} } });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    assert.notEqual(ctx.lineIcon('seat'), ctx.lineIcon('cabin'), 'Seat and class must have distinct icons');
+    for (const date of [undefined, ...flights.map(flight => flight.date)]) {
+      const output = ctx.flightCards(date);
+      const count = date ? 1 : flights.length;
+      const rows = [...output.matchAll(/<div class="flight-passenger">([\s\S]*?)<\/div>/g)].map(match => match[1]);
+      assert.equal(rows.length, count * travellers.length, 'Every carrier uses passenger rows in both views');
+      assert.equal((output.match(/<strong aria-label=/g) ?? []).length, count, 'Reference appears once per booking group');
+      assert.equal((output.match(/class="flight-seat-note"/g) ?? []).length, count, 'Missing-seat notice appears once per flight');
+      for (let index = 0; index < rows.length; index++) {
+        const row = rows[index], person = travellers[index % travellers.length];
+        const name = language === 'en' ? person.en : person.zh;
+        assert.ok(row.startsWith('<strong>' + name.replaceAll('<', '&lt;').replaceAll('>', '&gt;') + '</strong>'), 'Name comes first and is escaped');
+        const slots = [...row.matchAll(/class="(flight-seat|flight-cabin|action)"/g)].map(match => match[1]);
+        const expected = [];
+        if (person.seat) {
+          expected.push('flight-seat');
+          assert.ok(row.includes(ctx.lineIcon('seat') + person.seat.replace(/^(\d+)\s*([A-Z])$/i, '$1 $2') + '</span>'), 'Recorded seat has its icon and readable spacing');
+        }
+        if (index % travellers.length < 3) {
+          expected.push('flight-cabin');
+          const label = (language === 'en' ? ['Business', 'Economy', 'Premium Economy'] : ['商务舱', '经济舱', '豪华经济舱'])[index % travellers.length];
+          assert.ok(row.includes(ctx.lineIcon('cabin') + label + '</span>'), 'Each recorded class has its own icon and short label');
+        }
+        if (person.ticket) {
+          expected.push('action');
+          assert.match(row, /href="https:\/\/example.org\/ticket\?a=1&amp;b=2"/);
+          assert.ok(row.endsWith((language === 'en' ? 'E-ticket' : '电子机票') + '</a>'), 'Ticket is the final action');
+        }
+        assert.deepEqual(slots, expected, 'Name, seat, class, ticket order is universal; missing details stay absent');
+      }
+      assert.doesNotMatch(output, /PRIVATE|\(X\)|Economy H|Business Class|Unconfirmed/, 'Source-only metadata and fare codes never leak');
+      for (const flight of flights) assert.equal(output.includes(flight.number), !date || flight.date === date, 'Day view only shows its own flights');
+    }
+  }
+  assert.equal(JSON.stringify(tripData), before, 'Rendering preserves the complete immutable source');
+  console.log('All-airline passenger standard passed in day and Bookings views, both languages, with missing and mixed classes.');
+}
+
 function checkFlightFinanceAndJourneys() {
   const flight = { date: '2099-01-01', label: '1 January', number: 'SQ622', departureTerminal: '2',
     route: 'Singapore → Osaka Kansai', routeZh: '新加坡 → 大阪关西', time: '14:25–21:25',
@@ -245,7 +379,7 @@ function checkFlightFinanceAndJourneys() {
       { en: 'Synthetic Person C', zh: '示例丙', bookingCode: 'TEST-B' }
     ] };
   const tripData = { sections: { bookings: { flights: [flight] }, finances: { currency: 'SGD', byCategory: { Flights: 300000, Activities: 15194 } } }, images: {} };
-  const ctx = renderer(['flightCards', 'flightCabin', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl'], {
+  const ctx = renderer(['flightCards', 'flightPassenger', 'flightCabin', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl'], {
     tripData, panel: { addEventListener: () => {} }, lineIcon: () => '', documentLink: (label, url) => url ? '<a href="'+url+'">'+label+'</a>' : '',
     mapsButton: (label, url) => '<a href="'+url+'">'+label+'</a>'
   });
@@ -514,7 +648,7 @@ function checkIncrementalHotelAndWalking() {
   const tripData = { sections: { route: { [day.date]: route }, bookings: { hotel } }, schedules: {}, images: {} };
   const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
     tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: value => value ? '<details>Step-free entrance</details>' : '', attractionGuide: () => '',
-    hotelCard: () => '<article class="test-hotel">Booking details</article>',
+    hotelCard: () => '<article class="test-hotel">Booking details</article>', stayFor: () => ({ bookingHotel: true }),
     timedStop: (title, time, body) => '<details class="test-stop">'+title+body+'</details>'
   });
   const before = JSON.stringify({ day, tripData });
@@ -532,6 +666,12 @@ function checkIncrementalHotelAndWalking() {
     delete route.stops[1].walking;
     assert.equal(ctx.bookedHotelForStop({ ...day.stops[0], title: ['Different Hotel', '另一酒店'] }, day.date), null);
     assert.equal(ctx.bookedHotelForStop(day.stops[0], '2099-01-02'), null);
+    day.lodging = 'Example Hotel — PREPAID';
+    const checkIn = ctx.routeStop(route.stops[0], 0, day);
+    assert.doesNotMatch(checkIn, /test-hotel/, 'Linked booking details belong once at the overnight endpoint');
+    assert.match(checkIn, /test-stop/, 'Keep the check-in activity and its incremental notes');
+    assert.match(checkIn, language === 'en' ? /Adjoining rooms pending/ : /相邻房间待确认/);
+    delete day.lodging;
   }
   assert.equal(JSON.stringify({ day, tripData }), before, 'Presentation keeps booking and walking records intact');
   console.log('Hotel check-in uses one booking card with incremental notes; repeated estimate-only disclosures omitted, practical access details preserved.');
@@ -641,7 +781,7 @@ function checkAllDayTimelines() {
 function checkHotelTimelineEndpoint() {
   const day = { date: '2099-01-01', lodging: 'Example Hotel' };
   let hasStay = true;
-  const ctx = renderer(['hotelEndpoint', 'stayWidget', 'timelineMarker', 'lineIcon', 'airportTransfer', 'transferDetail', 'formatTimes'], {
+  const ctx = renderer(['hotelEndpoint', 'stayWidget', 'accommodationWidget', 'timelineMarker', 'lineIcon', 'airportTransfer', 'transferDetail', 'formatTimes'], {
     trip: [day], overnightLabel: () => hasStay ? 'Example Hotel (1/2)' : '',
     stayFor: () => ({ name: 'Example Hotel' }), stayDetails: () => '<a href="https://example.org/hotel">Hotel map</a>'
   });
@@ -692,6 +832,8 @@ function checkTimelineIcons() {
 }
 
 async function main() {
+  checkHotelWidgetStandard();
+  checkAirlinePassengerStandard();
   checkHotelTimelineEndpoint();
   checkAllDayTimelines();
   checkTimelineIcons();

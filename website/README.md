@@ -27,13 +27,53 @@ Bilingual strings can be supplied as `["English", "中文"]`. Copy the correspon
 | --- | --- |
 | `overview` | Bilingual title and places, image key, header layout, artwork sources and optional map provider. |
 | `weather` | City or date keys with `[English name, Chinese name, latitude, longitude]` values. |
-| `stays` | Keys matching the names in column E before the status suffix. For each hotel, set `amenities` with `laundry`, `dryer`, `gym`, and `breakfast`. Use `true` for available, `false` for unavailable, or `null` for unconfirmed. Optional fields include bilingual `displayName`, `nameZh`, `lodgingZh`, bilingual `address`, and `bookingHotel` to show its voucher. |
+| `stays` | Keys matching the names in column E before the status suffix. For each hotel, set `amenities` with `laundry`, `dryer`, `gym`, and `breakfast`. Use `true` for available, `false` for unavailable, or `null` for unconfirmed. Optional fields include bilingual `displayName`, `nameZh`, `lodgingZh`, bilingual `address`, `bookingHotel` to link its booking details, and the display-only `cost` summary below. |
 | `bookings` | Flight entries and an optional hotel card. The hotel lists its display dates. Each flight can set `departureTerminal` and lists travellers, recorded seats, booking references, and ticket links. Shared references appear once per flight group on the public cards. |
 | `bookingChecklist` | Optional bilingual booking tasks, dates, statuses, estimated sales windows and operator links. The checklist appears in Bookings. |
 | `finances` | An optional currency code and `byCategory` object with recorded travel expenses in integer currency minor units. JP3 and CN4 populate this from their `Finance Summary` tabs. Only category aggregates are exported. |
 | `points` | Map point keys with `[latitude, longitude, English label, Chinese label]` values. |
 | `arrival YYYY-MM-DD` | Transfer title, start, end, transport legs, directions, optional map and photo, and an optional taxi or transit fallback. |
 | `route YYYY-MM-DD` | Optional map and directions, timed stop cards, transport legs, photos, guides, choices, shopping suggestions, and grouped dinner options. Use `sourceOrder` to add media or transport legs to a stop from A:J without copying its time, title, or details. A date without a route uses the stops in A:J. |
+
+Hotel widgets share the compact, initially closed stay disclosure in day and
+Bookings views. Linked booking conditions remain inside this disclosure;
+check-in activities retain their incremental notes without duplicating the
+booking card. Addresses retain the shared copy controls and compact map action.
+`accommodationWidget` is the sole disclosure template for daily endpoints,
+Bookings groups and standalone hotel cards. Renderer regressions verify that
+each entry point delegates to it and enforce the same collapsed cost/address/
+action ordering in both languages. Extend this component for future hotel UI.
+
+Optional `stays.<hotel>.cost` contains `currency` (three uppercase letters),
+`totalMinor` (nonnegative safe-integer currency minor units), `travellers` and
+`nights` (positive safe integers). Currency must be a supported ISO 4217 code.
+Use currency-specific minor units: SGD has two decimal places; JPY has zero.
+The renderer divides the total booking amount by travellers and nights and
+rounds only the final display to the currency's precision. It shows one line,
+for example `SGD$2,000.00 ($250.00/pp/night)` or
+`JPY¥120,000 (¥7,500/pp/night)`, inside the collapsed body above the addresses.
+Chinese uses `/人/晚`. Missing cost data is valid and produces no line or
+placeholder. Invalid/incomplete objects and unexpected fields fail validation.
+
+This is the stay's booking/planning cost, prepared by Normal Chat from the latest
+valid booking confirmation or user reservation evidence into Sheets. Include all
+active rooms after booking discounts, intended guests, verified nights and the
+original currency. Exclude cancelled/superseded bookings; never deduct gift-card
+purchase discounts again, invent allocations or perform unsupported conversions.
+Codex reads this prepared object; it does not retrieve email or derive it from
+receipts, source-only `bookings.hotel.totalPaid`, or trip-level aggregates.
+
+The Booking tab's Finance section remains independent: only the existing Sheets
+finance query supplies actual expenditure, including recorded refunds, gift-card
+purchase discounts and adjustments. Do not add hotel widget amounts to it, change
+formulas/categories, reconstruct transactions or build a parallel receipt
+dashboard. Hotel booking totals and actual expenditure need not reconcile.
+The original payment, room, special-request, gift-card and reward metadata
+remains source-only, as do the existing private document exclusions.
+Public privacy checks also flag gift-card/Trip Coins details left in hotel stop
+notes or bilingual hotel-checklist notes. Normal Chat must prepare safe website
+wording in the reported cells while retaining original evidence and useful
+conditions; Codex does not silently truncate source notes to pass the gate.
 
 ### First-visit destination profiles
 

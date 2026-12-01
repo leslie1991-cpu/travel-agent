@@ -11,6 +11,28 @@ const pair = ['Example', '示例'];
 const date = '2099-01-01';
 const allowedDates = new Set([date]);
 
+// Display totals are a deliberate per-stay booking summary, never an export of
+// source-only payment records. Reject misspellings and invalid divisors.
+{
+  const cost = { currency: 'SGD', totalMinor: 200000, travellers: 2, nights: 4 };
+  const sections = value => ({ stays: { example: { cost: value } } });
+  schema.sectionKeys(sections(cost), 'synthetic');
+  schema.sectionKeys({ stays: { example: {} } }, 'synthetic');
+  schema.sectionKeys(sections({ ...cost, currency: 'JPY' }), 'synthetic');
+  schema.sectionKeys(sections({ ...cost, currency: 'KWD' }), 'synthetic');
+  for (const invalid of [{ ...cost, totalMinor: -1 }, { ...cost, totalMinor: 1.5 },
+    { ...cost, travellers: 0 }, { ...cost, nights: 0 }, { ...cost, currency: 'sgd' },
+    { ...cost, currency: 12 }, { ...cost, currency: 'ZZZ' }, { ...cost, totalMinor: Number.MAX_SAFE_INTEGER + 1 },
+    { ...cost, totalMinor: '200000' }, { ...cost, travellers: 1.5 }, { ...cost, nights: Infinity },
+    { ...cost, total: 2000 }, null, [], '2000']) {
+    assert.throws(() => schema.sectionKeys(sections(invalid), 'synthetic'));
+  }
+  for (const field of Object.keys(cost)) {
+    const incomplete = { ...cost }; delete incomplete[field];
+    assert.throws(() => schema.sectionKeys(sections(incomplete), 'synthetic'));
+  }
+}
+
 function checklist(item = {}) {
   return { asOf: date, windowDatesAreEstimates: true,
     categoryOrder: ['train', 'ferry'], completionRules: {

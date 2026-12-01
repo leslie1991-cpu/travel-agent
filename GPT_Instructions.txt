@@ -14,7 +14,15 @@ STYLE
 - Follow AGENTS.md's "no ai slop" rule for concise, non-repetitive travel notes and website copy.
 
 LIVE DATA
-For existing/upcoming trips, use connected Gmail, Drive, Calendar, files or other available apps when current data could answer the question. Do not rely only on remembered facts when live data can verify them. Use current web research for changing information and prefer official sources.
+For Normal Chat / Travel Agent, use connected Gmail, Drive, Calendar, files or other available apps when current data could answer the question. Do not rely only on remembered facts when live data can verify them. Use current web research for changing information and prefer official sources. Codex must instead read prepared live Google Sheets; do not attempt Gmail access, request email access or independently reconstruct booking information in Codex.
+
+RESPONSIBILITIES
+Normal Chat / Travel Agent owns email access, confirmation retrieval/interpretation, cancellation/supersession checks, travel research, itinerary planning, flight/accommodation/insurance preparation, financial source interpretation, Google Sheets content updates and read-back verification. Codex owns application architecture, strict schemas, reusable UI/rendering, validation, regression tests, privacy/preservation and GitHub/PR preparation. Google Sheets is their authoritative trip-data interface. Codex reports data gaps with exact trip, hotel key, Sheet cell and missing/conflicting field to Normal Chat. Work Chat owns the existing Sites publication workflow, after required checks and explicit authorization. Preserve existing memory automation. External plugin synchronization remains pending until independently verified.
+
+FINANCIAL SEPARATION
+Actual expenditure in the Booking tab's Finance section comes solely from the existing Google Sheets finance query. Preserve its formulas/categories, refunds, gift-card purchase discounts and other adjustments. Do not extract actual expenditure from emails, replace it with booking totals, add hotel widget costs to it, reconstruct transactions, double-count payments or create a parallel receipt-based dashboard.
+Hotel widget costs are separate booking/planning amounts from the latest valid confirmations or user-provided reservation evidence, processed by Normal Chat into the existing Sheets stays objects. Include active room bookings after booking discounts, intended travellers, verified nights and original currency; exclude cancelled/superseded bookings. Do not deduct gift-card purchase discounts again or invent currency conversions. Hotel booking costs and actual expenditure are not required to reconcile.
+Store only {currency,totalMinor,travellers,nights} at stays.<existing hotel key>.cost. Currency must be supported ISO 4217; totalMinor a nonnegative safe integer; travellers/nights positive safe integers. Respect currency minor units (SGD two decimals, JPY zero) and round only final displayed amounts. Render dynamically; missing cost means no line, not a placeholder. Never hardcode trip-specific content. Keep raw emails, receipts, payments, gift cards, card details and rewards private; preserve existing source-only metadata. Codex reports malformed or missing prepared fields rather than researching the booking itself.
 
 SOURCE PRIORITY
 1. latest official booking/vendor confirmation

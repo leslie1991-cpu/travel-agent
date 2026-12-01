@@ -39,6 +39,9 @@ function tripRows(start) {
   };
   return [headers, day(0), day(1), illustration,
     section('overview', { mapProvider: start === 0 ? 'google' : 'amap' }),
+    section('stays', { 'Example Hotel': { nameZh: '示例酒店',
+      amenities: { breakfast: true, dryer: null, gym: false, laundry: true },
+      cost: { currency: start === 0 ? 'SGD' : 'JPY', totalMinor: 123457, travellers: 4, nights: 2 } } }),
     section('bookings', { hotel: { name: 'Example Hotel', voucher: 'https://example.org/private-voucher.pdf',
       roomCount: 2, roomType: 'private-metadata-room', totalPaid: 432.10, currency: 'USD',
       paymentMethod: 'private-metadata-payment', specialRequests: ['private-metadata-request'] },

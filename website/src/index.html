@@ -257,8 +257,11 @@
  .booking-action summary.compact-row,.transfer-leg summary.compact-row{display:flex}
  .booking-action summary.compact-row::after,.transfer-leg summary.compact-row::after,.leg summary.compact-row::after{margin-inline-start:auto}
  .routebar a.compact-row{padding-inline:.8rem}
- .stay-widget summary::before{content:'';flex:none;border-block:4px solid transparent;border-inline-start:5px solid currentColor}
- .stay-widget[open] summary::before{transform:rotate(90deg)}
+ .stay-widget{border-radius:14px}
+ .stay-cost{font-variant-numeric:tabular-nums;font-size:var(--text-support);white-space:nowrap;overflow-x:auto}
+ .stay-widget .doc-actions .action{min-height:28px;padding:3px 7px;font-size:var(--text-label)}
+ .stay-widget>summary::before{content:'';flex:none;border-block:4px solid transparent;border-inline-start:5px solid currentColor}
+ .stay-widget[open]>summary::before{transform:rotate(90deg)}
  .night-label .line-icon{flex:none}
  .overview-row .row-copy .overnight-meta{flex-wrap:nowrap;gap:5px;white-space:nowrap}
  .overnight-meta .night-label{min-width:0;gap:4px}
@@ -464,20 +467,20 @@ function copyableAddress(address){
   '<button type="button" class="copy-address" aria-label="'+label+'" title="'+label+'">'+lineIcon('copy')+
   '</button><span class="copy-feedback" role="status"></span></div>';
 }
-function hotelCard(hotel){
- const name=hotel.nameZh||hotel.name,address=hotel.addressZh||hotel.address;
+function hotelBookingDetails(hotel){
  const bookingHours=(en,zh)=>esc(formatTimes(bilingual(en,zh)));
- return '<article class="travel-doc"><h3>'+esc(hotel.name)+'</h3>'+
-  (hotel.nameZh?'<p class="doc-local">'+esc(hotel.nameZh)+'</p>':'')+
-  copyableAddress(hotel.addressZh)+copyableAddress(hotel.address)+
-  '<p>'+local('Check-in','入住')+' · '+bookingHours(hotel.checkIn,hotel.checkInZh)+'<br>'+
-  local('Check-out','退房')+' · '+bookingHours(hotel.checkOut,hotel.checkOutZh)+'</p>'+
-  '<div class="doc-actions">'+documentLink(local('Open check-in voucher','打开入住凭证'),hotel.voucher)+
-  mapsButton(local('Find stay','查找住宿'),mapSearch(name+' '+address))+
-  (hotel.phone?'<a class="action" href="tel:'+esc((hotel.phoneHref||hotel.phone).replace(/[^0-9+;=a-z]/gi,''))+'">'+local('Call hotel','致电酒店')+'</a>':'')+
-  '</div><details><summary>'+local('Breakfast & cancellation','早餐与取消')+'</summary><p>'+
-  bookingHours(hotel.breakfast,hotel.breakfastZh)+'</p><p>'+bookingHours(hotel.cancellation,hotel.cancellationZh)+
-  '</p></details></article>';
+ const timing=[['Check-in','入住','checkIn'],['Check-out','退房','checkOut']].filter(([, ,key])=>hotel[key]||hotel[key+'Zh'])
+  .map(([en,zh,key])=>local(en,zh)+' · '+bookingHours(hotel[key],hotel[key+'Zh']));
+ const conditions=[['Breakfast','早餐','breakfast'],['Cancellation','取消政策','cancellation']].filter(([, ,key])=>hotel[key]||hotel[key+'Zh'])
+  .map(([en,zh,key])=>'<p>'+local(en,zh)+' · '+bookingHours(hotel[key],hotel[key+'Zh'])+'</p>');
+ return (timing.length?'<p>'+timing.join('<br>')+'</p>':'')+
+  (conditions.length?'<details><summary>'+local('Breakfast & cancellation','早餐与取消')+'</summary>'+conditions.join('')+'</details>':'');
+}
+function hotelCard(hotel){
+ const linked=Object.entries(tripData.sections.stays??{}).find(([,stay])=>stay.bookingHotel);
+ const stay=linked?{name:linked[0],...linked[1]}:
+  {name:hotel.name,nameZh:hotel.nameZh,address:[hotel.address,hotel.addressZh].filter(Boolean),bookingHotel:true};
+ return accommodationWidget(stay,lineIcon('bed')+esc(stayName(stay))+stayAmenities(stay.amenities),{context:'standalone'});
 }
 function flightHeading(flight){
  const route=bilingual(flight.route,flight.routeZh);
@@ -514,6 +517,15 @@ function flightCabin(value){
  if(/^suites$/i.test(cabin))return local('Suites','套房');
  return '';
 }
+// All airlines and both booking views use this passenger row. Source metadata stays untouched.
+function flightPassenger(person){
+ const cabin=flightCabin(person.cabin);
+ return '<div class="flight-passenger"><strong>'+esc(bilingual(person.en,person.zh))+'</strong>'+
+  (person.seat?'<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+person.seat)+'">'+
+   lineIcon('seat')+esc(String(person.seat).replace(/^(\d+)\s*([A-Z])$/i,'$1 $2'))+'</span>':'')+
+  (cabin?'<span class="flight-cabin">'+lineIcon('cabin')+esc(cabin)+'</span>':'')+
+  documentLink(local('E-ticket','电子机票'),person.ticket)+'</div>';
+}
 function flightCards(date){
  const flights=tripData.sections.bookings?.flights??[];
  return flights.filter(flight=>!date||flight.date===date).map(flight=>{
@@ -532,11 +544,7 @@ function flightCards(date){
     return '<div class="flight-party"><p>'+
     (reference?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+reference)+'">'+esc(reference)+'</strong>':
      local('Booking reference not on file','尚未收录预订编号'))+'</p>'+
-    passengers.map(person=>'<div class="flight-passenger"><strong>'+esc(bilingual(person.en,person.zh))+'</strong>'+
-     (person.seat?'<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+person.seat)+'">'+
-      lineIcon('seat')+esc(String(person.seat).replace(/^(\d+)\s*([A-Z])$/i,'$1 $2'))+'</span>':'')+
-     (flightCabin(person.cabin)?'<span class="flight-cabin">'+lineIcon('cabin')+esc(flightCabin(person.cabin))+'</span>':'')+
-     documentLink(local('E-ticket','电子机票'),person.ticket)+'</div>').join('')+'</div>';
+    passengers.map(flightPassenger).join('')+'</div>';
    }).join('')+
    (allPassengers.some(person=>!person.seat)?'<p class="flight-seat-note">'+
     (allPassengers.every(person=>!person.seat)?local('Seats not on file','尚未收录座位'):local('Some seats not on file','部分座位尚未收录'))+'</p>':'')+'</details>';
@@ -553,7 +561,6 @@ function accommodationCards(){
  }
  if(!sections.length)return '';
  const dates=new Intl.DateTimeFormat(local('en-GB','zh-CN'),{month:'short',day:'numeric',timeZone:'UTC'});
- const hotel=tripData.sections.bookings?.hotel;
  return '<section class="booking-section"><h3>'+local('Accommodation','住宿')+'</h3>'+
   sections.map(({first,last})=>{
    const stay=stayFor(first);
@@ -563,10 +570,9 @@ function accommodationCards(){
    const nights=Math.round((checkOut-new Date(first.date))/86400000);
    const nightLabel=nights+local(nights===1?' Night':' Nights','晚');
    const status=bilingual(first.lodging,stay.lodgingZh).split(/ — | · /).slice(1).join(' · ');
-   return '<details class="booking-group accommodation-card"><summary class="compact-row">'+lineIcon('bed')+
-    '<span><strong>'+esc(name)+' ('+esc(nightLabel)+')</strong><small>'+esc(range)+'</small></span></summary>'+
-    (status?'<p>'+esc(status)+'</p>':'')+
-    (stay.bookingHotel&&hotel?hotelCard(hotel):stayDetails(stay))+'</details>';
+   return accommodationWidget(stay,lineIcon('bed')+
+    '<span><strong>'+esc(name)+' ('+esc(nightLabel)+')</strong>'+(status?' <span class="stay-status">· '+esc(status)+'</span>':'')+
+    ' '+stayAmenities(stay.amenities)+'<small>'+esc(range)+'</small></span>',{context:'bookings'});
   }).join('')+'</section>';
 }
 function travelDocuments(){
@@ -835,24 +841,46 @@ function mapsButton(label,url,mode){
  return '<a class="action external-route compact-row" href="'+esc(url)+'" target="_blank" rel="noopener" aria-label="'+esc(caption+local(' (opens in a new tab)','（在新标签页打开）'))+'">'+lineIcon('pin')+'<span>'+esc(caption)+'</span></a>';
 }
 function stayFor(day){
- const name=day.lodging?.split(/ — | · /,1)[0];
+ const lodging=trip.find(entry=>entry.date===day.date)?.lodging??day.lodging;
+ const name=lodging?.split(/ — | · /,1)[0];
  return {name,...tripData.sections.stays?.[name]};
 }
 function stayName(stay){
  return text(stay.displayName)??bilingual(stay.name,stay.nameZh||stay.lodgingZh?.split(/ — | · /,1)[0]);
 }
-function stayDetails({name,nameZh,address,bookingHotel}){
- const voucher=bookingHotel&&tripData.sections.bookings?.hotel?.voucher;
- const destination=usesAmap()?(address?.[1]||address?.[0]||nameZh||name):
-  address?name+' '+address[0]:name;
- return (address?address.map(copyableAddress).join(''):'')+
+function stayCost(cost){
+ if(!cost)return '';
+ const {currency,totalMinor,travellers,nights}=cost;
+ if(!Intl.supportedValuesOf('currency').includes(currency)||!Number.isSafeInteger(totalMinor)||totalMinor<0||
+  !Number.isSafeInteger(travellers)||travellers<1||!Number.isSafeInteger(nights)||nights<1)return '';
+ const digits=new Intl.NumberFormat('en',{style:'currency',currency}).resolvedOptions().maximumFractionDigits;
+ const amount=totalMinor/10**digits;
+ const number=value=>new Intl.NumberFormat(local('en-SG','zh-CN'),{minimumFractionDigits:digits,maximumFractionDigits:digits}).format(value);
+ const symbol=new Intl.NumberFormat('en',{style:'currency',currency,currencyDisplay:'narrowSymbol'}).formatToParts(0).find(part=>part.type==='currency').value;
+ const prefix=currency+(symbol===currency?' ':symbol);
+ return '<p class="stay-cost">'+esc(prefix+number(amount)+' ('+symbol+number(amount/travellers/nights)+local('/pp/night)','/人/晚)'))+'</p>';
+}
+function stayDetails({name,nameZh,address,bookingHotel,cost}){
+ const hotel=bookingHotel&&tripData.sections.bookings?.hotel;
+ const voucher=hotel?.voucher;
+ const addresses=[...new Set([...(address??[]),...(!address?.length&&hotel?[hotel.address,hotel.addressZh]:[])].filter(Boolean))];
+ const destination=usesAmap()?(addresses[1]||addresses[0]||nameZh||name):
+  addresses.length?name+' '+addresses[0]:name;
+ return stayCost(cost)+addresses.map(copyableAddress).join('')+
   '<div class="doc-actions">'+mapsButton(usesAmap()?local('Find stay','查找住宿'):
    local('Directions','路线'),mapsDirections(destination))+
-  documentLink(local('Open check-in voucher','打开入住凭证'),voucher)+'</div>';
+  documentLink(local('Open check-in voucher','打开入住凭证'),voucher)+
+  (hotel?.phone?'<a class="action" href="tel:'+esc((hotel.phoneHref||hotel.phone).replace(/[^0-9+;=a-z]/gi,''))+'">'+local('Call hotel','致电酒店')+'</a>':'')+'</div>'+
+  (hotel?hotelBookingDetails(hotel):'');
+}
+// The only accommodation disclosure template: day endpoints, Bookings and standalone cards.
+function accommodationWidget(stay,headline,{context='day'}={}){
+ const classes={day:'day-overnight stay-widget',bookings:'booking-group accommodation-card stay-widget',standalone:'travel-doc stay-widget hotel-booking'};
+ return '<details class="'+classes[context]+'"><summary class="compact-row">'+headline+
+  '</summary>'+stayDetails(stay)+'</details>';
 }
 function stayWidget(day,headline){
- return '<details class="day-overnight stay-widget"><summary class="compact-row">'+headline+
-  '</summary>'+stayDetails(stayFor(day))+'</details>';
+ return accommodationWidget(stayFor(day),headline);
 }
 function hotelEndpoint(day){
  const index=trip.findIndex(entry=>entry.date===day.date);
@@ -1411,7 +1439,7 @@ function routeStop(stop,index,day){
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+(flight?'':photos)+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
- if(hotel)return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop">'+timelineMarker('bed')+'<div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
+ if(hotel&&!(day.lodging&&stayFor(day).bookingHotel))return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop">'+timelineMarker('bed')+'<div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
  return groups+(groups?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?(body?'<div class="timeline-note">'+body+'</div>':''):timedStop(text(stop.title),text(stop.time),body,{
     schedule:tripData.schedules[day.date]?.[index],photo,type:stop.type,flight:/flight|航班/i.test(text(stop.type))
    }));
@@ -1589,7 +1617,7 @@ function show(day){
  if(map){map.remove();map=null;}
  const hotel=tripData.sections.bookings?.hotel;
  const inlineHotel=route?.stops.some(stop=>bookedHotelForStop({...current.stops[stop.sourceOrder-1],...stop},current.date));
- const cards=hotel?.dates?.includes(current.date)&&!inlineHotel?hotelCard(hotel):'';
+ const cards=hotel?.dates?.includes(current.date)&&!inlineHotel&&!(entry.lodging&&stayFor(entry).bookingHotel)?hotelCard(hotel):'';
  const recommendation=dayRecommendation(current,arrival?.agentRecommendation??route?.agentRecommendation??current.agentRecommendation);
  if(arrival)panel.innerHTML=mapPanel(arrival.map)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival,entry)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current)+recommendation+cards;

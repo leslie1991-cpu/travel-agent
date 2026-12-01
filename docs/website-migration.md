@@ -21,6 +21,21 @@ GitHub Actions runs the release validators against synthetic Sheets-shaped data 
 
 The Trip Registry and each trip's Website Data tab remain the data source. The importer reads them during a build and generates static pages. The Sites Database tab refers to hosted database storage. See the [Sheets release instructions](../website/README.md#refresh-the-site) for verified connector snapshots or a scoped Sheets token. Keep snapshots, generated HTML, `dist/trips.json`, and build archives out of GitHub. Both generated trip pages embed the entire itinerary dataset, including any booking fields exported by the Sheets. Public flight names, seats, references and e-ticket links require the explicit `--include-public-flight-details` release option; all other privacy checks remain active. Review the fields and site audience before publishing a data build. Restrict local real-data previews to loopback.
 
+Normal Chat / Travel Agent prepares and verifies source bookings, evidence and
+trip content in Sheets. Codex reads the live prepared interface and implements,
+validates and tests the application; it does not attempt Gmail access or
+reconstruct missing booking information. Report data issues with exact trip,
+hotel key, cell and field to Normal Chat. Work Chat owns authorized publication
+to the existing Sites project. See [canonical rule synchronization](travel-rules-sync.md).
+
+The public `stays.<hotel>.cost` object is an authorized booking/planning summary
+prepared from valid confirmations or user reservation evidence. It contains only
+currency, totalMinor, travellers and nights and uses currency-specific precision
+(SGD two decimals, JPY zero). Missing costs are valid and hidden. This does not
+expose source-only payments or documents. Actual expenditure remains exclusively
+the existing finance query; do not mix hotel widget amounts into its aggregates,
+reconcile them as if equivalent, or change finance formulas/categories.
+
 For a local comparison, place the trusted Sites build in a private directory outside the GitHub checkout and run `node scripts/test-website.cjs --baseline /absolute/path/to/baseline/dist` from `website/`. This renders the trusted snapshot in memory and compares each route against the baseline HTML. The comparison emits no itinerary data.
 
 ## Publish to the existing Site

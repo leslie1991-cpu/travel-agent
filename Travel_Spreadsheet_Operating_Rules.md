@@ -40,6 +40,12 @@ If evidence is pending rather than confirmed, do not falsely mark it confirmed. 
 ## Cost
 Record cost according to the sheet's existing convention. Retain currency context in comments where formatting is ambiguous.
 
+Actual trip expenditure and individual hotel booking costs are separate. The existing Sheets finance query alone supplies actual expenditure in the Booking tab's Finance section. Preserve its formulas, categories, refunds, gift-card purchase discounts and adjustments. Do not derive actual spending from emails, add hotel widget totals into it, reconstruct transactions or create a parallel receipt dashboard.
+
+Normal Chat prepares hotel booking costs from the latest valid confirmations or user-provided reservation evidence, covering all active rooms after booking discounts, intended travellers, verified nights and original currency. Store only `{currency,totalMinor,travellers,nights}` under the existing `stays.<hotel>.cost` in Website Data. Do not deduct gift-card purchase discounts again. Booking cost need not reconcile with actual expenditure. Use currency-specific minor units (SGD 2 decimals, JPY 0), preserve original currency and omit missing costs entirely. Never invent allocations, guest counts, prices or conversions.
+
+Normal Chat / Travel Agent owns email, booking interpretation, cancellation checks, research/planning, source-data preparation and read-back verification. Codex reads prepared live Sheets and owns code, schema, UI, testing, privacy/preservation and PR work. Codex must not retrieve email or request email access; report exact trip/hotel/cell/field data problems to Normal Chat. Work Chat publishes to the existing Sites project only after required checks and explicit authorization. Keep canonical rules in GitHub, preserve memory automation, and treat external plugin synchronization as pending until verified.
+
 ## Comments
 For website-facing notes, follow the "no ai slop" rule in AGENTS.md: add only useful information beyond the booking card, preserve unique operational details, and keep English and Chinese consistent. The booking-record example below applies to source records, not a requirement to repeat them in itinerary display notes.
 

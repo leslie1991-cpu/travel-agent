@@ -4,7 +4,8 @@ const { validateSourceField } = require('./source-metadata.cjs');
 const shapes = {
   overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork',
   'overview.artwork': 'subject place season source',
-  'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel',
+  'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost',
+  'stays.*.cost': 'currency totalMinor travellers nights',
   'stays.*.amenities': 'breakfast dryer gym laundry elevator',
   weatherHistory: 'source referenceSeasons hoursByDate',
   estimatedSteps: 'unit method stepsPerAddedAttraction byDate perStopByDate baselineStopCountByDate defaultPerStop roundTo parallelDates aggregationRules',
@@ -66,6 +67,7 @@ const dictionaries = new Set(['points', 'weather', 'stays', 'finances.byCategory
 const names = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'arrival', 'route', 'planning', 'itineraryRules']);
 const present = value => typeof value === 'string' && Boolean(value.trim());
 const simpleDate = /^\d{4}-\d{2}-\d{2}$/;
+const supportedCurrencies = new Set(Intl.supportedValuesOf('currency'));
 
 function keys(value, schemaPath, sheetPath, { source = false } = {}) {
   if (Array.isArray(value)) {
@@ -276,6 +278,14 @@ function sectionKeys(sections, trip, options) {
       });
     } else {
       keys(value, name, trip + '/' + name, options);
+      if (name === 'stays') for (const [stay, details] of Object.entries(value)) {
+        if (details.cost === undefined) continue;
+        const cost = details.cost, label = trip + '/stays/' + stay + '.cost';
+        assert.ok(cost && typeof cost === 'object' && !Array.isArray(cost), 'Expected hotel cost object: ' + label);
+        assert.ok(typeof cost.currency === 'string' && supportedCurrencies.has(cost.currency), 'Expected supported ISO 4217 currency: ' + label + '.currency');
+        assert.ok(Number.isSafeInteger(cost.totalMinor) && cost.totalMinor >= 0, 'Expected nonnegative minor units: ' + label + '.totalMinor');
+        for (const key of ['travellers', 'nights']) assert.ok(Number.isSafeInteger(cost[key]) && cost[key] > 0, 'Expected positive integer: ' + label + '.' + key);
+      }
     }
   }
 }

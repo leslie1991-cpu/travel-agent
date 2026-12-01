@@ -6,7 +6,10 @@ const schema = require('./website-schema.cjs');
 
 const source = { registry: [{ key: 'example' }], trips: { example: {
   days: [{ date: '2099-01-01', stops: [{ id: 'garden', title: 'Example garden' }] }],
-  sections: { bookings: {
+  sections: {
+    stays: { 'Example Hotel': { cost: { currency: 'JPY', totalMinor: 123457, travellers: 4, nights: 3 } } },
+    finances: { currency: 'SGD', byCategory: { Flights: 12345, Accoms: 6789 } },
+    bookings: {
     hotel: { name: 'Example Hotel', voucher: 'https://example.org/private-voucher.pdf',
       roomCount: 2, roomType: 'private-metadata-room', totalPaid: 432.10, currency: 'USD',
       paymentMethod: 'private-metadata-payment', specialRequests: ['private-metadata-request'] },
@@ -33,6 +36,12 @@ const source = { registry: [{ key: 'example' }], trips: { example: {
 const original = structuredClone(source);
 const publicData = projectExport(source);
 assert.deepEqual(source, original, 'Projection must never mutate source records');
+assert.deepEqual(publicData.trips.example.sections.stays, original.trips.example.sections.stays, 'Only the authorized booking-cost summary is public');
+assert.deepEqual(publicData.trips.example.sections.finances, original.trips.example.sections.finances, 'Hotel booking costs never alter actual expenditure');
+const changedCost = structuredClone(source);
+changedCost.trips.example.sections.stays['Example Hotel'].cost.totalMinor += 1000;
+assert.deepEqual(projectExport(changedCost).trips.example.sections.finances, publicData.trips.example.sections.finances,
+  'Changing a hotel booking total leaves finance aggregates unchanged');
 const json = JSON.stringify(publicData);
 assert.doesNotMatch(json, /confirmationEmail|synthetic-only|private-voucher|private-insurance|private-checklist|private-metadata|PRIVATE-RECEIPT|PRIVATE-CHANGE/);
 assert.equal(Object.hasOwn(publicData.trips.example.sections.bookings, 'paymentReceipts'), false);
@@ -108,6 +117,7 @@ for (const change of [
   d => d.trips.example.sections.bookings.paymentReceipts = {},
   d => d.trips.example.sections.bookings.flights[0].preTrip = 'invalid',
   d => d.trips.example.sections.bookings.flights[0].status = {},
+  d => d.trips.example.sections.stays['Example Hotel'].cost.paymentMethod = 'private-metadata-payment',
   d => d.trips.example.sections.bookings.flights[0].travellers[0].fareClass = [],
   d => d.trips.example.sections.bookings.flights[0].travellers[0].addOns = [{ unexpected: 'invalid' }],
   d => d.trips.example.sections.bookings.flights[0].travellers[0].addOns = 'invalid',
