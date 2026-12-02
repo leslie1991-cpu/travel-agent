@@ -8,6 +8,8 @@ this editor's scope.
 
 ## Latest target and local interaction review
 
+Meal timing follows [the canonical daily meal rule](itinerary-flow-review.md#daily-lunch-and-dinner): every day retains lunch and dinner, with an explicit quick/takeaway lunch for a genuinely short break. Unbooked dinner should move later by default when needed. The target is a coordinated proposal for rest, activities, meals and the return/hotel-arrival times, applied together with Undo, bounded by genuine fixed commitments and verified service/route constraints. The current fixture's fixed meal anchors demonstrate a limitation of the prototype, not the desired planning rule. Neither coordinated rescheduling nor direct Sheets saving is active yet.
+
 Leslie wants genuine constrained scheduling from either Sheets or the app,
 editing the same authoritative records. A request queue alone does not meet
 that target. The latest arrival-day example adds **Skip** and **Move** for

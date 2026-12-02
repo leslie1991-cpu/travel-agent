@@ -18,11 +18,41 @@ collection and check-in. A station-to-station journey alone is incomplete.
 
 The first day can start at the destination arrival airport. The last day can end
 at the destination departure airport. Preserve recorded flights and exceptional
-onward connections, but do not add home ↔ Singapore Changi transfers. Late arrival
-and early departure can justify different meal/activity coverage; review the
-actual local times. A midday arrival is not an automatic exemption from lunch.
+onward connections, but do not add home ↔ Singapore Changi transfers. Arrival
+and departure days still require explicit lunch/dinner coverage review using
+the actual local times. A midday arrival is not an exemption from lunch.
 Shopping, rest and transfer days need a coherent plan, not invented attractions
 to fill a checklist. Day 0 still requires the existing long-haul-red-eye rule.
+
+## Daily lunch and dinner
+
+Every day must account for **both lunch and dinner**, including each branch of
+a split-party or optional plan. A busy day is not permission to silently omit
+a meal. When a day tour or genuinely packed schedule leaves only a short lunch
+break, explicitly plan a quick/takeaway lunch in that break instead of forcing
+a sit-down restaurant visit. Allow time to obtain and eat it, connect it to
+the day's actual route, and preserve the same meaning in both languages.
+
+Use the prepared Sheets data. A tour or flight does not automatically include
+a meal; an actual included/onboard meal or a specific break needs source
+evidence. If the meal arrangement, pickup opportunity or available time is
+unknown, report the exact source gap rather than inventing a venue, inclusion,
+duration or booking. Boundary-day review must explain meal coverage within the
+travel day without adding home/Changi errands or duplicate airline widgets.
+
+Meal presence and meal timing are separate constraints. Unbooked lunch/dinner
+times are flexible by default, especially dinner: a later dinner can allow
+later sightseeing and more hotel rest. Propose the connected rest/activity/
+meal/return-time changes together, preserve both meals and the hotel's identity,
+and allow the hotel-arrival estimate to move with the final journey. Respect
+actual fixed reservations, verified food-service/venue hours, booked transport
+and feasible journeys. Do not freeze an unbooked meal simply to make validation
+easier, or silently skip an activity/meal to make a shifted plan fit.
+
+This is the planning/review requirement. The evidence audit below flags missing
+meal context but does not prove a usable meal break. The scheduling prototype
+still locks meal anchors in its illustrative fixture; coordinated meal/rest
+rescheduling has not yet been implemented or activated in Sheets.
 
 ## Review every day and branch
 
