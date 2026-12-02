@@ -134,6 +134,8 @@ button. Optional bilingual `shortName` supplies the compact button label (Englis
 activity descriptions. Write an approachable encyclopedia entry with meaningful
 geographic, historical and cultural context, rather than a short tourism slogan.
 
+Optional `icon` selects a topic-relevant shared line icon: `city`, `overview`, `flight`, `food`, `cup`, `train`, `boat`, `shopping`, `attraction`, `waves`, `landscape`, `flower`, `people`, `music`, `pottery`, `gear`, `loom`, `gift`, `house`, or `mask` (`book` is the legacy fallback). Missing icons remain backward-compatible; unsupported keys fail schema validation. Store the choice in Sheets rather than inferring it from translated titles. The selection is identical in both languages and themes and does not change button dimensions.
+
 Required bilingual `[English, Chinese]` fields are `name`, `overview`, `history`,
 `culture` and `significance`. `knownFor` and `facts` are nonempty arrays of
 bilingual pairs. `sources` is a nonempty array of `{url, label}` objects, with
@@ -574,3 +576,5 @@ of all days through the shared app. Keep the generated gallery private and serve
 only on loopback. An approved browser review remains required for publication.
 
 Daily-topic schema documentation follow-up: append `placeGuide.shortName` (optional English/Chinese pair, maximum 16/4 Unicode code points; concise button label only, preserve full name/content) to the shared Website Schema when access is restored. Do not overwrite existing definitions. Current shared-workbook read returns `notFound`; no shared documentation cells changed for this feature.
+
+Shared Website Schema documentation pending access: append guide `icon` (optional enum of the shared topic icon keys above, book fallback for legacy records; source-selected, same in both languages/themes, strict unknown icon rejection). No shared documentation cell changed while the workbook remains inaccessible.

@@ -37,6 +37,7 @@ function signature(html) {
   return {
     structure: collect(/<(details|summary|button|img|time|h[1-6])\b[^>]*>/g),
     icons: collect(/data-timeline-icon="([^"]+)"/g),
+    topicIcons: collect(/data-topic-icon="([^"]+)"/g),
     clocks: collect(/datetime="([^"]+)"/g),
     images: collect(/<img\b[^>]*src="([^"]+)"/g),
     links: collect(/href="([^"]+)"/g),
@@ -78,6 +79,7 @@ function auditBilingual(data, template) {
             const guides = [config?.cityGuide, config?.regionGuide, ...(config?.topicGuides ?? [])].filter(Boolean);
             for (const guide of guides) {
               assert.ok(markup().includes('aria-controls="place-guide-panel-' + escape(guide.id) + '"'), 'Daily topic control absent: ' + slug + '/' + day.date);
+              assert.ok(markup().includes('data-topic-icon="' + escape(guide.icon ?? 'book') + '"'), 'Daily topic icon absent: ' + slug + '/' + day.date);
               assert.ok(markup().includes('data-short-label="' + escape((guide.shortName ?? guide.name)[language]) + '"'), 'Daily topic translation absent: ' + slug + '/' + day.date);
               assert.ok(markup().includes('id="place-guide-panel-' + escape(guide.id) + '" role="region"'), 'Daily topic panel absent: ' + slug + '/' + day.date);
             }

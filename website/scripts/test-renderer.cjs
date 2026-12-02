@@ -954,14 +954,21 @@ function checkCityGuide() {
     history: ['A trading port.', '贸易港口。'], culture: ['Local crafts.', '地方工艺。'], significance: ['Regional links.', '区域联系。'],
     knownFor: [['Markets', '市场']], facts: [['An old river port.', '古老河港。']],
     sources: [{url:'https://example.org/source',label:['City archive','城市档案']}] };
-  const region = { ...guide, id:'example-region', name:['Example Region','示例地区'] };
-  const topic = { ...guide, id:'example-craft', name:['Local craft','本地工艺'], shortName:['Craft','工艺'] };
+  const region = { ...guide, id:'example-region', name:['Example Region','示例地区'], icon:'overview' };
+  const topic = { ...guide, id:'example-craft', name:['Local craft','本地工艺'], shortName:['Craft','工艺'], icon:'pottery' };
   const config = { cityGuide:guide, regionGuide:region, topicGuides:[topic] }, before=JSON.stringify(config);
   assert.equal(ctx.renderPlaceGuides(undefined),''); assert.equal(ctx.renderCityGuide(undefined),'');
   for(const language of ['en','zh-Hans']) {
     ctx.document.documentElement.lang=language;
     const markup=ctx.renderPlaceGuides(config);
     assert.equal((markup.match(/class="place-guide-trigger"/g)??[]).length,3);
+    assert.match(markup,/data-topic-icon="book"/,'Legacy topics retain a safe fallback');
+    for(const icon of ['overview','pottery'])assert.ok(markup.includes('data-topic-icon="'+icon+'"'));
+    for(const icon of ['city','overview','flight','food','cup','train','boat','shopping','attraction','waves','landscape','flower','people','music','pottery','gear','loom','gift','house','mask']){
+      const specific=ctx.renderPlaceGuides({cityGuide:{...guide,icon}});
+      assert.ok(specific.includes(ctx.lineIcon(icon)),'Topic renders its chosen shared icon: '+icon);
+      assert.doesNotMatch(specific,/undefined/);
+    }
     assert.equal((markup.match(/class="city-guide-body"/g)??[]).length,3);
     assert.equal((markup.match(/aria-expanded="false"/g)??[]).length,3);
     assert.equal((markup.match(/role="region"[^>]* hidden/g)??[]).length,3);

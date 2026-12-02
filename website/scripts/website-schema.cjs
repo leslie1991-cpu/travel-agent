@@ -52,7 +52,7 @@ const shapes = {
 shapes['bookingChecklist.items[].restaurantOptions[]'] = shapes['route.stops[].guide.restaurants[]'];
 
 for (const section of ['arrival', 'route']) {
-  shapes[section + '.cityGuide'] = 'id name shortName overview history culture significance knownFor facts sources optional';
+  shapes[section + '.cityGuide'] = 'id name shortName icon overview history culture significance knownFor facts sources optional';
   shapes[section + '.cityGuide.sources[]'] = 'url label';
   shapes[section + '.regionGuide'] = shapes[section + '.cityGuide'];
   shapes[section + '.regionGuide.sources[]'] = shapes[section + '.cityGuide.sources[]'];
@@ -342,6 +342,7 @@ function cityGuide(guide, label) {
   assert.ok(guide && typeof guide === 'object' && !Array.isArray(guide), 'Expected city guide object: ' + label);
   assert.match(guide.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable city guide ID: ' + label);
   for (const field of ['name', 'overview', 'history', 'culture', 'significance']) pair(guide[field], label + '.' + field);
+  if (guide.icon !== undefined) assert.ok(['book','city','overview','flight','food','cup','train','boat','shopping','attraction','waves','landscape','flower','people','music','pottery','gear','loom','gift','house','mask'].includes(guide.icon), 'Unsupported topic icon: ' + label + '.icon');
   if (guide.shortName !== undefined) {
     pair(guide.shortName, label + '.shortName');
     for (const [index,limit] of [[0,16],[1,4]]) assert.ok([...guide.shortName[index]].length <= limit, 'Short topic label too long: ' + label + '.shortName[' + index + ']');
