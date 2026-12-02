@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { projectExport } = require('./export-policy.cjs');
+const { projectExport, projectHistoricalBaseline } = require('./export-policy.cjs');
 const { checkPrivacy } = require('./privacy-check.cjs');
 const { compareItineraries, enforcePreservation } = require('./itinerary-diff.cjs');
 const schema = require('./website-schema.cjs');
@@ -245,3 +245,68 @@ console.log('Export policy passed: strict source/public schemas, narrow privacy 
   }
 }
 console.log('Verified all additional flight/receipt metadata stays source-only in JSON and HTML; authorized flight fields, portraits and verified layouts remain public.');
+
+// The comparison-only projection accepts exactly two previously supported scalar
+// fields and keeps both the original strings and the normal privacy rules.
+{
+  const baseline = structuredClone(source);
+  const sections = baseline.trips.example.sections;
+  const date = '2099-01-01';
+  sections.arrival = { [date]: { overviewTitle: 'Arrival overview' } };
+  sections.route = { [date]: { overviewTitle: 'Route overview', stops: [{
+    sourceId: 'garden', guide: { researchStatus: 'Check seasonal opening hours' }
+  }] } };
+  const originalBaseline = structuredClone(baseline);
+  const projectedBaseline = projectHistoricalBaseline(baseline);
+  const projectedSections = projectedBaseline.trips.example.sections;
+  assert.deepEqual(projectedSections.arrival, originalBaseline.trips.example.sections.arrival);
+  assert.deepEqual(projectedSections.route, originalBaseline.trips.example.sections.route);
+  assert.equal(projectedSections.bookings.hotel.voucher, undefined);
+  assert.equal(projectedSections.bookings.paymentReceipts, undefined);
+
+  const current = structuredClone(baseline);
+  const currentSections = current.trips.example.sections;
+  currentSections.arrival[date].overviewTitle = ['Arrival overview', '抵达概览'];
+  currentSections.route[date].overviewTitle = ['Route overview', '路线概览'];
+  currentSections.route[date].stops[0].guide.researchStatus = ['Check seasonal opening hours', '请核实季节性开放时间'];
+  const currentExport = projectExport(current);
+  enforcePreservation(compareItineraries(baseline, current));
+  enforcePreservation(compareItineraries(projectedBaseline, currentExport));
+
+  for (const [edit, error] of [
+    [sections => { sections.arrival[date].overviewTitle = 'Arrival overview'; }, /overviewTitle/],
+    [sections => { sections.route[date].overviewTitle = 'Route overview'; }, /overviewTitle/],
+    [sections => { sections.route[date].stops[0].guide.researchStatus = 'Check seasonal opening hours'; }, /researchStatus/]
+  ]) {
+    const invalid = structuredClone(current);
+    edit(invalid.trips.example.sections);
+    assert.throws(() => schema.sectionKeys(invalid.trips.example.sections, 'example', { source: true }), error);
+    assert.throws(() => projectExport(invalid, { historicalBaseline: true }), error);
+  }
+  for (const [edit, error] of [
+    [sections => { sections.arrival[date].unexpected = 'unknown'; }, /Unsupported Website Data field/],
+    [sections => { sections.arrival[date].title = 'Still invalid'; }, /title/],
+    [sections => { sections.arrival[date].overviewTitle = ' '; }, /overviewTitle/],
+    [sections => { sections.route[date].stops[0].guide.verification = 'Still invalid'; }, /verification/]
+  ]) {
+    const invalid = structuredClone(baseline);
+    edit(invalid.trips.example.sections);
+    assert.throws(() => projectHistoricalBaseline(invalid), error);
+  }
+
+  const removal = structuredClone(current);
+  removal.trips.example.sections.route[date].stops.pop();
+  const destructive = structuredClone(current);
+  delete destructive.trips.example.sections.route[date].stops[0].guide.researchStatus;
+  for (const [candidate, kind] of [[removal, 'removed'], [destructive, 'modified']]) {
+    const report = compareItineraries(projectedBaseline, projectExport(candidate));
+    assert.ok(report.changes.some(change => change.kind === kind && change.destructive));
+    assert.throws(() => enforcePreservation(report), /Unapproved itinerary/);
+    assert.throws(() => enforcePreservation(report, {
+      beforeDigest: report.beforeDigest, afterDigest: report.afterDigest,
+      approvedBy: 'Synthetic reviewer', approvedAt: '2098-01-01', changes: []
+    }), /Missing explicit approval/);
+  }
+  assert.deepEqual(baseline, originalBaseline);
+}
+console.log('Trusted historical text is preserved for comparison; current schemas, privacy and removal approvals remain strict.');

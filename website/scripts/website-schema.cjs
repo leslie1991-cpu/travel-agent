@@ -284,7 +284,12 @@ function guide(value, label, checkImage, warnings) {
   }
 }
 
+function historicalText(value, historicalBaseline) {
+  return historicalBaseline === true && typeof value === 'string' && Boolean(value.trim());
+}
+
 function sectionKeys(sections, trip, options) {
+  const historicalBaseline = options?.historicalBaseline;
   quizVersions(sections, trip);
   for (const [index, flight] of (sections.bookings?.flights ?? []).entries()) {
     const at = trip + '/bookings.flights[' + index + ']';
@@ -313,7 +318,10 @@ function sectionKeys(sections, trip, options) {
       Object.entries(value).forEach(([day, config]) => {
         const label = trip + '/' + name + ' ' + day;
         keys(config, name, label, options);
-        for (const field of ['title', 'overviewTitle']) if (config[field] !== undefined) pair(config[field], label + '.' + field);
+        if (config.title !== undefined) pair(config.title, label + '.title');
+        if (config.overviewTitle !== undefined && !historicalText(config.overviewTitle, historicalBaseline)) {
+          pair(config.overviewTitle, label + '.overviewTitle');
+        }
         if (config.dinner?.suggestedStart !== undefined) clock(config.dinner.suggestedStart, label + '.dinner.suggestedStart');
         for (const group of config.journey ?? []) {
           if (group.suggestedArrival === undefined) continue;
@@ -321,7 +329,7 @@ function sectionKeys(sections, trip, options) {
           clock(group.suggestedArrival, label + '.journey.suggestedArrival');
         }
         for (const [index, stop] of (config.stops ?? []).entries()) {
-          if (stop.guide) guideBilingualText(stop.guide, label + '.stops[' + index + '].guide');
+          if (stop.guide) guideBilingualText(stop.guide, label + '.stops[' + index + '].guide', historicalBaseline);
           if (stop.timing !== undefined) timing(stop.timing, label + '.stops[' + index + '].timing');
           if (stop.meal !== undefined) assert.ok(['breakfast', 'lunch', 'dinner'].includes(stop.meal), 'Invalid meal kind: ' + label);
         }
@@ -590,8 +598,11 @@ function timelineTiming(trip, label) {
 module.exports.timing = timing;
 module.exports.timelineTiming = timelineTiming;
 
-function guideBilingualText(value, label) {
-  for (const field of ['researchStatus', 'verification']) if (value[field] !== undefined) pair(value[field], label + '.' + field);
+function guideBilingualText(value, label, historicalBaseline) {
+  if (value.researchStatus !== undefined && !historicalText(value.researchStatus, historicalBaseline)) {
+    pair(value.researchStatus, label + '.researchStatus');
+  }
+  if (value.verification !== undefined) pair(value.verification, label + '.verification');
   for (const field of ['visitorInfo', 'bookingInfo']) {
     const info = value[field]; if (!info) continue;
     for (const key of ['notes', 'affected', 'bookingChannel', 'payment', 'admission']) if (info[key] !== undefined) pair(info[key], label + '.' + field + '.' + key);
@@ -599,13 +610,13 @@ function guideBilingualText(value, label) {
     if (info.status !== undefined && !['pending', 'partial_closure'].includes(info.status)) pair(info.status, label + '.' + field + '.status');
   }
 }
-function bilingualTitles(trip, label) {
+function bilingualTitles(trip, label, { historicalBaseline = false } = {}) {
   for (const day of trip.days) {
     const config = trip.sections.arrival?.[day.date] ?? trip.sections.route?.[day.date];
     if (!config) continue;
     const place = trip.sections.weather?.[day.date] ?? trip.sections.weather?.[day.title];
     for (const field of ['title', 'overviewTitle']) {
-      if (!config[field]) continue;
+      if (!config[field] || (field === 'overviewTitle' && historicalText(config[field], historicalBaseline))) continue;
       pair(config[field], label + '/' + day.date + '.' + field);
       if (place?.[1] && config[field][0].trim().toLowerCase() !== String(place[0]).trim().toLowerCase()) {
         assert.notEqual(config[field][1].trim(), place[1].trim(), 'Detailed heading has city-only Chinese: ' + label + '/' + day.date + '.' + field);

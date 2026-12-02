@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { importArguments } = require('./import-website-data.cjs');
 const { compareItineraries, recordAudit } = require('./itinerary-diff.cjs');
-const { projectExport } = require('./export-policy.cjs');
+const { projectHistoricalBaseline } = require('./export-policy.cjs');
 
 const inputs = process.argv.slice(2);
 const outputFlag = inputs.indexOf('--output');
@@ -49,7 +49,7 @@ function run(script, args = []) {
 try {
   previousData = fs.existsSync(baseline) ? JSON.parse(fs.readFileSync(baseline, 'utf8')) : null;
   if (options.baseline) assert.ok(previousData, 'The requested itinerary baseline does not exist');
-  exportBaseline = projectExport(previousData, { restrictedAudience: Boolean(options.audienceEvidence) });
+  exportBaseline = projectHistoricalBaseline(previousData, { restrictedAudience: Boolean(options.audienceEvidence) });
   for (const directory of ['scripts', 'src', 'dist']) {
     fs.cpSync(path.join(root, directory), path.join(candidate, directory), {
       recursive: true,
