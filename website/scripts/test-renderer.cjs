@@ -1364,8 +1364,13 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   const noDescription=ctx.routeStop({...stop,guide:{gallery:stop.guide.gallery}},0,{date:'2099-01-01',stops:[]});
   assert.doesNotMatch(noDescription,/stop-description|undefined/,'Missing text creates no row or placeholder');
   const textOnly=ctx.routeStop({...stop,photo:undefined,guide:{...stop.guide,gallery:[]}},0,{date:'2099-01-01',stops:[]});
-  assert.doesNotMatch(textOnly.split('</summary>')[0],/stop-description/);
-  assert.ok(textOnly.includes(description),'Text-only cards preserve their expanded introduction');
+  assert.match(textOnly.split('</summary>')[0],/stop-description/,'Text-only attraction cards share the same introduction placement');
+  assert.equal(textOnly.split(description).length-1,1,'Text-only cards do not repeat the introduction');
+  assert.ok(textOnly.includes(lang==='en'?'More garden history.':'更多园林历史。'),'Text-only cards retain extended information');
+  const optional=ctx.routeStop({...stop,photo:undefined,optional:true,guide:{...stop.guide,gallery:[]}},0,{date:'2099-01-01',stops:[]});
+  assert.match(optional.split('</summary>')[0],/stop-description/,'Optional attractions share the same template');
+  const noTextNoPhoto=ctx.routeStop({...stop,photo:undefined,guide:undefined},0,{date:'2099-01-01',stops:[]});
+  assert.doesNotMatch(noTextNoPhoto,/stop-description|undefined/,'Cards without a prepared description never invent one');
   const unsafe=ctx.routeStop({...stop,guide:{about:['<script>alert(1)</script>','<b>文字</b>']}},0,{date:'2099-01-01',stops:[]});
   assert.doesNotMatch(unsafe,/<script>|<b>文字/,'Description is escaped plain text');
  }

@@ -1908,7 +1908,8 @@ function routeStop(stop,index,day){
   (route?.journey??[]).some(group=>group.placement==='before'&&group.sourceOrder===stop.sourceOrder);
  const identity=canonicalStop({...stop,sourceOrder:stop.sourceOrder??(!route?.stops?.length?index+1:undefined)},day.date);
  const flight=bookedFlightForStop(stop,day.date,identity),hotel=bookedHotelForStop(stop,day.date,identity);
- const description=photo&&!flight&&!hotel&&!journeyCoversTransfer?text(guide?.about):undefined;
+ const attraction=Boolean(photo)||/attraction|visit|shopping|景点|参观|购物/i.test([identity.type,stop.type].flat().join(' '));
+ const description=attraction&&!flight&&!hotel&&!journeyCoversTransfer?text(guide?.about):undefined;
  const note=String(text(stop.note)??'').trim()===String(text(guide?.about)??'').trim()?'':stop.note;
  const body=readableParagraph(note)+warnings+(flight?'':walkingDetails(stop.walking))+attractionGuide(description?{...guide,about:undefined}:guide)+
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+(flight?'':photos)+
