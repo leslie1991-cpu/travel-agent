@@ -83,8 +83,8 @@ const rows=[headers,day,config('overview',collection.sections.overview),...Objec
 const {importTrip}=require('./import-website-data.cjs');const imported=importTrip(rows,'example');schema.sectionKeys(imported.sections,'example');assert.deepEqual(JSON.parse(JSON.stringify(imported.sections.quiz)),collection.sections.quiz);
 assert.throws(()=>importTrip([...rows,rows.at(-1)],'example'),/Duplicate configuration/);
 ctx.sourceTrip=collection;vm.runInContext("tripData=sourceTrip;activeTrip={key:'versions'}",ctx);
-assert.equal(ctx.quizVersions().length,10);assert.equal((ctx.quizMarkup().match(/<option value=/g)||[]).length,10);
-assert.match(ctx.quizLaunch(),/10 个版本|10 versions/);
+assert.equal(ctx.quizVersions().length,10);assert.equal((ctx.quizChooserMarkup().match(/data-quiz-open=/g)||[]).length,10);
+assert.doesNotMatch(ctx.quizLaunch(),/<small|versions|个版本|10 questions|10 道题/,'Launcher has no count caption');
 ctx.quizAction('select',0);ctx.quizAction('submit');const firstState=ctx.quizState();
 ctx.quizAction('version','example-version-2');const secondState=ctx.quizState();assert.notStrictEqual(firstState,secondState);assert.equal(secondState.checked.filter(Boolean).length,0);
 ctx.quizAction('select',2);ctx.quizAction('version','example-quiz');assert.strictEqual(ctx.quizState(),firstState);assert.equal(firstState.answers[0],0);
@@ -97,13 +97,61 @@ for(let version=1;version<=10;version++){
  document.documentElement.lang='en';const en=ctx.quizMarkup();document.documentElement.lang='zh-Hans';const zh=ctx.quizMarkup();
  assert.equal((en.match(/class="quiz-review"/g)||[]).length,10);assert.equal((zh.match(/class="quiz-review"/g)||[]).length,10);
  assert.match(en,/10 \/ 10/);assert.match(zh,/10 \/ 10/);
- if(version<10){assert.match(en,/data-quiz-action="next-version"/);ctx.quizAction('next-version');assert.equal(ctx.currentQuiz().id,'example-version-'+(version+1));}
- else{assert.doesNotMatch(en,/data-quiz-action="next-version"/);ctx.quizAction('next-version');assert.equal(ctx.currentQuiz().id,id);}
+ assert.match(en,/data-quiz-action="choose"/);ctx.quizAction('choose');assert.match(ctx.quizDialogMarkup(),/data-quiz-open=/);assert.doesNotMatch(ctx.quizDialogMarkup(),/type="radio"/,'Theme selection comes before questions');
 }
 ctx.quizAction('version','example-version-2');ctx.quizAction('restart');assert.equal(ctx.quizState().complete,false);
 ctx.quizAction('version','example-quiz');assert.equal(ctx.quizState().complete,true,'Retake resets only its own version');
 const sameFirst=ctx.quizState();ctx.sourceTrip=structuredClone(collection);ctx.sourceTrip.sections.quiz['example-version-2'].questions[0].prompt=pair('Updated second version?','第二版本已更新？');vm.runInContext('tripData=sourceTrip',ctx);
 assert.strictEqual(ctx.quizState(),sameFirst,'Editing another version leaves this attempt intact');ctx.quizAction('version','example-version-2');assert.equal(ctx.quizState().checked.filter(Boolean).length,0);
 vm.runInContext("activeTrip={key:'another-trip'}",ctx);assert.equal(ctx.currentQuiz().id,'example-quiz');assert.equal(ctx.quizState().checked.filter(Boolean).length,0);
+// Theme content stays in Sheets as references; browser storage contains only quiz progress.
+const themed=structuredClone(collection),bank=[themed.sections.overview.quiz,...Object.values(themed.sections.quiz)];
+themed.sections.overview.participants=[{id:'alpha',name:pair('Player Alpha','玩家甲')},{id:'beta',name:pair('Player Beta','玩家乙')}];
+themed.sections.overview.quiz.themes=Array.from({length:5},(_,i)=>({id:'theme-'+i,title:pair('Topic '+i,'主题'+i),icon:['food','globe','book','attraction','quiz'][i],questionIds:bank[i].questions.map(q=>q.id)}));
+schema.sectionKeys(themed.sections,'example');
+for(const mutate of [d=>d.sections.overview.quiz.themes.pop(),d=>d.sections.overview.quiz.themes=null,d=>d.sections.overview.quiz.themes[0].questionIds.pop(),d=>d.sections.overview.quiz.themes[0].questionIds[0]='missing',d=>d.sections.overview.quiz.themes[1].questionIds[0]='question-0',d=>d.sections.overview.quiz.themes[0].icon='unknown',d=>d.sections.overview.quiz.themes[0].extra=true,d=>d.sections.overview.quiz.themes[0].title=['English'],d=>d.sections.overview.quiz.themes[1].id='theme-0',d=>d.sections.overview.quiz.themes[1].title=d.sections.overview.quiz.themes[0].title]){
+ const invalid=structuredClone(themed);mutate(invalid);assert.throws(()=>schema.sectionKeys(invalid.sections,'example'),'Invalid theme references/fields must fail');
+}
+const themedExport=projectExport({registry:[],trips:{example:themed}});checkPrivacy(themedExport);enforcePreservation(compareItineraries(multiExport,themedExport));
+const missingTheme=structuredClone(themedExport);missingTheme.trips.example.sections.overview.quiz.themes.pop();assert.throws(()=>enforcePreservation(compareItineraries(themedExport,missingTheme)),/Unapproved/);
+const stored=new Map(),storage={getItem:key=>stored.get(key)??null,setItem:(key,value)=>stored.set(key,String(value)),removeItem:key=>stored.delete(key)};
+function freshRuntime(source=themed,backend=storage){
+ const doc={documentElement:{lang:'en'},getElementById:element,querySelectorAll:()=>[],querySelector:element};
+ const context=vm.createContext({document:doc,URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:false})},localStorage:backend,fetch:()=>Promise.reject(Error('Offline'))});
+ vm.runInContext(template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n'),context);
+ context.sourceTrip=source;vm.runInContext("tripData=sourceTrip;trip=sourceTrip.days;activeTrip={key:'persistent'};",context);return context;
+}
+let browser=freshRuntime();
+assert.equal(browser.quizVersions().length,5);assert.equal((browser.quizDialogMarkup().match(/data-quiz-open=/g)||[]).length,5);assert.doesNotMatch(browser.quizDialogMarkup(),/type="radio"|quiz-score/);
+assert.match(browser.quizDialogMarkup(),/Choose a theme/);assert.match(browser.quizDialogMarkup(),/Playing as/);assert.match(browser.quizDialogMarkup(),/Saved in this browser/);
+browser.quizAction('player','alpha');browser.quizAction('version','theme-0');browser.quizAction('select',0);browser.quizAction('submit');browser.quizAction('select',2);
+const progressKey=browser.quizStorageKey(browser.currentQuiz()),record=JSON.parse(stored.get(progressKey));assert.equal(record.submitted,1);assert.equal(record.answers[1],2);assert.equal(record.complete,false);
+assert.doesNotMatch(stored.get(progressKey),/Explanation|prompt|Synthetic reading|Player Alpha|玩家甲/,'No question text or participant names stored');
+browser=freshRuntime();assert.equal(browser.quizPlayer(),'alpha','Player choice survives a reload');assert.match(browser.quizDialogMarkup(),/Continue/);assert.doesNotMatch(browser.quizDialogMarkup(),/type="radio"/,'Every fresh launch starts with the chooser');
+browser.quizAction('version','theme-0');assert.equal(browser.quizState().index,1);assert.equal(browser.quizState().answers[1],2,'Unchecked choice survives reload');
+for(let i=1;i<10;i++){browser.quizAction('select',browser.currentQuiz().questions[i].answer);noEarlyFeedback(browser.quizMarkup());browser.quizAction('submit');}
+assert.equal(browser.quizState().last,10);assert.equal(browser.quizState().best,10);
+browser.quizAction('choose');assert.match(browser.quizDialogMarkup(),/is-complete/);assert.match(browser.quizDialogMarkup(),/Done · 10\/10/);assert.match(browser.quizDialogMarkup(),/data-quiz-open="theme-0"/);
+browser=freshRuntime();browser.quizAction('version','theme-0');assert.equal(browser.quizState().complete,true);assert.equal(browser.quizScore(browser.currentQuiz(),browser.quizState()),10);
+browser.quizAction('restart');assert.equal(browser.quizState().best,10);assert.equal(browser.quizState().last,10);noEarlyFeedback(browser.quizMarkup());
+for(const question of browser.currentQuiz().questions){browser.quizAction('select',(question.answer+1)%4);browser.quizAction('submit');}
+assert.equal(browser.quizState().last,0);assert.equal(browser.quizState().best,10);
+browser=freshRuntime();browser.quizAction('choose');assert.match(browser.quizDialogMarkup(),/Done · 0\/10/);assert.match(browser.quizDialogMarkup(),/Best 10\/10/);
+browser.quizAction('player','beta');browser.quizAction('version','theme-0');assert.equal(browser.quizState().complete,false);assert.equal(browser.quizState().answers[0],null,'Players have isolated progress');
+browser.quizAction('player','alpha');browser.quizAction('version','theme-0');assert.equal(browser.quizState().complete,true);
+browser.quizAction('version','theme-1');assert.equal(browser.quizState().answers[0],null,'Themes have isolated progress');
+vm.runInContext("activeTrip={key:'other-persistent-trip'}",browser);assert.equal(browser.quizPlayer(),'device');assert.equal(browser.quizState().complete,false,'Trips have isolated progress');
+const changedThemed=structuredClone(themed);changedThemed.sections.overview.quiz.questions[0].prompt=pair('An updated fact?','已更新的知识？');
+browser=freshRuntime(changedThemed);browser.quizAction('player','alpha');browser.quizAction('version','theme-0');assert.equal(browser.quizState().answers[0],null);assert.equal(browser.quizState().best,null,'Changed content invalidates obsolete saved scores');
+const savedGood=stored.get(progressKey);
+for(const corrupt of ['{',JSON.stringify({...JSON.parse(savedGood),submitted:11}),JSON.stringify({...JSON.parse(savedGood),answers:[0]}),JSON.stringify({...JSON.parse(savedGood),best:11}),JSON.stringify({...JSON.parse(savedGood),unexpected:true}),JSON.stringify({...JSON.parse(savedGood),complete:false}),JSON.stringify({...JSON.parse(savedGood),fingerprint:'stale'}),JSON.stringify({...JSON.parse(savedGood),answers:Array(10).fill(null)})]){
+ stored.set(progressKey,corrupt);const broken=freshRuntime();broken.quizAction('player','alpha');broken.quizAction('version','theme-0');assert.equal(broken.quizState().checked.filter(Boolean).length,0,'Malformed saved records are ignored safely');
+}
+stored.set(progressKey,savedGood);
+const blocked={getItem(){throw Error('Blocked')},setItem(){throw Error('Quota or permissions')},removeItem(){throw Error('Blocked')}};
+browser=freshRuntime(themed,blocked);assert.match(browser.quizDialogMarkup(),/Storage unavailable/);browser.quizAction('version','theme-0');browser.quizAction('select',0);browser.quizAction('submit');assert.equal(browser.quizState().index,1,'Storage errors retain a working in-memory quiz');
+browser.quizAction('choose');assert.match(browser.quizDialogMarkup(),/this visit only/);assert.match(browser.quizDialogMarkup(),/Continue/);
+stored.clear();browser=freshRuntime();browser.quizAction('version','theme-0');assert.equal(browser.quizState().complete,false,'Clearing browser data clears progress');
+console.log('Theme chooser and local progress passed: five source-authored reference sets, no count caption, chooser-first launch, done status, reload resume, best/latest scores, player/theme/trip isolation, stale/corrupt storage and quota/permission fallback. No account or device sync.');
 console.log('Ten-version collection passed: named Sheets rows, 100 unique bilingual questions, strict references/unknown fields, additive migration, version/order preservation, isolated scoring/retake/resume, all-version language parity and stale-version reset.');
 console.log('Trip quizzes passed: strict 10×4 bilingual schema/references, safe public export, preserved questions, final-only feedback, immediate progression, locked scoring, all-correct/all-wrong results, session resume, trip isolation, source refresh, retake and escaped accessible markup. Browser keyboard/geometry remains separate.');

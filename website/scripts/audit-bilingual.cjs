@@ -98,12 +98,12 @@ function auditBilingual(data, template) {
       };
       checkTitles(0);
       const original = markup(), english = signature(original);
-      const quizEnglish = trip.sections.overview?.quiz ? signature(vm.runInContext('quizMarkup()', context)) : null;
+      const quizEnglish = trip.sections.overview?.quiz ? ['quizMarkup()', 'quizChooserMarkup()'].map(code=>signature(vm.runInContext(code, context))) : null;
       const state = vm.runInContext('JSON.stringify({selectedDay,view})', context);
       vm.runInContext('changeLanguage()', context);
       checkTitles(1);
       const chinese = signature(markup());
-      if (quizEnglish) assert.deepEqual(signature(vm.runInContext('quizMarkup()', context)), quizEnglish, 'Quiz structure changes with language: ' + slug);
+      if (quizEnglish) assert.deepEqual(['quizMarkup()', 'quizChooserMarkup()'].map(code=>signature(vm.runInContext(code, context))), quizEnglish, 'Quiz/chooser structure changes with language: ' + slug);
       for (const field of Object.keys(english)) if (JSON.stringify(english[field]) !== JSON.stringify(chinese[field])) {
         findings.push({ trip: slug, view: item.name, theme, field });
       }

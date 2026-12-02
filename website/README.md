@@ -21,20 +21,29 @@ Place image files in `dist/images/<trip-slug>/` and use their root-relative path
 
 ### Trip quizzes
 
-Optional `overview.quiz` in Website Data!M2 supplies exactly ten bilingual
-questions with four options each, a zero-based answer index, explanation and
-resolvable reading reference. See [the quiz schema and interaction standard](../docs/trip-quiz-standard.md).
-For ten versions, retain that original as Version 1 and add its nine `versionIds`.
-Store each additional `{id,title,questions}` as `quiz <id>` in a separate L:M
-configuration row; `sections.quiz[id]` is the imported form. This keeps cells
-small. Enforce ten sets of ten distinct bilingual questions, four choices each,
-matching references/IDs and strict unknown fields. The compact version picker
-retains independent progress and scores for each version in the current page.
-The application shows Launch quiz below Overview weather and on Day 1; all
-content comes from Sheets. Attempts and scores remain in page memory. Questions
-and answers are public knowledge content, not protected assessment data. Shared
-Website Schema documentation is pending while its workbook returns `notFound`;
-no shared documentation cells have been changed for this feature.
+Optional overview.quiz in Website Data!M2 supplies ten bilingual questions with
+four options each, a zero-based answer index, explanation and resolvable reading
+reference. Its optional versionIds link up to nine more named quiz <id> L:M
+question-bank rows. Keep all existing question records intact.
+
+Optional overview.quiz.themes prepares five or six visitor-facing sets through
+{id,title,icon,questionIds}, ten distinct referenced questions each. Require unique
+IDs/titles, resolvable non-repeated questions and strict unknown fields. See
+[the quiz schema and interaction standard](../docs/trip-quiz-standard.md).
+
+Launch quiz below Overview weather and on Day 1 opens the theme chooser, without
+a version/count caption. Cards show explicit completion and score with a checkmark
+and tint. A player selector uses the prepared trip participants or This device;
+it is a local profile, not authentication. Next question submits without feedback;
+all answers/explanations and the score appear only after the last question.
+
+Validated localStorage records remember trip/player/theme progress and latest/best
+scores on the same browser/origin. No cookies, account, tracking, server or device
+sync is added. Blocked/full storage falls back to the current visit. Clearing site
+data/private-session cleanup clears progress; previews and the live hostname have
+separate storage. Question answers are public client content, not a secure exam.
+Shared Website Schema documentation remains pending while its workbook returns
+notFound; no shared documentation cells changed for this feature.
 
 ### Optional sections in L:M
 

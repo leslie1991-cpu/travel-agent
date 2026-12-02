@@ -3,7 +3,8 @@ const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
   overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants attractionPhotos quiz',
-  'overview.quiz': 'id title questions versionIds',
+  'overview.quiz': 'id title questions versionIds themes',
+  'overview.quiz.themes[]': 'id title icon questionIds',
   'overview.quiz.questions[]': 'id prompt options answer explanation source',
   'overview.quiz.questions[].source': 'section path label',
   'quiz.*': 'id title questions',
@@ -642,7 +643,7 @@ function quizVersions(sections, trip) {
   }
   tripQuiz(primary, sections, trip + '/overview.quiz');
   const ids = primary.versionIds ?? [];
-  assert.ok(Array.isArray(ids) && (primary.versionIds === undefined || ids.length === 9), 'Expected nine additional versions for ten quizzes: ' + trip);
+  assert.ok(Array.isArray(ids) && (primary.versionIds === undefined || ids.length >= 1 && ids.length <= 9), 'Expected one to nine additional question-bank versions: ' + trip);
   assert.equal(new Set([primary.id, ...ids]).size, ids.length + 1, 'Duplicate quiz version ID: ' + trip);
   assert.deepEqual(Object.keys(extra).sort(), [...ids].sort(), 'Missing or unreferenced quiz version: ' + trip);
   const seenIds = new Set(), prompts = [new Set(), new Set()];
@@ -657,6 +658,26 @@ function quizVersions(sections, trip) {
       const normalized = prompt.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
       assert.ok(!prompts[language].has(normalized), 'Repeated question across quiz versions: ' + trip); prompts[language].add(normalized);
     });
+  }
+  if (primary.themes !== undefined) {
+    assert.ok(Array.isArray(primary.themes) && primary.themes.length >= 5 && primary.themes.length <= 6, 'Expected five or six quiz themes: ' + trip);
+    const themeIds = new Set([primary.id, ...ids]), used = new Set(), titles = [new Set(), new Set()];
+    for (const theme of primary.themes) {
+      assert.ok(theme && typeof theme === 'object' && !Array.isArray(theme), 'Expected quiz theme object: ' + trip);
+      assert.match(theme.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable quiz theme ID: ' + trip);
+      assert.ok(!themeIds.has(theme.id), 'Duplicate quiz theme ID: ' + trip); themeIds.add(theme.id);
+      pair(theme.title, trip + '/overview.quiz.themes.title');
+      theme.title.forEach((title, language) => {
+        const name = title.normalize('NFKC').trim().toLocaleLowerCase();
+        assert.ok(!titles[language].has(name), 'Duplicate quiz theme title: ' + trip); titles[language].add(name);
+      });
+      assert.ok(['food', 'globe', 'book', 'attraction', 'quiz'].includes(theme.icon), 'Unsupported quiz theme icon: ' + trip);
+      assert.ok(Array.isArray(theme.questionIds) && theme.questionIds.length === 10, 'Expected ten questions per theme: ' + trip);
+      for (const id of theme.questionIds) {
+        assert.ok(typeof id === 'string' && seenIds.has(id), 'Quiz theme references a missing question: ' + trip);
+        assert.ok(!used.has(id), 'Repeated question across quiz themes: ' + trip); used.add(id);
+      }
+    }
   }
 }
 function tripQuiz(quiz, sections, label) {

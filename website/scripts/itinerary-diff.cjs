@@ -62,10 +62,15 @@ function inventory(data) {
       add(trip, 'participant', { ...person, order }, { id: person.id });
     }
     if (sections.overview?.quiz) {
-      const {questions,versionIds,...header}=sections.overview.quiz;
+      const {questions,versionIds,themes,...header}=sections.overview.quiz;
       add(trip, 'quiz', header, {id:header.id});
       for(const [order,question]of questions.entries()) add(trip,'quiz-question',{...question,order},{id:header.id+':'+question.id});
       for(const [order,id]of (versionIds ?? []).entries()) add(trip,'quiz-version-link',{id,order},{id:header.id+':'+id});
+      for(const [order,theme]of (themes ?? []).entries()) {
+        const {questionIds,...content}=theme;
+        add(trip,'quiz-theme',{...content,order},{id:theme.id});
+        for(const [order,id]of questionIds.entries()) add(trip,'quiz-theme-question',{id,order},{id:theme.id+':'+id});
+      }
       for(const version of Object.values(sections.quiz ?? {})) {
         const {questions,...header}=version;
         add(trip,'quiz',header,{id:header.id});

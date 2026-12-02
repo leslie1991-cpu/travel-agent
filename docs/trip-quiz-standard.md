@@ -4,10 +4,10 @@ Google Sheets owns each trip's optional `overview.quiz` object in Website Data!M
 The shared application renders it; do not hardcode real trip questions, answers,
 booking details or reading articles in application code or test fixtures.
 
-## Ten versions per trip
+## Question bank and themed sets
 
-Keep the original quiz as Version 1 in `overview.quiz`. To provide ten versions,
-add `versionIds` containing the nine additional stable quiz IDs, in display order.
+Keep the original quiz in `overview.quiz`. Additional question-bank versions use
+`versionIds` containing one to nine additional stable quiz IDs, in source order.
 Store each additional quiz in its own L:M configuration row: L is `quiz <id>` and
 M is a complete `{id,title,questions}` JSON object with the same ten-question
 contract below. This imports as `sections.quiz[id]`. Separate cells avoid growing
@@ -16,16 +16,27 @@ questions or place real questions in GitHub. Preserve the original quiz intact.
 
 For example, `overview.quiz.versionIds` can contain `example-v2` through
 `example-v10`, with a matching `quiz example-v2` row for the second version.
-The version ID must match its row key. All nine IDs must resolve; orphan quiz
-rows, duplicate version IDs and unexpected fields are rejected. Require 100
-distinct bilingual question prompts and stable question IDs across all ten
-versions, rather than ten shuffled copies. Each version still has ten questions
+The version ID must match its row key. All IDs must resolve; orphan quiz
+rows, duplicate version IDs and unexpected fields are rejected. Require
+distinct bilingual question prompts and stable question IDs across the bank,
+rather than shuffled copies. Each stored version has ten questions
 and every question still has four options and a valid reading reference.
 
 A single existing quiz remains valid without `versionIds`. Do not silently
 drop configured versions or questions. Preservation blocks missing records and
 reports ordering/content changes. Additional versions are additive records, so
 enabling the collection does not replace Version 1's header or questions.
+
+The visitor-facing menu uses optional `overview.quiz.themes`: five or six
+prepared sets, each with `{id,title,icon,questionIds}`. `title` is bilingual;
+`icon` is one of `food`, `globe`, `book`, `attraction`, `quiz`; `questionIds`
+contains exactly ten distinct IDs from the existing question bank. IDs/titles
+must be unique, theme IDs cannot collide with bank IDs, references must resolve,
+and questions cannot repeat between themes. Unknown fields remain rejected.
+Store theme selection/order in Sheets, not trip-specific renderer branches.
+Use food, geography, history/culture, attractions and mixed questions; add a
+second food set only with enough worthwhile material. Retain unselected bank
+questions and original versions in full instead of deleting records to recategorise.
 
 A quiz has a stable `id`, bilingual `title` and exactly ten `questions`. Each
 question has a stable `id`, bilingual `prompt`, exactly four bilingual `options`,
@@ -61,7 +72,13 @@ public in the client export: this is a casual knowledge quiz, not a secure exam.
 
 - Show the compact Launch quiz! / 开始测验！ action immediately below overview
   weather and at the beginning of Day 1. Day 0 never receives the Day 1 action.
-  No configured quiz means no empty widget or placeholder.
+  Do not add a version/question-count caption beside it. No configured quiz
+  means no empty widget or placeholder.
+- Every launch opens Choose a theme first, including when an attempt is saved.
+  Use compact topic-icon buttons with Not started, Continue or Done and a score.
+  Completed themes have a checkmark and tinted border/background; colour is not
+  the only indicator. Selecting a theme resumes its saved attempt or results.
+  A Themes action returns to this chooser without resetting anything.
 - Open a native modal dialog with one question at a time, four labelled radio
   options, progress, an explicit Next question action and an accessible close
   control. Keep the close/language/theme controls reachable while scrolling.
@@ -74,34 +91,55 @@ public in the client export: this is a casual knowledge quiz, not a secure exam.
   so every correct answer is visible; users can collapse them. Include a wrong
   selection beside its correct answer, and use text labels rather than colour
   alone. Try again resets only that attempt and hides the answer key again.
-- For collections, show one compact native Version selector above the question
-  or results, with per-version score/in-progress status and a Next version action
-  after a completed set when a later version exists. Switching versions resumes
-  their independent attempts, including an unchecked selection. Retrying resets
-  only the selected version. Do not fill the day/overview with ten launch buttons.
 - Closing and reopening the dialog on the same page resumes its attempt.
   Language/theme changes retain progress. Different trip keys never share an
-  attempt; different versions keep separate attempts, and changed quiz content
-  invalidates only that version's stale attempt. Attempts stay in
-  page memory, not Sheets, cookies or a tracking service; a page reload resets
-  them. No leaderboard, personal data collection or scoring backend is added.
+  attempt. Themes and selected players keep separate attempts. Retrying resets
+  just that attempt, preserves its latest/best completed score and hides feedback
+  until all ten new submissions. Changed quiz content invalidates its old answers
+  and scores; don't award completion for an obsolete question set.
 - Native Escape/focus trapping and close/backdrop dismissal return focus to the
   launch control. Use the shared type, palette and restrained spacing roles.
   Long options/explanations wrap naturally; never clip or horizontally scroll
   reading text to force a narrow layout.
+
+## Remembering progress on a phone
+
+Use first-party `localStorage`, not cookies, cache, Sheets or a tracking service.
+Persist selected player and each trip/player/theme's answers (including an
+unchecked current choice), submitted count, completion, latest/best scores,
+record version and content fingerprint. Do not store names, question text,
+booking data or documents in progress records. Validate restored field types,
+answer ranges, prefix/order, completion, scores and fingerprint; ignore malformed
+or stale records without breaking the quiz. If storage is blocked/full, keep the
+current in-memory attempt functional and say that it lasts for this visit only.
+
+The player selector uses prepared `overview.participants` IDs/names, plus This
+device for an unselected person. Remember the choice on this browser; never
+infer identity from bookings or claim that selecting a name authenticates it.
+Different people sharing a browser can select separate profiles, but these
+profiles are not access controls. No server, account or leaderboard is introduced.
+
+Progress survives closing/reopening the same browser on the same origin. Clearing
+site data or private-session cleanup removes it. Another phone/browser will have
+its own progress. Local preview ports and the published hostname also have separate
+storage. Cross-device identity and syncing require a separately authorised account/
+backend design; do not imply cookies or a saved player name provide that sync.
 
 ## Checks and release
 
 `test-trip-quiz.cjs` is part of the Node 24 suite. It checks strict schema and
 source references, export/privacy, question preservation, scoring/locking,
 all-correct/all-incorrect results, retry, per-trip isolation, stale-content reset,
-bilingual markup and escaping. The source-render audit enforces launcher
+bilingual markup and escaping. Also test theme references/preservation, chooser-first
+launch, no count caption, completed-state labels, simulated reloads, unchecked-choice
+resume, latest/best scores, trip/theme/player isolation and blocked/corrupt storage.
+The source-render audit enforces launcher
 placement and quiz structure through language/theme round trips. Quiz headers,
 questions, answers, references and ordering participate in preservation checks.
 
 These source/VM checks do not establish browser keyboard behaviour or layout.
 Review both current quizzes at phone/desktop widths, English/Chinese and light/
 dark themes, including close/reopen, Escape, radio keyboard controls, focus
-return, text resizing and long answer reviews before publication. Keep trip
+return, reload/player switching, text resizing and long answer reviews before publication. Keep trip
 snapshots private and follow the existing release gate. External plugin sync
 remains pending unless independently verified.
