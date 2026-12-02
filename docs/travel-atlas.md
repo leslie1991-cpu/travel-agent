@@ -276,3 +276,23 @@ marker preferences, label priorities and local country-detail geometry. Country
 popups retain their existing local north-up transform. Test known Mercator
 coordinates, polar finiteness, straight lines, every shipped marker, complete
 visit extents and image/hit alignment. Actual browser review remains required.
+
+
+### State and province boundaries
+
+The world overview and Full size artwork include a quiet admin-1 boundary layer
+from the existing pinned Natural Earth source. Draw only edges shared by distinct
+units inside the same country; exclude coastlines, international edges, repeated
+rings and dateline-spanning segments. Merge connected edges before subpixel
+world-scale simplification. Keep national borders stronger, state/province lines
+light, and visited regions/dots/labels above them. This context never adds visits
+or changes their geographic scope. Country popups retain their existing detailed
+boundaries and measured labels. Generate English/Chinese light/dark artwork
+together; do not add state labels to the crowded world overview.
+
+Keep original base artwork below 450 KB, added global boundary paths below
+300 KB, combined self-contained SVG below 750 KB and gzip transfer below 250 KB.
+These are separate budgets for the explicitly added boundary layer; retain the
+existing 3 MB deferred country-data ceiling and all preservation/privacy checks.
+Keep raw geographic inputs private. Browser responsive/interaction QA remains
+separate from static artwork inspection and synthetic geometry tests.

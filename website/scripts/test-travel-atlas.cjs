@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { webMercator, parseVisits, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas } = require('./create-travel-atlas.cjs');
+const { webMercator, worldDivisionBorders, parseVisits, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas } = require('./create-travel-atlas.cjs');
 
 // Invented places and simple geometry; no personal travel records in fixtures.
 function country(code, name, longitude, sovereign = code) {
@@ -82,6 +82,32 @@ for (const row of [
 assert.throws(() => parseVisits('City\tCountry\nExample\tExample A', geography), /Place markers need/);
 assert.throws(() => parseVisits(tsv+'River & Hill\tExample A\t1\t5\thttps://www.geonames.org/100\tlocality', geography), /Conflicting duplicate/);
 
+// Only shared intranational edges become subdivisions: no duplicate coast or
+// national boundary strokes, and no extra travel markers or shaded visits.
+const unit=(code,ring)=>({type:'Feature',properties:{adm0_a3:code},geometry:{type:'Polygon',coordinates:[ring]}});
+const leftUnit=unit('AAA',[[0,0],[1,0],[1,2],[0,2],[0,0]]);
+const rightUnit=unit('AAA',[[1,0],[2,0],[2,2],[1,2],[1,0]]);
+const subdivisionFixture={type:'FeatureCollection',features:[leftUnit,rightUnit,unit('BBB',leftUnit.geometry.coordinates[0])]};
+const subdivisionBefore=JSON.stringify(subdivisionFixture);
+const internalBorders=worldDivisionBorders(geography,subdivisionFixture);
+assert.equal(internalBorders.length,1,'Single shared internal boundary; neighbouring-country coast is excluded');
+assert.equal(internalBorders[0].code,'AAA');
+const sharedPoints=[...internalBorders[0].path.matchAll(/(-?[0-9.]+),(-?[0-9.]+)/g)].map(m=>[Number(m[1]),Number(m[2])]);
+assert.equal(sharedPoints.length,2,'One continuous border, no doubled edge');
+assert.ok(sharedPoints.every(p=>Math.abs(p[0]-(800+webMercator(1,0)[0]*205))<.06),'Boundary uses the same world projection as markers');
+assert.deepEqual(sharedPoints.map(p=>p[1]).sort((a,b)=>a-b),[Number((412-webMercator(0,2)[1]*205).toFixed(1)),412]);
+assert.equal(JSON.stringify(subdivisionFixture),subdivisionBefore,'Boundary extraction preserves source polygons');
+assert.deepEqual(worldDivisionBorders(geography,{type:'FeatureCollection',features:[{...leftUnit,geometry:{type:'MultiPolygon',coordinates:[leftUnit.geometry.coordinates,leftUnit.geometry.coordinates]}}]}),[],'Repeated rings within one unit do not invent state boundaries');
+assert.deepEqual(worldDivisionBorders(geography,{type:'FeatureCollection',features:[leftUnit,{...rightUnit,properties:{adm0_a3:'BBB'}}]}),[],'A national edge never becomes a state boundary');
+const malformedUnit=structuredClone(leftUnit);malformedUnit.geometry.coordinates[0][0][0]=NaN;
+assert.throws(()=>worldDivisionBorders(geography,{type:'FeatureCollection',features:[malformedUnit]}),/Invalid admin-1 coordinate/);
+for(const language of ['en','zh'])for(const dark of [false,true]){
+ const svg=renderAtlas(geography,visits,{language,dark,overview:true,divisionBorders:internalBorders});
+ assert.match(svg,/stroke-width="0.32" opacity="0.5" pointer-events="none" aria-hidden="true"/,'Subdivision layer stays quiet and noninteractive');
+ assert.ok(svg.indexOf('class="land"')<svg.indexOf('class="world-division-border"')&&svg.indexOf('class="world-division-border"')<svg.indexOf('class="place-pin"'),'Internal lines sit above land and below visit markers');
+ assert.equal((svg.match(/class="place-pin"/g)??[]).length,visits.placeCount,'Borders never add or remove visits');
+}
+
 // Actual artwork must remain self-contained and shipped, but tests never embed its visits.
 const summary = JSON.parse(fs.readFileSync(path.join(__dirname, '../dist/images/travel-history/summary.json'), 'utf8'));
 assert.deepEqual(Object.keys(summary).sort(), ['continents', 'countries', 'places']);
@@ -113,7 +139,12 @@ for (const language of ['en', 'zh']) for (const dark of [false, true]) {
   else areaGeometry = areas;
   assert.match(svg, /GeoNames, CC BY 4\.0/);
   assert.doesNotMatch(svg, /<script|<foreignObject|\bon\w+=|(?:href|src)=|NaN|Infinity/);
-  assert.ok(Buffer.byteLength(svg) < 450_000, 'Keep the static atlas small enough for mobile');
+  const divisionLayer=svg.match(/<path class="world-division-border"[^>]+\/>/g)??[];
+  assert.ok(divisionLayer.length>0,'Current world artwork includes sourced state/province boundaries');
+  assert.ok(Buffer.byteLength(svg.replace(/<path class="world-division-border"[^>]+\/>/g,''))<450_000,'Preserve the original base-artwork budget');
+  assert.ok(Buffer.byteLength(divisionLayer.join(''))<300_000,'Bound the added global subdivision layer separately');
+  assert.ok(Buffer.byteLength(svg)<750_000,'Keep combined vector artwork within the reviewed feature budget');
+  assert.ok(require('node:zlib').gzipSync(svg).length<250_000,'Bound compressed transfer size too');
 }
 console.log('Travel atlas passed: deduplication, no invented countries, sourced place coordinates, no country shading, source-granularity boundaries, coordinate/conflict guards, projection, escaped offline SVGs and both languages/themes.');
 

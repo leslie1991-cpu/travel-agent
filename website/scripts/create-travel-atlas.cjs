@@ -191,7 +191,53 @@ function atlasWorldFrame(countries, places) {
   return [(left+right-width)/2, (top+bottom-height)/2, width, height];
 }
 
-function renderAtlas(geography, visits, { language = 'en', dark = false, overview = false } = {}) {
+// Draw only edges shared by distinct admin-1 units in the same country.
+// National borders/coasts stay in the stronger existing country layer.
+function worldDivisionBorders(geography, divisions) {
+  assert.equal(divisions.type,'FeatureCollection','Expected admin-1 GeoJSON');
+  const result=[];
+  for(const country of geography.features.filter(f=>f.properties.ADM0_A3!=='ATA')){
+    const code=country.properties.ADM0_A3,edges=new Map();
+    const units=divisions.features.filter(f=>f.properties.adm0_a3===code);
+    for(const [owner,unit] of units.entries()){
+      assert.ok(['Polygon','MultiPolygon'].includes(unit.geometry.type),'Expected admin-1 polygons');
+      const polygons=unit.geometry.type==='Polygon'?[unit.geometry.coordinates]:unit.geometry.coordinates;
+      for(const polygon of polygons)for(const ring of polygon)for(let i=1;i<ring.length;i++){
+        const a=ring[i-1],b=ring[i];
+        for(const p of [a,b])assert.ok(Array.isArray(p)&&p.length>=2&&p.slice(0,2).every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90,'Invalid admin-1 coordinate');
+        // Six geographic decimals reconcile source floating-point seams without
+        // changing the source geometry. Never draw a line across the dateline.
+        const ka=a.slice(0,2).map(n=>n.toFixed(6)).join(','),kb=b.slice(0,2).map(n=>n.toFixed(6)).join(',');
+        if(ka===kb||Math.abs(a[0]-b[0])>180)continue;
+        const key=ka<kb?ka+'|'+kb:kb+'|'+ka,existing=edges.get(key);
+        if(existing){if(existing.owner!==owner)existing.shared=true;}
+        else edges.set(key,{a,b,ka,kb,owner,shared:false});
+      }
+    }
+    const shared=[...edges.values()].filter(e=>e.shared),nodes=new Map(),used=new Set();
+    for(const [index,edge] of shared.entries())for(const key of [edge.ka,edge.kb]){
+      if(!nodes.has(key))nodes.set(key,[]);nodes.get(key).push(index);
+    }
+    const lines=[];
+    function trace(index,start){
+      const points=[];let key=start;
+      while(!used.has(index)){
+        used.add(index);const edge=shared[index],forward=edge.ka===key;
+        if(!points.length)points.push(forward?edge.a:edge.b);
+        points.push(forward?edge.b:edge.a);key=forward?edge.kb:edge.ka;
+        const next=nodes.get(key);if(next.length!==2)break;
+        index=next.find(i=>!used.has(i));if(index===undefined)break;
+      }
+      if(points.length>1)lines.push(line(points.map(point),.9));
+    }
+    for(const [key,indices] of nodes)if(indices.length!==2)for(const index of indices)if(!used.has(index))trace(index,key);
+    for(let index=0;index<shared.length;index++)if(!used.has(index))trace(index,shared[index].ka);
+    if(lines.length)result.push({code,path:lines.join('')});
+  }
+  return result;
+}
+
+function renderAtlas(geography, visits, { language = 'en', dark = false, overview = false, divisionBorders = [] } = {}) {
   const zh = language === 'zh', local = (english, chinese) => zh ? chinese : english;
   const palette = dark
     ? { paper: '#292720', ocean: '#343127', land: '#49473b', visited: '#99947b', ink: '#eee1c6', muted: '#c2b699', grid: '#6b624d', border: '#706956', accent: '#d3a17b', shades: ['#99947b', '#a39379', '#858e7c', '#a29e87'] }
@@ -213,6 +259,7 @@ function renderAtlas(geography, visits, { language = 'en', dark = false, overvie
     const title = countryName(feature) + (visited ? ' · ' + visited.join(', ') : '');
     return '<path data-country="' + xml(feature.properties.ADM0_A3) + '" class="land" d="' + featurePath(feature) + '"><title>' + xml(title) + '</title></path>';
   }).join('');
+  const subdivisions = divisionBorders.filter(border=>codes.has(border.code)).map(border=>'<path class="world-division-border" data-division-country="'+xml(border.code)+'" d="'+border.path+'"/>').join('');
   // Country labels are context only. Every visit gets its own sourced point;
   // never use country label coordinates as a substitute for a place location.
   const occupied = [];
@@ -263,7 +310,7 @@ function renderAtlas(geography, visits, { language = 'en', dark = false, overvie
     '<defs><radialGradient id="pin" cx="30%" cy="25%"><stop stop-color="' + palette.paper + '"/><stop offset="0.45" stop-color="' + palette.accent + '"/><stop offset="1" stop-color="' + palette.ink + '"/></radialGradient><pattern id="grain" width="7" height="11" patternUnits="userSpaceOnUse"><path d="M1 2h1M5 8h1" stroke="' + palette.muted + '" stroke-width="0.6" opacity="0.12"/></pattern><radialGradient id="paper"><stop stop-color="' + palette.ocean + '"/><stop offset="1" stop-color="' + palette.paper + '"/></radialGradient><clipPath id="world-clip">'+clip+'</clipPath></defs>' +
     background +
     '<g'+mapTransform+'><g clip-path="url(#world-clip)"><g fill="none" stroke="' + palette.grid + '" stroke-width="0.6" opacity="0.35">' + graticule + '</g>' +
-    '<g stroke="' + palette.border + '" stroke-width="0.55" stroke-linejoin="round" fill-rule="evenodd">' + shapes + '</g>' + '<g fill="' + palette.ink + '" text-anchor="middle">' + labels + '</g>' + pins + '</g></g>' +
+    '<g stroke="' + palette.border + '" stroke-width="0.55" stroke-linejoin="round" fill-rule="evenodd">' + shapes + '</g><g fill="none" stroke="'+palette.border+'" stroke-width="0.32" opacity="0.5" pointer-events="none" aria-hidden="true">'+subdivisions+'</g>' + '<g fill="' + palette.ink + '" text-anchor="middle">' + labels + '</g>' + pins + '</g></g>' +
     '<rect '+surface+' fill="url(#grain)" pointer-events="none"/>' + (overview ? '' : compass + '<g fill="' + palette.muted + '" font-size="19" font-style="italic" text-anchor="middle"><text x="295" y="478">' + local('Pacific Ocean', '太平洋') + '</text><text x="708" y="412">' + local('Atlantic Ocean', '大西洋') + '</text><text x="1054" y="593">' + local('Indian Ocean', '印度洋') + '</text></g>' +
     '<path d="M96 773H1504" stroke="' + palette.grid + '"/>' +
     stats.map(([count, label], index) => '<g transform="translate(' + (290 + index * 510) + ' 846)" text-anchor="middle"><text fill="' + palette.ink + '" font-size="57" font-weight="500" style="font-variant-numeric:tabular-nums">' + count + '</text><text y="36" fill="' + palette.muted + '" font-size="23">' + xml(label) + '</text></g>').join('')) + '</svg>\n';
@@ -275,16 +322,18 @@ if (require.main === module) {
   const geography = JSON.parse(fs.readFileSync(geographyFile, 'utf8'));
   const visits = withVisitAreas(parseVisits(fs.readFileSync(listFile, 'utf8'), geography), geography,
     boundariesFile ? JSON.parse(fs.readFileSync(boundariesFile, 'utf8')) : undefined);
+  const divisions = divisionsFile ? JSON.parse(fs.readFileSync(divisionsFile,'utf8')) : null;
+  const divisionBorders = divisions ? worldDivisionBorders(geography,divisions) : [];
   const assets = [];
   for (const language of ['en', 'zh']) for (const dark of [false, true]) {
-    assets.push(['world-visited-' + language + (dark ? '-dark' : '') + '.svg', renderAtlas(geography, visits, { language, dark })]);
-    assets.push(['world-overview-' + language + (dark ? '-dark' : '') + '.svg', renderAtlas(geography, visits, { language, dark, overview: true })]);
+    assets.push(['world-visited-' + language + (dark ? '-dark' : '') + '.svg', renderAtlas(geography, visits, { language, dark, divisionBorders })]);
+    assets.push(['world-overview-' + language + (dark ? '-dark' : '') + '.svg', renderAtlas(geography, visits, { language, dark, overview: true, divisionBorders })]);
   }
   fs.mkdirSync(output, { recursive: true });
   for (const [file, svg] of assets) fs.writeFileSync(path.join(output, file), svg);
   fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify(atlasSummary(geography, visits)) + '\n');
-  fs.writeFileSync(path.join(output, 'explore.json'), JSON.stringify(atlasExplore(geography, visits, divisionsFile?{divisions:JSON.parse(fs.readFileSync(divisionsFile,'utf8')),areas:JSON.parse(fs.readFileSync(boundariesFile,'utf8'))}:null)) + '\n');
+  fs.writeFileSync(path.join(output, 'explore.json'), JSON.stringify(atlasExplore(geography, visits, divisionsFile?{divisions,areas:JSON.parse(fs.readFileSync(boundariesFile,'utf8'))}:null)) + '\n');
   console.log('Created four atlas posters and four focused overviews: ' + visits.countries.size + ' countries/regions, ' + visits.placeCount + ' places; ' + visits.duplicates + ' duplicates and ' + visits.skippedNumeric + ' numeric rows excluded.');
 }
 
-module.exports = { parseVisits, webMercator, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas };
+module.exports = { parseVisits, webMercator, worldDivisionBorders, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas };
