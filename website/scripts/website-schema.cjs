@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming',
   'overview.artwork': 'subject place season source',
   'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost',
   'stays.*.cost': 'currency totalMinor travellers nights',
@@ -28,7 +28,7 @@ const shapes = {
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
   'route.dinner': 'city directionLabel from groups intro suggestedStart',
   'route.dinner.groups[][][]': 'dish image name queue rating source',
-  'route.stops[]': 'choices estimatedSteps estimatedStepsMethod guide images leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate',
+  'route.stops[]': 'choices estimatedSteps estimatedStepsMethod guide images leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate timing meal',
   'route.stops[].walkingEstimate': 'distanceKm movingMinutes method',
   'route.stops[].walking': 'steps distanceKm minutes measurement kind start end entrance exit terrain stairs uphill accessibility taxiAlternative transitAlternative rest maps source difficulty',
   'route.stops[].leg': 'from icons mode preview steps title to',
@@ -55,13 +55,17 @@ for (const section of ['arrival', 'route']) {
   shapes[section + '.cityGuide.sources[]'] = 'url label';
   shapes[section + '.regionGuide'] = shapes[section + '.cityGuide'];
   shapes[section + '.regionGuide.sources[]'] = shapes[section + '.cityGuide.sources[]'];
-  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart suggestedArrival';
+  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart suggestedArrival meals';
+  shapes[section + '.journey[].meals[]'] = 'id kind title note placement timing';
+  shapes[section + '.journey[].meals[].timing'] = 'start minutes';
   shapes[section + '.journey[].legs[]'] = 'from to mode duration map note';
   shapes[section + '.map'] = 'fit label loading markers walk walkSummary';
   shapes[section + '.map.walkSummary'] = 'km minutes';
   shapes[section + '.agentRecommendation'] = 'ahead behind next sources timingType';
   shapes[section + '.artwork'] = shapes['overview.artwork'];
 }
+
+shapes['route.stops[].timing'] = 'start minutes';
 
 const dictionaries = new Set(['points', 'weather', 'stays', 'finances.byCategory',
   'estimatedSteps.byDate', 'estimatedSteps.perStopByDate', 'estimatedSteps.baselineStopCountByDate',
@@ -278,6 +282,17 @@ function sectionKeys(sections, trip, options) {
           assert.equal(group.placement, 'end', 'Suggested arrival belongs to an end journey: ' + label);
           clock(group.suggestedArrival, label + '.journey.suggestedArrival');
         }
+        for (const [index, stop] of (config.stops ?? []).entries()) {
+          if (stop.timing !== undefined) timing(stop.timing, label + '.stops[' + index + '].timing');
+          if (stop.meal !== undefined) assert.ok(['breakfast', 'lunch', 'dinner'].includes(stop.meal), 'Invalid meal kind: ' + label);
+        }
+        for (const group of config.journey ?? []) for (const meal of group.meals ?? []) {
+          assert.match(meal.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable meal ID: ' + label);
+          assert.ok(['breakfast', 'lunch', 'dinner'].includes(meal.kind), 'Invalid meal kind: ' + label);
+          assert.ok(['before', 'after'].includes(meal.placement), 'Invalid meal placement: ' + label);
+          pair(meal.title, label + '.meals.title'); pair(meal.note, label + '.meals.note');
+          timing(meal.timing, label + '.meals.timing');
+        }
         for (const field of ['cityGuide', 'regionGuide']) {
           if (config[field] === undefined) continue;
           cityGuide(config[field], label + '.' + field);
@@ -287,6 +302,7 @@ function sectionKeys(sections, trip, options) {
       });
     } else {
       keys(value, name, trip + '/' + name, options);
+      if (name === 'overview' && value.timelineTiming !== undefined) assert.equal(value.timelineTiming, 'planned', 'Unsupported timeline timing policy');
       if (name === 'stays') for (const [stay, details] of Object.entries(value)) {
         if (details.cost === undefined) continue;
         const cost = details.cost, label = trip + '/stays/' + stay + '.cost';
@@ -421,3 +437,68 @@ function journey(groups, label, sourceCount, provider = 'google') {
   }
 }
 module.exports.journey = journey;
+
+// A trip-wide opt-in prevents new days/cards from silently losing their timetable.
+function timing(value, label) {
+  assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'Missing timing: ' + label);
+  clock(value.start, label + '.start');
+  assert.ok(Number.isSafeInteger(value.minutes) && value.minutes > 0, 'Expected positive duration: ' + label + '.minutes');
+  assert.ok(clockMinutes(value.start) + value.minutes <= 1440, 'Timing crosses the day boundary: ' + label);
+}
+function clockMinutes(value) { return Number(value.slice(0, 2)) * 60 + Number(value.slice(3)); }
+function timelineTiming(trip, label) {
+  if (trip.sections.overview?.timelineTiming !== 'planned') return;
+  for (const [dayIndex, day] of trip.days.entries()) {
+    const at = label + '/route ' + day.date, route = trip.sections.route[day.date];
+    assert.ok(route?.stops?.length, 'Timed day needs route stops: ' + at);
+    const events = [], meals = new Set(), ids = new Set();
+    const add = (start, where, minutes = 0) => { clock(start, where); events.push([clockMinutes(start), where, minutes]); };
+    const groups = placement => (route.journey ?? []).filter(g => g.placement === placement);
+    const addMeal = meal => {
+      assert.ok(!ids.has(meal.id), 'Duplicate meal ID: ' + at + '/' + meal.id); ids.add(meal.id);
+      timing(meal.timing, at + '/' + meal.id); meals.add(meal.kind); add(meal.timing.start, at + '/' + meal.id, meal.timing.minutes);
+    };
+    const journeyIds = new Set();
+    const addGroup = group => {
+      assert.ok(!journeyIds.has(group.id), 'Duplicate journey ID: ' + at); journeyIds.add(group.id);
+      for (const meal of group.meals ?? []) if (meal.placement === 'before') addMeal(meal);
+      add(group.suggestedStart, at + '/' + group.id + '.suggestedStart');
+      for (const meal of group.meals ?? []) if (meal.placement === 'after') addMeal(meal);
+    };
+    groups('start').forEach(addGroup);
+    for (const [index, stop] of route.stops.entries()) {
+      const where = at + '.stops[' + index + ']';
+      timing(stop.timing, where + '.timing');
+      assert.ok(Number.isInteger(stop.sourceOrder) && stop.sourceOrder >= 1 && stop.sourceOrder <= day.stops.length, 'Unknown timing source: ' + where);
+      const first = !route.stops.slice(0, index).some(s => s.sourceOrder === stop.sourceOrder);
+      if (first) groups('before').filter(g => g.sourceOrder === stop.sourceOrder).forEach(addGroup);
+      const source = day.stops[stop.sourceOrder - 1];
+      const hiddenTransfer = /transit|transfer|交通|接送/i.test(Array.isArray(source.type) ? source.type.join(' ') : source.type) &&
+        groups('before').some(g => g.sourceOrder === stop.sourceOrder);
+      if (/flight|航班/i.test(Array.isArray(source.type) ? source.type.join(' ') : source.type)) {
+        const fixed = String(source.time).match(/^(\d{2}:\d{2})[–-](\d{2}:\d{2})$/);
+        if (fixed) {
+          assert.equal(stop.timing.start, fixed[1], 'Planning cannot move a fixed flight: ' + where);
+          assert.equal(stop.timing.minutes, clockMinutes(fixed[2]) - clockMinutes(fixed[1]), 'Planning cannot change a fixed flight duration: ' + where);
+        }
+      }
+      if (!hiddenTransfer) add(stop.timing.start, where, stop.timing.minutes);
+      if (stop.meal) meals.add(stop.meal);
+    }
+    groups('dinner').forEach(addGroup);
+    if (route.dinner) { add(route.dinner.suggestedStart, at + '.dinner'); meals.add('dinner'); }
+    groups('end').forEach(addGroup);
+    assert.ok(meals.has('lunch'), 'Missing planned lunch: ' + at);
+    if (day.lodging) {
+      assert.ok(meals.has('dinner'), 'Missing planned dinner: ' + at);
+      const end = groups('end').at(-1);
+      assert.ok(end, 'Missing hotel return: ' + at);
+      add(end.suggestedArrival, at + '.hotelArrival');
+    } else assert.equal(dayIndex, trip.days.length - 1, 'Only the departure day may omit the hotel endpoint: ' + at);
+    assert.ok((route.journey ?? []).length, 'Missing start journey: ' + at);
+    assert.equal(journeyIds.size, route.journey.length, 'Unrendered journey anchor: ' + at);
+    for (let i = 1; i < events.length; i++) assert.ok(events[i][0] >= events[i - 1][0] + events[i - 1][2], 'Timeline overlaps or is out of order: ' + events[i][1]);
+  }
+}
+module.exports.timing = timing;
+module.exports.timelineTiming = timelineTiming;

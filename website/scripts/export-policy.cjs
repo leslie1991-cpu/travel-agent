@@ -7,6 +7,7 @@ function projectExport(source, { restrictedAudience = false } = {}) {
   if (!source) return source;
   for (const [slug, trip] of Object.entries(source.trips)) {
     schema.sectionKeys(trip.sections, slug, { source: true });
+    schema.timelineTiming(trip, slug);
   }
   const data = structuredClone(source);
   for (const [slug, trip] of Object.entries(data.trips)) {

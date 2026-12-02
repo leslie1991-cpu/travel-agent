@@ -34,7 +34,7 @@ function renderer(functions, additions = {}, language = 'en') {
     ...additions
   });
   const helpers = ['local', 'text', 'bilingual', 'esc'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['stayDisplayLabel', 'timelineTime', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['stayDisplayLabel', 'timelineTime', 'journeyMeals', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -1169,3 +1169,28 @@ async function main() {
 }
 
 main().catch(error => { console.error(error.message); process.exitCode = 1; });
+
+// Planned stop times and added meals reuse the approved card, duration and food marker.
+{
+  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'journeyMeals',
+    'timedStop', 'timelineMarker', 'timelineIcon', 'activityIcon', 'lineIcon', 'formatTimes', 'readableParagraph'], {
+    tripData: { sections: { route: {}, arrival: {} }, schedules: {} },
+    image: () => '', journeyGroups: () => '', routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => ''
+  });
+  const stop = { title: ['Optional garden', '可选花园'], type: ['Attraction', '景点'], time: ['Afternoon', '下午'],
+    note: ['Keep the original details.', '保留原有详情。'], optional: true, timing: { start: '14:00', minutes: 90 } };
+  const group = { meals: [{ title: ['Lunch nearby', '附近午餐'], note: ['Restaurant pending.', '餐厅待选。'],
+    placement: 'after', timing: { start: '12:00', minutes: 45 } }] };
+  for (const lang of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = lang;
+    const html = ctx.routeStop(stop, 0, { date: '2099-01-01', stops: [stop] });
+    assert.match(html, /datetime="14:00"/); assert.match(html, /stop-duration/);
+    assert.match(html, lang === 'en' ? /02:00pm/ : />14:00</);
+    assert.match(html, lang === 'en' ? /Planned · Optional/ : /计划时间 · 可选/);
+    assert.doesNotMatch(html, /Afternoon|下午/);
+    const meal = ctx.journeyMeals(group, 'after');
+    assert.match(meal, /datetime="12:00"/); assert.match(meal, /data-timeline-icon="food"/);
+    assert.match(meal, /45/); assert.doesNotMatch(meal, /<details[^>]*\bopen/);
+    assert.equal(ctx.journeyMeals(group, 'before'), '');
+  }
+}

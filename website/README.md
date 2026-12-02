@@ -475,3 +475,20 @@ For a full hotel-to-hotel/airport itinerary audit, follow
 read-only meal, anchor, optional-branch and junction evidence. The existing trip
 validator summarizes review counts; these are planning observations, not verified
 navigation or a completeness certificate. Keep actual trip reviews private.
+
+### Complete day timing and review gallery
+
+Follow [the day timeline standard](../docs/day-timeline-standard.md) for prepared
+activity durations, journey starts, meal times and final hotel arrival. The
+trip-wide `overview.timelineTiming: "planned"` policy is checked during import,
+export and generated-trip validation, including newly added dates/cards.
+`route.stops[].timing` contains `{start, minutes}`; `meal` classifies existing meal
+stops. `journey[].meals[]` adds a timed meal before/after the journey card without
+duplicating an existing activity. All new objects remain strict and participate
+in preservation. These fields require documenting in the shared Website Schema
+when its workbook is accessible; never claim that synchronization has completed
+without a verified write.
+
+Use `scripts/preview-day-standard.cjs` with a private dataset for a local review
+of all days through the shared app. Keep the generated gallery private and serve
+only on loopback. An approved browser review remains required for publication.

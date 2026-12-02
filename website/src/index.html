@@ -1632,6 +1632,8 @@ function routeStop(stop,index,day){
  const source=stop.sourceOrder?day.stops[stop.sourceOrder-1]:null;
  stop={...source,...stop};
  const {guide,choices,suggestions}=stop;
+ const optional=stop.optional??/optional|可选/i.test(text(stop.type)+' '+text(stop.time));
+ const timingLabel=stop.timing?local('Planned','计划时间')+(optional?local(' · Optional',' · 可选'):''):undefined;
  const photos=stop.images?.length?'<div class="photo-strip">'+stop.images.map(key=>image(key)).join('')+'</div>':'';
  const warnings=guide?.closureWarnings?.length?'<aside class="closure-warning">'+guideList(local('Closure notices','关闭提示'),guide.closureWarnings)+'</aside>':'';
  const photo=guide?.gallery?.find(item=>item.image)?.image??stop.images?.[0];
@@ -1649,7 +1651,7 @@ function routeStop(stop,index,day){
  if(journeyCoversTransfer)return groups;
  if(hotel&&!(day.lodging&&stayFor(day).bookingHotel))return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop">'+timelineMarker('bed')+'<div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
  return groups+(groups?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?(body?'<div class="timeline-note">'+body+'</div>':''):timedStop(text(stop.title),text(stop.time),body,{
-    schedule:tripData.schedules[day.date]?.[index],photo,type:stop.type,flight:/flight|航班/i.test(text(stop.type))
+    schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules[day.date]?.[index],timingLabel,photo,type:stop.type,flight:/flight|航班/i.test(text(stop.type))
    }));
 }
 function walkingSummaryData(day){
@@ -1736,20 +1738,25 @@ function journeyReferenceLabel(leg){
  }catch{}
  return local('Leg map','分段地图');
 }
+function journeyMeals(group,placement){
+ return (group.meals??[]).filter(meal=>meal.placement===placement).map(meal=>timedStop(text(meal.title),'',readableParagraph(meal.note),{
+  schedule:[meal.timing.start,meal.timing.minutes],type:'food',timingLabel:local('Planned','计划时间')
+ })).join('');
+}
 function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
  return (config?.journey??[]).filter(group=>group.placement===placement&&
   (placement!=='before'||group.sourceOrder===sourceOrder)).map((group,index)=>{
   const map=journeyMap(group);
   const references=group.legs.map(leg=>'<li><a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
    esc(journeyReferenceLabel(leg))+' · '+esc(text(leg.from))+' → '+esc(text(leg.to))+'</a></li>').join('');
-  return '<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode)))+
+  return journeyMeals(group,'before')+'<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode)))+
   timelineTime(group.suggestedStart,local('Suggested start','建议出发'))+
   '<details class="journey-group"><summary>'+esc(text(group.title))+'</summary>'+
   readableParagraph(group.note)+(index===0?supplementalBody:'')+(map?mapsButton(local('Route','全程'),map):'')+
   '<ol class="journey-steps">'+group.legs.map(leg=>'<li><p><strong>'+esc(text(leg.mode))+'</strong> · '+esc(text(leg.duration))+'</p>'+
    '<p class="journey-path">'+esc(text(leg.from))+' → '+esc(text(leg.to))+'</p>'+readableParagraph(leg.note)+
    (map?'':'<a class="journey-leg-map" href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+esc(journeyReferenceLabel(leg))+'</a>')+'</li>').join('')+'</ol>'+
-  (map?'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+'</details></div>';
+  (map?'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+'</details></div>'+journeyMeals(group,'after');
  }).join('');
 }
 function mapPanel(config){

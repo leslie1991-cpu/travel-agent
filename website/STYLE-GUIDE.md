@@ -69,3 +69,13 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 - Depict a recognizable place, landmark, activity or experience on the relevant itinerary. Check the subject against a reliable visual reference before using it. Record the subject and reference in the trip sheet.
 - Match the destination's season to the travel dates. Check local vegetation, foliage, blossoms and snow before adding them. Use season-neutral scenery when timing is uncertain.
 - Let overview artwork share the background with the heading and metadata. Feather all four edges into the page background, keep the banner compact, and preserve text legibility at phone widths and in both themes.
+
+## Complete day timeline
+
+Use [the day timeline standard](../docs/day-timeline-standard.md) for all timed
+itineraries: the approved Uji rail, common time pills, activity clock/duration,
+meal cards and final hotel arrival. A planned time is labelled as planned;
+optional visits stay optional. Meals embedded in transport planning use the same
+activity component, not floating advice or a second booking widget. Review all
+days with the local day gallery and preserve interactive language/theme,
+disclosures, date navigation and Hourly controls.

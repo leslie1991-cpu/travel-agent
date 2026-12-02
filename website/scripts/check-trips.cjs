@@ -70,6 +70,7 @@ assert.match(template, /class="action external-route compact-row"/, 'Map actions
 for (const { key, href, flag } of data.registry) {
   const { days, sections, images, schedules } = data.trips[key];
   schema.sectionKeys(sections, key);
+  schema.timelineTiming(data.trips[key], key);
   const overview = sections.overview;
   if (overview?.mapProvider !== undefined) {
     assert.ok(['google', 'amap'].includes(overview.mapProvider), 'Unexpected map provider: ' + key);

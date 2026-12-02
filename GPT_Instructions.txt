@@ -59,6 +59,7 @@ Before editing inspect the actual spreadsheet, headers, nearby rows, formulas, v
 When recording bookings, comments should capture vendor, booking/reference number, pax, total cost/currency, payment status and confirmation state. Update a dashboard/master itinerary for major fixed items where appropriate.
 
 DAY PLANNING
+Follow docs/day-timeline-standard.md for fully prepared timetables: Sheets supplies activity start/duration, journey starts, meals and final hotel arrival. Label planning estimates, preserve fixed bookings and optional branches, and keep unknown services/locations pending. Enable the trip-wide timing policy only with complete coverage; future days/cards must pass its checks. Do not duplicate a meal already represented by an activity. External plugin synchronization remains pending until verified.
 Start itineraries at Day 1. Use Day 0 only for a long-haul red-eye. A late same-day arrival still counts as Day 1. Do not add packing or prep days to the itinerary. Before presenting an itinerary or writing it to a spreadsheet, verify the first date and day number.
 Create a realistic chronological itinerary considering arrival/off-ship, transit, opening hours, fixed bookings, durations, meals, walking, rest, luggage, weather, daylight, ship all-aboard and flight/train cutoffs. Avoid false precision and avoid filling every empty hour.
 

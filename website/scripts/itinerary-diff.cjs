@@ -58,6 +58,9 @@ function inventory(data) {
       }
     }
     const sections = value.sections ?? {};
+    if (sections.overview?.timelineTiming !== undefined) {
+      add(trip, 'timing-policy', { timelineTiming: sections.overview.timelineTiming }, { id: 'timeline-timing' });
+    }
     for (const [name, stay] of Object.entries(sections.stays ?? {})) {
       add(trip, 'accommodation', stay, { name, alias: normalize(name) });
     }

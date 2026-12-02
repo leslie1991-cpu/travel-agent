@@ -232,7 +232,9 @@ function importTrip(rows, key) {
     assert.ok(dates.has(date), 'Per-stop estimate date is outside the trip: ' + date);
   }
   for (const day of days) reconcileDay(day, sections.route[day.date], schedules, estimates);
-  return { days, sections, images, schedules };
+  const imported = { days, sections, images, schedules };
+  schema.timelineTiming(imported, key);
+  return imported;
 }
 
 function stopOrder(day, { sourceId, sourceOrder }, label) {

@@ -53,9 +53,13 @@ function auditItineraryFlow(data) {
           for (const field of ['time', 'timeZh', 'title', 'titleZh', 'note', 'noteZh']) inspect(stop[field], base + '.stops[' + i + '].' + field);
         });
         (config.stops || []).forEach((stop, i) => {
+          if (stop.meal === kind) evidence.push(configPath + '.stops[' + i + '].meal');
           for (const field of ['time', 'title', 'note']) inspect(stop[field], configPath + '.stops[' + i + '].' + field);
         });
         groups.forEach(group => {
+          (group.meals || []).forEach((meal, i) => {
+            if (meal.kind === kind) evidence.push(group.path + '.meals[' + i + ']');
+          });
           inspect(group.title, group.path + '.title');
           inspect(group.note, group.path + '.note');
           (group.legs || []).forEach((leg, i) => {
