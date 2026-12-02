@@ -34,7 +34,7 @@ function renderer(functions, additions = {}, language = 'en') {
     ...additions
   });
   const helpers = ['local', 'text', 'bilingual', 'esc'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['stayDisplayLabel', 'timelineTime', 'journeyMeals', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 

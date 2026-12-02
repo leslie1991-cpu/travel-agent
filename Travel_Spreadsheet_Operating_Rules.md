@@ -68,3 +68,14 @@ in dated rows. Preserve all existing stops and optional/deferred plans. The
 local sync command/watch mode uses fresh reads, private audit baselines and the
 existing export/privacy rules; it never writes Sheets or publishes the site.
 Work Chat owns authorized publication through the existing release workflow.
+# Bilingual website parity
+
+English and Chinese must convey the same itinerary, optional plans and practical
+caveats. Use bilingual pairs for day/overview titles and visible guide research,
+verification and practical prose as defined in website/README.md. Keep detailed
+day titles equally informative; do not substitute a city name for the translated
+activities. Preserve original caveats when adding translations. Language-neutral
+numeric hours and the documented status enums remain valid scalars. The website
+matches booking identity from source records and runs structural parity/toggle
+checks; human semantic and browser review remain separate. Google Sheets remains
+the source of truth. Do not claim external plugin synchronization until verified.

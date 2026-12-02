@@ -23,6 +23,33 @@ Place image files in `dist/images/<trip-slug>/` and use their root-relative path
 
 Bilingual strings can be supplied as `["English", "中文"]`. Copy the corresponding section from JP3 or CN4 for a full example.
 
+Day configuration `title` and optional `overviewTitle` must be nonempty
+`[English, Chinese]` pairs when present. Both heading entry points use the same
+resolver, with `overviewTitle` taking precedence only in Overview. Detailed
+titles cannot fall back to the weather city's Chinese name. This targeted guard
+does not prove semantic translation accuracy.
+
+Visible guide `researchStatus` and `verification` fields require bilingual pairs.
+Within guide `visitorInfo` / `bookingInfo`, supported `notes`, `affected`,
+`bookingChannel`, `payment`, `admission`, prose `hours` and prose `status` fields
+also require pairs. Language-neutral numeric `HH:MM–HH:MM` opening hours may stay
+scalar. The recognized scalar status codes `pending` and `partial_closure` are
+localized by the renderer. All existing unknown-field rules remain strict.
+Keep verification caveats equivalent; never replace a specific warning with
+generic advice. Shared Website Schema documentation for these strengthened
+requirements is pending while the workbook returns `notFound`; append and verify
+the definitions before release without overwriting existing documentation.
+
+`node scripts/audit-bilingual.cjs /private/public-trips.json` executes the real
+shared renderer without network access. It compares card/control structure,
+timeline icons, machine times, images, links and missing-value indicators across
+languages; checks configured headings reach Day/Overview; and switches back to
+English while preserving day/view/theme. It covers all days plus Overview and
+Bookings in both themes. The same audit runs in `check-trips.cjs` and the release
+gate. Synthetic mutation tests reproduce translated flight-title deduplication
+and 12/24-hour time-pill regressions. This is source-render testing, not browser
+geometry, accessibility interaction or proof of translation equivalence.
+
 | Field | Configuration |
 | --- | --- |
 | `overview` | Bilingual title and places, image key, header layout, artwork sources and optional map provider. |

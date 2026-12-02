@@ -233,6 +233,7 @@ function importTrip(rows, key) {
   for (const day of days) reconcileDay(day, sections.route[day.date], schedules, estimates);
   const imported = { days, sections, images, schedules };
   schema.timelineTiming(imported, key);
+  schema.bilingualTitles(imported, key);
   return imported;
 }
 

@@ -24,6 +24,17 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 
 ## Layout and media
 
+- Language is a presentation choice: keep the same cards, optional content,
+  icons, clock values, artwork and actions, and retain the selected day, view
+  and theme. Day and overview headings use the shared bilingual title resolver.
+  Detailed headings need equivalent detail in both languages; a city name is
+  insufficient as the translation of a day's activities. Guide verification,
+  research status and practical prose retain the same caveats in bilingual
+  source fields. Booking deduplication uses source identities rather than
+  translated headings. `audit-bilingual.cjs` compares rendered structures and
+  toggle round trips in both themes; semantic translation and narrow-screen
+  wrapping still require review. Do not force equal text lengths across languages.
+
 - Padding must be present but restrained: use only enough to separate content
   from its border and neighboring elements. Do not stack wrapper padding,
   margins and button padding into large empty bands or inflate compact controls.

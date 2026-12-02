@@ -71,6 +71,7 @@ for (const { key, href, flag } of data.registry) {
   const { days, sections, images, schedules } = data.trips[key];
   schema.sectionKeys(sections, key);
   schema.timelineTiming(data.trips[key], key);
+  schema.bilingualTitles(data.trips[key], key);
   const overview = sections.overview;
   if (overview?.mapProvider !== undefined) {
     assert.ok(['google', 'amap'].includes(overview.mapProvider), 'Unexpected map provider: ' + key);
@@ -335,6 +336,9 @@ for (const { key, href, flag } of data.registry) {
   renderer = pageScript;
 }
 const flowReview = require('./audit-itinerary-flow.cjs').auditItineraryFlow(data);
+const bilingual = require('./audit-bilingual.cjs').auditBilingual(data, template);
+assert.equal(bilingual.findings.length, 0, 'Bilingual structural mismatch: ' + JSON.stringify(bilingual.findings));
+console.log('Bilingual source-render parity: ' + bilingual.checks + ' view/theme toggle round trips passed; browser layout and semantic review remain separate.');
 console.log('Itinerary flow: ' + flowReview.daysReviewed + ' days screened; ' + flowReview.days.reduce((sum, day) => sum + day.findings.length, 0) + ' planning observations require semantic review, not a route-completeness pass.');
 for (const warning of warnings) console.warn(warning);
 console.log('Verified ' + slugs.length + ' trips, shared renderer, fallback pages, assets, map references and booking links.');

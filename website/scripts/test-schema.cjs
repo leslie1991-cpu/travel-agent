@@ -59,7 +59,7 @@ function enhancedSections() {
           stairs: pair, uphill: pair, accessibility: pair, taxiAlternative: pair,
           transitAlternative: pair, rest: pair, difficulty: pair, maps: 'https://maps.google.com/' },
         guide: { about: pair, aboutExtended: pair, facts: [pair, pair, pair], photoSpots: [pair],
-          closureWarnings: [pair], researchStatus: 'editorial enhancement; not fully verified',
+          closureWarnings: [pair], researchStatus: ['Editorial enhancement; not fully verified', '资料补充；尚未全部核实'],
           highlights: [{ label: pair, description: pair, why: pair, availability: 'closed',
             imageSearch: 'Example architectural detail', imageStatus: 'photo pending',
             imageAsset: { filePage: 'https://example.org/file', fileName: 'Example.jpg', author: 'Example creator',
@@ -70,7 +70,7 @@ function enhancedSections() {
             reservationUrl: 'https://example.org/reserve' }],
           visitorInfo: { checked: date, notes: pair, referenceAdultAdmissionJPY: 1000,
             referenceTotalJPY: 4000, hours: pair, payment: pair, admission: pair,
-            closureStart: date, closureEnd: '2099-01-03', affected: true, source: 'https://example.org/closure' }
+            closureStart: date, closureEnd: '2099-01-03', affected: pair, source: 'https://example.org/closure' }
         } }, { sourceOrder: 2, optional: true, estimatedSteps: 500 }]
     } },
     bookings: { documents: [{ name: pair, category: 'insurance', status: 'missing' }] },

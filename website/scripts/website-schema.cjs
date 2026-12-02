@@ -276,6 +276,7 @@ function sectionKeys(sections, trip, options) {
       Object.entries(value).forEach(([day, config]) => {
         const label = trip + '/' + name + ' ' + day;
         keys(config, name, label, options);
+        for (const field of ['title', 'overviewTitle']) if (config[field] !== undefined) pair(config[field], label + '.' + field);
         if (config.dinner?.suggestedStart !== undefined) clock(config.dinner.suggestedStart, label + '.dinner.suggestedStart');
         for (const group of config.journey ?? []) {
           if (group.suggestedArrival === undefined) continue;
@@ -283,6 +284,7 @@ function sectionKeys(sections, trip, options) {
           clock(group.suggestedArrival, label + '.journey.suggestedArrival');
         }
         for (const [index, stop] of (config.stops ?? []).entries()) {
+          if (stop.guide) guideBilingualText(stop.guide, label + '.stops[' + index + '].guide');
           if (stop.timing !== undefined) timing(stop.timing, label + '.stops[' + index + '].timing');
           if (stop.meal !== undefined) assert.ok(['breakfast', 'lunch', 'dinner'].includes(stop.meal), 'Invalid meal kind: ' + label);
         }
@@ -517,3 +519,28 @@ function timelineTiming(trip, label) {
 }
 module.exports.timing = timing;
 module.exports.timelineTiming = timelineTiming;
+
+function guideBilingualText(value, label) {
+  for (const field of ['researchStatus', 'verification']) if (value[field] !== undefined) pair(value[field], label + '.' + field);
+  for (const field of ['visitorInfo', 'bookingInfo']) {
+    const info = value[field]; if (!info) continue;
+    for (const key of ['notes', 'affected', 'bookingChannel', 'payment', 'admission']) if (info[key] !== undefined) pair(info[key], label + '.' + field + '.' + key);
+    if (info.hours !== undefined && !(typeof info.hours === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d[–-](?:[01]\d|2[0-3]):[0-5]\d$/.test(info.hours))) pair(info.hours, label + '.' + field + '.hours');
+    if (info.status !== undefined && !['pending', 'partial_closure'].includes(info.status)) pair(info.status, label + '.' + field + '.status');
+  }
+}
+function bilingualTitles(trip, label) {
+  for (const day of trip.days) {
+    const config = trip.sections.arrival?.[day.date] ?? trip.sections.route?.[day.date];
+    if (!config) continue;
+    const place = trip.sections.weather?.[day.date] ?? trip.sections.weather?.[day.title];
+    for (const field of ['title', 'overviewTitle']) {
+      if (!config[field]) continue;
+      pair(config[field], label + '/' + day.date + '.' + field);
+      if (place?.[1] && config[field][0].trim().toLowerCase() !== String(place[0]).trim().toLowerCase()) {
+        assert.notEqual(config[field][1].trim(), place[1].trim(), 'Detailed heading has city-only Chinese: ' + label + '/' + day.date + '.' + field);
+      }
+    }
+  }
+}
+module.exports.bilingualTitles = bilingualTitles;
