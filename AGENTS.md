@@ -136,10 +136,16 @@ clearing the outbox. Dinner per-choice intents preserve rapid/offline taps and
 unrelated remote preferences. Google deployment and browser activation are
 separate evidence.
 
-The editor now supports a private allowlist for Leslie and Emily, checking real
-Google identity per RPC, but remains queue-only. The source-only scheduling
-constraint contract/kernel does not implement applied source transactions or live
-move/skip/Undo UI. Preserve these boundaries until the remaining source adapter,
-coordinator, history/read-back and real-trip constraints are built and verified.
+The editor supports a private allowlist for Leslie and Emily, checking real
+Google identity per RPC. The default path remains queue-only. An optional,
+disabled-by-default same-day time editor now has a normalized source adapter,
+atomic Sheet source/journal batches, exact retry recovery and compensating Undo;
+follow [the transaction contract](docs/scheduling-transactions.md). Both real
+trips lack the required source preparation. Group skip/day-move source adapters
+and their production rendering remain unfinished; kernel/prototype support does
+not satisfy them. Direct raw-grid writes are outside the coordinated writer path;
+Sheet protection does not exclude owners and ScriptLock is not a Sheet CAS.
+Do not enable immediate mode before source preparation, coordination, real Google
+identity/write/read-back tests and rendered browser QA pass.
 Do not treat the old planning-only instruction as a prohibition on the subsequently
 authorized build. Keep restricted-access review paused and external plugin sync pending.

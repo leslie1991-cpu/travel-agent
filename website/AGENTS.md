@@ -35,3 +35,15 @@ uses a separately deployed service writing only Dinner Votes in existing trip
 workbooks. Keep quiz/owner-editor scopes unchanged. Preserve content, strict
 schema/privacy, source-set identity, acknowledged counts and conflict checks.
 Report Google activation and actual browser QA separately from synthetic tests.
+
+## Optional coordinated same-day saves
+
+The latest authorized build adds a separate, disabled immediate mode described
+in [scheduling transactions](../docs/scheduling-transactions.md). Its normalized
+adapter writes same-day clocks, schedules and existing bound journey/return
+clocks together. It does not apply skips, reorder visits or move dates. Preserve
+the default queue mode until genuine trip readiness and Google/browser activation
+pass. Both Google identities are checked per RPC; a profile is never permission.
+All app/Sheet scheduling controls must use the same coordinator. Protected tabs
+and a script lock do not make concurrent raw owner grid edits safe; use explicit
+maintenance mode. Never reset history or accept browser-supplied inverses.

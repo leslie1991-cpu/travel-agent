@@ -90,4 +90,10 @@ function undo(plan,rules,history,now=Date.now()){
   validatePlan(history.inverse,rules,now);
   return clone(history.inverse);
 }
-module.exports={validate,validatePlan,prepare,undo};
+function validateJourneys(value){
+  assert.ok(Array.isArray(value)&&value.length>0&&value.length<=2000,'Expected bounded scheduling journey bindings');
+  unique(value,item=>JSON.stringify([item.date,item.id]));
+  for(const item of value){exact(item,['date','id','from','to']);date(item.date);id(item.id);id(item.from);id(item.to);assert.notEqual(item.from,item.to,'Invalid journey edge');}
+  return value;
+}
+module.exports={validate,validatePlan,prepare,undo,validateJourneys};

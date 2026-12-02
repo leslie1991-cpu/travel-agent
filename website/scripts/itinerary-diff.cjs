@@ -69,6 +69,7 @@ function inventory(data) {
       }
     }
     const sections = value.sections ?? {};
+    if (sections.itineraryRules?.schedulingJourneys) add(trip, 'scheduling-journeys', sections.itineraryRules.schedulingJourneys, {id:'source-scheduling-journeys'});
     if (sections.itineraryRules?.scheduling) add(trip, 'scheduling-constraints', sections.itineraryRules.scheduling, {id:'source-scheduling'});
     for (const [order, person] of (sections.overview?.participants ?? []).entries()) {
       add(trip, 'participant', { ...person, order }, { id: person.id });

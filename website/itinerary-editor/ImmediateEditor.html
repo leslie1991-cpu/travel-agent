@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><base target="_top"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+:root{color-scheme:light dark;--paper:#faf8f3;--card:#fff;--ink:#292c29;--muted:#60665e;--border:#d7dbd2;--accent:#3d583d;--font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;--text-title:1.5rem;--text-stop:1.0625rem;--text-main:1rem;--text-support:.875rem;--radius:12px;--gap:12px}
+@media(prefers-color-scheme:dark){:root{--paper:#1c211d;--card:#252b26;--ink:#eff0e9;--muted:#b9c1b6;--border:#4a5349;--accent:#b6d2ac}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-family);font-size:var(--text-main);line-height:1.5}main{max-width:760px;margin:auto;padding:20px 16px 32px}h1{font-size:var(--text-title);margin:0}h2{font-size:var(--text-stop);margin:0}p{margin:8px 0}.support,label,summary{font-size:var(--text-support);color:var(--muted)}button,input,select{font:inherit;color:inherit}button,select,input{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;min-height:36px;max-width:100%}button{cursor:pointer}button:disabled{opacity:.6;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.toolbar,.actions,.history-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.toolbar label{display:flex;align-items:center;gap:8px}#language{margin-left:auto;font-weight:700}article{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:var(--gap);margin:12px 0}.schedule{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);margin-top:8px}input{display:block;width:100%;margin-top:4px;min-width:0}#save{border-color:var(--accent)}#status{white-space:pre-line;overflow-wrap:anywhere}summary{cursor:pointer;padding:8px 0}.history-row{justify-content:space-between;border-top:1px solid var(--border);padding-top:8px}.history-row span{overflow-wrap:anywhere}details{margin-top:16px}
+</style></head><body><main>
+<h1 id="title"></h1><p id="intro" class="support"></p>
+<div class="toolbar"><label><span id="day-label"></span><select id="day"></select></label><button id="reload"></button><button id="language" aria-label="Change language">中文</button></div>
+<p id="status" role="status" aria-live="polite"></p><section id="stops"></section>
+<div class="actions"><button id="save" disabled></button><button id="retry" hidden></button><button id="discard" hidden></button></div>
+<details><summary id="history-label"></summary><section id="history"></section></details>
+</main><script>
+'use strict';
+const trip=<?!= JSON.stringify(trip) ?>;
+const text={en:{title:'Adjust schedule',intro:'Save linked time changes together. Meals, travel and fixed bookings are checked before anything changes. Day moves and skips need prepared replacement routes.',day:'Day',reload:'Reload Sheet',save:'Save times',retry:'Retry this save',discard:'Reload without retrying',history:'Saved changes',undo:'Undo',start:'Start',minutes:'Minutes',fixed:'Fixed booking or essential transfer',minimum:'Minimum',shortLunch:'Short lunch',relaxedLunch:'Relaxed lunch',reading:'Reading current Sheet…',loaded:'Current Sheet loaded.',saving:'Checking and saving…',saved:'Saved and verified in Sheets.',unknown:'Save not confirmed. Retry keeps the same request ID.',pending:'An unfinished save is stored in this browser. Retry to check its outcome.',storage:'Browser storage is unavailable. Saving is disabled to protect retry recovery.',discardQuestion:'Reload and discard unsaved times? An unconfirmed save may already be in Sheets; it will remain in history.',empty:'No saved changes yet.',changed:'Changes saved. The Sheet has since changed; reload before editing again.'},zh:{title:'调整行程时间',intro:'关联的时间调整会一起保存。写入前会检查用餐、交通和固定预订。跨日移动和跳过活动须先准备替代路线。',day:'日期',reload:'重新读取',save:'保存时间',retry:'重试此次保存',discard:'重新读取，不重试',history:'修改记录',undo:'撤销',start:'开始',minutes:'分钟',fixed:'固定预订或必要接送',minimum:'至少',shortLunch:'缩短午餐',relaxedLunch:'悠闲午餐',reading:'正在读取最新表格…',loaded:'已读取最新表格。',saving:'正在检查并保存…',saved:'已保存至表格并回读验证。',unknown:'尚未确认保存结果。重试将保留同一请求编号。',pending:'此浏览器保留了未完成的保存。重试可确认结果。',storage:'无法使用浏览器存储。为确保重试安全，暂时停用保存。',discardQuestion:'重新读取并放弃未保存时间？未确认的保存可能已经写入表格，可在修改记录中查看。',empty:'暂无修改记录。',changed:'修改已保存，但表格随后有更新。请重新读取后再编辑。'}};
+let lang='en',model=null,busy=false,blocked=false,drafts={},pending=null,storageOK=true,corrupt=false;
+const el=id=>document.getElementById(id),t=key=>text[lang][key],copy=value=>JSON.parse(JSON.stringify(value));
+const local={get(key){try{return localStorage.getItem(key);}catch(_){storageOK=false;return null;}},set(key,value){try{localStorage.setItem(key,value);return true;}catch(_){storageOK=false;return false;}},remove(key){try{localStorage.removeItem(key);return true;}catch(_){storageOK=false;return false;}}};
+function key(){return 'emilie-schedule-outbox-v1:'+trip+':'+model.actorKey;}
+function status(value){el('status').textContent=value;}
+function changes(){return Object.entries(drafts).map(([id,value])=>({id,kind:'time',date:model.plan.find(stop=>stop.id===id).date,...value}));}
+function controls(){const locked=busy||blocked||!!pending;el('save').disabled=locked||!storageOK||!Object.keys(drafts).length;el('retry').hidden=!pending||corrupt;el('retry').disabled=busy||!storageOK;el('discard').hidden=!pending&&!corrupt;el('discard').disabled=busy;el('reload').disabled=busy;el('day').disabled=busy;el('stops').querySelectorAll('input').forEach(input=>{input.disabled=locked;});el('history').querySelectorAll('button').forEach(button=>{button.disabled=locked||!storageOK||Object.keys(drafts).length>0;});}
+function render(){
+ document.documentElement.lang=lang==='zh'?'zh-Hans':'en';for(const [id,label]of [['title','title'],['intro','intro'],['day-label','day'],['reload','reload'],['save','save'],['retry','retry'],['discard','discard'],['history-label','history']])el(id).textContent=t(label);el('language').textContent=lang==='en'?'中文':'English';
+ el('stops').replaceChildren();el('history').replaceChildren();if(!model)return;
+ for(const stop of model.stops.filter(stop=>stop.date===el('day').value)){
+  const plan=model.plan.find(item=>item.id===stop.id),value=drafts[stop.id]||plan,card=document.createElement('article'),title=document.createElement('h2');title.textContent=stop.title[lang==='zh'?1:0];card.append(title);
+  if(model.fixed.includes(stop.id)){const p=document.createElement('p');p.className='support';p.textContent=plan.start+' · '+plan.minutes+' '+t('minutes')+' · '+t('fixed');card.append(p);}
+  else{const grid=document.createElement('div');grid.className='schedule';const inputs=[];
+   for(const [field,type,label]of [['start','time','start'],['minutes','number','minutes']]){const wrapper=document.createElement('label');wrapper.textContent=t(label);const input=document.createElement('input');input.type=type;input.value=value[field];input.required=true;if(type==='number'){input.min=stop.minimumMinutes;input.max=1439;input.step=1;}wrapper.append(input);grid.append(wrapper);inputs.push(input);}
+   const mealNote=document.createElement('p');mealNote.className='support';const mealHint=minutes=>{mealNote.textContent=stop.kind==='lunch'&&minutes<90?t('shortLunch')+' · '+(stop.mealException[lang==='zh'?1:0]||''):stop.kind==='lunch'&&minutes>=120?t('relaxedLunch')+' · '+minutes+' '+t('minutes'):'';mealNote.hidden=!mealNote.textContent;};mealHint(value.minutes);
+   const update=()=>{const next={start:inputs[0].value,minutes:Number(inputs[1].value)};mealHint(next.minutes);if(next.start===plan.start&&next.minutes===plan.minutes)delete drafts[stop.id];else drafts[stop.id]=next;controls();};inputs.forEach(input=>input.addEventListener('input',update));card.append(grid);
+   const window=document.createElement('p');window.className='support';window.textContent=t('minimum')+' '+stop.minimumMinutes+' '+t('minutes')+' · '+stop.windows.map(window=>window.start+'–'+window.end).join(' / ');card.append(window,mealNote);
+  }el('stops').append(card);
+ }
+ const undone=new Set(model.history.filter(item=>item.undoOf).map(item=>item.undoOf));
+ for(const record of model.history.slice(-10).reverse()){
+  const row=document.createElement('div');row.className='history-row';const label=document.createElement('span');label.className='support';label.textContent=new Date(record.createdAt).toLocaleString(lang==='zh'?'zh-SG':'en-SG');row.append(label);
+  if(!undone.has(record.id)){const button=document.createElement('button');button.textContent=t('undo');button.addEventListener('click',()=>begin({kind:'undo',transaction:record.id}));row.append(button);}el('history').append(row);
+ }if(!model.history.length)el('history').textContent=t('empty');controls();
+}
+function accept(next){const selected=el('day').value;model=next;el('day').replaceChildren();for(const date of [...new Set(next.plan.map(stop=>stop.date))]){const option=document.createElement('option');option.value=date;option.textContent=date;el('day').append(option);}if([...el('day').options].some(option=>option.value===selected))el('day').value=selected;render();}
+function load(force=false,message=''){
+ if(!force&&(pending||Object.keys(drafts).length)&&!confirm(t('discardQuestion')))return;
+ busy=true;controls();status(t('reading'));
+ google.script.run.withSuccessHandler(next=>{model=next;drafts={};blocked=false;corrupt=false;busy=false;const saved=local.get(key());pending=null;if(saved){try{const request=JSON.parse(saved);if(request.v!==1||request.trip!==trip||typeof request.attempt!=='string')throw Error();pending=request;}catch(_){blocked=true;corrupt=true;status(t('unknown'));}}
+  accept(next);status(!storageOK?t('storage'):corrupt?t('unknown'):pending?t('pending'):message||t('loaded'));controls();
+ }).withFailureHandler(error=>{busy=false;blocked=true;status(error.message||t('unknown'));controls();}).getImmediateEditor(trip);
+}
+function begin(action){
+ if(busy||blocked||pending||!model||!storageOK)return;
+ if(![...el('stops').querySelectorAll('input')].every(input=>input.reportValidity()))return;
+ const request={v:1,trip,attempt:crypto.randomUUID(),before:model.sourceRevision,action};
+ if(!local.set(key(),JSON.stringify(request))){status(t('storage'));controls();return;}pending=request;send();
+}
+function send(){
+ if(!pending||busy||!storageOK)return;busy=true;controls();status(t('saving'));const sent=copy(pending);
+ google.script.run.withSuccessHandler(result=>{
+  busy=false;if(result.v!==1||result.trip!==trip||result.transaction!==sent.attempt||result.status!=='committed'){blocked=true;status(t('unknown'));controls();return;}
+  if(!local.remove(key())){blocked=true;status(t('storage'));controls();return;}pending=null;drafts={};load(true,result.currentRevision===result.revision?t('saved'):t('changed'));
+ }).withFailureHandler(error=>{busy=false;blocked=true;status((error.message||t('unknown'))+'\n'+t('unknown'));controls();}).saveImmediateEditor(sent);
+}
+el('day').addEventListener('change',render);el('language').addEventListener('click',()=>{lang=lang==='en'?'zh':'en';render();});el('reload').addEventListener('click',()=>load());el('save').addEventListener('click',()=>begin({kind:'apply',operations:changes()}));el('retry').addEventListener('click',send);el('discard').addEventListener('click',()=>{
+ if(busy||!confirm(t('discardQuestion')))return;
+ const clear=message=>{if(!local.remove(key())){status(t('storage'));return;}pending=null;corrupt=false;drafts={};load(true,message);};
+ if(corrupt){clear('');return;}
+ if(!pending)return;busy=true;controls();const sent=copy(pending);
+ google.script.run.withSuccessHandler(result=>{busy=false;if(result.v!==1||result.trip!==trip||result.transaction!==sent.attempt||!['committed','aborted','not_saved'].includes(result.status)){status(t('unknown'));controls();return;}clear(result.status==='committed'?t('saved'):'');}).withFailureHandler(error=>{busy=false;status(error.message||t('unknown'));controls();}).cancelImmediateEditor(sent);
+});
+window.addEventListener('beforeunload',event=>{if(Object.keys(drafts).length){event.preventDefault();event.returnValue='';}});
+render();load();
+</script></body></html>

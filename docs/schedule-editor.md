@@ -3,9 +3,12 @@
 The approved product target is updated by
 [low-friction travel changes](low-friction-operations.md#approved-synchronization-target--not-implemented-by-this-document):
 Leslie and Emily can apply valid scheduling changes immediately, including
-reversible skips for the whole group. The service still writes requests only. Its server-side private allowlist now
-supports two authenticated editors, but Google deployment and real two-account
-verification remain pending. It does not activate direct source writes.
+reversible skips for the whole group. The legacy/default service writes requests
+only. The subsequent build adds an optional same-day direct-save mode with
+atomic source/history writes and Undo, described in
+[scheduling transactions](scheduling-transactions.md). It remains disabled;
+real-trip source preparation, Google activation and browser checks are pending.
+Production skip/day moves are not implemented by that narrower mode.
 
 Leslie's approved scope is **time and day changes for individual existing
 stops**, with constraints. Names, descriptions, photos, booking information and

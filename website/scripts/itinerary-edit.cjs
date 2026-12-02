@@ -88,7 +88,8 @@ function readiness(rows, imported) {
   // A constraint engine is not an applied source transaction. Never present
   // preparation as a successful edit or silently fall back to queue-only saves.
   return {writesEnabled:false,constraintsPrepared:reasons.length===0,reasons,
-    remaining:['coordinated_source_adapter','sheet_write_coordination','history_and_undo_readback']};
+    implemented:['normalized_same_day_adapter','atomic_source_and_history_batch','idempotent_recovery','compensating_undo','authenticated_bilingual_time_editor'],
+    remaining:['replacement_route_adapter_for_skip_and_move','skip_and_moved_reference_rendering','real_trip_source_preparation','google_activation_and_browser_checks']};
 }
 function prepare(rows, request, policy = false) {
   exact(request,['v','trip','changes']); assert.equal(request.v,1,'Unsupported editor version');

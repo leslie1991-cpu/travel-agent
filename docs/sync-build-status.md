@@ -10,8 +10,9 @@ of this build. The audit's earlier findings remain a record of that earlier SHA.
 | Quiz acknowledgement | Protocol v2 requires exact persisted attempt/revision/SHA-256 payload acknowledgement; valid non-ACK replies retain outbox; legacy queued payloads retry as v2 | Update existing service before frontend activation; v1 read clients remain supported; real Google write/read-back/browser test pending |
 | Dinner preferences | Durable per-choice intents, rapid/offline taps, reload recovery and bounded conflict rebase preserving unrelated remote choices | Separate deployment and real endpoint/configuration; CN4 choices need source preparation |
 | Automatic data feed | Read-only Google service, shared strict validators, private full-source last-good state, public projection, browser polling/backoff/dialog deferral | Registry/Schema access, trusted private baseline transfer, real Google deployment, source endpoint and host/browser/quota verification |
-| Editor identity | Up to two private allowlisted independently authenticated Google accounts; every RPC checks identity; legacy single-owner property remains compatible | Set Leslie/Emily accounts privately; verify actual Google access. Writes remain queue-only |
-| Scheduling kernel | Strict source-only constraint schema; meals/city/windows/travel/fixed locks; linked changes, retained group skips, identity-preserving day moves, conflict/Undo validation | Real IDs/constraints absent; production source adapter, coordinated writes, history and live skip/move rendering remain unfinished |
+| Editor identity | Up to two private allowlisted independently authenticated Google accounts; every RPC checks identity; legacy single-owner property remains compatible | Set Leslie/Emily accounts privately; verify actual Google access. Default writes remain queue-only; optional immediate mode is disabled |
+| Scheduling kernel | Strict source-only constraint schema; meals/city/windows/travel/fixed locks; linked changes, retained group skips, identity-preserving day moves, conflict/Undo validation | Real IDs/constraints absent; conservative same-day adapter/history is built separately; replacement-route source adapter and live skip/move rendering remain unfinished |
+| Same-day source transactions | Normalized adapter synchronizes bilingual source clocks, route timing, O:R schedules and explicitly bound journey/hotel-return clocks; one atomic source/committed-journal batch; exact retries, authenticated cancellation, read-back and narrow Undo; bilingual editor with durable per-account retry outbox | Disabled; both trips lack IDs, constraints and journey bindings. Requires coordinated editing/protection, real Google two-account tests and browser QA. Does not implement skip/day moves or visit reordering |
 | Handover | Portable evidence contract and developer/publisher prompts | Private evidence transfer and deployment verification remain actual operator steps |
 
 No service is marked activated by unit tests. No quiz/dinner/editor/feed endpoint
@@ -36,3 +37,16 @@ See [feed setup](trip-data-feed.md), [quiz setup](quiz-results-sync.md),
 [dinner setup](dinner-voting.md), and
 [scheduling prerequisites](scheduling-constraint-contract.md). Keep restricted
 review paused and external plugin synchronization pending.
+
+## Latest source inspection and overnight build
+
+Fresh formula reads on 2 December 2026 reconfirmed that both trips lack explicit
+Stop IDs at `Website Data!K2:K31`, source scheduling constraints/journey bindings,
+and feed/editor endpoints at `M2`. JP3 also lacks the fully prepared planned
+timeline policy. Both still have five prepared quiz themes. These formula reads
+are not evaluated-source release validation. Registry/Schema access still returns
+`notFound`; documentation cells changed: none. No source cells were written.
+
+See [the morning handover](overnight-sync-handover.md) for the distinct source,
+implementation, activation and publication gates. Work Chat is not assigned the
+unfinished skip/move source adapter as a publication chore.

@@ -1,8 +1,11 @@
 # Scheduling constraint contract — source preparation and remaining adapter
 
 The pure engine in `website/scripts/schedule-constraints.cjs` is implemented and
-tested. It is **not an applied Sheet transaction or live itinerary editor**.
-The Google service still writes Schedule Requests only. Current editor models
+tested. It is **not itself an applied Sheet transaction or live itinerary editor**.
+The default Google service still writes Schedule Requests only. A subsequently
+built optional same-day source/transaction/editor path is documented in
+[scheduling transactions](scheduling-transactions.md); it is disabled and does
+not implement production skip/day moves. Current editor models
 include `scheduling` readiness with exact missing-ID cells and explicit remaining
 transaction work; `writesEnabled` stays false.
 
@@ -78,7 +81,14 @@ optional branch and unique note while preparing IDs and constraints, reread
 writes and report the exact cells. Do not resolve pending hotels/services by
 inventing them. Existing finance formulas and booking data are outside scope.
 
-## Remaining implementation before direct saves
+## Original remaining implementation checklist
+
+The subsequent build implements the conservative same-day adapter, atomic
+source/history batches, preparation recovery, exact retry, compensating Undo and
+bilingual immediate-mode controls. It does not complete cross-day/skip source
+routing or live activation. The broader checklist below remains applicable to
+those unsupported operations; see the transaction contract for precise scope.
+
 
 1. Normalize real route/meal bindings and implement the strict source adapter:
    update dated rows, both language clock aliases, overlay timing, schedules and
