@@ -6,6 +6,17 @@ alignment and proportion together; token values are reviewed local defaults,
 not a formula for beauty. Padding is necessary but must stay restrained.
 Automated checks do not replace rendered visual review.
 
+## Template changes
+
+Follow the global template contract in [AGENTS.md](../AGENTS.md#website-design).
+An approved change to a standardized template applies everywhere that template
+is used, across trips, providers, views, languages and themes. Update the shared
+component instead of only the example card. Missing data uses its approved
+missing/unavailable state within the same design. Check all entry points and
+representative populated/missing cases, and add meaningful regression coverage.
+Bring genuine conflicts to Leslie before making exceptions; never invent data
+or bypass privacy, preservation or release checks to force consistency.
+
 ## Typography
 
 Use sentence case for ordinary website text, including headings, buttons, labels and booking statuses. Never use ALL CAPS for emphasis or force uppercase with CSS. Preserve official brand capitalization and meaningful acronyms/codes (for example, JI Hotel, SGD, flight numbers and booking references). Format source booking states for display without changing their stored values.
