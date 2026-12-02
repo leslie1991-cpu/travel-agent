@@ -31,6 +31,17 @@ function listIdentity(value, allowLabels) {
   return null;
 }
 
+function bookingIdentity(category, item) {
+  if (category === 'flights' && typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date) &&
+      typeof item.number === 'string' && item.number.trim()) {
+    return digest([item.date, normalize(item.number)]).slice(0, 20);
+  }
+  if (category === 'paymentReceipts' && typeof item.bookingCode === 'string' && item.bookingCode.trim()) {
+    return digest(normalize(item.bookingCode)).slice(0, 20);
+  }
+  return undefined;
+}
+
 // No names, passenger details, references, or document URLs are emitted in reports.
 // Full versions are retained only in the private history directory.
 function inventory(data) {
@@ -58,6 +69,40 @@ function inventory(data) {
       }
     }
     const sections = value.sections ?? {};
+    for (const [order, person] of (sections.overview?.participants ?? []).entries()) {
+      add(trip, 'participant', { ...person, order }, { id: person.id });
+    }
+    if (sections.overview?.quiz) {
+      const {questions,versionIds,themes,...header}=sections.overview.quiz;
+      add(trip, 'quiz', header, {id:header.id});
+      for(const [order,question]of questions.entries()) add(trip,'quiz-question',{...question,order},{id:header.id+':'+question.id});
+      for(const [order,id]of (versionIds ?? []).entries()) add(trip,'quiz-version-link',{id,order},{id:header.id+':'+id});
+      for(const [order,theme]of (themes ?? []).entries()) {
+        const {questionIds,...content}=theme;
+        add(trip,'quiz-theme',{...content,order},{id:theme.id});
+        for(const [order,id]of questionIds.entries()) add(trip,'quiz-theme-question',{id,order},{id:theme.id+':'+id});
+      }
+      for(const version of Object.values(sections.quiz ?? {})) {
+        const {questions,...header}=version;
+        add(trip,'quiz',header,{id:header.id});
+        for(const [order,question]of questions.entries()) add(trip,'quiz-question',{...question,order},{id:header.id+':'+question.id});
+      }
+    }
+    if (sections.overview?.attractionPhotos !== undefined) {
+      add(trip, 'photo-policy', { attractionPhotos: sections.overview.attractionPhotos }, { id: 'attraction-photos' });
+    }
+    if (sections.overview?.flightPortraits !== undefined) {
+      add(trip, 'flight-portrait-policy', { flightPortraits: sections.overview.flightPortraits }, { id: 'flight-portraits' });
+    }
+    if (sections.overview?.dailyTopics !== undefined) {
+      add(trip, 'topic-policy', { dailyTopics: sections.overview.dailyTopics }, { id: 'daily-topics' });
+    }
+    if (sections.overview?.timelineTiming !== undefined) {
+      add(trip, 'timing-policy', { timelineTiming: sections.overview.timelineTiming }, { id: 'timeline-timing' });
+    }
+    if (sections.bookingChecklist?.recordLinks !== undefined) {
+      add(trip, 'booking-link-policy', { recordLinks: sections.bookingChecklist.recordLinks }, { id: 'booking-record-links' });
+    }
     for (const [name, stay] of Object.entries(sections.stays ?? {})) {
       add(trip, 'accommodation', stay, { name, alias: normalize(name) });
     }
@@ -90,7 +135,7 @@ function inventory(data) {
     for (const [category, items] of Object.entries(sections.bookings ?? {})) {
       for (const [position, item] of (Array.isArray(items) ? items : [items]).entries()) {
         if (!item || typeof item !== 'object') continue;
-        add(trip, 'booking-' + category, item, { id: item.id, date: item.date, position,
+        add(trip, 'booking-' + category, item, { id: bookingIdentity(category, item) ?? item.id, date: item.date, position,
           name: nameOf(item) ?? category,
           alias: normalize(item.number ? [item.number, item.route].join(' ') : nameOf(item) ?? category) });
       }

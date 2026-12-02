@@ -33,8 +33,9 @@ function renderer(functions, additions = {}, language = 'en') {
     activeTrip: { timezone: 'Asia/Tokyo' },
     ...additions
   });
-  const helpers = ['local', 'text', 'bilingual', 'esc'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + functions.map(sourceForFunction).join('\n'), context);
+  context.dinnerVoteStates=new Map();
+  const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
+  vm.runInContext(helpers + '\n' + [...new Set(['flightSeatLayout','travellerIdentity','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -195,6 +196,16 @@ function checkHighlightsAndPlanning() {
   assert.equal(JSON.stringify(tripData), before, 'Rendering pending decisions must preserve their data');
   context.document.documentElement.lang = 'zh-Hans';
   assert.match(context.planningItems(), /海岛备选/);
+  tripData.sections.route['2099-01-02'].pendingAlternatives[0].status = 'selected_pending_planning';
+  for (const language of ['en', 'zh-Hans']) {
+    context.document.documentElement.lang = language;
+    const selected = context.planningItems('2099-01-02');
+    assert.match(selected, language === 'en' ? /Selected · Planning pending/ : /已选择 · 待安排行程/);
+    assert.doesNotMatch(selected, /Decision required|需要决定|Confirmed|已确认/,
+      'A chosen but unprepared option is neither an undecided choice nor a confirmed booking');
+    assert.match(selected, language === 'en' ? /Approval required/ : /替换前需要批准/,
+      'Selection must preserve unresolved constraints and the scheduled itinerary');
+  }
   console.log('Renderer photo-only tiles, text-only highlights, bilingual descriptions, closure warnings and preserved pending alternatives passed.');
 }
 
@@ -233,7 +244,366 @@ async function checkForecastFailure() {
   context.localDate = '2098-12-01';
   report = await context.weatherReport(day);
   assert.equal(report.forecast, null); assert.equal(requests, previous, 'Do not query forecasts outside the 15-day window');
+  context.tripData.sections.weather['Home']=['Singapore','新加坡',1.36,103.82];
+  context.tripData.sections.weatherHistory.hoursByDate['2099-01-02']=temperatures;
+  const beforeHomeRequests=requests;
+  const home=await context.weatherReport({date:'2099-01-02',title:'Home'});
+  assert.equal(home.hours.length,0,'Home temperatures never enter a report, even when bundled readings exist');
+  assert.equal(requests,beforeHomeRequests,'Never request home forecasts or historical weather');
   console.log('Renderer forecast outage, incomplete forecast, historical icon and forecast-window behavior passed.');
+}
+
+function checkTripWeatherRange() {
+ const ctx=renderer(['tripWeatherRange']);
+ assert.equal(ctx.tripWeatherRange([{low:9,high:18},{low:12,high:23}]),'9–23 °C');
+ assert.equal(ctx.tripWeatherRange([{low:-5,high:0},{low:-2,high:3}]),'-5–3 °C');
+ for(const ranges of [[],[null],[{low:9,high:18},null],[{low:NaN,high:18}]])assert.equal(ctx.tripWeatherRange(ranges),'','Never present a partial trip as the full weather range');
+ assert.match(sourceForFunction('overview'), /lineIcon\('pin'\)[\s\S]*overview-weather[\s\S]*lineIcon\('thermometer'\)/);
+ assert.doesNotMatch(sourceForFunction('overview'), /Weather: |天气：/, 'Trip weather shows only the icon and temperature range');
+ const todayPanel={innerHTML:'',querySelectorAll:()=>[],querySelector:()=>null};
+ const overview=renderer(['overview','tripWeatherRange','daytimeRange'],{
+  map:null,panel:{},todayPanel,dateNav:{},dayHeading:{},selectView:()=>{},window:{scrollTo:()=>{}},
+  activeTrip:{name:'Example',nameZh:'示例'},tripData:{sections:{overview:{places:['River · Coast','河畔 · 海岸']},route:{},arrival:{}}},
+  trip:[{date:'2099-01-01',title:'Example',label:'Thu 1 Jan',summary:'Walk'}],localDate:'2098-01-01',
+  translatedDay:day=>day,overnightLabel:()=>'',lineIcon:icon=>'<svg data-icon="'+icon+'"></svg>',image:()=>'',formatTimes:value=>value,
+  weatherPlace:()=>['Example','示例',35,135],
+  bundledHours:()=>Array.from({length:24},(_,hour)=>({time:String(hour).padStart(2,'0')+':00',temperature:hour}))
+ });
+ for(const language of ['en','zh-Hans']){
+  overview.document.documentElement.lang=language;
+  overview.overview();
+  assert.ok(todayPanel.innerHTML.includes('9–21 °C'));
+  assert.doesNotMatch(todayPanel.innerHTML,/Weather: |天气：/);
+  assert.match(todayPanel.innerHTML, /data-icon="pin"[\s\S]*overview-weather[\s\S]*data-icon="thermometer"/);
+ }
+ overview.bundledHours=()=>[];
+ overview.overview();
+ assert.match(todayPanel.innerHTML, /class="overview-meta overview-weather" hidden/);
+ const places={Singapore:['Singapore','新加坡',1.36,103.82],Changi:['Changi Airport','樟宜机场',1.36,103.99],
+  Destination:['Example destination','示例目的地',35,135],'2099-01-01':['Destination airport','目的地机场',35,135]};
+ const weather=renderer(['weatherPlace'],{tripData:{sections:{weather:places}}});
+ const before=JSON.stringify(places);
+ assert.equal(weather.weatherPlace({date:'2099-01-02',title:'Singapore'}),undefined);
+ assert.equal(weather.weatherPlace({date:'2099-01-02',title:'Changi'}),undefined);
+ assert.equal(weather.weatherPlace({date:'2099-01-01',title:'Singapore'})[0],'Destination airport','A destination-specific date override still takes priority');
+ assert.equal(weather.weatherPlace({date:'2099-01-02',title:'Destination'})[0],'Example destination');
+ assert.equal(JSON.stringify(places),before,'Home-weather exclusion never changes Sheets data');
+ overview.trip.push({date:'2099-01-02',title:'Singapore',label:'Fri 2 Jan',summary:'Return home'});
+ overview.weatherPlace=day=>day.title==='Singapore'?undefined:['Example','示例',35,135];
+ overview.bundledHours=day=>Array.from({length:24},(_,hour)=>({time:String(hour).padStart(2,'0')+':00',temperature:day.title==='Singapore'?35:12}));
+ overview.overview();
+ assert.ok(todayPanel.innerHTML.includes('12–12 °C'),'Singapore temperatures never widen the trip destination range');
+ overview.weatherPlace=()=>undefined;
+ overview.overview();
+ assert.match(todayPanel.innerHTML,/class="overview-meta overview-weather" hidden/,'No destination weather produces no misleading range');
+ console.log('Trip weather range covers every day, preserves Celsius and negative values, and omits incomplete data.');
+}
+checkTripWeatherRange();
+
+function checkHotelWidgetStandard() {
+  const day = { date: '2099-01-01', lodging: 'Example Hotel — PREPAID' };
+  const hotel = { name: 'Example Hotel', nameZh: '示例酒店', address: 'Example street', addressZh: '示例街',
+    phone: '+6500000000', checkIn: '15:00', checkOut: '11:00', breakfast: 'Included', cancellation: 'Refundable until deadline' };
+  const stay = { nameZh: '示例酒店', address: ['Example street', '示例街'], bookingHotel: true,
+    amenities: { laundry: true, dryer: false, gym: null, breakfast: true },
+    cost: { currency: 'SGD', totalMinor: 200000, travellers: 2, nights: 4 } };
+  const tripData = { sections: { stays: { 'Example Hotel': stay }, bookings: { hotel } } };
+  const before = JSON.stringify(tripData);
+  const ctx = renderer(['stayFor', 'stayName', 'stayDisplayLabel', 'stayCost', 'stayDetails', 'compactStayAddress', 'stayWidget', 'accommodationWidget', 'stayAmenities', 'overnightLabel',
+    'accommodationCards', 'bookingStayCard', 'hotelCard', 'hotelBookingDetails', 'copyableAddress', 'documentLink', 'externalUrl', 'lineIcon', 'formatTimes',
+    'usesAmap', 'amapUrl', 'mapSearch', 'mapsDirections', 'mapsButton'], { trip: [day], tripData, bookingStateLabel:state=>state==='arrange'?'Not booked':'' });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    ctx.tripData.sections.weather={Example:['Example City','示例市',1,2]};
+    assert.equal(ctx.compactStayAddress('4th Floor, Example Plaza, 158 Example Road, Central District, Example City, Example Province 123456'),'Example Plaza, 158 Example Road, Example City');
+    assert.equal(ctx.compactStayAddress('示例省示例市中心区示例路158号示例广场4楼'),'示例市中心区示例路158号示例广场');
+    assert.equal(ctx.compactStayAddress('Unrecognized full address'),'Unrecognized full address','Unknown addresses remain intact');
+    delete ctx.tripData.sections.weather;
+    const overviewLabel=ctx.overnightLabel(0,{overview:true});
+    assert.ok(overviewLabel.includes(language==='en'?'(1/1 night)':'(1/1晚)'));
+    assert.doesNotMatch(overviewLabel,/Prepaid|已预付|stay-payment|stay-amenities/,'Overview only shows the hotel name and night count');
+    const currentStay = ctx.stayFor(day);
+    for (const context of ['day', 'bookings', 'standalone']) {
+      const widget = ctx.accommodationWidget(currentStay, '<strong>Example Hotel</strong>', { context });
+      const summaryEnd = widget.indexOf('</summary>');
+      assert.match(widget, /^<details class="[^"]*stay-widget[^\"]*"><summary class="compact-row">/);
+      assert.doesNotMatch(widget.slice(0, summaryEnd), /Prepaid|已预付|stay-cost|address-line|doc-actions/, 'Summary never expands into costs, addresses or buttons');
+      assert.doesNotMatch(widget, /<details[^>]*\bopen/);
+      assert.equal((widget.match(/class="stay-cost"/g) ?? []).length, 1, 'Exactly one cost line in every context');
+      assert.ok(widget.indexOf('class="stay-cost"') > summaryEnd);
+      assert.match(widget,language==='en'?/\/pp\/night\) <span class="stay-payment">· Prepaid/:/\/人\/晚\) <span class="stay-payment">· 已预付/);
+      assert.equal((widget.match(language==='en'?/Prepaid/g:/已预付/g)??[]).length,1,'Payment appears exactly once');
+      assert.ok(widget.indexOf('class="stay-cost"') < widget.indexOf('class="address-line"'));
+      assert.equal((widget.match(/class="address-line"/g) ?? []).length, 2, 'Both copyable addresses are retained');
+      assert.equal((widget.match(/class="action external-route compact-row"/g) ?? []).length, 1, 'One compact map action');
+      assert.ok(widget.includes(language==='en'?'Find stay':'查找住宿'),'Hotel map action uses the same label in every context');
+      assert.doesNotMatch(widget, /tel:|Call hotel|致电酒店/);
+    }
+    const output = ctx.stayWidget(day, ctx.overnightLabel(0, { showAmenities: true }));
+    assert.doesNotMatch(output, /<details[^>]*\bopen/);
+    const summaryEnd = output.indexOf('</summary>');
+    assert.ok(summaryEnd < output.indexOf('class="stay-cost"'), 'Cost stays inside the collapsed body');
+    assert.ok(output.indexOf('class="stay-cost"') < output.indexOf('class="address-line"'), 'One cost line comes before addresses');
+    assert.equal((output.match(/class="stay-cost"/g) ?? []).length, 1);
+    assert.ok(output.includes(language === 'en' ? 'SGD$2,000.00 ($250.00/pp/night)' : 'SGD$2,000.00 ($250.00/人/晚)'));
+    assert.match(output, /Example street/); assert.match(output, /示例街/);
+    assert.match(output, /15:00|03:00pm/); assert.match(output, /Included/); assert.doesNotMatch(output, /Refundable until deadline|Cancellation|取消政策/);
+    assert.doesNotMatch(output, /tel:/);
+    assert.doesNotMatch(output, /voucher|undefined/);
+    const bookings = ctx.accommodationCards();
+    const modern=ctx.bookingStayCard({period:{first:day,last:day},state:'booked'},'');
+    for(const card of [output,bookings,modern,ctx.hotelCard(hotel)]){
+      assert.doesNotMatch(card.slice(0,card.indexOf('</summary>')), /Prepaid|已预付/,'Every hotel headline is payment-free');
+      assert.match(card,language==='en'?/class="stay-payment">· Prepaid/:/class="stay-payment">· 已预付/);
+    }
+    assert.match(ctx.bookingStayCard({period:{first:day,last:day},state:'arrange'},'').split('</summary>')[0],/Not booked/,'Unsettled booking warning stays visible');
+    assert.equal((bookings.match(/class="stay-cost"/g) ?? []).length, 1);
+    assert.match(bookings, /stay-amenities/);
+    assert.doesNotMatch(bookings, /Confirmed|已确认|Jan|2099|1月/, 'Hotel card omits confirmed label and repeated date range');
+    assert.match(output, /class="stay-timing">[^<]+ · [^<]+<\/p>/, 'Check-in and checkout share one line');
+    assert.doesNotMatch(bookings, /<h3>Example Hotel/, 'Expanded body does not repeat its hotel heading');
+    assert.match(ctx.hotelCard(hotel), language === 'en' ? /Example Hotel/ : /示例酒店/);
+    assert.match(ctx.hotelCard(hotel), /stay-cost/, 'Standalone checkout-day cards retain the prepared booking cost');
+    assert.match(ctx.hotelCard(hotel), /stay-amenities/, 'Standalone cards retain the shared hotel amenities');
+    assert.equal(ctx.hotelBookingDetails({}), '', 'Missing booking fields produce no empty rows');
+    const details={checkIn:'1 Jan 2099 · from 14:00',checkOut:'5 Jan 2099 · by 12:00',checkInZh:'2099年1月1日 · 14:00起',checkOutZh:'2099年1月5日 · 12:00前',
+      breakfast:'Breakfast not included. Optional buffet listed 07:00–10:00. Ask the hotel for price and availability.',breakfastZh:'房费不含早餐。自助早餐时间为07:00–10:00，价格及供应请向酒店确认。',cancellation:'Source policy preserved'};
+    const originalDetails=JSON.stringify(details),compact=ctx.hotelBookingDetails(details);
+    assert.doesNotMatch(compact,/2099|Jan|<br>|Source policy|Ask the hotel|价格及供应/);
+    assert.ok(compact.includes(language==='en'?'Check-in from 02:00pm · Check-out by 12:00pm':'入住 14:00 · 退房 12:00'));
+    assert.ok(compact.includes(language==='en'?'07:00am–10:00am':'07:00–10:00'));
+    assert.equal(JSON.stringify(details),originalDetails,'Compact presentation preserves booking terms and source fields');
+
+    assert.equal(ctx.stayCost(), '', 'Missing cost is never invented');
+    const withoutCost=ctx.accommodationWidget({...currentStay,cost:undefined},'Example Hotel');
+    assert.doesNotMatch(withoutCost,/stay-cost|SGD|N\/A|TBC|\$0/);
+    assert.ok(withoutCost.includes(language==='en'?'Prepaid':'已预付'),'Recorded payment remains without an invented cost');
+    assert.match(ctx.stayCost(stay.cost,language==='en'?'Pay at hotel':'到店付款'),language==='en'?/· Pay at hotel/:/· 到店付款/);
+    assert.equal(ctx.stayCost({ ...stay.cost, travellers: 0 }), '');
+    for (const [cost, expected] of [
+      [{ currency: 'SGD', totalMinor: 123457, travellers: 4, nights: 3 }, 'SGD$1,234.57 ($102.88'],
+      [{ currency: 'JPY', totalMinor: 123457, travellers: 4, nights: 3 }, 'JPY¥123,457 (¥10,288'],
+      [{ currency: 'JPY', totalMinor: 901, travellers: 2, nights: 1 }, 'JPY¥901 (¥451'],
+      [{ currency: 'KWD', totalMinor: 1001, travellers: 2, nights: 1 }, 'KWD']
+    ]) {
+      const result = ctx.stayCost(cost);
+      assert.ok(result.includes(expected), 'Use currency-specific minor units and final display precision');
+      assert.ok(result.includes(language === 'en' ? '/pp/night)' : '/人/晚)'));
+      if (cost.currency === 'KWD') assert.match(result, /0\.501/, 'Three-decimal currencies retain final precision');
+    }
+    assert.equal(ctx.stayCost({ ...stay.cost, currency: 'ZZZ' }), '', 'Never render an unsupported currency');
+    assert.equal(ctx.stayFor({ ...day, lodging: '示例酒店 — 已预付' }).name, 'Example Hotel', 'Translated display names retain the original stay identity');
+  }
+  ctx.document.documentElement.lang = 'en';
+  assert.doesNotMatch(html, /text-transform\s*:\s*uppercase/i, 'Ordinary UI must never force uppercase typography');
+  assert.doesNotMatch(html,/\.overview-row\s+span\s*\{[^}]*display\s*:\s*block/,'Overview block layout must not leak into nested hotel statuses and separator dots');
+  assert.match(html,/\.overview-row>span\{display:block/,'Only outer overview columns receive the block reset');
+  assert.match(html,/\.overview-row \.overnight-meta \.stay-status\{display:inline-flex;[^}]*align-items:center/,'Night count and payment status stay aligned together');
+  assert.match(html,/\.overnight-meta \.stay-status,\.overnight-meta \.stay-count,\.overnight-meta \.weather-summary\{[^}]*white-space:nowrap/,'Temperature and hotel state never split across lines');
+  assert.match(html,/\.overview-row \.overnight-meta \.stay-name\{flex:0 1 auto;white-space:nowrap/,'Hotel name never expands away from its adjacent night count, and can shrink for weather');
+  assert.match(html,/\.overnight-meta \.night-label\{[^}]*flex:0 1 auto;/,'Hotel, night count and temperature form one left-aligned group without flexible empty space');
+
+  for (const [status, label] of [['NOT BOOKED', 'Not booked'], ['SHORTLISTED', 'Shortlisted'], ['CONFIRMED · PREPAID', 'Prepaid']]) {
+    day.lodging = 'Example Hotel — ' + status;
+    const original = JSON.stringify(day);
+    const markup = ctx.accommodationCards();
+    assert.ok(markup.includes(label), 'Recorded booking state remains visible in sentence case');
+    assert.doesNotMatch(markup, /NOT BOOKED|SHORTLISTED|CONFIRMED|PREPAID/);
+    assert.match(markup, /1 night/);
+    assert.equal(JSON.stringify(day), original, 'Presentation never rewrites the source state');
+  }
+  for(const [source,label] of [['PAY AT PROPERTY','Pay at hotel'],['PAY AT CHECKOUT','Pay at checkout'],['POST-PAID','Pay at hotel']]){
+    day.lodging='Example Hotel — '+source;
+    for(const markup of [ctx.stayWidget(day,ctx.overnightLabel(0,{showAmenities:true})),ctx.accommodationCards(),ctx.hotelCard(hotel)]){
+      assert.doesNotMatch(markup.slice(0,markup.indexOf('</summary>')),/Pay at hotel|Pay at checkout/);
+      assert.ok(markup.includes('· '+label),'Other recorded payment states follow the same cost-line rule');
+    }
+  }
+  day.lodging='Example Hotel — PREPAID';
+  assert.match(html,/\.stay-cost\{[^}]*white-space:normal/,'Longer cost/payment lines wrap naturally instead of scrolling');
+  assert.match(html,/\.stay-cost \.stay-payment\{[^}]*white-space:nowrap/,'Payment label stays together when it wraps');
+  assert.equal(ctx.stayName({ displayName: 'JI Hotel · TBC' }), 'JI Hotel · To confirm');
+  stay.displayName=['Example Hotel · TBC','示例酒店 · 待确认'];
+  for(const language of ['en','zh-Hans']){
+    ctx.document.documentElement.lang=language;
+    const label=ctx.overnightLabel(0,{overview:true});
+    assert.doesNotMatch(label,/To confirm|待确认|TBC|Prepaid|Shortlisted/);
+    assert.ok(label.includes(language==='en'?'Example Hotel':'示例酒店'));
+  }
+  delete stay.displayName;
+
+  assert.equal(ctx.stayDisplayLabel('JI Hotel · SGD · ZZ101 · CONFIRMED'), 'JI Hotel · SGD · ZZ101 · Confirmed');
+  ctx.document.documentElement.lang = 'zh-Hans';
+  assert.equal(ctx.stayDisplayLabel('已确认 · 已预付'), '已确认 · 已预付');
+  day.lodging = 'Example Hotel — PREPAID';
+  // Replacing the shared component must affect every public accommodation entry
+  // point. A bespoke template in any of these paths fails this regression.
+  const calls = [];
+  ctx.accommodationWidget = (record, headline, options = {}) => {
+    calls.push({ record, headline, context: options.context ?? 'day' });
+    return 'SHARED-ACCOMMODATION-COMPONENT';
+  };
+  assert.equal(ctx.stayWidget(day, 'Daily heading'), 'SHARED-ACCOMMODATION-COMPONENT');
+  assert.equal(ctx.hotelCard(hotel), 'SHARED-ACCOMMODATION-COMPONENT');
+  assert.match(ctx.accommodationCards(), /SHARED-ACCOMMODATION-COMPONENT/);
+  assert.deepEqual(calls.map(call => call.context), ['day', 'standalone', 'bookings']);
+  assert.ok(calls.every(call => call.record.name === 'Example Hotel' && call.headline), 'Every entry point passes its stay and summary to the shared component');
+  assert.equal(JSON.stringify(tripData), before, 'Hotel display preserves source data');
+  console.log('Shared collapsed hotel details, bilingual names, one cost line above addresses, amenities and useful booking conditions passed.');
+}
+
+function checkAirlinePassengerStandard() {
+  const travellers = [
+    { en: 'Example <A>', zh: '示例<甲>', bookingCode: 'SYNTHETIC', seat: '19D', cabin: 'Business Class (X)', ticket: 'https://example.org/ticket?a=1&b=2' },
+    { en: 'Example B', zh: '示例乙', bookingCode: 'synthetic', seat: '12 A', cabin: 'Economy H' },
+    { en: 'Example C', zh: '示例丙', bookingCode: 'SYNTHETIC', cabin: 'Premium Economy' },
+    { en: 'Example D', zh: '示例丁', bookingCode: 'SYNTHETIC', seat: '3F' },
+    { en: 'Example E', zh: '示例戊', bookingCode: 'SYNTHETIC', cabin: 'Unconfirmed' }
+  ].map(person => Object.freeze({ ...person, baggage: 'PRIVATE BAGGAGE', status: 'PRIVATE STATUS', fareClass: 'PRIVATE FARE' }));
+  const flights = ['ZZ101', 'YY202', 'XX303'].map((number, index) => Object.freeze({
+    number, date: '2099-01-0' + (index + 1), route: 'Origin → Destination', routeZh: '起点 → 终点',
+    time: '07:00–11:40', travellers: Object.freeze([...travellers])
+  }));
+  const tripData = { sections: { bookings: { flights: Object.freeze(flights) } } };
+  const before = JSON.stringify(tripData);
+  const ctx = renderer(['flightCards', 'flightPassenger', 'flightCabin', 'flightHeading', 'flightTime', 'formatTimes', 'lineIcon', 'documentLink', 'externalUrl'], { tripData, panel: { addEventListener: () => {} } });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    assert.notEqual(ctx.lineIcon('seat'), ctx.lineIcon('cabin'), 'Seat and class must have distinct icons');
+    for (const date of [undefined, ...flights.map(flight => flight.date)]) {
+      const output = ctx.flightCards(date);
+      const count = date ? 1 : flights.length;
+      const rows = [...output.matchAll(/<div class="flight-passenger">([\s\S]*?)<\/div>/g)].map(match => match[1]);
+      assert.equal(rows.length, count * travellers.length, 'Every carrier uses passenger rows in both views');
+      assert.equal((output.match(/<strong aria-label=/g) ?? []).length, count, 'Reference appears once per booking group');
+      assert.doesNotMatch(output, /flight-seat-note|Seats not on file|Some seats not on file|尚未收录座位|部分座位尚未收录/, 'Per-passenger missing indicators replace the redundant flight-wide notice');
+      for (let index = 0; index < rows.length; index++) {
+        const row = rows[index], person = travellers[index % travellers.length];
+        const name = language === 'en' ? person.en : person.zh;
+        assert.ok(row.startsWith('<strong>' + name.replaceAll('<', '&lt;').replaceAll('>', '&gt;') + '</strong>'), 'Name comes first and is escaped');
+        const slots = [...row.matchAll(/class="(flight-seat|flight-cabin|action)"/g)].map(match => match[1]);
+        const expected = ['flight-seat','flight-cabin','action'];
+        if (person.seat) {
+          assert.ok(row.includes(ctx.lineIcon('seat') + person.seat.replace(/^(\d+)\s*([A-Z])$/i, '$1 $2') + '</button>'), 'Recorded seat has its icon, readable spacing and consistent button');
+        }
+        if (index % travellers.length < 3) {
+          const label = (language === 'en' ? ['Business', 'Economy', 'Premium Economy'] : ['商务舱', '经济舱', '豪华经济舱'])[index % travellers.length];
+          assert.ok(row.includes(ctx.lineIcon('cabin') + label + '</span>'), 'Each recorded class has its own icon and short label');
+        }
+        if (person.ticket) {
+          assert.match(row, /href="https:\/\/example.org\/ticket\?a=1&amp;b=2"/);
+          assert.ok(row.endsWith((language === 'en' ? 'E-ticket' : '电子机票') + '</a>'), 'Ticket is the final action');
+        }
+        assert.deepEqual(slots, expected, 'Name, seat, class, ticket slots remain present and ordered for every passenger');
+        const missingFields=Number(!person.seat)+Number(index%travellers.length>=3);
+        assert.equal((row.match(/class="flight-missing"/g)??[]).length,missingFields);
+        assert.ok(row.includes(ctx.lineIcon('seat'))&&row.includes(ctx.lineIcon('cabin')),'Both distinct icons remain when fields are missing');
+        if(missingFields)assert.ok(row.includes(language==='en'?'Missing':'缺失'));
+        if(!person.ticket){
+          assert.match(row,/<button type="button" class="action" data-missing="true" disabled aria-label=/);
+          assert.doesNotMatch(row, /href=/, 'Missing ticket is never a fake or empty link');
+          assert.ok(row.endsWith((language==='en'?'E-ticket':'电子机票')+'</button>'));
+        }else assert.doesNotMatch(row,/data-missing="true"/);
+
+      }
+      assert.doesNotMatch(output, /PRIVATE|\(X\)|Economy H|Business Class|Unconfirmed/, 'Source-only metadata and fare codes never leak');
+      for (const flight of flights) assert.equal(output.includes(flight.number), !date || flight.date === date, 'Day view only shows its own flights');
+    }
+  }
+  assert.equal(JSON.stringify(tripData), before, 'Rendering preserves the complete immutable source');
+  // A future trip must inherit the same row without destination/carrier setup.
+  const combinations=Array.from({length:8},(_,mask)=>Object.freeze({
+    id:'future-'+mask,en:'Future traveller '+mask,zh:'未来旅客'+mask,
+    ...(mask&1?{seat:'7C'}:{}),...(mask&2?{cabin:'Business'}:{}),
+    ...(mask&4?{ticket:'https://example.org/future-ticket-'+mask}: {})
+  }));
+  const futureTrip={sections:{bookings:{flights:[{number:'ZZ909',date:'2199-06-12',route:'New origin → New destination',routeZh:'新起点 → 新目的地',time:'08:00–10:00',travellers:combinations}]}}};
+  const untouched=JSON.stringify(futureTrip);
+  ctx.tripData=futureTrip;
+  for(const language of ['en','zh-Hans']){
+    ctx.document.documentElement.lang=language;
+    for(const date of [undefined,'2199-06-12']){
+      const cards=ctx.flightCards(date);
+      assert.equal((cards.match(/class="flight-passengers"/g)??[]).length,1,'Passenger columns share one alignment grid per flight');
+      const rows=[...cards.matchAll(/<div class="flight-passenger">([\s\S]*?)<\/div>/g)].map(match=>match[1]);
+      assert.equal(rows.length,8);
+      rows.forEach((row,mask)=>{
+        assert.deepEqual([...row.matchAll(/class="(flight-seat|flight-cabin|action)"/g)].map(match=>match[1]),['flight-seat','flight-cabin','action']);
+        assert.equal((row.match(/class="flight-missing"/g)??[]).length,Number(!(mask&1))+Number(!(mask&2)));
+        assert.equal((row.match(/data-missing="true" disabled/g)??[]).length,Number(!(mask&4)));
+      });
+      assert.doesNotMatch(cards,/Seats not on file|Some seats not on file|尚未收录座位|部分座位尚未收录/);
+    }
+  }
+  assert.equal(JSON.stringify(futureTrip),untouched);
+  const calls=[];
+  ctx.flightPassenger=person=>{calls.push(person.id);return 'SHARED-FLIGHT-PASSENGER';};
+  assert.equal((ctx.flightCards().match(/SHARED-FLIGHT-PASSENGER/g)??[]).length,8,'Future trips delegate every passenger to the approved component');
+  assert.deepEqual(calls,combinations.map(person=>person.id));
+  assert.match(html,/\.flight-missing\{[^}]*border:1px dotted[^}]*border-radius:999px/,'Missing values retain the dotted capsule');
+  assert.match(html,/\.flight-passenger \.action\[data-missing\]\{[^}]*border:1px dotted/,'Missing tickets retain the dotted button outline');
+  assert.match(html,/\.flight-passengers\{[^}]*grid-template-columns:minmax\(0,1fr\) max-content fit-content\(24%\) fit-content\(28%\)/,'Names can wrap while seat, cabin and ticket columns stay aligned');
+  assert.match(html,/\.flight-passengers \.flight-party\{[^}]*grid-template-columns:subgrid/,'Booking groups share the same passenger column widths');
+  assert.match(html,/\.flight-passengers \.flight-passenger\{[^}]*grid-template-columns:subgrid/,'Passenger rows inherit the flight-wide columns');
+  console.log('All-airline passenger standard passed in day and Bookings views, both languages, with missing and mixed classes.');
+}
+
+function checkFlightSeatPopup() {
+ const flight={number:'ZZ404',date:'2199-03-05',route:'Origin → Destination',routeZh:'起点 → 终点',aircraftLayout:{seatGroups:[['A','B','C'],['D','E','F']]},travellers:[
+  {id:'unmatched-id',portrait:'prepared-face',en:'Example A',zh:'示例甲',seat:'17D',cabin:'Business'},
+  {en:'Example B',zh:'示例乙',seat:'17A',cabin:'Business'},
+  {en:'Example C',zh:'示例丙',seat:'18D',cabin:'Economy'},
+  {en:'Example <D>',zh:'示例<丁>'}
+ ]};
+ const tripData={images:{'prepared-face':{path:'/images/example/portrait.webp',alt:['Prepared portrait','已准备头像']}},sections:{overview:{participants:[]},bookings:{flights:[flight]}}},before=JSON.stringify(tripData);
+ const dialogs=[];let focusCount=0;
+ const doc={documentElement:{lang:'en'},activeElement:{focus(){focusCount++;}},body:{append(dialog){dialogs.push(dialog);}},createElement(tag){
+  assert.equal(tag,'dialog');const events={},closeButton={};
+  return {events,closeButton,attributes:{},setAttribute(name,value){this.attributes[name]=value;},
+   querySelector(){return {addEventListener(type,fn){closeButton[type]=fn;}};},
+   addEventListener(type,fn){events[type]=fn;},showModal(){this.open=true;},close(){this.open=false;events.close();},remove(){this.removed=true;},
+   getBoundingClientRect(){return {left:10,right:200,top:10,bottom:200};}};
+ }};
+ const ctx=renderer(['flightSeatContent','openFlightSeats','flightCabin'],{tripData,document:doc});
+ for(const language of ['en','zh-Hans']){
+  doc.documentElement.lang=language;
+  const content=ctx.flightSeatContent(flight);
+  assert.ok(content.indexOf('data-seat="17A"')<content.indexOf('data-seat="17D"'),'Source groups determine seat order');
+  assert.ok(content.indexOf('data-seat="17F"')<content.indexOf('data-seat="18A"'),'Only assigned row numbers are expanded');
+  assert.equal((content.match(/class="seat-person is-assigned"/g)??[]).length,3);
+  assert.equal((content.match(/class="seat-person is-unassigned"/g)??[]).length,9);
+  assert.equal((content.match(/class="seat-aisle"/g)??[]).length,2,'Each recorded row has its supplied aisle');
+  assert.ok(content.includes('/images/example/portrait.webp'),'Explicit portrait survives unmatched participant ID');
+  const reordered=ctx.flightSeatContent({...flight,aircraftLayout:{seatGroups:[['F','D','E'],['C','A','B']]}});
+  const positions=['17F','17D','17E','17C','17A','17B'].map(seat=>reordered.indexOf('data-seat="'+seat+'"'));
+  assert.ok(positions.every((position,index)=>position>=0&&(!index||position>positions[index-1])),'Preserve exact group and letter order; never alphabetically infer a layout');
+  assert.doesNotMatch(content,/Boeing|Airbus|1-2-1|bookingCode|href=|aisle positions unverified|Available|空座/,'No inferred aircraft, availability, booking or ticket data');
+  assert.ok(content.includes(language==='en'?'Aisle':'过道'));
+  ctx.openFlightSeats(0);let dialog=dialogs.at(-1);
+  assert.equal(dialog.open,true);assert.equal(dialog.attributes['aria-labelledby'],'flight-seats-title');
+  dialog.closeButton.click();assert.equal(dialog.removed,true);assert.equal(dialog.open,false);
+  ctx.openFlightSeats(0);dialog=dialogs.at(-1);
+  dialog.events.click({target:dialog,clientX:50,clientY:50});assert.equal(dialog.open,true,'Clicking dialog padding does not dismiss it');
+  dialog.events.click({target:dialog,clientX:0,clientY:0});assert.equal(dialog.removed,true,'Backdrop closes the popup');
+ }
+ const previousCount=dialogs.length;ctx.openFlightSeats(999);assert.equal(dialogs.length,previousCount);
+ assert.equal(focusCount,4,'Closing returns focus to the trigger');
+ assert.equal(JSON.stringify(tripData),before,'Seat popup never changes source assignments');
+ const pending=ctx.flightSeatContent({...flight,travellers:[{en:'Example',cabin:'Business'}]});assert.equal(pending,'');
+ for(const invalid of [{...flight,aircraftLayout:undefined},{...flight,scope:'pre-trip'},{...flight,aircraftLayout:{seatGroups:[['A'],['A']]}},{...flight,aircraftLayout:{...flight.aircraftLayout,unexpected:true}},{...flight,travellers:[{seat:'17D'},{seat:'17D'}]},{...flight,travellers:[{seat:'17K'}]}]){
+  for(const language of ['en','zh-Hans']){
+   doc.documentElement.lang=language;const fallback=ctx.flightSeatContent(invalid);
+   assert.match(fallback,/class="seat-assignment-list"/,'Unknown layouts still show recorded assignments');
+   assert.ok(fallback.includes(language==='en'?'layout not verified':'布局尚未核实'));
+   assert.doesNotMatch(fallback,/class="seat-layout"|class="seat-aisle"|data-assigned=|data-seat=|href=/,'Fallback never invents geometry or exposes document links');
+   for(const person of invalid.travellers.filter(person=>person.seat))assert.ok(fallback.includes(person.seat.replace(/^(\d+)([A-Z])$/,'$1 $2')));
+  }
+  tripData.sections.bookings.flights.push(invalid);const count=dialogs.length;ctx.openFlightSeats(tripData.sections.bookings.flights.length-1);assert.equal(dialogs.length,count+1);dialogs.at(-1).close();
+ }
+ tripData.sections.bookings.flights.splice(1);assert.equal(JSON.stringify(tripData),before);
+ // Shared spacing now has token bounds and component bindings in check-design.cjs;
+ // test-design.cjs proves both cramped and oversized regressions fail those contracts.
+ console.log('Verified seat groups retain source order, assigned and neutral seats, explicit portraits, bilingual modal behavior and source immutability; unknown/pre-trip diagrams stay hidden.');
 }
 
 function checkFlightFinanceAndJourneys() {
@@ -245,7 +615,7 @@ function checkFlightFinanceAndJourneys() {
       { en: 'Synthetic Person C', zh: '示例丙', bookingCode: 'TEST-B' }
     ] };
   const tripData = { sections: { bookings: { flights: [flight] }, finances: { currency: 'SGD', byCategory: { Flights: 300000, Activities: 15194 } } }, images: {} };
-  const ctx = renderer(['flightCards', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl'], {
+  const ctx = renderer(['flightCards', 'flightPassenger', 'flightCabin', 'flightHeading', 'flightTime', 'formatTimes', 'bookingFinances', 'journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl'], {
     tripData, panel: { addEventListener: () => {} }, lineIcon: () => '', documentLink: (label, url) => url ? '<a href="'+url+'">'+label+'</a>' : '',
     mapsButton: (label, url) => '<a href="'+url+'">'+label+'</a>'
   });
@@ -271,6 +641,34 @@ function checkFlightFinanceAndJourneys() {
   }
   ctx.document.documentElement.lang = 'en';
   assert.match(ctx.flightCards(), /SQ622 · Singapore \(T2\) → Osaka Kansai/);
+  flight.travellers.forEach(person => { person.cabin = 'Economy (X)'; person.baggage = '30 kg'; person.status = 'Confirmed'; });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const output = ctx.flightCards();
+    assert.equal((output.match(language === 'en' ? />Economy<\/span>/g : />经济舱<\/span>/g) ?? []).length, 3, 'Cabin appears in each passenger row');
+    assert.equal((output.match(/class="flight-cabin"[^>]*><svg/g) ?? []).length, 3, 'Each cabin label has its own class icon');
+    for (const reference of output.matchAll(/<div class="flight-party"><p>([\s\S]*?)<\/p>/g)) {
+      assert.doesNotMatch(reference[1], /flight-cabin/, 'Booking reference line contains no shared class label');
+    }
+    assert.match(output, /<\/svg>12 A<\/button>/, 'Seat number and letter have readable display spacing');
+    assert.doesNotMatch(output, /\(X\)|30 kg|Confirmed|Baggage|行李|Status|状态/, 'Fare code, baggage and status remain hidden');
+    assert.equal((output.match(/class="flight-missing"/g) ?? []).length, 1, 'Missing seat stays beside its passenger with its icon');
+    assert.doesNotMatch(output,/flight-seat-note/);
+    assert.match(output, /12A/); assert.match(output, /12B/); assert.match(output, /synthetic-ticket/);
+  }
+  flight.travellers[1].cabin = 'Business';
+  const sourceMetadata = JSON.stringify(flight);
+  ctx.document.documentElement.lang = 'en';
+  const mixed = ctx.flightCards();
+  assert.match(mixed, /Business/); assert.match(mixed, /Economy/);
+  assert.doesNotMatch(mixed, /\(X\)|30 kg|Confirmed/, 'Mixed cabins retain only the generic class label');
+  flight.travellers[1].cabin = undefined;
+  assert.equal(ctx.flightCabin(undefined), '', 'Never infer an unrecorded cabin');
+  assert.doesNotMatch(ctx.flightCards(), /Business/, 'A passenger without a recorded class does not inherit it from the group');
+  flight.travellers[1].cabin = 'Business';
+  assert.equal(JSON.stringify(flight), sourceMetadata, 'Display filtering preserves complete source records');
+  flight.travellers = [{ cabin: 'Economy', baggage: '30 kg', status: 'Confirmed' }];
+  assert.match(ctx.flightCards(), /flight-summary/, 'Hidden metadata alone must not create a blank passenger row');
   flight.travellers = [{}];
   const summary = ctx.flightCards();
   assert.match(summary, /flight-summary/); assert.doesNotMatch(summary, /<details|<summary/);
@@ -288,8 +686,8 @@ function checkJourneyTimelineAndGuideSources() {
     legs: [{ from: ['Hotel', '酒店'], to: ['Temple', '寺庙'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
   const route = { journey: [group], stops: [{ sourceOrder: 1 }, { sourceOrder: 1, title: ['Museum', '博物馆'], leg: {} }, { sourceOrder: 2 }] };
   const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
-  const ctx = renderer(['routeStop', 'journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes',
-    'attractionGuide', 'highlightCards', 'guideList', 'guideGallery', 'guideShops', 'guideRestaurants',
+  const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes',
+    'attractionGuide', 'guideSection', 'highlightCards', 'guideList', 'guideGallery', 'guideShops', 'guideRestaurants',
     'practicalInfo', 'guideAlternative', 'guidePrice'], {
     tripData, walkingDetails: () => '', routeLeg: leg => leg ? '<div>INTRA-ATTRACTION-LEG</div>' : '',
     timedStop: (title, time, content) => '<article>'+title+content+'</article>', mapsButton: (label, url) => '<a class="test-map-action" href="'+url+'">'+label+'</a>', documentLink: () => '<a>Action</a>',
@@ -331,7 +729,7 @@ function checkContinuousJourney() {
       { from: ['Last Station', '末站'], to: ['Example Garden', '示例花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: direction('Last Station', 'Example Garden', 'walking'), note: ['Use the north exit.', '请从北出口出站。'] }
     ] };
   const original = JSON.stringify(group);
-  const ctx = renderer(['journeyGroups', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes'], {
+  const ctx = renderer(['journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes'], {
     mapsButton: (label, href) => '<a class="primary-journey-map" href="'+href+'">'+label+'</a>'
   });
   const url = new URL(ctx.journeyMap(group));
@@ -342,12 +740,17 @@ function checkContinuousJourney() {
   for (const language of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = language;
     const rendered = ctx.journeyGroups({ journey: [group] }, 'before', 1);
+    const extra='<p>'+ (language==='en'?'Drop bags and rest.':'寄存行李并休息。')+'</p>';
+    const withNote=ctx.journeyGroups({journey:[group,{...group,id:'second'}]},'before',1,extra);
+    assert.equal(withNote.split(extra).length-1,1,'Supplemental transfer instructions appear once even with several journey groups');
+    assert.ok(withNote.indexOf(extra)>withNote.indexOf('<details class="journey-group">'));
+    assert.ok(withNote.indexOf(extra)<withNote.indexOf('<ol class="journey-steps">'),'Instructions sit inside the first journey before its legs');
     assert.equal((rendered.match(/class="primary-journey-map"/g) ?? []).length, 1, 'One primary map action for a continuous journey');
     assert.equal((rendered.match(/class="journey-path"/g) ?? []).length, 3, 'Every transfer remains available');
     assert.match(rendered, /<details class="journey-map-references"><summary>/, 'Individual maps are secondary and closed by default');
     assert.doesNotMatch(rendered, /Map for this leg|这一段地图/);
     for (const leg of group.legs) assert.ok(rendered.includes(leg.map.replaceAll('&', '&amp;')), 'Preserve every original map reference');
-    assert.match(rendered, language === 'en' ? /Google Maps may suggest different services/ : /Google 地图可能推荐不同班次/);
+    assert.doesNotMatch(rendered, /Google Maps may suggest different services|Google 地图可能推荐不同班次/);
     assert.match(rendered, language === 'en' ? /Use the north exit/ : /请从北出口出站/);
   }
   assert.equal(JSON.stringify(group), original, 'Presentation must not rewrite the saved journey');
@@ -393,10 +796,14 @@ function checkDatePaging() {
     assert.equal(buttons[0].disabled, true);
     assert.equal(buttons.at(-1).attributes['aria-label'], language === 'en' ? 'Next page of dates' : '下一页日期');
     for (let page = 1; page <= 4; page++) buttons.at(-1).click();
-    assert.deepEqual(dates(), [21, 22, 23], 'Four arrow taps reach the last page of a 23-day trip');
+    assert.deepEqual(dates(), [19, 20, 21, 22, 23], 'The final page fills all five slots and ends beside the next arrow');
     assert.equal(selected, undefined, 'Paging dates must not change the open itinerary');
     assert.equal(buttons.at(-1).disabled, true);
     assert.equal(focused, buttons[1], 'At the last page, focus moves from the disabled arrow to a date');
+    buttons[1].click();
+    assert.equal(selected,18,'An overlapping date opens its exact itinerary');
+    assert.deepEqual(dates(),[19,20,21,22,23],'Selecting an overlapping date retains the visible page');
+    assert.equal(focused.attributes['aria-current'],'date');
     buttons[0].click();
     assert.deepEqual(dates(), [16, 17, 18, 19, 20], 'Left arrow moves back one full page');
     assert.equal(buttons[0].attributes['aria-label'], language === 'en' ? 'Previous page of dates' : '上一页日期');
@@ -405,6 +812,22 @@ function checkDatePaging() {
     assert.equal(focused.attributes['aria-current'], 'date');
     ctx.updateDayNavigation(0);
     assert.equal(buttons[1].attributes['aria-current'], 'date');
+    for(const length of [1,3,5,6,8,10,11,23]) {
+      ctx.trip=Array.from({length},(_,index)=>({index}));
+      ctx.updateDayNavigation(length-1);
+      const expected=Array.from({length:Math.min(5,length)},(_,index)=>Math.max(1,length-4)+index);
+      assert.deepEqual(dates(),expected,'Final window stays full for trip length '+length);
+      assert.equal(buttons.at(-1).disabled,true);
+      assert.equal(buttons[0].disabled,length<=5);
+      assert.equal(buttons.at(-2).attributes['aria-current'],'date');
+      const lastPage=Math.ceil(length/5)-1;
+      for(let page=0;page<=lastPage;page++) {
+        ctx.updateDayNavigation(0,page);
+        assert.equal(dates().length,Math.min(5,length));
+        assert.ok(dates().every(date=>date>=1&&date<=length));
+        if(page===lastPage)assert.deepEqual(dates(),expected);
+      }
+    }
   }
   console.log('Date arrows page five dates without changing the itinerary; long-trip boundaries, date selection, focus and bilingual labels passed.');
 }
@@ -421,9 +844,821 @@ function checkBrokenHighlightPhoto() {
   console.log('Broken highlight photographs fall back to text without a pending/unavailable box.');
 }
 
+function checkSingleFlightWidget() {
+  const day = { date: '2099-01-01', stops: [{ title: ['ZZ101 Airport A → Airport B', 'ZZ101 机场甲 → 机场乙'],
+    type: ['Flight', '航班'], time: '07:00–11:40', note: ['Parents connect the previous day.', '父母于前一天接驳。'] }] };
+  const route = { stops: [{ sourceOrder: 1 }], journey: [] };
+  const tripData = { sections: { route: { [day.date]: route }, bookings: { flights: [{ date: day.date, number: 'ZZ101' }] } }, schedules: {}, images: {} };
+  const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
+    tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => '',
+    timedStop: title => '<details class="test-flight-stop">'+title+'</details>'
+  });
+  const before = JSON.stringify({ day, tripData });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const result = ctx.routeStop(route.stops[0], 0, day);
+    assert.doesNotMatch(result, /test-flight-stop|ZZ101|07:00/);
+    assert.match(result, /^<div class="timeline-note"><p>/, 'Standalone flight notes stay in the content column beside the rail');
+    assert.match(result, language === 'en' ? /Parents connect the previous day/ : /父母于前一天接驳/);
+  }
+  assert.equal(JSON.stringify({ day, tripData }), before, 'Display deduplication preserves source records');
+  for (const change of [{ number: 'ZZ10' }, { number: 'ZZ101', date: '2099-01-02' }]) {
+    Object.assign(tripData.sections.bookings.flights[0], { date: day.date, number: 'ZZ101' }, change);
+    assert.match(ctx.routeStop(route.stops[0], 0, day), /test-flight-stop/, 'Different flights and dates keep their timeline cards');
+  }
+  tripData.sections.bookings.flights = [];
+  assert.match(ctx.routeStop(route.stops[0], 0, day), /test-flight-stop/, 'Without a booking widget, keep the flight stop');
+  console.log('One flight widget per matched flight/date; unique bilingual notes and source data retained; unmatched flights keep timeline cards.');
+}
+
+function checkTransferThenCheckIn() {
+  const day = { date: '2099-01-01', stops: [
+    { type: ['Transit (On Demand)', '交通'], title: ['Airport → hotel', '机场 → 酒店'], note: ['Drop bags and rest.', '寄存行李并休息。'] },
+    { type: ['Accommodation', '住宿'], title: ['Hotel check-in', '酒店入住'], note: ['Hotel not booked.', '酒店尚未预订。'] }
+  ] };
+  const route = { stops: [{ sourceOrder: 1, estimatedSteps: 300, walkingEstimate: {} }, { sourceOrder: 2 }], journey: [{ placement: 'before', sourceOrder: 1 }] };
+  const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
+  let hasJourney = true;
+  const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
+    tripData, journeyGroups: (_route, _placement, order, body) => hasJourney && order === 1 ? '<details>Taxi · ~50–75 min'+body+'</details>' : '',
+    routeLeg: () => '', walkingDetails: info => info ? '<details>Walking and access</details>' : '', attractionGuide: () => '',
+    timedStop: title => '<details class="test-stop">'+title+'</details>'
+  });
+  const before = JSON.stringify({ day, tripData });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const output = route.stops.map((stop, index) => ctx.routeStop(stop, index, day)).join('');
+    assert.equal((output.match(/<details/g) ?? []).length, 2, 'Journey followed directly by check-in; no duplicate transfer or walking-estimate widget');
+    assert.match(output, /Taxi · ~50–75 min/);
+    assert.match(output, /Taxi · ~50–75 min<p>[\s\S]*?<\/p><\/details>/, 'Routine transfer instructions belong inside the journey disclosure');
+    assert.doesNotMatch(output, /timeline-note/, 'Routine instructions never float between cards');
+    assert.match(output, language === 'en' ? /Hotel check-in/ : /酒店入住/);
+    assert.match(output, language === 'en' ? /Drop bags and rest/ : /寄存行李并休息/);
+  }
+  assert.equal(JSON.stringify({ day, tripData }), before);
+  hasJourney = false;
+  route.journey = [];
+  assert.match(ctx.routeStop(route.stops[0], 0, day), /test-stop/, 'Transfers without a journey retain their card');
+  console.log('Hotel arrival renders journey then check-in, retaining unique notes and source data; transfers without journeys remain visible.');
+}
+
+function checkBookingStateProse() {
+  const source = { date: '2099-01-01', stops: [{ title: ['Example Hotel', '示例酒店'],
+    type: ['Accommodation', '住宿'], time: ['Check-in', '入住'],
+    note: ['NOT BOOKED · one night; elevator and two rooms. JI Hotel · SGD · ZZ101 · REF8Q', '尚未预订 · 一晚；需电梯及两间房。'] }] };
+  const tripData = { sections: { route: {} }, schedules: {}, images: {} };
+  const ctx = renderer(['routeStop', 'readableParagraph', 'formatTimes', 'bookedFlightForStop', 'bookedHotelForStop'], {
+    tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => '',
+    timedStop: (title, time, body) => '<details><summary>'+title+'</summary>'+body+'</details>'
+  });
+  const before = JSON.stringify(source);
+  for (const lang of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = lang;
+    const output = ctx.routeStop(source.stops[0], 0, source);
+    assert.match(output, lang === 'en' ? /Not booked · one night; elevator and two rooms/ : /尚未预订 · 一晚/);
+    assert.doesNotMatch(output, /NOT BOOKED/);
+    if (lang === 'en') assert.match(output, /JI Hotel · SGD · ZZ101 · REF8Q/, 'Brands, currencies, flight numbers and references stay intact');
+    for (const [raw, display] of [['NOT BOOKED','Not booked'], ['SHORTLISTED','Shortlisted'],
+      ['PENDING','Pending'], ['CONFIRMED','Confirmed'], ['PREPAID','Prepaid']]) {
+      assert.equal(ctx.readableParagraph([raw, '待确认']), '<p>'+(lang === 'en' ? display : '待确认')+'</p>');
+    }
+  }
+  assert.equal(JSON.stringify(source), before, 'Sentence case is a display rule, never a source rewrite');
+}
+
+function checkIncrementalHotelAndWalking() {
+  const day = { date: '2099-01-01', stops: [
+    { title: ['Example Hotel / Station', '示例车站酒店'], type: ['Accommodation', '住宿'], time: ['Check-in', '入住'], note: ['Adjoining rooms pending.', '相邻房间待确认。'] },
+    { title: ['Garden', '花园'], type: ['Visit', '游览'], time: '15:00', note: ['Quiet garden.', '安静的花园。'] }
+  ] };
+  const route = { stops: [{ sourceOrder: 1 }, { sourceOrder: 2, estimatedSteps: 2000, walkingEstimate: { distanceKm: 1.3, movingMinutes: 31 } }] };
+  const hotel = { name: 'Example Hotel · Station', nameZh: '示例车站酒店', dates: [day.date] };
+  const tripData = { sections: { route: { [day.date]: route }, bookings: { hotel } }, schedules: {}, images: {} };
+  const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
+    tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: value => value ? '<details>Step-free entrance</details>' : '', attractionGuide: () => '',
+    hotelCard: () => '<article class="test-hotel">Booking details</article>', stayFor: () => ({ bookingHotel: true }),
+    timedStop: (title, time, body) => '<details class="test-stop">'+title+body+'</details>'
+  });
+  const before = JSON.stringify({ day, tripData });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const hotelOutput = ctx.routeStop(route.stops[0], 0, day);
+    assert.equal((hotelOutput.match(/test-hotel/g) ?? []).length, 1);
+    assert.match(hotelOutput, /class="timed-stop stop"/, 'Hotel check-in uses the same timeline column as other stops');
+    assert.doesNotMatch(hotelOutput, /test-stop/);
+    assert.match(hotelOutput, language === 'en' ? /Adjoining rooms pending/ : /相邻房间待确认/);
+    const garden = ctx.routeStop(route.stops[1], 1, day);
+    assert.doesNotMatch(garden, /Step-free entrance|stop-steps/);
+    route.stops[1].walking = { accessibility: ['Step-free entrance', '无台阶入口'] };
+    assert.match(ctx.routeStop(route.stops[1], 1, day), /Step-free entrance/, 'Retain useful access details');
+    delete route.stops[1].walking;
+    assert.equal(ctx.bookedHotelForStop({ ...day.stops[0], title: ['Different Hotel', '另一酒店'] }, day.date), null);
+    assert.equal(ctx.bookedHotelForStop(day.stops[0], '2099-01-02'), null);
+    day.lodging = 'Example Hotel — PREPAID';
+    const checkIn = ctx.routeStop(route.stops[0], 0, day);
+    assert.doesNotMatch(checkIn, /test-hotel/, 'Linked booking details belong once at the overnight endpoint');
+    assert.match(checkIn, /test-stop/, 'Keep the check-in activity and its incremental notes');
+    assert.match(checkIn, language === 'en' ? /Adjoining rooms pending/ : /相邻房间待确认/);
+    delete day.lodging;
+  }
+  assert.equal(JSON.stringify({ day, tripData }), before, 'Presentation keeps booking and walking records intact');
+  console.log('Hotel check-in uses one booking card with incremental notes; repeated estimate-only disclosures omitted, practical access details preserved.');
+}
+
+function checkNaturalRecommendations() {
+  const ctx = renderer(['dayRecommendation', 'formatTimes'], { sourceLinks: sources => sources?.length ? '<a href="https://example.org/operator">Operator</a>' : '' });
+  const plan = { ahead: ['Take the short riverside loop.', '沿河短逛即可。'], behind: ['Rest if arrival runs late.', '抵达晚则休息。'],
+    next: ['Confirm tomorrow’s departure station.', '确认明天的出发车站。'], sources: ['https://example.org/operator'] };
+  const before = JSON.stringify(plan);
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const output = ctx.dayRecommendation({}, plan);
+    assert.equal((output.match(/<li>/g) ?? []).length, 3);
+    assert.doesNotMatch(output, /<dt>|<dd>|If you’re ahead|If you’re behind|Looking ahead|如果进度|下一步安排/);
+    assert.match(output, language === 'en' ? /short riverside loop/ : /沿河短逛/);
+    assert.match(output, /https:\/\/example.org\/operator/);
+    assert.equal((ctx.dayRecommendation({}, { ahead: plan.ahead, behind: plan.ahead }).match(/<li>/g) ?? []).length, 1, 'Repeat advice once; do not fill a quota');
+    assert.equal(ctx.dayRecommendation({}, {}), '');
+    assert.equal((ctx.dayRecommendation({ recommendation: plan.ahead }).match(/<li>/g) ?? []).length, 1, 'Legacy bilingual notes also use natural bullets');
+  }
+  assert.equal(JSON.stringify(plan), before);
+  console.log('Recommendations use natural bilingual bullets, preserve useful advice and sources, omit empty/repeated items and retain source fields.');
+}
+
+function checkCityGuide() {
+  const ctx = renderer(['renderCityGuide', 'renderPlaceGuides', 'togglePlaceGuide', 'lineIcon', 'readableParagraph', 'guideList', 'sourceLinks', 'externalUrl', 'formatTimes']);
+  const guide = { id: 'example-city', name: ['Example City', '示例城市'], overview: ['A river city.', '河畔城市。'],
+    history: ['A trading port.', '贸易港口。'], culture: ['Local crafts.', '地方工艺。'], significance: ['Regional links.', '区域联系。'],
+    knownFor: [['Markets', '市场']], facts: [['An old river port.', '古老河港。']],
+    sources: [{url:'https://example.org/source',label:['City archive','城市档案']}] };
+  const region = { ...guide, id:'example-region', name:['Example Region','示例地区'], icon:'overview' };
+  const topic = { ...guide, id:'example-craft', name:['Local craft','本地工艺'], shortName:['Craft','工艺'], icon:'pottery' };
+  const config = { cityGuide:guide, regionGuide:region, topicGuides:[topic] }, before=JSON.stringify(config);
+  assert.equal(ctx.renderPlaceGuides(undefined),''); assert.equal(ctx.renderCityGuide(undefined),'');
+  for(const language of ['en','zh-Hans']) {
+    ctx.document.documentElement.lang=language;
+    const markup=ctx.renderPlaceGuides(config);
+    assert.equal((markup.match(/class="place-guide-trigger"/g)??[]).length,3);
+    assert.match(markup,/data-topic-icon="book"/,'Legacy topics retain a safe fallback');
+    for(const icon of ['overview','pottery'])assert.ok(markup.includes('data-topic-icon="'+icon+'"'));
+    for(const icon of ['globe','city','overview','flight','food','cup','train','boat','shopping','attraction','waves','landscape','flower','people','music','pottery','gear','loom','gift','house','mask']){
+      const specific=ctx.renderPlaceGuides({cityGuide:{...guide,icon}});
+      assert.ok(specific.includes(ctx.lineIcon(icon)),'Topic renders its chosen shared icon: '+icon);
+      assert.doesNotMatch(specific,/undefined/);
+    }
+    assert.equal((markup.match(/class="city-guide-body"/g)??[]).length,3);
+    assert.equal((markup.match(/aria-expanded="false"/g)??[]).length,3);
+    assert.equal((markup.match(/role="region"[^>]* hidden/g)??[]).length,3);
+    assert.ok(markup.lastIndexOf('</button>')<markup.indexOf('<section'), 'All controls precede every panel; expanding cannot insert text between buttons');
+    assert.match(markup,language==='en'?/data-short-label="Craft">Craft<\/span>/:/data-short-label="工艺">工艺<\/span>/);
+    assert.match(markup,language==='en'?/aria-label="Craft · Local craft"/:/aria-label="工艺 · 本地工艺"/);
+    assert.doesNotMatch(markup,/>About |>认识/,'Topic buttons show the source topic name without a repeated prefix');
+    for (const field of ['overview', 'history', 'culture', 'significance']) assert.ok(markup.includes(guide[field][language === 'en' ? 0 : 1]));
+    for (const field of ['knownFor', 'facts']) assert.ok(markup.includes(guide[field][0][language === 'en' ? 0 : 1]));
+    assert.match(markup,language==='en'?/<h4>Local craft<\/h4>/:/<h4>本地工艺<\/h4>/,'Expanded panel retains the complete topic title');
+    assert.match(markup,/https:\/\/example.org\/source/);
+    assert.match(ctx.renderPlaceGuides({cityGuide:{...guide,optional:true}}),language==='en'?/optional visit/:/可选行程/);
+    assert.equal((ctx.renderPlaceGuides({regionGuide:region}).match(/class="place-guide-trigger"/g)??[]).length,1);
+    assert.match(markup,/aria-controls="place-guide-panel-example-craft"/);
+    assert.match(markup,/aria-labelledby="place-guide-trigger-example-craft"/);
+    assert.doesNotMatch(markup,/<details class="city-guide"/, 'Expanded native details must not resize a button in the shared row');
+    const panels=[guide,region,topic].map(item=>({id:'place-guide-panel-'+item.id,hidden:true}));
+    const buttons=panels.map(item=>({attrs:{'aria-expanded':'false','aria-controls':item.id},
+      getAttribute(key){return this.attrs[key]},setAttribute(key,value){this.attrs[key]=value},closest(){return root}}));
+    const root={querySelectorAll:selector=>selector==='[data-place-guide]'?buttons:panels};
+    ctx.togglePlaceGuide(buttons[1]); assert.equal(panels[1].hidden,false); assert.equal(buttons[1].attrs['aria-expanded'],'true');
+    ctx.togglePlaceGuide(buttons[2]); assert.equal(panels[1].hidden,true); assert.equal(panels[2].hidden,false);
+    assert.equal(buttons[1].attrs['aria-expanded'],'false');
+    ctx.togglePlaceGuide(buttons[2]); assert.ok(panels.every(item=>item.hidden));
+  }
+  assert.equal(JSON.stringify(config),before);
+  ctx.document.documentElement.lang='en';
+  assert.match(ctx.renderPlaceGuides({cityGuide:{...guide,name:['City <script>','示例城市']}}),/City &lt;script&gt;/);
+  assert.match(sourceForFunction('show'), /renderPlaceGuides\(header\)/);
+  assert.match(sourceForFunction('show'), /fitPlaceGuideLabels\(panel\.querySelector/);
+  assert.match(sourceForFunction('init'), /ResizeObserver/);
+  checkFittingTopicLabels();
+  assert.match(html,/\.place-guide-actions\{display:grid;grid-template-columns:repeat\(3,auto\)/);
+  assert.match(html,/\.place-guide-trigger\{[^}]*min-width:0;[^}]*white-space:nowrap/);
+  assert.doesNotMatch(html,/\.place-guide-actions\{[^}]*overflow/,'Topic rows cannot scroll or clip their contents');
+  assert.doesNotMatch(html,/\.place-guides>\.city-guide\[open\]\{flex-basis:100%/);
+  assert.match(script,/event.target.closest\('\[data-place-guide\]'\)/);
+  console.log('Daily topics keep a stable button group before hidden full-width panels, one active panel, bilingual labels and source content; actual browser geometry remains separate.');
+}
+
+
+function checkFittingTopicLabels() {
+  const ctx=renderer(['fitPlaceGuideLabels']);
+  for(const pairs of [
+    [['City','Example city'],['Food','Local food'],['Craft','Local craft']],
+    [['城市','示例城市'],['美食','地方美食'],['工艺','本地工艺']]
+  ]) {
+    let available=60;
+    const labels=pairs.map(([shortLabel,fullLabel])=>({dataset:{shortLabel,fullLabel},textContent:shortLabel}));
+    const total=()=>labels.reduce((n,label)=>n+[...label.textContent].length*5+12,0);
+    const row={get clientWidth(){return available},get scrollWidth(){return Math.max(available,total())},querySelectorAll:selector=>selector==='[data-topic-label]'?labels:buttons};
+    const buttons=labels.map(label=>({get clientWidth(){return [...label.textContent].length*5+12},get scrollWidth(){return this.clientWidth}}));
+    const compact=pairs.map(pair=>pair[0]),full=pairs.map(pair=>pair[1]);
+    available=compact.reduce((n,label)=>n+[...label].length*5+12,0);
+    ctx.fitPlaceGuideLabels(row);assert.deepEqual(labels.map(label=>label.textContent),compact);
+    available=total()+1000;ctx.fitPlaceGuideLabels(row);assert.deepEqual(labels.map(label=>label.textContent),full,'Restore full source names when there is room');
+    available=compact.reduce((n,label)=>n+[...label].length*5+12,0);
+    ctx.fitPlaceGuideLabels(row);assert.deepEqual(labels.map(label=>label.textContent),compact,'Return to short source labels after narrowing');
+    assert.ok(row.scrollWidth<=row.clientWidth,'Never retain an expansion that overflows the row');
+    available+=([...(full[1])].length-[...(compact[1])].length)*5;
+    ctx.fitPlaceGuideLabels(row);assert.ok(labels.some(label=>label.textContent===label.dataset.fullLabel),'Use spare room for a fuller label even if all full names cannot fit');
+    assert.ok(row.scrollWidth<=row.clientWidth);
+    available=1000;
+    Object.defineProperty(buttons[0],'scrollWidth',{get(){return labels[0].textContent===full[0]?this.clientWidth+10:this.clientWidth}});
+    ctx.fitPlaceGuideLabels(row);assert.equal(labels[0].textContent,compact[0],'Check individual button overflow as well as row overflow');
+    available=0;ctx.fitPlaceGuideLabels(row);ctx.fitPlaceGuideLabels(null);
+    assert.deepEqual(labels.map(label=>[label.dataset.shortLabel,label.dataset.fullLabel]),pairs,'Responsive fitting does not rewrite source labels');
+  }
+}
+
+function checkAllDayTimelines() {
+  const day = { date: '2099-01-01', summary: 'Example day', stops: [
+    { title: ['Example garden', '示例花园'], type: ['Attraction', '景点'], time: '09:00', note: ['Garden visit.', '参观花园。'] }
+  ] };
+  const dinner = { intro: ['Choose one restaurant.', '选择一家餐厅。'], city: 'Example City', from: 'hotel',
+    directionLabel: ['Directions', '路线'], groups: [[['Local food', '当地美食'], [
+      { name: 'Example Restaurant', dish: ['Regional dish', '地方菜'], queue: ['Walk-in', '现场候位'], source: 'https://example.org/restaurant' }
+    ]]] };
+  const helpers = ['timedStop', 'timelineMarker', 'timelineIcon', 'activityIcon', 'lineIcon', 'formatTimes'];
+  const ctx = renderer(['routePanel', 'dinnerOptions', ...helpers], {
+    trip: [day], mapPanel: () => '', dailyWalking: () => '', image: () => '',
+    routeStop: () => '<article data-stop="garden"></article>',
+    hotelEndpoint: () => '<div class="hotel-endpoint">Example Hotel</div>',
+    journeyGroups: (_route, placement) => '<div data-placement="'+placement+'"></div>',
+    mapsDirections: () => 'https://example.org/map', point: () => [0, 0, 'Example Hotel'], externalUrl: url => url
+  });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const out = ctx.routePanel({ stops: [{}], dinner }, day);
+    const rail = out.match(/^<section class="day-timeline">([\s\S]*)<\/section>$/)?.[1];
+    assert.ok(rail, 'One timeline encloses all start/activity/dinner/end content');
+    assert.ok(rail.indexOf('data-placement="start"') < rail.indexOf('data-stop="garden"'));
+    assert.ok(rail.indexOf('data-stop="garden"') < rail.indexOf('data-placement="dinner"'));
+    assert.ok(rail.indexOf('data-placement="dinner"') < rail.indexOf('Example Restaurant'));
+    assert.ok(rail.indexOf('Example Restaurant') < rail.indexOf('data-placement="end"'));
+    assert.ok(rail.indexOf('data-placement="end"') < rail.indexOf('hotel-endpoint'), 'The final return leads to the hotel on the same rail');
+    assert.match(rail, /class="timed-stop-card"/);
+    assert.match(rail, /data-timeline-icon="food"/);
+    assert.match(rail, /https:\/\/example.org\/restaurant/);
+    assert.doesNotMatch(out, /Suggested dinner|建议晚餐时间|datetime=/, 'Do not invent a dinner time');
+    const timed = ctx.routePanel({ stops: [{}], dinner: { ...dinner, suggestedStart: '18:30' } }, day);
+    assert.equal((timed.match(/datetime="18:30"/g) ?? []).length, 1);
+    assert.match(timed, language === 'en' ? /06:30pm/ : />18:30</);
+    assert.match(timed, language === 'en' ? /Suggested dinner/ : /建议晚餐时间/);
+    assert.match(timed, /data-timeline-icon="food"/);
+  }
+  const fallback = renderer(['simpleDay', 'routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'airportTransfer', 'transferDetail', 'readableParagraph', ...helpers], {
+    trip: [day], tripData: { sections: { route: {}, arrival: {} }, schedules: {} }, translatedDay: value => value,
+    image: () => '', mapPanel: () => '', dailyWalking: () => '', journeyGroups: () => '',
+    hotelEndpoint: () => '<div class="hotel-endpoint">Example Hotel</div>',
+    routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => ''
+  });
+  for (const language of ['en', 'zh-Hans']) {
+    fallback.document.documentElement.lang = language;
+    const out = fallback.simpleDay(0);
+    assert.match(out, /class="plain-timeline"/);
+    assert.match(out, /class="timed-stop-card"/);
+    assert.match(out, /data-timeline-icon="attraction"/);
+    assert.match(out, /datetime="09:00"/);
+    assert.match(out, /hotel-endpoint/);
+    const arrival = fallback.airportTransfer({ start: ['Airport', '机场'], end: ['Example Hotel', '示例酒店'],
+      note: ['Collect bags.', '领取行李。'], legs: [['train', ['Airport train', '机场列车'], ['To city', '前往市区'], ['Board here.', '在此上车。']]] });
+    for (const icon of ['flight', 'train', 'bed']) assert.match(arrival, new RegExp('data-timeline-icon="'+icon+'"'));
+  }
+  console.log('All-day timeline covers start/dinner/end journeys, grouped meals, arrival transfers and days without route overlays.');
+}
+
+function checkHotelTimelineEndpoint() {
+  const day = { date: '2099-01-01', lodging: 'Example Hotel' };
+  let hasStay = true;
+  const ctx = renderer(['hotelEndpoint', 'stayWidget', 'accommodationWidget', 'timelineMarker', 'lineIcon', 'airportTransfer', 'transferDetail', 'formatTimes'], {
+    trip: [day], overnightLabel: () => hasStay ? 'Example Hotel (1/2)' : '',
+    stayFor: () => ({ name: 'Example Hotel' }), stayDetails: () => '<a href="https://example.org/hotel">Hotel map</a>'
+  });
+  const before = JSON.stringify(day);
+  assert.match(html, /\.hotel-endpoint>\.stay-widget>summary\{font-size:var\(--text-stop\)/, 'Hotel endpoint uses the shared activity heading scale');
+  const endpoint = ctx.hotelEndpoint({ ...day });
+  assert.equal((endpoint.match(/class="hotel-endpoint"/g) ?? []).length, 1);
+  assert.match(endpoint, /data-timeline-icon="bed"/);
+  assert.equal((endpoint.match(/class="day-overnight stay-widget"/g) ?? []).length, 1);
+  assert.match(endpoint, /https:\/\/example.org\/hotel/);
+  assert.doesNotMatch(endpoint, /Estimated hotel arrival|预计抵达酒店|datetime=/, 'Missing source times stay missing');
+  ctx.tripData.sections.route[day.date] = { journey: [{ placement: 'end', suggestedArrival: '21:00' }] };
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    const timed = ctx.hotelEndpoint(day);
+    assert.equal((timed.match(/datetime="21:00"/g) ?? []).length, 1);
+    assert.match(timed, language === 'en' ? /09:00pm/ : />21:00</);
+    assert.match(timed, language === 'en' ? /Estimated hotel arrival/ : /预计抵达酒店/);
+    assert.match(timed, /data-timeline-icon="bed"/);
+    assert.equal((timed.match(/class="day-overnight stay-widget"/g) ?? []).length, 1);
+  }
+  ctx.document.documentElement.lang = 'en';
+  const arrival = ctx.airportTransfer({ start: 'Airport', end: 'Example Hotel', legs: [], note: 'Arrival note.' }, day);
+  assert.equal((arrival.match(/Example Hotel/g) ?? []).length, 1, 'Move the existing stay widget to the arrival endpoint without a duplicate hotel label');
+  hasStay = false;
+  assert.equal(ctx.hotelEndpoint(day), '', 'Do not invent an overnight stay on a departure day');
+  assert.equal(ctx.hotelEndpoint({ date: '2099-01-02' }), '');
+  assert.equal(JSON.stringify(day), before);
+  console.log('The existing stay widget ends the timeline once, with a bed marker and preserved hotel links; no invented stays.');
+}
+
+function checkTimelineIcons() {
+  const ctx = renderer(['timelineIcon', 'activityIcon', 'timelineMarker', 'lineIcon', 'timedStop', 'routeLeg', 'formatTimes'], {
+    image: () => '', transportSteps: () => '', mapsButton: () => '', directions: () => '',
+    point: () => [0, 0, 'Example', '示例']
+  });
+  for (const language of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = language;
+    for (const [modes, expected] of [
+      [[['Walk', '步行'], ['JR train', 'JR列车']], 'train'],
+      [[['Walk', '步行'], ['Flight', '航班']], 'flight'],
+      [[['Walk', '步行'], ['Ferry', '轮渡']], 'boat'],
+      [[['Walk', '步行'], ['Bus', '巴士']], 'bus'],
+      [[['Taxi', '出租车'], ['Walk', '步行']], 'car'],
+      [[['Walk', '步行']], 'walk'], [[['Transport pending', '交通待定']], 'pin']
+    ]) assert.equal(ctx.timelineIcon(modes), expected, 'Choose one main transport consistently in either language');
+    for (const [category, expected] of [
+      [['Attraction - Must do', '必游景点'], 'attraction'], [['Food', '美食'], 'food'],
+      [['Shopping', '购物'], 'shopping'], [['Accomodation', '住宿'], 'bed'], [['Flight', '航班'], 'flight']
+    ]) {
+      const out = ctx.timedStop('Example stop', '09:00', '<p>Useful note.</p>', { type: category });
+      assert.equal((out.match(/class="timeline-marker"/g) ?? []).length, 1);
+      assert.match(out, new RegExp('data-timeline-icon="'+expected+'"'));
+      assert.match(out, /<time class="rail-time" datetime="09:00">/);
+    }
+    const leg = ctx.routeLeg({ icons: ['walk', 'train'], title: ['Transfer', '接驳'], from: 'a', to: 'b' });
+    assert.equal((leg.match(/<svg /g) ?? []).length, 1, 'Mixed transfer marker contains one symbol');
+    assert.ok(leg.includes(ctx.lineIcon('train')));
+  }
+  console.log('Timeline markers show activity icons and one main transport; existing scheduled time pills remain intact.');
+}
+
+{
+ for(const language of ['en','zh-Hans']){
+  const endpoint='https://script.google.com/macros/s/synthetic-owner-editor-deployment/exec';
+  const ctx=renderer(['scheduleEditorAction','lineIcon'],{activeTrip:{key:'sample'},tripData:{sections:{overview:{scheduleEditor:{endpoint}}}}},language);
+  const out=ctx.scheduleEditorAction();
+  assert.match(out,/\?trip=sample/);assert.match(out,/target="_blank" rel="noopener"/);
+  assert.match(out,language==='en'?/Adjust schedule · owner/:/调整时间与日期 · 仅限本人/);
+  ctx.tripData.sections.overview.scheduleEditor.endpoint='https://example.org/untrusted';assert.equal(ctx.scheduleEditorAction(),'');
+  delete ctx.tripData.sections.overview.scheduleEditor;assert.equal(ctx.scheduleEditorAction(),'');
+ }
+}
+
+function checkTravelAtlasAbout() {
+  for (const language of ['en', 'zh-Hans']) {
+    const panel = { innerHTML: '' }, menu = { open: true }, visibility = {};
+    let selected, credits = 0;
+    const ctx = renderer(['travelAtlas', 'about', 'snapshotAge', 'snapshotAgeMarkup', 'scheduleEditorAction'], {
+      document: { documentElement: { lang: language }, getElementById: () => menu },
+      panel, todayPanel: visibility, dateNav: {}, dayHeading: {}, map: null,
+      snapshotDate: '2099-01-01', snapshotVersion: 'synthetic-preview', sourceVerifiedAt: null,
+      activeTrip: { timezone: 'UTC' }, window: { scrollTo() {} },
+      selectView: value => { selected = value; }, renderPhotoCredits: () => { credits++; }, renderAtlasStats() {}, mountAtlasExplore() {}
+    }, language);
+    ctx.about();
+    assert.equal(selected, 'about');
+    assert.equal(menu.open, false);
+    assert.equal(visibility.hidden, true);
+    assert.equal(credits, 1, 'Existing image credits remain available');
+    assert.match(panel.innerHTML, /id="snapshot-date"/, 'Source refresh status remains available');
+    assert.match(panel.innerHTML, /id="photo-credits"/, 'Existing license disclosure remains');
+    const code = language === 'en' ? 'en' : 'zh';
+    for (const dark of [false, true]) {
+      const asset = '/images/travel-history/world-overview-' + code + (dark ? '-dark' : '') + '.svg?v=alaska-point-20261202';
+      assert.ok(panel.innerHTML.includes('src="' + asset + '"'));
+      assert.equal(panel.innerHTML.split('href="' + asset + '"').length - 1, 1, 'Full size uses the same ocean-trimmed artwork as the interactive overview');
+    }
+    assert.equal((panel.innerHTML.match(/class="travel-atlas"/g) ?? []).length, 1);
+    assert.match(panel.innerHTML, language === 'en' ? /Where I’ve been/ : /去过的地方/);
+    assert.match(panel.innerHTML, /<img[^>]*loading="lazy"[^>]*alt="[^"]+"/);
+    assert.doesNotMatch(panel.innerHTML, /<iframe|<object|maps\.google|tile\.openstreetmap|api[_-]?key/i, 'Atlas does not need a map API or embedded service');
+  }
+  assert.match(html, /\[data-theme=dark\] \.atlas-light\{display:none\}/);
+  assert.match(html, /\[data-theme=dark\] \.atlas-dark\{display:block\}/);
+  console.log('About travel atlas preserves refresh status and credits, offers bilingual self-hosted full-size artwork and follows the selected theme.');
+}
+
+async function checkAtlasSummary() {
+  for (const language of ['en', 'zh-Hans']) {
+    for (const [data, ok, valid] of [
+      [{ countries: 2, places: 3, continents: 1 }, true, true],
+      [{ countries: 2, places: 1, continents: 1 }, true, false],
+      [{ countries: 2, places: 3, continents: 8 }, true, false],
+      [{ countries: 2, places: 3, continents: 1, unexpected: 'ignored?' }, true, false],
+      [null, true, false], [{}, false, false]
+    ]) {
+      const target = { isConnected: true, innerHTML: '', hidden: false };
+      const ctx = renderer(['renderAtlasStats'], { panel: { querySelector: () => target },
+        fetch: async url => { assert.equal(url, '/images/travel-history/summary.json'); return { ok, json: async () => data }; }
+      }, language);
+      await ctx.renderAtlasStats();
+      assert.equal(target.hidden, !valid);
+      if (valid) {
+        assert.equal((target.innerHTML.match(/<strong>/g) ?? []).length, 3);
+        assert.match(target.innerHTML, language === 'en' ? /countries &amp; regions/ : /个国家及地区/);
+      } else assert.equal(target.innerHTML, '', 'No invented or invalid counters');
+    }
+  }
+  const target = { isConnected: false, innerHTML: '' };
+  const ctx = renderer(['renderAtlasStats'], { panel: { querySelector: () => target },
+    fetch: async () => ({ ok: true, json: async () => ({ countries: 2, places: 3, continents: 1 }) }) });
+  await ctx.renderAtlasStats();
+  assert.equal(target.innerHTML, '', 'Late responses cannot update a departed About view');
+}
+
 async function main() {
+  checkParticipantStrip();
+  checkTravelAtlasAbout();
+  await checkAtlasSummary();
+  checkHotelWidgetStandard();
+  checkAirlinePassengerStandard();
+  checkFlightSeatPopup();
+  checkHotelTimelineEndpoint();
+  checkAllDayTimelines();
+  checkTimelineIcons();
+  checkCityGuide();
+  checkNaturalRecommendations();
+  checkIncrementalHotelAndWalking();
+  checkBookingStateProse();
+  checkSingleFlightWidget();
+  checkTransferThenCheckIn();
   checkWalking(); checkDatePaging(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
   console.log('Renderer regression checks passed. Browser layout remains a separate verification.');
 }
 
+function checkParticipantStrip() {
+  const ctx=renderer(['participantStrip','participantImageFallback','tripMenuDate']);
+  for(const [date,full,compact,label] of [
+    ['2099-12-25',"Dec '99",'Dec99','Dec 2099'],
+    ['2100-03',"Mar '00",'Mar00','Mar 2100']
+  ]) {
+    const markup=ctx.tripMenuDate(date);
+    assert.ok(markup.includes('>'+full.replaceAll("'",'&#39;')+'</span>'));
+    assert.ok(markup.includes('>'+compact+'</span>'));
+    assert.ok(markup.includes('aria-label="'+label+'"'));
+    assert.ok(markup.includes('datetime="'+date.slice(0,7)+'"'));
+  }
+  assert.match(html, /container-type:inline-size/);
+  assert.match(html, /@container \(max-width:280px\)\{\s*#trip-menu \.trip-date-full\{display:none\}\s*#trip-menu \.trip-date-compact\{display:inline\}/);
+  assert.match(sourceForFunction('init'), /tripMenuDate\(start\)/);
+  assert.match(sourceForFunction('init'), /tripMenuDate\(entry.month\)/);
+  const people=[{id:'one',name:['Alex','小艾'],image:'alex'},{id:'two',name:['Sam','小森'],image:'sam'},
+    {id:'three',name:['Robin','小林']},{id:'four',name:['Taylor','小陶']}];
+  const images={alex:{path:'/images/example/alex.webp'},sam:{path:'/images/example/sam.webp'}},before=JSON.stringify({people,images});
+  assert.equal(ctx.participantStrip(undefined,images),'');
+  assert.equal(ctx.participantStrip([],images),'');
+  for(const language of ['en','zh-Hans']) {
+    ctx.document.documentElement.lang=language;
+    const markup=ctx.participantStrip(people,images);
+    assert.equal((markup.match(/class="trip-avatar/g)??[]).length,4);
+    assert.equal((markup.match(/<img /g)??[]).length,2);
+    assert.equal((markup.match(/is-empty/g)??[]).length,2);
+    assert.match(markup,language==='en'?/Travellers: Alex, Sam, Robin, Taylor/:/旅伴：小艾、小森、小林、小陶/);
+    assert.doesNotMatch(markup,/<button|<a /,'Avatar dots belong to the trip link, not tiny separate controls');
+    assert.match(markup,/alt=""/,'The group provides the accessible name without repeated image labels');
+    const missing=ctx.participantStrip([{id:'one',name:['Alex','小艾'],image:'unknown'}],images);
+    assert.doesNotMatch(missing,/<img|src=/);assert.match(missing,/is-empty/);
+    const extra=ctx.participantStrip([...people,{id:'five',name:['Fifth','第五位']}],images);
+    assert.match(extra,/is-more/);assert.match(extra,/>\+1</);
+  }
+  ctx.document.documentElement.lang='en';
+  assert.match(ctx.participantStrip([{id:'one',name:['Name <script>','姓名']}],{}),/Name &lt;script&gt;/);
+  const classes=[],image={tagName:'IMG',closest:()=>true,parentElement:{classList:{add:value=>classes.push(value)}},remove(){this.removed=true;}};
+  ctx.participantImageFallback({target:image});assert.deepEqual(classes,['is-empty']);assert.equal(image.removed,true);
+  assert.equal(JSON.stringify({people,images}),before);
+  assert.match(html,/\.trip-avatar\+\.trip-avatar\{margin-inline-start:-6px/);
+  assert.match(html,/width:min\(280px,calc\(100vw - 30px\)\)/);
+  assert.match(html,/#trip-menu a\[aria-current=page\]:after\{[^}]*margin-inline-start:0;flex:none/,'The active tick stays beside the participant stack');
+  assert.doesNotMatch(html,/#trip-menu a\[aria-current=page\]:after\{[^}]*margin(?:-left|-inline-start)?:auto/,'No expanding spacer between portraits and the active tick');
+  assert.match(sourceForFunction('init'),/participantStrip\(data\.trips\[entry\.key\]/);
+  console.log('Participant strips use source-ordered portraits/blank circles, bilingual accessible names, extra-person counts, missing-image fallback and immutable data. Browser geometry remains separate.');
+}
+
 main().catch(error => { console.error(error.message); process.exitCode = 1; });
+
+// Planned stop times and added meals reuse the approved card, duration and food marker.
+{
+  const ctx = renderer(['routeStop', 'bookedFlightForStop', 'bookedHotelForStop', 'journeyMeals',
+    'timedStop', 'timelineMarker', 'timelineIcon', 'activityIcon', 'lineIcon', 'formatTimes', 'readableParagraph'], {
+    tripData: { sections: { route: {}, arrival: {} }, schedules: {} },
+    image: () => '', journeyGroups: () => '', routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => ''
+  });
+  const stop = { title: ['Optional garden', '可选花园'], type: ['Attraction', '景点'], time: ['Afternoon', '下午'],
+    note: ['Keep the original details.', '保留原有详情。'], optional: true, timing: { start: '14:00', minutes: 90 } };
+  const group = { meals: [{ title: ['Lunch nearby', '附近午餐'], note: ['Restaurant pending.', '餐厅待选。'],
+    placement: 'after', timing: { start: '12:00', minutes: 45 } }] };
+  for (const lang of ['en', 'zh-Hans']) {
+    ctx.document.documentElement.lang = lang;
+    const html = ctx.routeStop(stop, 0, { date: '2099-01-01', stops: [stop] });
+    assert.match(html, /datetime="14:00"/); assert.match(html, /stop-duration/);
+    assert.match(html, lang === 'en' ? /02:00pm/ : />14:00</);
+    assert.match(html, lang === 'en' ? /Planned · Optional/ : /计划时间 · 可选/);
+    assert.doesNotMatch(html, /Afternoon|下午/);
+    const meal = ctx.journeyMeals(group, 'after');
+    assert.match(meal, /datetime="12:00"/); assert.match(meal, /data-timeline-icon="food"/);
+    assert.match(meal, /45/); assert.doesNotMatch(meal, /<details[^>]*\bopen/);
+    assert.equal(ctx.journeyMeals(group, 'before'), '');
+  }
+}
+
+// Expanded guides expose named sections without a second wrapper/Read More gate.
+{
+ const ctx=renderer(['attractionGuide','guideSection','highlightCards','guideList','guideGallery','guideShops','guideRestaurants','practicalInfo','guideAlternative','guidePrice','readableParagraph','image','externalUrl','formatTimes'],{
+  mapsButton:()=>'',documentLink:()=>''
+ });
+ const pair=(en,zh)=>[en,zh];
+ const guide={about:pair('Short introduction','简介'),aboutExtended:pair('Long history preserved in full.','完整保留的历史。'),
+  facts:[pair('Distinct fact','独特事实')],photoSpots:[pair('River viewpoint','河边拍照点')],
+  highlights:[{label:pair('Historic theatre','历史戏台'),description:pair('Original stage','原有舞台')}],
+  shops:[{name:pair('Local shop','本地店铺'),description:pair('Local craft','本地手艺')}],
+  restaurants:[{name:pair('Local restaurant','本地餐厅'),notes:pair('Unique dining condition','独特用餐条件')}],
+  tips:[pair('Practical tip','实用建议')],visitorInfo:{notes:pair('Access condition','入场条件')},
+  bookingInfo:{notes:pair('Booking condition','预订条件')},alternative:{name:pair('Optional house','可选民居'),reason:pair('Closed Wednesday','周三关闭')},
+  verification:pair('March service unconfirmed','三月服务尚未确认'),researchStatus:pair('Check later','稍后核实')};
+ const before=JSON.stringify(guide);
+ for(const language of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=language;
+  const rendered=ctx.attractionGuide(guide);
+  assert.equal((rendered.match(/class="guide-section"/g)||[]).length,4,'Four meaningful guide entry points');
+  assert.equal((rendered.match(/class="guide-section-body"/g)||[]).length,4);
+  assert.doesNotMatch(rendered,/<details class="attraction-guide"|Read More|阅读更多|class="read-more"|<details[^>]* open/,'No redundant disclosure gate or automatic wall of text');
+  for(const text of [guide.about,guide.aboutExtended,...guide.facts,...guide.photoSpots,guide.highlights[0].label,guide.highlights[0].description,
+   guide.shops[0].name,guide.shops[0].description,guide.restaurants[0].name,guide.restaurants[0].notes,...guide.tips,
+   guide.visitorInfo.notes,guide.bookingInfo.notes,guide.alternative.name,guide.alternative.reason,guide.verification,guide.researchStatus]){
+   const value=text[language==='en'?0:1];
+   assert.equal(rendered.split(value).length-1,1,'Every prepared content field remains available exactly once: '+value);
+  }
+  assert.equal(ctx.attractionGuide({}), '','Empty guides add no controls');
+  const partial=ctx.attractionGuide({facts:guide.facts});
+  assert.equal((partial.match(/class="guide-section"/g)||[]).length,1,'Only populated sections appear');
+ }
+ assert.equal(JSON.stringify(guide),before,'Guide redesign never mutates source content');
+}
+
+// Approved photo grids use exact source links and never fabricate missing photos.
+{
+ const images={};for(let i=1;i<=6;i++)images['image'+i]={path:'/images/example/photo'+i+'.webp',alt:['Subject '+i,'主题 '+i]};
+ images.alias={path:images.image1.path,alt:['Same first subject','同一主题']};
+ const ctx=renderer(['attractionGuide','guideSection','highlightCards','guideList','guideGallery','guideShops','guideRestaurants','practicalInfo','guideAlternative','guidePrice','readableParagraph','image','externalUrl','formatTimes'],{tripData:{images},mapsButton:()=>'',documentLink:()=>''});
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  for(const count of [1,2,3,4,6]){
+   const guide={highlights:Array.from({length:count},(_,i)=>({image:'image'+(i+1),label:['Highlight '+(i+1),'亮点 '+(i+1)],description:['Description '+(i+1),'说明 '+(i+1)]}))};
+   const before=JSON.stringify(guide),out=ctx.attractionGuide(guide);
+   assert.equal((out.match(/class="guide-photo"/g)??[]).length,count,'All verified photos appear once');
+   assert.match(out,new RegExp('class="guide-photo-grid '+(count===1?'is-single':count===3?'is-three':'is-pair')+'" data-photo-count="'+count+'"'));
+   assert.equal((out.match(/<img /g)??[]).length,count);assert.doesNotMatch(out,/<details[^>]* open/,'Photo and reading sections stay collapsed');
+   for(const highlight of guide.highlights){const index=lang==='en'?0:1;assert.equal(out.split(highlight.label[index]).length-1,1);assert.equal(out.split(highlight.description[index]).length-1,1);}
+   assert.equal(JSON.stringify(guide),before);
+  }
+  const mixed={aboutExtended:['Story remains','保留故事'],visitorInfo:{notes:['Visit remains','保留参观信息']},highlights:[
+   {image:'image1',label:['Original <object>','原件 <展品>'],description:['Fine <details>','细致 <说明>'],why:['Unique reason','独特理由'],availability:'closed',source:'https://example.org/highlight-source'},
+   {image:'unavailable',label:['Unpictured object','尚无照片的展品'],description:['Unpictured description','无照片说明']}],
+   gallery:[{image:'alias',label:['Alternate caption','另一说明'],source:'https://example.org/photo-source'},{image:'image2',label:['Second caption','第二说明'],source:'javascript:alert(1)'},{image:'missing',label:['Missing gallery','缺失图库']}],photoSpots:[['Courtyard viewpoint','庭院机位']]};
+  const frozen=JSON.stringify(mixed),out=ctx.attractionGuide(mixed);
+  assert.equal((out.match(/class="guide-photo"/g)??[]).length,2,'Same asset aliases share one photo while both caption records survive');
+  assert.equal((out.match(/photo1.webp/g)??[]).length,1);assert.equal((out.match(/class="highlight-card text-only"/g)??[]).length,1);
+  assert.ok(out.indexOf('guide-photo-grid')<out.indexOf('highlight-card text-only'),'Verified images precede preserved unpictured highlights');
+  assert.match(out,/https:\/\/example.org\/photo-source/);assert.doesNotMatch(out,/javascript:|<object>|<details[^>]* open|photo-strip|Photo pending/);
+  for(const field of [mixed.aboutExtended,mixed.visitorInfo.notes,mixed.highlights[0].label,mixed.highlights[0].description,mixed.highlights[0].why,mixed.highlights[1].label,mixed.highlights[1].description,mixed.gallery[0].label,mixed.gallery[1].label,...mixed.photoSpots])assert.ok(out.includes(field[lang==='en'?0:1].replaceAll('<','&lt;').replaceAll('>','&gt;')));
+  assert.equal(JSON.stringify(mixed),frozen);
+  const withoutPrimary=ctx.attractionGuide(mixed,{primaryPhotoPath:images.image1.path});
+  assert.equal((withoutPrimary.match(/class="guide-photo"/g)??[]).length,1,'An explicitly referenced primary asset and its alias do not repeat in the grid');
+  assert.doesNotMatch(withoutPrimary,/photo1.webp/);
+  assert.equal((withoutPrimary.match(/class="highlight-card text-only"/g)??[]).length,2,'Primary-photo context and unpictured highlights remain readable');
+  for(const field of [mixed.aboutExtended,mixed.visitorInfo.notes,mixed.highlights[0].label,mixed.highlights[0].description,mixed.highlights[0].why,mixed.gallery[0].label,...mixed.photoSpots])assert.ok(withoutPrimary.includes(field[lang==='en'?0:1].replaceAll('<','&lt;').replaceAll('>','&gt;')),'Excluding a repeated primary photo preserves its reading content');
+  assert.match(withoutPrimary,/https:\/\/example.org\/highlight-source/);assert.match(withoutPrimary,/https:\/\/example.org\/photo-source/);
+  assert.match(withoutPrimary,lang==='en'?/Closed · check visitor information/:/已关闭 · 请查看参观信息/);
+  assert.equal(JSON.stringify(mixed),frozen,'Primary exclusion never mutates source highlights or gallery entries');
+  const missing=ctx.guideHighlights({highlights:[{label:['Pending subject','待补主题']}]});assert.doesNotMatch(missing,/guide-photo-grid|<img |Photo pending/);assert.match(missing,/highlight-card text-only/);
+  const illustrated={aboutExtended:['Archive context','历史背景'],gallery:[{image:'image4',kind:'illustration',label:['Earlier illustration','原有插画'],source:'https://example.org/art'},...[1,2,3].map(i=>({image:'image'+i,label:['Photo '+i,'照片 '+i]}))]};
+  const saved=JSON.stringify(illustrated),illustratedMarkup=ctx.attractionGuide(illustrated);
+  assert.equal((illustratedMarkup.match(/class="guide-photo"/g)??[]).length,3,'Preserved artwork cannot satisfy photo coverage');
+  assert.match(illustratedMarkup,/is-three" data-photo-count="3"/);
+  assert.equal((illustratedMarkup.match(/photo4.webp/g)??[]).length,1,'Earlier illustration remains accessible once');
+  assert.ok(illustratedMarkup.indexOf('photo4.webp')<illustratedMarkup.indexOf('guide-photo-grid'),'Illustrations belong to the closed story section');
+  assert.match(illustratedMarkup,/https:\/\/example.org\/art/);assert.doesNotMatch(illustratedMarkup,/<details[^>]* open/);
+  assert.equal(JSON.stringify(illustrated),saved);
+ }
+ assert.match(html,/@container\(min-width:420px\)\{\.guide-photo-grid\.is-three\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/,'Three-wide layout depends on actual content width');
+ assert.match(html,/\.guide-photo-grid\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/,'Four images use two columns at every width');
+ assert.match(html,/\.guide-photo figcaption p\{[^}]*font-size:var\(--text-support\)/,'Photo descriptions use supporting typography');
+ assert.match(html,/if\(guidePhoto\)\{guidePhoto.classList.add\('is-missing-photo'\);img.remove\(\);return;\}/,'A failed image retains its caption and source links');
+ console.log('Attraction photo grids: 1/2/3/4/6 photos, responsive layouts, caption typography, same-asset aliases, retained missing-photo content, source links, warnings and bilingual source immutability passed.');
+}
+
+// Primary photography stays visible before expansion in either language.
+{
+ const tripData={sections:{route:{}},schedules:{},images:{actual:{path:'/images/example/photo.webp',alt:['Garden pond','花园池塘']},alias:{path:'/images/example/photo.webp',alt:['Same pond','同一池塘']},art:{path:'/images/example/art.webp',alt:['Illustration','插画']},photo2:{path:'/images/example/second.webp',alt:['Second view','第二景观']},photo3:{path:'/images/example/third.webp',alt:['Third view','第三景观']}}};
+ const ctx=renderer(['routeStop','image','timedStop','timelineMarker','timelineIcon','activityIcon','lineIcon','formatTimes','readableParagraph'],{
+  tripData,journeyGroups:()=>'',routeLeg:()=>'',walkingDetails:()=>'',attractionGuide:guide=>ctx.readableParagraph(guide?.about)+ctx.readableParagraph(guide?.aboutExtended)+(guide?.gallery??[]).map(item=>ctx.image(item.image)).join(''),bookedFlightForStop:()=>null,bookedHotelForStop:()=>null
+ });
+ const stop={title:['Garden','花园'],type:['Attraction','景点'],time:['10:00','10:00'],photo:'actual',guide:{about:['A historic garden beside the river.','河边的历史园林。'],aboutExtended:['More garden history.','更多园林历史。'],gallery:[{image:'art'}]},timing:{start:'10:00',minutes:60}};
+ const original=JSON.stringify({tripData,stop});
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  const rendered=ctx.routeStop(stop,0,{date:'2099-01-01',stops:[]});
+  const summary=rendered.match(/<summary[^>]*>([\s\S]*?)<\/summary>/)[1];
+  assert.match(summary,/src="\/images\/example\/photo.webp"/);
+  assert.match(summary,lang==='en'?/alt="Garden pond"/:/alt="花园池塘"/);
+  assert.doesNotMatch(summary,/art.webp/);
+  const description=lang==='en'?'A historic garden beside the river.':'河边的历史园林。';
+  assert.ok(summary.indexOf('</h3>')<summary.indexOf('class="stop-description"'));
+  assert.ok(summary.indexOf('class="stop-description"')<summary.indexOf('class="stop-duration"'));
+  assert.equal(rendered.split(description).length-1,1,'The introduction moves to the summary without duplication');
+  assert.ok(rendered.includes(lang==='en'?'More garden history.':'更多园林历史。'),'Extended guide remains inside the card');
+  const duplicateStop={...stop,images:['actual','alias','art']},duplicateBefore=JSON.stringify(duplicateStop);
+  const deduplicated=ctx.routeStop(duplicateStop,0,{date:'2099-01-01',stops:[]});
+  assert.equal((deduplicated.match(/src="\/images\/example\/photo.webp"/g)??[]).length,1,'The summary photo is not repeated at the bottom, including aliases of the same asset');
+  assert.match(deduplicated.split('</summary>')[1],/src="\/images\/example\/art.webp"/,'Distinct additional images remain available');
+  assert.equal(JSON.stringify(duplicateStop),duplicateBefore,'Deduplication never removes source image references');
+  const onlyDuplicate=ctx.routeStop({...stop,images:['actual','alias']},0,{date:'2099-01-01',stops:[]});
+  assert.doesNotMatch(onlyDuplicate,/class="photo-strip"/,'No empty trailing strip when all images repeat the thumbnail');
+  const noDescription=ctx.routeStop({...stop,guide:{gallery:stop.guide.gallery}},0,{date:'2099-01-01',stops:[]});
+  assert.doesNotMatch(noDescription,/stop-description|undefined/,'Missing text creates no row or placeholder');
+  const textOnly=ctx.routeStop({...stop,photo:undefined,guide:{...stop.guide,gallery:[]}},0,{date:'2099-01-01',stops:[]});
+  assert.match(textOnly.split('</summary>')[0],/stop-description/,'Text-only attraction cards share the same introduction placement');
+  assert.equal(textOnly.split(description).length-1,1,'Text-only cards do not repeat the introduction');
+  assert.ok(textOnly.includes(lang==='en'?'More garden history.':'更多园林历史。'),'Text-only cards retain extended information');
+  const optional=ctx.routeStop({...stop,photo:undefined,optional:true,guide:{...stop.guide,gallery:[]}},0,{date:'2099-01-01',stops:[]});
+  assert.match(optional.split('</summary>')[0],/stop-description/,'Optional attractions share the same template');
+  const noTextNoPhoto=ctx.routeStop({...stop,photo:undefined,guide:undefined},0,{date:'2099-01-01',stops:[]});
+  assert.doesNotMatch(noTextNoPhoto,/stop-description|undefined/,'Cards without a prepared description never invent one');
+  const food={...stop,type:['Food','餐饮'],photo:undefined,guide:{about:['A meal guide.','用餐指南。'],gallery:['actual','photo2','photo3'].map(image=>({image,label:tripData.images[image].alt}))}};
+  const foodBefore=JSON.stringify(food),foodMarkup=ctx.routeStop(food,0,{date:'2099-01-01',stops:[]});
+  assert.doesNotMatch(foodMarkup.split('</summary>')[0],/<img /,'A gallery alone cannot add a plain food thumbnail');
+  assert.equal((foodMarkup.match(/<img /g)??[]).length,3,'All three meal-gallery images remain inside the disclosure');
+  assert.equal(JSON.stringify(food),foodBefore);
+  for(const prepared of [{photoRequired:true},{photo:'actual'},{images:['actual']}]){
+   const configured=ctx.routeStop({...food,...prepared},0,{date:'2099-01-01',stops:[]});
+   assert.match(configured.split('</summary>')[0],/<img /,'Prepared/required food photos stay visible');
+  }
+  const typedArt={...stop,photo:undefined,guide:{gallery:[{image:'actual',kind:'illustration',label:['Earlier view','旧景观']},{image:'photo2',label:['Photograph','照片']}]}};
+  assert.equal(ctx.stopPhoto(typedArt),'photo2','Typed artwork cannot become the fallback thumbnail');
+  assert.equal(ctx.stopPhoto({...typedArt,photo:'actual'}),undefined,'Explicit known artwork is not a primary photo');
+  assert.equal(ctx.stopPhoto({...typedArt,photo:'alias'}),undefined,'An alias cannot disguise typed artwork');
+  const {primaryPhoto}=require('./attraction-photos.cjs');
+  for(const candidate of [food,{...food,photoRequired:true},{...food,photo:'actual'},{...food,images:['actual']},typedArt,{...typedArt,photo:'alias'}])assert.equal(ctx.stopPhoto(candidate),primaryPhoto(candidate,tripData.images),'Renderer and coverage checker share primary rules');
+  const unsafe=ctx.routeStop({...stop,guide:{about:['<script>alert(1)</script>','<b>文字</b>']}},0,{date:'2099-01-01',stops:[]});
+  assert.doesNotMatch(unsafe,/<script>|<b>文字/,'Description is escaped plain text');
+ }
+ assert.equal(JSON.stringify({tripData,stop}),original);
+}
+
+// Every attraction photo entry point shares the captioned A/B grid.
+{
+ const images={};for(let i=0;i<5;i++)images['photo'+i]={path:'/images/example/subject-'+i+'.webp',alt:['Subject '+i,'主题 '+i],source:'https://example.org/photo-'+i};
+ images.alias={...images.photo1};
+ const ctx=renderer(['attractionPhotoGuide'],{tripData:{images}});
+ const stop={photo:'photo0',images:['photo0','photo1','alias','photo2','unknown'],guide:{about:['Introduction','简介'],gallery:[{image:'photo1',label:['Original caption','原始说明']}],highlights:[{image:'photo2',label:['Highlight','亮点']}]}};
+ const before=JSON.stringify(stop);assert.equal(ctx.attractionPhotoGuide(stop),stop.guide,'Existing gallery/highlight assets do not gain duplicate captions');
+ const extended={...stop,images:[...stop.images,'photo3','photo4']},snapshot=JSON.stringify(extended),result=ctx.attractionPhotoGuide(extended);
+ assert.deepEqual(plain(result.gallery),[stop.guide.gallery[0],{image:'photo3',label:images.photo3.alt,source:images.photo3.source},{image:'photo4',label:images.photo4.alt,source:images.photo4.source}]);
+ assert.equal(JSON.stringify(extended),snapshot);assert.equal(JSON.stringify(stop),before);
+ assert.deepEqual(plain(ctx.attractionPhotoGuide({photo:'photo0',images:['photo0','photo1','alias']})),{gallery:[{image:'photo1',label:images.photo1.alt,source:images.photo1.source}]},'Photo-only attractions gain the same named disclosure, not a trailing strip');
+ const {auditAttractionWidgets,attractionReviewPage}=require('./audit-attraction-widgets.cjs');
+ const date='2099-01-01',day={date,dayNumber:1,stops:[]};
+ const card=(name,extra={})=>({title:[name,'示例 '+name],type:['Attraction','景点'],time:['10:00','10:00'],guide:{about:['A short introduction.','简短介绍。'],facts:[['A fact.','一条知识。']]},...extra});
+ const data={registry:[{key:'example',timezone:'Asia/Singapore'}],trips:{example:{days:[day],schedules:{},images,sections:{route:{[date]:{stops:[
+  card('Three',{photo:'photo0',guide:{about:['Introduction','简介'],gallery:[1,2,3].map(i=>({image:'photo'+i,label:images['photo'+i].alt}))}}),
+  card('Four',{photo:'photo0',images:[0,1,2,3,4].map(i=>'photo'+i),optional:true}),card('Missing')
+ ]}},bookings:{secret:'PRIVATE_BOOKING_SENTINEL'},finances:{secret:'PRIVATE_FINANCE_SENTINEL'}}}}};
+ const original=JSON.stringify(data),audit=auditAttractionWidgets(data,html);
+ assert.deepEqual([audit.summary.total,audit.summary.layoutA,audit.summary.layoutB,audit.summary.incomplete],[3,1,1,1]);
+ assert.equal(JSON.stringify(data),original);assert.equal(audit.records[2].layout,null,'Missing source photos cannot masquerade as A/B');
+ const fallbackPrimary=structuredClone(data);delete fallbackPrimary.trips.example.sections.route[date].stops[0].photo;
+ const fallbackBefore=JSON.stringify(fallbackPrimary),fallbackPrimaryAudit=auditAttractionWidgets(fallbackPrimary,html);
+ assert.equal(fallbackPrimaryAudit.records[0].photoCount,2,'A fallback gallery thumbnail is excluded from grid coverage just like an explicit primary');
+ assert.equal(fallbackPrimaryAudit.records[0].layout,null);assert.ok(fallbackPrimaryAudit.records[0].issues.includes('needs-verified-photos'));
+ assert.equal(fallbackPrimaryAudit.summary.incomplete,2,'Three source gallery records cannot pass A/B by counting the summary thumbnail');
+ for(const language of ['en','zh-Hans']){
+  const rendered=fallbackPrimaryAudit.records[0].cards[language];
+  assert.equal((rendered.match(/subject-1.webp/g)??[]).length,1);
+  for(const entry of fallbackPrimary.trips.example.sections.route[date].stops[0].guide.gallery)assert.ok(rendered.includes(entry.label[language==='en'?0:1]),'Fallback exclusion retains every prepared caption');
+ }
+ assert.equal(JSON.stringify(fallbackPrimary),fallbackBefore);
+ const repeatsPrimary=structuredClone(data),repeated=repeatsPrimary.trips.example.sections.route[date].stops[0];
+ repeated.photo='alias';repeated.guide.highlights=[{image:'photo1',label:['Primary context','首图背景'],description:['Retained description','保留说明'],why:['Retained reason','保留理由'],availability:'closed',source:'https://example.org/primary-source'}];
+ repeated.guide.gallery[0].source='https://example.org/gallery-source';
+ const repeatedBefore=JSON.stringify(repeatsPrimary),repeatedAudit=auditAttractionWidgets(repeatsPrimary,html);
+ assert.equal(repeatedAudit.records[0].photoCount,2,'Strict audit counts grid photos after actual summary-thumbnail asset aliases are excluded');
+ assert.equal(repeatedAudit.records[0].layout,null);assert.ok(repeatedAudit.records[0].issues.includes('needs-verified-photos'));
+ for(const language of ['en','zh-Hans']){
+  const rendered=repeatedAudit.records[0].cards[language];
+  assert.equal((rendered.match(/subject-1.webp/g)??[]).length,1,'The primary image appears only in the summary');
+  for(const field of [repeated.guide.highlights[0].label,repeated.guide.highlights[0].description,repeated.guide.highlights[0].why,repeated.guide.gallery[0].label])assert.ok(rendered.includes(field[language==='en'?0:1]));
+  assert.match(rendered,/https:\/\/example.org\/primary-source/);assert.match(rendered,/https:\/\/example.org\/gallery-source/);
+  assert.match(rendered,language==='en'?/Closed · check visitor information/:/已关闭 · 请查看参观信息/);
+ }
+ assert.equal(JSON.stringify(repeatsPrimary),repeatedBefore);
+ const withArt=structuredClone(data);withArt.trips.example.sections.route[date].stops[2].guide.gallery=[{image:'photo1',kind:'illustration',label:['Old drawing','旧插画']}];
+ const artAudit=auditAttractionWidgets(withArt,html);assert.equal(artAudit.records[2].photoCount,0,'Illustration cannot fill a missing-photo slot');
+ assert.equal(artAudit.records[2].layout,null);assert.match(artAudit.records[2].cards.en,/Old drawing/);
+ const guideSchema=require('./website-schema.cjs'),validArt={gallery:[{image:'photo1',kind:'illustration',label:['Old drawing','旧插画']}]};
+ assert.doesNotThrow(()=>guideSchema.guide(validArt,'synthetic.guide',()=>{},new Set()));
+ assert.throws(()=>guideSchema.guide({gallery:[{...validArt.gallery[0],kind:'guessed'}]},'synthetic.guide',()=>{},new Set()),/Invalid gallery kind/);
+ assert.throws(()=>guideSchema.sectionKeys({route:{[date]:{stops:[{guide:{gallery:[{...validArt.gallery[0],unexpected:true}]}}]}}},'synthetic'),/unexpected/);
+ const page=attractionReviewPage(audit,html);assert.doesNotMatch(page,/PRIVATE_BOOKING_SENTINEL|PRIVATE_FINANCE_SENTINEL/);
+ assert.doesNotThrow(()=>new vm.Script(page.match(/<script>\n([\s\S]*?)<\/script>/)[1]));
+ const future=structuredClone(data);future.trips.example.days.push({date:'2099-01-02',dayNumber:2,stops:[{title:'Future garden',titleZh:'未来花园',type:'Visit',typeZh:'景点',time:'11:00',timeZh:'11:00',note:'Future visit note',noteZh:'未来参观说明'}]});
+ const fallbackAudit=auditAttractionWidgets(future,html);assert.equal(fallbackAudit.summary.total,4);assert.match(fallbackAudit.records[3].cards['zh-Hans'],/未来花园/);assert.match(fallbackAudit.records[3].cards['zh-Hans'],/未来参观说明/);
+ future.trips.example.sections.route['2099-01-02']={stops:[card('Different stop')]};
+ const omitted=auditAttractionWidgets(future,html);assert.equal(omitted.summary.unrenderedSourceAttractions,1,'Omitting a future source attraction from overlays cannot hide it from review');
+ console.log('All-attraction review: A/B completeness, optional cards, source-only image lists, caption/source retention, alias deduplication, private-data exclusion and immutable sources passed.');
+}
+
+// The grouped tab selects one flight by source identity, including same-date services.
+{
+ const flights=['XY101','XY102'].map((number,index)=>({number,date:'2099-01-01',time:'09:00',route:'A → B',routeZh:'甲 → 乙',aircraftLayout:{seatGroups:[['A','B'],['C','D']]},travellers:[{en:'Example '+index,zh:'示例'+index,bookingCode:'TEST'+index,seat:'12A'}]}));
+ const ctx=renderer(['flightCards','flightHeading','flightTime','flightPassenger','flightCabin','formatTimes','lineIcon','externalUrl'],{tripData:{sections:{bookings:{flights}}},panel:{addEventListener(){}},documentLink:()=>''});
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  const card=ctx.flightCards('2099-01-01','XY102','<p data-booking-requirement="test">Unique condition</p>');
+  assert.equal((card.match(/class="travel-doc flight-card"/g)??[]).length,1);
+  assert.match(card,/XY102/);assert.doesNotMatch(card,/XY101|TEST0/);assert.match(card,/TEST1/);
+  assert.match(card,/data-seat-flight="1"/,'Seat popup retains the original flight index');
+  assert.match(card,/data-booking-requirement="test"/);assert.match(card,/flight-missing/);assert.match(card,/data-missing="true" disabled/);
+  const saved=JSON.stringify(flights[1]);for(const extra of [{scope:'pre-trip'},{aircraftLayout:undefined},{travellers:[{en:'Example',seat:undefined}]}]){
+   Object.assign(flights[1],extra);const hidden=ctx.flightCards('2099-01-01','XY102');if(extra.travellers)assert.doesNotMatch(hidden,/data-seat-flight/);else assert.match(hidden,/data-seat-flight="1"/,'Known seats stay clickable without a verified layout');assert.match(hidden,/flight-card/);for(const key of Object.keys(flights[1]))delete flights[1][key];Object.assign(flights[1],JSON.parse(saved));
+  }
+ }
+}
+
+// A verified passenger seat is the popup action; it must not add a separate row.
+{
+ const travellers=['12A','12B','12C','12D'].map((seat,index)=>({en:'Traveller '+index,zh:'旅客'+index,seat,cabin:'Economy',bookingCode:index<2?'PARTY-A':'PARTY-B',ticket:'https://example.org/ticket-'+index}));
+ travellers.push({en:'Pending traveller',zh:'待定旅客',bookingCode:'PARTY-B'});
+ const flight={number:'XY202',date:'2099-01-02',time:'09:00',route:'A → B',routeZh:'甲 → 乙',aircraftLayout:{seatGroups:[['A','B'],['C','D']]},travellers};
+ const flights=[{...flight,number:'XY101',date:'2099-01-01',travellers:[]},flight];
+ const tripData={sections:{bookings:{flights}}},before=JSON.stringify(tripData);
+ const ctx=renderer(['flightCards','flightHeading','flightTime','flightPassenger','flightCabin','formatTimes','lineIcon','externalUrl','documentLink'],{tripData,panel:{addEventListener(){}}});
+ for(const language of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=language;
+  for(const args of [[],[flight.date],[flight.date,flight.number]]){
+   const card=ctx.flightCards(...args);
+   assert.doesNotMatch(card,/flight-seat-actions|Our seats|我们的座位/,'The seat popup never adds a standalone action');
+   const rows=[...card.matchAll(/<div class="flight-passenger">([\s\S]*?)<\/div>/g)].map(match=>match[1]);
+   assert.equal(rows.length,travellers.length);
+   assert.equal((card.match(/data-seat-flight="1"/g)??[]).length,4,'All assigned passengers target the original source flight index');
+   rows.forEach((row,index)=>{
+    assert.deepEqual([...row.matchAll(/class="(flight-seat|flight-cabin|action)"/g)].map(match=>match[1]),['flight-seat','flight-cabin','action'],'Inline action retains the existing passenger grid columns');
+    const original=ctx.flightPassenger(travellers[index]);
+    assert.equal(row.slice(row.indexOf('<span class="flight-cabin"')),original.slice(original.indexOf('<span class="flight-cabin"')).replace(/<\/div>$/,''),'Cabin and ticket rendering stays unchanged');
+    if(index<4){
+     const button=row.match(/<button\b[^>]*class="flight-seat"[^>]*>([\s\S]*?)<\/button>/);
+     assert.ok(button,'Recorded seat is a native button');
+     assert.match(button[0],/type="button"/);assert.match(button[0],/data-seat-flight="1"/);assert.match(button[0],/aria-haspopup="dialog"/);
+     assert.match(button[0],/aria-label="[^"]+"/);assert.doesNotMatch(button[0],/role="img"|disabled|tabindex="-1"/,'Native button supports keyboard focus and activation');
+     assert.ok(button[1].includes(ctx.lineIcon('seat')));assert.ok(button[1].includes(travellers[index].seat.replace(/^(\d+)([A-Z])$/,'$1 $2')));
+    }else{
+     assert.match(row,/<span class="flight-seat"/);assert.doesNotMatch(row,/data-seat-flight/);assert.match(row,/class="flight-missing"/,'Missing seat retains its dotted noninteractive indicator');
+    }
+   });
+  }
+  const saved=JSON.stringify(flight);
+  for(const changes of [{scope:'pre-trip'},{aircraftLayout:undefined},{aircraftLayout:{seatGroups:[['A','A']]}},{travellers:[{en:'Missing seat',zh:'缺失座位'}]}]){
+   Object.assign(flight,changes);const card=ctx.flightCards(flight.date,flight.number);
+   if(changes.travellers){assert.doesNotMatch(card,/data-seat-flight/);assert.match(card,/<span class="flight-seat"/);}
+   else assert.equal((card.match(/data-seat-flight="1"/g)??[]).length,4,'Known seats retain the same buttons without a verified diagram');
+   for(const key of Object.keys(flight))delete flight[key];Object.assign(flight,JSON.parse(saved));
+  }
+ }
+ assert.equal(JSON.stringify(tripData),before,'Seat actions preserve all source records');
+ const handlers=[],opened=[];
+ ctx.panel={addEventListener(type,handler){if(type==='click')handlers.push(handler);}};
+ ctx.openFlightSeats=index=>opened.push(index);
+ const listenerStart=script.indexOf("panel.addEventListener('click',async event=>{\n const seatButton=");
+ assert.ok(listenerStart>=0,'Seat action uses the shared delegated click handler');
+ vm.runInContext(script.slice(listenerStart,script.indexOf('\nfunction flightCabin(',listenerStart)),ctx);
+ assert.equal(handlers.length,1);
+ for(let index=0;index<4;index++)handlers[0]({target:{closest(selector){assert.equal(selector,'[data-seat-flight]');return {dataset:{seatFlight:'1'}};}}});
+ assert.deepEqual(opened,[1,1,1,1],'Clicks on every passenger seat route to the same flight popup');
+ console.log('Inline seat buttons passed: original source index, grouped passengers, native accessible actions, delegated routing, unchanged columns and consistent unknown/pre-trip seat actions in both languages and views.');
+}
+
+// Snapshot age is elapsed time from the displayed snapshot, never a fresh Sheets read.
+{
+ const target={textContent:'',hidden:false},stamp='2099-01-01T00:00:00Z',start=Date.parse(stamp);
+ const ctx=renderer(['snapshotAge','snapshotAgeMarkup','updateSnapshotAge'],{snapshotDate:stamp,view:'about',document:{documentElement:{lang:'en'},getElementById:()=>target}});
+ assert.equal(ctx.snapshotAge(stamp,start+((1440+120+3)*60000)),'1 day 2 hours 3 mins ago');
+ assert.equal(ctx.snapshotAge('2099-01-01T08:00:00+08:00',start+60000),'1 min ago','Timezone offsets refer to the same instant');
+ assert.equal(ctx.snapshotAge(stamp,start+((2*1440+60+1)*60000)),'2 days 1 hour 1 min ago');
+ assert.equal(ctx.snapshotAge(stamp,start+86400000),'1 day 0 hours 0 mins ago');
+ assert.equal(ctx.snapshotAge(stamp,start+59999),'Just now');
+ assert.equal(ctx.snapshotAge(stamp,start-1),'','Future times never claim a negative age');
+ assert.equal(ctx.snapshotAge('invalid',start),'','Invalid timestamps never become NaN age labels');
+ ctx.updateSnapshotAge(start+60000);assert.equal(target.textContent,' · 1 min ago');
+ ctx.updateSnapshotAge(start+120000);assert.equal(target.textContent,' · 2 mins ago','The visible age can update without reloading the page');
+ ctx.document.documentElement.lang='zh-Hans';ctx.updateSnapshotAge(start+((1440+120+3)*60000));assert.equal(target.textContent,' · 1 天 2 小时 3 分钟前');
+ ctx.updateSnapshotAge(start-1);assert.equal(target.hidden,true);
+ assert.match(html,/setInterval\(\(\)=>updateSnapshotAge\(\),60000\)/);
+ assert.match(html,/visibilitychange[^\n]+updateSnapshotAge/,'Returning to the page refreshes an age after background timer throttling');
+ console.log('Snapshot age passed: elapsed day/hour/minute arithmetic, bilingual labels, offsets, minute updates and future/invalid guards.');
+}

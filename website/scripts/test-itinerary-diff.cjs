@@ -26,6 +26,37 @@ function dataset() {
   };
 }
 
+function testBookingIdentity() {
+  const before = dataset(), bookings = before.trips.example.sections.bookings;
+  bookings.paymentReceipts = [
+    { bookingCode: 'TEST01', total: 50, currency: 'SGD', source: 'https://example.org/source-a' },
+    { bookingCode: 'TEST02', total: 80, currency: 'MYR', source: 'https://example.org/source-b' }
+  ];
+  const after = clone(before), changed = after.trips.example.sections.bookings;
+  changed.flights[0].route = 'Example (T1) → Sample (T2)';
+  changed.paymentReceipts[0].total = 70;
+  changed.paymentReceipts.reverse();
+  const report = enforcePreservation(compareItineraries(before, after));
+  assert.equal(report.counts.removed, 0);
+  assert.equal(report.counts.modified, 2);
+  assert.doesNotMatch(JSON.stringify(report), /TEST01|TEST02|ZZ101|source-a|source-b/);
+
+  const moved = clone(after);
+  moved.trips.example.sections.bookings.flights[0].date = '2099-01-02';
+  assert.throws(() => enforcePreservation(compareItineraries(before, moved)), /Unapproved itinerary/);
+  delete changed.paymentReceipts[1].source;
+  assert.throws(() => enforcePreservation(compareItineraries(before, after)), /Unapproved itinerary/);
+
+  const duplicate = clone(before);
+  duplicate.trips.example.sections.bookings.paymentReceipts.push({ ...bookings.paymentReceipts[0], bookingCode: 'test01' });
+  assert.throws(() => inventory(duplicate), /Duplicate stable itinerary identifier/);
+  duplicate.trips.example.sections.bookings.paymentReceipts.pop();
+  duplicate.trips.example.sections.bookings.flights.push({ ...bookings.flights[0], route: 'Altered route label' });
+  assert.throws(() => inventory(duplicate), /Duplicate stable itinerary identifier/);
+}
+
+testBookingIdentity();
+
 function testDiffs() {
   const before = dataset();
   enforcePreservation(compareItineraries(before, clone(before)));
@@ -160,7 +191,17 @@ function rows() {
 function snapshot(itinerary = rows()) {
   return { registry: [['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Time zone', 'Spreadsheet ID'],
     ['example', 'FIX01', 'Example', '示例', '🗺️', 'Asia/Tokyo', 'fixture-example']],
-    pastTrips: [['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Month', 'Planner filename']], example: itinerary };
+    pastTrips: [['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Month', 'Planner filename']], example: [
+      ...itinerary,
+      [...Array(11).fill(''), 'overview', JSON.stringify({ attractionPhotos: 'required' })],
+      ...['2099-01-01', '2099-01-02'].map(date => [...Array(11).fill(''), 'route ' + date,
+        JSON.stringify({ stops: [{ sourceOrder: 1, photo: 'garden', guide: {
+          gallery: [1, 2, 3].map(index => ({ image: 'gallery-' + index, label: ['Synthetic view ' + index, '测试景观 ' + index] }))
+        } }] })]),
+      [...Array(24).fill(''), 'garden', '/images/example/garden.png', 'Synthetic garden', '测试花园'],
+      ...[1, 2, 3].map(index => [...Array(24).fill(''), 'gallery-' + index,
+        '/images/example/gallery-' + index + '.png', 'Synthetic view ' + index, '测试景观 ' + index])
+    ] };
 }
 
 function testJourneyPreservation() {
@@ -194,6 +235,11 @@ function testImportAndRelease() {
     const app = path.join(scratch, 'website');
     for (const part of ['src', 'scripts']) fs.cpSync(path.join(__dirname, '..', part), path.join(app, part), { recursive: true });
     fs.mkdirSync(path.join(app, 'dist'), { recursive: true });
+    fs.mkdirSync(path.join(app, 'dist/images/example'), { recursive: true });
+    fs.writeFileSync(path.join(app, 'dist/images/example/garden.png'), Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9RkAAAAASUVORK5CYII=', 'base64'));
+    for (const index of [1, 2, 3]) fs.copyFileSync(path.join(app, 'dist/images/example/garden.png'),
+      path.join(app, 'dist/images/example/gallery-' + index + '.png'));
     function release(fixture, flags = []) {
       const first = path.join(scratch, 'first.json'), second = path.join(scratch, 'second.json');
       fs.writeFileSync(first, JSON.stringify({ ...fixture, retrievedAt: new Date(Date.now() - 1000).toISOString() }));
@@ -202,6 +248,13 @@ function testImportAndRelease() {
     }
     assert.notEqual(release(snapshot()).status, 0, 'First release must explicitly establish its baseline');
     assert.ok(!fs.existsSync(path.join(app, 'dist/trips.json')));
+    const withoutPhotoPolicy = snapshot();
+    withoutPhotoPolicy.example.find(row => row[11] === 'overview')[12] = '{}';
+    assert.notEqual(release(withoutPhotoPolicy, ['--initialize-baseline']).status, 0,
+      'A new trip cannot bypass attraction coverage by omitting the policy');
+    assert.match(fs.readFileSync(path.join(app, '.private/itinerary-history/last-release-error.txt'), 'utf8'),
+      /Release requires the attraction photo policy/);
+    assert.ok(!fs.existsSync(path.join(app, 'dist/trips.json')), 'An incomplete first release cannot create public output');
     let result = release(snapshot(), ['--initialize-baseline']);
     assert.equal(result.status, 0, result.stderr);
     const original = fs.readFileSync(path.join(app, 'dist/trips.json'));
@@ -274,6 +327,45 @@ function testImportAndRelease() {
   }
 }
 
+function testCityGuidePreservation() {
+  const before = dataset();
+  before.trips.example.sections.route['2099-01-01'] = { title: ['Example day', '示例日'],
+    cityGuide: { id: 'example-city', history: ['A trading port.', '贸易港口。'],
+      sources: [{ url: 'https://example.org/history', label: ['City archive', '城市档案'] }] } };
+  before.trips.example.sections.route['2099-01-01'].regionGuide = {
+    id: 'example-region', history: ['Mountain valleys and coastal ports.', '山谷与沿海港口。'],
+    sources: [{ url: 'https://example.org/region', label: ['Regional archive', '地区档案'] }]
+  };
+  for (const remove of [
+    config => { delete config.cityGuide; },
+    config => { delete config.cityGuide.history; },
+    config => { config.cityGuide.sources = []; },
+    config => { delete config.regionGuide; },
+    config => { delete config.regionGuide.history; },
+    config => { config.regionGuide.sources = []; }
+  ]) {
+    const after = clone(before);
+    remove(after.trips.example.sections.route['2099-01-01']);
+    assert.throws(() => enforcePreservation(compareItineraries(before, after)), /Unapproved itinerary/,
+      'City and regional profile text and references participate in the existing removal gate');
+  }
+}
+
+testCityGuidePreservation();
+// Planning times are source data too; removing them must not bypass preservation.
+{
+  const before = dataset();
+  before.trips.example.sections.route['2099-01-01'] = { title: ['Example day', '示例日'],
+    dinner: { suggestedStart: '18:30' },
+    journey: [{ id: 'hotel-return', placement: 'end', suggestedArrival: '21:00' }] };
+  for (const remove of [
+    config => { delete config.dinner.suggestedStart; },
+    config => { delete config.journey[0].suggestedArrival; }
+  ]) {
+    const after = clone(before); remove(after.trips.example.sections.route['2099-01-01']);
+    assert.throws(() => enforcePreservation(compareItineraries(before, after)), /Unapproved itinerary/);
+  }
+}
 testDiffs();
 testGuideLabels();
 testImportAndRelease();

@@ -23,6 +23,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+        working-directory: website/itinerary-editor
       - run: node scripts/test-website.cjs
       - run: |
           if git ls-files -- 'dist/index.html' 'dist/*/index.html' 'dist/trips.json' '.private/**' '.env*' | grep -q .; then

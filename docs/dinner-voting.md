@@ -1,0 +1,155 @@
+# Dinner option voting
+
+Use the existing prepared `route.<date>.dinner.groups` restaurant choices and
+`overview.participants` in Website Data. Never hardcode an Osaka date or infer a
+restaurant from a meal note. Every prepared dinner-option card uses the same
+compact control: use the [shared header profile](user-profile-standard.md),
+upvote any restaurants you like across
+cuisines, and tap a selected option to withdraw only that vote. Voting for
+another restaurant retains earlier selections; one person cannot upvote the
+same restaurant twice. Show acknowledged
+counts and the prepared names of voters. Preserve all cuisines, restaurants,
+photos, descriptions, queues, map/source links and meal timing. A preference
+vote does not book a restaurant or edit the itinerary.
+
+Without shared configuration, votes stay in first-party browser storage,
+separated by trip/dinner/options/player, with an in-memory fallback when storage
+is blocked/full. Label this scope clearly. No cookies or new identity system.
+Choosing a prepared traveller name is self-identification, not authentication;
+this is a casual family poll, not verified identity or a secure ballot.
+
+## Optional shared votes
+
+`overview.dinnerVoting: {"endpoint":"https://script.google.com/macros/s/<deployment-id>/exec"}`
+enables a **separate** Google Apps Script deployment from `website/dinner-voting/`.
+Strict schema permits only this stable Google deployment URL, with no token,
+query string or arbitrary host. Prepared participant IDs must be at most 80
+characters and cannot use the reserved `device` ID. Do not insert a placeholder
+URL or claim that the existing quiz endpoint supports dinner voting.
+
+The service reads only overview and route configuration M cells, locating them
+by column L. Private `DINNER_TRIPS` properties map approved trip IDs to the
+existing registered workbooks; browser requests cannot choose workbooks, ranges,
+tabs or JSON paths. It writes only the fixed **Dinner Votes** tab, with headers:
+
+| A | B | C | D | E | F | G | H | I |
+|---|---|---|---|---|---|---|---|---|
+| Trip ID | Dinner date | Fingerprint | Player ID | Choice ID | Revision | Request ID | Payload hash | Updated at |
+
+One row per trip/date/current option set/player stores the latest selection set,
+including an empty set after withdrawing every vote. The existing Choice ID
+column holds a JSON array of unique opaque choice IDs, not restaurant names. Values contain opaque IDs, not restaurant names, free text, booking
+details or financial information. Votes never enter public trip JSON/HTML or
+GitHub. Old option-set records are retained but excluded from current counts.
+Source name+reference identity is exact, never fuzzy or translated-label matching.
+Photo/description/order changes retain votes; changing the actual choice set
+invalidates the old ballot. A restaurant repeated in two cuisines is one choice
+for voting, while all source cuisines and distinct details remain available in its single row.
+
+The server validates current source choices/participants, strict payloads,
+fixed headers, duplicate rows and revision conflicts. Writes are locked,
+idempotent and reread. A stale device cannot silently overwrite a newer vote.
+At 2,000 rows the service stops instead of deleting history. The client keeps a
+durable pending outbox for uncertain/offline saves, requires a matching server
+acknowledgement and never counts unconfirmed local votes as shared votes.
+Refresh fetches current totals and retries pending writes. Conflicts require a
+fresh read and another deliberate vote. Source mismatch blocks voting until
+the published choices match the fresh Sheet; no arbitrary choice is reassigned.
+
+The existing Quiz Results service and owner Schedule Requests service retain
+their original scopes. This dinner-results exception cannot write Website Data,
+bookings, finance, quiz answers or scheduling requests. Keep credentials and raw
+trip snapshots out of GitHub.
+
+## Owner deployment and activation
+
+1. Restore fresh Registry/Website Schema access and verify both trip mappings.
+   Do not substitute cached data as a fresh release read.
+2. Create a **new standalone Apps Script project**. Copy `Code.gs` and the
+   manifest from `website/dinner-voting/`. Preserve both existing deployments.
+3. Set private Script Property `DINNER_TRIPS` to a JSON mapping of approved trip
+   IDs to their verified existing workbook IDs. No credentials go in source.
+4. Run `setupDinnerVotes` as the Google owner. Existing headers/rows are verified,
+   never reset. Authorize the stated Sheets scope.
+5. Deploy as the owner, access Anyone if permitted by the account. Record the
+   stable `/exec` URL and reviewed source commit. Test first using an isolated
+   synthetic workbook/property mapping: GET, vote for several cuisines/withdraw one/withdraw all, retries,
+   stale-device conflict and actual write/read-back, then two real browser stores.
+   Verify CORS/Google redirects and the existing Sites CSP; no `no-cors`, opaque
+   success, JSONP writes or disabled browser security.
+6. Only after verification, narrowly add the real `dinnerVoting.endpoint` to
+   each selected trip's existing overview M cell, found through the `overview`
+   key in L. Reread and validate every write, preserving all other source fields.
+   Append the field/tab contract to the shared Schema without replacing rows;
+   report exact cells actually changed. If access fails, this remains pending.
+7. Run fresh full schema/privacy/preservation and bilingual rendering gates,
+   Node 24/CI and mobile/desktop light/dark keyboard/browser review. Work Chat
+   publishes the existing Sites project only after explicit authorization.
+
+Removing only the endpoint disables shared mode and preserves all result rows.
+Local votes are not silently uploaded when shared mode is enabled. Deployment,
+live source verification, CORS/CSP and browser QA are separate activation gates;
+Node mocks cannot certify them.
+
+## Verification
+
+`test-dinner-voting.cjs` executes the actual Apps Script and shipped renderer
+with synthetic Sheets and independent browser stores. It checks strict schema,
+export/privacy boundaries, fixed-tab writes, identities, source changes,
+multi-cuisine selections, one vote per person per restaurant, independent
+withdrawal, legacy single-vote preservation, revision conflicts, offline/reload and
+unknown-save recovery, local fallback and bilingual existing dinner content.
+It is included in the existing Node 24 suite. Real-source browser reviews stay
+private. External Travel Agent plugin synchronization remains pending.
+
+## Compact ranked restaurant list
+
+Start with one closed dinner widget. Opening it reveals one flat list, one
+restaurant per compact line: name, cuisine label and a small up-arrow/count
+action at the end. Cuisine is a label, never another expandable section.
+Clicking the row opens that restaurant’s full name, cuisine, photos, ratings,
+dishes, queue conditions, directions/source links and prepared voter names.
+Keep voting as a sibling control outside the disclosure summary, so a vote
+does not open/close the details. Long collapsed names/labels may shorten visually
+with ellipsis; retain the full accessible text, title and expanded content.
+
+Rank by confirmed vote count, descending; ties preserve prepared source order.
+Do not invent external popularity scores or rank pending writes as shared votes.
+Reorder existing DOM rows after acknowledged/local updates, retaining open
+restaurant details and focus. Preserve dinner and restaurant expansion across
+language changes. A restaurant repeated under several cuisines has one row and
+one voting action, with every distinct cuisine/content variant preserved inside.
+The source groups and ballot identities remain unchanged. Keep independent selection/withdrawal, local/shared scope, privacy and
+source-validation rules. Counts and ranking use one acknowledged vote per
+restaurant per person; the participation count counts people, not selections.
+
+## Multi-selection protocol and upgrade
+
+The multi-selection client uses protocol v2: GET uses `v=2`; POST uses `v:2`
+with `choice` as a bounded unique array of current option IDs (empty to withdraw
+all). Replies use `v:2` and array-valued `choice`. Revisions remain per person's
+complete dinner ballot, so stale devices cannot erase other selections. Update
+the separate dinner deployment before enabling this client in shared mode;
+legacy service responses fail closed instead of pretending to save multi-votes.
+This change does not activate or redeploy any Google service.
+
+Do not reset the Dinner Votes tab or rename its headers. Legacy scalar/blank
+Choice ID cells are read as singleton/empty selections without rewriting them.
+Legacy browser-local records migrate the same way. Preserve original protocol
+v1 pending requests, request IDs and payloads: the updated service accepts v1
+POST retries and returns normalized v2 replies, maintaining existing hashes and
+idempotency. New requests always use v2. Old clients cannot GET v2 results;
+revision conflicts protect newer multi-selections from stale v1 writes.
+Verify migration, offline/reload, unknown-save recovery and stale-device conflicts
+on synthetic data before real Google write/read-back and browser activation.
+
+Expanded restaurant details add information below the persistent name/cuisine
+summary. Do not repeat the restaurant name as another heading or the cuisine as
+a separate paragraph. Retain photographs, rating/dish details, practical notes,
+links and voter names; keep source records unchanged.
+
+Show dinner voters with the shared compact circular participant portraits, not
+a visible line of names. Use the existing Sheets participant/image references,
+blank circles for missing or broken images, and bilingual accessible voter names
+and hover names. Include only acknowledged/local votes, never pending shared
+selections. Do not add profile data or change vote identities.

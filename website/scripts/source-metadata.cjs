@@ -11,13 +11,19 @@ const sourceFields = {
     confirmationEmail: 'string', fareClass: 'string', addOns: 'strings',
     cabinBaggage: 'string', checkedBaggage: 'string', seatSelection: 'string'
   },
-  'bookings.flights[]': { preTrip: 'boolean', status: 'string' },
+  'bookings.flights[]': {
+    preTrip: 'boolean', status: 'string', aircraft: 'string',
+    departureAirport: 'string', arrivalAirport: 'string',
+    departureTerminalName: 'string', arrivalTerminalName: 'string',
+    durationMinutes: 'positiveInteger', connectionMinutes: 'nonnegativeInteger'
+  },
   bookings: { paymentReceipts: 'receipts' }
 };
 const receiptFields = {
   bookingCode: 'string', currency: 'string', total: 'number', baseFare: 'number',
   taxes: 'number', processingFee: 'number', changeFee: 'number', status: 'string',
-  approvedPayments: 'numbers', source: 'string'
+  approvedPayments: 'numbers', source: 'string', receipt: 'httpsUrl',
+  bookingDate: 'date', balanceDue: 'number', fare: 'string', seatFees: 'number'
 };
 const requiredReceiptFields = ['bookingCode', 'currency', 'total', 'baseFare', 'taxes', 'status', 'source'];
 const mileageReceiptFields = {
@@ -32,6 +38,12 @@ function validate(value, type, location) {
   if (type === 'number') return assert.ok(typeof value === 'number' && Number.isFinite(value), expected);
   if (type === 'positiveInteger') return assert.ok(Number.isSafeInteger(value) && value > 0, expected);
   if (type === 'nonnegativeInteger') return assert.ok(Number.isSafeInteger(value) && value >= 0, expected);
+  if (type === 'date') return assert.ok(typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value, expected);
+  if (type === 'httpsUrl') {
+    let parsed; try { parsed = new URL(value); } catch {}
+    return assert.ok(typeof value === 'string' && parsed?.protocol === 'https:' && !parsed.username && !parsed.password, expected);
+  }
   assert.ok(Array.isArray(value), expected);
   if (type === 'strings' || type === 'numbers') {
     value.forEach((item, index) => validate(item, type === 'strings' ? 'string' : 'number', location + '[' + index + ']'));

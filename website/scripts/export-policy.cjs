@@ -3,10 +3,26 @@ const { omitSourceFields } = require('./source-metadata.cjs');
 
 // Validate BEFORE projecting. An unexpected field must never disappear into an
 // output filter. Keep the source intact for its own preservation comparison.
-function projectExport(source, { restrictedAudience = false } = {}) {
+function projectExport(source, options) {
+  return project(source, options, false);
+}
+
+// Only the release comparison reads legacy scalars. Leave their original text
+// and shape intact so the same preservation checks compare the original records.
+function projectHistoricalBaseline(baseline, options) {
+  return project(baseline, options, true);
+}
+
+function project(source, { restrictedAudience = false } = {}, historicalBaseline) {
   if (!source) return source;
   for (const [slug, trip] of Object.entries(source.trips)) {
-    schema.sectionKeys(trip.sections, slug, { source: true });
+    schema.sectionKeys(trip.sections, slug, { source: true, historicalBaseline });
+    schema.timelineTiming(trip, slug);
+    schema.bilingualTitles(trip, slug, { historicalBaseline });
+    schema.dailyTopics(trip, slug);
+    schema.participantImages(trip, slug);
+    schema.attractionPhotos(trip, slug);
+    schema.bookingRecords(trip, slug);
   }
   const data = structuredClone(source);
   for (const [slug, trip] of Object.entries(data.trips)) {
@@ -26,9 +42,9 @@ function projectExport(source, { restrictedAudience = false } = {}) {
         if (['hotel', 'insurance'].includes(item.category)) delete item.documents;
       }
     }
-    schema.sectionKeys(trip.sections, slug);
+    schema.sectionKeys(trip.sections, slug, { historicalBaseline });
   }
   return data;
 }
 
-module.exports = { projectExport };
+module.exports = { projectExport, projectHistoricalBaseline };

@@ -11,6 +11,28 @@ const pair = ['Example', '示例'];
 const date = '2099-01-01';
 const allowedDates = new Set([date]);
 
+// Display totals are a deliberate per-stay booking summary, never an export of
+// source-only payment records. Reject misspellings and invalid divisors.
+{
+  const cost = { currency: 'SGD', totalMinor: 200000, travellers: 2, nights: 4 };
+  const sections = value => ({ stays: { example: { cost: value } } });
+  schema.sectionKeys(sections(cost), 'synthetic');
+  schema.sectionKeys({ stays: { example: {} } }, 'synthetic');
+  schema.sectionKeys(sections({ ...cost, currency: 'JPY' }), 'synthetic');
+  schema.sectionKeys(sections({ ...cost, currency: 'KWD' }), 'synthetic');
+  for (const invalid of [{ ...cost, totalMinor: -1 }, { ...cost, totalMinor: 1.5 },
+    { ...cost, travellers: 0 }, { ...cost, nights: 0 }, { ...cost, currency: 'sgd' },
+    { ...cost, currency: 12 }, { ...cost, currency: 'ZZZ' }, { ...cost, totalMinor: Number.MAX_SAFE_INTEGER + 1 },
+    { ...cost, totalMinor: '200000' }, { ...cost, travellers: 1.5 }, { ...cost, nights: Infinity },
+    { ...cost, total: 2000 }, null, [], '2000']) {
+    assert.throws(() => schema.sectionKeys(sections(invalid), 'synthetic'));
+  }
+  for (const field of Object.keys(cost)) {
+    const incomplete = { ...cost }; delete incomplete[field];
+    assert.throws(() => schema.sectionKeys(sections(incomplete), 'synthetic'));
+  }
+}
+
 function checklist(item = {}) {
   return { asOf: date, windowDatesAreEstimates: true,
     categoryOrder: ['train', 'ferry'], completionRules: {
@@ -37,7 +59,7 @@ function enhancedSections() {
           stairs: pair, uphill: pair, accessibility: pair, taxiAlternative: pair,
           transitAlternative: pair, rest: pair, difficulty: pair, maps: 'https://maps.google.com/' },
         guide: { about: pair, aboutExtended: pair, facts: [pair, pair, pair], photoSpots: [pair],
-          closureWarnings: [pair], researchStatus: 'editorial enhancement; not fully verified',
+          closureWarnings: [pair], researchStatus: ['Editorial enhancement; not fully verified', '资料补充；尚未全部核实'],
           highlights: [{ label: pair, description: pair, why: pair, availability: 'closed',
             imageSearch: 'Example architectural detail', imageStatus: 'photo pending',
             imageAsset: { filePage: 'https://example.org/file', fileName: 'Example.jpg', author: 'Example creator',
@@ -48,7 +70,7 @@ function enhancedSections() {
             reservationUrl: 'https://example.org/reserve' }],
           visitorInfo: { checked: date, notes: pair, referenceAdultAdmissionJPY: 1000,
             referenceTotalJPY: 4000, hours: pair, payment: pair, admission: pair,
-            closureStart: date, closureEnd: '2099-01-03', affected: true, source: 'https://example.org/closure' }
+            closureStart: date, closureEnd: '2099-01-03', affected: pair, source: 'https://example.org/closure' }
         } }, { sourceOrder: 2, optional: true, estimatedSteps: 500 }]
     } },
     bookings: { documents: [{ name: pair, category: 'insurance', status: 'missing' }] },
@@ -219,3 +241,90 @@ const amap = clone(journey); amap[0].legs[0].map = 'https://uri.amap.com/navigat
 schema.journey(amap, 'fixture/journey', 2, 'amap');
 assert.throws(() => schema.journey(journey, 'fixture/journey', 2, 'amap'), /map provider/);
 console.log('Journey schema validates anchors, stable IDs, bilingual endpoints, duration and trip map provider.');
+const returnJourney = [{ ...clone(journey[0]), id: 'hotel-return', placement: 'end', suggestedArrival: '21:00' }];
+delete returnJourney[0].sourceOrder;
+schema.journey(returnJourney, 'fixture/return', 2);
+schema.sectionKeys({ route: { [date]: { dinner: { suggestedStart: '18:30' }, journey: returnJourney } } }, 'fixture');
+for (const invalid of ['24:00', '18:60', '6:30pm', '', null, 1830, ['18:30']]) {
+  assert.throws(() => schema.sectionKeys({ route: { [date]: { dinner: { suggestedStart: invalid } } } }, 'fixture'));
+  const bad = clone(returnJourney); bad[0].suggestedArrival = invalid;
+  assert.throws(() => schema.journey(bad, 'fixture/return', 2));
+  assert.throws(() => schema.sectionKeys({ route: { [date]: { journey: bad } } }, 'fixture'));
+}
+const wrongPlacement = clone(journey); wrongPlacement[0].suggestedArrival = '21:00';
+assert.throws(() => schema.journey(wrongPlacement, 'fixture/return', 2), /end journey/);
+assert.throws(() => schema.sectionKeys({ route: { [date]: { journey: wrongPlacement } } }, 'fixture'), /end journey/);
+
+const cityGuide = { id: 'example-city', name: ['Example City', '示例城市'],
+  overview: ['A city beside a broad river.', '一座位于大河畔的城市。'], culture: ['Pottery and tea traditions.', '陶器与茶文化。'],
+  history: ['A riverside trading town.', '一座沿河贸易城镇。'], significance: ['A regional craft centre.', '区域工艺中心。'],
+  knownFor: [['Tea and pottery', '茶与陶器']], facts: [['The river shaped the old street plan.', '旧街巷沿河流形成。']],
+  sources: [{ url: 'https://example.org/city-history', label: ['City museum', '城市博物馆'] }], optional: false };
+schema.sectionKeys({ arrival: { [date]: { cityGuide } } }, 'fixture');
+for (const mutate of [
+  v => { v.name = ['Only English']; }, v => { v.overview = null; }, v => { v.history = null; }, v => { v.culture = ''; }, v => { v.significance = ''; },
+  v => { v.knownFor = []; }, v => { v.facts = [['English only']]; },
+  v => { v.sources = []; }, v => { v.sources[0].url = 'javascript:alert(1)'; },
+  v => { v.sources[0].label = ['English only']; }, v => { v.optional = 'maybe'; },
+  v => { v.passport = 'unexpected'; }
+]) {
+  const bad = clone(cityGuide); mutate(bad);
+  assert.throws(() => schema.sectionKeys({ route: { [date]: { cityGuide: bad } } }, 'fixture'));
+}
+for (const bad of [null, false, []]) assert.throws(() => schema.sectionKeys({ route: { [date]: { cityGuide: bad } } }, 'fixture'));
+assert.throws(() => schema.sectionKeys({ arrival: { [date]: { cityGuide } }, route: { '2099-01-02': { cityGuide } } }, 'fixture'), /once per trip/);
+const regionGuide = { ...clone(cityGuide), id: 'example-region', name: ['Example Region', '示例地区'] };
+for (const section of ['arrival', 'route']) {
+  schema.sectionKeys({ [section]: { [date]: { cityGuide, regionGuide } } }, 'fixture');
+  schema.sectionKeys({ [section]: { [date]: { regionGuide } } }, 'fixture');
+  for (const mutate of [v => { v.history = null; }, v => { v.name = ['English only']; },
+    v => { v.sources = []; }, v => { v.sources[0].url = 'javascript:alert(1)'; },
+    v => { v.extra = 'unexpected'; }, v => { v.sources[0].extra = 'unexpected'; }]) {
+    const invalid = clone(regionGuide); mutate(invalid);
+    assert.throws(() => schema.sectionKeys({ [section]: { [date]: { regionGuide: invalid } } }, 'fixture'));
+  }
+  for (const invalid of [null, false, [], 'Example Region']) {
+    assert.throws(() => schema.sectionKeys({ [section]: { [date]: { regionGuide: invalid } } }, 'fixture'));
+  }
+}
+assert.throws(() => schema.sectionKeys({ arrival: { [date]: { regionGuide } },
+  route: { '2099-01-02': { regionGuide } } }, 'fixture'), /once per trip/);
+assert.throws(() => schema.sectionKeys({ route: { [date]: { cityGuide, regionGuide: cityGuide } } }, 'fixture'), /once per trip/);
+console.log('City guides require bilingual, sourced content, reject unexpected fields and appear only once per trip.');
+
+// Verified aircraft layouts and explicit portraits are public prepared fields.
+{
+  const layout = { seatGroups: [['A', 'B'], ['C', 'D']] };
+  const sections = { bookings: { flights: [{ aircraftLayout: layout, travellers: [
+    { id: 'unmatched-profile-id', seat: '12 A', portrait: 'example-portrait' }, { seat: '12D' }
+  ] }] } };
+  const original = clone(sections);
+  schema.sectionKeys(sections, 'synthetic', { source: true });
+  schema.sectionKeys(sections, 'synthetic');
+  schema.participantImages({ sections, images: { 'example-portrait': {} } }, 'synthetic');
+  assert.deepEqual(sections, original, 'Layout and portrait validation never rewrites source');
+  assert.throws(() => schema.participantImages({ sections, images: {} }, 'synthetic'), /Unknown flight portrait image key/);
+  for (const invalid of [null, [], 'AB/CD', {}, { seatGroups: [] }, { seatGroups: [['A'], []] },
+    { seatGroups: ['AB', 'CD'] }, { seatGroups: [['A', 'A']] }, { seatGroups: [['A'], ['A']] },
+    { seatGroups: [['a']] }, { seatGroups: [['AA']] }, { seatGroups: [[1]] },
+    { seatGroups: [['A']], source: 'https://example.org/guess' }]) {
+    const candidate = clone(sections); candidate.bookings.flights[0].aircraftLayout = invalid;
+    assert.throws(() => schema.sectionKeys(candidate, 'synthetic'));
+  }
+  for (const invalid of [null, {}, 'https://example.org/person.jpg', '', '../portrait']) {
+    const candidate = clone(sections); candidate.bookings.flights[0].travellers[0].portrait = invalid;
+    assert.throws(() => schema.sectionKeys(candidate, 'synthetic'), /portrait/);
+  }
+  for (const invalid of ['12Z', '0A', 'seat 12A', 12, {}]) {
+    const candidate = clone(sections); candidate.bookings.flights[0].travellers[0].seat = invalid;
+    assert.throws(() => schema.sectionKeys(candidate, 'synthetic'), /assigned seat|Assigned seat/);
+  }
+  const duplicate = clone(sections); duplicate.bookings.flights[0].travellers[1].seat = '12a';
+  assert.throws(() => schema.sectionKeys(duplicate, 'synthetic'), /Duplicate assigned seat/);
+  const missing = clone(sections); missing.bookings.flights[0].travellers.forEach(person => delete person.seat);
+  schema.sectionKeys(missing, 'synthetic');
+  delete missing.bookings.flights[0].aircraftLayout; schema.sectionKeys(missing, 'synthetic');
+  const unknown = clone(sections); unknown.bookings.flights[0].travellers[0].portraitUrl = 'https://example.org/private';
+  assert.throws(() => schema.sectionKeys(unknown, 'synthetic'), /Unsupported Website Data field/);
+}
+console.log('Verified strict prepared seat groups, assigned-seat consistency, portrait references and immutable source.');

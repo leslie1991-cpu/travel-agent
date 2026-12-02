@@ -2,9 +2,21 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting',
+  'overview.dinnerVoting': 'endpoint',
+  'overview.scheduleEditor': 'endpoint',
+  'overview.quiz': 'id title questions versionIds themes sync',
+  'overview.quiz.sync': 'endpoint',
+  'overview.quiz.themes[]': 'id title icon questionIds',
+  'overview.quiz.questions[]': 'id prompt options answer explanation source',
+  'overview.quiz.questions[].source': 'section path label',
+  'quiz.*': 'id title questions',
+  'quiz.*.questions[]': 'id prompt options answer explanation source',
+  'quiz.*.questions[].source': 'section path label',
+  'overview.participants[]': 'id name image',
   'overview.artwork': 'subject place season source',
-  'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel',
+  'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost',
+  'stays.*.cost': 'currency totalMinor travellers nights',
   'stays.*.amenities': 'breakfast dryer gym laundry elevator',
   weatherHistory: 'source referenceSeasons hoursByDate',
   estimatedSteps: 'unit method stepsPerAddedAttraction byDate perStopByDate baselineStopCountByDate defaultPerStop roundTo parallelDates aggregationRules',
@@ -13,21 +25,23 @@ const shapes = {
   finances: 'currency byCategory',
   bookings: 'hotel flights documents',
   'bookings.documents[]': 'name url status category',
-  bookingChecklist: 'asOf windowDatesAreEstimates releaseRulesChecked items categoryOrder completionRules',
+  bookingChecklist: 'asOf windowDatesAreEstimates releaseRulesChecked items categoryOrder completionRules recordLinks',
   'bookingChecklist.completionRules': 'exclude separate confirmed',
-  'bookingChecklist.items[]': 'id category name date status bookingOpens notes bookingUrl releaseRule releaseTimeZone releaseTime releaseTimeSingapore releaseRuleVerified releaseSource releaseTimeLookup bookingRequired passengerCount travellers deadline paymentStatus confirmationReference documents paymentDue restaurantOptions',
+  'bookingChecklist.items[]': 'id category name date status bookingOpens notes bookingUrl releaseRule releaseTimeZone releaseTime releaseTimeSingapore releaseRuleVerified releaseSource releaseTimeLookup bookingRequired passengerCount travellers deadline paymentStatus confirmationReference documents paymentDue restaurantOptions record',
+  'bookingChecklist.items[].record': 'kind date number stay',
   'bookingChecklist.items[].documents[]': 'name url status',
   'bookings.hotel': 'address addressZh breakfast breakfastZh cancellation cancellationZh checkIn checkInZh checkOut checkOutZh dates name nameZh phone phoneHref voucher',
-  'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope',
-  'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh',
-  arrival: 'journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
-  route: 'journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
+  'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope aircraftLayout',
+  'bookings.flights[].aircraftLayout': 'seatGroups',
+  'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh portrait',
+  arrival: 'cityGuide regionGuide topicGuides journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
+  route: 'cityGuide regionGuide topicGuides journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
   'route.walkingPlan.schedule[]': 'time activity',
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
-  'route.dinner': 'city directionLabel from groups intro',
+  'route.dinner': 'city directionLabel from groups intro suggestedStart',
   'route.dinner.groups[][][]': 'dish image name queue rating source',
-  'route.stops[]': 'choices estimatedSteps estimatedStepsMethod guide images leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate',
+  'route.stops[]': 'choices estimatedSteps estimatedStepsMethod guide images photo photoRequired leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate timing meal',
   'route.stops[].walkingEstimate': 'distanceKm movingMinutes method',
   'route.stops[].walking': 'steps distanceKm minutes measurement kind start end entrance exit terrain stairs uphill accessibility taxiAlternative transitAlternative rest maps source difficulty',
   'route.stops[].leg': 'from icons mode preview steps title to',
@@ -38,7 +52,7 @@ const shapes = {
   'route.stops[].guide.restaurants[]': 'name address hours priceNote website source maps phone notes dinnerBudgetJPY budgetBasis tabelogUrl reservationPolicy checked tabelogRating tabelogReviewCount reservationUrl',
   'route.stops[].guide.sources[]': 'url label',
   'route.stops[].guide.bookingInfo': 'bookingChannel bookingCheckDate bookingWindowDays checked currency notes referenceAdultReturnFare referenceTotal status travellers',
-  'route.stops[].guide.gallery[]': 'image label source',
+  'route.stops[].guide.gallery[]': 'image label source kind',
   'route.stops[].guide.highlights[]': 'image imageSearch imageStatus label source description why imageAsset availability',
   'route.stops[].guide.highlights[].imageAsset': 'filePage fileName author license status caption',
   planning: 'items',
@@ -50,7 +64,15 @@ const shapes = {
 shapes['bookingChecklist.items[].restaurantOptions[]'] = shapes['route.stops[].guide.restaurants[]'];
 
 for (const section of ['arrival', 'route']) {
-  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart';
+  shapes[section + '.cityGuide'] = 'id name shortName icon overview history culture significance knownFor facts sources optional';
+  shapes[section + '.cityGuide.sources[]'] = 'url label';
+  shapes[section + '.regionGuide'] = shapes[section + '.cityGuide'];
+  shapes[section + '.regionGuide.sources[]'] = shapes[section + '.cityGuide.sources[]'];
+  shapes[section + '.topicGuides[]'] = shapes[section + '.cityGuide'];
+  shapes[section + '.topicGuides[].sources[]'] = shapes[section + '.cityGuide.sources[]'];
+  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart suggestedArrival meals';
+  shapes[section + '.journey[].meals[]'] = 'id kind title note placement timing';
+  shapes[section + '.journey[].meals[].timing'] = 'start minutes';
   shapes[section + '.journey[].legs[]'] = 'from to mode duration map note';
   shapes[section + '.map'] = 'fit label loading markers walk walkSummary';
   shapes[section + '.map.walkSummary'] = 'km minutes';
@@ -58,12 +80,15 @@ for (const section of ['arrival', 'route']) {
   shapes[section + '.artwork'] = shapes['overview.artwork'];
 }
 
-const dictionaries = new Set(['points', 'weather', 'stays', 'finances.byCategory',
+shapes['route.stops[].timing'] = 'start minutes';
+
+const dictionaries = new Set(['points', 'weather', 'stays', 'quiz', 'finances.byCategory',
   'estimatedSteps.byDate', 'estimatedSteps.perStopByDate', 'estimatedSteps.baselineStopCountByDate',
   'weatherHistory.hoursByDate']);
-const names = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'arrival', 'route', 'planning', 'itineraryRules']);
+const names = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'arrival', 'route', 'planning', 'itineraryRules', 'quiz']);
 const present = value => typeof value === 'string' && Boolean(value.trim());
 const simpleDate = /^\d{4}-\d{2}-\d{2}$/;
+const supportedCurrencies = new Set(Intl.supportedValuesOf('currency'));
 
 function keys(value, schemaPath, sheetPath, { source = false } = {}) {
   if (Array.isArray(value)) {
@@ -240,6 +265,7 @@ function guide(value, label, checkImage, warnings) {
   });
   value.gallery?.forEach((photo, index) => {
     const location = label + '.gallery[' + index + ']';
+    if (photo.kind !== undefined) assert.ok(['photo', 'illustration'].includes(photo.kind), 'Invalid gallery kind: ' + location);
     assert.ok(present(photo.image), 'Provide an image key for ' + location);
     checkImage(photo.image);
     pair(photo.label, location + '.label');
@@ -258,15 +284,135 @@ function guide(value, label, checkImage, warnings) {
   }
 }
 
+function historicalText(value, historicalBaseline) {
+  return historicalBaseline === true && typeof value === 'string' && Boolean(value.trim());
+}
+
 function sectionKeys(sections, trip, options) {
+  const historicalBaseline = options?.historicalBaseline;
+  quizVersions(sections, trip);
+  for (const [index, flight] of (sections.bookings?.flights ?? []).entries()) {
+    const at = trip + '/bookings.flights[' + index + ']';
+    if (flight.aircraftLayout !== undefined) {
+      flightLayout(flight.aircraftLayout, at + '.aircraftLayout');
+      const letters = new Set(flight.aircraftLayout.seatGroups.flat()), assigned = new Set();
+      for (const [personIndex, person] of (flight.travellers ?? []).entries()) {
+        if (person.seat === undefined || person.seat === null || person.seat === '') continue;
+        const seat = typeof person.seat === 'string' ? person.seat.replace(/\s+/g, '').toUpperCase() : '';
+        assert.match(seat, /^[1-9]\d{0,2}[A-Z]$/, 'Invalid assigned seat: ' + at + '.travellers[' + personIndex + '].seat');
+        assert.ok(letters.has(seat.at(-1)), 'Assigned seat outside prepared layout: ' + at + '.travellers[' + personIndex + '].seat');
+        assert.ok(!assigned.has(seat), 'Duplicate assigned seat: ' + at + '.travellers[' + personIndex + '].seat');
+        assigned.add(seat);
+      }
+    }
+    for (const [personIndex, person] of (flight.travellers ?? []).entries()) if (person.portrait !== undefined) {
+      assert.ok(typeof person.portrait === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(person.portrait),
+        'Expected portrait image key: ' + at + '.travellers[' + personIndex + '].portrait');
+    }
+  }
+  const cities = new Set();
+  const topicNames = [new Set(), new Set()];
   for (const [name, value] of Object.entries(sections)) {
     assert.ok(names.has(name), 'Unsupported Website Data configuration: ' + trip + '/' + name);
     if (name === 'arrival' || name === 'route') {
-      Object.entries(value).forEach(([day, config]) => keys(config, name, trip + '/' + name + ' ' + day, options));
+      Object.entries(value).forEach(([day, config]) => {
+        const label = trip + '/' + name + ' ' + day;
+        keys(config, name, label, options);
+        if (config.title !== undefined) pair(config.title, label + '.title');
+        if (config.overviewTitle !== undefined && !historicalText(config.overviewTitle, historicalBaseline)) {
+          pair(config.overviewTitle, label + '.overviewTitle');
+        }
+        if (config.dinner?.suggestedStart !== undefined) clock(config.dinner.suggestedStart, label + '.dinner.suggestedStart');
+        for (const group of config.journey ?? []) {
+          if (group.suggestedArrival === undefined) continue;
+          assert.equal(group.placement, 'end', 'Suggested arrival belongs to an end journey: ' + label);
+          clock(group.suggestedArrival, label + '.journey.suggestedArrival');
+        }
+        for (const [index, stop] of (config.stops ?? []).entries()) {
+          if (stop.guide) guideBilingualText(stop.guide, label + '.stops[' + index + '].guide', historicalBaseline);
+          if (stop.timing !== undefined) timing(stop.timing, label + '.stops[' + index + '].timing');
+          if (stop.meal !== undefined) assert.ok(['breakfast', 'lunch', 'dinner'].includes(stop.meal), 'Invalid meal kind: ' + label);
+        }
+        for (const group of config.journey ?? []) for (const meal of group.meals ?? []) {
+          assert.match(meal.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable meal ID: ' + label);
+          assert.ok(['breakfast', 'lunch', 'dinner'].includes(meal.kind), 'Invalid meal kind: ' + label);
+          assert.ok(['before', 'after'].includes(meal.placement), 'Invalid meal placement: ' + label);
+          pair(meal.title, label + '.meals.title'); pair(meal.note, label + '.meals.note');
+          timing(meal.timing, label + '.meals.timing');
+        }
+        if (config.topicGuides !== undefined) assert.ok(Array.isArray(config.topicGuides), 'Expected topic guides array: ' + label);
+        const guides = [config.cityGuide, config.regionGuide, ...(config.topicGuides ?? [])].filter(value => value !== undefined);
+        for (const guide of guides) {
+          cityGuide(guide, label + '.placeGuides');
+          assert.ok(!cities.has(guide.id), 'Place/topic guide must appear once per trip: ' + label);
+          cities.add(guide.id);
+          guide.name.forEach((name, language) => {
+            const normalized = name.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+            assert.ok(!topicNames[language].has(normalized), 'Duplicate topic name across days: ' + label);
+            topicNames[language].add(normalized);
+          });
+        }
+      });
     } else {
       keys(value, name, trip + '/' + name, options);
+      if (name === 'overview' && value.timelineTiming !== undefined) assert.equal(value.timelineTiming, 'planned', 'Unsupported timeline timing policy');
+      if (name === 'overview' && value.dailyTopics !== undefined) assert.equal(value.dailyTopics, 'required', 'Unsupported daily topic policy');
+      if (name === 'overview' && value.attractionPhotos !== undefined) assert.equal(value.attractionPhotos, 'required', 'Unsupported attraction photo policy');
+      if (name === 'overview' && value.flightPortraits !== undefined) assert.equal(value.flightPortraits, 'required', 'Unsupported flight portrait policy');
+      if (name === 'overview' && value.scheduleEditor !== undefined) {
+        assert.ok(value.scheduleEditor && typeof value.scheduleEditor === 'object' && !Array.isArray(value.scheduleEditor), 'Expected schedule editor configuration: '+trip);
+        assert.match(value.scheduleEditor.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed owner schedule editor endpoint: '+trip);
+      }
+      if(name==='overview'&&value.dinnerVoting!==undefined){
+        assert.ok(value.dinnerVoting&&typeof value.dinnerVoting==='object'&&!Array.isArray(value.dinnerVoting),'Expected dinner voting configuration: '+trip);
+        assert.match(value.dinnerVoting.endpoint??'',/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed dinner voting endpoint: '+trip);
+        assert.ok(value.participants?.length>0&&value.participants.every(person=>typeof person.id==='string'&&person.id.length<=80&&person.id!=='device'),'Dinner voting requires prepared participant IDs: '+trip);
+      }
+      if (name === 'overview' && value.participants !== undefined) {
+        assert.ok(Array.isArray(value.participants), 'Expected participants array: ' + trip + '/overview.participants');
+        const ids = new Set();
+        for (const person of value.participants) {
+          assert.match(person.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable participant ID: ' + trip);
+          assert.ok(!ids.has(person.id), 'Duplicate participant ID: ' + trip);
+          ids.add(person.id); pair(person.name, trip + '/overview.participants.name');
+          if (person.image !== undefined) assert.match(person.image, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Expected participant image key: ' + trip);
+        }
+      }
+      if (name === 'stays') for (const [stay, details] of Object.entries(value)) {
+        if (details.cost === undefined) continue;
+        const cost = details.cost, label = trip + '/stays/' + stay + '.cost';
+        assert.ok(cost && typeof cost === 'object' && !Array.isArray(cost), 'Expected hotel cost object: ' + label);
+        assert.ok(typeof cost.currency === 'string' && supportedCurrencies.has(cost.currency), 'Expected supported ISO 4217 currency: ' + label + '.currency');
+        assert.ok(Number.isSafeInteger(cost.totalMinor) && cost.totalMinor >= 0, 'Expected nonnegative minor units: ' + label + '.totalMinor');
+        for (const key of ['travellers', 'nights']) assert.ok(Number.isSafeInteger(cost[key]) && cost[key] > 0, 'Expected positive integer: ' + label + '.' + key);
+      }
     }
   }
+}
+
+function cityGuide(guide, label) {
+  assert.ok(guide && typeof guide === 'object' && !Array.isArray(guide), 'Expected city guide object: ' + label);
+  assert.match(guide.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable city guide ID: ' + label);
+  for (const field of ['name', 'overview', 'history', 'culture', 'significance']) pair(guide[field], label + '.' + field);
+  if (guide.icon !== undefined) assert.ok(['book','globe','city','overview','flight','food','cup','train','boat','shopping','attraction','waves','landscape','flower','people','music','pottery','gear','loom','gift','house','mask'].includes(guide.icon), 'Unsupported topic icon: ' + label + '.icon');
+  if (guide.shortName !== undefined) {
+    pair(guide.shortName, label + '.shortName');
+    for (const [index,limit] of [[0,16],[1,4]]) assert.ok([...guide.shortName[index]].length <= limit, 'Short topic label too long: ' + label + '.shortName[' + index + ']');
+  }
+  for (const field of ['knownFor', 'facts']) {
+    assert.ok(Array.isArray(guide[field]) && guide[field].length > 0, 'Add city guide ' + field + ': ' + label);
+    guide[field].forEach((item, index) => pair(item, label + '.' + field + '[' + index + ']'));
+  }
+  assert.ok(Array.isArray(guide.sources) && guide.sources.length > 0, 'Add city guide sources: ' + label);
+  guide.sources.forEach((source, index) => {
+    url(source.url, label + '.sources[' + index + '].url');
+    pair(source.label, label + '.sources[' + index + '].label');
+  });
+  if (guide.optional !== undefined) assert.equal(typeof guide.optional, 'boolean', 'Expected optional city visit flag: ' + label);
+}
+
+function clock(value, label) {
+  assert.ok(typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value), 'Expected planning time HH:MM: ' + label);
 }
 
 function walking(value, label) {
@@ -337,7 +483,7 @@ function planning(value, label) {
   }
 }
 
-module.exports = { artwork, bookingChecklist, date, guide, pair, present, planning, recommendation, sectionKeys, shapes, url, walking, walkingPlan };
+module.exports = { artwork, bookingChecklist, cityGuide, date, guide, pair, present, planning, recommendation, sectionKeys, shapes, url, walking, walkingPlan };
 
 // Additive transport groups are anchored to original source orders, never new stop indices.
 function journey(groups, label, sourceCount, provider = 'google') {
@@ -353,6 +499,10 @@ function journey(groups, label, sourceCount, provider = 'google') {
     else assert.equal(group.sourceOrder, undefined, 'Only before groups take sourceOrder: ' + where);
     pair(group.title, where + '.title');
     if (group.suggestedStart !== undefined) assert.ok(typeof group.suggestedStart === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(group.suggestedStart), 'Expected suggested start HH:MM: ' + where + '.suggestedStart');
+    if (group.suggestedArrival !== undefined) {
+      assert.equal(group.placement, 'end', 'Suggested arrival belongs to an end journey: ' + where);
+      clock(group.suggestedArrival, where + '.suggestedArrival');
+    }
     if (group.note) pair(group.note, where + '.note');
     group.sources?.forEach(link => url(link, where + '.sources'));
     assert.ok(Array.isArray(group.legs) && group.legs.length, 'Journey needs legs: ' + where);
@@ -367,3 +517,308 @@ function journey(groups, label, sourceCount, provider = 'google') {
   }
 }
 module.exports.journey = journey;
+
+// A trip-wide opt-in prevents new days/cards from silently losing their timetable.
+function timing(value, label) {
+  assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'Missing timing: ' + label);
+  clock(value.start, label + '.start');
+  assert.ok(Number.isSafeInteger(value.minutes) && value.minutes > 0, 'Expected positive duration: ' + label + '.minutes');
+  assert.ok(clockMinutes(value.start) + value.minutes <= 1440, 'Timing crosses the day boundary: ' + label);
+}
+function clockMinutes(value) { return Number(value.slice(0, 2)) * 60 + Number(value.slice(3)); }
+function timelineTiming(trip, label) {
+  if (trip.sections.overview?.timelineTiming !== 'planned') return;
+  for (const [dayIndex, day] of trip.days.entries()) {
+    const at = label + '/route ' + day.date, route = trip.sections.route[day.date];
+    assert.ok(route?.stops?.length, 'Timed day needs route stops: ' + at);
+    const events = [], meals = new Set(), ids = new Set();
+    const add = (start, where, minutes = 0) => { clock(start, where); events.push([clockMinutes(start), where, minutes]); };
+    const groups = placement => (route.journey ?? []).filter(g => g.placement === placement);
+    const addMeal = meal => {
+      assert.ok(!ids.has(meal.id), 'Duplicate meal ID: ' + at + '/' + meal.id); ids.add(meal.id);
+      timing(meal.timing, at + '/' + meal.id); meals.add(meal.kind); add(meal.timing.start, at + '/' + meal.id, meal.timing.minutes);
+    };
+    const journeyIds = new Set();
+    const addGroup = group => {
+      assert.ok(!journeyIds.has(group.id), 'Duplicate journey ID: ' + at); journeyIds.add(group.id);
+      for (const meal of group.meals ?? []) if (meal.placement === 'before') addMeal(meal);
+      add(group.suggestedStart, at + '/' + group.id + '.suggestedStart');
+      for (const meal of group.meals ?? []) if (meal.placement === 'after') addMeal(meal);
+    };
+    groups('start').forEach(addGroup);
+    for (const [index, stop] of route.stops.entries()) {
+      const where = at + '.stops[' + index + ']';
+      timing(stop.timing, where + '.timing');
+      assert.ok(Number.isInteger(stop.sourceOrder) && stop.sourceOrder >= 1 && stop.sourceOrder <= day.stops.length, 'Unknown timing source: ' + where);
+      const first = !route.stops.slice(0, index).some(s => s.sourceOrder === stop.sourceOrder);
+      if (first) groups('before').filter(g => g.sourceOrder === stop.sourceOrder).forEach(addGroup);
+      const source = day.stops[stop.sourceOrder - 1];
+      // Never silently hide a clock edit behind a second timing representation.
+      const schedule = trip.schedules?.[day.date]?.[index];
+      if (schedule) {
+        assert.equal(schedule[0], stop.timing.start, 'Schedule and activity timing conflict: ' + where);
+        assert.equal(schedule[1], stop.timing.minutes, 'Schedule and activity duration conflict: ' + where);
+      }
+      for (const [field, raw] of [['source.time', source.time], ['time', stop.time]]) {
+        const value = Array.isArray(raw) ? raw[0] : raw;
+        const clock = typeof value === 'string' && value.match(/^(\d{2}:\d{2})(?:[–-](\d{2}:\d{2}))?$/);
+        if (clock && !/flight|航班/i.test(String(source.type))) {
+          assert.equal(clock[1], stop.timing.start, 'Source clock and activity timing conflict: ' + where + '.' + field);
+          if (clock[2]) assert.equal(clockMinutes(clock[2]) - clockMinutes(clock[1]), stop.timing.minutes,
+            'Source duration and activity timing conflict: ' + where + '.' + field);
+        }
+      }
+      const hiddenTransfer = /transit|transfer|交通|接送/i.test(Array.isArray(source.type) ? source.type.join(' ') : source.type) &&
+        groups('before').some(g => g.sourceOrder === stop.sourceOrder);
+      if (/flight|航班/i.test(Array.isArray(source.type) ? source.type.join(' ') : source.type)) {
+        const fixed = String(source.time).match(/^(\d{2}:\d{2})[–-](\d{2}:\d{2})$/);
+        if (fixed) {
+          assert.equal(stop.timing.start, fixed[1], 'Planning cannot move a fixed flight: ' + where);
+          assert.equal(stop.timing.minutes, clockMinutes(fixed[2]) - clockMinutes(fixed[1]), 'Planning cannot change a fixed flight duration: ' + where);
+        }
+      }
+      if (!hiddenTransfer) add(stop.timing.start, where, stop.timing.minutes);
+      if (stop.meal) meals.add(stop.meal);
+    }
+    groups('dinner').forEach(addGroup);
+    if (route.dinner) { add(route.dinner.suggestedStart, at + '.dinner'); meals.add('dinner'); }
+    groups('end').forEach(addGroup);
+    assert.ok(meals.has('lunch'), 'Missing planned lunch: ' + at);
+    if (day.lodging) {
+      assert.ok(meals.has('dinner'), 'Missing planned dinner: ' + at);
+      const end = groups('end').at(-1);
+      assert.ok(end, 'Missing hotel return: ' + at);
+      add(end.suggestedArrival, at + '.hotelArrival');
+    } else assert.equal(dayIndex, trip.days.length - 1, 'Only the departure day may omit the hotel endpoint: ' + at);
+    assert.ok((route.journey ?? []).length, 'Missing start journey: ' + at);
+    assert.equal(journeyIds.size, route.journey.length, 'Unrendered journey anchor: ' + at);
+    for (let i = 1; i < events.length; i++) assert.ok(events[i][0] >= events[i - 1][0] + events[i - 1][2], 'Timeline overlaps or is out of order: ' + events[i][1]);
+  }
+}
+module.exports.timing = timing;
+module.exports.timelineTiming = timelineTiming;
+
+function guideBilingualText(value, label, historicalBaseline) {
+  if (value.researchStatus !== undefined && !historicalText(value.researchStatus, historicalBaseline)) {
+    pair(value.researchStatus, label + '.researchStatus');
+  }
+  if (value.verification !== undefined && !historicalText(value.verification, historicalBaseline)) {
+    pair(value.verification, label + '.verification');
+  }
+  for (const field of ['visitorInfo', 'bookingInfo']) {
+    const info = value[field]; if (!info) continue;
+    const legacyFields = field === 'visitorInfo'
+      ? ['affected', 'payment', 'admission', 'hours', 'status']
+      : ['bookingChannel'];
+    const legacy = key => legacyFields.includes(key) && historicalText(info[key], historicalBaseline);
+    for (const key of ['notes', 'affected', 'bookingChannel', 'payment', 'admission']) {
+      if (info[key] !== undefined && !legacy(key)) pair(info[key], label + '.' + field + '.' + key);
+    }
+    if (info.hours !== undefined && !legacy('hours') &&
+        !(typeof info.hours === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d[–-](?:[01]\d|2[0-3]):[0-5]\d$/.test(info.hours))) {
+      pair(info.hours, label + '.' + field + '.hours');
+    }
+    if (info.status !== undefined && !['pending', 'partial_closure'].includes(info.status) && !legacy('status')) {
+      pair(info.status, label + '.' + field + '.status');
+    }
+  }
+}
+function bilingualTitles(trip, label, { historicalBaseline = false } = {}) {
+  for (const day of trip.days) {
+    const config = trip.sections.arrival?.[day.date] ?? trip.sections.route?.[day.date];
+    if (!config) continue;
+    const place = trip.sections.weather?.[day.date] ?? trip.sections.weather?.[day.title];
+    for (const field of ['title', 'overviewTitle']) {
+      if (!config[field] || (field === 'overviewTitle' && historicalText(config[field], historicalBaseline))) continue;
+      pair(config[field], label + '/' + day.date + '.' + field);
+      if (place?.[1] && config[field][0].trim().toLowerCase() !== String(place[0]).trim().toLowerCase()) {
+        if (historicalBaseline && field === 'title') continue;
+        assert.notEqual(config[field][1].trim(), place[1].trim(), 'Detailed heading has city-only Chinese: ' + label + '/' + day.date + '.' + field);
+      }
+    }
+  }
+}
+module.exports.bilingualTitles = bilingualTitles;
+
+function dailyTopics(trip, label) {
+  if (trip.sections.overview?.dailyTopics !== 'required') return;
+  for (const day of trip.days) {
+    const config = trip.sections.arrival?.[day.date] ?? trip.sections.route?.[day.date];
+    const guides = [config?.cityGuide, config?.regionGuide, ...(config?.topicGuides ?? [])].filter(Boolean);
+    assert.ok(guides.length >= 3, 'Provide at least three distinct daily topics: ' + label + '/' + day.date);
+  }
+}
+module.exports.dailyTopics = dailyTopics;
+
+function participantImages(trip, label, { release = false } = {}) {
+  const participants = trip.sections.overview?.participants ?? [];
+  const required = trip.sections.overview?.flightPortraits === 'required';
+  if (release && participants.length) assert.ok(required,
+    'Release requires the flight portrait policy: ' + label + '/overview.flightPortraits');
+  const participantIds = new Set(participants.map(person => person.id));
+  for (const person of participants) {
+    if (person.image !== undefined) assert.ok(Object.hasOwn(trip.images ?? {}, person.image), 'Unknown participant image key: ' + label + '/' + person.id);
+  }
+  for (const [flightIndex, flight] of (trip.sections.bookings?.flights ?? []).entries()) {
+    for (const [personIndex, person] of (flight.travellers ?? []).entries()) {
+      const at = label + '/bookings.flights[' + flightIndex + '].travellers[' + personIndex + ']';
+      if (person.portrait !== undefined) {
+        assert.ok(Object.hasOwn(trip.images ?? {}, person.portrait), 'Unknown flight portrait image key: ' + at + '.portrait');
+      }
+      // Stable IDs or a prepared explicit image key link identities; names never do.
+      // A matching participant without a photo intentionally keeps its blank ring.
+      if (required && participants.length) assert.ok(participantIds.has(person.id) || person.portrait !== undefined,
+        'Unlinked flight traveller: ' + at + ' requires an exact overview participant ID or explicit portrait image key');
+    }
+  }
+}
+module.exports.participantImages = participantImages;
+
+// Prepared seat groups explicitly define adjacency; never derive them from seat letters.
+function flightLayout(value, label) {
+  assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'Expected aircraft layout: ' + label);
+  assert.deepEqual(Object.keys(value), ['seatGroups'], 'Unexpected/incomplete aircraft layout fields: ' + label);
+  const groups = value.seatGroups;
+  assert.ok(Array.isArray(groups) && groups.length > 0, 'Expected nonempty seat groups: ' + label);
+  const seen = new Set();
+  for (const [groupIndex, group] of groups.entries()) {
+    assert.ok(Array.isArray(group) && group.length > 0, 'Expected nonempty seat group: ' + label + '.seatGroups[' + groupIndex + ']');
+    for (const letter of group) {
+      assert.ok(typeof letter === 'string' && /^[A-Z]$/.test(letter), 'Expected seat letter: ' + label + '.seatGroups[' + groupIndex + ']');
+      assert.ok(!seen.has(letter), 'Duplicate layout seat letter: ' + label + '.seatGroups[' + groupIndex + ']');
+      seen.add(letter);
+    }
+  }
+}
+module.exports.flightLayout = flightLayout;
+
+module.exports.attractionPhotos = require('./attraction-photos.cjs').attractionPhotos;
+
+// Explicit source identities join requirements to cards; labels/date alone never do.
+function bookingRecords(trip, label, { release = false } = {}) {
+  const config=trip.sections.bookingChecklist;
+  if(!config)return;
+  if(release&&(config.items??[]).some(item=>item.status!=='cancelled'&&/^(?:flights?|hotels?|stays?|accom.*)$/i.test(item.category)))assert.equal(config.recordLinks,'required','Release requires explicit booking record links: '+label);
+  if(config.recordLinks!==undefined)assert.equal(config.recordLinks,'required','Unsupported booking record-link policy: '+label);
+  const flights=trip.sections.bookings?.flights??[],stays=trip.sections.stays??{};
+  const periods=[];
+  for(const day of trip.days){
+    if(!day.lodging)continue;
+    const key=day.lodging.split(/ — | · /,1)[0],prior=periods.at(-1);
+    if(prior&&prior.stay===key&&Date.parse(day.date)-Date.parse(prior.last)===86400000)prior.last=day.date;
+    else periods.push({stay:key,date:day.date,last:day.date});
+  }
+  const seen=new Set();
+  for(const flight of flights){const id=flight.date+'/'+flight.number;assert.ok(!seen.has(id),'Ambiguous flight identity: '+label);seen.add(id);}
+  for(const item of config.items??[]){
+    const at=label+'/bookingChecklist.items/'+item.id;
+    const category=String(item.category).toLowerCase();
+    const kind=/^flights?$/.test(category)?'flight':/^(?:hotels?|stays?|accom.*)$/.test(category)?'stay':null;
+    if(!item.record){assert.ok(config.recordLinks!=='required'||!kind||item.status==='cancelled','Missing booking record link: '+at);continue;}
+    const record=item.record;
+    assert.ok(record&&typeof record==='object'&&!Array.isArray(record),'Expected booking record link: '+at);
+    assert.ok(['flight','stay'].includes(record.kind)&&record.kind===kind,'Booking record category mismatch: '+at);
+    date(record.date,at+'.record.date');
+    assert.ok(!item.date||item.date===record.date,'Booking requirement/link dates disagree: '+at);
+    assert.deepEqual(Object.keys(record).sort(),(record.kind==='flight'?['kind','date','number']:['kind','date','stay']).sort(),'Unexpected/incomplete booking record fields: '+at);
+    if(record.kind==='flight')assert.equal(flights.filter(f=>f.date===record.date&&f.number===record.number).length,1,'Unknown/ambiguous linked flight: '+at);
+    else assert.ok(Object.hasOwn(stays,record.stay)&&periods.some(p=>p.stay===record.stay&&p.date===record.date),'Unknown linked stay period: '+at);
+  }
+}
+module.exports.bookingRecords=bookingRecords;
+
+// Casual knowledge quizzes are public content; references must resolve to prepared reading text.
+function quizVersions(sections, trip) {
+  if (sections.quiz !== undefined) assert.ok(sections.quiz && typeof sections.quiz === 'object' && !Array.isArray(sections.quiz), 'Expected quiz version dictionary: ' + trip);
+  const primary = sections.overview?.quiz, extra = sections.quiz ?? {};
+  if (primary === undefined) {
+    assert.equal(Object.keys(extra).length, 0, 'Quiz versions require overview.quiz: ' + trip);
+    return;
+  }
+  tripQuiz(primary, sections, trip + '/overview.quiz');
+  if (primary.sync !== undefined) {
+    assert.ok(primary.sync && typeof primary.sync === 'object' && !Array.isArray(primary.sync), 'Expected quiz sync configuration: ' + trip);
+    assert.match(primary.sync.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed Google Apps Script quiz endpoint: ' + trip);
+    assert.ok((sections.overview.participants ?? []).length > 0, 'Quiz sync requires prepared participants: ' + trip);
+    const syncIds = [...sections.overview.participants.map(person => person.id), primary.id, ...(primary.versionIds ?? []), ...(primary.themes ?? []).map(theme => theme.id), ...[primary, ...Object.values(extra)].flatMap(quiz => quiz.questions.map(question => question.id))];
+    assert.ok(syncIds.every(id => typeof id === 'string' && id.length <= 80), 'Quiz sync IDs must have at most 80 characters: ' + trip);
+    assert.ok(sections.overview.participants.every(person => person.id !== 'device'), 'The device ID is reserved for local quiz attempts: ' + trip);
+  }
+  const ids = primary.versionIds ?? [];
+  assert.ok(Array.isArray(ids) && (primary.versionIds === undefined || ids.length >= 1 && ids.length <= 9), 'Expected one to nine additional question-bank versions: ' + trip);
+  assert.equal(new Set([primary.id, ...ids]).size, ids.length + 1, 'Duplicate quiz version ID: ' + trip);
+  assert.deepEqual(Object.keys(extra).sort(), [...ids].sort(), 'Missing or unreferenced quiz version: ' + trip);
+  const seenIds = new Set(), prompts = [new Set(), new Set()];
+  for (const quiz of [primary, ...ids.map(id => {
+    assert.match(id, /^[a-z][a-z0-9-]*$/, 'Expected stable quiz version ID: ' + trip);
+    assert.equal(extra[id]?.id, id, 'Quiz version key must match its ID: ' + trip);
+    tripQuiz(extra[id], sections, trip + '/quiz.' + id);
+    return extra[id];
+  })]) for (const question of quiz.questions) {
+    assert.ok(!seenIds.has(question.id), 'Duplicate question ID across quiz versions: ' + trip); seenIds.add(question.id);
+    question.prompt.forEach((prompt, language) => {
+      const normalized = prompt.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+      assert.ok(!prompts[language].has(normalized), 'Repeated question across quiz versions: ' + trip); prompts[language].add(normalized);
+    });
+  }
+  if (primary.themes !== undefined) {
+    assert.ok(Array.isArray(primary.themes) && primary.themes.length >= 5 && primary.themes.length <= 6, 'Expected five or six quiz themes: ' + trip);
+    const themeIds = new Set([primary.id, ...ids]), used = new Set(), titles = [new Set(), new Set()];
+    for (const theme of primary.themes) {
+      assert.ok(theme && typeof theme === 'object' && !Array.isArray(theme), 'Expected quiz theme object: ' + trip);
+      assert.match(theme.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable quiz theme ID: ' + trip);
+      assert.ok(!themeIds.has(theme.id), 'Duplicate quiz theme ID: ' + trip); themeIds.add(theme.id);
+      pair(theme.title, trip + '/overview.quiz.themes.title');
+      theme.title.forEach((title, language) => {
+        const name = title.normalize('NFKC').trim().toLocaleLowerCase();
+        assert.ok(!titles[language].has(name), 'Duplicate quiz theme title: ' + trip); titles[language].add(name);
+      });
+      assert.ok(['food', 'globe', 'book', 'attraction', 'quiz'].includes(theme.icon), 'Unsupported quiz theme icon: ' + trip);
+      assert.ok(Array.isArray(theme.questionIds) && theme.questionIds.length === 10, 'Expected ten questions per theme: ' + trip);
+      for (const id of theme.questionIds) {
+        assert.ok(typeof id === 'string' && seenIds.has(id), 'Quiz theme references a missing question: ' + trip);
+        assert.ok(!used.has(id), 'Repeated question across quiz themes: ' + trip); used.add(id);
+      }
+    }
+  }
+}
+function tripQuiz(quiz, sections, label) {
+  assert.ok(quiz && typeof quiz === 'object' && !Array.isArray(quiz), 'Expected quiz object: ' + label);
+  assert.match(quiz.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable quiz ID: ' + label);
+  pair(quiz.title, label + '.title');
+  assert.ok(Array.isArray(quiz.questions) && quiz.questions.length === 10, 'Expected exactly ten quiz questions: ' + label);
+  const ids = new Set(), prompts = [new Set(), new Set()];
+  for (const [index, question] of quiz.questions.entries()) {
+    const field = label + '.questions[' + index + ']';
+    assert.match(question.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable question ID: ' + field);
+    assert.ok(!ids.has(question.id), 'Duplicate quiz question ID: ' + field); ids.add(question.id);
+    pair(question.prompt, field + '.prompt'); pair(question.explanation, field + '.explanation');
+    assert.ok(Array.isArray(question.options) && question.options.length === 4, 'Expected exactly four quiz options: ' + field);
+    for (const option of question.options) pair(option, field + '.options');
+    for (const language of [0, 1]) {
+      const normalized = question.prompt[language].normalize('NFKC').trim().toLocaleLowerCase();
+      assert.ok(!prompts[language].has(normalized), 'Duplicate quiz question text: ' + field); prompts[language].add(normalized);
+      const options = question.options.map(option => option[language].normalize('NFKC').trim().toLocaleLowerCase());
+      assert.equal(new Set(options).size, 4, 'Duplicate quiz options: ' + field);
+    }
+    assert.ok(Number.isSafeInteger(question.answer) && question.answer >= 0 && question.answer < 4, 'Expected zero-based answer index 0–3: ' + field);
+    const ref = question.source;
+    assert.ok(ref && typeof ref === 'object' && !Array.isArray(ref), 'Expected quiz reading reference: ' + field);
+    pair(ref.label, field + '.source.label');
+    let target;
+    if (ref.section === 'overview') target = sections.overview;
+    else {
+      const match = /^(arrival|route) (\d{4}-\d{2}-\d{2})$/.exec(ref.section ?? '');
+      assert.ok(match, 'Expected prepared reading section: ' + field + '.source.section');
+      date(match[2], field + '.source.section'); target = sections[match[1]]?.[match[2]];
+    }
+    assert.ok(target, 'Quiz reading section missing: ' + field + '.source.section');
+    assert.match(ref.path ?? '', /^(?:\/(?:[^~\/]|~[01])+)+$/, 'Expected JSON pointer to reading text: ' + field + '.source.path');
+    assert.ok(!(ref.section === 'overview' && ref.path.startsWith('/quiz')), 'Quiz cannot cite itself: ' + field);
+    for (const token of ref.path.slice(1).split('/').map(token => token.replace(/~1/g, '/').replace(/~0/g, '~'))) {
+      assert.ok(target && Object.hasOwn(target, token), 'Quiz reading field missing: ' + field + '.source.path'); target = target[token];
+    }
+    assert.ok(typeof target === 'string' && target.trim() || Array.isArray(target) && target.length && target.every(part => typeof part === 'string' && part.trim()), 'Quiz must cite reading text: ' + field + '.source.path');
+  }
+}
+module.exports.tripQuiz = tripQuiz;

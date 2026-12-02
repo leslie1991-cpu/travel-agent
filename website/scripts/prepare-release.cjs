@@ -4,15 +4,26 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { importArguments } = require('./import-website-data.cjs');
 const { compareItineraries, recordAudit } = require('./itinerary-diff.cjs');
-const { projectExport } = require('./export-policy.cjs');
+const { projectHistoricalBaseline } = require('./export-policy.cjs');
 
 const inputs = process.argv.slice(2);
+const outputFlag = inputs.indexOf('--output');
+let requestedOutput;
+if (outputFlag >= 0) {
+  assert.ok(inputs[outputFlag + 1] && !inputs[outputFlag + 1].startsWith('--'), 'Missing --output directory');
+  requestedOutput = path.resolve(inputs[outputFlag + 1]);
+  inputs.splice(outputFlag, 2);
+}
 const options = importArguments(inputs);
 assert.ok(options.snapshots.length === 0 || options.snapshots.length === 2,
   'Provide two independent, fresh connector snapshots or use direct Google Sheets access');
 
 const root = path.resolve(__dirname, '..');
-const output = path.join(root, 'dist');
+const assets = path.join(root, 'dist');
+const output = requestedOutput ?? assets;
+assert.ok(output !== root && !root.startsWith(output + path.sep), 'Output cannot contain the application source');
+assert.ok(!requestedOutput || !output.startsWith(path.resolve(root, '..') + path.sep) || output.startsWith(path.join(root, '.private') + path.sep), 'Custom previews must stay private');
+fs.mkdirSync(path.dirname(output), { recursive: true });
 const privateRoot = path.join(root, '.private');
 const history = path.resolve(process.env.SITE_AUDIT_DIR || path.join(privateRoot, 'itinerary-history'));
 fs.mkdirSync(privateRoot, { recursive: true, mode: 0o700 });
@@ -38,12 +49,12 @@ function run(script, args = []) {
 try {
   previousData = fs.existsSync(baseline) ? JSON.parse(fs.readFileSync(baseline, 'utf8')) : null;
   if (options.baseline) assert.ok(previousData, 'The requested itinerary baseline does not exist');
-  exportBaseline = projectExport(previousData, { restrictedAudience: Boolean(options.audienceEvidence) });
+  exportBaseline = projectHistoricalBaseline(previousData, { restrictedAudience: Boolean(options.audienceEvidence) });
   for (const directory of ['scripts', 'src', 'dist']) {
     fs.cpSync(path.join(root, directory), path.join(candidate, directory), {
       recursive: true,
       filter: source => {
-        const relative = path.relative(output, source);
+        const relative = path.relative(assets, source);
         return directory !== 'dist' || (!/^(?:[^/]+\/)?index\.html$/.test(relative) && relative !== 'trips.json');
       }
     });

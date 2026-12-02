@@ -42,3 +42,31 @@ const { importArguments } = require('./import-website-data.cjs');
 assert.equal(importArguments(['--include-public-flight-details']).includePublicFlightDetails, true);
 assert.equal(importArguments([]).includePublicFlightDetails, undefined);
 console.log('Explicit public flight export permits only names, seats, bookingCode and ticket at the flight traveller path.');
+
+const paymentNotes = { trips: { sample: {
+  days: [{ stops: [{ type: 'Accommodation', note: 'Paid by gift card; adjacent rooms requested.', noteZh: '礼品卡付款；已申请相邻房间。' }] }],
+  sections: { bookingChecklist: { items: [{ category: 'hotel', notes: ['Gift card payment recorded.', '礼品卡付款已记录。'] }] } }
+} } };
+const paymentPaths = privateFields(paymentNotes, publicFlightOption);
+assert.equal(paymentPaths.length, 4, 'Both raw hotel notes and bilingual checklist notes are checked');
+assert.ok(paymentPaths.every(path => /note|notes/.test(path)), 'Diagnostics contain paths only');
+assert.throws(() => checkPrivacy(paymentNotes, publicFlightOption), /verified restricted Sites access/);
+const safeNotes = structuredClone(paymentNotes);
+safeNotes.trips.sample.days[0].stops[0] = { type: 'Accommodation', note: 'Adjacent rooms requested.' };
+safeNotes.trips.sample.sections.bookingChecklist.items[0].notes = ['Free cancellation until deadline.', '可在截止时间前免费取消。'];
+assert.equal(privateFields(safeNotes).length, 0, 'Useful hotel conditions are preserved without payment details');
+assert.equal(paymentNotes.trips.sample.days[0].stops[0].note, 'Paid by gift card; adjacent rooms requested.', 'Privacy checks never rewrite source notes');
+console.log('Hotel gift-card/reward payment details in raw notes and checklist translations block public release with safe field-path diagnostics.');
+
+// Prepared image keys share the already-authorized public flight presentation;
+// neither nested objects nor new private fields gain an exemption.
+{
+  const portraitFlight = structuredClone(flightExport);
+  portraitFlight.trips.sample.sections.bookings.flights[0].travellers[0].portrait = 'example-portrait';
+  assert.equal(checkPrivacy(portraitFlight, publicFlightOption).privateFieldCount, 0);
+  for (const invalid of [{ image: 'private' }, ['private'], 'https://drive.google.com/file/d/private-portrait/view']) {
+    const candidate = structuredClone(portraitFlight);
+    candidate.trips.sample.sections.bookings.flights[0].travellers[0].portrait = invalid;
+    assert.throws(() => checkPrivacy(candidate, publicFlightOption), /restricted Sites access/);
+  }
+}

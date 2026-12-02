@@ -37,10 +37,21 @@ This is an EXAMPLE only. Confirm the actual current sheet.
 ## Booking State
 If evidence is pending rather than confirmed, do not falsely mark it confirmed. Put the precise state in Comments when a binary booking field cannot represent it.
 
+## Daily meal planning
+Follow the canonical [daily lunch and dinner rule](docs/itinerary-flow-review.md#daily-lunch-and-dinner): preserve both meals on every day and branch, normally sit-down. Lunch defaults to a 90-minute planning allowance; flag shorter meals with their constraint and longer 2–3-hour suggestions with the available gap after travel buffers. An explicit quick/takeaway lunch is a rare exception when an unavoidable short break prevents a proper meal. Unbooked meal times are flexible; coordinate connected schedule changes rather than dropping meals or activities. Use prepared source evidence, report missing arrangements, and preserve existing itinerary records and newer edits. Do not infer that a flight or tour provides a meal. External plugin synchronization remains pending until verified.
+
 ## Cost
 Record cost according to the sheet's existing convention. Retain currency context in comments where formatting is ambiguous.
 
+Actual trip expenditure and individual hotel booking costs are separate. The existing Sheets finance query alone supplies actual expenditure in the Booking tab's Finance section. Preserve its formulas, categories, refunds, gift-card purchase discounts and adjustments. Do not derive actual spending from emails, add hotel widget totals into it, reconstruct transactions or create a parallel receipt dashboard.
+
+Normal Chat prepares hotel booking costs from the latest valid confirmations or user-provided reservation evidence, covering all active rooms after booking discounts, intended travellers, verified nights and original currency. Store only `{currency,totalMinor,travellers,nights}` under the existing `stays.<hotel>.cost` in Website Data. Do not deduct gift-card purchase discounts again. Booking cost need not reconcile with actual expenditure. Use currency-specific minor units (SGD 2 decimals, JPY 0), preserve original currency and omit missing costs entirely. Never invent allocations, guest counts, prices or conversions.
+
+Normal Chat / Travel Agent owns email, booking interpretation, cancellation checks, research/planning, source-data preparation and read-back verification. Codex reads prepared live Sheets and owns code, schema, UI, testing, privacy/preservation and PR work. Codex must not retrieve email or request email access; report exact trip/hotel/cell/field data problems to Normal Chat. Work Chat publishes to the existing Sites project only after required checks and explicit authorization. Keep canonical rules in GitHub, preserve memory automation, and treat external plugin synchronization as pending until verified.
+
 ## Comments
+For website-facing notes, follow the "no ai slop" rule in AGENTS.md: add only useful information beyond the booking card, preserve unique operational details, and keep English and Chinese consistent. The booking-record example below applies to source records, not a requirement to repeat them in itinerary display notes.
+
 Use compact operational detail, e.g.:
 Chilkoot Charters booking ABC123; 2 adults; US$400 total; paid; confirmation pending
 
@@ -49,3 +60,51 @@ Use official vendor/product URL where practical.
 
 ## Verification
 After writing, read back affected cells and check formulas, date, city, order, booking state, price and travellers.
+
+## Sheet-to-website refresh
+
+Follow docs/sheets-website-workflow.md. Prepared supported Sheet fields are
+rendered by shared code after strict validation; data-only edits do not require
+trip-specific code. Normal Chat prepares and verifies source data. Pending
+alternatives are not scheduled days until their approved itinerary is prepared
+in dated rows. Preserve all existing stops and optional/deferred plans. The
+local sync command/watch mode uses fresh reads, private audit baselines and the
+existing export/privacy rules; it never writes Sheets or publishes the site.
+Work Chat owns authorized publication through the existing release workflow.
+# Bilingual website parity
+
+English and Chinese must convey the same itinerary, optional plans and practical
+caveats. Use bilingual pairs for day/overview titles and visible guide research,
+verification and practical prose as defined in website/README.md. Keep detailed
+day titles equally informative; do not substitute a city name for the translated
+activities. Preserve original caveats when adding translations. Language-neutral
+numeric hours and the documented status enums remain valid scalars. The website
+matches booking identity from source records and runs structural parity/toggle
+checks; human semantic and browser review remain separate. Google Sheets remains
+the source of truth. Do not claim external plugin synchronization until verified.
+
+## Attraction photo source contract
+
+Follow [the attraction photo standard](docs/attraction-photo-standard.md). Website Data holds primary `photo` keys, `photoRequired: true` for major experiences not typed as attractions, bilingual alt and credit/source; files remain in site storage. Keep the overview photo policy enabled, preserve existing gallery/illustration keys and all itinerary items, reread writes, and report unresolved subject/rights gaps rather than substituting an unrelated photo.
+
+## Booking record links
+
+Follow [the booking tab standard](docs/booking-tab-standard.md). Preserve existing
+checklist IDs/order/content and link flight/hotel requirements to exact source
+records with `record`; enable `recordLinks: "required"`. Dates and stable flight
+number/stay key must match. Do not fuzzy-join by translated names/date alone or
+invent confirmations from prices/payment/missing PDFs. Reread every source write;
+keep actual spending, hotel planning costs and document privacy separate.
+
+## Authorised quiz-results writes
+
+See docs/quiz-results-sync.md. Quiz write-back is permitted only for bounded
+quiz progress and server-computed scores in the fixed Quiz Results tab of each
+existing trip workbook. Website Data, itinerary, booking and finance records stay
+read-only from the website. Preserve existing results/headers; never add fake
+participant scores or put results into trip exports. Record setup separately from
+actual Apps Script deployment and successful cross-phone verification.
+
+## Owner scheduling requests
+
+Leslie clarified: editing means times and days of individual existing stops, with constraints; names and information are fixed. Follow docs/schedule-editor.md. The separate Google-authenticated owner service writes only pending requests to Schedule Requests in the existing registered workbook. It does not write Website Data. Requests do not authorize removing visits, moving fixed bookings or guessing routes. Review opening hours, durations, reservations, predecessor/successor connections on both days, meals and hotel/airport endpoints before applying a fresh-source merge. Reread and validate actual source writes before marking a request applied. Keep requests/raw data out of GitHub and public trip exports. External plugin synchronization remains pending.

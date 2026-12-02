@@ -1,12 +1,15 @@
 const assert = require('node:assert/strict');
-const { projectExport } = require('./export-policy.cjs');
+const { projectExport, projectHistoricalBaseline } = require('./export-policy.cjs');
 const { checkPrivacy } = require('./privacy-check.cjs');
 const { compareItineraries, enforcePreservation } = require('./itinerary-diff.cjs');
 const schema = require('./website-schema.cjs');
 
 const source = { registry: [{ key: 'example' }], trips: { example: {
   days: [{ date: '2099-01-01', stops: [{ id: 'garden', title: 'Example garden' }] }],
-  sections: { bookings: {
+  sections: {
+    stays: { 'Example Hotel': { cost: { currency: 'JPY', totalMinor: 123457, travellers: 4, nights: 3 } } },
+    finances: { currency: 'SGD', byCategory: { Flights: 12345, Accoms: 6789 } },
+    bookings: {
     hotel: { name: 'Example Hotel', voucher: 'https://example.org/private-voucher.pdf',
       roomCount: 2, roomType: 'private-metadata-room', totalPaid: 432.10, currency: 'USD',
       paymentMethod: 'private-metadata-payment', specialRequests: ['private-metadata-request'] },
@@ -33,6 +36,12 @@ const source = { registry: [{ key: 'example' }], trips: { example: {
 const original = structuredClone(source);
 const publicData = projectExport(source);
 assert.deepEqual(source, original, 'Projection must never mutate source records');
+assert.deepEqual(publicData.trips.example.sections.stays, original.trips.example.sections.stays, 'Only the authorized booking-cost summary is public');
+assert.deepEqual(publicData.trips.example.sections.finances, original.trips.example.sections.finances, 'Hotel booking costs never alter actual expenditure');
+const changedCost = structuredClone(source);
+changedCost.trips.example.sections.stays['Example Hotel'].cost.totalMinor += 1000;
+assert.deepEqual(projectExport(changedCost).trips.example.sections.finances, publicData.trips.example.sections.finances,
+  'Changing a hotel booking total leaves finance aggregates unchanged');
 const json = JSON.stringify(publicData);
 assert.doesNotMatch(json, /confirmationEmail|synthetic-only|private-voucher|private-insurance|private-checklist|private-metadata|PRIVATE-RECEIPT|PRIVATE-CHANGE/);
 assert.equal(Object.hasOwn(publicData.trips.example.sections.bookings, 'paymentReceipts'), false);
@@ -108,6 +117,7 @@ for (const change of [
   d => d.trips.example.sections.bookings.paymentReceipts = {},
   d => d.trips.example.sections.bookings.flights[0].preTrip = 'invalid',
   d => d.trips.example.sections.bookings.flights[0].status = {},
+  d => d.trips.example.sections.stays['Example Hotel'].cost.paymentMethod = 'private-metadata-payment',
   d => d.trips.example.sections.bookings.flights[0].travellers[0].fareClass = [],
   d => d.trips.example.sections.bookings.flights[0].travellers[0].addOns = [{ unexpected: 'invalid' }],
   d => d.trips.example.sections.bookings.flights[0].travellers[0].addOns = 'invalid',
@@ -167,3 +177,210 @@ assert.equal(restricted.trips.example.sections.bookings.documents.length, 1);
 assert.doesNotMatch(JSON.stringify(restricted), /confirmationEmail|synthetic-only|private-metadata|PRIVATE-RECEIPT|PRIVATE-CHANGE/);
 assert.throws(() => checkPrivacy(restricted, { includePublicFlightDetails: true }), /restricted Sites access/);
 console.log('Export policy passed: strict source/public schemas, narrow privacy projection, immutable source and strict preservation.');
+
+// Full corrected-booking metadata stays source-only while the verified layout,
+// explicit portrait and four authorized passenger fields survive JSON and HTML.
+{
+  const expanded = structuredClone(source), trip = expanded.trips.example;
+  trip.images = { portrait: { path: '/images/example/portrait.webp', alt: ['Example portrait', '示例头像'] } };
+  const flight = trip.sections.bookings.flights[0], person = flight.travellers[0];
+  Object.assign(flight, { aircraft: 'private-metadata-aircraft', departureAirport: 'private-metadata-departure-airport',
+    arrivalAirport: 'private-metadata-arrival-airport', departureTerminalName: 'private-metadata-departure-terminal',
+    arrivalTerminalName: 'private-metadata-arrival-terminal', durationMinutes: 300, connectionMinutes: 120,
+    aircraftLayout: { seatGroups: [['A', 'B'], ['C', 'D']] } });
+  person.portrait = 'portrait';
+  Object.assign(trip.sections.bookings.paymentReceipts[0], { receipt: 'https://drive.google.com/file/d/synthetic-receipt/view',
+    bookingDate: '2098-12-01', balanceDue: 0, fare: 'private-metadata-fare-summary', seatFees: 12.34 });
+  const frozen = structuredClone(expanded), projected = projectExport(expanded);
+  assert.deepEqual(expanded, frozen);
+  const publicTrip = projected.trips.example, publicFlight = publicTrip.sections.bookings.flights[0];
+  assert.deepEqual(publicFlight.aircraftLayout, flight.aircraftLayout);
+  assert.equal(publicFlight.travellers[0].portrait, 'portrait');
+  for (const field of ['en', 'zh', 'seat', 'bookingCode', 'ticket']) assert.equal(publicFlight.travellers[0][field], person[field]);
+  checkPrivacy(projected, { includePublicFlightDetails: true });
+  assert.throws(() => checkPrivacy(projected), /restricted Sites access/);
+  const { renderPages } = require('./import-website-data.cjs'), fs = require('node:fs'), path = require('node:path');
+  projected.registry[0].href = 'example'; publicTrip.sections.route = {}; publicTrip.sections.arrival = {};
+  const template = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
+  const html = [...renderPages(projected, template).values()].join('\n'), json = JSON.stringify(projected);
+  for (const output of [html, json]) {
+    assert.doesNotMatch(output, /private-metadata|synthetic-only@example|synthetic-receipt|"paymentReceipts"|"confirmationEmail"/);
+    assert.doesNotMatch(output, /"(?:aircraft|departureAirport|arrivalAirport|departureTerminalName|arrivalTerminalName|durationMinutes|connectionMinutes)":/);
+    for (const field of ['en', 'zh', 'seat', 'bookingCode', 'ticket']) assert.ok(output.includes(person[field]));
+    assert.ok(output.includes('"seatGroups"')); assert.ok(output.includes('"portrait":"portrait"'));
+  }
+  const metadataFields = ['aircraft', 'departureAirport', 'arrivalAirport', 'departureTerminalName', 'arrivalTerminalName', 'durationMinutes', 'connectionMinutes'];
+  for (const field of metadataFields) {
+    schema.sectionKeys({ bookings: { flights: [{ [field]: flight[field] }] } }, 'synthetic', { source: true });
+    assert.throws(() => schema.sectionKeys({ bookings: { flights: [{ [field]: flight[field] }] } }, 'synthetic'), /Unsupported Website Data field/);
+    const removed = structuredClone(expanded); delete removed.trips.example.sections.bookings.flights[0][field];
+    assert.throws(() => enforcePreservation(compareItineraries(expanded, removed)), /Unapproved itinerary/);
+  }
+  for (const change of [
+    d => d.trips.example.sections.bookings.flights[0].aircraft = {},
+    d => d.trips.example.sections.bookings.flights[0].departureAirport = [],
+    d => d.trips.example.sections.bookings.flights[0].arrivalAirport = false,
+    d => d.trips.example.sections.bookings.flights[0].departureTerminalName = 1,
+    d => d.trips.example.sections.bookings.flights[0].arrivalTerminalName = null,
+    d => d.trips.example.sections.bookings.flights[0].durationMinutes = 0,
+    d => d.trips.example.sections.bookings.flights[0].durationMinutes = 1.5,
+    d => d.trips.example.sections.bookings.flights[0].connectionMinutes = -1,
+    d => d.trips.example.sections.bookings.flights[0].connectionMinutes = Infinity,
+    d => d.trips.example.sections.bookings.flights[0].unexpectedAircraftInfo = {},
+    d => d.trips.example.sections.bookings.paymentReceipts[0].receipt = 'http://example.org/private',
+    d => d.trips.example.sections.bookings.paymentReceipts[0].receipt = { url: 'https://example.org/private' },
+    d => d.trips.example.sections.bookings.paymentReceipts[0].bookingDate = '2098-02-30',
+    d => d.trips.example.sections.bookings.paymentReceipts[0].balanceDue = '0',
+    d => d.trips.example.sections.bookings.paymentReceipts[0].fare = {},
+    d => d.trips.example.sections.bookings.paymentReceipts[0].seatFees = NaN,
+    d => d.trips.example.sections.bookings.paymentReceipts[0].unexpectedReceiptInfo = {},
+    d => d.trips.example.sections.bookings.paymentReceipts[2].receipt = 'https://example.org/wrong-variant',
+    d => d.trips.example.sections.bookings.flights[0].travellers[0].portrait = 'unresolved'
+  ]) {
+    const invalid = structuredClone(expanded); change(invalid); assert.throws(() => projectExport(invalid));
+  }
+  for (const field of ['receipt', 'bookingDate', 'balanceDue', 'fare', 'seatFees']) {
+    const removed = structuredClone(expanded); delete removed.trips.example.sections.bookings.paymentReceipts[0][field];
+    assert.throws(() => enforcePreservation(compareItineraries(expanded, removed)), /Unapproved itinerary/);
+  }
+}
+console.log('Verified all additional flight/receipt metadata stays source-only in JSON and HTML; authorized flight fields, portraits and verified layouts remain public.');
+
+// The comparison-only projection accepts only the explicitly supported legacy scalar
+// fields and keeps both the original strings and the normal privacy rules.
+{
+  const baseline = structuredClone(source);
+  const sections = baseline.trips.example.sections;
+  const date = '2099-01-01';
+  sections.arrival = { [date]: { overviewTitle: 'Arrival overview' } };
+  sections.route = { [date]: { overviewTitle: 'Route overview', stops: [{
+    sourceId: 'garden', guide: {
+      researchStatus: 'Check seasonal opening hours',
+      visitorInfo: { status: '  Open for the winter season  ' }
+    }
+  }] } };
+  const originalBaseline = structuredClone(baseline);
+  const projectedBaseline = projectHistoricalBaseline(baseline);
+  const projectedSections = projectedBaseline.trips.example.sections;
+  assert.deepEqual(projectedSections.arrival, originalBaseline.trips.example.sections.arrival);
+  assert.deepEqual(projectedSections.route, originalBaseline.trips.example.sections.route);
+  assert.equal(projectedSections.bookings.hotel.voucher, undefined);
+  assert.equal(projectedSections.bookings.paymentReceipts, undefined);
+
+  const current = structuredClone(baseline);
+  const currentSections = current.trips.example.sections;
+  currentSections.arrival[date].overviewTitle = ['Arrival overview', '抵达概览'];
+  currentSections.route[date].overviewTitle = ['Route overview', '路线概览'];
+  currentSections.route[date].stops[0].guide.researchStatus = ['Check seasonal opening hours', '请核实季节性开放时间'];
+  currentSections.route[date].stops[0].guide.visitorInfo.status = ['Open for the winter season', '冬季开放'];
+  const currentExport = projectExport(current);
+  enforcePreservation(compareItineraries(baseline, current));
+  enforcePreservation(compareItineraries(projectedBaseline, currentExport));
+
+  for (const [edit, error] of [
+    [sections => { sections.arrival[date].overviewTitle = 'Arrival overview'; }, /overviewTitle/],
+    [sections => { sections.route[date].overviewTitle = 'Route overview'; }, /overviewTitle/],
+    [sections => { sections.route[date].stops[0].guide.researchStatus = 'Check seasonal opening hours'; }, /researchStatus/],
+    [sections => { sections.route[date].stops[0].guide.visitorInfo.status = 'Legacy visitor prose'; }, /visitorInfo\.status/]
+  ]) {
+    const invalid = structuredClone(current);
+    edit(invalid.trips.example.sections);
+    assert.throws(() => schema.sectionKeys(invalid.trips.example.sections, 'example', { source: true }), error);
+    assert.throws(() => projectExport(invalid, { historicalBaseline: true }), error);
+  }
+  for (const [edit, error] of [
+    [sections => { sections.arrival[date].unexpected = 'unknown'; }, /Unsupported Website Data field/],
+    [sections => { sections.arrival[date].title = 'Still invalid'; }, /title/],
+    [sections => { sections.arrival[date].overviewTitle = ' '; }, /overviewTitle/],
+    [sections => { sections.route[date].stops[0].guide.visitorInfo.notes = 'Still invalid'; }, /visitorInfo\.notes/],
+    [sections => { sections.route[date].stops[0].guide.visitorInfo.status = ' '; }, /visitorInfo\.status/],
+    [sections => { sections.route[date].stops[0].guide.bookingInfo = { status: 'Unrelated booking prose' }; }, /bookingInfo\.status/]
+  ]) {
+    const invalid = structuredClone(baseline);
+    edit(invalid.trips.example.sections);
+    assert.throws(() => projectHistoricalBaseline(invalid), error);
+  }
+
+  const removal = structuredClone(current);
+  removal.trips.example.sections.route[date].stops.pop();
+  const destructive = structuredClone(current);
+  delete destructive.trips.example.sections.route[date].stops[0].guide.researchStatus;
+  for (const [candidate, kind] of [[removal, 'removed'], [destructive, 'modified']]) {
+    const report = compareItineraries(projectedBaseline, projectExport(candidate));
+    assert.ok(report.changes.some(change => change.kind === kind && change.destructive));
+    assert.throws(() => enforcePreservation(report), /Unapproved itinerary/);
+    assert.throws(() => enforcePreservation(report, {
+      beforeDigest: report.beforeDigest, afterDigest: report.afterDigest,
+      approvedBy: 'Synthetic reviewer', approvedAt: '2098-01-01', changes: []
+    }), /Missing explicit approval/);
+  }
+  assert.deepEqual(baseline, originalBaseline);
+}
+console.log('Trusted historical text is preserved for comparison; current schemas, privacy and removal approvals remain strict.');
+
+// Every remaining historical field is evaluated together, then independently
+// rejected by the strict source or public validator at the same location.
+{
+  const baseline = structuredClone(source);
+  const trip = baseline.trips.example;
+  const date = trip.days[0].date;
+  const title = ['Visit the garden', '示例城市'];
+  const guide = {
+    verification: '  Verify opening on arrival  ',
+    visitorInfo: { payment: 'Cash only', admission: 'Ask at the door', hours: 'Seasonal hours', affected: 'Main building only' },
+    bookingInfo: { bookingChannel: 'Book at the counter' }
+  };
+  trip.sections.weather = { [date]: ['Example City', '示例城市', 12, 34] };
+  trip.sections.route = { [date]: { title, stops: [{ sourceId: 'garden', guide }] } };
+  const originalBaseline = structuredClone(baseline);
+  const projected = projectHistoricalBaseline(baseline);
+  assert.deepEqual(projected.trips.example.sections.route, trip.sections.route);
+  assert.deepEqual(baseline, originalBaseline);
+
+  const current = structuredClone(baseline);
+  const route = current.trips.example.sections.route[date];
+  const currentGuide = route.stops[0].guide;
+  route.title = ['Visit the garden', '参观花园'];
+  const cases = [
+    [['verification'], ['Verify opening on arrival', '到达时确认开放']],
+    [['visitorInfo', 'payment'], ['Cash only', '仅收现金']],
+    [['visitorInfo', 'admission'], ['Ask at the door', '到门口咨询']],
+    [['visitorInfo', 'hours'], ['Seasonal hours', '季节性开放时间']],
+    [['visitorInfo', 'affected'], ['Main building only', '仅限主楼']],
+    [['bookingInfo', 'bookingChannel'], ['Book at the counter', '柜台预订']]
+  ];
+  const locate = (root, keys) => keys.slice(0, -1).reduce((item, key) => item[key], root);
+  for (const [keys, pair] of cases) locate(currentGuide, keys)[keys.at(-1)] = pair;
+  enforcePreservation(compareItineraries(baseline, current));
+  enforcePreservation(compareItineraries(projected, projectExport(current)));
+
+  for (const [keys] of cases) {
+    const invalid = structuredClone(current);
+    const altered = invalid.trips.example.sections.route[date].stops[0].guide;
+    const field = keys.at(-1);
+    locate(altered, keys)[field] = locate(guide, keys)[field];
+    assert.throws(() => schema.sectionKeys(invalid.trips.example.sections, 'example', { source: true }),
+      error => error.message.endsWith('.' + keys.join('.')));
+    assert.throws(() => projectExport(invalid), error => error.message.endsWith('.' + keys.join('.')));
+  }
+
+  const cityOnly = structuredClone(current);
+  cityOnly.trips.example.sections.route[date].title = title;
+  assert.throws(() => projectExport(cityOnly), /Detailed heading has city-only Chinese/);
+  assert.doesNotThrow(() => projectHistoricalBaseline(cityOnly));
+  for (const change of [
+    route => { route.overviewTitle = title; },
+    route => { route.title = 'An invalid scalar title'; },
+    route => { route.stops[0].guide.bookingInfo.payment = 'Unrelated booking prose'; },
+    route => { route.stops[0].guide.visitorInfo.bookingChannel = 'Unrelated visitor prose'; },
+    route => { route.stops[0].guide.visitorInfo.unknownField = 'Unrecognized field'; }
+  ]) {
+    const invalid = structuredClone(baseline);
+    change(invalid.trips.example.sections.route[date]);
+    assert.throws(() => projectHistoricalBaseline(invalid));
+  }
+  const removed = structuredClone(current);
+  delete removed.trips.example.sections.route[date].stops[0].guide.verification;
+  assert.throws(() => enforcePreservation(compareItineraries(projected, projectExport(removed))), /Unapproved itinerary/);
+  assert.deepEqual(baseline, originalBaseline);
+}

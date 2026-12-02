@@ -1,6 +1,9 @@
 # Travel site data
 
 Follow [STYLE-GUIDE.md](STYLE-GUIDE.md) when changing the renderer or designing site components.
+Read [design quality](../docs/design-quality.md) for the research and enforcement
+boundaries. The Node suite and release checker enforce source design contracts;
+actual browser geometry, bilingual layout and visual review remain required.
 
 - For every new site feature, put trip-specific content and settings in the trip's Google Sheet under `Website Data`. Use the Trip Registry for trip registration and site-wide trip metadata. Keep the shared renderer generic.
 - Keep image files in site storage. Put their paths and bilingual alt text in `Website Data`.
@@ -8,4 +11,27 @@ Follow [STYLE-GUIDE.md](STYLE-GUIDE.md) when changing the renderer or designing 
 
 ## Compact mobile rows
 
-- Keep overview metadata on a single line at phone widths. Reserve space for the night count, payment status, and temperature, and let the hotel name shorten or truncate before any of those fields wraps. Verify both trips at a narrow phone width before publishing overview layout changes.
+- Overview hotel metadata contains only the bed icon, shortened hotel name, current/total night count with a night label, and available destination temperature, all on one line. Omit payment, shortlist and confirmation/pending labels, including status suffixes embedded in display names. Reserve count and temperature space; truncate only the hotel name. Keep booking/payment states in the expanded hotel card and preserve source records. Verify both trips at a narrow phone width before publication.
+
+## Optional shared quiz results
+
+Follow [quiz results sync](../docs/quiz-results-sync.md). Only the fixed Quiz Results
+tab is writable through the reviewed Apps Script service. Keep Website Data,
+bookings, finance and documents read-only from the browser. Optional
+overview.quiz.sync.endpoint is a real, verified deployment URL, never a token or
+a placeholder. Do not claim activation before actual Google deployment and
+CORS/CSP plus two-browser write/read-back tests. Keep local-only fallback and
+strict schema/privacy/preservation gates.
+
+## Owner scheduling requests
+
+Follow [owner scheduling](../docs/schedule-editor.md). The authorized scope is individual stops' dates and times, with constraints; names and information remain read-only. A separate Google-authenticated owner service may write pending requests only to Schedule Requests in the existing registered workbook, never Website Data, bookings or finance. Strict source/request validation, fixed-flight locks, conflict checks and constraint review precede any actual source merge. Requests stay pending until opening hours, fixed bookings, journeys, meals and hotel/airport endpoints are reviewed and the source update reread and validated. Keep quiz sync separate. No automatic live publication.
+
+## Dinner voting
+
+Follow [dinner voting](../docs/dinner-voting.md). Reuse prepared dinner choices and
+participants. Local votes stay browser-local; optional `overview.dinnerVoting`
+uses a separately deployed service writing only Dinner Votes in existing trip
+workbooks. Keep quiz/owner-editor scopes unchanged. Preserve content, strict
+schema/privacy, source-set identity, acknowledged counts and conflict checks.
+Report Google activation and actual browser QA separately from synthetic tests.

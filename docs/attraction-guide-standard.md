@@ -1,0 +1,143 @@
+# Attraction guide reading flow
+
+All current and future trips use the same `attractionGuide` renderer. Preserve
+all prepared bilingual content, optional alternatives, closure/booking caveats,
+images, links and source fields. This is presentation, not a content rewrite.
+
+The closed attraction card shows title, prepared short description and duration.
+On opening the card, show useful operational notes and closure warnings first,
+then a compact list of meaningful reading sections. Remove the redundant outer
+Attraction guide disclosure and nested Read More gate.
+
+| Section | Prepared fields |
+| --- | --- |
+| Story & context | aboutExtended, facts |
+| Highlights & photos | highlights, gallery, photoSpots |
+| Food & shops | shops, restaurants |
+| Visit details | visitorInfo, bookingInfo, tips, alternative, verification, researchStatus |
+
+Show only populated sections, each initially closed with its own native keyboard
+operable disclosure. Allow several sections open together so readers can compare
+content. Headings explain the content without requiring a second generic click.
+Keep the short about introduction once in its existing card position; guides
+rendered independently retain it. Do not truncate, summarize, slice sentences,
+remove source details or merge caveats just to shorten the panel.
+
+Use one system sans-serif stack. Section controls use the 16px body role with
+medium weight; paragraphs, bullets and highlight descriptions use the same body
+role with normal weight and 1.5 line height. Internal category labels use 14px
+support text with medium weight, distinct from 17px attraction/card titles.
+Keep source verification secondary. Use quiet separators and restrained insets;
+do not put another rounded bordered box around every paragraph. Highlights may
+flow into columns when space permits and reflow at narrow widths. No clipped
+text, horizontal prose scrolling or fixed content heights.
+
+## Approved photo layouts and captions
+
+Leslie approved either photo layout: A, one row of three images, or B, two rows of
+two images. Every attraction must be reviewed against these choices; select the
+appropriate layout from distinct relevant source photos and available width. Keep captions
+and their brief supporting copy beneath their own image, using the shared
+`--text-support` role (14px), medium weight for the caption title and normal
+weight for its supporting copy. Do not shrink text further to force a layout.
+Full guide prose, facts and text-only highlight headings retain their body roles.
+Story & context and Visit details remain initially collapsed.
+
+Gallery entries may explicitly set `kind: "illustration"` (or `"photo"`; omitted
+means photo). Retain earlier illustrations, their bilingual captions and source
+links in the closed Story & context section. They never count toward A/B photo
+coverage. Unknown kinds and unexpected gallery fields remain validation errors.
+This distinction must be prepared in Sheets, never inferred from a caption.
+It also applies to collapsed-card photography: neither the typed illustration
+nor an asset-path alias can serve as the primary photo, including through an
+explicit `photo` key. The renderer and coverage checker use the same selection
+rules and reject known artwork rather than inferring its kind from alt text.
+
+Preparing a reading gallery for a plain Food card must not add a new thumbnail.
+Keep its gallery photographs inside the disclosure unless the source explicitly
+provides `photo`, a nonempty `images` list or `photoRequired: true`. Preserve
+existing/required food photography and major food-market attraction coverage.
+This presentation rule never removes gallery entries or reduces the A/B count.
+
+Source photographs must match the actual place or clearly labelled dish reference.
+Check the picture itself as well as its catalogue metadata: search results can
+show nearby buildings, storefronts rather than dishes or repeated thumbnails.
+Compare source identities and visual similarity against existing images before
+writing gallery references. Keep author, original file page, licence URL and
+modification credit in the image mapping and the public photo-credits document.
+Retain the source licence for each resized derivative, including ShareAlike terms.
+Archived scenery does not verify future seasonal conditions or exhibit operation.
+
+The shared `guideHighlights` renderer groups verified highlight and gallery
+images into one grid before unpictured highlights. Three distinct images use a
+three-column row when the guide body is at least 420px wide; narrower content
+uses two columns. Four images use two columns. One or two images remain one or
+two images; longer galleries retain every image. Never invent a fourth image
+for a three-image phone layout or truncate a larger gallery to fit a mockup.
+
+Incomplete or larger source galleries are preservation fallbacks, not completed
+A/B reviews. Report their exact source gaps instead of claiming compliance.
+`attractionPhotoGuide` also brings distinct existing `stop.images[]` photographs
+into this same disclosure, using their prepared bilingual image alt text as
+captions and retaining source links. Exclude the summary thumbnail and exact
+asset aliases already in highlights/gallery. Do not leave an uncaptioned strip
+at the bottom of the card or edit source arrays to achieve this presentation.
+The exclusion also applies when the summary asset is explicitly listed in a
+highlight or gallery. Keep its captions, descriptions, reasons, closure warnings
+and source links as readable text beside the remaining grid. Count only the
+distinct photographs rendered inside the grid for A/B coverage; a card with
+only two remaining photos stays incomplete until a distinct verified photo is
+prepared. A guide without a rendered summary thumbnail retains its photographs.
+
+Group exact asset-path aliases into one picture, preserving all distinct
+captions, descriptions, closure warnings and gallery source links. Compare
+labels only for exact display equality; never infer subject matches from names
+or attach an image to another highlight by resemblance. Keep unpictured
+highlights readable at the body role and keep photo spots after the grid.
+An image loading failure removes only the broken image, retaining its caption
+and sources. No carousel, autoplay, fixed text heights or horizontal scrolling.
+
+Do not duplicate, invent or substitute unrelated images to fill a grid. The
+mockups may show explicit pending-photo tiles; production requires verified
+source image references and must preserve all existing content and sources.
+
+The Node 24 suite enforces 1/2/3/4/6-photo layouts, exact asset-alias grouping,
+missing-photo fallbacks, responsive column contracts and shared caption roles,
+as well as populated/empty groups, bilingual placement, retained
+content, optional caveats, safe escaping and shared typography role bindings.
+Mutation tests reject ad hoc font sizes/weights and per-component role overrides.
+Real mobile/desktop, light/dark, keyboard and 200% text review remains a release
+gate. A browser policy block must be reported, not bypassed.
+
+A synthetic shared-component review is available with
+`node website/scripts/preview-design-standard.cjs /private/preview/design-standard/index.html`.
+Use the existing day galleries for actual prepared trip content. Neither source
+checks nor the fixture generator constitutes visual browser verification.
+
+## Review every card
+
+Run `node website/scripts/audit-attraction-widgets.cjs /private/trips.json /private/review --require-photo-layout`.
+The read-only audit enumerates every effective attraction/shopping card and
+every prepared guide (including food and guides attached to transport). It uses
+the actual shared renderer in English and Chinese, checks photo-grid counts,
+closed disclosures, absence of legacy strips and source immutability, and
+generates a private all-card review page and per-card report. Exit status is
+nonzero if any record lacks exactly three or four distinct linked photos.
+It also flags any source attraction omitted from the effective route overlays;
+those omissions cannot make the review appear complete. Include this strict
+audit in the attraction release review and report a nonzero result as unresolved.
+`check-trips.cjs --release` runs this same rendered-card audit automatically and
+blocks promotion for incomplete A/B grids or omitted source attractions. A
+renderer that loses or duplicates a prepared grid photo also fails the gate.
+Release diagnostics contain counts and structural errors, not source prose or
+booking values; the transactional release wrapper retains the last good output.
+The review page can filter by trip, switch language/theme and open photo panels.
+It contains rendered attraction snippets, never the complete booking/finance
+dataset. Keep actual-trip reports and HTML out of GitHub and serve on loopback.
+
+This strict photo-completeness check supplements the existing primary-thumbnail
+coverage check. It does not replace full schema/privacy/preservation/release
+checks or certify rendered geometry, subject accuracy or image rights. Missing
+source photos remain visible in the review report; do not fill slots by copying
+the thumbnail, repeating another photo or treating research search text as an
+asset. Record Sheet cells and paths in a private source-preparation checklist.

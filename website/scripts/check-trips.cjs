@@ -18,9 +18,12 @@ if (release) {
   assert.ok(elapsed >= -60_000 && elapsed <= 15 * 60_000, 'Google Sheets source verification has expired');
 }
 const warnings = new Set();
+require('./attraction-photos.cjs').auditAttractionPhotos(data, output);
 let renderer;
 const template = fs.readFileSync(path.resolve(__dirname, '../src/index.html'), 'utf8');
 const styles = template.match(/<style>([\s\S]*?)<\/style>/)[1];
+const design = require('./check-design.cjs').auditSource(template);
+assert.equal(design.failures.length, 0, 'Source design contracts failed: ' + design.failures.map(item => item.id + ': ' + item.message).join('; '));
 assert.equal([...styles.matchAll(/--font-family\s*:/g)].length, 1, 'Define the shared font stack once');
 for (const [, stack] of (styles.replace(/--font-family\s*:[^;}]+/, '').matchAll(/\bfont-family\s*:\s*([^;}]+)/g))) {
   assert.equal(stack.trim(), 'var(--font-family)', 'Use the shared font stack');
@@ -31,8 +34,7 @@ for (const [, font] of styles.matchAll(/\bfont\s*:\s*([^;}]+)/g)) {
 assert.doesNotMatch(template, /class=["']photo-credit\b/, 'Keep image attribution on the About page');
 // Address fields are rendered through the shared, accessible copy control.
 for (const renderAddress of [
-  'copyableAddress(hotel.addressZh)+copyableAddress(hotel.address)',
-  'address.map(copyableAddress)',
+  'addresses.map(copyableAddress)',
   'address?copyableAddress(address[1])',
   'transferDetail(text(detail))'
 ]) {
@@ -68,7 +70,14 @@ for (const [, attributes, body] of template.matchAll(/<summary([^>]*)>([\s\S]*?)
 assert.match(template, /class="action external-route compact-row"/, 'Map actions must use the compact row layout');
 for (const { key, href, flag } of data.registry) {
   const { days, sections, images, schedules } = data.trips[key];
+  if (release) assert.equal(sections.overview?.attractionPhotos, 'required', 'Release requires the attraction photo policy: ' + key + '/overview.attractionPhotos');
   schema.sectionKeys(sections, key);
+  schema.timelineTiming(data.trips[key], key);
+  schema.bilingualTitles(data.trips[key], key);
+  schema.dailyTopics(data.trips[key], key);
+  schema.participantImages(data.trips[key], key, { release });
+  schema.attractionPhotos(data.trips[key], key);
+  schema.bookingRecords(data.trips[key], key, { release });
   const overview = sections.overview;
   if (overview?.mapProvider !== undefined) {
     assert.ok(['google', 'amap'].includes(overview.mapProvider), 'Unexpected map provider: ' + key);
@@ -206,6 +215,7 @@ for (const { key, href, flag } of data.registry) {
   }
 
   checkImage(sections.overview?.image);
+  for (const person of sections.overview?.participants ?? []) checkImage(person.image);
   for (const [date, arrival] of Object.entries(sections.arrival)) {
     assert.ok(dates.has(date) && arrival.title && arrival.start && arrival.end && arrival.legs.length, 'Incomplete arrival on ' + date);
     if (arrival.direction) checkDirections(arrival.direction);
@@ -332,5 +342,18 @@ for (const { key, href, flag } of data.registry) {
   else new Script(pageScript);
   renderer = pageScript;
 }
+const flowReview = require('./audit-itinerary-flow.cjs').auditItineraryFlow(data);
+if (release) {
+  const attractionReview = require('./audit-attraction-widgets.cjs').auditAttractionWidgets(data, template);
+  assert.equal(attractionReview.summary.incomplete, 0,
+    'Release requires attraction photo layouts A/B; incomplete cards: ' + attractionReview.summary.incomplete);
+  assert.equal(attractionReview.summary.unrenderedSourceAttractions, 0,
+    'Release requires every source attraction in the rendered route; omitted cards: ' + attractionReview.summary.unrenderedSourceAttractions);
+  console.log('Attraction release review: ' + attractionReview.summary.total + ' cards passed rendered A/B photo coverage and source inclusion.');
+}
+const bilingual = require('./audit-bilingual.cjs').auditBilingual(data, template);
+assert.equal(bilingual.findings.length, 0, 'Bilingual structural mismatch: ' + JSON.stringify(bilingual.findings));
+console.log('Bilingual source-render parity: ' + bilingual.checks + ' view/theme toggle round trips passed; browser layout and semantic review remain separate.');
+console.log('Itinerary flow: ' + flowReview.daysReviewed + ' days screened; ' + flowReview.days.reduce((sum, day) => sum + day.findings.length, 0) + ' planning observations require semantic review, not a route-completeness pass.');
 for (const warning of warnings) console.warn(warning);
 console.log('Verified ' + slugs.length + ' trips, shared renderer, fallback pages, assets, map references and booking links.');

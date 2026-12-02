@@ -80,15 +80,14 @@ function freshReadTime(value) {
   return timestamp;
 }
 
-async function loadSheets() {
-  const token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN;
+async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetchImpl = fetch } = {}) {
   assert.ok(token, 'Set GOOGLE_SHEETS_ACCESS_TOKEN or pass a Sheets snapshot file');
 
   async function getRows(spreadsheet, range, label) {
     const endpoint = new URL('https://sheets.googleapis.com');
     endpoint.pathname = '/v4/spreadsheets/' + spreadsheet + '/values/' + encodeURIComponent(range);
     endpoint.searchParams.set('valueRenderOption', 'UNFORMATTED_VALUE');
-    const response = await fetch(endpoint, {
+    const response = await fetchImpl(endpoint, {
       headers: { Authorization: 'Bearer ' + token },
       signal: AbortSignal.timeout(30_000)
     });
@@ -146,9 +145,10 @@ function importTrip(rows, key) {
     if (field || config) {
       const [section, sectionDate, extra] = String(field).split(' ');
       const dailySection = section === 'arrival' || section === 'route';
-      assert.ok(dailySection ? sectionDate && !extra : sectionNames.has(section) && !sectionDate, 'Unknown configuration field: ' + field);
-      const target = dailySection ? sections[section] : sections;
-      const id = dailySection ? sectionDate : section;
+      const quizSection = section === 'quiz';
+      assert.ok(dailySection || quizSection ? sectionDate && !extra : sectionNames.has(section) && !sectionDate, 'Unknown configuration field: ' + field);
+      const target = dailySection ? sections[section] : quizSection ? (sections.quiz ??= Object.create(null)) : sections;
+      const id = dailySection || quizSection ? sectionDate : section;
       assert.ok(!Object.hasOwn(target, id), 'Duplicate configuration field: ' + field);
       let value;
       try {
@@ -158,6 +158,7 @@ function importTrip(rows, key) {
       }
       assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'Expected a configuration object for ' + field);
       if (dailySection) assert.match(sectionDate, /^\d{4}-\d{2}-\d{2}$/);
+      if (quizSection) assert.match(sectionDate, /^[a-z][a-z0-9-]*$/, 'Expected stable quiz version ID');
       target[id] = value;
     }
 
@@ -232,7 +233,14 @@ function importTrip(rows, key) {
     assert.ok(dates.has(date), 'Per-stop estimate date is outside the trip: ' + date);
   }
   for (const day of days) reconcileDay(day, sections.route[day.date], schedules, estimates);
-  return { days, sections, images, schedules };
+  const imported = { days, sections, images, schedules };
+  schema.timelineTiming(imported, key);
+  schema.bilingualTitles(imported, key);
+  schema.dailyTopics(imported, key);
+  schema.participantImages(imported, key);
+  schema.attractionPhotos(imported, key);
+  schema.bookingRecords(imported, key);
+  return imported;
 }
 
 function stopOrder(day, { sourceId, sourceOrder }, label) {
@@ -492,4 +500,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { importArguments, importTrip, readRegistry, renderPages, sourceDigest, writeGeneratedFiles };
+module.exports = { loadSheets, importArguments, importTrip, readRegistry, renderPages, sourceDigest, writeGeneratedFiles };
