@@ -41,7 +41,7 @@ function qCatalog(trip) {
     if (!qId(question.id) || questions.has(question.id) || !Number.isInteger(question.answer) || question.answer < 0 || question.answer > 3) qFail('invalid_source');
     questions.set(question.id, question);
   }
-  const quizzes = primary.themes ? primary.themes.map(theme => ({ id: theme.id, title: theme.title, icon: theme.icon, questions: theme.questionIds.map(id => questions.get(id)) })) : bank;
+  const quizzes = primary.themes ? [...primary.themes,...(primary.archivedThemes||[])].map(theme => ({ id: theme.id, title: theme.title, icon: theme.icon, questions: theme.questionIds.map(id => questions.get(id)) })) : bank;
   if (!quizzes.length || new Set(quizzes.map(quiz => quiz.id)).size !== quizzes.length) qFail('invalid_source');
   for (const quiz of quizzes) if (!qId(quiz.id) || !Array.isArray(quiz.questions) || quiz.questions.length !== 10 || quiz.questions.some(question => !question)) qFail('invalid_source');
   return { book, players, quizzes };

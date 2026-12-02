@@ -172,3 +172,16 @@ Do not enable immediate mode before source preparation, coordination, real Googl
 identity/write/read-back tests and rendered browser QA pass.
 Do not treat the old planning-only instruction as a prohibition on the subsequently
 authorized build. Keep restricted-access review paused and external plugin sync pending.
+
+## Current integration source preparation
+
+Both trip Sheets now contain stable stop IDs and explicit display-card source
+bindings, plus the existing quiz endpoint. See [the integration backlog](docs/integration-backlog.md)
+for exact verified cells and remaining work. IDs and endpoint configuration do
+not establish direct-save readiness or cross-device sync. Keep runtime services,
+source-format cutover, source evidence, Google verification and publication as
+separate gates. The lossless [source migration preflight](docs/source-workbook-migration.md)
+is staging-only; do not introduce a second live editable trip source.
+Canonical instruction packages must be generated from the reviewed Git commit
+with hashes; external plugin synchronization stays pending until read-back and
+behavioral verification, preserving memory automation.

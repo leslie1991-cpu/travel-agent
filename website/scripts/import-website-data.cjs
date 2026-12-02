@@ -109,6 +109,7 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
 }
 
 function importTrip(rows, key) {
+  if (rows && !Array.isArray(rows)) rows = require('./source-workbook.cjs').compile(rows);
   assert.deepEqual(rows[0].slice(0, 10), columns, 'Unexpected itinerary headers for ' + key);
   assert.deepEqual(rows[0].slice(11, 13), ['Website field', 'Configuration (JSON)'], 'Unexpected configuration headers for ' + key);
   assert.deepEqual(rows[0].slice(24, 28), imageHeaders, 'Unexpected image headers for ' + key);

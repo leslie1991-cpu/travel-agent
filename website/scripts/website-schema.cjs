@@ -6,9 +6,10 @@ const shapes = {
   'overview.dinnerVoting': 'endpoint',
   'overview.dataFeed': 'endpoint',
   'overview.scheduleEditor': 'endpoint',
-  'overview.quiz': 'id title questions versionIds themes sync',
+  'overview.quiz': 'id title questions versionIds themes archivedThemes sync',
   'overview.quiz.sync': 'endpoint',
   'overview.quiz.themes[]': 'id title icon questionIds',
+  'overview.quiz.archivedThemes[]': 'id title icon questionIds',
   'overview.quiz.questions[]': 'id prompt options answer explanation source',
   'overview.quiz.questions[].source': 'section path label',
   'quiz.*': 'id title questions',
@@ -771,7 +772,7 @@ function quizVersions(sections, trip) {
     assert.ok(primary.sync && typeof primary.sync === 'object' && !Array.isArray(primary.sync), 'Expected quiz sync configuration: ' + trip);
     assert.match(primary.sync.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed Google Apps Script quiz endpoint: ' + trip);
     assert.ok((sections.overview.participants ?? []).length > 0, 'Quiz sync requires prepared participants: ' + trip);
-    const syncIds = [...sections.overview.participants.map(person => person.id), primary.id, ...(primary.versionIds ?? []), ...(primary.themes ?? []).map(theme => theme.id), ...[primary, ...Object.values(extra)].flatMap(quiz => quiz.questions.map(question => question.id))];
+    const syncIds = [...sections.overview.participants.map(person => person.id), primary.id, ...(primary.versionIds ?? []), ...[...(primary.themes ?? []),...(primary.archivedThemes ?? [])].map(theme => theme.id), ...[primary, ...Object.values(extra)].flatMap(quiz => quiz.questions.map(question => question.id))];
     assert.ok(syncIds.every(id => typeof id === 'string' && id.length <= 80), 'Quiz sync IDs must have at most 80 characters: ' + trip);
     assert.ok(sections.overview.participants.every(person => person.id !== 'device'), 'The device ID is reserved for local quiz attempts: ' + trip);
   }
@@ -792,10 +793,12 @@ function quizVersions(sections, trip) {
       assert.ok(!prompts[language].has(normalized), 'Repeated question across quiz versions: ' + trip); prompts[language].add(normalized);
     });
   }
+  assert.ok(primary.archivedThemes===undefined||primary.themes!==undefined,'Archived quizzes require active themes: '+trip);
   if (primary.themes !== undefined) {
     assert.ok(Array.isArray(primary.themes) && primary.themes.length >= 5 && primary.themes.length <= 6, 'Expected five or six quiz themes: ' + trip);
     const themeIds = new Set([primary.id, ...ids]), used = new Set(), titles = [new Set(), new Set()];
-    for (const theme of primary.themes) {
+    assert.ok(primary.archivedThemes===undefined||Array.isArray(primary.archivedThemes)&&primary.archivedThemes.length<=10,'Expected bounded archived quiz themes: '+trip);
+    for (const theme of [...primary.themes,...(primary.archivedThemes??[])]) {
       assert.ok(theme && typeof theme === 'object' && !Array.isArray(theme), 'Expected quiz theme object: ' + trip);
       assert.match(theme.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable quiz theme ID: ' + trip);
       assert.ok(!themeIds.has(theme.id), 'Duplicate quiz theme ID: ' + trip); themeIds.add(theme.id);
@@ -808,7 +811,8 @@ function quizVersions(sections, trip) {
       assert.ok(Array.isArray(theme.questionIds) && theme.questionIds.length === 10, 'Expected ten questions per theme: ' + trip);
       for (const id of theme.questionIds) {
         assert.ok(typeof id === 'string' && seenIds.has(id), 'Quiz theme references a missing question: ' + trip);
-        assert.ok(!used.has(id), 'Repeated question across quiz themes: ' + trip); used.add(id);
+        if(primary.themes.includes(theme)){assert.ok(!used.has(id), 'Repeated question across quiz themes: ' + trip); used.add(id);}
+        assert.equal(theme.questionIds.filter(other=>other===id).length,1,'Repeated question within quiz theme: '+trip);
       }
     }
   }

@@ -2066,15 +2066,15 @@ function tripWeatherRange(ranges){
 }
 const tripQuizStates=new Map(),tripQuizSelections=new Map();
 let tripQuizScreen='choose',quizStorageWorks=null;
-function quizVersions(){
+function quizVersions(includeArchived=false){
  const primary=tripData.sections.overview?.quiz;
  if(!primary)return [];
  const bank=[primary,...(primary.versionIds??[]).map(id=>tripData.sections.quiz?.[id]).filter(Boolean)];
  if(!primary.themes)return bank;
  const questions=new Map(bank.flatMap(quiz=>quiz.questions).map(question=>[question.id,question]));
- return primary.themes.map(theme=>({id:theme.id,title:theme.title,icon:theme.icon,questions:theme.questionIds.map(id=>questions.get(id))}));
+ return [...primary.themes,...(includeArchived?primary.archivedThemes??[]:[])].map(theme=>({id:theme.id,title:theme.title,icon:theme.icon,questions:theme.questionIds.map(id=>questions.get(id))}));
 }
-function currentQuiz(){return quizVersions().find(quiz=>quiz.id===tripQuizSelections.get(activeTrip.key))??quizVersions()[0];}
+function currentQuiz(){return quizVersions(true).find(quiz=>quiz.id===tripQuizSelections.get(activeTrip.key))??quizVersions()[0];}
 function quizPlayers(){return [{id:'device',name:["Guest","访客"]},...(tripData.sections.overview?.participants??[]).filter(person=>person.id!=='device')];}
 function quizPlayer(){return userProfile()||'device';}
 function quizStateKey(quiz,player=quizPlayer()){return JSON.stringify([activeTrip.key,player,quiz.id]);}
@@ -2131,7 +2131,7 @@ const tripQuizSync=new Map(),tripQuizOutbox=new Map(),tripQuizSyncTimers=new Map
 function quizSyncContext(){
  const endpoint=tripData.sections.overview?.quiz?.sync?.endpoint;
  if(typeof endpoint!=='string'||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/.test(endpoint))return null;
- return {trip:activeTrip.key,endpoint,players:quizPlayers().filter(player=>player.id!=='device').map(player=>player.id),quizzes:quizVersions()};
+ return {trip:activeTrip.key,endpoint,players:quizPlayers().filter(player=>player.id!=='device').map(player=>player.id),quizzes:quizVersions(true)};
 }
 function quizSyncBox(context){
  const signature=context.endpoint+JSON.stringify(context.quizzes.map(quiz=>[quiz.id,quizFingerprint(quiz)]))+JSON.stringify(context.players);
@@ -2246,11 +2246,14 @@ function quizHeader(title,back=false){
 }
 function quizChooserMarkup(){
  if(!quizVersions().length)return '';
- return quizHeader(tripData.sections.overview.quiz.title)+'<div class="quiz-body"><h3 class="quiz-choose-title">'+local('Choose a theme','选择主题')+'</h3><div class="quiz-theme-grid">'+quizVersions().map((quiz,index)=>{
+ const cards=quizzes=>quizzes.map((quiz,index)=>{
   const state=quizState(quiz),remote=quizSharedResult(quiz),started=state.answers.some(answer=>answer!==null),done=state.complete||!started&&remote?.best!==null&&remote?.best!==undefined,context=quizSyncContext(),unknown=context&&!quizSyncBox(context).loaded,status=done?local('Done','已完成')+' · '+(state.complete?state.last:remote.last)+'/10':started?local('Continue','继续')+' · '+state.checked.filter(Boolean).length+'/10':remote?.answered?local('In progress','进行中')+' · '+remote.answered+'/10':unknown?local('Not synced','尚未同步'):local('Not started','未开始');
   const title=tripData.sections.overview.quiz.themes?text(quiz.title):local('Quiz '+(index+1),'测验 '+(index+1));
   return '<button type="button" class="quiz-theme-card'+(done?' is-complete':'')+'" data-quiz-open="'+esc(quiz.id)+'">'+lineIcon(quiz.icon??'quiz')+'<span><strong>'+esc(title)+'</strong><small>'+esc(status)+'</small>'+(state.best!==null&&(!done||state.best!==state.last)?'<small>'+local('Best ','最高分 ')+state.best+'/10</small>':'')+'</span>'+(done?lineIcon('check'):'')+'</button>';
- }).join('')+'</div>'+quizLeaderboardMarkup()+quizStorageNote()+'</div>';
+ }).join('');
+ const archived=quizVersions(true).filter(quiz=>!quizVersions().some(active=>active.id===quiz.id));
+ return quizHeader(tripData.sections.overview.quiz.title)+'<div class="quiz-body"><h3 class="quiz-choose-title">'+local('Choose a theme','选择主题')+'</h3><div class="quiz-theme-grid">'+cards(quizVersions())+'</div>'+
+  (archived.length?'<details class="quiz-archive"><summary>'+local('Previous quizzes','以前的测验')+'</summary><div class="quiz-theme-grid">'+cards(archived)+'</div></details>':'')+quizLeaderboardMarkup()+quizStorageNote()+'</div>';
 }
 function quizAction(action,value){
  if(action==='choose'){tripQuizScreen='choose';return;}
@@ -2259,7 +2262,7 @@ function quizAction(action,value){
   setUserProfile(value==='device'?'':value);return;
  }
  if(action==='version'){
-  if(!quizVersions().some(quiz=>quiz.id===value))return;
+  if(!quizVersions(true).some(quiz=>quiz.id===value))return;
   tripQuizSelections.set(activeTrip.key,value);tripQuizScreen='quiz';quizState();return;
  }
  const quiz=currentQuiz(),state=quizState();if(!quiz||!state)return;

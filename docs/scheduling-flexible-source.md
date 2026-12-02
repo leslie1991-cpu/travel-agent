@@ -68,7 +68,7 @@ unique content to enable it. Current JP3/CN4 are not ready for immediate writes.
 Source structural integration remains Codex work after exact bindings/evidence
 are available, not a task disguised as publication.
 
-Fresh configuration reads on 2 December 2026 reconfirmed absent explicit IDs in
+Historical configuration reads on 2 December 2026 reconfirmed absent explicit IDs in
 Website Data!K2:K31, absent scheduling/templates and editor/feed endpoints in both
 trips, and incomplete planned-timeline preparation in JP3. The shared Schema
 workbook still returns notFound. These formula reads are not evaluated-source
@@ -81,3 +81,11 @@ preservation, archived-route retention, immutable original dates, both-direction
 moves, skip/restore, fixed/meal locks and narrow Undo. They do not certify source
 travel evidence, real Google identities/write-back, browser geometry or release
 readiness. Keep direct saving disabled until those separate gates pass.
+
+
+Update, 3 December: stable IDs are now verified in both trips at
+`Website Data!K2:K31`; the derived Website Guide tabs explain source ownership.
+The historical paragraph above is not current ID status. Explicit overlay/journey
+bindings, verified constraints/routes, endpoint activation and real structural
+integration remain outstanding. Run `audit-sync-readiness.cjs` against current
+evaluated rows to consolidate these prerequisites without printing source values.

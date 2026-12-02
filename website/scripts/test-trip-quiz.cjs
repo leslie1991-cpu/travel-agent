@@ -121,6 +121,39 @@ function freshRuntime(source=themed,backend=storage){
  vm.runInContext(template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n'),context);
  context.sourceTrip=source;vm.runInContext("tripData=sourceTrip;trip=sourceTrip.days;activeTrip={key:'persistent'};",context);return context;
 }
+// Replacing the mixed theme must preserve its identity, content and saved scores.
+const six=structuredClone(themed),primarySix=six.sections.overview.quiz;
+primarySix.archivedThemes=[primarySix.themes.pop()];
+for(const i of [5,6])primarySix.themes.push({id:'theme-'+i,title:pair('Topic '+i,'主题'+i),icon:i===5?'book':'attraction',questionIds:bank[i].questions.map(q=>q.id)});
+schema.sectionKeys(six.sections,'example');
+const sixExport=projectExport({registry:[],trips:{example:six}});checkPrivacy(sixExport);
+enforcePreservation(compareItineraries(themedExport,sixExport));
+for(const mutate of [
+ d=>{delete d.sections.overview.quiz.themes;},
+ d=>{d.sections.overview.quiz.archivedThemes[0].unexpected=true;},
+ d=>{d.sections.overview.quiz.archivedThemes[0].id='theme-0';},
+ d=>{d.sections.overview.quiz.archivedThemes[0].questionIds[0]='missing';},
+ d=>{d.sections.overview.quiz.archivedThemes[0].questionIds[1]=d.sections.overview.quiz.archivedThemes[0].questionIds[0];},
+ d=>{d.sections.overview.quiz.archivedThemes[0].title=['English only'];}
+]){const invalid=structuredClone(six);mutate(invalid);assert.throws(()=>schema.sectionKeys(invalid.sections,'example'));}
+const archiveLost=structuredClone(sixExport);archiveLost.trips.example.sections.overview.quiz.archivedThemes=[];
+assert.throws(()=>enforcePreservation(compareItineraries(sixExport,archiveLost)),/Unapproved/,'Archived themes remain protected');
+const archiveStore=new Map(),archiveStorage={getItem:k=>archiveStore.get(k)??null,setItem:(k,v)=>archiveStore.set(k,String(v)),removeItem:k=>archiveStore.delete(k)};
+let archiveBrowser=freshRuntime(themed,archiveStorage);archiveBrowser.quizAction('player','alpha');archiveBrowser.quizAction('version','theme-4');
+const oldFingerprint=archiveBrowser.quizFingerprint(archiveBrowser.currentQuiz());
+for(const question of archiveBrowser.currentQuiz().questions){archiveBrowser.quizAction('select',question.answer);archiveBrowser.quizAction('submit');}
+archiveBrowser=freshRuntime(six,archiveStorage);
+assert.equal(archiveBrowser.quizVersions().length,6);assert.equal(archiveBrowser.quizVersions(true).length,7);
+assert.match(archiveBrowser.quizChooserMarkup(),/<details class="quiz-archive"><summary>Previous quizzes<\/summary>/);
+archiveBrowser.quizAction('version','theme-4');
+assert.equal(archiveBrowser.currentQuiz().id,'theme-4');assert.equal(archiveBrowser.quizFingerprint(archiveBrowser.currentQuiz()),oldFingerprint);
+assert.equal(archiveBrowser.quizState().best,10,'Existing progress survives theme archival and reload');
+assert.equal(archiveBrowser.quizLeaderboard(archiveBrowser.currentQuiz())[0].score,10);
+assert.equal(archiveBrowser.quizLeaderboard().length,0,'Archive scores do not inflate active-theme rankings');
+archiveBrowser.quizAction('version','theme-5');
+for(const question of archiveBrowser.currentQuiz().questions){archiveBrowser.quizAction('select',question.answer);archiveBrowser.quizAction('submit');}
+assert.equal(archiveBrowser.quizLeaderboard()[0].possible,60);assert.equal(archiveBrowser.quizLeaderboard()[0].completed,1);
+archiveBrowser.document.documentElement.lang='zh-Hans';assert.match(archiveBrowser.quizChooserMarkup(),/以前的测验/);
 let browser=freshRuntime();
 assert.equal(browser.quizVersions().length,5);assert.equal((browser.quizDialogMarkup().match(/data-quiz-open=/g)||[]).length,5);assert.doesNotMatch(browser.quizDialogMarkup(),/data-quiz-answer=|quiz-score/);
 assert.match(browser.quizDialogMarkup(),/Choose a theme/);assert.doesNotMatch(browser.quizDialogMarkup(),/Playing as|data-quiz-player/);assert.match(browser.quizDialogMarkup(),/Saved in this browser/);

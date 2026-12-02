@@ -1,7 +1,12 @@
-# Morning handover — PR #11
+# Historical morning handover — PR #11
 
 PR: https://github.com/leslie1991-cpu/travel-agent/pull/11 (draft).
 Branch: `feat/low-friction-sync`, based on merged PR #10.
+
+This is the earlier 2 December handover record. For current source writes and
+status, read [integration backlog](integration-backlog.md) and
+[build status](sync-build-status.md#verified-source-preparation--3-december).
+The missing-ID/no-source-write statements below are historical.
 No source Sheet cells changed, no merge, no Google deployment, no Sites publication.
 Restricted-access review stays paused; external plugin sync remains pending.
 

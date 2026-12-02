@@ -127,6 +127,24 @@ async function main(){
  const ack=post(v2).ack;assert.equal(ack.attempt,v2.attempt);assert.equal(ack.revision,v2.revision);
  assert.equal(post({...v2,revision:2}).ack.revision,2);
  assert.equal(post(v2).error,'revision_conflict');
+ // Archived quizzes remain in the service catalog and retain exact fingerprints.
+ const sixSource=structuredClone(source),sixPrimary=sixSource.sections.overview.quiz;
+ sixPrimary.archivedThemes=[sixPrimary.themes.shift()];
+ for(const v of [5,6]){
+  const id='bank-'+v,newQuiz={id,title:pair('Bank '+v,'题库'+v),questions:Array.from({length:10},(_,i)=>question(v,i))};
+  sixSource.sections.quiz[id]=newQuiz;sixPrimary.versionIds.push(id);
+  sixPrimary.themes.push({id:'theme-'+v,title:pair('Topic '+v,'主题'+v),icon:'quiz',questionIds:newQuiz.questions.map(q=>q.id)});
+ }
+ schema.sectionKeys(sixSource.sections,'example');
+ const savedRows=sourceRows.slice();sourceRows.splice(0,sourceRows.length,config('overview',sixSource.sections.overview),...Object.entries(sixSource.sections.quiz).map(([id,q])=>config('quiz '+id,q)),savedRows.at(-1));
+ assert.equal(get('example').catalog.length,7);
+ assert.equal(get('example').catalog.find(q=>q.id==='theme-0').fingerprint,fingerprint);
+ const archivedClient=browser(new Map(),sixSource);choose(archivedClient);await archivedClient.quizSyncRefresh();
+ assert.match(archivedClient.quizStorageNote(),/Shared results up to date/);
+ answer(archivedClient);await archivedClient.quizSyncFlush();
+ assert.ok(![...archivedClient.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'Archived attempts still require and receive exact persisted ACKs');
+ assert.equal(archivedClient.quizLeaderboard(archivedClient.currentQuiz()).find(p=>p.id==='alpha').score,10);
+ sourceRows.splice(0,sourceRows.length,...savedRows);
  const frozen=JSON.stringify(source);await otherPhone.quizSyncRefresh();assert.equal(JSON.stringify(source),frozen,'No itinerary/config data is modified by sync');
  assert.ok(writes.every(([name,r,c,n,m])=>name==='Quiz Results'&&r>=2&&c===1&&n===1&&m===11));
  console.log('Quiz sync passed: strict endpoint/schema and payloads, server scoring, fixed-tab writes, idempotency/locks, two independent browser stores, shared progress/completion/rankings, durable offline replay, unverified-reply rejection, stale-source guard and local-only fallback. Actual Google deployment/CORS/browser validation remains required.');
