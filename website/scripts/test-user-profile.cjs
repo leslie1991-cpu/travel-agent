@@ -34,6 +34,18 @@ const alpha=a.ctx.quizState();assert.equal(alpha.index,0);a.ctx.quizAction('answ
  a.profile.open=true;a.menu.open=true;a.profile.listeners.toggle();assert.equal(a.menu.open,false);a.menu.open=true;a.menu.listeners.toggle();assert.equal(a.profile.open,false);
  a.profile.open=true;a.document.listeners.click({target:a.summary});assert.equal(a.profile.open,true);a.document.listeners.click({target:{}});assert.equal(a.profile.open,false);
  a.profile.open=true;a.summary.focused=false;a.document.listeners.keydown({key:'Escape'});assert.equal(a.profile.open,false);assert.equal(a.summary.focused,true);
+ for(const lang of ['en','zh-Hans']){
+  a.document.documentElement.lang=lang;
+  const identity=a.ctx.travellerIdentity('alpha',['Alex <A>','旅伴0']);assert.match(identity,/traveller-identity/);assert.match(identity,/aria-hidden="true"/);assert.match(identity,/\/images\/example\/profile.webp/);assert.ok(identity.includes(lang==='en'?'Alex &lt;A&gt;':'旅伴0'));
+  assert.match(a.ctx.travellerIdentity('beta',['Sam','小森']),/trip-avatar is-empty/);
+  assert.equal(a.ctx.travellerIdentity('unlinked',['Alex <A>','旅伴0']),lang==='en'?'Alex &lt;A&gt;':'旅伴0','Never infer portrait identity from a matching name');
+  const passenger={id:'alpha',en:'Passport Name',zh:'证件姓名',seat:'12A',cabin:'Business'};
+  const row=a.ctx.flightPassenger(passenger);assert.match(row,/traveller-identity/);assert.ok(row.includes(lang==='en'?'Passport Name':'证件姓名'),'Keep the flight source name rather than replacing it with the profile name');assert.match(row,/12 A/);
+  const seats=a.ctx.flightSeatContent({date,number:'ZZ123',route:'A to B',routeZh:'甲至乙',travellers:[passenger]});assert.match(seats,/traveller-identity/);assert.match(seats,/profile.webp/);
+ }
+ a.ctx.setUserProfile('alpha');while(!a.ctx.quizState().complete)a.ctx.quizAction('answer',{index:a.ctx.quizState().index,answer:0});
+ const board=a.ctx.quizLeaderboardMarkup(),results=a.ctx.quizMarkup();assert.match(board,/<th scope="row"><span class="traveller-identity">/);assert.match(board,/profile.webp/);assert.match(results,/quiz-caption[^]*?traveller-identity/);
+ assert.match(html,/dialog\.addEventListener\('error',participantImageFallback,true\)/,'Portrait fallbacks are wired inside modals too');
  assert.equal(JSON.stringify(a.ctx.fixture),before,'Selection never modifies source trip data');
  assert.doesNotMatch(html,/data-quiz-player|data-dinner-player/);assert.equal((html.match(/id="appearance"/g)||[]).length,1);assert.match(html,/<details id="user-profile">[\s\S]*?<\/details><details id="trip-menu">/);assert.match(html,/id="about-menu"[^>]*>About<\/button><button id="appearance"/);assert.match(html,/\.profile-guest\{[^}]*border:1px dotted/);
  console.log('Shared user profile passed: Guest/four source travellers, portraits/fallbacks, remembered identity, isolated quiz/vote ownership, legacy identity safety, pending votes, blocked storage, bilingual theme menu, dropdown keyboard/outside behavior and unchanged source. Browser geometry remains unverified.');

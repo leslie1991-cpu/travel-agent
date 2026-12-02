@@ -41,3 +41,21 @@ synthetic data. Real mobile/desktop rendering, touch, keyboard focus and
 bilingual/light-dark visual checks remain release gates. This UI needs no
 Sheets changes, introduces no new trip schema and never writes source data.
 External Travel Agent plugin synchronization remains pending until verified.
+
+## Portraits beside names
+
+Use the shared `travellerIdentity` component for structured named identities in
+quiz leaderboards/results and explicitly linked flight passenger/seat views.
+Pair a 20px source portrait with the existing name using a 6px inline gap and
+inherited typography. Keep the name visible and allow natural wrapping; avoid
+a separate portrait row, initials or a repeated accessible name. Portraits are
+decorative when adjacent to text. Missing/broken photos retain a blank circle,
+including inside modals.
+
+Resolve only an exact current `overview.participants[].id`; unknown/unlinked
+records keep their original plain name. Do not infer a portrait from booking
+names, translated labels or free prose. Flight names remain exactly the
+prepared booking display names, even when the participant profile name differs.
+Profile selection, scoring, bookings and stored source data remain unchanged.
+The profile chooser already pairs its source portrait and name; voter stacks
+stay compact instead of reintroducing their removed visible name list.

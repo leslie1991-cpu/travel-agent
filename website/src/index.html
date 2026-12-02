@@ -636,6 +636,12 @@
 .masthead{flex-wrap:wrap}
 .masthead .utilities{margin-left:auto}
 @media(max-width:360px){.masthead-brand>img{display:none}}
+
+.traveller-identity{display:inline-flex;align-items:center;gap:6px;max-width:100%;vertical-align:middle}
+.traveller-portrait{display:inline-flex;align-items:center;flex:none}
+.traveller-portrait .trip-participants{margin:0}
+.traveller-portrait .trip-avatar{inline-size:20px;block-size:20px;border-width:1px}
+.traveller-name{min-width:0;overflow-wrap:anywhere}
 </style></head><body data-trip="__TRIP_SLUG__"><main><header class="masthead"><div class="masthead-brand"><img src="/leslie-emily.jpeg" width="27" height="27" alt=""><span class="brand">Emilie Travel</span></div><div class="utilities"><button id="language" aria-label="Change language">EN | 中文</button><button id="reload-page" type="button" aria-label="Reload page"></button><details id="user-profile"><summary aria-label="Choose profile"><span class="profile-guest" aria-hidden="true"></span><span>Guest</span></summary><div class="popup"></div></details><details id="trip-menu"><summary aria-label="Menu">☰</summary><div class="popup"><strong id="switch-label">Present/Future Trips</strong>
 <!--TRIP_LINKS-->
 <strong id="past-label">Past Trips</strong>
@@ -829,7 +835,7 @@ function flightPassenger(person){
  const cabin=flightCabin(person.cabin);
  const missing='<span class="flight-missing">'+local('Missing','缺失')+'</span>';
  const seat=String(person.seat??'').trim();
- return '<div class="flight-passenger"><strong>'+esc(bilingual(person.en,person.zh))+'</strong>'+
+ return '<div class="flight-passenger"><strong>'+travellerIdentity(person.id,bilingual(person.en,person.zh))+'</strong>'+
   '<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+(seat||local('missing','缺失')))+'">'+
    lineIcon('seat')+(seat?esc(seat.replace(/^(\d+)\s*([A-Z])$/i,'$1 $2')):missing)+'</span>'+
   '<span class="flight-cabin" aria-label="'+esc(local('Cabin ','舱位 ')+(cabin||local('missing','缺失')))+'">'+lineIcon('cabin')+(cabin?esc(cabin):missing)+'</span>'+
@@ -854,7 +860,7 @@ function flightSeatContent(flight){
   [...rows].sort(([a],[b])=>a===null?1:b===null?-1:Number(a)-Number(b)).map(([row,entries])=>{
    entries.sort((a,b)=>a.seat.localeCompare(b.seat,undefined,{numeric:true}));
    return '<section class="seat-row"><h3>'+esc(row?local('Row ','第 ')+row+local('',' 排'):local('Seats pending','座位待确认'))+'</h3><div class="seat-grid" style="--seat-count:'+Math.min(entries.length,4)+'">'+entries.map(({person,seat})=>
-    '<div class="seat-person"><div class="seat-shape'+(seat?'':' is-missing')+'"><span class="seat-headrest" aria-hidden="true"></span><strong>'+(seat?esc(seat):'<span class="flight-missing">'+local('Missing','缺失')+'</span>')+'</strong></div><strong class="seat-person-name">'+esc(bilingual(person.en,person.zh))+'</strong>'+
+    '<div class="seat-person"><div class="seat-shape'+(seat?'':' is-missing')+'"><span class="seat-headrest" aria-hidden="true"></span><strong>'+(seat?esc(seat):'<span class="flight-missing">'+local('Missing','缺失')+'</span>')+'</strong></div><strong class="seat-person-name">'+travellerIdentity(person.id,bilingual(person.en,person.zh))+'</strong>'+
     (cabin?'':'<span class="seat-person-cabin">'+esc(flightCabin(person.cabin)||local('Cabin missing','舱位缺失'))+'</span>')+'</div>'
    ).join('')+'</div></section>';
   }).join('')+(people.length?'':'<p>'+local('No passenger seats recorded','尚未记录旅客座位')+'</p>')+'</div>';
@@ -864,6 +870,7 @@ function openFlightSeats(index){
  if(!flight)return;
  const previous=document.activeElement;
  const dialog=document.createElement('dialog');
+ dialog.addEventListener('error',participantImageFallback,true);
  dialog.className='flight-seats-dialog';dialog.setAttribute('aria-labelledby','flight-seats-title');
  dialog.innerHTML=flightSeatContent(flight);
  dialog.querySelector('[data-close-seats]').addEventListener('click',()=>dialog.close());
@@ -2090,7 +2097,7 @@ function quizLeaderboardMarkup(quiz=null){
  const rows=quizLeaderboard(quiz),total=quizVersions().length;
  const shared=Boolean(quizSyncContext());
  const caption=quiz?text(quiz.title)+(shared?local(' · shared best scores',' · 共享最高分'):local(' · best score · this browser',' · 最高分 · 此浏览器')):(shared?local('Shared best scores across themes','各主题共享最高分之和'):local('Sum of best theme scores · this browser','各主题最高分之和 · 此浏览器'));
- return '<details class="quiz-leaderboard"'+(quiz?' open':'')+'><summary>'+local('Leaderboard','排行榜')+'</summary>'+(rows.length?'<table><caption>'+esc(caption)+'</caption><thead><tr><th scope="col">'+local('Rank','名次')+'</th><th scope="col">'+local('Player','答题者')+'</th>'+(!quiz?'<th scope="col" class="quiz-leaderboard-count">'+local('Themes','主题')+'</th>':'')+'<th scope="col">'+local('Best','最高分')+'</th></tr></thead><tbody>'+rows.map(player=>'<tr data-quiz-leaderboard-player="'+esc(player.id)+'"'+(player.id===quizPlayer()?' class="is-player"':'')+'><td>'+(player.rank??'—')+'</td><th scope="row">'+esc(text(player.name))+'</th>'+(!quiz?'<td class="quiz-leaderboard-count">'+(player.known?player.completed+'/'+total:'—')+'</td>':'')+'<td>'+(player.completed?player.score+'/'+player.possible:'—')+'</td></tr>').join('')+'</tbody></table>':'<p class="quiz-leaderboard-empty">'+local('No completed quizzes yet.','还没有完成的测验。')+'</p>')+'</details>';
+ return '<details class="quiz-leaderboard"'+(quiz?' open':'')+'><summary>'+local('Leaderboard','排行榜')+'</summary>'+(rows.length?'<table><caption>'+esc(caption)+'</caption><thead><tr><th scope="col">'+local('Rank','名次')+'</th><th scope="col">'+local('Player','答题者')+'</th>'+(!quiz?'<th scope="col" class="quiz-leaderboard-count">'+local('Themes','主题')+'</th>':'')+'<th scope="col">'+local('Best','最高分')+'</th></tr></thead><tbody>'+rows.map(player=>'<tr data-quiz-leaderboard-player="'+esc(player.id)+'"'+(player.id===quizPlayer()?' class="is-player"':'')+'><td>'+(player.rank??'—')+'</td><th scope="row">'+travellerIdentity(player.id,player.name)+'</th>'+(!quiz?'<td class="quiz-leaderboard-count">'+(player.known?player.completed+'/'+total:'—')+'</td>':'')+'<td>'+(player.completed?player.score+'/'+player.possible:'—')+'</td></tr>').join('')+'</tbody></table>':'<p class="quiz-leaderboard-empty">'+local('No completed quizzes yet.','还没有完成的测验。')+'</p>')+'</details>';
 }
 function quizHeader(title,back=false){
  return '<header class="quiz-header"><div>'+(back?'<button type="button" class="quiz-back" data-quiz-action="choose">'+local('← Themes','← 主题')+'</button>':'')+'<h2 id="trip-quiz-title">'+esc(text(title))+'</h2></div><div class="quiz-controls"><button type="button" data-quiz-action="language" aria-label="'+local('Switch to Chinese','切换至英语')+'">'+local('中文','English')+'</button><button type="button" data-quiz-action="theme" aria-label="'+local('Switch colour theme','切换主题')+'">'+lineIcon('appearance')+'</button><button type="button" data-quiz-action="close" aria-label="'+local('Close quiz','关闭测验')+'">×</button></div></header>';
@@ -2135,7 +2142,7 @@ function quizMarkup(){
  const header=quizHeader(quiz.title,true);
  if(state.complete){
   const score=quizScore(quiz,state);
-  return header+'<div class="quiz-body"><p class="quiz-caption">'+local('Your score','你的得分')+' · '+esc(text(quizPlayers().find(player=>player.id===quizPlayer()).name))+'</p><p class="quiz-score" role="status">'+score+' / '+quiz.questions.length+'</p><p>'+local('Review your answers below, or try again.','可在下方回顾答案，或再试一次。')+'</p><div class="doc-actions"><button type="button" data-quiz-action="restart">'+local('Try again','再试一次')+'</button><button type="button" data-quiz-action="choose">'+local('Choose a theme','选择主题')+'</button></div>'+quizLeaderboardMarkup(quiz)+quizStorageNote()+'<div class="quiz-review-list">'+quiz.questions.map((question,index)=>{
+  return header+'<div class="quiz-body"><p class="quiz-caption">'+local('Your score','你的得分')+' · '+travellerIdentity(quizPlayer(),quizPlayers().find(player=>player.id===quizPlayer()).name)+'</p><p class="quiz-score" role="status">'+score+' / '+quiz.questions.length+'</p><p>'+local('Review your answers below, or try again.','可在下方回顾答案，或再试一次。')+'</p><div class="doc-actions"><button type="button" data-quiz-action="restart">'+local('Try again','再试一次')+'</button><button type="button" data-quiz-action="choose">'+local('Choose a theme','选择主题')+'</button></div>'+quizLeaderboardMarkup(quiz)+quizStorageNote()+'<div class="quiz-review-list">'+quiz.questions.map((question,index)=>{
    const correct=state.answers[index]===question.answer;
    return '<details class="quiz-review" open><summary><span>'+String(index+1)+'. '+esc(text(question.prompt))+'</span><small>'+local(correct?'Correct':'Incorrect',correct?'答对':'答错')+'</small></summary><div><p>'+local('Correct answer: ','正确答案：')+esc(text(question.options[question.answer]))+'</p>'+(!correct?'<p>'+local('Your answer: ','你的答案：')+esc(text(question.options[state.answers[index]]))+'</p>':'')+'<p>'+esc(text(question.explanation))+'</p><p class="quiz-source">'+local('From: ','来源：')+esc(text(question.source.label))+'</p></div></details>';
   }).join('')+'</div></div>';
@@ -2154,6 +2161,7 @@ function openTripQuiz(){
  if(!tripData.sections.overview?.quiz)return;
  const existing=document.getElementById('trip-quiz-dialog');if(existing){existing.focus();return;}
  tripQuizScreen='choose';const previous=document.activeElement,dialog=document.createElement('dialog');
+ dialog.addEventListener('error',participantImageFallback,true);
  dialog.id='trip-quiz-dialog';dialog.className='trip-quiz-dialog';dialog.setAttribute('aria-labelledby','trip-quiz-title');renderQuizDialog(dialog);
  dialog.addEventListener('click',event=>{
   const launch=event.target.closest('[data-quiz-open]');if(launch){quizAction('version',launch.dataset.quizOpen);renderQuizDialog(dialog,true);return;}
@@ -2963,6 +2971,11 @@ function userProfile(){
 }
 function profileAvatar(person){
  return person?participantStrip([person],tripData.images,''):'<span class="profile-guest" aria-hidden="true"></span>';
+}
+function travellerIdentity(id,name){
+ const person=profileParticipants().find(person=>person.id===id),label=esc(text(name));
+ if(!person)return label;
+ return '<span class="traveller-identity"><span class="traveller-portrait" aria-hidden="true">'+profileAvatar(person)+'</span><span class="traveller-name">'+label+'</span></span>';
 }
 function renderUserProfile(){
  const root=document.getElementById('user-profile'),summary=root?.querySelector?.('summary'),popup=root?.querySelector?.('.popup');

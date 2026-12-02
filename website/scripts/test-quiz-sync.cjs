@@ -94,7 +94,7 @@ async function main(){
  assert.match(anonymous.quizMarkup(),/Your score · Guest/,'Results identify the profile whose local answers were scored');
  assert.ok(!anonymous.quizLeaderboard(anonymous.currentQuiz()).some(row=>row.id==='device'),'Device-only results do not enter the shared leaderboard');
  anonymous.document.documentElement.lang='zh-Hans';assert.match(anonymous.quizStorageNote(),/本次成绩仅保存在此设备/);assert.match(anonymous.quizMarkup(),/你的得分 · 访客/);
- assert.match(phone.quizMarkup(),/Your score · Player Alpha/,'Named results show their selected player');
+ assert.match(phone.quizMarkup().replace(/<[^>]*>/g,''),/Your score · Player Alpha/,'Named results show their selected player');
  const queuedStore=new Map(),queued=browser(queuedStore);choose(queued,'beta');answer(queued);offline=true;await queued.quizSyncFlush();assert.match(queued.quizStorageNote(),/Sync unavailable/);assert.ok([...queuedStore.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')));
  const reopened=browser(queuedStore);await reopened.quizSyncRefresh();assert.match(reopened.quizStorageNote(),/Sync unavailable/,'Failed refresh plus empty flush never claims success');
  offline=false;await reopened.quizSyncRefresh();assert.equal(get('example').rows.find(row=>row.player==='beta').answered,1);assert.ok(![...queuedStore.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'Acknowledged queue is removed after verified reply');
