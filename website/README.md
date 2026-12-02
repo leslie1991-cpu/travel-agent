@@ -248,9 +248,19 @@ site; follow the release workflow only when publishing has been authorized.
 
 ## Refresh the site
 
+Use [the Sheets → website workflow](../docs/sheets-website-workflow.md) for the
+single `sync-sheets.cjs` command and optional local watch mode. Supported content
+changes flow from Sheets through the existing strict schema/privacy/preservation
+checks into a private preview. The previous good preview and full-source
+baseline survive failed updates. The command never publishes or writes Sheets.
+Live watching needs local read-only Google credentials; connected chat can
+instead provide two fresh independent exports. Scheduled itinerary rows create
+days; pending alternatives stay pending until approved and prepared in Sheets.
+
+
 The site renders a static snapshot. Sheet edits appear after import, validation, and deployment. Keep content intended for the site in the export tabs. The live site's audience applies to every exported field and link.
 
-Run the release gate as the first packaging command. With Node.js 18 or newer, use a short-lived `GOOGLE_SHEETS_ACCESS_TOKEN` with the `spreadsheets.readonly` scope and read access to the Registry and trip Sheets.
+Run the release gate as the first packaging command. With Node.js 24, use a short-lived `GOOGLE_SHEETS_ACCESS_TOKEN` with the `spreadsheets.readonly` scope and read access to the Registry and trip Sheets.
 
 ```sh
 node scripts/prepare-release.cjs

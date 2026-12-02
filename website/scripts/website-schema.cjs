@@ -473,6 +473,21 @@ function timelineTiming(trip, label) {
       const first = !route.stops.slice(0, index).some(s => s.sourceOrder === stop.sourceOrder);
       if (first) groups('before').filter(g => g.sourceOrder === stop.sourceOrder).forEach(addGroup);
       const source = day.stops[stop.sourceOrder - 1];
+      // Never silently hide a clock edit behind a second timing representation.
+      const schedule = trip.schedules?.[day.date]?.[index];
+      if (schedule) {
+        assert.equal(schedule[0], stop.timing.start, 'Schedule and activity timing conflict: ' + where);
+        assert.equal(schedule[1], stop.timing.minutes, 'Schedule and activity duration conflict: ' + where);
+      }
+      for (const [field, raw] of [['source.time', source.time], ['time', stop.time]]) {
+        const value = Array.isArray(raw) ? raw[0] : raw;
+        const clock = typeof value === 'string' && value.match(/^(\d{2}:\d{2})(?:[–-](\d{2}:\d{2}))?$/);
+        if (clock && !/flight|航班/i.test(String(source.type))) {
+          assert.equal(clock[1], stop.timing.start, 'Source clock and activity timing conflict: ' + where + '.' + field);
+          if (clock[2]) assert.equal(clockMinutes(clock[2]) - clockMinutes(clock[1]), stop.timing.minutes,
+            'Source duration and activity timing conflict: ' + where + '.' + field);
+        }
+      }
       const hiddenTransfer = /transit|transfer|交通|接送/i.test(Array.isArray(source.type) ? source.type.join(' ') : source.type) &&
         groups('before').some(g => g.sourceOrder === stop.sourceOrder);
       if (/flight|航班/i.test(Array.isArray(source.type) ? source.type.join(' ') : source.type)) {

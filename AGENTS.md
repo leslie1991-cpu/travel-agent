@@ -52,6 +52,20 @@ Verify opening hours, closures, bookings and transit. Recommendations must be ac
 - Leslie's instruction: "this chian day need all the timing elevemtns ... edit for all days ... enforce ... review a template". Follow [the complete day timeline standard](docs/day-timeline-standard.md). For a fully prepared trip, enable its Sheets `overview.timelineTiming: "planned"` policy and keep it enabled for future days/cards. Record activity start/duration, every journey start, lunch, dinner and final overnight hotel arrival. Keep booked flight times fixed, uncertain services/locations pending and optional branches optional. Preserve every original record; do not invent confirmed reservations. The local `/day-standard/` review must use the shared application, not a separate mockup. Tests enforce timing completeness, chronology, strict fields, export and preservation; browser QA remains a separate gate.
 
 ## Development and release
+
+Use [the Sheets → website workflow](docs/sheets-website-workflow.md) for source-only
+content refreshes. Sheets owns itinerary and booking content; the website renders
+supported prepared fields through shared components. Do not add trip-specific
+renderer branches, promote a pending alternative to a scheduled day, invent
+missing content or write data back from the website. `sync-sheets.cjs` optionally
+watches live read-only Sheets access and builds a private preview using existing
+strict release validators; it does not authorize or perform publication. Keep
+successful full-source audit baselines across refreshes, preserve the previous
+preview on a blocked update, and never pass cached rows as fresh release reads.
+Report credential/access setup and actual watcher activation separately from
+implementation/testing. Normal Chat owns source preparation and Work Chat owns
+authorized live publication; external plugin synchronization remains pending.
+
 See [website development and release](docs/website-migration.md) for local preview, checks and the manual Sites publishing workflow.
 Work in feature branches; review diffs and avoid unrelated changes. Before publishing, verify build, responsive layout, bilingual toggle, weather boundaries, expanded/collapsed cards, links, refresh, itinerary numbering and existing functionality. Use synthetic fixtures, never real passenger details or booking references in tests. Keep secrets and private documents out of source, logs and screenshots. No automatic production deployment until source parity, hosting integration and rollback are verified. Record actual test outcomes; unrun tests are not passes.
 

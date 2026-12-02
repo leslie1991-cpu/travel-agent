@@ -166,7 +166,7 @@ function checkLiveParity(baseline) {
 async function main() {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
   if (!process.argv.includes('--preview')) {
-    for (const test of ['test-design.cjs', 'test-itinerary-flow.cjs', 'test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-timeline-timing.cjs', 'test-export-policy.cjs', 'test-travel-atlas.cjs', 'test-renderer.cjs']) {
+    for (const test of ['test-design.cjs', 'test-itinerary-flow.cjs', 'test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-timeline-timing.cjs', 'test-sheets-sync.cjs', 'test-export-policy.cjs', 'test-travel-atlas.cjs', 'test-renderer.cjs']) {
       execFileSync(process.execPath, [path.join(__dirname, test)], { stdio: 'inherit' });
     }
   }
@@ -280,4 +280,5 @@ async function main() {
   }
 }
 
-main().catch(error => { console.error(error.message); process.exitCode = 1; });
+if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
+module.exports = { snapshot };

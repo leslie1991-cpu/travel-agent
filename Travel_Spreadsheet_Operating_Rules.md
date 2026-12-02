@@ -57,3 +57,14 @@ Use official vendor/product URL where practical.
 
 ## Verification
 After writing, read back affected cells and check formulas, date, city, order, booking state, price and travellers.
+
+## Sheet-to-website refresh
+
+Follow docs/sheets-website-workflow.md. Prepared supported Sheet fields are
+rendered by shared code after strict validation; data-only edits do not require
+trip-specific code. Normal Chat prepares and verifies source data. Pending
+alternatives are not scheduled days until their approved itinerary is prepared
+in dated rows. Preserve all existing stops and optional/deferred plans. The
+local sync command/watch mode uses fresh reads, private audit baselines and the
+existing export/privacy rules; it never writes Sheets or publishes the site.
+Work Chat owns authorized publication through the existing release workflow.

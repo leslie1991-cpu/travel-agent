@@ -80,15 +80,14 @@ function freshReadTime(value) {
   return timestamp;
 }
 
-async function loadSheets() {
-  const token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN;
+async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetchImpl = fetch } = {}) {
   assert.ok(token, 'Set GOOGLE_SHEETS_ACCESS_TOKEN or pass a Sheets snapshot file');
 
   async function getRows(spreadsheet, range, label) {
     const endpoint = new URL('https://sheets.googleapis.com');
     endpoint.pathname = '/v4/spreadsheets/' + spreadsheet + '/values/' + encodeURIComponent(range);
     endpoint.searchParams.set('valueRenderOption', 'UNFORMATTED_VALUE');
-    const response = await fetch(endpoint, {
+    const response = await fetchImpl(endpoint, {
       headers: { Authorization: 'Bearer ' + token },
       signal: AbortSignal.timeout(30_000)
     });
@@ -494,4 +493,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { importArguments, importTrip, readRegistry, renderPages, sourceDigest, writeGeneratedFiles };
+module.exports = { loadSheets, importArguments, importTrip, readRegistry, renderPages, sourceDigest, writeGeneratedFiles };

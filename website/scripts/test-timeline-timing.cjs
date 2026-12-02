@@ -37,6 +37,10 @@ for (const mutate of [
   t => { t.sections.route[date].journey[1].meals[0].placement = 'anywhere'; },
   t => { t.sections.route[date].journey[0].sourceOrder = 99; },
   t => { t.sections.overview.timelineTiming = 'maybe'; },
+  t => { t.days[0].stops[0].time = '10:15'; },
+  t => { t.sections.route[date].stops[0].time = ['10:00–12:00', '10:00–12:00']; },
+  t => { t.schedules = { [date]: [['10:15', 60]] }; },
+  t => { t.schedules = { [date]: [['10:00', 90]] }; },
   t => { t.days.push({ date: '2099-01-02', lodging: 'Example', stops: [{}] }); }
 ]) {
   const trip = fixture(); mutate(trip); assert.throws(() => validate(trip));
