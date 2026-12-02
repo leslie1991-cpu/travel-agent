@@ -85,3 +85,13 @@ authorized yet; the current publication work remains separate.
 
 External Leslie Travel Agent plugin synchronization remains pending until its
 instructions and behavior are independently verified. Preserve memory automation.
+
+## Audit and proposed implementation
+
+The [read-only integration audit](sync-integration-audit.md) records actual code,
+source configuration, deployment evidence and verification limits. The
+[implementation plan](sync-implementation-plan.md) and
+[acceptance matrix](sync-acceptance-matrix.md) define proposed work, not active
+services. Use the [release handover contract](release-handover-contract.md) to
+prepare portable evidence and minimize repeated publication work. These planning
+documents do not authorize building, modifying Sheets or deploying services.
