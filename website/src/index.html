@@ -520,6 +520,19 @@
  .quiz-theme-card .line-icon{flex:none}
  .quiz-theme-card.is-complete{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,var(--card))}
  .quiz-storage-note{margin:12px 0 0;font-size:var(--text-label);line-height:var(--leading-label);color:var(--muted)}
+ .quiz-leaderboard{margin:12px 0 0;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--card)}
+ .quiz-leaderboard>summary{font-size:var(--text-support);font-weight:var(--weight-medium)}
+ .quiz-leaderboard table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:6px;font-size:var(--text-support);line-height:var(--leading-label)}
+ .quiz-leaderboard caption{padding:4px 0 6px;text-align:start;color:var(--muted);font-size:var(--text-label)}
+ .quiz-leaderboard th,.quiz-leaderboard td{padding:6px 3px;text-align:start;overflow-wrap:anywhere;border-bottom:1px solid var(--border);font-weight:var(--weight-normal)}
+ .quiz-leaderboard thead th{font-size:var(--text-label);color:var(--muted)}
+ .quiz-leaderboard tr>:first-child{width:40px}
+ .quiz-leaderboard .quiz-leaderboard-count{width:56px;text-align:end}
+ .quiz-leaderboard tr>:last-child{width:64px;text-align:end;font-variant-numeric:tabular-nums}
+ .quiz-leaderboard tbody tr:last-child>*{border-bottom:0}
+ .quiz-leaderboard .is-player{background:color-mix(in srgb,var(--primary) 8%,var(--card))}
+ .quiz-leaderboard .is-player th{font-weight:var(--weight-medium)}
+ .quiz-leaderboard-empty{margin:8px 0 0;color:var(--muted);font-size:var(--text-support)}
  .quiz-header>div:first-child{min-width:0}
  .quiz-header .quiz-back{min-height:var(--action-size-compact);padding:4px 0;border:0;background:transparent;color:var(--muted);font-size:var(--text-label);font-weight:var(--weight-normal)}
  .quiz-caption{margin:0 0 6px;color:var(--muted);font-size:var(--text-label)}
@@ -1548,8 +1561,8 @@ function quizPlayer(){
  const saved=tripQuizPlayers.get(activeTrip.key)??preferences(quizPlayerKey());
  return quizPlayers().some(person=>person.id===saved)?saved:'device';
 }
-function quizStateKey(quiz){return JSON.stringify([activeTrip.key,quizPlayer(),quiz.id]);}
-function quizStorageKey(quiz){return 'emilie-quiz:v1:'+quizStateKey(quiz);}
+function quizStateKey(quiz,player=quizPlayer()){return JSON.stringify([activeTrip.key,player,quiz.id]);}
+function quizStorageKey(quiz,player=quizPlayer()){return 'emilie-quiz:v1:'+quizStateKey(quiz,player);}
 function quizCanPersist(){
  if(quizStorageWorks!==null)return quizStorageWorks;
  try{const key='emilie-quiz:probe';localStorage.setItem(key,'1');localStorage.removeItem(key);quizStorageWorks=true;}catch{quizStorageWorks=false;}
@@ -1561,9 +1574,9 @@ function quizFingerprint(quiz){
  return input.length+':'+(a>>>0).toString(36)+':'+(b>>>0).toString(36);
 }
 function quizFreshState(quiz){return {signature:JSON.stringify(quiz),index:0,answers:quiz.questions.map(()=>null),checked:quiz.questions.map(()=>false),complete:false,best:null,last:null};}
-function quizRestore(quiz){
+function quizRestore(quiz,player=quizPlayer()){
  try{
-  const raw=localStorage.getItem(quizStorageKey(quiz));if(!raw)return null;
+  const raw=localStorage.getItem(quizStorageKey(quiz,player));if(!raw)return null;
   const saved=JSON.parse(raw),score=value=>value===null||Number.isSafeInteger(value)&&value>=0&&value<=10;
   if(!saved||typeof saved!=='object'||Array.isArray(saved)||Object.keys(saved).some(key=>!['v','fingerprint','answers','submitted','complete','best','last','index'].includes(key)))return null;
   if(saved.v!==1||saved.fingerprint!==quizFingerprint(quiz)||!Array.isArray(saved.answers)||saved.answers.length!==10||!saved.answers.every(value=>value===null||Number.isSafeInteger(value)&&value>=0&&value<4))return null;
@@ -1576,10 +1589,10 @@ function quizRestore(quiz){
   return state;
  }catch{return null;}
 }
-function quizState(quiz=currentQuiz()){
+function quizState(quiz=currentQuiz(),player=quizPlayer()){
  if(!quiz)return null;
- const signature=JSON.stringify(quiz),key=quizStateKey(quiz);let state=tripQuizStates.get(key);
- if(!state||state.signature!==signature){state=quizRestore(quiz)??quizFreshState(quiz);tripQuizStates.set(key,state);}
+ const signature=JSON.stringify(quiz),key=quizStateKey(quiz,player);let state=tripQuizStates.get(key);
+ if(!state||state.signature!==signature){state=quizRestore(quiz,player)??quizFreshState(quiz);tripQuizStates.set(key,state);}
  return state;
 }
 function quizPersist(quiz,state){
@@ -1589,6 +1602,20 @@ function quizPersist(quiz,state){
 function quizStorageNote(){return '<p class="quiz-storage-note">'+(quizCanPersist()?local('Saved in this browser · no device sync','保存在此浏览器 · 不跨设备同步'):local('Storage unavailable · progress lasts for this visit only','无法使用浏览器存储 · 进度仅在本次访问保留'))+'</p>';}
 function quizLaunch(){return tripData.sections.overview?.quiz?'<div class="quiz-launch"><button type="button" class="action compact-row" data-launch-quiz data-quiz-id="'+esc(tripData.sections.overview.quiz.id)+'">'+lineIcon('quiz')+'<span>'+local('Launch quiz!','开始测验！')+'</span></button></div>':'';}
 function quizScore(quiz,state){return quiz.questions.reduce((score,question,index)=>score+(state.checked[index]&&state.answers[index]===question.answer?1:0),0);}
+function quizLeaderboard(quiz=null){
+ const quizzes=quiz?[quiz]:quizVersions();
+ const rows=quizPlayers().map(player=>{
+  const scores=quizzes.map(item=>quizState(item,player.id).best).filter(score=>score!==null);
+  return {id:player.id,name:player.name,completed:scores.length,score:scores.reduce((total,score)=>total+score,0),possible:quizzes.length*10};
+ }).filter(player=>player.completed>0).sort((a,b)=>b.score-a.score||b.completed-a.completed);
+ rows.forEach((player,index)=>{player.rank=index&&rows[index-1].score===player.score?rows[index-1].rank:index+1;});
+ return rows;
+}
+function quizLeaderboardMarkup(quiz=null){
+ const rows=quizLeaderboard(quiz),total=quizVersions().length;
+ const caption=quiz?text(quiz.title)+local(' · best score · this browser',' · 最高分 · 此浏览器'):local('Sum of best theme scores · this browser','各主题最高分之和 · 此浏览器');
+ return '<details class="quiz-leaderboard"'+(quiz?' open':'')+'><summary>'+local('Leaderboard','排行榜')+'</summary>'+(rows.length?'<table><caption>'+esc(caption)+'</caption><thead><tr><th scope="col">'+local('Rank','名次')+'</th><th scope="col">'+local('Player','答题者')+'</th>'+(!quiz?'<th scope="col" class="quiz-leaderboard-count">'+local('Themes','主题')+'</th>':'')+'<th scope="col">'+local('Best','最高分')+'</th></tr></thead><tbody>'+rows.map(player=>'<tr data-quiz-leaderboard-player="'+esc(player.id)+'"'+(player.id===quizPlayer()?' class="is-player"':'')+'><td>'+player.rank+'</td><th scope="row">'+esc(text(player.name))+'</th>'+(!quiz?'<td class="quiz-leaderboard-count">'+player.completed+'/'+total+'</td>':'')+'<td>'+player.score+'/'+player.possible+'</td></tr>').join('')+'</tbody></table>':'<p class="quiz-leaderboard-empty">'+local('No completed quizzes yet.','还没有完成的测验。')+'</p>')+'</details>';
+}
 function quizHeader(title,back=false){
  return '<header class="quiz-header"><div>'+(back?'<button type="button" class="quiz-back" data-quiz-action="choose">'+local('← Themes','← 主题')+'</button>':'')+'<h2 id="trip-quiz-title">'+esc(text(title))+'</h2></div><div class="quiz-controls"><button type="button" data-quiz-action="language" aria-label="'+local('Switch to Chinese','切换至英语')+'">'+local('中文','English')+'</button><button type="button" data-quiz-action="theme" aria-label="'+local('Switch colour theme','切换主题')+'"><span aria-hidden="true">◐</span></button><button type="button" data-quiz-action="close" aria-label="'+local('Close quiz','关闭测验')+'">×</button></div></header>';
 }
@@ -1598,7 +1625,7 @@ function quizChooserMarkup(){
   const state=quizState(quiz),started=state.answers.some(answer=>answer!==null),done=state.complete,status=done?local('Done','已完成')+' · '+state.last+'/10':started?local('Continue','继续')+' · '+state.checked.filter(Boolean).length+'/10':local('Not started','未开始');
   const title=tripData.sections.overview.quiz.themes?text(quiz.title):local('Quiz '+(index+1),'测验 '+(index+1));
   return '<button type="button" class="quiz-theme-card'+(done?' is-complete':'')+'" data-quiz-open="'+esc(quiz.id)+'">'+lineIcon(quiz.icon??'quiz')+'<span><strong>'+esc(title)+'</strong><small>'+esc(status)+'</small>'+(state.best!==null&&(!done||state.best!==state.last)?'<small>'+local('Best ','最高分 ')+state.best+'/10</small>':'')+'</span>'+(done?lineIcon('check'):'')+'</button>';
- }).join('')+'</div>'+quizStorageNote()+'</div>';
+ }).join('')+'</div>'+quizLeaderboardMarkup()+quizStorageNote()+'</div>';
 }
 function quizAction(action,value){
  if(action==='choose'){tripQuizScreen='choose';return;}
@@ -1633,7 +1660,7 @@ function quizMarkup(){
  const header=quizHeader(quiz.title,true);
  if(state.complete){
   const score=quizScore(quiz,state);
-  return header+'<div class="quiz-body"><p class="quiz-caption">'+local('Your score','你的得分')+'</p><p class="quiz-score" role="status">'+score+' / '+quiz.questions.length+'</p><p>'+local('Review your answers below, or try again.','可在下方回顾答案，或再试一次。')+'</p><div class="doc-actions"><button type="button" data-quiz-action="restart">'+local('Try again','再试一次')+'</button><button type="button" data-quiz-action="choose">'+local('Choose a theme','选择主题')+'</button></div>'+quizStorageNote()+'<div class="quiz-review-list">'+quiz.questions.map((question,index)=>{
+  return header+'<div class="quiz-body"><p class="quiz-caption">'+local('Your score','你的得分')+'</p><p class="quiz-score" role="status">'+score+' / '+quiz.questions.length+'</p><p>'+local('Review your answers below, or try again.','可在下方回顾答案，或再试一次。')+'</p><div class="doc-actions"><button type="button" data-quiz-action="restart">'+local('Try again','再试一次')+'</button><button type="button" data-quiz-action="choose">'+local('Choose a theme','选择主题')+'</button></div>'+quizLeaderboardMarkup(quiz)+quizStorageNote()+'<div class="quiz-review-list">'+quiz.questions.map((question,index)=>{
    const correct=state.answers[index]===question.answer;
    return '<details class="quiz-review" open><summary><span>'+String(index+1)+'. '+esc(text(question.prompt))+'</span><small>'+local(correct?'Correct':'Incorrect',correct?'答对':'答错')+'</small></summary><div><p>'+local('Correct answer: ','正确答案：')+esc(text(question.options[question.answer]))+'</p>'+(!correct?'<p>'+local('Your answer: ','你的答案：')+esc(text(question.options[state.answers[index]]))+'</p>':'')+'<p>'+esc(text(question.explanation))+'</p><p class="quiz-source">'+local('From: ','来源：')+esc(text(question.source.label))+'</p></div></details>';
   }).join('')+'</div></div>';

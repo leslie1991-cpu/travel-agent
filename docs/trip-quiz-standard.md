@@ -124,13 +124,37 @@ The player selector uses prepared `overview.participants` IDs/names, plus This
 device for an unselected person. Remember the choice on this browser; never
 infer identity from bookings or claim that selecting a name authenticates it.
 Different people sharing a browser can select separate profiles, but these
-profiles are not access controls. No server, account or leaderboard is introduced.
+profiles are not access controls. No server or account is introduced. The leaderboard below is local to this browser.
 
 Progress survives closing/reopening the same browser on the same origin. Clearing
 site data or private-session cleanup removes it. Another phone/browser will have
 its own progress. Local preview ports and the published hostname also have separate
 storage. Cross-device identity and syncing require a separately authorised account/
 backend design; do not imply cookies or a saved player name provide that sync.
+
+## Browser-local leaderboard
+
+Show a compact, initially collapsed Leaderboard below the theme chooser. Rank
+players by the sum of their best completed scores across current themes. Display
+completed-theme count and points out of the full available total so different
+coverage is explicit. Final results show an initially open leaderboard for that
+same theme, scored out of ten. Ties share rank (1, 1, 3); stable source order breaks
+presentation ties. Include completed zero scores, but exclude unfinished first
+attempts and players without a completed result. Use a clear empty state.
+
+Read existing validated trip/player/theme progress, including retained bests during
+retakes. Better retakes replace one theme's best; never add every attempt together.
+Exclude stale source fingerprints and removed profiles, and preserve trip isolation.
+Reading rankings must not switch profiles or write scores. Use prepared bilingual
+participant names and escape them; do not introduce another name list or write
+scores to Sheets, the trip export or GitHub. Highlight the selected player and use
+semantic table headers/caption with shared typography, compact padding and no
+horizontal scrolling. Show no leaderboard or scores on question screens.
+
+Label rankings as this browser's results. People playing on separate phones do
+not share a leaderboard; selecting a name is not authentication. With blocked
+storage, rank only the current visit's in-memory records. Shared rankings require
+a separately authorised backend/sync design.
 
 ## Checks and release
 

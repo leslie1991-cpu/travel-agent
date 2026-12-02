@@ -39,6 +39,7 @@ function signature(html) {
     quizVersions: collect(/<option value="([^"]+)"/g),
     icons: collect(/data-timeline-icon="([^"]+)"/g),
     quizzes: collect(/data-quiz-id="([^"]+)"/g),
+    quizLeaderboardPlayers: collect(/data-quiz-leaderboard-player="([^"]+)"/g),
     topicIcons: collect(/data-topic-icon="([^"]+)"/g),
     bookingCategories: collect(/data-booking-category="([^"]+)"/g),
     bookingRecords: collect(/data-booking-record="([^"]+)"/g),

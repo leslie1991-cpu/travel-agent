@@ -40,7 +40,11 @@ questions stay disabled. No separate Next button. All answers/explanations and t
 
 Validated localStorage records remember trip/player/theme progress and latest/best
 scores on the same browser/origin. No cookies, account, tracking, server or device
-sync is added. Blocked/full storage falls back to the current visit. Clearing site
+sync is added. A compact local leaderboard uses these same records: overall sums
+of best theme scores and completed-theme counts on the chooser, and per-theme
+rankings after results. Ties share rank; incomplete/stale scores are excluded.
+Scores never enter Sheets or public exports. Separate phones have separate rankings.
+Blocked/full storage falls back to the current visit. Clearing site
 data/private-session cleanup clears progress; previews and the live hostname have
 separate storage. Question answers are public client content, not a secure exam.
 Shared Website Schema documentation remains pending while its workbook returns

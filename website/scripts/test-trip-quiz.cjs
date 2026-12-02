@@ -191,6 +191,32 @@ immediate=freshRuntime(themed,immediateStorage);immediate.quizAction('version','
 immediate.quizAction('go',0);immediate.quizAction('answer',{index:9,answer:0});assert.equal(immediate.quizState().last,9,'Results are final until retake');
 const legacyKey=immediate.quizStorageKey(immediate.currentQuiz()),legacy=JSON.parse(immediateRecords.get(legacyKey));delete legacy.index;immediateRecords.set(legacyKey,JSON.stringify(legacy));
 immediate=freshRuntime(themed,immediateStorage);immediate.quizAction('version','theme-0');assert.equal(immediate.quizState().complete,true,'Existing stored attempts without an index remain valid');
+// Rankings use each prepared player's best completed theme scores in this browser.
+const leaderboardSource=structuredClone(themed);leaderboardSource.sections.overview.participants.push({id:'gamma',name:pair('Player Gamma','玩家丙')},{id:'delta',name:pair('Unplayed player','未答题者')});
+const boardRecords=new Map(),boardStorage={getItem:key=>boardRecords.get(key)??null,setItem:(key,value)=>boardRecords.set(key,String(value)),removeItem:key=>boardRecords.delete(key)};
+let board=freshRuntime(leaderboardSource,boardStorage);
+assert.equal(board.quizLeaderboard().length,0);assert.match(board.quizLeaderboardMarkup(),/No completed quizzes yet/);
+function finishFor(context,player,id,score){context.quizAction('player',player);context.quizAction('version',id);context.quizAction('restart');for(const [index,question]of context.currentQuiz().questions.entries())context.quizAction('answer',{index,answer:index<score?question.answer:(question.answer+1)%4});}
+finishFor(board,'alpha','theme-0',8);finishFor(board,'alpha','theme-2',6);finishFor(board,'beta','theme-0',9);finishFor(board,'beta','theme-1',5);finishFor(board,'device','theme-0',10);finishFor(board,'gamma','theme-0',0);
+board.quizAction('player','alpha');board.quizAction('version','theme-1');board.quizAction('answer',{index:0,answer:0});
+const ranking=()=>JSON.parse(JSON.stringify(board.quizLeaderboard())).map(({id,rank,completed,score,possible})=>({id,rank,completed,score,possible}));
+assert.deepEqual(ranking(),[{id:'alpha',rank:1,completed:2,score:14,possible:50},{id:'beta',rank:1,completed:2,score:14,possible:50},{id:'device',rank:3,completed:1,score:10,possible:50},{id:'gamma',rank:4,completed:1,score:0,possible:50}],'Ties share rank; incomplete and unplayed themes do not add scores; a completed zero counts');
+assert.doesNotMatch(board.quizMarkup(),/quiz-leaderboard/,'Question screens never reveal a leaderboard or running scores');
+const selectedBefore=board.quizPlayer(),writesBefore=JSON.stringify([...boardRecords]);
+for(const language of ['en','zh-Hans']){board.document.documentElement.lang=language;const html=board.quizLeaderboardMarkup();assert.match(html,/<caption>/);assert.equal((html.match(/data-quiz-leaderboard-player=/g)||[]).length,4);assert.match(html,/<th scope="row">/);assert.doesNotMatch(html,/Unplayed player|未答题者/);assert.match(html,/14\/50/);}
+assert.equal(board.quizPlayer(),selectedBefore,'Reading all players does not switch the active profile');assert.equal(JSON.stringify([...boardRecords]),writesBefore,'Reading a leaderboard does not write or duplicate scores');
+assert.deepEqual(JSON.parse(JSON.stringify(board.quizLeaderboard(board.quizVersions()[0]))).map(row=>[row.id,row.rank,row.score,row.possible]),[['device',1,10,10],['beta',2,9,10],['alpha',3,8,10],['gamma',4,0,10]],'Per-theme ranking compares the same ten questions');
+finishFor(board,'alpha','theme-0',0);assert.equal(board.quizLeaderboard().find(row=>row.id==='alpha').score,14,'A lower retake never adds another score or erases the best');
+assert.match(board.quizMarkup(),/quiz-leaderboard/,'Final results include this theme’s leaderboard');
+finishFor(board,'alpha','theme-0',10);assert.equal(board.quizLeaderboard()[0].score,16,'A better retake replaces only that theme’s best score');
+board=freshRuntime(leaderboardSource,boardStorage);assert.equal(board.quizLeaderboard()[0].score,16,'Rankings restore from existing progress records after reopening');
+const malicious=structuredClone(leaderboardSource);malicious.sections.overview.participants[0].name=pair('<img src=x>','<script>危险</script>');const escapedBoard=freshRuntime(malicious,boardStorage);assert.doesNotMatch(escapedBoard.quizLeaderboardMarkup(),/<img src=x>|<script>危险/,'Leaderboard names are escaped');
+const staleBoardSource=structuredClone(leaderboardSource);staleBoardSource.sections.overview.quiz.questions[0].prompt=pair('Changed for scoreboard?','排行榜题目已改？');
+const staleBoard=freshRuntime(staleBoardSource,boardStorage);assert.deepEqual(JSON.parse(JSON.stringify(staleBoard.quizLeaderboard())).map(row=>[row.id,row.score]),[['alpha',6],['beta',5]],'Stale theme scores are excluded for every player');
+vm.runInContext("activeTrip={key:'another-board-trip'}",board);assert.equal(board.quizLeaderboard().length,0,'Leaderboards cannot mix trips');
+const memoryBoard=freshRuntime(leaderboardSource,blocked);finishFor(memoryBoard,'alpha','theme-0',7);assert.equal(memoryBoard.quizLeaderboard()[0].score,7,'Leaderboard works in memory when storage is unavailable');
+assert.equal(JSON.stringify(themedExport),JSON.stringify(projectExport({registry:[],trips:{example:themed}})),'Leaderboard never modifies or exports player results into trip data');
+console.log('Browser-local leaderboard passed: aggregate/per-theme bests, tie ranks, zero/partial scores, retakes, reload, profile/trip isolation, stale content, escaping and memory fallback; no shared backend or source writes.');
 console.log('Immediate answer and question-bar navigation passed: revisiting/editing, stale-event guard, no skipped questions or early feedback, remembered position, legacy saves and final scoring.');
 console.log('Two-theme profile scenario passed: first and third themes remain done after reopening; second stays untaken; player switching preserves separate records in both languages.');
 console.log('Theme chooser and local progress passed: five source-authored reference sets, no count caption, chooser-first launch, done status, reload resume, best/latest scores, player/theme/trip isolation, stale/corrupt storage and quota/permission fallback. No account or device sync.');
