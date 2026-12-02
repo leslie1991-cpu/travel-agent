@@ -607,7 +607,10 @@ function guideBilingualText(value, label, historicalBaseline) {
     const info = value[field]; if (!info) continue;
     for (const key of ['notes', 'affected', 'bookingChannel', 'payment', 'admission']) if (info[key] !== undefined) pair(info[key], label + '.' + field + '.' + key);
     if (info.hours !== undefined && !(typeof info.hours === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d[–-](?:[01]\d|2[0-3]):[0-5]\d$/.test(info.hours))) pair(info.hours, label + '.' + field + '.hours');
-    if (info.status !== undefined && !['pending', 'partial_closure'].includes(info.status)) pair(info.status, label + '.' + field + '.status');
+    const legacyVisitorStatus = field === 'visitorInfo' && historicalText(info.status, historicalBaseline);
+    if (info.status !== undefined && !['pending', 'partial_closure'].includes(info.status) && !legacyVisitorStatus) {
+      pair(info.status, label + '.' + field + '.status');
+    }
   }
 }
 function bilingualTitles(trip, label, { historicalBaseline = false } = {}) {

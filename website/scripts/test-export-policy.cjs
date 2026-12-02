@@ -246,7 +246,7 @@ console.log('Export policy passed: strict source/public schemas, narrow privacy 
 }
 console.log('Verified all additional flight/receipt metadata stays source-only in JSON and HTML; authorized flight fields, portraits and verified layouts remain public.');
 
-// The comparison-only projection accepts exactly two previously supported scalar
+// The comparison-only projection accepts only the explicitly supported legacy scalar
 // fields and keeps both the original strings and the normal privacy rules.
 {
   const baseline = structuredClone(source);
@@ -254,7 +254,10 @@ console.log('Verified all additional flight/receipt metadata stays source-only i
   const date = '2099-01-01';
   sections.arrival = { [date]: { overviewTitle: 'Arrival overview' } };
   sections.route = { [date]: { overviewTitle: 'Route overview', stops: [{
-    sourceId: 'garden', guide: { researchStatus: 'Check seasonal opening hours' }
+    sourceId: 'garden', guide: {
+      researchStatus: 'Check seasonal opening hours',
+      visitorInfo: { status: '  Open for the winter season  ' }
+    }
   }] } };
   const originalBaseline = structuredClone(baseline);
   const projectedBaseline = projectHistoricalBaseline(baseline);
@@ -269,6 +272,7 @@ console.log('Verified all additional flight/receipt metadata stays source-only i
   currentSections.arrival[date].overviewTitle = ['Arrival overview', '抵达概览'];
   currentSections.route[date].overviewTitle = ['Route overview', '路线概览'];
   currentSections.route[date].stops[0].guide.researchStatus = ['Check seasonal opening hours', '请核实季节性开放时间'];
+  currentSections.route[date].stops[0].guide.visitorInfo.status = ['Open for the winter season', '冬季开放'];
   const currentExport = projectExport(current);
   enforcePreservation(compareItineraries(baseline, current));
   enforcePreservation(compareItineraries(projectedBaseline, currentExport));
@@ -276,7 +280,8 @@ console.log('Verified all additional flight/receipt metadata stays source-only i
   for (const [edit, error] of [
     [sections => { sections.arrival[date].overviewTitle = 'Arrival overview'; }, /overviewTitle/],
     [sections => { sections.route[date].overviewTitle = 'Route overview'; }, /overviewTitle/],
-    [sections => { sections.route[date].stops[0].guide.researchStatus = 'Check seasonal opening hours'; }, /researchStatus/]
+    [sections => { sections.route[date].stops[0].guide.researchStatus = 'Check seasonal opening hours'; }, /researchStatus/],
+    [sections => { sections.route[date].stops[0].guide.visitorInfo.status = 'Legacy visitor prose'; }, /visitorInfo\.status/]
   ]) {
     const invalid = structuredClone(current);
     edit(invalid.trips.example.sections);
@@ -287,7 +292,9 @@ console.log('Verified all additional flight/receipt metadata stays source-only i
     [sections => { sections.arrival[date].unexpected = 'unknown'; }, /Unsupported Website Data field/],
     [sections => { sections.arrival[date].title = 'Still invalid'; }, /title/],
     [sections => { sections.arrival[date].overviewTitle = ' '; }, /overviewTitle/],
-    [sections => { sections.route[date].stops[0].guide.verification = 'Still invalid'; }, /verification/]
+    [sections => { sections.route[date].stops[0].guide.verification = 'Still invalid'; }, /verification/],
+    [sections => { sections.route[date].stops[0].guide.visitorInfo.status = ' '; }, /visitorInfo\.status/],
+    [sections => { sections.route[date].stops[0].guide.bookingInfo = { status: 'Unrelated booking prose' }; }, /bookingInfo\.status/]
   ]) {
     const invalid = structuredClone(baseline);
     edit(invalid.trips.example.sections);
