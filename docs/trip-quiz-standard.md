@@ -63,14 +63,17 @@ public in the client export: this is a casual knowledge quiz, not a secure exam.
   weather and at the beginning of Day 1. Day 0 never receives the Day 1 action.
   No configured quiz means no empty widget or placeholder.
 - Open a native modal dialog with one question at a time, four labelled radio
-  options, progress, an explicit Check answer action and an accessible close
+  options, progress, an explicit Next question action and an accessible close
   control. Keep the close/language/theme controls reachable while scrolling.
-- Do not expose feedback until the answer is checked. Lock a checked answer;
-  repeated clicks must not increase its score or skip unanswered questions.
-- Show the explanation and reading label after checking, plus text labels for
-  the correct/selected answer so colour is never the only feedback.
-- Award one point per correct answer, out of ten. Show a final score, all ten
-  review disclosures and a Try again action that resets that attempt.
+- Selecting an option does not navigate; Next question submits it, locks it and
+  immediately advances. The last action is See results. Never reveal correctness,
+  explanations, answer-key styling or a running score during the attempt.
+  Repeated clicks cannot increase the score or skip an unanswered question.
+- Only after all ten submissions, show the score out of ten and all ten correct
+  answers, explanations and reading labels. Open the review disclosures initially
+  so every correct answer is visible; users can collapse them. Include a wrong
+  selection beside its correct answer, and use text labels rather than colour
+  alone. Try again resets only that attempt and hides the answer key again.
 - For collections, show one compact native Version selector above the question
   or results, with per-version score/in-progress status and a Next version action
   after a completed set when a later version exists. Switching versions resumes
