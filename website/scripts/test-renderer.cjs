@@ -1217,9 +1217,9 @@ function checkTravelAtlasAbout() {
     assert.match(panel.innerHTML, /id="photo-credits"/, 'Existing license disclosure remains');
     const code = language === 'en' ? 'en' : 'zh';
     for (const dark of [false, true]) {
-      const asset = '/images/travel-history/world-visited-' + code + (dark ? '-dark' : '') + '.svg';
-      assert.ok(panel.innerHTML.includes('src="' + asset.replace('/world-visited-','/world-overview-') + '"'));
-      assert.equal(panel.innerHTML.split('href="' + asset + '"').length - 1, 1, 'Compact action preserves full-size artwork while the map supports country drill-down');
+      const asset = '/images/travel-history/world-overview-' + code + (dark ? '-dark' : '') + '.svg';
+      assert.ok(panel.innerHTML.includes('src="' + asset + '"'));
+      assert.equal(panel.innerHTML.split('href="' + asset + '"').length - 1, 1, 'Full size uses the same ocean-trimmed artwork as the interactive overview');
     }
     assert.equal((panel.innerHTML.match(/class="travel-atlas"/g) ?? []).length, 1);
     assert.match(panel.innerHTML, language === 'en' ? /Where I’ve been/ : /去过的地方/);

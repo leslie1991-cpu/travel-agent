@@ -127,7 +127,9 @@ Every major attraction card, including optional attractions, uses the shared Uji
 
 Use the focused 40:21 atlas artwork in the About view, with matching image and
 click-layer viewports. Remove decorative ocean labels and the large compass from
-this compact view; retain the complete poster behind Full size. Derive framing
+this compact view. Full size must open the same focused artwork; never send the
+user back to a decorative poster with wide empty ocean margins. Keep only a small
+safety inset around the recorded extent. Derive framing
 from the supplied visits and preserve every pin and complete shaded region.
 Expand the view for outliers rather than clipping them, stretching geography or
 forcing a mismatched image/container ratio. See [travel atlas](../docs/travel-atlas.md).

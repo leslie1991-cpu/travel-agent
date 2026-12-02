@@ -348,6 +348,21 @@ async function checkOverviewHits(){
 }
 
 
+// Full size opens the same focused geography, never the old ocean-heavy poster.
+for(const language of ['en','zh-Hans']){
+ context.document.documentElement.lang=language;
+ const markup=context.travelAtlas();
+ assert.doesNotMatch(markup,/world-visited-/,'Do not send Full size back to the old poster margins');
+ for(const dark of [false,true]){
+  const code=language==='en'?'en':'zh',asset='/images/travel-history/world-overview-'+code+(dark?'-dark':'')+'.svg';
+  assert.ok(markup.includes('href="'+asset+'"')&&markup.includes('src="'+asset+'"'),'Link and preview use the exact same cropped artwork');
+ }
+}
+const visitLeft=Math.min(...shipped.places.map(p=>p.area?.bounds[0]??p.point[0]));
+assert.ok(visitLeft-shipped.worldViewBox[0]<9,'Current world map has no broad left ocean margin beyond its westernmost complete recorded region');
+const tightWorld=atlasWorldFrame([{bounds:[0,0,300,100]}],[{point:[0,0],area:null},{point:[300,100],area:null}]);
+assert.ok(tightWorld[0]>=-8.01&&tightWorld[0]+tightWorld[2]<=308.01,'Wide maps add only the small preservation inset');
+
 // Readable place names are laid out in screen pixels, not projected units.
 // Fixture labels have invented measured dimensions, never personal records.
 const labelEntries=[

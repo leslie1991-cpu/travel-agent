@@ -39,14 +39,15 @@ country/state/island geometry is public domain.
 This is original artwork, without copying proprietary branding or artwork. English
 and Chinese assets share identical place points, geography and counts. Website
 headings, links and language/theme controls remain live HTML. A compact full-size
-link opens the complete vector poster. The About view uses a separately generated,
+link opens the same tightly framed vector artwork as the overview. The About view uses a separately generated,
 tightly framed overview and renders the same totals as readable HTML at phone
 widths. The overview removes the large compass, ocean labels and baked-in counters,
-trims empty Pacific margins and keeps the full north/south land extent. Its
+trims empty Pacific margins to a small eight-unit safety inset and keeps the full north/south land extent. Its
 40:21 canvas expands to contain every recorded point and complete shaded area;
 it never stretches the projection or drops outlying visits to fit. Some unvisited
 geography at the outer Pacific edges lies outside this focused view; Full size
-retains the complete world poster. The generated
+retains every supplied visit using the same focused frame. The original decorative
+posters remain available as archived assets but are no longer linked by the app. The generated
 `summary.json` contains only three derived counts, not an editable travel source.
 
 Research references:

@@ -186,9 +186,9 @@ function atlasExplore(geography, visits, detail=null) {
 function atlasWorldFrame(countries, places) {
   assert.ok(countries.length && places.length, 'World frame needs geography and visits');
   const boxes = places.map(place => place.area?.bounds ?? [...place.point, ...place.point]);
-  const left = Math.min(...boxes.map(b => b[0])) - 24, right = Math.max(...boxes.map(b => b[2])) + 24;
-  const top = Math.min(...countries.map(c => c.bounds[1]), ...boxes.map(b => b[1])) - 18;
-  const bottom = Math.max(...countries.map(c => c.bounds[3]), ...boxes.map(b => b[3])) + 18;
+  const left = Math.min(...boxes.map(b => b[0])) - 8, right = Math.max(...boxes.map(b => b[2])) + 8;
+  const top = Math.min(...countries.map(c => c.bounds[1]), ...boxes.map(b => b[1])) - 8;
+  const bottom = Math.max(...countries.map(c => c.bounds[3]), ...boxes.map(b => b[3])) + 8;
   const width = Math.max(right-left, (bottom-top)*40/21), height = width*21/40;
   return [(left+right-width)/2, (top+bottom-height)/2, width, height];
 }
