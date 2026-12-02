@@ -22,6 +22,18 @@ assert.equal(api.apply(source,moved,{type:'rest',minutes:240}).restMinutes,240,'
 assert.deepEqual(api.apply(source,moved,{type:'undo'}),initial);
 const delayed=api.apply(source,initial,{type:'move',id:'lanes',day:'arrival',start:'16:00'});
 assert.equal(api.apply(source,delayed,{type:'rest',minutes:150}).restMinutes,150,'Same-day delay accommodates longer rest');
+const energetic=api.fixture('energetic'),energeticBefore=JSON.stringify(energetic);
+assert.equal(energetic.events.find(e=>e.id==='lanes').day,'departure','The energetic example starts with tomorrow’s original stop');
+assert.deepEqual(api.options(energetic,initial,'lanes','arrival').slots,['15:00','15:30','16:00']);
+const broughtForward=api.apply(energetic,initial,{type:'move',id:'lanes',day:'arrival',start:'15:30'});
+assert.equal(broughtForward.changes.lanes.day,'arrival');
+assert.deepEqual(api.apply(energetic,broughtForward,{type:'undo'}),initial,'Undo restores the original tomorrow plan');
+assert.equal(JSON.stringify(energetic),energeticBefore,'Bringing forward preserves the original content and identity');
+const tiredTomorrow=api.apply(energetic,initial,{type:'rest',minutes:240});
+assert.equal(api.options(energetic,tiredTomorrow,'lanes','arrival').slots.length,0,'Earlier dates still respect rest and dinner');
+assert.throws(()=>api.apply(energetic,tiredTomorrow,{type:'move',id:'lanes',day:'arrival',start:'15:00'}),/rest/);
+const unknownEarlier=api.fixture('energetic');unknownEarlier.events.find(e=>e.id==='lanes').windows[0].verified=false;
+assert.equal(api.options(unknownEarlier,initial,'lanes','arrival').reason,'unknown','Pulling forward also fails closed on unknown evidence');
 for(const mutate of [s=>{s.events.find(e=>e.id==='lanes').windows[1].verified=false;},s=>{delete s.events.find(e=>e.id==='lanes').windows[1].beforeMinutes;}]){
  const unknown=JSON.parse(before);mutate(unknown);
  assert.equal(api.options(unknown,initial,'lanes','departure').reason,'unknown');
@@ -65,4 +77,16 @@ assert.ok(node('timeline').innerHTML.includes('Moved to Day 2'));assert.equal(no
 node('day').value='departure';node('day').onchange();assert.ok(node('timeline').innerHTML.includes('Moved from Day 1'));
 node('theme').onclick();assert.equal(document.documentElement.dataset.theme,'dark');
 node('reset').onclick();assert.ok(!node('timeline').innerHTML.includes('schedule-dotted'));assert.equal(node('undo').disabled,true);
-console.log('Scheduling prototype: fixed locks, city boundaries, unknown constraints, route allowances, meal conflicts, rest, skip/move preservation, Undo and shared bilingual card generation passed. Browser QA remains separate.');
+node('scenario').value='energetic';node('scenario').onchange();
+assert.equal(node('future-panel').hidden,false);assert.ok(node('future-stops').innerHTML.includes('Move to this day'));
+assert.ok(!node('timeline').innerHTML.includes('data-event="lanes"'),'Tomorrow’s stop is not already on today’s rail');
+node('future-stops').onclick({target:{closest:()=>({dataset:{forward:'lanes'}})}});
+assert.equal(targetDay,'arrival','Bring-forward action preselects the day being reviewed');
+node('move-time').value='15:30';node('apply').onclick();
+assert.ok(node('timeline').innerHTML.includes('Moved from Day 2'));assert.equal(node('future-panel').hidden,true);
+assert.equal((node('timeline').innerHTML.match(/data-event="lanes"/g)??[]).length,1,'One active stop, no duplicate widget');
+node('day').value='departure';node('day').onchange();assert.ok(node('timeline').innerHTML.includes('Moved to Day 1'));assert.ok(node('timeline').innerHTML.includes('schedule-dotted'));
+node('language').onclick();assert.ok(node('timeline').innerHTML.includes('已移至 第1天'));
+node('undo').onclick();assert.ok(!node('timeline').innerHTML.includes('schedule-dotted'));
+assert.ok(node('timeline').innerHTML.includes('data-skip="lanes"'),'Undo restores tomorrow’s active stop');
+console.log('Scheduling prototype: earlier/later moves, fixed locks, city boundaries, unknown constraints, route allowances, meal conflicts, rest, skip/move preservation, Undo and shared bilingual card generation passed. Browser QA remains separate.');

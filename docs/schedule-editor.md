@@ -20,6 +20,15 @@ and offer only days still within that city's stay, with sufficient verified
 opening/visit and connecting-travel time around fixed commitments and meals.
 Unknown constraints block application rather than suggesting a feasible slot.
 
+Moving works in both directions: an energetic traveller can bring a later
+day's flexible sightseeing into today under the same constraints. The local
+review's **Bring tomorrow forward** example starts with sightseeing genuinely
+on Day 2. While reviewing Day 1, **From later days** offers **Move to this day**
+and a checked time choice. It never silently adds a second visit. The original
+day retains a dotted moved reference, and Undo restores the previous plan.
+Unavailable earlier slots remain blocked, including unknown opening/route
+constraints, insufficient time after arrival/rest, and meal or booking conflicts.
+
 The local-only `/schedule-playground/` review demonstrates those interactions
 using the shared application timeline, icons, type tokens and attraction card.
 It labels all times, city boundaries and travel allowances as **illustrative**;

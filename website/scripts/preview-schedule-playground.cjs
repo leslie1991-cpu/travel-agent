@@ -37,20 +37,23 @@ function previewSchedulePlayground(template){
  .schedule-review legend{font-weight:var(--weight-medium)}
  .schedule-review .schedule-note{color:var(--muted);font-size:var(--text-support);margin:6px 0 12px}
  .schedule-review #notice{min-height:1.5em;font-size:var(--text-support);margin:8px 0}
+ .schedule-future-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 0}
+ .schedule-future-row p{margin:0;font-size:var(--text-support)}
  .schedule-review [hidden]{display:none}
  </style></head><body><main class="schedule-review"><header><h1 id="heading"></h1><p id="intro" class="schedule-note"></p><div class="schedule-review-tools"><button id="language" type="button">中文</button><button id="theme" type="button"></button><button id="undo" type="button"></button><button id="reset" type="button"></button></div></header>
  <p id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
- <div class="schedule-review-tools"><label for="day" id="day-label"></label><select id="day"></select></div>
+ <div class="schedule-review-tools"><label for="scenario" id="scenario-label"></label><select id="scenario"></select><label for="day" id="day-label"></label><select id="day"></select></div>
+ <section id="future-panel" hidden aria-labelledby="future-heading"><h3 id="future-heading"></h3><div id="future-stops"></div></section>
  <section id="move-panel" hidden aria-labelledby="move-heading"><h2 id="move-heading" class="view-title"></h2><p id="move-note" class="schedule-note"></p><fieldset id="choices"></fieldset><div class="schedule-review-tools"><label id="time-label" for="move-time"></label><select id="move-time"></select><button id="apply" type="button"></button><button id="cancel" type="button"></button></div></section>
  <section aria-label="Itinerary example"><div id="timeline" class="day-timeline plain-timeline"></div></section>
  </main><script>
- const api=(${createSchedulePlayground.toString()})();const source=${json(source)},cards=${json(cards)};
+ const api=(${createSchedulePlayground.toString()})();let source=${json(source)};const cards=${json(cards)};
  (${playgroundUI.toString()})();
  </script></body></html>`;
 }
 // Browser-only controller. No network, storage, identity or Google write capability.
 function playgroundUI(){
- let state=api.initial(),lang='en',day='arrival',editing=null,dark=false;
+ let state=api.initial(),lang='en',day='arrival',editing=null,dark=false,scenario='rest';
  const $=id=>document.getElementById(id),tr=(en,zh)=>lang==='en'?en:zh,text=pair=>pair[lang==='en'?0:1];
  const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const label=id=>text(source.days.find(d=>d.id===id).title);
@@ -84,6 +87,16 @@ function playgroundUI(){
   $('language').textContent=tr('中文','English');$('theme').textContent=dark?tr('Light mode','浅色模式'):tr('Dark mode','深色模式');
   $('undo').textContent=tr('Undo','撤销');$('undo').disabled=!state.history.length;$('reset').textContent=tr('Reset example','重置示例');
   $('day-label').textContent=tr('Review day','查看日期');$('day').innerHTML=source.days.map(d=>'<option value="'+d.id+'"'+(day===d.id?' selected':'')+'>'+esc(text(d.title))+'</option>').join('');
+  $('scenario-label').textContent=tr('Example','示例');$('scenario').innerHTML=[['rest',tr('Rest / move later','休息 / 推迟游览')],['energetic',tr('Bring tomorrow forward','提前明天的游览')]].map(([id,title])=>'<option value="'+id+'"'+(id===scenario?' selected':'')+'>'+esc(title)+'</option>').join('');
+  const future=source.events.filter(event=>{
+   const value=state.changes[event.id]??event;
+   return !event.fixed&&value.status!=='skipped'&&source.days.findIndex(d=>d.id===value.day)>source.days.findIndex(d=>d.id===day);
+  });
+  $('future-panel').hidden=!future.length;$('future-heading').textContent=tr('From later days','后几天的游览');
+  $('future-stops').innerHTML=future.map(event=>{
+   const value=state.changes[event.id]??event,available=api.options(source,state,event.id,day);
+   return '<div class="schedule-future-row"><p>'+esc(text(event.title))+' · '+esc(label(value.day))+'</p>'+(available.slots.length?'<button type="button" data-forward="'+event.id+'">'+tr('Move to this day','移至当天')+'</button>':'<p>'+esc(text(api.reasons[available.reason]))+'</p>')+'</div>';
+  }).join('');
   const events=source.events.flatMap(event=>{
    const value=state.changes[event.id]??event;
    if(value.day===day)return [{event,value,ghost:false}];
@@ -98,7 +111,7 @@ function playgroundUI(){
  function renderMove(){
   const event=source.events.find(e=>e.id===editing);
   $('move-heading').textContent=tr('Move ','移动 ')+text(event.title);
-  $('move-note').textContent=tr('Only example slots with city, opening-window, rest and connecting-journey checks appear. The flight, train, transfers and meals stay fixed.','仅显示通过示例城市停留、开放窗口、休息及衔接路程检查的时段。航班、列车、接送与用餐保持不变。');
+  $('move-note').textContent=tr('Move earlier or later using slots that pass the example city, opening-window, rest and connecting-journey checks. The flight, train, transfers and meals stay fixed.','可提前或推迟至通过示例城市停留、开放窗口、休息及衔接路程检查的时段。航班、列车、接送与用餐保持不变。');
   const choices=source.days.map(d=>api.options(source,state,editing,d.id)),first=choices.find(c=>c.slots.length&&c.day===day)??choices.find(c=>c.slots.length);
   $('choices').innerHTML='<legend>'+tr('Choose a day','选择日期')+'</legend>'+choices.map(c=>'<label class="schedule-choice"><input type="radio" name="target-day" value="'+c.day+'"'+(!c.slots.length?' disabled':first?.day===c.day?' checked':'')+'><span>'+esc(label(c.day))+'<span>'+esc(c.slots.length?tr('Available example slots','可用示例时段'):text(api.reasons[c.reason]))+'</span></span></label>').join('');
   $('time-label').textContent=tr('Start','开始');$('apply').textContent=tr('Apply to example','应用至示例');$('cancel').textContent=tr('Cancel','取消');
@@ -116,10 +129,12 @@ function playgroundUI(){
   if(button.dataset.restore){const original=source.events.find(e=>e.id===button.dataset.restore),value=state.changes[original.id]??original;change({type:'move',id:original.id,day:value.day,start:value.start});$('undo').focus();}
  };
  $('timeline').onchange=event=>{if(event.target.id==='rest'){change({type:'rest',minutes:Number(event.target.value)});$('rest').focus();}};
+ $('future-stops').onclick=event=>{const button=event.target.closest('button[data-forward]');if(!button)return;editing=button.dataset.forward;render();$('choices').querySelector('input:not(:disabled)')?.focus();};
  $('apply').onclick=()=>{const target=document.querySelector('[name="target-day"]:checked')?.value;if(change({type:'move',id:editing,day:target,start:$('move-time').value})){$('undo').focus();}};
  $('cancel').onclick=()=>{editing=null;render();$('day').focus();};
  $('undo').onclick=()=>{change({type:'undo'});$('day').focus();};
  $('reset').onclick=()=>{state=api.initial();editing=null;day='arrival';render();notice(tr('Example reset.','示例已重置。'));};
+ $('scenario').onchange=()=>{scenario=$('scenario').value;source=api.fixture(scenario);state=api.initial();editing=null;day='arrival';render();notice(tr('Example reset. No Sheet was changed.','示例已重置，未更改表格。'));};
  $('language').onclick=()=>{lang=lang==='en'?'zh-Hans':'en';notice('');render();};
  $('theme').onclick=()=>{dark=!dark;document.documentElement.dataset.theme=dark?'dark':'light';render();};
  $('day').onchange=()=>{day=$('day').value;editing=null;render();};

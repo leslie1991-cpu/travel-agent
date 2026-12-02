@@ -88,6 +88,8 @@ records from either the app or Sheets. Flexible sightseeing may be skipped
 (retained as a dotted, reversible card) or moved only within the verified city
 stay and availability/route windows. Flights, booked trains and essential
 arrival/departure transfers stay fixed; preserve meal and hotel endpoints.
+Moves work both ways: bring a later day's flexible stop into today when the
+same constraints pass, preserving one active visit and its original-day reference.
 Longer hotel rest must respect those constraints. Unknown constraints block
 application. The local-only synthetic schedule playground demonstrates the
 interaction; it does not write real itineraries or fulfill direct-save sync.

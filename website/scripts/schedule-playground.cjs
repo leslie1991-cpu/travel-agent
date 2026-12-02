@@ -4,7 +4,7 @@ function createSchedulePlayground() {
  const clock=value=>{if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))throw Error('Invalid clock');return Number(value.slice(0,2))*60+Number(value.slice(3));};
  const time=value=>String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');
  const pair=(en,zh)=>[en,zh];
- function fixture(){return {
+ function fixture(scenario='rest'){const source={
   days:[{id:'arrival',title:pair('Day 1 · Arrival','第1天 · 抵达')},{id:'departure',title:pair('Day 2 · Leave Fuzhou','第2天 · 离开福州')},{id:'next-city',title:pair('Day 3 · Next city','第3天 · 下一座城市')}],
   // Every boundary, route allowance and opening window below is invented for UI review.
   stays:[{cityId:'fuzhou',day:'arrival',from:'12:00',until:'23:59'},{cityId:'fuzhou',day:'departure',from:'00:00',until:'12:00'}],
@@ -21,7 +21,10 @@ function createSchedulePlayground() {
    {id:'station',day:'departure',start:'12:00',minutes:60,kind:'Taxi',fixed:true,title:pair('Hotel → station','酒店 → 车站'),note:pair('Leaving the city; sightseeing must finish before this transfer.','即将离开城市，游览须在接送前结束。')},
    {id:'train',day:'departure',start:'13:00',minutes:60,kind:'Train',fixed:true,title:pair('Booked train','已预订列车'),note:pair('Fixed service; cannot move or skip.','固定班次，不可移动或跳过。')},
    {id:'next-hotel',day:'next-city',start:'09:00',minutes:0,kind:'Hotel',fixed:true,title:pair('Hotel in the next city','下一座城市的酒店'),note:pair('Fuzhou sightseeing cannot be moved here.','福州的游览不能移到此日。')}
-  ]};}
+  ]};
+  if(scenario==='energetic'){const stop=source.events.find(e=>e.id==='lanes');stop.day='departure';stop.start='09:00';}
+  return source;
+ }
  const reasons={fixed:pair('Fixed arrangement','固定安排'),city:pair('Outside your city stay','已离开此城市'),unknown:pair('Opening hours or connecting journeys need verification','开放时间或衔接路线待核实'),window:pair('Not enough time before the next commitment','下一个安排前时间不足'),overlap:pair('Conflicts with another activity or transfer','与其他活动或接送冲突'),rest:pair('Not enough time after hotel rest and the outbound journey','休息及出发路程后时间不足')};
  function check(source,state,id,day,start){
   const event=source.events.find(e=>e.id===id);if(!event)throw Error('Unknown stop');
