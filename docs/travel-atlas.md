@@ -329,3 +329,26 @@ interior anchor; hide narrow or awkward labels rather than hugging a boundary.
 Require the region to fill at least 35% of its bounding box so thin or dispersed
 shapes do not qualify merely because their translated name is shorter.
 Re-evaluate in each language and viewport; do not hardcode province names.
+
+## World-map zoom
+
+The main overview has one compact vertical + / − / reset group in the upper
+right, outside the transformed map plane. Scale the image and its country hit
+layer together, keeping their coordinates aligned. Zoom ranges from 1× to 6×;
+reset returns the complete approved world frame. Full size keeps its original
+vector link. Country popups and visit records are unchanged.
+
+At zoom above 1×, pointer/touch dragging pans within the artwork bounds, never
+revealing blank margins. A drag suppresses its resulting country click; an
+ordinary click still opens the country. At 1× allow normal page scrolling.
+Do not intercept wheel/page zoom. Buttons have bilingual accessible labels,
+clear disabled limits and the shared compact-control geometry. The map itself
+supports + / − / 0 and arrow-key panning; focusing a country reveals it within
+the zoomed frame. Light/dark variants share zoom/centre, as do language rerenders
+within the page; no cookies or source-data writes are needed. Resizing retains
+normalized framing. Static-map zoom still works when explorer data is unavailable.
+
+Synthetic regressions cover transforms, bounds, reset, theme parity, pointer
+cancel/drag versus click, keyboard panning/focus and repeated mounting. Real
+mobile/desktop touch, keyboard, focus/overflow and country-hit alignment remain
+browser QA gates, including both languages and themes.

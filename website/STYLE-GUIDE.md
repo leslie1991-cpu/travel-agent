@@ -236,3 +236,8 @@ interior anchor; hide narrow or awkward labels rather than hugging a boundary.
 Require the region to fill at least 35% of its bounding box so thin or dispersed
 shapes do not qualify merely because their translated name is shorter.
 Re-evaluate in each language and viewport; do not hardcode province names.
+
+World-map zoom controls stay compact in the upper right, outside the moving
+artwork: +, − and reset, with bilingual accessible labels and disabled limits.
+Keep the image and country hit layer on one transformed plane; allow bounded
+dragging only while zoomed, preserving ordinary country clicks and page scroll.

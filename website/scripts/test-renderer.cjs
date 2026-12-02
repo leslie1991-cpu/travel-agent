@@ -1223,7 +1223,7 @@ function checkTravelAtlasAbout() {
     }
     assert.equal((panel.innerHTML.match(/class="travel-atlas"/g) ?? []).length, 1);
     assert.match(panel.innerHTML, language === 'en' ? /Where I’ve been/ : /去过的地方/);
-    assert.match(panel.innerHTML, /loading="lazy" alt="[^\"]+"/);
+    assert.match(panel.innerHTML, /<img[^>]*loading="lazy"[^>]*alt="[^"]+"/);
     assert.doesNotMatch(panel.innerHTML, /<iframe|<object|maps\.google|tile\.openstreetmap|api[_-]?key/i, 'Atlas does not need a map API or embedded service');
   }
   assert.match(html, /\[data-theme=dark\] \.atlas-light\{display:none\}/);

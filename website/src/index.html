@@ -373,6 +373,14 @@
  .travel-atlas .atlas-open{min-height:32px;padding:4px 8px;font-size:var(--text-label);font-weight:var(--weight-label);gap:5px}
  .atlas-art{display:block;position:relative;aspect-ratio:2/1;border:1px solid var(--border);border-radius:16px;overflow:hidden;background:var(--paper)}
  .atlas-art img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+ .atlas-world-plane{position:absolute;inset:0;transform-origin:0 0}
+ .atlas-art[data-zoomed=true]{touch-action:none;cursor:grab}
+ .atlas-art[data-dragging=true]{cursor:grabbing}
+ .atlas-zoom-controls{position:absolute;inset:8px 8px auto auto;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--border);border-radius:8px;background:var(--paper);box-shadow:0 1px 4px #0002}
+ .atlas-zoom-controls button{display:grid;place-items:center;min-width:32px;min-height:32px;padding:3px;border:0;border-radius:0;background:var(--paper);color:var(--ink);font-size:var(--icon-control);font-weight:var(--weight-normal);line-height:1}
+ .atlas-zoom-controls button+button{border-top:1px solid var(--border)}
+ .atlas-zoom-controls button:disabled{opacity:.4;cursor:default}
+ .atlas-zoom-controls button:last-child{font-size:var(--text-support)}
  .atlas-overlay{position:absolute;inset:0}
  .atlas-overlay svg{display:block;width:100%;height:100%}
  .atlas-country-hit{fill:transparent;cursor:pointer;stroke:none}
@@ -1219,7 +1227,7 @@ function travelAtlas(){
  const alt=local('World map showing completed visits at their supplied level: city pins and shaded regions.','世界地图按所提供的层级显示旅行足迹：城市用点标记，区域按范围着色。');
  const openLink=dark=>'<a class="action atlas-open '+(dark?'atlas-dark':'atlas-light')+'" href="'+asset(dark)+'" target="_blank" rel="noopener" aria-label="'+label+'">'+local('Full size','查看大图')+' <span aria-hidden="true">↗</span></a>';
  return '<section class="travel-atlas" aria-labelledby="travel-atlas-title"><div class="travel-atlas-heading"><h3 id="travel-atlas-title">'+local('Where I’ve been','去过的地方')+'</h3>'+openLink(false)+openLink(true)+'</div>'+
-  [false,true].map(dark=>'<div class="atlas-art '+(dark?'atlas-dark':'atlas-light')+'"><img src="'+asset(dark)+'" width="1600" height="800" loading="lazy" alt="'+alt+'"><div class="atlas-overlay"></div></div>').join('')+
+  [false,true].map(dark=>'<div class="atlas-art '+(dark?'atlas-dark':'atlas-light')+'" tabindex="0" role="group" aria-label="'+local('World map · use plus and minus to zoom; arrow keys to pan','世界地图 · 用加减键缩放，方向键移动')+'"><div class="atlas-world-plane"><img src="'+asset(dark)+'" width="1600" height="800" loading="lazy" draggable="false" alt="'+alt+'"><div class="atlas-overlay"></div></div><div class="atlas-zoom-controls" role="group" aria-label="'+local('Map zoom','地图缩放')+'"><button type="button" data-atlas-zoom="in" aria-label="'+local('Zoom in','放大')+'" title="'+local('Zoom in','放大')+'">+</button><button type="button" data-atlas-zoom="out" aria-label="'+local('Zoom out','缩小')+'" title="'+local('Zoom out','缩小')+'">−</button><button type="button" data-atlas-zoom="reset" aria-label="'+local('Reset world view','重置世界视图')+'" title="'+local('Reset world view','重置世界视图')+'">↺</button></div></div>').join('')+
   '<div class="atlas-explore-control" hidden></div>'+
   '<div class="atlas-stats" aria-label="'+local('Travel totals','旅行足迹统计')+'"></div>'+
   '<p class="atlas-caption"><span class="atlas-key">'+local('Cities & landmarks','城市及地标')+'</span><span class="atlas-key atlas-region-key">'+local('Areas','区域')+'</span><a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener">'+local('Map: Natural Earth','地图：Natural Earth')+'</a><a href="https://www.geonames.org/" target="_blank" rel="noopener">'+local('Places: GeoNames','地点：GeoNames')+'</a><a href="https://www.wikidata.org/wiki/Wikidata:Licensing" target="_blank" rel="noopener">Wikidata</a></p></section>';
@@ -1422,8 +1430,63 @@ function openAtlasCountry(data,code){
  dialog.addEventListener('close',()=>{observer?.disconnect();dialog.remove();if(previous?.isConnected)previous.focus();},{once:true});
  document.body.append(dialog);dialog.showModal();atlasLayoutPlaceLabels(dialog);observer?.observe(dialog);dialog.querySelector('[data-atlas-close]').focus();
 }
+const atlasWorldZoom={zoom:1,cx:.5,cy:.5};
+function atlasWorldViewport(zoom,cx,cy){
+ zoom=Math.max(1,Math.min(6,Number.isFinite(zoom)?zoom:1));
+ const edge=.5/zoom,clamp=value=>Math.max(edge,Math.min(1-edge,Number.isFinite(value)?value:.5));
+ return {zoom,cx:clamp(cx),cy:clamp(cy)};
+}
+function mountAtlasZoom(root){
+ if(root.atlasZoomMounted)return;
+ root.atlasZoomMounted=true;
+ const views=[...root.querySelectorAll('.atlas-art')];
+ const apply=()=>{Object.assign(atlasWorldZoom,atlasWorldViewport(atlasWorldZoom.zoom,atlasWorldZoom.cx,atlasWorldZoom.cy));
+  for(const view of views){const {zoom,cx,cy}=atlasWorldZoom;view.querySelector('.atlas-world-plane').style.transform='translate('+(50-cx*zoom*100)+'%,'+(50-cy*zoom*100)+'%) scale('+zoom+')';view.dataset.zoomed=String(zoom>1);
+   view.querySelector('[data-atlas-zoom="in"]').disabled=zoom>=6;view.querySelector('[data-atlas-zoom="out"]').disabled=zoom<=1;view.querySelector('[data-atlas-zoom="reset"]').disabled=zoom<=1;
+  }
+ };
+ const change=action=>{if(action==='reset')Object.assign(atlasWorldZoom,{zoom:1,cx:.5,cy:.5});else atlasWorldZoom.zoom*=action==='in'?1.5:1/1.5;apply();};
+ for(const view of views){
+  let drag=null,suppressClick=false;
+  view.addEventListener('click',event=>{
+   if(suppressClick&&event.detail!==0){suppressClick=false;event.preventDefault();event.stopPropagation();return;}
+   const action=event.target.closest('[data-atlas-zoom]');if(action){change(action.dataset.atlasZoom);event.preventDefault();event.stopPropagation();}
+  },true);
+  view.addEventListener('keydown',event=>{
+   if(event.target.closest('[data-atlas-zoom]'))return;
+   const actions={'+':'in','=':'in','-':'out','−':'out','0':'reset'};
+   if(actions[event.key]){event.preventDefault();change(actions[event.key]);}
+   else if(atlasWorldZoom.zoom>1&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){
+    event.preventDefault();const step=.15/atlasWorldZoom.zoom;
+    atlasWorldZoom.cx+=event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0;
+    atlasWorldZoom.cy+=event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0;apply();
+   }
+  });
+  view.addEventListener('pointerdown',event=>{
+   suppressClick=false;if(atlasWorldZoom.zoom<=1||event.button!==0||event.isPrimary===false||event.target.closest('[data-atlas-zoom]'))return;
+   drag={id:event.pointerId,x:event.clientX,y:event.clientY,cx:atlasWorldZoom.cx,cy:atlasWorldZoom.cy,moved:false};
+  });
+  view.addEventListener('pointermove',event=>{
+   if(!drag||event.pointerId!==drag.id)return;
+   const dx=event.clientX-drag.x,dy=event.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<6)return;
+   if(!view.clientWidth||!view.clientHeight)return;
+   drag.moved=true;view.setPointerCapture?.(drag.id);view.dataset.dragging='true';event.preventDefault();
+   atlasWorldZoom.cx=drag.cx-dx/(view.clientWidth*atlasWorldZoom.zoom);atlasWorldZoom.cy=drag.cy-dy/(view.clientHeight*atlasWorldZoom.zoom);apply();
+  });
+  const finish=event=>{if(!drag||event.pointerId!==drag.id)return;suppressClick=event.type==='pointerup'&&drag.moved;drag=null;view.dataset.dragging='false';if(view.hasPointerCapture?.(event.pointerId))view.releasePointerCapture(event.pointerId);};
+  view.addEventListener('pointerup',finish);view.addEventListener('pointercancel',finish);view.addEventListener('lostpointercapture',finish);
+  view.addEventListener('focusin',event=>{
+   if(drag)return;
+   const hit=event.target.closest('[data-atlas-country]'),bounds=hit?.getBBox?.(),frame=hit?.ownerSVGElement?.viewBox?.baseVal;
+   if(atlasWorldZoom.zoom<=1||!bounds||!frame)return;
+   atlasWorldZoom.cx=(bounds.x+bounds.width/2-frame.x)/frame.width;atlasWorldZoom.cy=(bounds.y+bounds.height/2-frame.y)/frame.height;apply();
+  });
+ }
+ apply();
+}
 async function mountAtlasExplore(){
  const root=panel.querySelector('.travel-atlas');if(!root)return;
+ mountAtlasZoom(root);
  const language=document.documentElement.lang;
  try{
   const response=await fetch('/images/travel-history/explore.json?v=north-up-blue-20261202');if(!response.ok)throw Error('Atlas unavailable');

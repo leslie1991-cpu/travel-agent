@@ -394,7 +394,7 @@ console.log('Visit granularity passed: explicit regions/countries shade their so
 // Image geometry and country hit targets must use the same focused viewBox.
 async function checkOverviewHits(){
  const overlays=[{innerHTML:'',addEventListener(){}}],controls={innerHTML:'',hidden:true,querySelector:()=>({addEventListener(){}})};
- const root={isConnected:true,querySelector:()=>controls,querySelectorAll:()=>overlays};
+ const root={isConnected:true,querySelector:()=>controls,querySelectorAll:selector=>selector==='.atlas-overlay'?overlays:[]};
  context.document.documentElement.lang='en';vm.runInContext('panel',context).querySelector=()=>root;context.fetch=async url=>{assert.equal(url,'/images/travel-history/explore.json?v=north-up-blue-20261202','Overlay geometry uses the same cache revision as the north-up artwork');return {ok:true,json:async()=>explore};};
  await context.mountAtlasExplore();
  assert.ok(overlays[0].innerHTML.includes('viewBox="'+explore.worldViewBox.join(' ')+'"'),'Clicks stay aligned with the visible map after framing');
@@ -540,5 +540,48 @@ for(const lang of ['en','zh-Hans']){
 }
 assert.match(template,/observer\?\.disconnect\(\)/,'Closing disconnects responsive layout observer');
 console.log('Country labels: measured phone/desktop layout, collision and dot avoidance, selected priority, dense fallback, responsive reflow, source label preferences and strict validation passed. Browser QA remains separate.');
+
+// Zoom the artwork and its clickable overlay as one clipped plane.
+const zoomView=()=>{
+ const events=new Map(),plane={style:{}},buttons=Object.fromEntries(['in','out','reset'].map(key=>[key,{dataset:{atlasZoom:key},disabled:false}]));
+ return {events,plane,buttons,dataset:{},clientWidth:400,clientHeight:200,captured:null,
+  querySelector:selector=>selector==='.atlas-world-plane'?plane:buttons[selector.match(/data-atlas-zoom="([^"]+)"/)?.[1]],
+  addEventListener:(type,handler)=>events.set(type,handler),setPointerCapture(id){this.captured=id;},hasPointerCapture(id){return this.captured===id;},releasePointerCapture(){this.captured=null;}};
+};
+const worldViews=[zoomView(),zoomView()],worldRoot={querySelectorAll:()=>worldViews};
+context.mountAtlasZoom(worldRoot);
+const zoomState=()=>JSON.parse(vm.runInContext('JSON.stringify(atlasWorldZoom)',context));
+const zoomEvent=(extra={})=>({detail:1,target:{closest:()=>null},preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;},...extra});
+const pressZoom=action=>worldViews[0].events.get('click')(zoomEvent({target:{closest:selector=>selector==='[data-atlas-zoom]'?worldViews[0].buttons[action]:null}}));
+assert.equal(worldViews[0].buttons.out.disabled,true);
+pressZoom('in');assert.equal(zoomState().zoom,1.5);
+assert.equal(worldViews[0].plane.style.transform,worldViews[1].plane.style.transform,'Light/dark maps share their zoom and centre');
+for(let i=0;i<20;i++)pressZoom('in');assert.equal(zoomState().zoom,6);assert.equal(worldViews[0].buttons.in.disabled,true);
+for(let i=0;i<20;i++)pressZoom('out');assert.deepEqual(zoomState(),{zoom:1,cx:.5,cy:.5},'Zoom-out stops at the complete world frame');
+pressZoom('in');pressZoom('in');
+const view=worldViews[0];
+view.events.get('pointerdown')(zoomEvent({pointerId:1,button:0,clientX:100,clientY:80}));
+const beforePointerFocus=zoomState().cx;
+view.events.get('focusin')(zoomEvent({target:{closest:()=>({getBBox:()=>({x:80,y:10,width:10,height:10}),ownerSVGElement:{viewBox:{baseVal:{x:0,y:0,width:100,height:50}}}})}}));
+assert.equal(zoomState().cx,beforePointerFocus,'Pointer focus must not jump the map before a drag');
+view.events.get('pointermove')(zoomEvent({pointerId:1,clientX:145,clientY:80}));
+assert.equal(view.captured,1);assert.ok(zoomState().cx<.5,'Dragging pans the zoomed world');
+assert.equal(view.plane.style.transform,worldViews[1].plane.style.transform);
+view.events.get('pointerup')(zoomEvent({type:'pointerup',pointerId:1}));
+const afterDrag=zoomEvent();view.events.get('click')(afterDrag);assert.equal(afterDrag.stopped,true,'A drag must not open the country under the pointer');
+view.events.get('pointerdown')(zoomEvent({pointerId:2,button:0,clientX:100,clientY:80}));
+view.events.get('pointerup')(zoomEvent({type:'pointerup',pointerId:2}));
+const normalClick=zoomEvent();view.events.get('click')(normalClick);assert.notEqual(normalClick.stopped,true,'A normal country click remains available');
+const oldCentre=zoomState().cx;view.events.get('keydown')(zoomEvent({key:'ArrowRight'}));assert.ok(zoomState().cx>oldCentre);
+view.events.get('keydown')(zoomEvent({key:'+'}));assert.ok(zoomState().zoom>2.25);
+view.events.get('focusin')(zoomEvent({target:{closest:()=>({getBBox:()=>({x:80,y:10,width:10,height:10}),ownerSVGElement:{viewBox:{baseVal:{x:0,y:0,width:100,height:50}}}})}}));assert.ok(zoomState().cx>.5,'Keyboard focus reveals a country while zoomed');
+view.events.get('pointerdown')(zoomEvent({pointerId:3,button:0,clientX:100,clientY:80}));view.events.get('pointermove')(zoomEvent({pointerId:3,clientX:20000,clientY:-20000}));
+const clamped=zoomState();assert.ok(clamped.cx>=.5/clamped.zoom&&clamped.cy<=1-.5/clamped.zoom,'Panning cannot expose empty space beyond the artwork');
+view.events.get('pointercancel')(zoomEvent({type:'pointercancel',pointerId:3}));const afterCancel=zoomEvent();view.events.get('click')(afterCancel);assert.notEqual(afterCancel.stopped,true);
+view.events.get('keydown')(zoomEvent({key:'0'}));assert.deepEqual(zoomState(),{zoom:1,cx:.5,cy:.5});assert.equal(view.buttons.reset.disabled,true);
+const untouched=worldViews[0].events;context.mountAtlasZoom(worldRoot);assert.equal(worldViews[0].events,untouched,'Repeated mounting retains the original handlers');
+for(const lang of ['en','zh-Hans']){context.document.documentElement.lang=lang;const markup=context.travelAtlas();assert.equal((markup.match(/class="atlas-world-plane"/g)||[]).length,2);assert.equal((markup.match(/data-atlas-zoom=/g)||[]).length,6);assert.match(markup,lang==='en'?/aria-label="Zoom in"/:/aria-label="放大"/);}
+assert.match(template,/\.atlas-zoom-controls\{position:absolute/,'Controls remain outside the transformed artwork');
+console.log('World zoom: shared image/hit plane, bounded controls, reset, theme parity, pointer pan/cancel/click suppression, keyboard navigation and country-focus reveal passed. Browser QA remains separate.');
 
 checkOverviewHits().catch(error=>{console.error(error.message);process.exitCode=1;});
