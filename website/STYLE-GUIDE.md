@@ -161,3 +161,8 @@ to improve the crop.
 Country-map place buttons show only the supplied place name. Omit administrative
 type suffixes such as state, island or region; retain the underlying sourced
 area-versus-city distinction and regional boundary highlighting.
+
+An explicit owner preference may display a supplied region as a normal point.
+Penang uses this exception: the same dot and selection ring as other places,
+without shading or a type suffix. Keep its source geography/provenance and
+apply the prepared display preference in the shared renderer and artwork.

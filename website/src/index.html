@@ -1217,7 +1217,7 @@ function atlasExploreValid(data){
  }
  for(const place of data.places){
   const identity=place?.country+'/'+place?.name;
-  if(!fields(place,['country','name','kind','point','area'])||!codes.has(place.country)||typeof place.name!=='string'||!place.name.length||place.name.length>200||!['locality','region','landmark','country'].includes(place.kind)||!Array.isArray(place.point)||place.point.length!==2||!place.point.every(coordinate)||places.has(identity))return false;
+  if(!fields(place,['country','name','kind','point','area',...(Object.hasOwn(place??{},'display')?['display']:[])])||Object.hasOwn(place??{},'display')&&(place.display!=='point'||place.kind!=='region')||!codes.has(place.country)||typeof place.name!=='string'||!place.name.length||place.name.length>200||!['locality','region','landmark','country'].includes(place.kind)||!Array.isArray(place.point)||place.point.length!==2||!place.point.every(coordinate)||places.has(identity))return false;
   if(['region','country'].includes(place.kind)){
    const area=place.area;
    if(!fields(area,['path','bounds','source','level'])||typeof area.path!=='string'||!area.path.length||area.path.length>300000||!/^[MLZ0-9.,-]+$/.test(area.path)||!Array.isArray(area.bounds)||area.bounds.length!==4||!area.bounds.every(coordinate)||area.bounds[0]>=area.bounds[2]||area.bounds[1]>=area.bounds[3]||typeof area.source!=='string'||area.source.length>1000||!/^https:\/\//.test(area.source)||!(place.kind==='country'?area.level==='country':['state','island','region'].includes(area.level)))return false;
@@ -1228,6 +1228,7 @@ function atlasExploreValid(data){
  }
  return true;
 }
+function atlasPlaceArea(place){return place.display==='point'?null:place.area;}
 function atlasLandGroups(path){
  const parts=(path.match(/M[^M]+/g)??[]).map(ring=>{
   const points=[...ring.matchAll(/(-?[0-9.]+),(-?[0-9.]+)/g)].map(match=>[Number(match[1]),Number(match[2])]);
@@ -1246,7 +1247,7 @@ function atlasLandGroups(path){
  return groups.sort((a,b)=>b.area-a.area);
 }
 function atlasCountryView(data,code,selected=null,allAreas=true){
- const country=data.countries.find(country=>country.code===code),places=data.places.filter(place=>place.country===code);
+ const country=data.countries.find(country=>country.code===code),places=data.places.filter(place=>place.country===code).map(place=>({...place,area:atlasPlaceArea(place)}));
  if(!country||!places.length)return null;
  let land=country.bounds,visible=places;
  if(!allAreas){
@@ -1312,7 +1313,7 @@ async function mountAtlasExplore(){
   controls.innerHTML='<label for="atlas-country-select">'+local('Explore a country','探索国家或地区')+'</label><select id="atlas-country-select"><option value="">'+local('Choose…','请选择…')+'</option>'+countries.map(country=>'<option value="'+country.code+'">'+esc(text(country.name))+'</option>').join('')+'</select>';
   controls.hidden=false;
   controls.querySelector('select').addEventListener('change',event=>{if(event.target.value){openAtlasCountry(data,event.target.value);event.target.value='';}});
-  const hits='<svg viewBox="'+data.worldViewBox.join(' ')+'" role="group" aria-label="'+local('Choose a visited country on the map','在地图上选择去过的国家或地区')+'">'+countries.map(country=>'<path class="atlas-country-hit" role="button" tabindex="0" data-atlas-country="'+country.code+'" aria-label="'+esc(text(country.name))+'" d="'+country.path+'"><title>'+esc(text(country.name))+'</title></path>').join('')+data.places.map(place=>place.area?'<path class="atlas-country-hit" data-atlas-country="'+place.country+'" d="'+place.area.path+'"/>':'<circle class="atlas-country-hit" data-atlas-country="'+place.country+'" cx="'+place.point[0]+'" cy="'+place.point[1]+'" r="7"/>').join('')+'</svg>';
+  const hits='<svg viewBox="'+data.worldViewBox.join(' ')+'" role="group" aria-label="'+local('Choose a visited country on the map','在地图上选择去过的国家或地区')+'">'+countries.map(country=>'<path class="atlas-country-hit" role="button" tabindex="0" data-atlas-country="'+country.code+'" aria-label="'+esc(text(country.name))+'" d="'+country.path+'"><title>'+esc(text(country.name))+'</title></path>').join('')+data.places.map(place=>atlasPlaceArea(place)?'<path class="atlas-country-hit" data-atlas-country="'+place.country+'" d="'+place.area.path+'"/>':'<circle class="atlas-country-hit" data-atlas-country="'+place.country+'" cx="'+place.point[0]+'" cy="'+place.point[1]+'" r="7"/>').join('')+'</svg>';
   root.querySelectorAll('.atlas-overlay').forEach(overlay=>{
    overlay.innerHTML=hits;
    overlay.addEventListener('click',event=>{const hit=event.target.closest('[data-atlas-country]');if(hit)openAtlasCountry(data,hit.dataset.atlasCountry);});

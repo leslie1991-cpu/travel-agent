@@ -218,6 +218,29 @@ for (const mutate of [data => data.places[0].country = 'ZZZ', data => data.place
   data => {data.worldViewBox[0]=2500;}, data => data.worldViewBox.push(0)]) {
   const invalid = structuredClone(explore); mutate(invalid); assert.equal(context.atlasExploreValid(invalid), false);
 }
+
+// Explicit owner marker preferences preserve regional provenance without shading.
+const pointInput=tsv.trimEnd().split('\n').map((line,index)=>line+'\t'+(index===0?'Map display':line.startsWith('Example island\t')?'point':'')).join('\n');
+const pointVisits=withVisitAreas(parseVisits(pointInput,geography),geography,boundaries),pointExplore=atlasExplore(geography,pointVisits);
+assert.equal(pointExplore.places[1].display,'point');
+assert.equal(pointExplore.places[1].kind,'region','A marker preference does not invent a city');
+assert.ok(pointExplore.places[1].area.path,'Keep the original sourced boundary');
+assert.equal(context.atlasExploreValid(pointExplore),true);
+assert.equal(context.atlasPlaceArea(pointExplore.places[1]),null);
+for(const language of ['en','zh'])for(const dark of [false,true]){
+ const svg=renderAtlas(geography,pointVisits,{language,dark});
+ assert.doesNotMatch(svg,/class="visit-area"/,'Point overrides apply to all static artwork');
+ assert.equal((svg.match(/class="place-pin"/g)??[]).length,visits.placeCount);
+}
+const pointMarkup=context.atlasCountryMarkup(pointExplore,'AAA',1);
+assert.equal((pointMarkup.match(/class="atlas-place-dot"/g)??[]).length,2,'Regional marker uses the normal dot');
+assert.doesNotMatch(pointMarkup,/class="atlas-visit-area/,'Popup omits shading for point preference');
+assert.match(pointMarkup,/class="atlas-place-active"/,'Selected regional marker uses the normal selection ring');
+assert.throws(()=>withVisitAreas(parseVisits(pointInput,geography),geography),/Missing boundary/,'Marker preference cannot bypass provenance');
+for(const mutate of [d=>d.places[1].display='area',d=>d.places[1].display=true,d=>d.places[1].area=null,d=>d.places[0].display='point',d=>d.places[1].extra='point']){
+ const invalid=structuredClone(pointExplore);mutate(invalid);assert.equal(context.atlasExploreValid(invalid),false);
+}
+assert.throws(()=>parseVisits(pointInput.replace('\tpoint','\tunknown'),geography),/Invalid map display/);
 assert.equal(JSON.stringify(explore), frozen, 'Drill-down never mutates completed history');
 const events = new Map(); let shown = 0, removed = 0, restoredFocus = 0, appended = 0, controlFocus = 0;
 const popup = { innerHTML: '', setAttribute(key, value) { assert.equal(key, 'aria-labelledby'); assert.equal(value, 'atlas-country-title'); },

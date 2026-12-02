@@ -22,7 +22,7 @@ function parseVisits(tsv, geography) {
   const header = rows.shift().split('\t').map(value => value.trim().toLowerCase());
   const cityIndex = header.indexOf('city'), countryIndex = header.indexOf('country');
   const latitudeIndex = header.indexOf('latitude'), longitudeIndex = header.indexOf('longitude');
-  const sourceIndex = header.indexOf('coordinate source'), kindIndex = header.indexOf('place type');
+  const sourceIndex = header.indexOf('coordinate source'), kindIndex = header.indexOf('place type'), displayIndex = header.indexOf('map display');
   assert.ok(cityIndex >= 0 && countryIndex >= 0, 'List needs City and Country columns');
   assert.ok(latitudeIndex >= 0 && longitudeIndex >= 0 && sourceIndex >= 0 && kindIndex >= 0,
     'Place markers need Latitude, Longitude, Coordinate source and Place type columns');
@@ -45,12 +45,15 @@ function parseVisits(tsv, geography) {
     assert.ok(/^https:\/\/(?:www\.geonames\.org\/[0-9]+\/?|www\.wikidata\.org\/wiki\/Q[0-9]+)$/.test(source),
       'Missing or invalid coordinate source at source row ' + (index + 2));
     assert.ok(['locality', 'region', 'landmark', 'country'].includes(kind), 'Invalid place type at source row ' + (index + 2));
+    const display = displayIndex < 0 ? '' : row[displayIndex]?.trim() ?? '';
+    assert.ok(display === '' || display === 'point' && kind === 'region', 'Invalid map display at source row ' + (index + 2));
+    const marker = display ? { display } : {};
     const identity = code + '/' + city.toLocaleLowerCase('en');
     if (places.has(identity)) {
-      assert.deepEqual(places.get(identity), { city: places.get(identity).city, code, latitude, longitude, source, kind },
+      assert.deepEqual(places.get(identity), { city: places.get(identity).city, code, latitude, longitude, source, kind, ...marker },
         'Conflicting duplicate place coordinate at source row ' + (index + 2));
       duplicates++;
-    } else places.set(identity, { city, code, latitude, longitude, source, kind });
+    } else places.set(identity, { city, code, latitude, longitude, source, kind, ...marker });
   }
   assert.ok(places.size, 'Completed-travel list is empty');
   const countries = new Map();
@@ -157,7 +160,7 @@ function atlasExplore(geography, visits) {
     return { code: p.ADM0_A3, name: [p.ADMIN, p.NAME_ZH || p.ADMIN], path: featurePath(feature),
       bounds: [Math.min(...points.map(p => p[0])), Math.min(...points.map(p => p[1])), Math.max(...points.map(p => p[0])), Math.max(...points.map(p => p[1]))].map(value => Math.round(value * 100) / 100) };
   });
-  const places = visits.places.map(place => ({ country: place.code, name: place.city, kind: place.kind, area: place.area,
+  const places = visits.places.map(place => ({ country: place.code, name: place.city, kind: place.kind, area: place.area, ...(place.display ? {display:place.display} : {}),
     point: point([place.longitude, place.latitude]).map(value => Math.round(value * 100) / 100) }));
   return { v: 3, worldViewBox: atlasWorldFrame(countries, places), countries, places };
 }
@@ -224,11 +227,12 @@ function renderAtlas(geography, visits, { language = 'en', dark = false, overvie
   for (const place of visits.places) {
     const [x, y] = point([place.longitude, place.latitude]);
     assert.ok(Object.hasOwn(place, 'area') && (place.kind !== 'region' || place.area), 'Prepare visit-area boundaries before rendering');
-    const description = place.city + ' · ' + (place.kind === 'region' ? local('Visited area at supplied regional level', '按提供的区域范围标记') : place.kind === 'country' ? local('Country-level entry', '国家级条目') :
+    const area = place.display === 'point' ? null : place.area;
+    const description = place.city + ' · ' + (place.display === 'point' ? local('Regional reference point, as requested by owner', '按用户要求显示的区域参考点') : place.kind === 'region' ? local('Visited area at supplied regional level', '按提供的区域范围标记') : place.kind === 'country' ? local('Country-level entry', '国家级条目') :
       place.kind === 'landmark' ? local('Landmark location', '地标位置') : local('Locality reference point', '城市或城镇参考点'));
     pins += '<g class="place-pin" data-place="' + xml(place.city) + '" data-region="' + xml(place.code) +
       '" data-coordinate-source="' + xml(place.source) + '" data-place-type="' + place.kind + '" data-point-x="' + x.toFixed(2) + '" data-point-y="' + y.toFixed(2) + '"><title>' + xml(description) +
-      '</title>' + (place.area ? '<path class="visit-area" data-boundary-source="' + xml(place.area.source) + '" d="' + place.area.path + '" fill="' + palette.accent + '" fill-opacity="0.35" stroke="' + palette.accent + '" stroke-width="0.55"/>' :
+      '</title>' + (area ? '<path class="visit-area" data-boundary-source="' + xml(area.source) + '" d="' + area.path + '" fill="' + palette.accent + '" fill-opacity="0.35" stroke="' + palette.accent + '" stroke-width="0.55"/>' :
         '<circle cx="' + x.toFixed(2) + '" cy="' + y.toFixed(2) + '" r="2.6" fill="' + palette.accent + '" stroke="' + palette.paper + '" stroke-width="0.75"/>') + '</g>';
   }
   const compass = '<g class="compass" transform="translate(210 625)" stroke="' + palette.muted + '" stroke-width="0.8"><circle r="36" fill="none" opacity="0.5"/><circle r="28" fill="none" opacity="0.4"/><path d="M0 -46L8 0L0 46L-8 0Z" fill="' + palette.paper + '"/><path d="M-46 0L0 -8L46 0L0 8Z" fill="' + palette.paper + '"/><path d="M0 -46L0 0L8 0Z M46 0L0 0L0 8Z M0 46L0 0L-8 0Z M-46 0L0 0L0 -8Z" fill="' + palette.muted + '"/><circle r="3" fill="' + palette.accent + '"/><text y="-55" text-anchor="middle" stroke="none" fill="' + palette.muted + '" font-size="14">' + local('N', '北') + '</text></g>';

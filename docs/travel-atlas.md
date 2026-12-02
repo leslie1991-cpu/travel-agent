@@ -19,15 +19,16 @@ for a place. Nearby city dots may overlap at world scale; retain every supplied
 entry and never shift or silently replace one to simplify the artwork.
 
 Examples: “Alaska, USA” shades Alaska; “Anchorage, Alaska” marks Anchorage only.
-“Penang, Malaysia” shades Penang state (island and mainland); “George Town,
-Penang, Malaysia” marks George Town only. Parent names locate/group a city and
+Penang now uses a normal point by Leslie’s explicit display preference; its
+source still records the Penang state boundary (island and mainland). “George Town, Penang, Malaysia” marks George Town only. Parent names locate/group a city and
 do not add broader visits. If both a state and a city are explicitly supplied,
 retain both records and their distinct display scopes. Marking an area indicates
 the supplied geographic level, not a claim of visiting every place within it.
 
 The current regional entries are Alaska and Penang (states), and Bali and
-Santorini (islands). Their regional reference coordinates position labels only;
-the visit itself is represented by the boundary, not a fabricated city pin.
+Santorini (islands). Penang uses the explicit point-display exception below;
+the other regional visits use their sourced boundaries. Reference coordinates
+remain the original regional locations, never invented city visits.
 The private input records coordinate provenance/type and a separate matched
 boundary input records place, country grouping, source and level. Missing or
 conflicting regional boundaries block generation. Do not substitute a larger
@@ -199,3 +200,20 @@ control wiring. Real-browser geometry and keyboard review remain required.
 Place buttons show the supplied name without an administrative-type suffix
 (for example state or island). This display simplification does not change
 regional area shading, city pins, geographic scope or source records.
+
+### Explicit regional marker preference
+
+Leslie requested that Penang behave like Johor Bahru or Ipoh: one normal dot,
+no shaded region and no administrative suffix. This supersedes the earlier
+Penang shading example without changing other supplied regions. Preserve
+Penang’s name, existing reference coordinate, regional kind and sourced boundary;
+do not replace it with an invented city.
+
+The private normalized input accepts optional `Map display` = `point` only for
+a regional entry explicitly authorized to use a marker. Derived display data
+retains that region’s required complete `area` and adds optional `display: "point"`.
+Strict validation rejects other display values, nonregional overrides, missing
+provenance and unknown fields. The shared static generator, world hit layer and
+country popup render its normal marker, selection ring and plain name. All other
+regions keep their boundaries. Do not make a trip/country/place-specific renderer
+branch. Rebuild all eight artwork variants and explore.json from the same input.
