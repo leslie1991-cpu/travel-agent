@@ -32,6 +32,21 @@ do not put another rounded bordered box around every paragraph. Highlights may
 flow into columns when space permits and reflow at narrow widths. No clipped
 text, horizontal prose scrolling or fixed content heights.
 
+## Approved photo layouts and captions
+
+Leslie approved either photo layout: one row of three images, or two rows of
+two images. Choose based on the number of distinct relevant photos and the
+available width; neither layout is mandatory for every attraction. Keep captions
+and their brief supporting copy beneath their own image, using the shared
+`--text-support` role (14px), medium weight for the caption title and normal
+weight for its supporting copy. Do not shrink text further to force a layout.
+Full guide prose, facts and text-only highlight headings retain their body roles.
+Story & context and Visit details remain initially collapsed.
+
+Do not duplicate, invent or substitute unrelated images to fill a grid. The
+mockups may show explicit pending-photo tiles; production requires verified
+source image references and must preserve all existing content and sources.
+
 The Node 24 suite enforces populated/empty groups, bilingual placement, retained
 content, optional caveats, safe escaping and shared typography role bindings.
 Mutation tests reject ad hoc font sizes/weights and per-component role overrides.

@@ -31,6 +31,11 @@ highlight descriptions at the body role instead of shrinking them per card.
 Guide subsection labels use the support role with medium weight; item names
 use the body role with heading weight.
 
+Attraction photo captions use `--text-support` (14px), with medium-weight titles
+and normal-weight supporting copy. Full guide prose and text-only highlight
+headings keep their body roles. Either approved three-across or 2 × 2 photo
+layout may be chosen to suit distinct source photos and available width.
+
 The masthead language toggle keeps the shared heading weight (`--weight-heading`)
 in both languages and themes; generic form-control font resets must not demote it.
 
