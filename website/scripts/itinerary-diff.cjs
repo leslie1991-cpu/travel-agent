@@ -58,6 +58,9 @@ function inventory(data) {
       }
     }
     const sections = value.sections ?? {};
+    for (const [order, person] of (sections.overview?.participants ?? []).entries()) {
+      add(trip, 'participant', { ...person, order }, { id: person.id });
+    }
     if (sections.overview?.dailyTopics !== undefined) {
       add(trip, 'topic-policy', { dailyTopics: sections.overview.dailyTopics }, { id: 'daily-topics' });
     }

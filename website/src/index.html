@@ -422,6 +422,18 @@
  .planning-list{margin:10px 0;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:10px}
  .planning-list h3{font-size:var(--text-support);margin:0}.planning-list ul{padding-inline-start:18px;margin:6px 0}.planning-list p{margin:4px 0;font-size:var(--text-support)}
  @media(prefers-reduced-motion:reduce){html:focus-within{scroll-behavior:auto}*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
+ #trip-menu .popup{width:min(310px,calc(100vw - 30px));--avatar-rim:#fcfaf2}
+ #trip-menu .popup a.trip-link{min-height:44px;gap:6px}
+ #trip-menu .trip-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+ #trip-menu .trip-code{flex:none;white-space:nowrap}
+ #trip-menu [data-trip-participants]{display:inline-flex;flex:none}
+ .trip-participants{display:inline-flex;align-items:center;flex:none;margin-inline-start:3px;isolation:isolate;vertical-align:middle}
+ .trip-avatar{position:relative;display:inline-flex;inline-size:24px;block-size:24px;flex:none;border:2px solid var(--avatar-rim,var(--paper));border-radius:50%;background:var(--avatar-rim,var(--paper));overflow:hidden;z-index:calc(5 - var(--avatar-order,0))}
+ .trip-avatar+.trip-avatar{margin-inline-start:-6px}
+ .trip-avatar img{display:block;inline-size:100%;block-size:100%;object-fit:cover}
+ .trip-avatar.is-empty::after{content:'';position:absolute;inset:0;border:1px solid #92998e;border-radius:50%}
+ .trip-avatar.is-more{align-items:center;justify-content:center;font-size:var(--text-micro);color:#52645a}
+ #trip-menu a[aria-current=page] .trip-participants{--avatar-rim:#e4e9d9}
 </style></head><body data-trip="__TRIP_SLUG__"><main><header class="masthead"><div class="masthead-brand"><img src="/leslie-emily.jpeg" width="27" height="27" alt=""><span class="brand">Emilie Travel</span></div><div class="utilities"><button id="language" aria-label="Change language">EN | 中文</button><button id="reload-page" type="button" aria-label="Reload page"></button><button id="appearance" type="button" aria-label="Switch to dark mode">☾</button><details id="trip-menu"><summary aria-label="Menu">☰</summary><div class="popup"><strong id="switch-label">Present/Future Trips</strong>
 <!--TRIP_LINKS-->
 <strong id="past-label">Past Trips</strong>
@@ -1875,6 +1887,19 @@ function changeLanguage(){
  document.documentElement.lang=local('zh-Hans','en');savePreference('travel-language',document.documentElement.lang);
  labels();if(view==='day')show(selectedDay);else if(view==='bookings')bookings();else if(view==='about')about();else overview();
 }
+function participantStrip(people,images){
+ if(!people?.length)return '';
+ const label=local('Travellers: ','旅伴：')+people.map(person=>text(person.name)).join(local(', ','、'));
+ return '<span class="trip-participants" role="img" aria-label="'+esc(label)+'">'+people.slice(0,4).map((person,index)=>{
+  const image=person.image&&images?.[person.image];
+  return '<span class="trip-avatar'+(!image?' is-empty':'')+'" style="--avatar-order:'+index+'" title="'+esc(text(person.name)+(!image?local(' · photo not added',' · 暂无照片'):''))+'">'+
+   (image?'<img src="'+esc(image.path)+'" width="24" height="24" alt="" loading="lazy" decoding="async">':'')+'</span>';
+ }).join('')+(people.length>4?'<span class="trip-avatar is-more" style="--avatar-order:4">+'+(people.length-4)+'</span>':'')+'</span>';
+}
+function participantImageFallback(event){
+ const image=event.target;
+ if(image.tagName==='IMG'&&image.closest('.trip-avatar')){image.parentElement.classList.add('is-empty');image.remove();}
+}
 function init(){
  try{
   const data=JSON.parse(document.getElementById('trip-data').textContent);
@@ -1899,6 +1924,7 @@ function init(){
   reload.addEventListener('click',()=>location.reload());
   document.getElementById('language').addEventListener('click',changeLanguage);
   const popup=document.querySelector('#trip-menu .popup');
+  popup.addEventListener('error',participantImageFallback,true);
   popup.querySelectorAll('.trip-link:not([data-past])').forEach(link=>link.remove());
   const orderedTrips=[...data.registry].sort((a,b)=>data.trips[a.key].days[0].date.localeCompare(data.trips[b.key].days[0].date));
   const tripLinks=orderedTrips.map(entry=>{
@@ -1906,7 +1932,7 @@ function init(){
    const start=data.trips[entry.key].days[0].date;
    const month=new Intl.DateTimeFormat('en',{month:'short',timeZone:'UTC'}).format(new Date(start));
    const dateTag=month+" '"+start.slice(2,4);
-   return '<a href="'+href+'" class="trip-link" '+(entry.key===activeTrip.key?'aria-current="page"':'')+'><span aria-hidden="true">'+esc(entry.flag)+'</span><span data-trip-name="'+esc(entry.key)+'"></span><span class="trip-code">#'+esc(entry.code+' '+dateTag)+'</span></a>';
+   return '<a href="'+href+'" class="trip-link" '+(entry.key===activeTrip.key?'aria-current="page"':'')+'><span aria-hidden="true">'+esc(entry.flag)+'</span><span class="trip-name" data-trip-name="'+esc(entry.key)+'"></span><span class="trip-code">#'+esc(entry.code+' '+dateTag)+'</span><span data-trip-participants="'+esc(entry.key)+'">'+participantStrip(data.trips[entry.key].sections.overview?.participants,data.trips[entry.key].images)+'</span></a>';
   }).join('');
   popup.querySelector('#switch-label').insertAdjacentHTML('afterend',tripLinks);
   const labelTrips=()=>popup.querySelectorAll('[data-trip-name]').forEach(label=>{
@@ -1914,6 +1940,10 @@ function init(){
    label.textContent=local(entry.name,entry.nameZh);
   });
   document.getElementById('language').addEventListener('click',labelTrips);
+  const labelParticipants=()=>popup.querySelectorAll('[data-trip-participants]').forEach(host=>{
+   const record=data.trips[host.dataset.tripParticipants];host.innerHTML=participantStrip(record.sections.overview?.participants,record.images);
+  });
+  document.getElementById('language').addEventListener('click',labelParticipants);
   labelTrips();
   const archived=[...pastTrips].sort((a,b)=>b.month.localeCompare(a.month));
   popup.querySelector('#past-label').insertAdjacentHTML('afterend',archived.map(entry=>{

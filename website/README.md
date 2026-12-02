@@ -102,6 +102,28 @@ notes or bilingual hotel-checklist notes. Normal Chat must prepare safe website
 wording in the reported cells while retaining original evidence and useful
 conditions; Codex does not silently truncate source notes to pass the gate.
 
+### Trip-menu participants
+
+Optional `overview.participants` contains source-ordered records:
+`{id: "stable-person-id", name: ["English name", "中文姓名"], image: "portrait-key"}`.
+`image` is optional; omit it for an empty outlined circle. Do not store placeholder
+strings, invent a portrait or infer membership from flights. IDs must be unique
+within the trip, names bilingual and image keys present in the existing image
+mapping with bilingual alt text. Unknown fields remain rejected. Participant
+identity and existing photo references participate in source preservation.
+
+The shared trip-menu component shows four small overlapping portraits, then a
+count for any additional participants. The containing trip link provides the
+touch/keyboard target; the stack has one translated accessible name. Missing or
+failed images fall back to empty circles. No new booking-data export permission
+is granted by the portrait feature. Membership and photo references belong in
+Sheets; files live under `dist/images/people/`.
+
+The shared Website Schema append remains pending while its workbook returns
+`notFound`; no synchronization is claimed. The checked-in source schema and
+synthetic tests cover the feature. Publication still requires live Schema/Registry
+access, fresh data/release checks and approved browser review.
+
 ### Daily topic profiles
 
 Add `cityGuide` to the existing `arrival YYYY-MM-DD` or `route YYYY-MM-DD`

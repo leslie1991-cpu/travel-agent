@@ -1161,6 +1161,7 @@ async function checkAtlasSummary() {
 }
 
 async function main() {
+  checkParticipantStrip();
   checkTravelAtlasAbout();
   await checkAtlasSummary();
   checkHotelWidgetStandard();
@@ -1177,6 +1178,38 @@ async function main() {
   checkTransferThenCheckIn();
   checkWalking(); checkDatePaging(); checkBrokenHighlightPhoto(); checkJourneyTimelineAndGuideSources(); checkContinuousJourney(); checkFlightFinanceAndJourneys(); checkBookings(); checkHighlightsAndPlanning(); await checkForecastFailure();
   console.log('Renderer regression checks passed. Browser layout remains a separate verification.');
+}
+
+function checkParticipantStrip() {
+  const ctx=renderer(['participantStrip','participantImageFallback']);
+  const people=[{id:'one',name:['Alex','小艾'],image:'alex'},{id:'two',name:['Sam','小森'],image:'sam'},
+    {id:'three',name:['Robin','小林']},{id:'four',name:['Taylor','小陶']}];
+  const images={alex:{path:'/images/example/alex.webp'},sam:{path:'/images/example/sam.webp'}},before=JSON.stringify({people,images});
+  assert.equal(ctx.participantStrip(undefined,images),'');
+  assert.equal(ctx.participantStrip([],images),'');
+  for(const language of ['en','zh-Hans']) {
+    ctx.document.documentElement.lang=language;
+    const markup=ctx.participantStrip(people,images);
+    assert.equal((markup.match(/class="trip-avatar/g)??[]).length,4);
+    assert.equal((markup.match(/<img /g)??[]).length,2);
+    assert.equal((markup.match(/is-empty/g)??[]).length,2);
+    assert.match(markup,language==='en'?/Travellers: Alex, Sam, Robin, Taylor/:/旅伴：小艾、小森、小林、小陶/);
+    assert.doesNotMatch(markup,/<button|<a /,'Avatar dots belong to the trip link, not tiny separate controls');
+    assert.match(markup,/alt=""/,'The group provides the accessible name without repeated image labels');
+    const missing=ctx.participantStrip([{id:'one',name:['Alex','小艾'],image:'unknown'}],images);
+    assert.doesNotMatch(missing,/<img|src=/);assert.match(missing,/is-empty/);
+    const extra=ctx.participantStrip([...people,{id:'five',name:['Fifth','第五位']}],images);
+    assert.match(extra,/is-more/);assert.match(extra,/>\+1</);
+  }
+  ctx.document.documentElement.lang='en';
+  assert.match(ctx.participantStrip([{id:'one',name:['Name <script>','姓名']}],{}),/Name &lt;script&gt;/);
+  const classes=[],image={tagName:'IMG',closest:()=>true,parentElement:{classList:{add:value=>classes.push(value)}},remove(){this.removed=true;}};
+  ctx.participantImageFallback({target:image});assert.deepEqual(classes,['is-empty']);assert.equal(image.removed,true);
+  assert.equal(JSON.stringify({people,images}),before);
+  assert.match(html,/\.trip-avatar\+\.trip-avatar\{margin-inline-start:-6px/);
+  assert.match(html,/width:min\(310px,calc\(100vw - 30px\)\)/);
+  assert.match(sourceForFunction('init'),/participantStrip\(data\.trips\[entry\.key\]/);
+  console.log('Participant strips use source-ordered portraits/blank circles, bilingual accessible names, extra-person counts, missing-image fallback and immutable data. Browser geometry remains separate.');
 }
 
 main().catch(error => { console.error(error.message); process.exitCode = 1; });

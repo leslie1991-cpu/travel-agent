@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants',
+  'overview.participants[]': 'id name image',
   'overview.artwork': 'subject place season source',
   'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost',
   'stays.*.cost': 'currency totalMinor travellers nights',
@@ -315,6 +316,16 @@ function sectionKeys(sections, trip, options) {
       keys(value, name, trip + '/' + name, options);
       if (name === 'overview' && value.timelineTiming !== undefined) assert.equal(value.timelineTiming, 'planned', 'Unsupported timeline timing policy');
       if (name === 'overview' && value.dailyTopics !== undefined) assert.equal(value.dailyTopics, 'required', 'Unsupported daily topic policy');
+      if (name === 'overview' && value.participants !== undefined) {
+        assert.ok(Array.isArray(value.participants), 'Expected participants array: ' + trip + '/overview.participants');
+        const ids = new Set();
+        for (const person of value.participants) {
+          assert.match(person.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable participant ID: ' + trip);
+          assert.ok(!ids.has(person.id), 'Duplicate participant ID: ' + trip);
+          ids.add(person.id); pair(person.name, trip + '/overview.participants.name');
+          if (person.image !== undefined) assert.match(person.image, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Expected participant image key: ' + trip);
+        }
+      }
       if (name === 'stays') for (const [stay, details] of Object.entries(value)) {
         if (details.cost === undefined) continue;
         const cost = details.cost, label = trip + '/stays/' + stay + '.cost';
@@ -564,3 +575,10 @@ function dailyTopics(trip, label) {
   }
 }
 module.exports.dailyTopics = dailyTopics;
+
+function participantImages(trip, label) {
+  for (const person of trip.sections.overview?.participants ?? []) {
+    if (person.image !== undefined) assert.ok(Object.hasOwn(trip.images ?? {}, person.image), 'Unknown participant image key: ' + label + '/' + person.id);
+  }
+}
+module.exports.participantImages = participantImages;

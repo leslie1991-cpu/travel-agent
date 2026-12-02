@@ -73,6 +73,7 @@ for (const { key, href, flag } of data.registry) {
   schema.timelineTiming(data.trips[key], key);
   schema.bilingualTitles(data.trips[key], key);
   schema.dailyTopics(data.trips[key], key);
+  schema.participantImages(data.trips[key], key);
   const overview = sections.overview;
   if (overview?.mapProvider !== undefined) {
     assert.ok(['google', 'amap'].includes(overview.mapProvider), 'Unexpected map provider: ' + key);
@@ -210,6 +211,7 @@ for (const { key, href, flag } of data.registry) {
   }
 
   checkImage(sections.overview?.image);
+  for (const person of sections.overview?.participants ?? []) checkImage(person.image);
   for (const [date, arrival] of Object.entries(sections.arrival)) {
     assert.ok(dates.has(date) && arrival.title && arrival.start && arrival.end && arrival.legs.length, 'Incomplete arrival on ' + date);
     if (arrival.direction) checkDirections(arrival.direction);

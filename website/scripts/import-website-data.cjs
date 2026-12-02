@@ -235,6 +235,7 @@ function importTrip(rows, key) {
   schema.timelineTiming(imported, key);
   schema.bilingualTitles(imported, key);
   schema.dailyTopics(imported, key);
+  schema.participantImages(imported, key);
   return imported;
 }
 
