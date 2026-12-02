@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants attractionPhotos quiz',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants attractionPhotos quiz scheduleEditor',
+  'overview.scheduleEditor': 'endpoint',
   'overview.quiz': 'id title questions versionIds themes sync',
   'overview.quiz.sync': 'endpoint',
   'overview.quiz.themes[]': 'id title icon questionIds',
@@ -327,6 +328,10 @@ function sectionKeys(sections, trip, options) {
       if (name === 'overview' && value.timelineTiming !== undefined) assert.equal(value.timelineTiming, 'planned', 'Unsupported timeline timing policy');
       if (name === 'overview' && value.dailyTopics !== undefined) assert.equal(value.dailyTopics, 'required', 'Unsupported daily topic policy');
       if (name === 'overview' && value.attractionPhotos !== undefined) assert.equal(value.attractionPhotos, 'required', 'Unsupported attraction photo policy');
+      if (name === 'overview' && value.scheduleEditor !== undefined) {
+        assert.ok(value.scheduleEditor && typeof value.scheduleEditor === 'object' && !Array.isArray(value.scheduleEditor), 'Expected schedule editor configuration: '+trip);
+        assert.match(value.scheduleEditor.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed owner schedule editor endpoint: '+trip);
+      }
       if (name === 'overview' && value.participants !== undefined) {
         assert.ok(Array.isArray(value.participants), 'Expected participants array: ' + trip + '/overview.participants');
         const ids = new Set();

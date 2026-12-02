@@ -118,3 +118,6 @@ collapsible categories, explicit Sheets record links, one card per arrangement,
 and distinct missing/review/future-window states. Preserve source records, notes,
 finance, privacy and memory automation. External plugin synchronization remains
 pending until verified.
+
+OWNER SCHEDULING
+Leslie's website-editing scope is dates/times of individual existing stops, with constraints. Names and information stay fixed. Follow docs/schedule-editor.md: a separate Google-authenticated owner editor writes pending requests only to Schedule Requests in the existing registered workbook. It cannot modify Website Data, bookings or finance. Quiz names are not identity. Review opening hours, fixed bookings, visit durations, both affected days' journeys, meals and hotel/airport endpoints before applying and rereading a fresh-source merge. Unknown constraints stay pending. Use existing validation/release checks; no automatic publication. External plugin synchronization remains pending.

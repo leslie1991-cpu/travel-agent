@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><base target="_top"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--paper:#faf8f3;--card:#fff;--ink:#292c29;--muted:#60665e;--border:#d7dbd2;--accent:#3d583d;--font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;--text-title:1.5rem;--text-stop:1.0625rem;--text-main:1rem;--text-support:.875rem;--text-label:.8125rem;--radius:12px;--gap:12px}
+@media(prefers-color-scheme:dark){:root{--paper:#1c211d;--card:#252b26;--ink:#eff0e9;--muted:#b9c1b6;--border:#4a5349;--accent:#b6d2ac}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-family);font-size:var(--text-main);line-height:1.5}main{max-width:760px;margin:auto;padding:20px 16px 40px}h1{font-size:var(--text-title);margin:0 0 8px}h2{font-size:var(--text-stop);margin:0}p{margin:8px 0}.support{font-size:var(--text-support);color:var(--muted)}button,input,select{font:inherit;color:inherit}button,select{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;min-height:36px;max-width:100%}button{cursor:pointer}button:disabled{opacity:.6;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.toolbar,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.toolbar label{display:flex;align-items:center;gap:8px}article{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:var(--gap);margin:12px 0}label{display:block;font-size:var(--text-support)}input{display:block;width:100%;border:1px solid var(--border);border-radius:6px;background:var(--paper);padding:8px;margin:4px 0 8px;min-width:0}.schedule{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:var(--gap);margin-top:12px}.schedule select{display:block;width:100%;margin-top:4px}#review{border:1px solid var(--border);border-radius:var(--radius);padding:12px}#review:empty{display:none}#status{white-space:pre-line;overflow-wrap:anywhere}#save{border-color:var(--accent)}@media(max-width:440px){.schedule{grid-template-columns:1fr 1fr}.schedule label:first-child{grid-column:1/-1}}
+</style></head><body><main>
+<h1>Adjust schedule</h1><p class="support">Choose when an existing stop happens. Names, descriptions and bookings stay fixed.</p>
+<p class="support">Requests are saved to the existing trip workbook for constraint review. The itinerary and published site stay unchanged until the request is checked and applied.</p>
+<div class="toolbar"><label>Day <select id="day" aria-label="Choose day"></select></label><button id="reload">Reload Sheet</button></div>
+<p id="status" role="status" aria-live="polite">Reading current Sheet…</p><section id="stops"></section>
+<div class="actions"><button id="review-button" disabled>Review changes</button><button id="save" hidden>Submit schedule request</button></div><section id="review" aria-label="Proposed changes"></section>
+</main><script>
+'use strict';
+const trip = <?!= JSON.stringify(trip) ?>;
+let model, pending=[], reviewed=null, busy=false, needsReload=false, attempt=null;
+const el=id=>document.getElementById(id), clone=value=>JSON.parse(JSON.stringify(value));
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function status(text){el('status').textContent=text;}
+function controls(){el('review-button').disabled=busy||needsReload||!pending.length;el('reload').disabled=busy;el('day').disabled=busy;el('save').disabled=busy||needsReload;el('stops').querySelectorAll('input,select').forEach(input=>{input.disabled=busy||needsReload;});}
+function invalidate(){reviewed=null;el('save').hidden=true;el('review').replaceChildren();controls();}
+function draft(stop){return pending.find(p=>p.id===stop.id&&p.date===stop.date)?.value??{date:stop.date,...stop.values.timing};}
+function change(stop,value){pending=pending.filter(p=>!(p.id===stop.id&&p.date===stop.date));if(JSON.stringify(value)!==JSON.stringify({date:stop.date,...stop.values.timing}))pending.push({date:stop.date,id:stop.id,before:stop.tokens.timing,value});attempt=null;invalidate();}
+function render(){
+ el('stops').replaceChildren();
+ for(const stop of model.stops.filter(s=>s.date===el('day').value)){
+  const card=document.createElement('article'),title=document.createElement('h2');title.textContent=Array.isArray(stop.title)?stop.title[0]:stop.title;card.append(title);
+  const note=document.createElement('p');note.className='support';note.textContent=Array.isArray(stop.note)?stop.note[0]:stop.note;card.append(note);
+  if(stop.locked||stop.timingLocked){const p=document.createElement('p');p.className='support';p.textContent=stop.locked||'Fixed flight or unprepared timing · source review required';card.append(p);el('stops').append(card);continue;}
+  const group=document.createElement('div');group.className='schedule';const timing=draft(stop);
+  const dateLabel=document.createElement('label');dateLabel.textContent='Move to day';const date=document.createElement('select');date.setAttribute('aria-label','Day for '+title.textContent);
+  for(const day of model.dates){const option=document.createElement('option');option.value=day;option.textContent=day;date.append(option);}date.value=timing.date;dateLabel.append(date);group.append(dateLabel);
+  const inputs=[];
+  for(const [field,labelText,type]of [['start','Start','time'],['minutes','Minutes','number']]){
+   const label=document.createElement('label');label.textContent=labelText;const input=document.createElement('input');input.type=type;input.value=timing[field];input.required=true;
+   if(type==='number'){input.min=1;input.max=1439;input.step=1;}label.append(input);group.append(label);inputs.push(input);
+  }
+  const update=()=>change(stop,{date:date.value,start:inputs[0].value,minutes:Number(inputs[1].value)});date.addEventListener('change',update);inputs.forEach(input=>input.addEventListener('input',update));
+  card.append(group);el('stops').append(card);
+ }controls();
+}
+function accept(next){const date=el('day').value;model=next;el('day').replaceChildren();for(const value of model.dates){const option=document.createElement('option');option.value=value;option.textContent=value;el('day').append(option);}if([...el('day').options].some(o=>o.value===date))el('day').value=date;render();}
+function load(){if(pending.length&&!confirm('Discard unsaved changes and reload the Sheet?'))return;busy=true;controls();status('Reading current Sheet…');google.script.run.withSuccessHandler(next=>{pending=[];busy=false;needsReload=false;attempt=null;invalidate();accept(next);status('Current Sheet loaded.'+(next.pending?.length?' '+next.pending.length+' requests await review.':''));}).withFailureHandler(error=>{busy=false;controls();status(error.message||'Cannot read Sheet.');}).getEditor(trip);}
+el('day').addEventListener('change',render);el('reload').addEventListener('click',load);
+el('review-button').addEventListener('click',()=>{
+ if(![...el('stops').querySelectorAll('input')].every(input=>input.reportValidity()))return;
+ reviewed=clone(pending);attempt=attempt||crypto.randomUUID();
+ el('review').innerHTML='<h2>Review schedule request</h2>'+reviewed.map(change=>{const stop=model.stops.find(s=>s.date===change.date&&s.id===change.id);return '<p><strong>'+esc(Array.isArray(stop.title)?stop.title[0]:stop.title)+'</strong><br>From: '+esc(change.date+' · '+stop.values.timing.start+' · '+stop.values.timing.minutes+' min')+'<br>To: '+esc(change.value.date+' · '+change.value.start+' · '+change.value.minutes+' min')+'</p>';}).join('')+'<p class="support">Review checks: opening hours, fixed bookings, travel connections, meals and hotel endpoints. No itinerary records will be replaced by this submission.</p>';el('save').hidden=false;
+});
+el('save').addEventListener('click',()=>{
+ if(!reviewed||busy||needsReload)return;busy=true;controls();status('Validating and saving request…');
+ google.script.run.withSuccessHandler(result=>{busy=false;const conflicts=result.conflicts||[];pending=reviewed.filter(change=>conflicts.some(c=>c.id===change.id&&c.date===change.date));needsReload=conflicts.length>0;invalidate();accept(result.model);status((result.status==='pending_review'||result.status==='already_saved'?'Request saved · awaiting constraint review. ID: '+result.requestId:'No request saved.')+(conflicts.length?'\nSource changed: '+conflicts.map(c=>c.cells.map(cell=>'Website Data!'+cell).join(', ')).join('; ')+'. Reload before reviewing again.':''));}).withFailureHandler(error=>{busy=false;needsReload=true;invalidate();status(error.message||'Save not confirmed. Reload before retrying.');}).saveEditor({v:1,trip,attempt,changes:clone(reviewed)});
+});
+window.addEventListener('beforeunload',event=>{if(pending.length){event.preventDefault();event.returnValue='';}});
+load();
+</script></body></html>

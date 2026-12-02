@@ -22,3 +22,7 @@ overview.quiz.sync.endpoint is a real, verified deployment URL, never a token or
 a placeholder. Do not claim activation before actual Google deployment and
 CORS/CSP plus two-browser write/read-back tests. Keep local-only fallback and
 strict schema/privacy/preservation gates.
+
+## Owner scheduling requests
+
+Follow [owner scheduling](../docs/schedule-editor.md). The authorized scope is individual stops' dates and times, with constraints; names and information remain read-only. A separate Google-authenticated owner service may write pending requests only to Schedule Requests in the existing registered workbook, never Website Data, bookings or finance. Strict source/request validation, fixed-flight locks, conflict checks and constraint review precede any actual source merge. Requests stay pending until opening hours, fixed bookings, journeys, meals and hotel/airport endpoints are reviewed and the source update reread and validated. Keep quiz sync separate. No automatic live publication.

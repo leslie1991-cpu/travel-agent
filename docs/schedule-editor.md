@@ -1,0 +1,165 @@
+# Owner scheduling editor
+
+Leslie's approved scope is **time and day changes for individual existing
+stops**, with constraints. Names, descriptions, photos, booking information and
+other content stay fixed. This supersedes the earlier suggestion to expose
+editable names/notes. Whole-day swaps and adding/deleting visits are outside
+this editor's scope.
+
+## Current implementation and boundary
+
+The owner-only editor submits date/start/duration **requests**, not automatic
+itinerary changes. Requests go to the fixed `Schedule Requests` tab in the
+existing registered trip workbook. This is a review queue, not a second travel
+database. `Website Data` remains authoritative. Direct, unconstrained day moves
+are deliberately not implemented: moving a card can invalidate its incoming
+and outgoing transport, hotel context, meals, opening hours and reservations.
+The existing source has no comprehensive machine-readable availability/route
+constraint model. A valid clock sequence alone cannot prove a feasible trip.
+
+The UI shows immutable stop information, the existing trip dates, start and
+duration. It offers a before/after review and labels the saved result
+`pending_review`. Booked-flight cards, split overlays, duplicate identities,
+missing prepared activity timing and trips without the planned timing policy
+are read-only. It never changes a hotel, booking, finance formula, attraction,
+document, map or either language's source text.
+
+Same-day proposals run the exact existing importer, source/public schema,
+public privacy projection, full-source preservation and chronology validators.
+Cross-day proposals validate the current source and request shape and remain
+pending route review; **no cross-day candidate is represented as validated or
+applied**. Neither kind is automatically applied. Every pending request also
+needs opening-hour and fixed-booking review. Nothing is published automatically.
+
+## Separation and authentication
+
+Deploy this as a **separate owner-only Apps Script project**. Never add itinerary
+writes to the public quiz service or replace its existing deployment. Use Google
+sign-in, `MYSELF` access and `USER_ACCESSING` execution. Every RPC independently
+checks active and effective Google identities against a private `EDITOR_OWNER`
+Script Property; blank/mismatched identities fail closed. Self-selected quiz
+names are never authentication. There are no browser OAuth tokens, app secrets,
+third-party services or new trip workbooks.
+
+`EDITOR_TRIPS` enables reviewed slugs only. Each request resolves the current
+workbook through the existing Trip Registry; the browser cannot supply workbook
+IDs, ranges, source values or arbitrary JSON paths. The service can write only
+the fixed request tab, with RAW literal values, a script lock, request IDs,
+idempotency hashes, limits and exact read-back. The source itself is never
+written. Google manual edits are not serialized by a script lock; the final
+source reread detects changes during proposal validation, and source revisions
+must be checked again before applying a request. A network failure can leave
+a saved request: inspect the request ID/history before retrying.
+
+Prepared Stop IDs in K are preferred. For legacy rows without them, review
+requests use an exact SHA-256-derived key from immutable bilingual source
+content, excluding clocks and dates. This key is not written back as a source
+ID. Changed content invalidates the reference; duplicate keys are read-only.
+It does not permit fuzzy matching, title-based replacement or silent relocation.
+
+## Build and owner setup
+
+The public static website still has no npm runtime dependency. The editor build
+alone uses pinned `core-js-pure` (MIT) for standards URL support on Google V8.
+It bundles the **unchanged repository validators**, controlled assert/path/hash
+adapters, and the reviewed local asset-path manifest. The manifest verifies
+known asset paths; stored raster bytes remain a Node release-check obligation.
+No real source data or credentials enter the generated code. Rebuild the editor
+after schema, validation, policy or artwork changes; there is no runtime GitHub
+code download. `generated/` and `node_modules/` are ignored.
+
+```sh
+cd website/itinerary-editor
+npm ci --ignore-scripts --no-fund --no-audit
+node build.cjs
+```
+
+1. In the owner's Google account, create a separate Apps Script project. Do not
+   open or overwrite the quiz project's code.
+2. Enable the Google Sheets API service (v4) in Services. With a standard Cloud
+   project, enable the corresponding Google Sheets API there too.
+3. Copy `generated/Code.gs`, `generated/Validators.gs`, `generated/Editor.html`
+   and `generated/appsscript.json` into matching project files. Keep
+   `generated/URL-LICENSE.txt` with the distributed build as its MIT notice.
+4. Under Project Settings → Script Properties set:
+   - `EDITOR_OWNER`: the owner's exact Google account email (private).
+   - `EDITOR_TRIPS`: `["jp3","cn4"]`, after verifying both Registry mappings.
+   - `EDITOR_PUBLIC_FLIGHT_DETAILS`: `true` only for the existing authorized
+     public names/seats/references/ticket scope. All other exclusions remain.
+5. Deploy → New deployment → Web app. Execute as **User accessing the web app**;
+   access **Only myself**. Do not broaden access if that option is unavailable.
+   Authorize the stated Sheets and email-identity scopes with the owner account.
+6. Open the stable `/exec?trip=cn4` and `/exec?trip=jp3` URLs. Test first against
+   an owner's synthetic workbook registered in an isolated test Registry build.
+   Verify a real save/read-back and same-ID retry there. Check signed-out and
+   different-account access are denied; no `Website Data` cells may change.
+7. Only after these checks, narrow-merge the deployed `/exec` URL into the
+   existing Website Data `overview.scheduleEditor.endpoint` object and reread
+   it. Do not add a placeholder endpoint or private owner email to source data.
+   The shared About view then provides a bilingual **Adjust schedule · owner**
+   link. A visible URL is not an access control; server authentication is.
+
+This repository does not deploy Apps Script or activate Google access. Current
+Registry/Schema access must work; the editor fails closed if it does not.
+Do not report activation from Node mocks or a localhost preview.
+
+## Review and apply a request
+
+Read the current Registry, Schema, full Website Data (evaluated values) and
+Schedule Requests. Keep all snapshots and review outputs private. A read-only
+triage command checks current-source conflicts and same-day timing candidates:
+
+```sh
+node website/scripts/review-schedule-requests.cjs cn4 \
+  /private/current-cn4-rows.json /private/current-request-rows.json \
+  /private/schedule-review.json --include-public-flight-details
+```
+
+It does not write Sheets, produce an approved cross-day patch or mark requests
+applied. It outputs required checks, affected timing cells, conflicts and
+requested moves. Original private values are not printed. Its timing candidate
+is evidence for review, not permission to apply.
+
+For each requested stop, verify its exact identity/current day and the requested
+day. Preserve all fixed bookings, minimum visit durations, optional branches,
+closure/entry constraints and every visit. Verify the predecessor → stop →
+successor journeys on **both affected days**, lunch/dinner, luggage and the
+night's hotel, or destination airport for arrival/departure. No home ↔ Changi
+transfers. Do not guess an opening hour, service or travel time. If a constraint
+is unknown, keep the request pending and report it.
+
+For an approved, feasible request, prepare a narrow fresh-source merge with
+the existing data workflow. Rebind source order/IDs and journey anchors, move
+all associated overlays/guides/photos/schedules and estimates, and update all
+clock representations together. Preserve the information itself in both
+languages. Date-specific titles/artwork/weather/reading and hotel context need
+review rather than blindly following the moved card. Never remove information
+to make a candidate validate. Run strict full-source preservation/privacy,
+schema and flow checks, write narrowly, reread, and only then record the
+request's applied state/evidence. A revision conflict stays pending.
+
+The next validated Sheets build renders the applied source. Production still
+requires fresh release reads, browser QA and explicit Work Chat publication.
+
+## Verification and preview
+
+`test-itinerary-editor.cjs` is part of the Node 24 suite. It covers immutable
+content, strict scheduling payloads, fixed-flight locks, missing/duplicate
+identity behavior, chronology, independent edits and same-field conflicts,
+privacy/preservation, Apps Script URL-less validator parity, authenticated
+queue-only writes, idempotency, locking and read-back with synthetic data.
+It does not prove real Google authentication, routing or browser layout.
+
+```sh
+node website/scripts/preview-schedule-editor.cjs /private/preview/index.html
+```
+
+This synthetic UI preview has no Google connection or saves. Review at mobile
+and desktop widths, with keyboard and both system themes. Actual browser QA is
+still required; do not bypass a browser policy block.
+
+Shared Schema documentation pending access: add an owner-scheduling entry
+describing optional `overview.scheduleEditor: {endpoint}` (stable deployed
+Google Apps Script HTTPS `/exec` URL only), owner-only request writes, immutable
+content, and review-before-application. Never overwrite existing Schema rows.
+External plugin rule synchronization remains pending until independently verified.

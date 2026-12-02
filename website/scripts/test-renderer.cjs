@@ -1184,11 +1184,23 @@ function checkTimelineIcons() {
   console.log('Timeline markers show activity icons and one main transport; existing scheduled time pills remain intact.');
 }
 
+{
+ for(const language of ['en','zh-Hans']){
+  const endpoint='https://script.google.com/macros/s/synthetic-owner-editor-deployment/exec';
+  const ctx=renderer(['scheduleEditorAction','lineIcon'],{activeTrip:{key:'sample'},tripData:{sections:{overview:{scheduleEditor:{endpoint}}}}},language);
+  const out=ctx.scheduleEditorAction();
+  assert.match(out,/\?trip=sample/);assert.match(out,/target="_blank" rel="noopener"/);
+  assert.match(out,language==='en'?/Adjust schedule · owner/:/调整时间与日期 · 仅限本人/);
+  ctx.tripData.sections.overview.scheduleEditor.endpoint='https://example.org/untrusted';assert.equal(ctx.scheduleEditorAction(),'');
+  delete ctx.tripData.sections.overview.scheduleEditor;assert.equal(ctx.scheduleEditorAction(),'');
+ }
+}
+
 function checkTravelAtlasAbout() {
   for (const language of ['en', 'zh-Hans']) {
     const panel = { innerHTML: '' }, menu = { open: true }, visibility = {};
     let selected, credits = 0;
-    const ctx = renderer(['travelAtlas', 'about', 'snapshotAge', 'snapshotAgeMarkup'], {
+    const ctx = renderer(['travelAtlas', 'about', 'snapshotAge', 'snapshotAgeMarkup', 'scheduleEditorAction'], {
       document: { documentElement: { lang: language }, getElementById: () => menu },
       panel, todayPanel: visibility, dateNav: {}, dayHeading: {}, map: null,
       snapshotDate: '2099-01-01', snapshotVersion: 'synthetic-preview', sourceVerifiedAt: null,

@@ -13,7 +13,7 @@ node scripts/test-website.cjs --preview
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
-Use Node.js 24. The static application has no npm dependencies. It loads pinned Leaflet 1.9.4 from its CDN and uses the existing map and weather providers at runtime. Python is only used for the local preview server. The synthetic preview has two trips, a Day 2 illustrated weather button and a sample flight. Its second trip is at `/sample/`. The preview command refuses to overwrite an existing snapshot. Use a separate checkout or move the current generated pages and `trips.json` out before switching datasets.
+Use Node.js 24. The static application has no npm runtime dependencies. The optional owner scheduling editor build uses its own pinned development dependency; run npm ci --ignore-scripts in website/itinerary-editor before the full regression suite. It loads pinned Leaflet 1.9.4 from its CDN and uses the existing map and weather providers at runtime. Python is only used for the local preview server. The synthetic preview has two trips, a Day 2 illustrated weather button and a sample flight. Its second trip is at `/sample/`. The preview command refuses to overwrite an existing snapshot. Use a separate checkout or move the current generated pages and `trips.json` out before switching datasets.
 
 GitHub Actions runs the release validators against synthetic Sheets-shaped data and tests Day 1 numbering, the forecast window and historical fallback. It also checks for tracked generated itinerary files. For layout or interaction changes, preview narrow and desktop widths, switch between English and Chinese, open the hourly panel, collapse and expand a flight card, and use Refresh. The CI job receives no Google credentials.
 

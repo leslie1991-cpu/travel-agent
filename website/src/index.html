@@ -1305,7 +1305,7 @@ function about(){
  const date=formatter.format(new Date(snapshotDate));
  panel.innerHTML='<section class="about-page"><h2 class="view-title">'+local('About','关于')+'</h2>'+
   '<p>'+local('Emilie Travel keeps trip plans, bookings and maps in one place.','Emilie Travel 汇集行程、预订和地图。')+'</p>'+
-  travelAtlas()+
+  travelAtlas()+scheduleEditorAction()+
   '<p id="snapshot-date">'+local('Sheet snapshot','行程表快照')+' · '+esc(date)+snapshotAgeMarkup(snapshotDate)+(snapshotVersion?' · '+esc(snapshotVersion):'')+'</p>'+
   '<p>'+local('Last verified Sheets refresh','最近验证的表格同步')+' · '+(sourceVerifiedAt?esc(formatter.format(new Date(sourceVerifiedAt))):
    local('Unverified preview snapshot','未经验证的预览快照'))+'</p>'+
@@ -1314,6 +1314,12 @@ function about(){
  renderAtlasStats();
  mountAtlasExplore();
  window.scrollTo(0,0);
+}
+function scheduleEditorAction(){
+ const endpoint=tripData.sections.overview?.scheduleEditor?.endpoint;
+ if(typeof endpoint!=='string'||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/.test(endpoint))return '';
+ const url=new URL(endpoint);url.searchParams.set('trip',activeTrip.key);
+ return '<div class="doc-actions"><a class="action compact-row" href="'+esc(url.href)+'" target="_blank" rel="noopener">'+lineIcon('clock')+local('Adjust schedule · owner','调整时间与日期 · 仅限本人')+'</a></div>';
 }
 function renderPhotoCredits(){
  const credits=document.getElementById('photo-credits');

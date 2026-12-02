@@ -95,9 +95,13 @@ keep actual spending, hotel planning costs and document privacy separate.
 
 ## Authorised quiz-results writes
 
-See docs/quiz-results-sync.md. Website write-back is permitted only for bounded
+See docs/quiz-results-sync.md. Quiz write-back is permitted only for bounded
 quiz progress and server-computed scores in the fixed Quiz Results tab of each
 existing trip workbook. Website Data, itinerary, booking and finance records stay
 read-only from the website. Preserve existing results/headers; never add fake
 participant scores or put results into trip exports. Record setup separately from
 actual Apps Script deployment and successful cross-phone verification.
+
+## Owner scheduling requests
+
+Leslie clarified: editing means times and days of individual existing stops, with constraints; names and information are fixed. Follow docs/schedule-editor.md. The separate Google-authenticated owner service writes only pending requests to Schedule Requests in the existing registered workbook. It does not write Website Data. Requests do not authorize removing visits, moving fixed bookings or guessing routes. Review opening hours, durations, reservations, predecessor/successor connections on both days, meals and hotel/airport endpoints before applying a fresh-source merge. Reread and validate actual source writes before marking a request applied. Keep requests/raw data out of GitHub and public trip exports. External plugin synchronization remains pending.

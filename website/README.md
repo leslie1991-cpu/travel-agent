@@ -646,3 +646,7 @@ existing local-only behaviour remains. Shared scores are server-calculated,
 acknowledged summaries, not client-claimed totals. No itinerary/booking/finance
 writes or score export is permitted. Shared schema documentation must be appended
 and reread when access is restored; code tests do not establish deployment.
+
+## Owner scheduling editor
+
+See [owner scheduling](../docs/schedule-editor.md) for the separately authenticated Google editor, build/setup instructions, optional `overview.scheduleEditor: {endpoint}` launch setting, request-only write scope and constraint review. Names and information remain read-only; dates/times of individual existing stops can be requested. Requests are not applied itineraries. No current endpoint has been activated by this implementation; do not put placeholders or owner account details into Website Data. Shared Schema documentation is pending access; no documentation cells were changed.
