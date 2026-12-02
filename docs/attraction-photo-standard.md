@@ -40,9 +40,11 @@ Enable `overview.attractionPhotos: "required"` and keep it enabled. For example:
 `guide.gallery[].image`, then the first `images[]` entry. Existing galleries and
 illustrations stay intact.
 
-Do not repeat the summary thumbnail in the trailing expanded photo strip, including
-image-key aliases that resolve to the same stored path. Keep distinct extra photos,
-the Highlights & photos gallery and every source image reference intact.
+Do not repeat the summary thumbnail in an expanded photo strip, including
+image-key aliases that resolve to the same stored path. Put distinct existing
+`images[]` photographs into the shared captioned Highlights & photos grid,
+preserving the existing gallery and every source image reference. No legacy
+uncaptioned strip remains on attraction cards.
 
 Expanded-only highlights, proposed image searches,
 source-page links and day-banner artwork do not fulfil this requirement.

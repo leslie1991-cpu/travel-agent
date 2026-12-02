@@ -35,7 +35,7 @@ function renderer(functions, additions = {}, language = 'en') {
   });
   context.dinnerVoteStates=new Map();
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['travellerIdentity','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['travellerIdentity','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -1428,7 +1428,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
 {
  const tripData={sections:{route:{}},schedules:{},images:{actual:{path:'/images/example/photo.webp',alt:['Garden pond','花园池塘']},alias:{path:'/images/example/photo.webp',alt:['Same pond','同一池塘']},art:{path:'/images/example/art.webp',alt:['Illustration','插画']}}};
  const ctx=renderer(['routeStop','image','timedStop','timelineMarker','timelineIcon','activityIcon','lineIcon','formatTimes','readableParagraph'],{
-  tripData,journeyGroups:()=>'',routeLeg:()=>'',walkingDetails:()=>'',attractionGuide:guide=>ctx.readableParagraph(guide?.about)+ctx.readableParagraph(guide?.aboutExtended),bookedFlightForStop:()=>null,bookedHotelForStop:()=>null
+  tripData,journeyGroups:()=>'',routeLeg:()=>'',walkingDetails:()=>'',attractionGuide:guide=>ctx.readableParagraph(guide?.about)+ctx.readableParagraph(guide?.aboutExtended)+(guide?.gallery??[]).map(item=>ctx.image(item.image)).join(''),bookedFlightForStop:()=>null,bookedHotelForStop:()=>null
  });
  const stop={title:['Garden','花园'],type:['Attraction','景点'],time:['10:00','10:00'],photo:'actual',guide:{about:['A historic garden beside the river.','河边的历史园林。'],aboutExtended:['More garden history.','更多园林历史。'],gallery:[{image:'art'}]},timing:{start:'10:00',minutes:60}};
  const original=JSON.stringify({tripData,stop});
@@ -1465,6 +1465,36 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.doesNotMatch(unsafe,/<script>|<b>文字/,'Description is escaped plain text');
  }
  assert.equal(JSON.stringify({tripData,stop}),original);
+}
+
+// Every attraction photo entry point shares the captioned A/B grid.
+{
+ const images={};for(let i=0;i<5;i++)images['photo'+i]={path:'/images/example/subject-'+i+'.webp',alt:['Subject '+i,'主题 '+i],source:'https://example.org/photo-'+i};
+ images.alias={...images.photo1};
+ const ctx=renderer(['attractionPhotoGuide'],{tripData:{images}});
+ const stop={photo:'photo0',images:['photo0','photo1','alias','photo2','unknown'],guide:{about:['Introduction','简介'],gallery:[{image:'photo1',label:['Original caption','原始说明']}],highlights:[{image:'photo2',label:['Highlight','亮点']}]}};
+ const before=JSON.stringify(stop);assert.equal(ctx.attractionPhotoGuide(stop),stop.guide,'Existing gallery/highlight assets do not gain duplicate captions');
+ const extended={...stop,images:[...stop.images,'photo3','photo4']},snapshot=JSON.stringify(extended),result=ctx.attractionPhotoGuide(extended);
+ assert.deepEqual(plain(result.gallery),[stop.guide.gallery[0],{image:'photo3',label:images.photo3.alt,source:images.photo3.source},{image:'photo4',label:images.photo4.alt,source:images.photo4.source}]);
+ assert.equal(JSON.stringify(extended),snapshot);assert.equal(JSON.stringify(stop),before);
+ assert.deepEqual(plain(ctx.attractionPhotoGuide({photo:'photo0',images:['photo0','photo1','alias']})),{gallery:[{image:'photo1',label:images.photo1.alt,source:images.photo1.source}]},'Photo-only attractions gain the same named disclosure, not a trailing strip');
+ const {auditAttractionWidgets,attractionReviewPage}=require('./audit-attraction-widgets.cjs');
+ const date='2099-01-01',day={date,dayNumber:1,stops:[]};
+ const card=(name,extra={})=>({title:[name,'示例 '+name],type:['Attraction','景点'],time:['10:00','10:00'],guide:{about:['A short introduction.','简短介绍。'],facts:[['A fact.','一条知识。']]},...extra});
+ const data={registry:[{key:'example',timezone:'Asia/Singapore'}],trips:{example:{days:[day],schedules:{},images,sections:{route:{[date]:{stops:[
+  card('Three',{guide:{about:['Introduction','简介'],gallery:[1,2,3].map(i=>({image:'photo'+i,label:images['photo'+i].alt}))}}),
+  card('Four',{photo:'photo0',images:[0,1,2,3,4].map(i=>'photo'+i),optional:true}),card('Missing')
+ ]}},bookings:{secret:'PRIVATE_BOOKING_SENTINEL'},finances:{secret:'PRIVATE_FINANCE_SENTINEL'}}}}};
+ const original=JSON.stringify(data),audit=auditAttractionWidgets(data,html);
+ assert.deepEqual([audit.summary.total,audit.summary.layoutA,audit.summary.layoutB,audit.summary.incomplete],[3,1,1,1]);
+ assert.equal(JSON.stringify(data),original);assert.equal(audit.records[2].layout,null,'Missing source photos cannot masquerade as A/B');
+ const page=attractionReviewPage(audit,html);assert.doesNotMatch(page,/PRIVATE_BOOKING_SENTINEL|PRIVATE_FINANCE_SENTINEL/);
+ assert.doesNotThrow(()=>new vm.Script(page.match(/<script>\n([\s\S]*?)<\/script>/)[1]));
+ const future=structuredClone(data);future.trips.example.days.push({date:'2099-01-02',dayNumber:2,stops:[{title:'Future garden',titleZh:'未来花园',type:'Visit',typeZh:'景点',time:'11:00',timeZh:'11:00',note:'Future visit note',noteZh:'未来参观说明'}]});
+ const fallbackAudit=auditAttractionWidgets(future,html);assert.equal(fallbackAudit.summary.total,4);assert.match(fallbackAudit.records[3].cards['zh-Hans'],/未来花园/);assert.match(fallbackAudit.records[3].cards['zh-Hans'],/未来参观说明/);
+ future.trips.example.sections.route['2099-01-02']={stops:[card('Different stop')]};
+ const omitted=auditAttractionWidgets(future,html);assert.equal(omitted.summary.unrenderedSourceAttractions,1,'Omitting a future source attraction from overlays cannot hide it from review');
+ console.log('All-attraction review: A/B completeness, optional cards, source-only image lists, caption/source retention, alias deduplication, private-data exclusion and immutable sources passed.');
 }
 
 // The grouped tab selects one flight by source identity, including same-date services.

@@ -134,6 +134,13 @@ disclosures, date navigation and Hourly controls.
 
 Every major attraction card, including optional attractions, uses the shared Uji photo treatment. Follow [the attraction photo standard](../docs/attraction-photo-standard.md); retain compact summary geometry and preserve existing gallery content. Photo subject/licence review and rendered browser QA remain required.
 
+Expanded photos use the approved A (three-photo) or B (four-photo) captioned grid.
+Include distinct existing stop images in Highlights & photos rather than a
+trailing uncaptioned strip. Captions retain the shared supporting role; Story &
+context and Visit details remain closed initially. Review every current/future
+card with the strict all-attraction audit; incomplete source galleries remain
+reported gaps, never fabricated slots or a claimed completed layout.
+
 ## Travel map framing
 
 Use the conventional rectangular Web Mercator world map, with straight

@@ -2747,15 +2747,25 @@ function bookedHotelForStop(stop,date,source=canonicalStop(stop,date)){
 function stopPhoto(stop){
  return stop.photo??stop.guide?.gallery?.find(item=>item.image)?.image??stop.images?.[0];
 }
+function attractionPhotoGuide(stop){
+ const guide=stop.guide,primaryPath=tripData.images?.[stopPhoto(stop)]?.path;
+ const seen=new Set([...(guide?.highlights??[]),...(guide?.gallery??[])].map(item=>tripData.images?.[item.image]?.path).filter(Boolean));
+ const extra=[];
+ for(const key of stop.images??[]){
+  const asset=tripData.images?.[key];
+  if(!asset||asset.path===primaryPath||seen.has(asset.path))continue;
+  seen.add(asset.path);
+  extra.push({image:key,label:asset.alt,...(asset.source?{source:asset.source}:{})});
+ }
+ return extra.length?{...guide,gallery:[...(guide?.gallery??[]),...extra]}:guide;
+}
 function routeStop(stop,index,day){
  const source=stop.sourceOrder?day.stops[stop.sourceOrder-1]:null;
  stop={...source,...stop};
  const {guide,choices,suggestions}=stop;
  const optional=stop.optional??/optional|可选/i.test(text(stop.type)+' '+text(stop.time));
  const timingLabel=stop.timing?local('Planned','计划时间')+(optional?local(' · Optional',' · 可选'):''):undefined;
- const photo=stopPhoto(stop),primaryPath=tripData.images?.[photo]?.path;
- const extraImages=(stop.images??[]).filter(key=>key!==photo&&(!primaryPath||tripData.images?.[key]?.path!==primaryPath));
- const photos=extraImages.length?'<div class="photo-strip">'+extraImages.map(key=>image(key)).join('')+'</div>':'';
+ const photo=stopPhoto(stop);
  const warnings=guide?.closureWarnings?.length?'<aside class="closure-warning">'+guideList(local('Closure notices','关闭提示'),guide.closureWarnings)+'</aside>':'';
  const route=tripData.sections.route[day.date];
  const first=!(route?.stops??[]).slice(0,index).some(item=>item.sourceOrder===stop.sourceOrder);
@@ -2765,9 +2775,10 @@ function routeStop(stop,index,day){
  const flight=bookedFlightForStop(stop,day.date,identity),hotel=bookedHotelForStop(stop,day.date,identity);
  const attraction=Boolean(photo)||/attraction|visit|shopping|景点|参观|购物/i.test([identity.type,stop.type].flat().join(' '));
  const description=attraction&&!flight&&!hotel&&!journeyCoversTransfer?text(guide?.about):undefined;
+ const displayGuide=attraction&&!flight&&!hotel&&!journeyCoversTransfer?attractionPhotoGuide(stop):guide;
  const note=String(text(stop.note)??'').trim()===String(text(guide?.about)??'').trim()?'':stop.note;
- const body=readableParagraph(note)+warnings+(flight?'':walkingDetails(stop.walking))+attractionGuide(description?{...guide,about:undefined}:guide)+
-  (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+(flight?'':photos)+
+ const body=readableParagraph(note)+warnings+(flight?'':walkingDetails(stop.walking))+attractionGuide(description?{...displayGuide,about:undefined}:displayGuide)+
+  (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
  const groups=first?journeyGroups(route,'before',stop.sourceOrder,journeyCoversTransfer?body:''):'';

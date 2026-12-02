@@ -34,9 +34,9 @@ text, horizontal prose scrolling or fixed content heights.
 
 ## Approved photo layouts and captions
 
-Leslie approved either photo layout: one row of three images, or two rows of
-two images. Choose based on the number of distinct relevant photos and the
-available width; neither layout is mandatory for every attraction. Keep captions
+Leslie approved either photo layout: A, one row of three images, or B, two rows of
+two images. Every attraction must be reviewed against these choices; select the
+appropriate layout from distinct relevant source photos and available width. Keep captions
 and their brief supporting copy beneath their own image, using the shared
 `--text-support` role (14px), medium weight for the caption title and normal
 weight for its supporting copy. Do not shrink text further to force a layout.
@@ -49,6 +49,14 @@ three-column row when the guide body is at least 420px wide; narrower content
 uses two columns. Four images use two columns. One or two images remain one or
 two images; longer galleries retain every image. Never invent a fourth image
 for a three-image phone layout or truncate a larger gallery to fit a mockup.
+
+Incomplete or larger source galleries are preservation fallbacks, not completed
+A/B reviews. Report their exact source gaps instead of claiming compliance.
+`attractionPhotoGuide` also brings distinct existing `stop.images[]` photographs
+into this same disclosure, using their prepared bilingual image alt text as
+captions and retaining source links. Exclude the summary thumbnail and exact
+asset aliases already in highlights/gallery. Do not leave an uncaptioned strip
+at the bottom of the card or edit source arrays to achieve this presentation.
 
 Group exact asset-path aliases into one picture, preserving all distinct
 captions, descriptions, closure warnings and gallery source links. Compare
@@ -74,3 +82,26 @@ A synthetic shared-component review is available with
 `node website/scripts/preview-design-standard.cjs /private/preview/design-standard/index.html`.
 Use the existing day galleries for actual prepared trip content. Neither source
 checks nor the fixture generator constitutes visual browser verification.
+
+## Review every card
+
+Run `node website/scripts/audit-attraction-widgets.cjs /private/trips.json /private/review --require-photo-layout`.
+The read-only audit enumerates every effective attraction/shopping card and
+every prepared guide (including food and guides attached to transport). It uses
+the actual shared renderer in English and Chinese, checks photo-grid counts,
+closed disclosures, absence of legacy strips and source immutability, and
+generates a private all-card review page and per-card report. Exit status is
+nonzero if any record lacks exactly three or four distinct linked photos.
+It also flags any source attraction omitted from the effective route overlays;
+those omissions cannot make the review appear complete. Include this strict
+audit in the attraction release review and report a nonzero result as unresolved.
+The review page can filter by trip, switch language/theme and open photo panels.
+It contains rendered attraction snippets, never the complete booking/finance
+dataset. Keep actual-trip reports and HTML out of GitHub and serve on loopback.
+
+This strict photo-completeness check supplements the existing primary-thumbnail
+coverage check. It does not replace full schema/privacy/preservation/release
+checks or certify rendered geometry, subject accuracy or image rights. Missing
+source photos remain visible in the review report; do not fill slots by copying
+the thumbnail, repeating another photo or treating research search text as an
+asset. Record Sheet cells and paths in a private source-preparation checklist.
