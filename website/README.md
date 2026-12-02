@@ -24,6 +24,12 @@ Place image files in `dist/images/<trip-slug>/` and use their root-relative path
 Optional `overview.quiz` in Website Data!M2 supplies exactly ten bilingual
 questions with four options each, a zero-based answer index, explanation and
 resolvable reading reference. See [the quiz schema and interaction standard](../docs/trip-quiz-standard.md).
+For ten versions, retain that original as Version 1 and add its nine `versionIds`.
+Store each additional `{id,title,questions}` as `quiz <id>` in a separate L:M
+configuration row; `sections.quiz[id]` is the imported form. This keeps cells
+small. Enforce ten sets of ten distinct bilingual questions, four choices each,
+matching references/IDs and strict unknown fields. The compact version picker
+retains independent progress and scores for each version in the current page.
 The application shows Launch quiz below Overview weather and on Day 1; all
 content comes from Sheets. Attempts and scores remain in page memory. Questions
 and answers are public knowledge content, not protected assessment data. Shared

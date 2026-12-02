@@ -4,6 +4,29 @@ Google Sheets owns each trip's optional `overview.quiz` object in Website Data!M
 The shared application renders it; do not hardcode real trip questions, answers,
 booking details or reading articles in application code or test fixtures.
 
+## Ten versions per trip
+
+Keep the original quiz as Version 1 in `overview.quiz`. To provide ten versions,
+add `versionIds` containing the nine additional stable quiz IDs, in display order.
+Store each additional quiz in its own L:M configuration row: L is `quiz <id>` and
+M is a complete `{id,title,questions}` JSON object with the same ten-question
+contract below. This imports as `sections.quiz[id]`. Separate cells avoid growing
+the overview beyond the Sheets cell-size limit; do not duplicate the primary
+questions or place real questions in GitHub. Preserve the original quiz intact.
+
+For example, `overview.quiz.versionIds` can contain `example-v2` through
+`example-v10`, with a matching `quiz example-v2` row for the second version.
+The version ID must match its row key. All nine IDs must resolve; orphan quiz
+rows, duplicate version IDs and unexpected fields are rejected. Require 100
+distinct bilingual question prompts and stable question IDs across all ten
+versions, rather than ten shuffled copies. Each version still has ten questions
+and every question still has four options and a valid reading reference.
+
+A single existing quiz remains valid without `versionIds`. Do not silently
+drop configured versions or questions. Preservation blocks missing records and
+reports ordering/content changes. Additional versions are additive records, so
+enabling the collection does not replace Version 1's header or questions.
+
 A quiz has a stable `id`, bilingual `title` and exactly ten `questions`. Each
 question has a stable `id`, bilingual `prompt`, exactly four bilingual `options`,
 a zero-based integer `answer` (0–3), bilingual `explanation`, and a reading
@@ -48,9 +71,15 @@ public in the client export: this is a casual knowledge quiz, not a secure exam.
   the correct/selected answer so colour is never the only feedback.
 - Award one point per correct answer, out of ten. Show a final score, all ten
   review disclosures and a Try again action that resets that attempt.
+- For collections, show one compact native Version selector above the question
+  or results, with per-version score/in-progress status and a Next version action
+  after a completed set when a later version exists. Switching versions resumes
+  their independent attempts, including an unchecked selection. Retrying resets
+  only the selected version. Do not fill the day/overview with ten launch buttons.
 - Closing and reopening the dialog on the same page resumes its attempt.
   Language/theme changes retain progress. Different trip keys never share an
-  attempt; changed quiz content invalidates stale attempts. Attempts stay in
+  attempt; different versions keep separate attempts, and changed quiz content
+  invalidates only that version's stale attempt. Attempts stay in
   page memory, not Sheets, cookies or a tracking service; a page reload resets
   them. No leaderboard, personal data collection or scoring backend is added.
 - Native Escape/focus trapping and close/backdrop dismissal return focus to the

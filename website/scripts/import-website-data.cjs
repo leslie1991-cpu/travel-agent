@@ -145,9 +145,10 @@ function importTrip(rows, key) {
     if (field || config) {
       const [section, sectionDate, extra] = String(field).split(' ');
       const dailySection = section === 'arrival' || section === 'route';
-      assert.ok(dailySection ? sectionDate && !extra : sectionNames.has(section) && !sectionDate, 'Unknown configuration field: ' + field);
-      const target = dailySection ? sections[section] : sections;
-      const id = dailySection ? sectionDate : section;
+      const quizSection = section === 'quiz';
+      assert.ok(dailySection || quizSection ? sectionDate && !extra : sectionNames.has(section) && !sectionDate, 'Unknown configuration field: ' + field);
+      const target = dailySection ? sections[section] : quizSection ? (sections.quiz ??= Object.create(null)) : sections;
+      const id = dailySection || quizSection ? sectionDate : section;
       assert.ok(!Object.hasOwn(target, id), 'Duplicate configuration field: ' + field);
       let value;
       try {
@@ -157,6 +158,7 @@ function importTrip(rows, key) {
       }
       assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'Expected a configuration object for ' + field);
       if (dailySection) assert.match(sectionDate, /^\d{4}-\d{2}-\d{2}$/);
+      if (quizSection) assert.match(sectionDate, /^[a-z][a-z0-9-]*$/, 'Expected stable quiz version ID');
       target[id] = value;
     }
 

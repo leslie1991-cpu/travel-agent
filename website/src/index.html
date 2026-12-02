@@ -509,6 +509,8 @@
  .quiz-controls button{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:4px 6px;font-size:var(--text-label);font-weight:var(--weight-medium);line-height:var(--leading-compact)}
  .quiz-controls [data-quiz-action=close]{font-size:var(--icon-control)}
  .quiz-body{padding:14px}
+ .quiz-version{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:var(--text-label);color:var(--muted)}
+ .quiz-version select{min-width:0;max-width:100%;min-height:var(--action-size-compact);padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);font-size:var(--text-label);font-weight:var(--weight-medium)}
  .quiz-caption{margin:0 0 6px;color:var(--muted);font-size:var(--text-label)}
  .quiz-progress{display:block;width:100%;height:5px;margin:0 0 18px;accent-color:var(--primary)}
  .quiz-question{min-width:0;margin:0;padding:0;border:0}
@@ -1519,44 +1521,64 @@ function tripWeatherRange(ranges){
  if(!ranges.length||ranges.some(range=>!range||!Number.isFinite(range.low)||!Number.isFinite(range.high)))return '';
  return Math.min(...ranges.map(range=>range.low))+'–'+Math.max(...ranges.map(range=>range.high))+' °C';
 }
-const tripQuizStates=new Map();
+const tripQuizStates=new Map(),tripQuizSelections=new Map();
+function quizVersions(){
+ const primary=tripData.sections.overview?.quiz;
+ return primary?[primary,...(primary.versionIds??[]).map(id=>tripData.sections.quiz?.[id]).filter(Boolean)]:[];
+}
+function currentQuiz(){
+ const versions=quizVersions();
+ return versions.find(quiz=>quiz.id===tripQuizSelections.get(activeTrip.key))??versions[0];
+}
+function quizStateKey(quiz){return JSON.stringify([activeTrip.key,quiz.id]);}
+function quizVersionPicker(){
+ const versions=quizVersions(),selected=currentQuiz();
+ if(versions.length<2)return '';
+ return '<div class="quiz-version"><label for="quiz-version">'+local('Version','版本')+'</label><select id="quiz-version" data-quiz-version>'+versions.map((quiz,index)=>{
+  const state=tripQuizStates.get(quizStateKey(quiz)),valid=state?.signature===JSON.stringify(quiz);
+  const result=valid&&state.complete?' · '+quizScore(quiz,state)+'/10':valid&&state.checked.some(Boolean)?local(' · In progress',' · 进行中'):'';
+  return '<option value="'+esc(quiz.id)+'"'+(quiz.id===selected.id?' selected':'')+'>'+local('Version ','版本 ')+(index+1)+esc(result)+'</option>';
+ }).join('')+'</select></div>';
+}
 function quizState(){
- const quiz=tripData.sections.overview?.quiz;
+ const quiz=currentQuiz();
  if(!quiz)return null;
  const signature=JSON.stringify(quiz);
- let state=tripQuizStates.get(activeTrip.key);
- if(!state||state.signature!==signature){state={signature,index:0,answers:quiz.questions.map(()=>null),checked:quiz.questions.map(()=>false),complete:false};tripQuizStates.set(activeTrip.key,state);}
+ let state=tripQuizStates.get(quizStateKey(quiz));
+ if(!state||state.signature!==signature){state={signature,index:0,answers:quiz.questions.map(()=>null),checked:quiz.questions.map(()=>false),complete:false};tripQuizStates.set(quizStateKey(quiz),state);}
  return state;
 }
 function quizLaunch(){
- return tripData.sections.overview?.quiz?'<div class="quiz-launch"><button type="button" class="action compact-row" data-launch-quiz data-quiz-id="'+esc(tripData.sections.overview.quiz.id)+'">'+lineIcon('quiz')+'<span>'+local('Launch quiz!','开始测验！')+'</span></button><small>'+local('10 questions','10 道题')+'</small></div>':'';
+ return tripData.sections.overview?.quiz?'<div class="quiz-launch"><button type="button" class="action compact-row" data-launch-quiz data-quiz-id="'+esc(tripData.sections.overview.quiz.id)+'">'+lineIcon('quiz')+'<span>'+local('Launch quiz!','开始测验！')+'</span></button><small>'+(quizVersions().length>1?local(quizVersions().length+' versions · 10 questions',quizVersions().length+' 个版本 · 每版 10 题'):local('10 questions','10 道题'))+'</small></div>':'';
 }
 function quizScore(quiz,state){
  return quiz.questions.reduce((score,question,index)=>score+(state.checked[index]&&state.answers[index]===question.answer?1:0),0);
 }
 function quizAction(action,value){
- const quiz=tripData.sections.overview?.quiz,state=quizState();
+ const quiz=currentQuiz(),state=quizState();
  if(!quiz||!state)return;
  const index=state.index;
  if(action==='select'&&!state.complete&&!state.checked[index]&&Number.isSafeInteger(value)&&value>=0&&value<4)state.answers[index]=value;
  if(action==='check'&&!state.complete&&state.answers[index]!==null)state.checked[index]=true;
  if(action==='next'&&!state.complete&&state.checked[index]){if(index===quiz.questions.length-1)state.complete=true;else state.index++;}
- if(action==='restart'){tripQuizStates.delete(activeTrip.key);quizState();}
+ if(action==='restart'){tripQuizStates.delete(quizStateKey(quiz));quizState();}
+ if(action==='version'&&quizVersions().some(quiz=>quiz.id===value)){tripQuizSelections.set(activeTrip.key,value);quizState();}
+ if(action==='next-version'){const versions=quizVersions(),next=versions[versions.findIndex(item=>item.id===quiz.id)+1];if(next){tripQuizSelections.set(activeTrip.key,next.id);quizState();}}
 }
 function quizMarkup(){
- const quiz=tripData.sections.overview?.quiz,state=quizState();
+ const quiz=currentQuiz(),state=quizState();
  if(!quiz||!state)return '';
  const header='<header class="quiz-header"><h2 id="trip-quiz-title">'+esc(text(quiz.title))+'</h2><div class="quiz-controls"><button type="button" data-quiz-action="language" aria-label="'+local('Switch to Chinese','切换至英语')+'">'+local('中文','English')+'</button><button type="button" data-quiz-action="theme" aria-label="'+local('Switch colour theme','切换主题')+'">'+'<span aria-hidden="true">◐</span>'+'</button><button type="button" data-quiz-action="close" aria-label="'+local('Close quiz','关闭测验')+'">×</button></div></header>';
  if(state.complete){
   const score=quizScore(quiz,state);
-  return header+'<div class="quiz-body"><p class="quiz-caption">'+local('Your score','你的得分')+'</p><p class="quiz-score" role="status">'+score+' / '+quiz.questions.length+'</p><p>'+local('Review your answers below, or try again.','可在下方回顾答案，或再试一次。')+'</p><div class="doc-actions"><button type="button" data-quiz-action="restart">'+local('Try again','再试一次')+'</button></div><div class="quiz-review-list">'+quiz.questions.map((question,index)=>{
+  return header+'<div class="quiz-body">'+quizVersionPicker()+'<p class="quiz-caption">'+local('Your score','你的得分')+'</p><p class="quiz-score" role="status">'+score+' / '+quiz.questions.length+'</p><p>'+local('Review your answers below, or try again.','可在下方回顾答案，或再试一次。')+'</p><div class="doc-actions"><button type="button" data-quiz-action="restart">'+local('Try again','再试一次')+'</button>'+(quizVersions().findIndex(item=>item.id===quiz.id)<quizVersions().length-1?'<button type="button" data-quiz-action="next-version">'+local('Next version','下一个版本')+'</button>':'')+'</div><div class="quiz-review-list">'+quiz.questions.map((question,index)=>{
    const correct=state.answers[index]===question.answer;
    return '<details class="quiz-review"><summary><span>'+String(index+1)+'. '+esc(text(question.prompt))+'</span><small>'+local(correct?'Correct':'Incorrect',correct?'答对':'答错')+'</small></summary><div><p>'+local('Your answer: ','你的答案：')+esc(text(question.options[state.answers[index]]))+'</p>'+(!correct?'<p>'+local('Correct answer: ','正确答案：')+esc(text(question.options[question.answer]))+'</p>':'')+'<p>'+esc(text(question.explanation))+'</p><p class="quiz-source">'+local('From: ','来源：')+esc(text(question.source.label))+'</p></div></details>';
   }).join('')+'</div></div>';
  }
  const question=quiz.questions[state.index],checked=state.checked[state.index],selected=state.answers[state.index];
  const feedback=checked?'<div class="quiz-feedback" role="status"><p><strong>'+local(selected===question.answer?'Correct!':'Not quite.',selected===question.answer?'答对了！':'还差一点。')+'</strong></p><p>'+esc(text(question.explanation))+'</p><p class="quiz-source">'+local('From: ','来源：')+esc(text(question.source.label))+'</p></div>':'';
- return header+'<div class="quiz-body"><p class="quiz-caption">'+local('Question '+(state.index+1)+' of '+quiz.questions.length,'第 '+(state.index+1)+' 题，共 '+quiz.questions.length+' 题')+'</p><progress class="quiz-progress" value="'+state.checked.filter(Boolean).length+'" max="'+quiz.questions.length+'" aria-label="'+local('Questions answered','已作答题数')+'"></progress><fieldset class="quiz-question"><legend>'+esc(text(question.prompt))+'</legend>'+question.options.map((option,index)=>{
+ return header+'<div class="quiz-body">'+quizVersionPicker()+'<p class="quiz-caption">'+local('Question '+(state.index+1)+' of '+quiz.questions.length,'第 '+(state.index+1)+' 题，共 '+quiz.questions.length+' 题')+'</p><progress class="quiz-progress" value="'+state.checked.filter(Boolean).length+'" max="'+quiz.questions.length+'" aria-label="'+local('Questions answered','已作答题数')+'"></progress><fieldset class="quiz-question"><legend>'+esc(text(question.prompt))+'</legend>'+question.options.map((option,index)=>{
   const correct=checked&&index===question.answer;
   const badge=checked&&(correct||index===selected)?'<small>'+local(correct?'Correct answer':'Your answer',correct?'正确答案':'你的答案')+'</small>':'';
   return '<label class="quiz-option'+(index===selected?' is-selected':'')+(correct?' is-correct':'')+'"><input type="radio" name="quiz-answer" value="'+index+'"'+(index===selected?' checked':'')+(checked?' disabled':'')+'><span>'+esc(text(option))+badge+'</span></label>';
@@ -1573,6 +1595,7 @@ function openTripQuiz(){
  dialog.id='trip-quiz-dialog';dialog.className='trip-quiz-dialog';dialog.setAttribute('aria-labelledby','trip-quiz-title');
  renderQuizDialog(dialog);
  dialog.addEventListener('change',event=>{
+  if(event.target.matches('[data-quiz-version]')){quizAction('version',event.target.value);renderQuizDialog(dialog);dialog.querySelector('[data-quiz-version]')?.focus();return;}
   if(!event.target.matches('input[name="quiz-answer"]'))return;
   quizAction('select',Number(event.target.value));
   const button=dialog.querySelector('[data-quiz-action="check"]');if(button)button.disabled=false;
@@ -1582,7 +1605,7 @@ function openTripQuiz(){
   if(action==='close'){dialog.close();return;}
   if(action==='language'){changeLanguage();renderQuizDialog(dialog);dialog.querySelector('[data-quiz-action="language"]')?.focus();return;}
   if(action==='theme'){const next=document.documentElement.dataset.theme==='dark'?'light':'dark';savePreference('travel-theme',next);theme(next);return;}
-  if(['check','next','restart'].includes(action)){quizAction(action);renderQuizDialog(dialog,true);return;}
+  if(['check','next','restart','next-version'].includes(action)){quizAction(action);renderQuizDialog(dialog,true);return;}
   if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();}
  });
  dialog.addEventListener('close',()=>{dialog.remove();(previous?.isConnected?previous:(view==='overview'?todayPanel:panel).querySelector('[data-launch-quiz]'))?.focus();},{once:true});

@@ -35,7 +35,8 @@ class Element {
 function signature(html) {
   const collect = pattern => [...html.matchAll(pattern)].map(match => match[1]);
   return {
-    structure: collect(/<(details|summary|button|img|time|fieldset|legend|input|progress|h[1-6])\b[^>]*>/g),
+    structure: collect(/<(details|summary|button|img|time|fieldset|legend|input|progress|select|option|h[1-6])\b[^>]*>/g),
+    quizVersions: collect(/<option value="([^"]+)"/g),
     icons: collect(/data-timeline-icon="([^"]+)"/g),
     quizzes: collect(/data-quiz-id="([^"]+)"/g),
     topicIcons: collect(/data-topic-icon="([^"]+)"/g),

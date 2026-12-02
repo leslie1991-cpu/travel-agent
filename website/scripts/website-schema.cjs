@@ -3,9 +3,12 @@ const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
   overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants attractionPhotos quiz',
-  'overview.quiz': 'id title questions',
+  'overview.quiz': 'id title questions versionIds',
   'overview.quiz.questions[]': 'id prompt options answer explanation source',
   'overview.quiz.questions[].source': 'section path label',
+  'quiz.*': 'id title questions',
+  'quiz.*.questions[]': 'id prompt options answer explanation source',
+  'quiz.*.questions[].source': 'section path label',
   'overview.participants[]': 'id name image',
   'overview.artwork': 'subject place season source',
   'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost',
@@ -74,10 +77,10 @@ for (const section of ['arrival', 'route']) {
 
 shapes['route.stops[].timing'] = 'start minutes';
 
-const dictionaries = new Set(['points', 'weather', 'stays', 'finances.byCategory',
+const dictionaries = new Set(['points', 'weather', 'stays', 'quiz', 'finances.byCategory',
   'estimatedSteps.byDate', 'estimatedSteps.perStopByDate', 'estimatedSteps.baselineStopCountByDate',
   'weatherHistory.hoursByDate']);
-const names = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'arrival', 'route', 'planning', 'itineraryRules']);
+const names = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'arrival', 'route', 'planning', 'itineraryRules', 'quiz']);
 const present = value => typeof value === 'string' && Boolean(value.trim());
 const simpleDate = /^\d{4}-\d{2}-\d{2}$/;
 const supportedCurrencies = new Set(Intl.supportedValuesOf('currency'));
@@ -276,6 +279,7 @@ function guide(value, label, checkImage, warnings) {
 }
 
 function sectionKeys(sections, trip, options) {
+  quizVersions(sections, trip);
   const cities = new Set();
   const topicNames = [new Set(), new Set()];
   for (const [name, value] of Object.entries(sections)) {
@@ -318,7 +322,6 @@ function sectionKeys(sections, trip, options) {
       });
     } else {
       keys(value, name, trip + '/' + name, options);
-      if (name === 'overview' && value.quiz !== undefined) tripQuiz(value.quiz, sections, trip + '/overview.quiz');
       if (name === 'overview' && value.timelineTiming !== undefined) assert.equal(value.timelineTiming, 'planned', 'Unsupported timeline timing policy');
       if (name === 'overview' && value.dailyTopics !== undefined) assert.equal(value.dailyTopics, 'required', 'Unsupported daily topic policy');
       if (name === 'overview' && value.attractionPhotos !== undefined) assert.equal(value.attractionPhotos, 'required', 'Unsupported attraction photo policy');
@@ -630,6 +633,32 @@ function bookingRecords(trip, label, { release = false } = {}) {
 module.exports.bookingRecords=bookingRecords;
 
 // Casual knowledge quizzes are public content; references must resolve to prepared reading text.
+function quizVersions(sections, trip) {
+  if (sections.quiz !== undefined) assert.ok(sections.quiz && typeof sections.quiz === 'object' && !Array.isArray(sections.quiz), 'Expected quiz version dictionary: ' + trip);
+  const primary = sections.overview?.quiz, extra = sections.quiz ?? {};
+  if (primary === undefined) {
+    assert.equal(Object.keys(extra).length, 0, 'Quiz versions require overview.quiz: ' + trip);
+    return;
+  }
+  tripQuiz(primary, sections, trip + '/overview.quiz');
+  const ids = primary.versionIds ?? [];
+  assert.ok(Array.isArray(ids) && (primary.versionIds === undefined || ids.length === 9), 'Expected nine additional versions for ten quizzes: ' + trip);
+  assert.equal(new Set([primary.id, ...ids]).size, ids.length + 1, 'Duplicate quiz version ID: ' + trip);
+  assert.deepEqual(Object.keys(extra).sort(), [...ids].sort(), 'Missing or unreferenced quiz version: ' + trip);
+  const seenIds = new Set(), prompts = [new Set(), new Set()];
+  for (const quiz of [primary, ...ids.map(id => {
+    assert.match(id, /^[a-z][a-z0-9-]*$/, 'Expected stable quiz version ID: ' + trip);
+    assert.equal(extra[id]?.id, id, 'Quiz version key must match its ID: ' + trip);
+    tripQuiz(extra[id], sections, trip + '/quiz.' + id);
+    return extra[id];
+  })]) for (const question of quiz.questions) {
+    assert.ok(!seenIds.has(question.id), 'Duplicate question ID across quiz versions: ' + trip); seenIds.add(question.id);
+    question.prompt.forEach((prompt, language) => {
+      const normalized = prompt.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+      assert.ok(!prompts[language].has(normalized), 'Repeated question across quiz versions: ' + trip); prompts[language].add(normalized);
+    });
+  }
+}
 function tripQuiz(quiz, sections, label) {
   assert.ok(quiz && typeof quiz === 'object' && !Array.isArray(quiz), 'Expected quiz object: ' + label);
   assert.match(quiz.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable quiz ID: ' + label);
