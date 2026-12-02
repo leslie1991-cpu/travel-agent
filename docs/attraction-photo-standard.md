@@ -1,0 +1,68 @@
+# Attraction photo standard
+
+Every major attraction has at least one relevant photograph visible on its closed
+timeline card, using the approved Uji card's existing image size and layout.
+Include optional attractions and shopping destinations. Distinctive food markets
+and other major experiences recorded as Food use `photoRequired: true`; ordinary
+meals, hotels, flights and transfers do not require attraction photos.
+
+## Source template
+
+Store files under `website/dist/images/<trip>/`. In Website Data, Y:AB maps each
+image key to a stored path and meaningful English/Chinese alt text; AE:AF records
+the photographer, licence, modification and source page. Keep image references
+and trip-specific content in Sheets, never in renderer branches.
+
+Enable `overview.attractionPhotos: "required"` and keep it enabled. For example:
+
+```json
+{
+  "sourceOrder": 1,
+  "photo": "garden-photo",
+  "images": ["garden-photo"],
+  "optional": true
+}
+```
+
+`photo` is the primary closed-card image. It takes precedence over the first
+`guide.gallery[].image`, then the first `images[]` entry. Existing galleries and
+illustrations stay intact. Expanded-only highlights, proposed image searches,
+source-page links and day-banner artwork do not fulfil this requirement.
+
+For a choose-one card, identify the pictured alternative accurately in alt text
+and include photographs of the alternatives in its expanded images/gallery.
+Never imply a museum exterior depicts its textile or automobile exhibits, or
+that an unconfirmed demonstration is guaranteed. Photographs illustrate places;
+they do not verify current weather, opening, access or future exhibit availability.
+
+## Mechanical checks
+
+- Import and public projection validate photo references, the policy, strict
+  fields, local raster paths and bilingual alt text.
+- An attraction/visit/shopping source type requires a photo even if an overlay
+  changes its type or omits its source stop. Optional attractions count too.
+  `photoRequired: true` adds coverage; `false` is rejected.
+- The release checker requires the policy on every registered trip, including
+  future trips. It checks that referenced files remain inside the asset tree and
+  contain recognised raster signatures. An absent key/file blocks release.
+- Preservation checks protect the policy, photo references and existing records.
+  Never remove/reclassify an activity, hide overflow or substitute an unrelated
+  image merely to pass coverage.
+- The Node 24 suite exercises required/optional/future/fallback cards, invalid
+  keys, missing files, bad signatures, alt text, export, preservation and primary
+  photo rendering in both languages.
+
+Run `node website/scripts/attraction-photos.cjs /private/preview/trips.json` for
+coverage, and the full `node website/scripts/test-website.cjs` suite. The release
+checker runs the same asset audit automatically.
+
+File signatures cannot prove subject, authenticity, complete decoding or usage
+rights. Review those before mapping a photograph. Actual mobile/desktop browser
+checks in both languages and themes remain required before publication. Review
+all days in the existing `/day-standard/` and `/japan-day-standard/` local pages;
+these use the real shared application rather than a separate card mockup.
+
+Report unresolved photo/rights gaps with trip, date, stop and source cell. Preserve
+the itinerary while resolving them; do not use a generic city photo for a different
+attraction. External plugin instruction synchronization remains pending until
+independently verified.

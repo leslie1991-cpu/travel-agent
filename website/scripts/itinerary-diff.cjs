@@ -61,6 +61,9 @@ function inventory(data) {
     for (const [order, person] of (sections.overview?.participants ?? []).entries()) {
       add(trip, 'participant', { ...person, order }, { id: person.id });
     }
+    if (sections.overview?.attractionPhotos !== undefined) {
+      add(trip, 'photo-policy', { attractionPhotos: sections.overview.attractionPhotos }, { id: 'attraction-photos' });
+    }
     if (sections.overview?.dailyTopics !== undefined) {
       add(trip, 'topic-policy', { dailyTopics: sections.overview.dailyTopics }, { id: 'daily-topics' });
     }

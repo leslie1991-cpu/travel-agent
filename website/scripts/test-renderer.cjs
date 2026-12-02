@@ -34,7 +34,7 @@ function renderer(functions, additions = {}, language = 'en') {
     ...additions
   });
   const helpers = ['local', 'text', 'bilingual', 'esc'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -1317,4 +1317,23 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
     assert.match(meal, /45/); assert.doesNotMatch(meal, /<details[^>]*\bopen/);
     assert.equal(ctx.journeyMeals(group, 'before'), '');
   }
+}
+
+// Primary photography stays visible before expansion in either language.
+{
+ const tripData={sections:{route:{}},schedules:{},images:{actual:{path:'/images/example/photo.webp',alt:['Garden pond','花园池塘']},art:{path:'/images/example/art.webp',alt:['Illustration','插画']}}};
+ const ctx=renderer(['routeStop','image','timedStop','timelineMarker','timelineIcon','activityIcon','lineIcon','formatTimes','readableParagraph'],{
+  tripData,journeyGroups:()=>'',routeLeg:()=>'',walkingDetails:()=>'',attractionGuide:()=>'',bookedFlightForStop:()=>null,bookedHotelForStop:()=>null
+ });
+ const stop={title:['Garden','花园'],type:['Attraction','景点'],time:['10:00','10:00'],photo:'actual',guide:{gallery:[{image:'art'}]},timing:{start:'10:00',minutes:60}};
+ const original=JSON.stringify({tripData,stop});
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  const rendered=ctx.routeStop(stop,0,{date:'2099-01-01',stops:[]});
+  const summary=rendered.match(/<summary[^>]*>([\s\S]*?)<\/summary>/)[1];
+  assert.match(summary,/src="\/images\/example\/photo.webp"/);
+  assert.match(summary,lang==='en'?/alt="Garden pond"/:/alt="花园池塘"/);
+  assert.doesNotMatch(summary,/art.webp/);
+ }
+ assert.equal(JSON.stringify({tripData,stop}),original);
 }

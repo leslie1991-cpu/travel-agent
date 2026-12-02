@@ -160,7 +160,13 @@ function rows() {
 function snapshot(itinerary = rows()) {
   return { registry: [['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Time zone', 'Spreadsheet ID'],
     ['example', 'FIX01', 'Example', '示例', '🗺️', 'Asia/Tokyo', 'fixture-example']],
-    pastTrips: [['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Month', 'Planner filename']], example: itinerary };
+    pastTrips: [['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Month', 'Planner filename']], example: [
+      ...itinerary,
+      [...Array(11).fill(''), 'overview', JSON.stringify({ attractionPhotos: 'required' })],
+      ...['2099-01-01', '2099-01-02'].map(date => [...Array(11).fill(''), 'route ' + date,
+        JSON.stringify({ stops: [{ sourceOrder: 1, photo: 'garden' }] })]),
+      [...Array(24).fill(''), 'garden', '/images/example/garden.png', 'Synthetic garden', '测试花园']
+    ] };
 }
 
 function testJourneyPreservation() {
@@ -194,6 +200,9 @@ function testImportAndRelease() {
     const app = path.join(scratch, 'website');
     for (const part of ['src', 'scripts']) fs.cpSync(path.join(__dirname, '..', part), path.join(app, part), { recursive: true });
     fs.mkdirSync(path.join(app, 'dist'), { recursive: true });
+    fs.mkdirSync(path.join(app, 'dist/images/example'), { recursive: true });
+    fs.writeFileSync(path.join(app, 'dist/images/example/garden.png'), Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9RkAAAAASUVORK5CYII=', 'base64'));
     function release(fixture, flags = []) {
       const first = path.join(scratch, 'first.json'), second = path.join(scratch, 'second.json');
       fs.writeFileSync(first, JSON.stringify({ ...fixture, retrievedAt: new Date(Date.now() - 1000).toISOString() }));
@@ -202,6 +211,13 @@ function testImportAndRelease() {
     }
     assert.notEqual(release(snapshot()).status, 0, 'First release must explicitly establish its baseline');
     assert.ok(!fs.existsSync(path.join(app, 'dist/trips.json')));
+    const withoutPhotoPolicy = snapshot();
+    withoutPhotoPolicy.example.find(row => row[11] === 'overview')[12] = '{}';
+    assert.notEqual(release(withoutPhotoPolicy, ['--initialize-baseline']).status, 0,
+      'A new trip cannot bypass attraction coverage by omitting the policy');
+    assert.match(fs.readFileSync(path.join(app, '.private/itinerary-history/last-release-error.txt'), 'utf8'),
+      /Release requires the attraction photo policy/);
+    assert.ok(!fs.existsSync(path.join(app, 'dist/trips.json')), 'An incomplete first release cannot create public output');
     let result = release(snapshot(), ['--initialize-baseline']);
     assert.equal(result.status, 0, result.stderr);
     const original = fs.readFileSync(path.join(app, 'dist/trips.json'));

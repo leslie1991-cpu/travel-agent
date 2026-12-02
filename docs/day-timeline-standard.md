@@ -93,3 +93,7 @@ It does not mark a release fresh or perform publication.
 Check both languages and themes at phone and desktop widths in an approved
 browser before publishing. Source and DOM-stub checks are not visual QA; stop
 browser interaction after a policy block and report that review as pending.
+
+## Attraction photographs
+
+Every major attraction on this timeline has a relevant photograph on the closed activity card. Follow [the attraction photo standard](attraction-photo-standard.md) for source fields, optional attractions, food-market coverage, release enforcement and the same day-review galleries.

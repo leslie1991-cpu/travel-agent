@@ -1689,6 +1689,9 @@ function bookedHotelForStop(stop,date,source=canonicalStop(stop,date)){
  const titles=[source.title,source.titleZh,stop.title,stop.titleZh].flat().map(normalize).filter(Boolean);
  return [hotel.name,hotel.nameZh].map(normalize).some(name=>name&&titles.includes(name))?hotel:null;
 }
+function stopPhoto(stop){
+ return stop.photo??stop.guide?.gallery?.find(item=>item.image)?.image??stop.images?.[0];
+}
 function routeStop(stop,index,day){
  const source=stop.sourceOrder?day.stops[stop.sourceOrder-1]:null;
  stop={...source,...stop};
@@ -1697,7 +1700,7 @@ function routeStop(stop,index,day){
  const timingLabel=stop.timing?local('Planned','计划时间')+(optional?local(' · Optional',' · 可选'):''):undefined;
  const photos=stop.images?.length?'<div class="photo-strip">'+stop.images.map(key=>image(key)).join('')+'</div>':'';
  const warnings=guide?.closureWarnings?.length?'<aside class="closure-warning">'+guideList(local('Closure notices','关闭提示'),guide.closureWarnings)+'</aside>':'';
- const photo=guide?.gallery?.find(item=>item.image)?.image??stop.images?.[0];
+ const photo=stopPhoto(stop);
  const route=tripData.sections.route[day.date];
  const first=!(route?.stops??[]).slice(0,index).some(item=>item.sourceOrder===stop.sourceOrder);
  const journeyCoversTransfer=first&&/transit|transfer|交通|接送/i.test(text(stop.type))&&

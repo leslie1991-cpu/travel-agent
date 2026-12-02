@@ -79,3 +79,7 @@ numeric hours and the documented status enums remain valid scalars. The website
 matches booking identity from source records and runs structural parity/toggle
 checks; human semantic and browser review remain separate. Google Sheets remains
 the source of truth. Do not claim external plugin synchronization until verified.
+
+## Attraction photo source contract
+
+Follow [the attraction photo standard](docs/attraction-photo-standard.md). Website Data holds primary `photo` keys, `photoRequired: true` for major experiences not typed as attractions, bilingual alt and credit/source; files remain in site storage. Keep the overview photo policy enabled, preserve existing gallery/illustration keys and all itinerary items, reread writes, and report unresolved subject/rights gaps rather than substituting an unrelated photo.

@@ -580,3 +580,7 @@ Daily-topic schema documentation follow-up: append `placeGuide.shortName` (optio
 Shared Website Schema documentation pending access: append guide `icon` (optional enum of the shared topic icon keys above, book fallback for legacy records; source-selected, same in both languages/themes, strict unknown icon rejection). No shared documentation cell changed while the workbook remains inaccessible.
 
 Use `globe` for geography topics (cities, regions, islands and geographic features); keep topic-specific transport, food, culture and craft icons for those subjects. Append the globe option to the pending shared icon documentation when workbook access is restored.
+
+### Required attraction photos
+
+Follow [the attraction photo standard](../docs/attraction-photo-standard.md). Enable `overview.attractionPhotos: "required"` in every trip. Set a stop’s `photo` to its primary stored image key and `photoRequired: true` for major experiences classified as Food. Y:AB stores image mappings and bilingual alt; AE:AF stores attribution/source. Import/export validate coverage; release checks require the policy and stored raster files. Existing gallery/images fallback stays supported. Expanded-only highlights do not fulfil collapsed-card coverage.

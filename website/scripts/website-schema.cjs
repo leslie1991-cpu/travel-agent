@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants attractionPhotos',
   'overview.participants[]': 'id name image',
   'overview.artwork': 'subject place season source',
   'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost',
@@ -29,7 +29,7 @@ const shapes = {
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
   'route.dinner': 'city directionLabel from groups intro suggestedStart',
   'route.dinner.groups[][][]': 'dish image name queue rating source',
-  'route.stops[]': 'choices estimatedSteps estimatedStepsMethod guide images leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate timing meal',
+  'route.stops[]': 'choices estimatedSteps estimatedStepsMethod guide images photo photoRequired leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate timing meal',
   'route.stops[].walkingEstimate': 'distanceKm movingMinutes method',
   'route.stops[].walking': 'steps distanceKm minutes measurement kind start end entrance exit terrain stairs uphill accessibility taxiAlternative transitAlternative rest maps source difficulty',
   'route.stops[].leg': 'from icons mode preview steps title to',
@@ -316,6 +316,7 @@ function sectionKeys(sections, trip, options) {
       keys(value, name, trip + '/' + name, options);
       if (name === 'overview' && value.timelineTiming !== undefined) assert.equal(value.timelineTiming, 'planned', 'Unsupported timeline timing policy');
       if (name === 'overview' && value.dailyTopics !== undefined) assert.equal(value.dailyTopics, 'required', 'Unsupported daily topic policy');
+      if (name === 'overview' && value.attractionPhotos !== undefined) assert.equal(value.attractionPhotos, 'required', 'Unsupported attraction photo policy');
       if (name === 'overview' && value.participants !== undefined) {
         assert.ok(Array.isArray(value.participants), 'Expected participants array: ' + trip + '/overview.participants');
         const ids = new Set();
@@ -587,3 +588,5 @@ function participantImages(trip, label) {
   }
 }
 module.exports.participantImages = participantImages;
+
+module.exports.attractionPhotos = require('./attraction-photos.cjs').attractionPhotos;

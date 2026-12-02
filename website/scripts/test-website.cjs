@@ -38,7 +38,9 @@ function tripRows(start) {
       cabinBaggage: 'private-metadata-baggage', checkedBaggage: 'private-metadata-checked-baggage', seatSelection: 'private-metadata-seat-selection' }]
   };
   return [headers, day(0), day(1), illustration,
-    section('overview', { mapProvider: start === 0 ? 'google' : 'amap' }),
+    [...Array(24).fill(''), 'example-photo', '/images/jp3/temple-1.webp', 'Synthetic photo fixture', '测试照片'],
+    section('overview', { mapProvider: start === 0 ? 'google' : 'amap', attractionPhotos: 'required' }),
+    section('route ' + date(start), { stops: [{ sourceOrder: 1, photo: 'example-photo' }] }),
     section('stays', { 'Example Hotel': { nameZh: '示例酒店',
       amenities: { breakfast: true, dryer: null, gym: false, laundry: true },
       cost: { currency: start === 0 ? 'SGD' : 'JPY', totalMinor: 123457, travellers: 4, nights: 2 } } }),
@@ -97,7 +99,7 @@ function tripRows(start) {
         title: ['Hotel to garden', '酒店到花园'], legs: [{ from: ['Example Hotel', '示例酒店'],
           to: ['Example Garden', '示例花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'],
           map: start === 0 ? 'https://www.google.com/maps/' : 'https://uri.amap.com/search?keyword=example' }] }],
-      stops: [{ sourceOrder: 1, estimatedSteps: 11000, guide: { about: ['An example guide', '示例指南'],
+      stops: [{ sourceOrder: 1, photo: 'example-photo', estimatedSteps: 11000, guide: { about: ['An example guide', '示例指南'],
         sources: [{ url: 'https://example.org/source', label: ['Official source', '官方资料'] }],
         highlights: [{ label: ['Rooftop phoenix replica', '屋顶凤凰复制品'], image: 'example-art',
           description: ['Synthetic photo fixture only', '仅为测试图片'] },
@@ -166,7 +168,7 @@ function checkLiveParity(baseline) {
 async function main() {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
   if (!process.argv.includes('--preview')) {
-    for (const test of ['test-design.cjs', 'test-itinerary-flow.cjs', 'test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-timeline-timing.cjs', 'test-sheets-sync.cjs', 'test-export-policy.cjs', 'test-travel-atlas.cjs', 'test-renderer.cjs', 'test-bilingual.cjs', 'test-daily-topics.cjs', 'test-participants.cjs']) {
+    for (const test of ['test-attraction-photos.cjs', 'test-design.cjs', 'test-itinerary-flow.cjs', 'test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-timeline-timing.cjs', 'test-sheets-sync.cjs', 'test-export-policy.cjs', 'test-travel-atlas.cjs', 'test-renderer.cjs', 'test-bilingual.cjs', 'test-daily-topics.cjs', 'test-participants.cjs']) {
       execFileSync(process.execPath, [path.join(__dirname, test)], { stdio: 'inherit' });
     }
   }

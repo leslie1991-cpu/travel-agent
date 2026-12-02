@@ -18,6 +18,7 @@ if (release) {
   assert.ok(elapsed >= -60_000 && elapsed <= 15 * 60_000, 'Google Sheets source verification has expired');
 }
 const warnings = new Set();
+require('./attraction-photos.cjs').auditAttractionPhotos(data, output);
 let renderer;
 const template = fs.readFileSync(path.resolve(__dirname, '../src/index.html'), 'utf8');
 const styles = template.match(/<style>([\s\S]*?)<\/style>/)[1];
@@ -69,11 +70,13 @@ for (const [, attributes, body] of template.matchAll(/<summary([^>]*)>([\s\S]*?)
 assert.match(template, /class="action external-route compact-row"/, 'Map actions must use the compact row layout');
 for (const { key, href, flag } of data.registry) {
   const { days, sections, images, schedules } = data.trips[key];
+  if (release) assert.equal(sections.overview?.attractionPhotos, 'required', 'Release requires the attraction photo policy: ' + key + '/overview.attractionPhotos');
   schema.sectionKeys(sections, key);
   schema.timelineTiming(data.trips[key], key);
   schema.bilingualTitles(data.trips[key], key);
   schema.dailyTopics(data.trips[key], key);
   schema.participantImages(data.trips[key], key);
+  schema.attractionPhotos(data.trips[key], key);
   const overview = sections.overview;
   if (overview?.mapProvider !== undefined) {
     assert.ok(['google', 'amap'].includes(overview.mapProvider), 'Unexpected map provider: ' + key);
