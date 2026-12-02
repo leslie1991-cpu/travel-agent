@@ -20,8 +20,12 @@ Each hotel widget instead shows that stay's latest valid booking cost, prepared 
 Leslie's standing instruction: "whenever ua re done, give me a promopt to \"handover \" to wokr chat + aksing worjdchat to publih on lvie site". At task completion, include a paste-ready Work chat handover stating completed code and Sheets changes, verification results, remaining access/review checks, the PR and the existing Sites project. Include the request for Work chat to publish the verified changes to the live site after the required release checks; stop on blockers. Providing this handover does not authorize Codex to deploy or bypass review/release gates. Keep restricted-access review paused unless separately authorized. Report external travel-plugin synchronization as pending until verified.
 
 ## Itinerary rules
-Every day must account for lunch and dinner. A genuinely packed day or short
-tour break may use an explicit quick/takeaway lunch, with a feasible opportunity
+Every day must account for lunch and dinner, normally both sit-down meals.
+Lunch defaults to a 90-minute planning allowance; flag shorter allowances
+(for example 45 minutes) with the fixed constraint, or suggest a labelled
+2–3-hour relaxed lunch when the next activity leaves room after travel buffers.
+A genuinely unavoidable packed day or short tour break may use an explicit
+quick/takeaway lunch as a rare exception, with a feasible opportunity
 to obtain and eat it; never silently omit the meal. Preserve both meals through
 rescheduling. Unbooked meal times, particularly dinner, are flexible by default;
 coordinate rest, activities, dinner and return/hotel-arrival timing around real

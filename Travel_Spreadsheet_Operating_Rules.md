@@ -38,7 +38,7 @@ This is an EXAMPLE only. Confirm the actual current sheet.
 If evidence is pending rather than confirmed, do not falsely mark it confirmed. Put the precise state in Comments when a binary booking field cannot represent it.
 
 ## Daily meal planning
-Follow the canonical [daily lunch and dinner rule](docs/itinerary-flow-review.md#daily-lunch-and-dinner): preserve both meals on every day and branch, with an explicit quick/takeaway lunch when only a short break is feasible. Unbooked meal times are flexible; coordinate connected schedule changes rather than dropping meals or activities. Use prepared source evidence, report missing arrangements, and preserve existing itinerary records and newer edits. Do not infer that a flight or tour provides a meal. External plugin synchronization remains pending until verified.
+Follow the canonical [daily lunch and dinner rule](docs/itinerary-flow-review.md#daily-lunch-and-dinner): preserve both meals on every day and branch, normally sit-down. Lunch defaults to a 90-minute planning allowance; flag shorter meals with their constraint and longer 2–3-hour suggestions with the available gap after travel buffers. An explicit quick/takeaway lunch is a rare exception when an unavoidable short break prevents a proper meal. Unbooked meal times are flexible; coordinate connected schedule changes rather than dropping meals or activities. Use prepared source evidence, report missing arrangements, and preserve existing itinerary records and newer edits. Do not infer that a flight or tour provides a meal. External plugin synchronization remains pending until verified.
 
 ## Cost
 Record cost according to the sheet's existing convention. Retain currency context in comments where formatting is ambiguous.

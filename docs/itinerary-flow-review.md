@@ -27,11 +27,36 @@ to fill a checklist. Day 0 still requires the existing long-haul-red-eye rule.
 ## Daily lunch and dinner
 
 Every day must account for **both lunch and dinner**, including each branch of
-a split-party or optional plan. A busy day is not permission to silently omit
-a meal. When a day tour or genuinely packed schedule leaves only a short lunch
-break, explicitly plan a quick/takeaway lunch in that break instead of forcing
-a sit-down restaurant visit. Allow time to obtain and eat it, connect it to
-the day's actual route, and preserve the same meaning in both languages.
+a split-party or optional plan. A **sit-down lunch and sit-down dinner are the
+default almost every day**. Prefer rearranging optional sightseeing to protect
+proper meal breaks; do not silently drop an activity or sacrifice meals to pack
+more into the day. A busy day is not permission to silently omit a meal. A
+quick/takeaway lunch is a rare exception when an unavoidable day-tour schedule
+or genuinely short break prevents a proper sit-down meal. Allow time to obtain
+and eat it, connect it to the day's actual route, and preserve the same meaning
+in both languages.
+
+### Lunch duration
+
+Use **90 minutes / 1.5 hours** as the default planning allowance for lunch.
+This is Leslie's planning preference, not a claim about a restaurant booking
+or service speed; dinner does not inherit a new fixed duration from this rule.
+
+- **Shorter lunch:** flag the exception and its specific constraint, for example
+  a 45-minute lunch before a fixed tour/service starts. Check the full ordering,
+  eating and onward-travel allowance. A shorter meal is not automatically a
+  takeaway meal, nor permission to assume unusually fast restaurant service.
+- **Longer lunch:** suggest a relaxed **2–3 hours** when a useful free window
+  exists before the next activity (for example a 15:00 start). Label the longer
+  allowance and explain the available gap. Preserve travel, access/check-in
+  buffers, kitchen opening hours and fixed commitments; do not consume the
+  entire clock gap as dining time or invent a confirmed reservation.
+
+Show meaningful departures from the 90-minute default explicitly in the plan
+and review; do not silently shorten/stretch lunch while moving other stops.
+Distinguish extra dining time from a separate after-lunch rest/free-time break.
+When applying a coordinated schedule change, recompute these lunch tradeoffs
+and disclose the resulting duration along with the changed activity/meal times.
 
 Use the prepared Sheets data. A tour or flight does not automatically include
 a meal; an actual included/onboard meal or a specific break needs source
