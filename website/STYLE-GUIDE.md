@@ -157,3 +157,7 @@ All areas for the complete extent. Every supplied place stays selectable;
 selecting a distant place focuses it, with an explicit offscreen-place count
 when records lie beyond the focused view. Never delete or relocate history
 to improve the crop.
+
+Country-map place buttons show only the supplied place name. Omit administrative
+type suffixes such as state, island or region; retain the underlying sourced
+area-versus-city distinction and regional boundary highlighting.

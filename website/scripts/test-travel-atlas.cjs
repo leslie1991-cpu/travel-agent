@@ -197,6 +197,14 @@ assert.match(template,/\.atlas-country-context\{[^}]*stroke-width:\.75;[^}]*poin
 assert.match(template,/\.atlas-country-map\{[^}]*overflow:hidden;border-radius:inherit/,'Clip context at the rounded map viewport');
 assert.match(context.atlasCountryMarkup(explore, 'AAA', 1), /data-atlas-place="1" aria-pressed="true"/);
 assert.match(context.atlasCountryMarkup(explore, 'AAA', 1), /class="atlas-visit-area is-selected"/);
+for(const lang of ['en','zh-Hans']){
+ context.document.documentElement.lang=lang;
+ const areaMarkup=context.atlasCountryMarkup(explore,'AAA',1);
+ assert.match(areaMarkup,/>Example island<\/button>/,'Place controls use the supplied name without a type suffix');
+ assert.doesNotMatch(areaMarkup,/>Example island · /);
+ assert.match(areaMarkup,/class="atlas-visit-area is-selected"/,'Clean labels retain the supplied regional boundary');
+}
+
 assert.equal((context.atlasCountryMarkup(explore, 'AAA').match(/class="atlas-place-dot"/g)??[]).length, 1);
 assert.doesNotMatch(context.atlasCountryMarkup(explore, 'AAA', 1), /class="atlas-place-active"/, 'Regional entries highlight their boundary, not an invented city dot');
 for (const mutate of [data => data.places[0].country = 'ZZZ', data => data.places[0].point[0] = NaN,

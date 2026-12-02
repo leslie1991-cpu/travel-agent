@@ -195,3 +195,7 @@ place buttons and counts in either mode, retain selection when toggling frames,
 and preserve neighbour context. Synthetic tests must cover a mainland and a
 remote island, frame size, remote-place selection, full-area recovery and modal
 control wiring. Real-browser geometry and keyboard review remain required.
+
+Place buttons show the supplied name without an administrative-type suffix
+(for example state or island). This display simplification does not change
+regional area shading, city pins, geographic scope or source records.
