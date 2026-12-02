@@ -15,11 +15,11 @@ validate(trip());
 const compact = trip(); compact.sections.route[date].cityGuide.shortName = ['City','城市']; validate(compact);
 const boundary=trip();boundary.sections.route[date].cityGuide.shortName=['Regional culture','城市故事'];validate(boundary);
 const tooLong=trip();tooLong.sections.route[date].cityGuide.shortName=['Regional culture!','城市故事'];assert.throws(()=>validate(tooLong),/shortName/);
-compact.sections.route[date].cityGuide.icon='city';validate(compact);
+compact.sections.route[date].cityGuide.icon='globe';validate(compact);
 for(const icon of ['unreviewed','<svg>',null,5]){const invalid=trip();invalid.sections.route[date].cityGuide.icon=icon;assert.throws(()=>validate(invalid),/topic icon/);}
 const compactSource={registry:[],trips:{example:compact}};
 assert.deepEqual(projectExport(compactSource).trips.example.sections.route[date].cityGuide.shortName,['City','城市']);
-assert.equal(projectExport(compactSource).trips.example.sections.route[date].cityGuide.icon,'city');
+assert.equal(projectExport(compactSource).trips.example.sections.route[date].cityGuide.icon,'globe');
 const lostIcon=structuredClone(compactSource);delete lostIcon.trips.example.sections.route[date].cityGuide.icon;assert.throws(()=>enforcePreservation(compareItineraries(compactSource,lostIcon)),/Unapproved itinerary/);
 for(const invalid of [['Only English'],['Label is too long','城市'],['City','中文标签过长'],['','城市']]) {
  const bad=trip();bad.sections.route[date].cityGuide.shortName=invalid;

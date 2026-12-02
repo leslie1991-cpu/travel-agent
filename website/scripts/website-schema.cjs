@@ -342,7 +342,7 @@ function cityGuide(guide, label) {
   assert.ok(guide && typeof guide === 'object' && !Array.isArray(guide), 'Expected city guide object: ' + label);
   assert.match(guide.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable city guide ID: ' + label);
   for (const field of ['name', 'overview', 'history', 'culture', 'significance']) pair(guide[field], label + '.' + field);
-  if (guide.icon !== undefined) assert.ok(['book','city','overview','flight','food','cup','train','boat','shopping','attraction','waves','landscape','flower','people','music','pottery','gear','loom','gift','house','mask'].includes(guide.icon), 'Unsupported topic icon: ' + label + '.icon');
+  if (guide.icon !== undefined) assert.ok(['book','globe','city','overview','flight','food','cup','train','boat','shopping','attraction','waves','landscape','flower','people','music','pottery','gear','loom','gift','house','mask'].includes(guide.icon), 'Unsupported topic icon: ' + label + '.icon');
   if (guide.shortName !== undefined) {
     pair(guide.shortName, label + '.shortName');
     for (const [index,limit] of [[0,16],[1,4]]) assert.ok([...guide.shortName[index]].length <= limit, 'Short topic label too long: ' + label + '.shortName[' + index + ']');

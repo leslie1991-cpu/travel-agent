@@ -964,7 +964,7 @@ function checkCityGuide() {
     assert.equal((markup.match(/class="place-guide-trigger"/g)??[]).length,3);
     assert.match(markup,/data-topic-icon="book"/,'Legacy topics retain a safe fallback');
     for(const icon of ['overview','pottery'])assert.ok(markup.includes('data-topic-icon="'+icon+'"'));
-    for(const icon of ['city','overview','flight','food','cup','train','boat','shopping','attraction','waves','landscape','flower','people','music','pottery','gear','loom','gift','house','mask']){
+    for(const icon of ['globe','city','overview','flight','food','cup','train','boat','shopping','attraction','waves','landscape','flower','people','music','pottery','gear','loom','gift','house','mask']){
       const specific=ctx.renderPlaceGuides({cityGuide:{...guide,icon}});
       assert.ok(specific.includes(ctx.lineIcon(icon)),'Topic renders its chosen shared icon: '+icon);
       assert.doesNotMatch(specific,/undefined/);
