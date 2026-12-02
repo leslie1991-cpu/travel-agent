@@ -187,6 +187,10 @@ for(const language of ['en','zh'])for(const dark of [false,true]){
  assert.ok(svg.includes('viewBox="'+shipped.worldViewBox.join(' ')+'"'));
  assert.match(svg,/width="1600" height="840"/);
  assert.equal((svg.match(/class="place-pin"/g)??[]).length,summary.places);
+ for(const label of svg.matchAll(/<text x="([^"]+)" y="([^"]+)" font-size="([^"]+)">([^<]+)<\/text>/g)){
+  const width=(language==='zh'?label[4].length*Number(label[3]):label[4].length*Number(label[3])*.53)+12;
+  assert.ok(Number(label[1])-width/2>=shipped.worldViewBox[0]+11.8&&Number(label[1])+width/2<=shipped.worldViewBox[0]+shipped.worldViewBox[2]-11.8,'Context labels retain an inset at the focused frame edges');
+ }
  assert.ok(shipped.places.every(p=>inside(p.area?.bounds??[...p.point,...p.point],shipped.worldViewBox)),'All current cities, landmarks and complete region boundaries remain inside the overview');
 }
 assert.match(template,/\.atlas-art\{[^}]*aspect-ratio:40\/21/);

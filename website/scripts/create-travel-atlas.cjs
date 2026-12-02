@@ -182,6 +182,7 @@ function renderAtlas(geography, visits, { language = 'en', dark = false, overvie
     ? { paper: '#292720', ocean: '#343127', land: '#49473b', visited: '#99947b', ink: '#eee1c6', muted: '#c2b699', grid: '#6b624d', border: '#706956', accent: '#d3a17b', shades: ['#99947b', '#a39379', '#858e7c', '#a29e87'] }
     : { paper: '#f7f3e9', ocean: '#eee4cc', land: '#e4dcc5', visited: '#b8b59a', ink: '#554b38', muted: '#85775d', grid: '#b9aa87', border: '#9f947b', accent: '#9a5f45', shades: ['#b8b59a', '#c7b69b', '#abb5a0', '#c1bea9'] };
   const features = geography.features.filter(feature => feature.properties.ADM0_A3 !== 'ATA');
+  const frame = overview ? atlasExplore(geography, visits).worldViewBox : [0, 0, 1600, 940];
   const codes = new Set(features.map(feature => feature.properties.ADM0_A3));
   for (const code of visits.regions.keys()) assert.ok(codes.has(code), 'Visited region missing from map geometry');
   const continents = new Set(features.filter(feature => visits.countries.has(feature.properties.ADM0_A3)).map(feature => feature.properties.CONTINENT));
@@ -206,11 +207,13 @@ function renderAtlas(geography, visits, { language = 'en', dark = false, overvie
   candidates.reverse();
   for (const feature of candidates) {
     const p = feature.properties;
-    const [x, y] = point([p.LABEL_X, p.LABEL_Y]);
+    const [projectedX, y] = point([p.LABEL_X, p.LABEL_Y]);
     const rank = p.LABELRANK ?? 9;
     if (rank > 2) continue;
     const name = zh ? countryName(feature) : p.NAME || p.NAME_EN || p.ADMIN, size = rank <= 2 ? 15 : 12;
     const width = (zh ? name.length * size : name.length * size * 0.53) + 12;
+    // Country context labels may move inward; visited pins/areas never move.
+    const x = overview ? Math.max(frame[0]+width/2+12,Math.min(projectedX,frame[0]+frame[2]-width/2-12)) : projectedX;
     const box = { x: x - width / 2, y: y - 11, width, height: 25 };
     if (occupied.some(other => box.x < other.x + other.width && box.x + box.width > other.x &&
       box.y < other.y + other.height && box.y + box.height > other.y)) continue;
@@ -231,7 +234,6 @@ function renderAtlas(geography, visits, { language = 'en', dark = false, overvie
   const compass = '<g class="compass" transform="translate(210 625)" stroke="' + palette.muted + '" stroke-width="0.8"><circle r="36" fill="none" opacity="0.5"/><circle r="28" fill="none" opacity="0.4"/><path d="M0 -46L8 0L0 46L-8 0Z" fill="' + palette.paper + '"/><path d="M-46 0L0 -8L46 0L0 8Z" fill="' + palette.paper + '"/><path d="M0 -46L0 0L8 0Z M46 0L0 0L0 8Z M0 46L0 0L-8 0Z M-46 0L0 0L0 -8Z" fill="' + palette.muted + '"/><circle r="3" fill="' + palette.accent + '"/><text y="-55" text-anchor="middle" stroke="none" fill="' + palette.muted + '" font-size="14">' + local('N', '北') + '</text></g>';
   const stats = [[visits.countries.size, local('countries & regions', '个国家及地区')],
     [visits.placeCount, local('places visited', '处足迹')], [continents.size, local('continents', '大洲')]];
-  const frame = overview ? atlasExplore(geography, visits).worldViewBox : [0, 0, 1600, 940];
   const clip = overview ? '<rect x="'+frame[0]+'" y="'+frame[1]+'" width="'+frame[2]+'" height="'+frame[3]+'"/>' : '<rect x="30" y="45" width="1540" height="695" rx="18"/>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="'+(overview?840:940)+'" viewBox="'+frame.join(' ')+'" role="img" aria-labelledby="atlas-title atlas-desc" lang="' + (zh ? 'zh-Hans' : 'en') + '">' +
     '<title id="atlas-title">' + local('Places I have been', '去过的地方') + '</title><desc id="atlas-desc">' + xml(inventory) + '</desc>' +
