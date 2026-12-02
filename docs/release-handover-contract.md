@@ -1,8 +1,9 @@
 # Release handover contract
 
-Use one evidence packet and one publisher prompt per candidate. This is a
-proposed operating procedure; packet generation and private evidence transport
-are not automated by this document. Follow [low-friction operations](low-friction-operations.md)
+Use one evidence packet and one publisher prompt per candidate. The read-only
+[integration handover gate](handover-gate.md) validates the v2 packet and private
+evidence records. Packet generation, real checks and private evidence transport
+are not performed by that validator. Follow [low-friction operations](low-friction-operations.md)
 and the existing [release workflow](sheets-website-workflow.md). Do not weaken
 privacy, preservation or current-source validation to make publication easier.
 
@@ -71,54 +72,17 @@ Paired original reads plus a reproducible importer can establish full-source
 provenance; keep those facts explicit rather than relabeling an arbitrary old
 snapshot as the deployed source.
 
-## Public-safe manifest template
+## Machine-checked packet
 
-Placeholders below are a template, not a populated certificate. An eventual
-packet validator should reject unresolved placeholders, missing evidence and
-contradictory statuses. Never include a private folder URL in a public manifest
-unless its disclosure was explicitly reviewed.
-
-```json
-{
-  "packetVersion": 1,
-  "packetId": "<opaque-release-id>",
-  "repo": "leslie1991-cpu/travel-agent",
-  "pr": "<number>",
-  "codeSha": "<full-sha>",
-  "nodeVersion": "<pinned-node-24-version>",
-  "dependencySetup": ["<exact-clean-install-command>"],
-  "testCommands": ["<exact-command>"],
-  "checks": {
-    "regression": {"status": "not_run", "evidence": []},
-    "ci": {"status": "not_run", "evidence": []},
-    "sourceSchema": {"status": "not_run", "evidence": []},
-    "privacy": {"status": "not_run", "evidence": []},
-    "preservation": {"status": "not_run", "evidence": []},
-    "browser": {"status": "not_run", "evidence": []}
-  },
-  "privateEvidence": {
-    "packetId": "<private-evidence-id>",
-    "manifestSha256": "<digest>",
-    "baselineSha256": "<digest>",
-    "candidateSha256": "<digest>",
-    "provenanceVerified": false,
-    "publisherAccessVerified": false,
-    "approvalIds": []
-  },
-  "publication": {
-    "projectId": "appgprj_6b0bcbe570c08191a5a73132f58478d5",
-    "site": "https://leslie-emily-travel.wildalto8.chatgpt.site/",
-    "knownLiveVersion": "<verified-version>",
-    "knownLiveCommit": "<verified-sites-commit>",
-    "rollbackVersion": "<verified-version>",
-    "authorizationReference": "<specific-user-instruction>",
-    "authorizationScope": "<exact-scope>",
-    "allowed": false
-  },
-  "remainingChecks": [],
-  "blockers": []
-}
-```
+Use [packet v2 and its private evidence index](handover-gate.md). The former
+proposed v1 template is superseded and is not accepted by the gate. Real packet
+files and evidence stay private; the synthetic test fixture is not a release
+certificate. The gate requires the full requested feature scope, complete code
+and prepared source, clean Node 24 setup, exact candidate/check hashes, fresh
+evaluated reads, historical compatibility, full-source preservation and scoped
+approvals, actual publisher access and live/rollback/authorization evidence.
+It reports all independent failures together. Do not turn missing evidence into
+an assertion merely to obtain `ready:true`.
 
 ## What can be reused and what must be fresh
 

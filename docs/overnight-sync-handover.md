@@ -52,7 +52,7 @@ formulas. Append shared Schema rules only after access works. No source work was
 completed by writing this backlog. The prompt below can publish independently
 ready features only; it cannot complete the entire requested editing workflow.
 
-## Work Chat handover — activation/publication only
+## Draft publisher instructions — not ready to send
 
 > Review draft PR #11 at its exact latest tested commit in
 > leslie1991-cpu/travel-agent. Read docs/sync-build-status.md,
@@ -78,6 +78,10 @@ ready features only; it cannot complete the entire requested editing workflow.
 > https://leslie-emily-travel.wildalto8.chatgpt.site/. Rerun post-merge freshness
 > checks, verify the live commit/version and source parity, and retain rollback.
 > Keep restricted-access review paused and external plugin sync marked pending.
+
+The [v2 handover gate](handover-gate.md) must pass against real evidence before
+a final single prompt is issued. The instructions above are not a ready-to-send
+completion prompt.
 
 The handover is a future publication request subject to its gates and explicit
 publishing authorization; this build did not merge or publish PR #11.

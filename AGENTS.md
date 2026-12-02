@@ -28,6 +28,18 @@ Google/account/source/browser steps and publication scope clearly. Do not imply
 that publishing a narrower release completes unfinished itinerary editing, or
 promise that unknown source evidence or external access will resolve itself.
 
+Handover quality is a release requirement, not a wording exercise. Before
+calling the complete integration handover ready, use
+[the machine-checked handover gate](docs/handover-gate.md) with actual private
+evidence at the exact candidate SHA. Complete the requested scope, clean
+Node 24/dependency checks, historical compatibility audit, fresh evaluated-source
+schema/privacy/full-source preservation, baseline/approval provenance and
+publisher evidence access. Report all blockers together. Synthetic fixtures and
+asserted pass flags are not real release evidence. No force switch, guessed
+source, hidden scope reduction or repeated one-field publication attempts.
+External source changes still require fresh final checks; never promise that a
+prompt alone guarantees an external service will succeed.
+
 ## Itinerary rules
 Follow [low-friction travel changes](docs/low-friction-operations.md): proceed with routine authorized changes, preserve reversible scheduling/skip history, and ask only about meaningful unresolved conflicts or new destructive changes. Existing user approval persists; a fresh digest requires an exact scoped evidence review and correctly bound approval, not automatic repeat permission. Keep current schema/privacy strict, handle historical compatibility separately, and establish baseline provenance. The document also records the approved future two-editor immediate-save and automatic-data-refresh target; current queue-only/static behavior remains unchanged until implemented and verified.
 

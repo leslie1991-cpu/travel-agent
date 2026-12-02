@@ -50,3 +50,12 @@ are not evaluated-source release validation. Registry/Schema access still return
 See [the morning handover](overnight-sync-handover.md) for the distinct source,
 implementation, activation and publication gates. Work Chat is not assigned the
 unfinished skip/move source adapter as a publication chore.
+
+## Handover readiness enforcement
+
+The read-only [v2 handover gate](handover-gate.md) rejects incomplete integration
+scope, stale/mismatched checks, unevaluated source reads, unresolved historical
+or preservation failures, missing private evidence, unverified publisher access
+and missing authorization/live/rollback records. It consolidates safe field-path
+diagnostics. Regression fixtures test the validator only; **PR #11 remains not
+ready for the full integration handover**. No actual release packet was certified.
