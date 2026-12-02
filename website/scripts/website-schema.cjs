@@ -602,13 +602,23 @@ function guideBilingualText(value, label, historicalBaseline) {
   if (value.researchStatus !== undefined && !historicalText(value.researchStatus, historicalBaseline)) {
     pair(value.researchStatus, label + '.researchStatus');
   }
-  if (value.verification !== undefined) pair(value.verification, label + '.verification');
+  if (value.verification !== undefined && !historicalText(value.verification, historicalBaseline)) {
+    pair(value.verification, label + '.verification');
+  }
   for (const field of ['visitorInfo', 'bookingInfo']) {
     const info = value[field]; if (!info) continue;
-    for (const key of ['notes', 'affected', 'bookingChannel', 'payment', 'admission']) if (info[key] !== undefined) pair(info[key], label + '.' + field + '.' + key);
-    if (info.hours !== undefined && !(typeof info.hours === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d[–-](?:[01]\d|2[0-3]):[0-5]\d$/.test(info.hours))) pair(info.hours, label + '.' + field + '.hours');
-    const legacyVisitorStatus = field === 'visitorInfo' && historicalText(info.status, historicalBaseline);
-    if (info.status !== undefined && !['pending', 'partial_closure'].includes(info.status) && !legacyVisitorStatus) {
+    const legacyFields = field === 'visitorInfo'
+      ? ['affected', 'payment', 'admission', 'hours', 'status']
+      : ['bookingChannel'];
+    const legacy = key => legacyFields.includes(key) && historicalText(info[key], historicalBaseline);
+    for (const key of ['notes', 'affected', 'bookingChannel', 'payment', 'admission']) {
+      if (info[key] !== undefined && !legacy(key)) pair(info[key], label + '.' + field + '.' + key);
+    }
+    if (info.hours !== undefined && !legacy('hours') &&
+        !(typeof info.hours === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d[–-](?:[01]\d|2[0-3]):[0-5]\d$/.test(info.hours))) {
+      pair(info.hours, label + '.' + field + '.hours');
+    }
+    if (info.status !== undefined && !['pending', 'partial_closure'].includes(info.status) && !legacy('status')) {
       pair(info.status, label + '.' + field + '.status');
     }
   }
@@ -622,6 +632,7 @@ function bilingualTitles(trip, label, { historicalBaseline = false } = {}) {
       if (!config[field] || (field === 'overviewTitle' && historicalText(config[field], historicalBaseline))) continue;
       pair(config[field], label + '/' + day.date + '.' + field);
       if (place?.[1] && config[field][0].trim().toLowerCase() !== String(place[0]).trim().toLowerCase()) {
+        if (historicalBaseline && field === 'title') continue;
         assert.notEqual(config[field][1].trim(), place[1].trim(), 'Detailed heading has city-only Chinese: ' + label + '/' + day.date + '.' + field);
       }
     }
