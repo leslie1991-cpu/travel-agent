@@ -102,13 +102,13 @@ notes or bilingual hotel-checklist notes. Normal Chat must prepare safe website
 wording in the reported cells while retaining original evidence and useful
 conditions; Codex does not silently truncate source notes to pass the gate.
 
-### First-visit destination profiles
+### Daily topic profiles
 
 Add `cityGuide` to the existing `arrival YYYY-MM-DD` or `route YYYY-MM-DD`
 configuration on the destination's first visit date. Use one stable, lowercase
 slug `id` per destination, unique across both section types within a trip.
-The renderer shows a compact, initially closed “About [place]” / “认识[地点]”
-disclosure. Keep profiles factual, referenced and independent of the day's
+The renderer shows a compact, initially closed “About [topic]” / “认识[话题]”
+button. Keep profiles factual, referenced and independent of the day's
 activity descriptions. Write an approachable encyclopedia entry with meaningful
 geographic, historical and cultural context, rather than a short tourism slogan.
 
@@ -120,17 +120,28 @@ visit without confirming it. Unexpected keys and duplicate destination IDs fail
 validation. The profile remains public editorial content; do not include private
 booking or traveller details.
 
-For broader province/state context, add optional `regionGuide` beside `cityGuide`
-on the region's first itinerary date. It uses exactly the same strict bilingual
-profile shape and required sources. IDs must be unique across both guide fields,
-arrival/route sections and dates in a trip; do not repeat the regional disclosure
-on every day. Both disclosures reuse the same compact book-icon component,
-sit beside each other when space permits and wrap naturally. Opening either
-gives its text the full content width. Keep province-wide background distinct
-from the city's profile and from planned stops; adding context does not add an
-itinerary visit. Either profile can also appear alone. The local schema supports
-this addition; shared Website Schema documentation remains pending until its
-workbook can be read and the append verified.
+For broader province/state context, add optional `regionGuide`; add other
+day-specific background in optional `topicGuides: [profile, ...]` on the same
+arrival/route configuration. All use the same strict shape and required sources.
+IDs and names in each language must be unique across every city, region and
+topic profile within the trip. Select distinct subjects from the day's actual
+locations, food, culture, geography or transport; do not duplicate attraction
+details or imply another scheduled visit. Keep existing profiles unchanged.
+
+Prepared trips set `overview.dailyTopics: "required"`. Import, export and release
+validation then require at least three profiles in every day's effective
+arrival-or-route configuration, including future added dates. Removing a topic
+or the coverage policy remains subject to preservation even if three remain.
+Trips without this opt-in retain support for existing profiles.
+
+The shared component puts all native buttons in a stable actions row before
+all labelled panels. Buttons wrap naturally at narrow widths; opening one
+shows its panel below the entire row, without moving sibling controls beneath
+the text. Only one panel opens at a time; pressing its button again closes it.
+`aria-controls`, `aria-expanded` and `aria-labelledby` connect controls and
+panels. Tests cover structure and state; browser QA must verify actual layout.
+The shared Website Schema append remains pending until its workbook can be
+read and the write verified.
 
 ```json
 {

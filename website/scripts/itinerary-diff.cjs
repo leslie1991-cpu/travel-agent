@@ -58,6 +58,9 @@ function inventory(data) {
       }
     }
     const sections = value.sections ?? {};
+    if (sections.overview?.dailyTopics !== undefined) {
+      add(trip, 'topic-policy', { dailyTopics: sections.overview.dailyTopics }, { id: 'daily-topics' });
+    }
     if (sections.overview?.timelineTiming !== undefined) {
       add(trip, 'timing-policy', { timelineTiming: sections.overview.timelineTiming }, { id: 'timeline-timing' });
     }

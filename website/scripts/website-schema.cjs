@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics',
   'overview.artwork': 'subject place season source',
   'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost',
   'stays.*.cost': 'currency totalMinor travellers nights',
@@ -21,8 +21,8 @@ const shapes = {
   'bookings.hotel': 'address addressZh breakfast breakfastZh cancellation cancellationZh checkIn checkInZh checkOut checkOutZh dates name nameZh phone phoneHref voucher',
   'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope',
   'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh',
-  arrival: 'cityGuide regionGuide journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
-  route: 'cityGuide regionGuide journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
+  arrival: 'cityGuide regionGuide topicGuides journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
+  route: 'cityGuide regionGuide topicGuides journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
   'route.walkingPlan.schedule[]': 'time activity',
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
@@ -55,6 +55,8 @@ for (const section of ['arrival', 'route']) {
   shapes[section + '.cityGuide.sources[]'] = 'url label';
   shapes[section + '.regionGuide'] = shapes[section + '.cityGuide'];
   shapes[section + '.regionGuide.sources[]'] = shapes[section + '.cityGuide.sources[]'];
+  shapes[section + '.topicGuides[]'] = shapes[section + '.cityGuide'];
+  shapes[section + '.topicGuides[].sources[]'] = shapes[section + '.cityGuide.sources[]'];
   shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart suggestedArrival meals';
   shapes[section + '.journey[].meals[]'] = 'id kind title note placement timing';
   shapes[section + '.journey[].meals[].timing'] = 'start minutes';
@@ -270,6 +272,7 @@ function guide(value, label, checkImage, warnings) {
 
 function sectionKeys(sections, trip, options) {
   const cities = new Set();
+  const topicNames = [new Set(), new Set()];
   for (const [name, value] of Object.entries(sections)) {
     assert.ok(names.has(name), 'Unsupported Website Data configuration: ' + trip + '/' + name);
     if (name === 'arrival' || name === 'route') {
@@ -295,16 +298,23 @@ function sectionKeys(sections, trip, options) {
           pair(meal.title, label + '.meals.title'); pair(meal.note, label + '.meals.note');
           timing(meal.timing, label + '.meals.timing');
         }
-        for (const field of ['cityGuide', 'regionGuide']) {
-          if (config[field] === undefined) continue;
-          cityGuide(config[field], label + '.' + field);
-          assert.ok(!cities.has(config[field].id), (field === 'cityGuide' ? 'City' : 'Region') + ' guide must appear once per trip: ' + label);
-          cities.add(config[field].id);
+        if (config.topicGuides !== undefined) assert.ok(Array.isArray(config.topicGuides), 'Expected topic guides array: ' + label);
+        const guides = [config.cityGuide, config.regionGuide, ...(config.topicGuides ?? [])].filter(value => value !== undefined);
+        for (const guide of guides) {
+          cityGuide(guide, label + '.placeGuides');
+          assert.ok(!cities.has(guide.id), 'Place/topic guide must appear once per trip: ' + label);
+          cities.add(guide.id);
+          guide.name.forEach((name, language) => {
+            const normalized = name.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+            assert.ok(!topicNames[language].has(normalized), 'Duplicate topic name across days: ' + label);
+            topicNames[language].add(normalized);
+          });
         }
       });
     } else {
       keys(value, name, trip + '/' + name, options);
       if (name === 'overview' && value.timelineTiming !== undefined) assert.equal(value.timelineTiming, 'planned', 'Unsupported timeline timing policy');
+      if (name === 'overview' && value.dailyTopics !== undefined) assert.equal(value.dailyTopics, 'required', 'Unsupported daily topic policy');
       if (name === 'stays') for (const [stay, details] of Object.entries(value)) {
         if (details.cost === undefined) continue;
         const cost = details.cost, label = trip + '/stays/' + stay + '.cost';
@@ -544,3 +554,13 @@ function bilingualTitles(trip, label) {
   }
 }
 module.exports.bilingualTitles = bilingualTitles;
+
+function dailyTopics(trip, label) {
+  if (trip.sections.overview?.dailyTopics !== 'required') return;
+  for (const day of trip.days) {
+    const config = trip.sections.arrival?.[day.date] ?? trip.sections.route?.[day.date];
+    const guides = [config?.cityGuide, config?.regionGuide, ...(config?.topicGuides ?? [])].filter(Boolean);
+    assert.ok(guides.length >= 3, 'Provide at least three distinct daily topics: ' + label + '/' + day.date);
+  }
+}
+module.exports.dailyTopics = dailyTopics;

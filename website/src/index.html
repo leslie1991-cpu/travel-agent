@@ -130,14 +130,12 @@
  .stop .attraction-guide summary,.stop .read-more summary{padding-block:.35rem}
  .agent-notes{margin:.6rem 0;padding-inline-start:1.2rem;font-size:var(--text-support)}
  .agent-notes li+li{margin-top:.4rem}
- .place-guides{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:8px;margin:4px 0}
- .place-guides>.city-guide{max-width:100%;margin:4px 0}
- .place-guides>.city-guide[open]{flex-basis:100%}
- .city-guide{margin:8px 0;padding:0;border:0;background:transparent}
- .city-guide>summary{display:inline-flex;align-items:center;gap:7px;max-width:100%;min-height:32px;padding:5px 10px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border));border-radius:999px;background:color-mix(in srgb,var(--accent) 8%,var(--card));color:var(--accent);font-size:var(--text-support);font-weight:600;list-style:none}
- .city-guide>summary::-webkit-details-marker{display:none}
- .city-guide>summary .line-icon{width:16px;height:16px;flex:none}
- .city-guide>summary:hover,.city-guide[open]>summary{background:color-mix(in srgb,var(--accent) 14%,var(--card));border-color:var(--accent)}
+ .place-guides{margin:4px 0 8px}
+ .place-guide-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 0}
+ .place-guide-trigger{display:inline-flex;align-items:center;gap:7px;max-width:100%;min-height:32px;padding:5px 10px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border));border-radius:999px;background:color-mix(in srgb,var(--accent) 8%,var(--card));color:var(--accent);font-size:var(--text-support);font-weight:600;text-align:start}
+ .place-guide-trigger .line-icon{width:16px;height:16px;flex:none}
+ .place-guide-trigger:hover,.place-guide-trigger[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 14%,var(--card));border-color:var(--accent)}
+ .city-guide-body[hidden]{display:none}
  .city-guide-body{margin-top:7px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--card);font-size:var(--text-main);overflow-wrap:anywhere}
  .city-guide-body h4{margin:12px 0 4px}.city-guide-body h4:first-child{margin-top:0}.city-guide-body p{margin:4px 0}.city-guide-body ul{margin:4px 0;padding-inline-start:1.2rem}
  .guide-reference,.stop-steps{font-size:var(--text-support);color:var(--muted)}
@@ -1510,19 +1508,26 @@ function dayRecommendation(day,plan){
 }
 function renderCityGuide(guide){
  if(!guide)return '';
- const name=text(guide.name);
- return '<details class="city-guide"><summary class="compact-row">'+lineIcon('book')+'<span>'+esc(local('About ','认识')+name)+
-  (guide.optional?esc(local(' (optional visit)','（可选行程）')):'')+'</span></summary><div class="city-guide-body">'+
+ return '<section class="city-guide-body" id="place-guide-panel-'+esc(guide.id)+'" role="region" aria-labelledby="place-guide-trigger-'+esc(guide.id)+'" hidden>'+
   readableParagraph(guide.overview)+
   '<h4>'+local('History','历史')+'</h4>'+readableParagraph(guide.history)+
   '<h4>'+local('Culture and character','文化与特色')+'</h4>'+readableParagraph(guide.culture)+
   '<h4>'+local('Why it matters','重要之处')+'</h4>'+readableParagraph(guide.significance)+
-  guideList(local('Known for','当地特色'),guide.knownFor)+guideList(local('A few interesting facts','趣味小知识'),guide.facts)+
-  sourceLinks(guide.sources)+'</div></details>';
+  guideList(local('Known for','特色'),guide.knownFor)+guideList(local('A few interesting facts','趣味小知识'),guide.facts)+
+  sourceLinks(guide.sources)+'</section>';
 }
 function renderPlaceGuides(config){
- const guides=[config?.cityGuide,config?.regionGuide].filter(Boolean);
- return guides.length?'<div class="place-guides">'+guides.map(renderCityGuide).join('')+'</div>':'';
+ const guides=[config?.cityGuide,config?.regionGuide,...(config?.topicGuides??[])].filter(Boolean);
+ return guides.length?'<div class="place-guides"><div class="place-guide-actions" role="group" aria-label="'+local("Explore today’s topics",'了解今天的话题')+'">'+guides.map(guide=>
+  '<button type="button" class="place-guide-trigger" id="place-guide-trigger-'+esc(guide.id)+'" data-place-guide aria-controls="place-guide-panel-'+esc(guide.id)+'" aria-expanded="false">'+lineIcon('book')+
+  '<span>'+esc(local('About ','认识')+text(guide.name))+(guide.optional?esc(local(' (optional visit)','（可选行程）')):'')+'</span></button>').join('')+
+  '</div>'+guides.map(renderCityGuide).join('')+'</div>':'';
+}
+function togglePlaceGuide(button){
+ const root=button.closest('.place-guides');if(!root)return;
+ const opening=button.getAttribute('aria-expanded')!=='true',target=button.getAttribute('aria-controls');
+ root.querySelectorAll('[data-place-guide]').forEach(item=>item.setAttribute('aria-expanded',String(item===button&&opening)));
+ root.querySelectorAll('.city-guide-body').forEach(body=>{body.hidden=!(opening&&body.id===target);});
 }
 function routeLeg(leg){
  if(!leg)return '';
@@ -1853,6 +1858,9 @@ function show(day){
  const mapConfig=arrival?.map??route?.map;
  if(mapConfig)showMap(mapConfig,current.date);
 }
+panel.addEventListener('click',event=>{
+ const button=event.target.closest('[data-place-guide]');if(button)togglePlaceGuide(button);
+});
 panel.addEventListener('error',event=>{
  const img=event.target;
  if(img.tagName!=='IMG')return;

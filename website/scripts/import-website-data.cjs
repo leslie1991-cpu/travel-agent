@@ -234,6 +234,7 @@ function importTrip(rows, key) {
   const imported = { days, sections, images, schedules };
   schema.timelineTiming(imported, key);
   schema.bilingualTitles(imported, key);
+  schema.dailyTopics(imported, key);
   return imported;
 }
 

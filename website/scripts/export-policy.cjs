@@ -9,6 +9,7 @@ function projectExport(source, { restrictedAudience = false } = {}) {
     schema.sectionKeys(trip.sections, slug, { source: true });
     schema.timelineTiming(trip, slug);
     schema.bilingualTitles(trip, slug);
+    schema.dailyTopics(trip, slug);
   }
   const data = structuredClone(source);
   for (const [slug, trip] of Object.entries(data.trips)) {

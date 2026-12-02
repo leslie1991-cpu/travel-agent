@@ -72,6 +72,7 @@ for (const { key, href, flag } of data.registry) {
   schema.sectionKeys(sections, key);
   schema.timelineTiming(data.trips[key], key);
   schema.bilingualTitles(data.trips[key], key);
+  schema.dailyTopics(data.trips[key], key);
   const overview = sections.overview;
   if (overview?.mapProvider !== undefined) {
     assert.ok(['google', 'amap'].includes(overview.mapProvider), 'Unexpected map provider: ' + key);

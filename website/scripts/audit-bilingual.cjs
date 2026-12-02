@@ -74,6 +74,14 @@ function auditBilingual(data, template) {
           const expected = escape(pair[language]);
           assert.ok(markup().includes(item.day ? '<h2>' + expected + '</h2>' : '<strong>' + expected),
             'Configured title absent from rendered ' + item.name + ': ' + slug);
+          if (item.day) {
+            const guides = [config?.cityGuide, config?.regionGuide, ...(config?.topicGuides ?? [])].filter(Boolean);
+            for (const guide of guides) {
+              assert.ok(markup().includes('aria-controls="place-guide-panel-' + escape(guide.id) + '"'), 'Daily topic control absent: ' + slug + '/' + day.date);
+              assert.ok(markup().includes(escape((language === 0 ? 'About ' : '认识') + guide.name[language])), 'Daily topic translation absent: ' + slug + '/' + day.date);
+              assert.ok(markup().includes('id="place-guide-panel-' + escape(guide.id) + '" role="region"'), 'Daily topic panel absent: ' + slug + '/' + day.date);
+            }
+          }
         }
       };
       checkTitles(0);

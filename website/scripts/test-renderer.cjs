@@ -929,48 +929,49 @@ function checkNaturalRecommendations() {
 }
 
 function checkCityGuide() {
-  const ctx = renderer(['renderCityGuide', 'renderPlaceGuides', 'lineIcon', 'readableParagraph', 'guideList', 'sourceLinks', 'externalUrl', 'formatTimes']);
-  const guide = { id: 'example-city', name: ['Example City', '示例城市'], history: ['A former trading town.', '昔日的贸易城镇。'],
-    overview: ['A city on a river.', '河畔城市。'], culture: ['Traditional crafts.', '传统工艺。'],
-    significance: ['A centre for regional crafts.', '区域工艺中心。'], knownFor: [['Local tea', '当地茶叶']],
-    facts: [['The old town follows the river.', '旧城沿河发展。']], sources: [{ url: 'https://example.org/history', label: ['City museum', '城市博物馆'] }] };
-  const before = JSON.stringify(guide);
-  assert.equal(ctx.renderCityGuide(undefined), '');
-  assert.equal(ctx.renderPlaceGuides(undefined), '');
-  assert.equal(ctx.renderPlaceGuides({}), '');
-  for (const language of ['en', 'zh-Hans']) {
-    ctx.document.documentElement.lang = language;
-    const output = ctx.renderCityGuide(guide);
-    assert.equal((output.match(/<details/g) ?? []).length, 1, 'A single compact disclosure, without nested widgets');
-    assert.doesNotMatch(output, /<details[^>]*\bopen/);
-    assert.match(output, language === 'en' ? /About Example City/ : /认识示例城市/);
-    assert.match(output, language === 'en' ? /A city on a river/ : /河畔城市/);
-    assert.match(output, language === 'en' ? /A former trading town/ : /昔日的贸易城镇/);
-    assert.match(output, language === 'en' ? /Traditional crafts/ : /传统工艺/);
-    assert.match(output, language === 'en' ? /Local tea/ : /当地茶叶/);
-    assert.match(output, language === 'en' ? /The old town follows the river/ : /旧城沿河发展/);
-    assert.match(output, /https:\/\/example.org\/history/);
-    const optional = ctx.renderCityGuide({ ...guide, optional: true });
-    assert.match(optional, language === 'en' ? /optional visit/ : /可选行程/);
-    const region = { ...guide, id: 'example-region', name: ['Example Region', '示例地区'],
-      history: ['The region linked mountains and coast.', '这个地区连接山地与海岸。'] };
-    const config = { cityGuide: guide, regionGuide: region }, configBefore = JSON.stringify(config);
-    const combined = ctx.renderPlaceGuides(config);
-    assert.equal((combined.match(/<details class="city-guide"/g) ?? []).length, 2);
-    assert.doesNotMatch(combined, /<details[^>]*\bopen/);
-    assert.match(combined, /class="place-guides"/);
-    const names = language === 'en' ? ['About Example City', 'About Example Region'] : ['认识示例城市', '认识示例地区'];
-    assert.ok(combined.indexOf(names[0]) < combined.indexOf(names[1]), 'City stays first, region follows');
-    assert.match(combined, language === 'en' ? /The region linked mountains and coast/ : /这个地区连接山地与海岸/);
-    assert.equal((ctx.renderPlaceGuides({ regionGuide: region }).match(/<details/g) ?? []).length, 1);
-    assert.equal(JSON.stringify(config), configBefore);
+  const ctx = renderer(['renderCityGuide', 'renderPlaceGuides', 'togglePlaceGuide', 'lineIcon', 'readableParagraph', 'guideList', 'sourceLinks', 'externalUrl', 'formatTimes']);
+  const guide = { id: 'example-city', name: ['Example City', '示例城市'], overview: ['A river city.', '河畔城市。'],
+    history: ['A trading port.', '贸易港口。'], culture: ['Local crafts.', '地方工艺。'], significance: ['Regional links.', '区域联系。'],
+    knownFor: [['Markets', '市场']], facts: [['An old river port.', '古老河港。']],
+    sources: [{url:'https://example.org/source',label:['City archive','城市档案']}] };
+  const region = { ...guide, id:'example-region', name:['Example Region','示例地区'] };
+  const topic = { ...guide, id:'example-craft', name:['Local craft','本地工艺'] };
+  const config = { cityGuide:guide, regionGuide:region, topicGuides:[topic] }, before=JSON.stringify(config);
+  assert.equal(ctx.renderPlaceGuides(undefined),''); assert.equal(ctx.renderCityGuide(undefined),'');
+  for(const language of ['en','zh-Hans']) {
+    ctx.document.documentElement.lang=language;
+    const markup=ctx.renderPlaceGuides(config);
+    assert.equal((markup.match(/class="place-guide-trigger"/g)??[]).length,3);
+    assert.equal((markup.match(/class="city-guide-body"/g)??[]).length,3);
+    assert.equal((markup.match(/aria-expanded="false"/g)??[]).length,3);
+    assert.equal((markup.match(/role="region"[^>]* hidden/g)??[]).length,3);
+    assert.ok(markup.lastIndexOf('</button>')<markup.indexOf('<section'), 'All controls precede every panel; expanding cannot insert text between buttons');
+    assert.match(markup,language==='en'?/About Local craft/:/认识本地工艺/);
+    for (const field of ['overview', 'history', 'culture', 'significance']) assert.ok(markup.includes(guide[field][language === 'en' ? 0 : 1]));
+    for (const field of ['knownFor', 'facts']) assert.ok(markup.includes(guide[field][0][language === 'en' ? 0 : 1]));
+    assert.match(markup,/https:\/\/example.org\/source/);
+    assert.match(ctx.renderPlaceGuides({cityGuide:{...guide,optional:true}}),language==='en'?/optional visit/:/可选行程/);
+    assert.equal((ctx.renderPlaceGuides({regionGuide:region}).match(/class="place-guide-trigger"/g)??[]).length,1);
+    assert.match(markup,/aria-controls="place-guide-panel-example-craft"/);
+    assert.match(markup,/aria-labelledby="place-guide-trigger-example-craft"/);
+    assert.doesNotMatch(markup,/<details class="city-guide"/, 'Expanded native details must not resize a button in the shared row');
+    const panels=[guide,region,topic].map(item=>({id:'place-guide-panel-'+item.id,hidden:true}));
+    const buttons=panels.map(item=>({attrs:{'aria-expanded':'false','aria-controls':item.id},
+      getAttribute(key){return this.attrs[key]},setAttribute(key,value){this.attrs[key]=value},closest(){return root}}));
+    const root={querySelectorAll:selector=>selector==='[data-place-guide]'?buttons:panels};
+    ctx.togglePlaceGuide(buttons[1]); assert.equal(panels[1].hidden,false); assert.equal(buttons[1].attrs['aria-expanded'],'true');
+    ctx.togglePlaceGuide(buttons[2]); assert.equal(panels[1].hidden,true); assert.equal(panels[2].hidden,false);
+    assert.equal(buttons[1].attrs['aria-expanded'],'false');
+    ctx.togglePlaceGuide(buttons[2]); assert.ok(panels.every(item=>item.hidden));
   }
-  assert.equal(JSON.stringify(guide), before);
-  ctx.document.documentElement.lang = 'en';
-  assert.match(ctx.renderCityGuide({ ...guide, name: ['City <script>', '示例城市'] }), /City &lt;script&gt;/);
-  assert.match(ctx.renderPlaceGuides({ regionGuide: { ...guide, name: ['Region <script>', '示例地区'] } }), /Region &lt;script&gt;/);
-  assert.match(sourceForFunction('show'), /renderPlaceGuides\(header\)/, 'Both arrival and route headers render the shared disclosures');
-  console.log('City introductions are one closed bilingual About disclosure with history, significance, specialties, facts and sources; optional visits labelled.');
+  assert.equal(JSON.stringify(config),before);
+  ctx.document.documentElement.lang='en';
+  assert.match(ctx.renderPlaceGuides({cityGuide:{...guide,name:['City <script>','示例城市']}}),/City &lt;script&gt;/);
+  assert.match(sourceForFunction('show'), /renderPlaceGuides\(header\)/);
+  assert.match(html,/\.place-guide-actions\{display:flex;flex-wrap:wrap/);
+  assert.doesNotMatch(html,/\.place-guides>\.city-guide\[open\]\{flex-basis:100%/);
+  assert.match(script,/event.target.closest\('\[data-place-guide\]'\)/);
+  console.log('Daily topics keep a stable button group before hidden full-width panels, one active panel, bilingual labels and source content; actual browser geometry remains separate.');
 }
 
 
