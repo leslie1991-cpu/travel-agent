@@ -31,6 +31,17 @@ function listIdentity(value, allowLabels) {
   return null;
 }
 
+function bookingIdentity(category, item) {
+  if (category === 'flights' && typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date) &&
+      typeof item.number === 'string' && item.number.trim()) {
+    return digest([item.date, normalize(item.number)]).slice(0, 20);
+  }
+  if (category === 'paymentReceipts' && typeof item.bookingCode === 'string' && item.bookingCode.trim()) {
+    return digest(normalize(item.bookingCode)).slice(0, 20);
+  }
+  return undefined;
+}
+
 // No names, passenger details, references, or document URLs are emitted in reports.
 // Full versions are retained only in the private history directory.
 function inventory(data) {
@@ -124,7 +135,7 @@ function inventory(data) {
     for (const [category, items] of Object.entries(sections.bookings ?? {})) {
       for (const [position, item] of (Array.isArray(items) ? items : [items]).entries()) {
         if (!item || typeof item !== 'object') continue;
-        add(trip, 'booking-' + category, item, { id: item.id, date: item.date, position,
+        add(trip, 'booking-' + category, item, { id: bookingIdentity(category, item) ?? item.id, date: item.date, position,
           name: nameOf(item) ?? category,
           alias: normalize(item.number ? [item.number, item.route].join(' ') : nameOf(item) ?? category) });
       }

@@ -26,6 +26,37 @@ function dataset() {
   };
 }
 
+function testBookingIdentity() {
+  const before = dataset(), bookings = before.trips.example.sections.bookings;
+  bookings.paymentReceipts = [
+    { bookingCode: 'TEST01', total: 50, currency: 'SGD', source: 'https://example.org/source-a' },
+    { bookingCode: 'TEST02', total: 80, currency: 'MYR', source: 'https://example.org/source-b' }
+  ];
+  const after = clone(before), changed = after.trips.example.sections.bookings;
+  changed.flights[0].route = 'Example (T1) → Sample (T2)';
+  changed.paymentReceipts[0].total = 70;
+  changed.paymentReceipts.reverse();
+  const report = enforcePreservation(compareItineraries(before, after));
+  assert.equal(report.counts.removed, 0);
+  assert.equal(report.counts.modified, 2);
+  assert.doesNotMatch(JSON.stringify(report), /TEST01|TEST02|ZZ101|source-a|source-b/);
+
+  const moved = clone(after);
+  moved.trips.example.sections.bookings.flights[0].date = '2099-01-02';
+  assert.throws(() => enforcePreservation(compareItineraries(before, moved)), /Unapproved itinerary/);
+  delete changed.paymentReceipts[1].source;
+  assert.throws(() => enforcePreservation(compareItineraries(before, after)), /Unapproved itinerary/);
+
+  const duplicate = clone(before);
+  duplicate.trips.example.sections.bookings.paymentReceipts.push({ ...bookings.paymentReceipts[0], bookingCode: 'test01' });
+  assert.throws(() => inventory(duplicate), /Duplicate stable itinerary identifier/);
+  duplicate.trips.example.sections.bookings.paymentReceipts.pop();
+  duplicate.trips.example.sections.bookings.flights.push({ ...bookings.flights[0], route: 'Altered route label' });
+  assert.throws(() => inventory(duplicate), /Duplicate stable itinerary identifier/);
+}
+
+testBookingIdentity();
+
 function testDiffs() {
   const before = dataset();
   enforcePreservation(compareItineraries(before, clone(before)));

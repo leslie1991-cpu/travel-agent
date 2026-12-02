@@ -276,7 +276,7 @@ async function main() {
         [bookings => { delete bookings.paymentReceipts[1].includes; }, /Missing source metadata field/],
         [bookings => { bookings.paymentReceipts[0].unexpected = 'private-metadata-unknown'; }, /Unsupported Website Data field/],
         [bookings => { bookings.flights[0].travellers[0].addOns = [{}]; }, /Invalid source metadata shape/],
-        [bookings => { bookings.flights[0].date = date(-1); }, /Flight date\/scope does not match/],
+        [bookings => { bookings.flights[0].scope = 'pre-trip'; }, /Flight date\/scope does not match/],
         [bookings => { bookings.flights[0].travellers[0].unexpectedEmail = 'synthetic@example.invalid'; }, /Unsupported Website Data field/]
       ]) {
         const altered = structuredClone(fixture);
