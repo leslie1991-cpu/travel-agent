@@ -116,6 +116,8 @@ async function main(){
  assert.equal((rankedMarkup.match(/data-dinner-restaurant=/g)??[]).length,2);
  assert.doesNotMatch(rankedMarkup,/data-dinner-group=|meal-choice-group/,'Cuisine is a label, not an extra disclosure');
  assert.equal((rankedMarkup.match(/class="dinner-cuisine"/g)??[]).length,2);
+ assert.doesNotMatch(rankedMarkup,/dinner-cuisine-full|<strong>Restaurant /,'Expanded content does not repeat the visible restaurant name or cuisine heading');
+ for(const name of ['Restaurant alpha','Restaurant beta'])assert.equal((rankedMarkup.match(/<span class="dinner-option-name">([^<]+)<\/span>/g)||[]).filter(label=>label.includes(name)).length,1,'Each restaurant has one visible name');
  for(const summary of rankedMarkup.matchAll(/<summary[^>]*>([\s\S]*?)<\/summary>/g))assert.doesNotMatch(summary[1],/<button|<a /,'Voting must not also expand a restaurant');
  assert.match(rankedMarkup,/<\/details><div class="dinner-vote-actions">/,'Vote action is outside the restaurant disclosure');
  assert.equal(local.dinnerVoteLabel(localContext,betaChoice),'2','Button shows only the upvote count');

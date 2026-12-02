@@ -205,3 +205,8 @@ State/province names must fit their region and avoid each other, visited dots an
 place labels. Prefer larger-region names; hide small-territory and crowded labels
 without changing typography or removing boundaries. Re-evaluate on resize. See
 [the country label contract](../docs/travel-atlas.md#country-label-collisions).
+
+Expanded restaurant details add information below the persistent name/cuisine
+summary. Do not repeat the restaurant name as another heading or the cuisine as
+a separate paragraph. Retain photographs, rating/dish details, practical notes,
+links and voter names; keep source records unchanged.

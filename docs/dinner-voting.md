@@ -141,3 +141,8 @@ idempotency. New requests always use v2. Old clients cannot GET v2 results;
 revision conflicts protect newer multi-selections from stale v1 writes.
 Verify migration, offline/reload, unknown-save recovery and stale-device conflicts
 on synthetic data before real Google write/read-back and browser activation.
+
+Expanded restaurant details add information below the persistent name/cuisine
+summary. Do not repeat the restaurant name as another heading or the cuisine as
+a separate paragraph. Retain photographs, rating/dish details, practical notes,
+links and voter names; keep source records unchanged.
