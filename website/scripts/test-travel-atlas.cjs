@@ -434,7 +434,7 @@ console.log('Visit granularity passed: explicit regions/countries shade their so
 async function checkOverviewHits(){
  const overlays=[{innerHTML:'',addEventListener(){}}],controls={innerHTML:'',hidden:true,querySelector:()=>({addEventListener(){}})};
  const root={isConnected:true,querySelector:()=>controls,querySelectorAll:selector=>selector==='.atlas-overlay'?overlays:[]};
- context.document.documentElement.lang='en';vm.runInContext('panel',context).querySelector=()=>root;context.fetch=async url=>{assert.equal(url,'/images/travel-history/explore.json?v=country-space-20261202','Overlay geometry uses the same cache revision as the north-up artwork');return {ok:true,json:async()=>explore};};
+ context.document.documentElement.lang='en';vm.runInContext('panel',context).querySelector=()=>root;context.fetch=async url=>{assert.equal(url,'/images/travel-history/explore.json?v=alaska-point-20261202','Overlay geometry uses the same cache revision as the north-up artwork');return {ok:true,json:async()=>explore};};
  await context.mountAtlasExplore();
  assert.ok(overlays[0].innerHTML.includes('viewBox="'+explore.worldViewBox.join(' ')+'"'),'Clicks stay aligned with the visible map after framing');
  assert.equal(controls.hidden,false);
@@ -448,7 +448,7 @@ for(const language of ['en','zh-Hans']){
  const markup=context.travelAtlas();
  assert.doesNotMatch(markup,/world-visited-/,'Do not send Full size back to the old poster margins');
  for(const dark of [false,true]){
-  const code=language==='en'?'en':'zh',asset='/images/travel-history/world-overview-'+code+(dark?'-dark':'')+'.svg?v=country-space-20261202';
+  const code=language==='en'?'en':'zh',asset='/images/travel-history/world-overview-'+code+(dark?'-dark':'')+'.svg?v=alaska-point-20261202';
   assert.ok(markup.includes('href="'+asset+'"')&&markup.includes('src="'+asset+'"'),'Link and preview use the exact same cropped artwork');
  }
 }

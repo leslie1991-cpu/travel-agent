@@ -21,16 +21,16 @@ that its whole state or country was visited. No country-label point may stand in
 for a place. Nearby city dots may overlap at world scale; retain every supplied
 entry and never shift or silently replace one to simplify the artwork.
 
-Examples: “Alaska, USA” shades Alaska; “Anchorage, Alaska” marks Anchorage only.
-Penang now uses a normal point by Leslie’s explicit display preference; its
-source still records the Penang state boundary (island and mainland). “George Town, Penang, Malaysia” marks George Town only. Parent names locate/group a city and
+Regional entries normally shade the supplied area; “Anchorage, Alaska” marks
+Anchorage only. Alaska and Penang now use normal points by Leslie’s display
+preference; their sources still retain the matching state boundaries. “George Town, Penang, Malaysia” marks George Town only. Parent names locate/group a city and
 do not add broader visits. If both a state and a city are explicitly supplied,
 retain both records and their distinct display scopes. Marking an area indicates
 the supplied geographic level, not a claim of visiting every place within it.
 
 The current regional entries are Alaska and Penang (states), and Bali and
-Santorini (islands). Penang uses the explicit point-display exception below;
-the other regional visits use their sourced boundaries. Reference coordinates
+Santorini (islands). Alaska and Penang use the explicit point-display exception
+below; Bali and Santorini retain their sourced boundary rendering. Reference coordinates
 remain the original regional locations, never invented city visits.
 The private input records coordinate provenance/type and a separate matched
 boundary input records place, country grouping, source and level. Missing or
@@ -206,8 +206,9 @@ regional area shading, city pins, geographic scope or source records.
 
 Leslie requested that Penang behave like Johor Bahru or Ipoh: one normal dot,
 no shaded region and no administrative suffix. This supersedes the earlier
-Penang shading example without changing other supplied regions. Preserve
-Penang’s name, existing reference coordinate, regional kind and sourced boundary;
+Penang shading example. Alaska now uses the same point-display exception,
+replacing its previous shaded-state rendering. Preserve each region’s name,
+existing reference coordinate, regional kind and sourced boundary;
 do not replace it with an invented city.
 
 The private normalized input accepts optional `Map display` = `point` only for
