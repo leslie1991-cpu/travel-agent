@@ -157,9 +157,11 @@ blank canvas. Context land does not imply a visit and adds no place markers or
 counts. Keep the selected country's clickable dots, area highlights and place
 labels above that context, preserving all supplied geographic granularity.
 
-Do not shrink a country’s main landmass to fit remote islands or dateline
-fragments. Frame the main or selected land group automatically, without mode
-buttons. Selecting a region fits its complete source boundary. Every place stays selectable;
+Opening a country must show all its recorded visits, including detached
+domestic regions: Alaska belongs in the USA view. Frame the main land group
+and visited groups, excluding unvisited remote islands or dateline fragments.
+After selecting a place, frame its main or selected land group automatically
+so detailed dots stay readable, without mode buttons. Selecting a region fits its complete source boundary. Every place stays selectable;
 selecting a distant place focuses it, with an explicit offscreen-place count
 when records lie beyond the focused view. Never delete or relocate history
 to improve the crop.

@@ -227,7 +227,7 @@ for (const language of ['en', 'zh-Hans']) {
   assert.doesNotMatch(markup, /River &amp; Hill|<script/);
   assert.equal((markup.match(/class="atlas-place-dot"/g) ?? []).length, 1);
   assert.match(markup, /data-atlas-close/);
-  assert.match(markup, /aria-pressed="true"/);
+  assert.match(markup, /aria-pressed="false"/);
   assert.match(markup, /id="atlas-country-title"/);
 }
 // Geographic context is independent of completed visits and never reframes the focus.
@@ -240,7 +240,7 @@ assert.equal(context.atlasCountryView(withContext,'EEE'),null,'Context land does
 assert.deepEqual(context.atlasCountryView(withContext,'AAA').bounds,focused.bounds,'Neighbours never zoom out the selected country');
 for(const language of ['en','zh-Hans'])for(const theme of ['light','dark']){
  context.document.documentElement.lang=language;context.document.documentElement.dataset={theme};
- const markup=context.atlasCountryMarkup(withContext,'AAA');
+ const markup=context.atlasCountryMarkup(withContext,'AAA',0);
  assert.match(markup,/<path class="atlas-country-context" aria-hidden="true" data-context-country="EEE"/,'Unvisited neighbours fill geographic context');
  assert.doesNotMatch(markup,/data-context-country="(?:AAA|FFF)"/,'Selected country and distant land are excluded from context');
  assert.ok(markup.indexOf('atlas-country-context')<markup.indexOf('atlas-country-land'),'Context is below the stronger selected outline');
@@ -263,7 +263,9 @@ assert.ok(inside([800,20,820,40],island.bounds),'Selecting a remote place focuse
 assert.ok(scattered.places.every(p=>inside([...p.point,...p.point],full.bounds)),'All areas retains every place');
 for(const lang of ['en','zh-Hans']){
  context.document.documentElement.lang=lang;
- const focusedMarkup=context.atlasCountryMarkup(scattered,'AAA'),allMarkup=context.atlasCountryMarkup(scattered,'AAA',0,true);
+ const openingMarkup=context.atlasCountryMarkup(scattered,'AAA'),focusedMarkup=context.atlasCountryMarkup(scattered,'AAA',0),allMarkup=context.atlasCountryMarkup(scattered,'AAA',0,true);
+ assert.ok(openingMarkup.includes('viewBox="'+full.bounds.join(' ')+'"'),'Opening a country includes visited detached regions');
+ assert.doesNotMatch(openingMarkup,/class="atlas-frame-note"|aria-pressed="true"|class="atlas-place-active"/,'Opening view includes every visit without choosing the first place');
  assert.ok(focusedMarkup.includes('viewBox="'+main.bounds.join(' ')+'"'));
  assert.ok(allMarkup.includes('viewBox="'+full.bounds.join(' ')+'"'));
  assert.doesNotMatch(focusedMarkup,/data-atlas-frame=|Focused map|All areas|聚焦地图|全部区域/,'Framing controls are absent in both languages');
@@ -273,6 +275,17 @@ for(const lang of ['en','zh-Hans']){
  assert.doesNotMatch(allMarkup,/class="atlas-frame-note"/,'Complete view has no offscreen-place warning');
 }
 assert.equal(JSON.stringify(scattered),scatteredBefore,'Framing does not change history');
+// Remote unvisited land stays out of the initial frame; visited regions stay in.
+const remoteCountry=structuredClone(scattered);
+remoteCountry.countries[0].path+='M1400,400L1410,400L1410,410L1400,410Z';
+remoteCountry.countries[0].bounds=[0,0,1410,410];
+const openingView=context.atlasCountryView(remoteCountry,'AAA',null,false);
+assert.deepEqual(openingView.bounds,full.bounds,'Unvisited distant islands do not expand the opening frame');
+remoteCountry.places[1]={...remoteCountry.places[1],kind:'region',display:'point',area:{path:'M800,20L820,20L820,40L800,40Z',bounds:[800,20,820,40],source:'https://example.org/region',level:'state'}};
+const pointOpening=context.atlasCountryView(remoteCountry,'AAA',null,false);
+assert.ok(remoteCountry.places.every(p=>inside([...p.point,...p.point],pointOpening.bounds)),'A point-displayed detached state remains visible with its country');
+assert.equal(pointOpening.places[1].area,null,'Detached-state visibility does not restore its shading');
+
 
 assert.match(template,/\.atlas-country-land\{[^}]*stroke:var\(--primary\);stroke-width:2;/);
 assert.match(template,/\.atlas-country-context\{[^}]*stroke-width:\.75;[^}]*pointer-events:none/);
@@ -390,6 +403,11 @@ for(const place of shipped.places){
 }
 assert.equal(shipped.places.length, summary.places);
 assert.equal(new Set(shipped.places.map(place => place.country)).size, summary.countries);
+for(const code of new Set(shipped.places.map(place=>place.country))){
+ const projected=context.atlasCountryMapData(shipped,code),opening=context.atlasCountryView(projected,code,null,false);
+ assert.ok(opening.places.every(place=>inside(place.area?.bounds??[...place.point,...place.point],opening.bounds)),'Opening any shipped country includes all its recorded visits, including detached point-display regions');
+}
+
 for(const language of ['en','zh'])for(const dark of [false,true]){
  const svg=fs.readFileSync(path.join(__dirname,'../dist/images/travel-history/world-overview-'+language+(dark?'-dark':'')+'.svg'),'utf8');
  assert.ok(svg.includes('viewBox="'+shipped.worldViewBox.join(' ')+'"'));

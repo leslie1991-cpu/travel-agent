@@ -151,8 +151,10 @@ shape, bounds, path syntax and identities before rendering. No external tiles,
 map API, key, geocoder or new runtime dependency is needed. An unavailable or
 invalid asset leaves the original static artwork and Full size action usable.
 
-Country framing is automatic: start with a readable main land group and fit the
-selected place when it changes. A distant locality focuses its own land group;
+Country framing is automatic: open with the main land group and all recorded
+visits, including detached domestic regions such as Alaska in the USA. Exclude
+unvisited remote islands from this opening extent. Fit the selected place when
+it changes. A distant locality focuses its own land group;
 selecting a supplied region fits its complete sourced boundary. Keep every place
 in the list and disclose records beyond the current frame. Do not show Focused
 map / All areas mode buttons. Never remove remote territories, points or area
@@ -189,12 +191,14 @@ boundary download, normalized list or real trip snapshot is committed.
 
 ### Dispersed-country framing
 
-The country view uses the largest connected group of projected land components
-for a mainland place, its actual land group for a remote locality, or the complete
+The opening country view includes every recorded domestic visit and its land
+group; Alaska must be visible when opening the USA. Selecting a place then uses
+the largest connected group of projected land components for a mainland place, its actual land group for a remote locality, or the complete
 sourced area for a regional entry. It does not stretch or relocate geography.
 Selecting another place updates the frame automatically; retain selected-place
 focus, every place button/count and neighbour context. No manual framing modes.
-Synthetic tests must cover readable mainland framing, remote-place selection,
+Synthetic tests must cover all-visit opening bounds (including point-display
+regions), exclusion of unvisited remote islands, readable mainland framing, remote-place selection,
 complete regional extents and return to the mainland through a place selection.
 Real-browser geometry and keyboard review remain required.
 
