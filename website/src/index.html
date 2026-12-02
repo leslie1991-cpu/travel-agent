@@ -1446,7 +1446,8 @@ const datePageSize=5;
 function updateDayNavigation(day, page=Math.floor(day/datePageSize)){
  dateNav.hidden=false;
  controls.replaceChildren();
- const first=page*datePageSize;
+ page=Math.max(0,Math.min(page,Math.ceil(trip.length/datePageSize)-1));
+ const first=Math.min(page*datePageSize,Math.max(0,trip.length-datePageSize));
  const last=Math.min(first+datePageSize,trip.length);
  function pageArrow(label,direction,accessible,disabled){
   const button=document.createElement('button');
@@ -1467,7 +1468,7 @@ function updateDayNavigation(day, page=Math.floor(day/datePageSize)){
   const {weekday,date}=dayDate(trip[index]);
   button.innerHTML='<span>'+esc(weekday)+'</span><strong>'+esc(date)+'</strong>';
   if(index===day)button.setAttribute('aria-current','date');
-  button.addEventListener('click',()=>{show(index);controls.querySelector('[aria-current=date]').focus();});
+  button.addEventListener('click',()=>{show(index);updateDayNavigation(index,page);controls.querySelector('[aria-current=date]').focus();});
   controls.append(button);
  }
  pageArrow('›',1,local('Next page of dates','下一页日期'),last===trip.length);

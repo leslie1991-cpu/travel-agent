@@ -92,3 +92,5 @@ optional visits stay optional. Meals embedded in transport planning use the same
 activity component, not floating advice or a second booking widget. Review all
 days with the local day gallery and preserve interactive language/theme,
 disclosures, date navigation and Hourly controls.
+
+- Date arrows move a page of dates without changing the open itinerary. Fill the final page with the last five dates (or all dates for a shorter trip), overlapping the preceding page as needed; the final date occupies the slot immediately before the next arrow. Selecting an overlapping date keeps that page visible. Preserve bilingual labels, keyboard focus and disabled boundary arrows.

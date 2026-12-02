@@ -759,10 +759,14 @@ function checkDatePaging() {
     assert.equal(buttons[0].disabled, true);
     assert.equal(buttons.at(-1).attributes['aria-label'], language === 'en' ? 'Next page of dates' : '下一页日期');
     for (let page = 1; page <= 4; page++) buttons.at(-1).click();
-    assert.deepEqual(dates(), [21, 22, 23], 'Four arrow taps reach the last page of a 23-day trip');
+    assert.deepEqual(dates(), [19, 20, 21, 22, 23], 'The final page fills all five slots and ends beside the next arrow');
     assert.equal(selected, undefined, 'Paging dates must not change the open itinerary');
     assert.equal(buttons.at(-1).disabled, true);
     assert.equal(focused, buttons[1], 'At the last page, focus moves from the disabled arrow to a date');
+    buttons[1].click();
+    assert.equal(selected,18,'An overlapping date opens its exact itinerary');
+    assert.deepEqual(dates(),[19,20,21,22,23],'Selecting an overlapping date retains the visible page');
+    assert.equal(focused.attributes['aria-current'],'date');
     buttons[0].click();
     assert.deepEqual(dates(), [16, 17, 18, 19, 20], 'Left arrow moves back one full page');
     assert.equal(buttons[0].attributes['aria-label'], language === 'en' ? 'Previous page of dates' : '上一页日期');
@@ -771,6 +775,22 @@ function checkDatePaging() {
     assert.equal(focused.attributes['aria-current'], 'date');
     ctx.updateDayNavigation(0);
     assert.equal(buttons[1].attributes['aria-current'], 'date');
+    for(const length of [1,3,5,6,8,10,11,23]) {
+      ctx.trip=Array.from({length},(_,index)=>({index}));
+      ctx.updateDayNavigation(length-1);
+      const expected=Array.from({length:Math.min(5,length)},(_,index)=>Math.max(1,length-4)+index);
+      assert.deepEqual(dates(),expected,'Final window stays full for trip length '+length);
+      assert.equal(buttons.at(-1).disabled,true);
+      assert.equal(buttons[0].disabled,length<=5);
+      assert.equal(buttons.at(-2).attributes['aria-current'],'date');
+      const lastPage=Math.ceil(length/5)-1;
+      for(let page=0;page<=lastPage;page++) {
+        ctx.updateDayNavigation(0,page);
+        assert.equal(dates().length,Math.min(5,length));
+        assert.ok(dates().every(date=>date>=1&&date<=length));
+        if(page===lastPage)assert.deepEqual(dates(),expected);
+      }
+    }
   }
   console.log('Date arrows page five dates without changing the itinerary; long-trip boundaries, date selection, focus and bilingual labels passed.');
 }
