@@ -473,9 +473,9 @@ assert.notEqual(labelNodes[0].style.left,oldLeft,'Reflow uses the current viewpo
 const divisionMap={clientWidth:320,clientHeight:200,getBoundingClientRect:()=>({left:0,top:0})};
 const visitedNode={dataset:{x:'.25',y:'.4',selected:'true'},offsetWidth:65,offsetHeight:24,hidden:true,style:{}};
 const regionPaths=new Map();
-const regionNode=(x,y,w,h,regionWidth=.5,regionHeight=.3)=>{const id=String(regionPaths.size),left=x-regionWidth*160,right=x+regionWidth*160,top=y-regionHeight*100,bottom=y+regionHeight*100;regionPaths.set(id,'M'+left+','+top+'L'+right+','+top+'L'+right+','+bottom+'L'+left+','+bottom+'Z');return {hidden:true,dataset:{regionId:id,regionWidth:String(regionWidth),regionHeight:String(regionHeight)},getBoundingClientRect(){return {left:x/320*divisionMap.clientWidth-w/2,top:y/200*divisionMap.clientHeight-h/2,width:w,height:h};}};};
+const regionNode=(x,y,w,h,regionWidth=.5,regionHeight=.3)=>{const id=String(regionPaths.size),left=x-regionWidth*160,right=x+regionWidth*160,top=y-regionHeight*100,bottom=y+regionHeight*100;regionPaths.set(id,'M'+left+','+top+'L'+right+','+top+'L'+right+','+bottom+'L'+left+','+bottom+'Z');return {hidden:true,style:{},dataset:{regionId:id,regionWidth:String(regionWidth),regionHeight:String(regionHeight)},getBoundingClientRect(){return {left:x/320*divisionMap.clientWidth-w/2,top:y/200*divisionMap.clientHeight-h/2,width:w,height:h};}};};
 divisionMap.querySelector=selector=>selector==='.atlas-country-map'?{getAttribute:()=> '0 0 320 200',getBoundingClientRect:()=>({left:0,top:0,width:divisionMap.clientWidth,height:divisionMap.clientHeight})}:{getAttribute:()=>regionPaths.get(selector.match(/data-region-id="([^"]+)"/)?.[1])??''};
-const majorRegion=regionNode(200,120,100,20),overlappingRegion=regionNode(205,123,100,20),tinyTerritory=regionNode(290,175,140,20,.02,.02),edgeRegion=regionNode(5,175,80,20),dotConflict=regionNode(80,80,90,20);
+const majorRegion=regionNode(200,120,100,20,.75,.65),overlappingRegion=regionNode(205,123,100,20,.75,.65),tinyTerritory=regionNode(290,175,140,20,.02,.02),edgeRegion=regionNode(5,175,80,20),dotConflict=regionNode(80,80,90,20);
 const regionNodes=[majorRegion,overlappingRegion,tinyTerritory,edgeRegion,dotConflict];
 divisionMap.querySelectorAll=selector=>selector==='[data-atlas-label]'?[visitedNode]:selector==='.atlas-division-label'?regionNodes:[];
 for(const [width,height] of [[320,200],[800,500]]){
@@ -501,8 +501,31 @@ divisionMap.querySelectorAll=selector=>selector==='.atlas-division-label'?[bound
 context.atlasLayoutPlaceLabels({querySelector:()=>divisionMap});
 assert.equal(boundaryConflict.hidden,true,'Actual DOM layout hides a name outside the sourced polygon despite a large bounding box');
 assert.match(template,/\.atlas-division-label\{[^}]*white-space:nowrap/,'State names stay at readable type size on one line');
+// A name that technically fits must still have broad interior breathing room.
+const tightName=regionNode(160,100,70,20,.25,.2);
+divisionMap.querySelectorAll=selector=>selector==='.atlas-division-label'?[tightName]:[];
+divisionMap.clientWidth=320;divisionMap.clientHeight=200;
+context.atlasLayoutPlaceLabels({querySelector:()=>divisionMap});
+assert.equal(tightName.hidden,true,'A barely-contained province name is hidden even without collisions');
+// Keep the background sparse, even when several province names could fit.
+const openRegions=[60,160,260].map(x=>regionNode(x,100,25,12,.28,.6));
+divisionMap.querySelectorAll=selector=>selector==='.atlas-division-label'?openRegions:[];
+context.atlasLayoutPlaceLabels({querySelector:()=>divisionMap});
+assert.deepEqual(openRegions.map(region=>region.hidden),[false,false,true],'At most two broad, comfortable region names appear');
+const offCentreRegion=regionNode(200,120,30,12,.75,.6);
+regionPaths.set(offCentreRegion.dataset.regionId,'M0,0L320,0L320,50L190,50L190,200L0,200Z');
+divisionMap.querySelectorAll=selector=>selector==='.atlas-division-label'?[offCentreRegion]:[];
+context.atlasLayoutPlaceLabels({querySelector:()=>divisionMap});
+assert.equal(offCentreRegion.hidden,false,'A broad interior may retain its region name');
+assert.ok(parseFloat(offCentreRegion.style.left)<200,'Move the anchor into the broad interior instead of leaving it at the irregular bounding-box centre');
+// Small translated names cannot make a thin/dispersed province look spacious.
+const dispersedName=regionNode(160,100,10,8,200/320,1);
+regionPaths.set(dispersedName.dataset.regionId,'M125,65L195,65L195,135L125,135Z M60,0L61,0L61,1L60,1Z M259,199L260,199L260,200L259,200Z');
+divisionMap.querySelectorAll=selector=>selector==='.atlas-division-label'?[dispersedName]:[];
+context.atlasLayoutPlaceLabels({querySelector:()=>divisionMap});
+assert.equal(dispersedName.hidden,true,'A short language variant does not qualify a narrow or dispersed state for a name');
 // A region label can return when a larger view provides enough geographic room.
-const responsiveRegion=regionNode(240,150,70,20,.15,.1);
+const responsiveRegion=regionNode(240,150,70,20,.22,.2);
 divisionMap.querySelectorAll=selector=>selector==='[data-atlas-label]'?[]:selector==='.atlas-division-label'?[responsiveRegion]:[];
 divisionMap.clientWidth=320;divisionMap.clientHeight=200;context.atlasLayoutPlaceLabels({querySelector:()=>divisionMap});
 assert.equal(responsiveRegion.hidden,true);

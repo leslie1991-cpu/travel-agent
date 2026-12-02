@@ -217,8 +217,8 @@ blank circles for missing or broken images, and bilingual accessible voter names
 and hover names. Include only acknowledged/local votes, never pending shared
 selections. Do not add profile data or change vote identities.
 
-Show a state/province name only when its complete, unwrapped label plus a small
-inset fits inside its actual sourced boundary, not merely its bounding box.
+Show a state/province name only when its complete, unwrapped label with generous
+clearance fits inside its actual sourced boundary, not merely its bounding box.
 Hide labels that cross coasts, concavities, holes or gaps between islands; never
 shrink or wrap them to force a fit. Keep all borders and visited-place controls.
 Reconsider labels after resizing or changing the map frame.
@@ -227,3 +227,12 @@ The main travel map shares the country-popup visual style: blue water, quiet
 green land, clear boundaries, shared sans-serif labels and green visit markers.
 Keep the approved north-up geometry and framing; remove parchment/grain effects
 rather than mixing a vintage poster with clean country maps. Support both themes.
+
+Keep province/state context sparse: show at most two names per country frame,
+prioritizing larger regions that have a broad interior. Require at least one
+text-height of clearance around the label (and 40% of text width on each side),
+with a 12px minimum. Search near the geographic centre for a comfortable
+interior anchor; hide narrow or awkward labels rather than hugging a boundary.
+Require the region to fill at least 35% of its bounding box so thin or dispersed
+shapes do not qualify merely because their translated name is shorter.
+Re-evaluate in each language and viewport; do not hardcode province names.

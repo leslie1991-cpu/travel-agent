@@ -315,8 +315,17 @@ revision when replacing map geometry. This refreshes cached curved artwork and
 its hit layer together. Both language/theme previews and Full size use that
 revision; do not mix projections between the image and clickable overlay.
 
-Show a state/province name only when its complete, unwrapped label plus a small
-inset fits inside its actual sourced boundary, not merely its bounding box.
+Show a state/province name only when its complete, unwrapped label with generous
+clearance fits inside its actual sourced boundary, not merely its bounding box.
 Hide labels that cross coasts, concavities, holes or gaps between islands; never
 shrink or wrap them to force a fit. Keep all borders and visited-place controls.
 Reconsider labels after resizing or changing the map frame.
+
+Keep province/state context sparse: show at most two names per country frame,
+prioritizing larger regions that have a broad interior. Require at least one
+text-height of clearance around the label (and 40% of text width on each side),
+with a 12px minimum. Search near the geographic centre for a comfortable
+interior anchor; hide narrow or awkward labels rather than hugging a boundary.
+Require the region to fill at least 35% of its bounding box so thin or dispersed
+shapes do not qualify merely because their translated name is shorter.
+Re-evaluate in each language and viewport; do not hardcode province names.
