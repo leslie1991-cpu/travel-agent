@@ -78,6 +78,29 @@ for(const lang of ['en','zh-Hans']){
  assert.match(filtered,/data-booking-record="stay:/);assert.match(filtered,lang==='en'?/Show all bookings/:/显示全部预订/);
  assert.match(markup,/Finance unchanged/);
 }
+// Category icons provide context once; nested hotels keep only their disclosure marker.
+for(const lang of ['en','zh-Hans']){
+ ctx.document.documentElement.lang=lang;
+ const item={id:'payment-note',name:pair('Example stay'),notes:['Itinerary explicitly states prepaid.','行程注明已预付。']};
+ const record={kind:'hotel',period:{first:data.days[0],last:data.days[1]},items:[item],state:'booked'};
+ const beforeNote=JSON.stringify(record);
+ const card=ctx.bookingStayCard(record,'');
+ assert.doesNotMatch(card.split('</summary>')[0],/data-icon="bed"/,'Nested stay does not repeat its category icon');
+ const note=ctx.bookingRequirementDetails(item,record);
+ assert.doesNotMatch(note,/explicitly states prepaid|行程注明已预付/,'A fully repeated payment sentence adds no extra paragraph');
+ assert.match(note,/data-booking-requirement="payment-note"/,'Stable requirement identity is preserved');
+ const unique={...item,notes:['Itinerary explicitly states prepaid. Arrive before 18:00.','行程注明已预付。请于18:00前抵达。']};
+ assert.match(ctx.bookingRequirementDetails(unique,record),lang==='en'?/Arrive before 18:00/:/18:00前抵达/,'Mixed notes retain useful conditions');
+ const uncertain={...item,notes:['Prepaid status is unconfirmed.','预付状态尚未确认。']};
+ assert.match(ctx.bookingRequirementDetails(uncertain,record),lang==='en'?/unconfirmed/:/尚未确认/,'Never suppress uncertainty');
+ const noPayment={...record,period:{...record.period,first:{...record.period.first,lodging:'Example Hotel'}}};
+ assert.match(ctx.bookingRequirementDetails(item,noPayment),lang==='en'?/explicitly states prepaid/:/行程注明已预付/,'Do not discard a note absent a matching recorded payment state');
+ assert.equal(JSON.stringify(record),beforeNote,'Presentation preserves notes and all source fields');
+ const ui={onlyAttention:false,initialized:false,openCategories:new Set(),details:new Map()};
+ const category=ctx.bookingSectionsMarkup({records:[record],other:[],history:[],findings:[]},ui).split('data-booking-category="accommodation"')[1].split('</details></div></details>')[0];
+ assert.equal((category.match(/data-icon="bed"/g)||[]).length,1,'Accommodation supplies one bed icon for its nested stays');
+}
+assert.match(html,/\.booking-requirement-notes:empty\{display:none\}/,'Empty note wrapper leaves no separator or vertical gap');
 // Persist category, nested card, secondary and filter state across re-renders/trips.
 const ui=ctx.bookingUi();ui.onlyAttention=true;
 const flightDetails=[{open:true},{open:false}];const category={open:false,dataset:{bookingCategory:'accommodation'}};

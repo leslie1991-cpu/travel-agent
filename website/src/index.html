@@ -466,6 +466,7 @@
 .booking-record-body{padding:0 12px 10px 40px;font-size:var(--text-support)}
 .booking-requirement-notes{padding:0;font-size:var(--text-support)}
 .flight-card>.booking-requirement-notes,.stay-widget>.booking-requirement-notes{margin:8px 0 0;padding:8px 0 0;border-top:1px solid var(--border)}
+.booking-requirement-notes:empty{display:none}
 .booking-requirement-notes p{margin:6px 0;font-size:inherit}
 .booking-requirement-notes h4{font-size:inherit;margin:8px 0 4px}
 .booking-record-state{font-size:var(--text-label);color:var(--muted);margin:6px 0}
@@ -972,16 +973,21 @@ function bookingRequirementDetails(item,record){
  const payment=item.paymentStatus&&(!linked||['partial','unpaid'].includes(item.paymentStatus))?'<p>'+local('Payment','付款')+' · '+esc(text({paid:['Paid','已付款'],unpaid:['Unpaid','未付款'],partial:['Part paid','部分付款'],unknown:['Check status','核实状态'],not_required:['Not required','无需付款']}[item.paymentStatus]??['Check status','核实状态']))+'</p>':'';
  const existing=new Set((record.flight?.travellers??[]).map(p=>p.ticket).filter(Boolean));
  const documents=(item.documents??[]).filter(doc=>!existing.has(doc.url)).map(doc=>doc.status==='missing'||!doc.url?'<span class="booking-document-missing">'+esc(text(doc.name))+' · '+local('Missing','缺失')+'</span>':documentLink(text(doc.name),doc.url)).join('');
+ const notes=text(item.notes)??'';
+ // Suppress only a complete, redundant payment sentence when the linked stay already records it.
+ // Mixed notes, uncertainty, deadlines and all source content remain intact.
+ const repeatedPayment=record.kind==='hotel'&&/\bPREPAID\b/i.test(record.period.first.lodging??'')&&
+  /^(?:Itinerary explicitly states prepaid[.]?|行程注明已预付[。]?)$/i.test(notes.trim());
  const actions=documentLink(local('Booking site','预订网站'),item.bookingUrl)+documentLink(local('Release rules','开售规则'),item.releaseSource)+documentLink(local('Release time','开售时间'),item.releaseTimeLookup)+documents;
  return '<div class="booking-requirement-notes" data-booking-requirement="'+esc(item.id)+'">'+
   (record.items.length>1?'<h4>'+esc(text(item.name))+'</h4>':'')+
-  people+opening+deadline+reference+payment+paymentDue+readableParagraph(item.notes)+(actions?'<div class="doc-actions">'+actions+'</div>':'')+guideRestaurants(item.restaurantOptions)+'</div>';
+  people+opening+deadline+reference+payment+paymentDue+(repeatedPayment?'':readableParagraph(item.notes))+(actions?'<div class="doc-actions">'+actions+'</div>':'')+guideRestaurants(item.restaurantOptions)+'</div>';
 }
 function bookingStayCard(record,extra){
  const {first,last}=record.period,stay=stayFor(first);
  const nights=Math.round((Date.parse(last.date)-Date.parse(first.date))/86400000)+1;
  const status=record.state==='booked'?'':bookingStateLabel(record.state);
- const summary=lineIcon('bed')+'<span><strong>'+esc(stayName(stay))+' ('+nights+local(nights===1?' night':' nights','晚')+')</strong>'+
+ const summary='<span><strong>'+esc(stayName(stay))+' ('+nights+local(nights===1?' night':' nights','晚')+')</strong>'+
   (status?' <span class="stay-status"><span class="stay-separator" aria-hidden="true">·</span> '+esc(status)+'</span>':'')+' '+stayAmenities(stay.amenities)+'</span>';
  return accommodationWidget(stay,summary,{context:'bookings',extra});
 }

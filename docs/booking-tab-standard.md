@@ -81,6 +81,12 @@ booking costs remain separate, dynamically rendered through the approved hotel
 widget with currency-specific minor units. Do not modify finance formulas or add
 booking totals to expenditure. Keep booking/payment/coverage/document states distinct.
 
+The Accommodation category supplies its bed icon; nested stay headings omit the
+repeated bed icon. Keep hotel payment labels beside the cost inside the body,
+not in headings. Omit only fully redundant standalone payment notes; retain
+unique conditions and source records. Keep name/nights/amenities compact on one
+line when space allows, with natural wrapping on smaller screens.
+
 Use sentence case, shared line icons, restrained padding, small contextual actions,
 neutral dotted unresolved cards and visible keyboard focus. Counts may wrap within
 their summary column; never clip or hide content to make a narrow layout pass.

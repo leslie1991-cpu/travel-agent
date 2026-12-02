@@ -10,6 +10,15 @@ The user's requested reference has:
 - Keep payment labels out of every heading. The hotel name/night count is
   followed by one middle dot and the four amenity icons. Pending and not-booked
   warnings remain visible in headings.
+- In Bookings, the Accommodation category already supplies the bed icon: do not
+  repeat it on each nested stay heading. Keep the icon on independent hotel
+  cards and the day timeline marker. Prefer one compact heading with name,
+  nights and amenities when space permits; wrap naturally without clipping or
+  shrinking text to force a single line.
+- Suppress a standalone payment-only note already represented by the recorded
+  stay payment label, in both languages. Retain mixed notes, uncertainty, unique
+  conditions and the complete underlying source record. Empty note wrappers
+  must not leave a divider or blank band.
 - No Confirmed label and no separate stay-date range.
 - One booking-cost line in the shared font family, retaining the dynamically
   calculated per-person nightly amount and original currency. Append the recorded
