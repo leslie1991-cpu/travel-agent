@@ -63,6 +63,9 @@ themes. Unknown remote state is shown as unsynced/blank, not falsely labelled
 unplayed before a successful read. Select a participant to see their theme status.
 This device attempts are never uploaded. Partial progress from another phone is
 visible, but its private local answer choices are not downloaded/resumed.
+Result captions identify the selected player. For This device, explain that the
+score remains local and that choosing a name applies to future attempts; never
+label that score as shared or silently assign it to a named participant.
 
 The current answer-backed attempt can migrate from old local storage when sync
 is enabled. An older retained best score without its corresponding answers cannot

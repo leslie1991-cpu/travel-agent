@@ -88,6 +88,13 @@ async function main(){
  assert.match(otherPhone.quizStorageNote(),/Shared results up to date/);assert.match(otherPhone.quizLeaderboardMarkup(),/shared|Shared/);assert.match(otherPhone.quizLeaderboardMarkup(),/data-quiz-leaderboard-player="beta"/);
  assert.ok(requests.filter(request=>request.options.method==='POST').every(request=>request.options.headers['Content-Type'].startsWith('text/plain')),'Posts avoid preflight-only JSON content type');
  const anonymous=browser();choose(anonymous,'device');answer(anonymous);const requestCount=requests.length;await anonymous.quizSyncFlush();assert.equal(requests.length,requestCount,'This device never posts a named shared record');
+ await anonymous.quizSyncRefresh();assert.doesNotMatch(anonymous.quizStorageNote(),/Shared results up to date/,'A successful shared read must not imply device-only scores were uploaded');
+ assert.match(anonymous.quizStorageNote(),/This score stays on this device/);
+ for(let i=1;i<10;i++)answer(anonymous);
+ assert.match(anonymous.quizMarkup(),/Your score · This device/,'Results identify the profile whose local answers were scored');
+ assert.ok(!anonymous.quizLeaderboard(anonymous.currentQuiz()).some(row=>row.id==='device'),'Device-only results do not enter the shared leaderboard');
+ anonymous.document.documentElement.lang='zh-Hans';assert.match(anonymous.quizStorageNote(),/本次成绩仅保存在此设备/);assert.match(anonymous.quizMarkup(),/你的得分 · 此设备/);
+ assert.match(phone.quizMarkup(),/Your score · Player Alpha/,'Named results show their selected player');
  const queuedStore=new Map(),queued=browser(queuedStore);choose(queued,'beta');answer(queued);offline=true;await queued.quizSyncFlush();assert.match(queued.quizStorageNote(),/Sync unavailable/);assert.ok([...queuedStore.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')));
  const reopened=browser(queuedStore);await reopened.quizSyncRefresh();assert.match(reopened.quizStorageNote(),/Sync unavailable/,'Failed refresh plus empty flush never claims success');
  offline=false;await reopened.quizSyncRefresh();assert.equal(get('example').rows.find(row=>row.player==='beta').answered,1);assert.ok(![...queuedStore.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'Acknowledged queue is removed after verified reply');
