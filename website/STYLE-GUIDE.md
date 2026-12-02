@@ -178,3 +178,8 @@ One restaurant occupies one compact row with a cuisine label and a trailing
 up-arrow/count button; only the restaurant row expands for details. Do not add
 expandable cuisine sections. Keep vote controls outside disclosure summaries,
 retain full source details, and preserve open rows/focus while ranking changes.
+
+
+### Visited-place labels
+
+Country maps show names above or beside visited points when space permits. Lay out labels using measured screen-pixel dimensions at the current viewport, avoiding other labels and marker dots; recalculate after selection, framing changes and resizing. Keep the selected place named, then prioritize prepared major-place preferences and source order. Suppress lower-priority names in crowded areas while retaining every clickable dot and place button. Background state/province names yield to visited-place labels. Do not add visits, rename cities as whole regions or infer popularity from source order. The private atlas input may provide optional `Label priority` (integer 1–9, lower first), exported only as strict optional `labelPriority` display metadata. This is a display preference, not a population claim. Preserve all names, coordinates, areas, provenance and counts. Actual browser label collisions and mobile geometry still require visual review.

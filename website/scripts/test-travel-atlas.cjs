@@ -346,4 +346,60 @@ async function checkOverviewHits(){
  assert.equal(controls.hidden,false);
  console.log('World overview: tighter proportional frame, all visit extents, complete full-size fallback, both languages/themes and aligned country hit targets passed.');
 }
+
+
+// Readable place names are laid out in screen pixels, not projected units.
+// Fixture labels have invented measured dimensions, never personal records.
+const labelEntries=[
+ {index:0,x:90,y:80,width:76,height:24,selected:true},
+ {index:1,x:180,y:105,width:65,height:24,selected:false},
+ {index:2,x:182,y:107,width:90,height:24,selected:false},
+ {index:3,x:275,y:170,width:95,height:24,selected:false},
+ {index:4,x:20,y:180,width:60,height:24,selected:false}
+];
+const intersect=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
+for(const [w,h] of [[320,200],[800,500]]){
+ const entries=labelEntries.map(e=>({...e,x:e.x*w/320,y:e.y*h/200}));
+ const positions=context.atlasPlaceLabelLayout(entries,w,h);
+ assert.ok(positions.some(p=>p.index===0),'Selected place is always named');
+ assert.ok(positions.length>1,'More than the selected place is named when space allows');
+ for(const p of positions){
+  assert.ok(p.x>=6&&p.y>=6&&p.x+p.width<=w-6&&p.y+p.height<=h-6,'Labels stay inset inside the map');
+  assert.ok(!positions.some(q=>q!==p&&intersect(p,q)),'Visible names never overlap');
+  assert.ok(!entries.some(e=>intersect(p,{x:e.x-5,y:e.y-5,width:10,height:10})),'Labels leave dots visible');
+ }
+ assert.equal(JSON.stringify(positions),JSON.stringify(context.atlasPlaceLabelLayout(entries,w,h)),'Stable layout for unchanged geometry');
+}
+const dense=Array.from({length:30},(_,index)=>({index,x:150,y:90,width:100,height:26,selected:index===0}));
+const denseLayout=context.atlasPlaceLabelLayout(dense,320,200);
+assert.ok(denseLayout.length<dense.length&&denseLayout.some(p=>p.index===0),'Crowded labels yield to the selected place without removing any source point');
+const preferred=structuredClone(explore);preferred.places[1].labelPriority=1;
+assert.equal(context.atlasExploreValid(preferred),true);
+for(const value of [0,10,1.5,'1',null]){const bad=structuredClone(preferred);bad.places[1].labelPriority=value;assert.equal(context.atlasExploreValid(bad),false,'Reject malformed label preference');}
+const priorityInput=header.trimEnd()+'\tLabel priority\n'+tsv.split('\n')[2]+'\t1\n';
+const priorityVisits=parseVisits(priorityInput,geography);
+assert.equal(priorityVisits.places[0].labelPriority,1);
+assert.equal(atlasExplore(geography,priorityVisits).places[0].labelPriority,1,'Prepared priority survives generation');
+assert.throws(()=>parseVisits(priorityInput.replace(/\t1\n$/,'\t0\n'),geography),/Invalid label priority/);
+const rankedLabels=structuredClone(explore);
+rankedLabels.places.push({...rankedLabels.places[0],name:'Preferred example',labelPriority:1});
+const rankedMarkup=context.atlasCountryMarkup(rankedLabels,'AAA',0,true);
+assert.ok(rankedMarkup.indexOf('data-atlas-label="0"')<rankedMarkup.indexOf('data-atlas-label="2"')&&rankedMarkup.indexOf('data-atlas-label="2"')<rankedMarkup.indexOf('data-atlas-label="1"'),'Prepared major-place preference wins over unselected source order');
+// Exercise measured DOM layout and a second pass after viewport resizing.
+const labelNodes=labelEntries.map(e=>({dataset:{x:String(e.x/320),y:String(e.y/200),selected:String(e.selected)},offsetWidth:e.width,offsetHeight:e.height,hidden:true,style:{}}));
+const fakeMap={clientWidth:320,clientHeight:200,querySelectorAll:selector=>selector==='[data-atlas-label]'?labelNodes:[],getBoundingClientRect:()=>({left:0,top:0})};
+const fakeRoot={querySelector:()=>fakeMap};
+context.atlasLayoutPlaceLabels(fakeRoot);
+assert.ok(labelNodes.filter(n=>!n.hidden).length>1,'Shipped DOM layout reveals multiple labels');
+const oldLeft=labelNodes[0].style.left;fakeMap.clientWidth=800;fakeMap.clientHeight=500;context.atlasLayoutPlaceLabels(fakeRoot);
+assert.notEqual(labelNodes[0].style.left,oldLeft,'Reflow uses the current viewport dimensions');
+for(const lang of ['en','zh-Hans']){
+ context.document.documentElement.lang=lang;
+ const markup=context.atlasCountryMarkup(preferred,'AAA',0,true);
+ assert.equal((markup.match(/data-atlas-label=/g)??[]).length,2,'Every in-frame visited place remains a label candidate');
+ assert.ok(markup.indexOf('data-selected="true"')<markup.indexOf('data-selected="false"'),'Selected label has first collision priority');
+}
+assert.match(template,/observer\?\.disconnect\(\)/,'Closing disconnects responsive layout observer');
+console.log('Country labels: measured phone/desktop layout, collision and dot avoidance, selected priority, dense fallback, responsive reflow, source label preferences and strict validation passed. Browser QA remains separate.');
+
 checkOverviewHits().catch(error=>{console.error(error.message);process.exitCode=1;});

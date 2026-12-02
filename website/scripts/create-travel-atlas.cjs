@@ -22,7 +22,7 @@ function parseVisits(tsv, geography) {
   const header = rows.shift().split('\t').map(value => value.trim().toLowerCase());
   const cityIndex = header.indexOf('city'), countryIndex = header.indexOf('country');
   const latitudeIndex = header.indexOf('latitude'), longitudeIndex = header.indexOf('longitude');
-  const sourceIndex = header.indexOf('coordinate source'), kindIndex = header.indexOf('place type'), displayIndex = header.indexOf('map display');
+  const sourceIndex = header.indexOf('coordinate source'), kindIndex = header.indexOf('place type'), displayIndex = header.indexOf('map display'), priorityIndex = header.indexOf('label priority');
   assert.ok(cityIndex >= 0 && countryIndex >= 0, 'List needs City and Country columns');
   assert.ok(latitudeIndex >= 0 && longitudeIndex >= 0 && sourceIndex >= 0 && kindIndex >= 0,
     'Place markers need Latitude, Longitude, Coordinate source and Place type columns');
@@ -47,7 +47,9 @@ function parseVisits(tsv, geography) {
     assert.ok(['locality', 'region', 'landmark', 'country'].includes(kind), 'Invalid place type at source row ' + (index + 2));
     const display = displayIndex < 0 ? '' : row[displayIndex]?.trim() ?? '';
     assert.ok(display === '' || display === 'point' && kind === 'region', 'Invalid map display at source row ' + (index + 2));
-    const marker = display ? { display } : {};
+    const priority = priorityIndex < 0 ? '' : row[priorityIndex]?.trim() ?? '';
+    assert.ok(priority === '' || /^[1-9]$/.test(priority), 'Invalid label priority at source row ' + (index + 2));
+    const marker = { ...(display ? { display } : {}), ...(priority ? { labelPriority: Number(priority) } : {}) };
     const identity = code + '/' + city.toLocaleLowerCase('en');
     if (places.has(identity)) {
       assert.deepEqual(places.get(identity), { city: places.get(identity).city, code, latitude, longitude, source, kind, ...marker },
@@ -171,7 +173,7 @@ function atlasExplore(geography, visits, detail=null) {
     const divisions=visits.countries.has(country.code)?detail.divisions.features.filter(f=>f.properties.adm0_a3===country.code&&(f.properties.name_en||f.properties.name)).map(f=>({...geographicArea(f),name:[f.properties.name_en||f.properties.name,f.properties.name_zh||f.properties.name_en||f.properties.name]})):[];
     country.geography={...geographicArea(feature),divisions};
   }
-  const places = visits.places.map(place => ({ country: place.code, name: place.city, kind: place.kind, area: place.area, ...(place.display ? {display:place.display} : {}),
+  const places = visits.places.map(place => ({ country: place.code, name: place.city, kind: place.kind, area: place.area, ...(place.display ? {display:place.display} : {}), ...(place.labelPriority ? {labelPriority:place.labelPriority} : {}),
     point: point([place.longitude, place.latitude]).map(value => Math.round(value * 100) / 100),
     ...(detail?{geography:{point:[place.longitude,place.latitude],area:place.area?geographicArea(place.kind==='country'?geography.features.find(f=>f.properties.ADM0_A3===place.code):detail.areas.features.find(f=>f.properties.country===place.code&&f.properties.place.toLocaleLowerCase('en')===place.city.toLocaleLowerCase('en'))):null}}:{}) }));
   return { v: 3, worldViewBox: atlasWorldFrame(countries, places), countries, places };
