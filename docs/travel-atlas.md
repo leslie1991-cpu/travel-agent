@@ -306,3 +306,8 @@ font or overlapping neighbouring states. Keep their boundaries and source names
 unchanged. Reconsider all candidates after selection, framing or viewport resize;
 initially hide background names until measured. This rule applies equally in both
 languages. Browser geometry remains a separate check.
+
+Keep the overview artwork URLs and explore.json on the same explicit asset
+revision when replacing map geometry. This refreshes cached curved artwork and
+its hit layer together. Both language/theme previews and Full size use that
+revision; do not mix projections between the image and clickable overlay.
