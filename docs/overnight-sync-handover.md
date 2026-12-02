@@ -37,23 +37,20 @@ Restricted-access review stays paused; external plugin sync remains pending.
   and rendered mobile/desktop checks are unverified. Browser policy remained
   blocked, without retry or bypass.
 
-## Source preparation prompt for Normal Chat
+## Internal source-preparation backlog — not another user handover
 
-> Continue the existing Emilie Travel integration with Google Sheets as the sole
-> trip source. Read PR #11 and docs/scheduling-constraint-contract.md plus
-> docs/scheduling-transactions.md. Inspect fresh JP3 and CN4 and prepare only
-> evidence-backed stable stop/city/endpoint IDs, availability/visit windows,
-> fixed commitments, meals, city stays and connecting route allowances. Missing
-> K2:K31 IDs in both trips and absent scheduling configs were last observed on
-> 2 Dec 2026. Explicit journey bindings must identify existing journeys and their
-> exact source endpoints. Do not invent opening hours, route feasibility,
-> services or pending hotels. Do not delete split stops, optional/deferred plans,
-> separate meals, arrival content, guides, maps, photos or bookings to satisfy
-> the narrower adapter. Report incompatible structures to Codex for the broader
-> adapter. Preserve finance formulas and all privacy exclusions. Reread every
-> source write and report exact cells. Update the shared Schema documentation
-> by appending reviewed rules once access works; do not overwrite existing rows.
-> Do not enable direct editing or deploy anything. No Gmail retrieval by Codex.
+Leslie expects one paste to Work Chat. Do not ask Leslie to coordinate separate
+prompts for the outstanding work. This document is **not an end-to-end completion
+handover** while production skip/move code and source prerequisites are absent.
+Codex retains the unfinished implementation; missing source evidence must remain
+explicit and cannot be guessed or silently turned into a publisher task.
+
+The source backlog is stable IDs and evidence-backed city/availability/route
+constraints, exact existing-journey bindings, and compatibility with current
+split/optional/arrival/meal structures. Preserve all source content and finance
+formulas. Append shared Schema rules only after access works. No source work was
+completed by writing this backlog. The prompt below can publish independently
+ready features only; it cannot complete the entire requested editing workflow.
 
 ## Work Chat handover — activation/publication only
 

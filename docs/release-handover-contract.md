@@ -6,6 +6,14 @@ are not automated by this document. Follow [low-friction operations](low-frictio
 and the existing [release workflow](sheets-website-workflow.md). Do not weaken
 privacy, preservation or current-source validation to make publication easier.
 
+Leslie's explicit expectation is one paste to Work Chat, followed by completion
+of the verified release. Do not provide multiple role-specific prompts for Leslie
+to coordinate. If feature implementation remains unfinished, say the final
+handover is not ready and retain that work in Codex. Publishing a narrower,
+explicitly scoped release must not be described as completing the whole feature.
+External access/source-evidence blockers remain real; consolidate them rather
+than hiding them behind a generic "publish" instruction.
+
 ## Developer prepares the concrete candidate
 
 Before handover, complete code and meaningful tests, audit **all** historical
