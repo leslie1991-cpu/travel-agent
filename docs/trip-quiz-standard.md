@@ -122,8 +122,10 @@ answer ranges, prefix/order, current index, completion, scores and fingerprint; 
 or stale records without breaking the quiz. If storage is blocked/full, keep the
 current in-memory attempt functional and say that it lasts for this visit only.
 
-The player selector uses prepared `overview.participants` IDs/names, plus This
-device for an unselected person. Remember the choice on this browser; never
+The [shared header profile](user-profile-standard.md) uses prepared
+`overview.participants` IDs/names, plus Guest for an unselected person (the
+existing `device` progress ID). Do not add a quiz-specific selector. Remember
+the choice on this browser; never
 infer identity from bookings or claim that selecting a name authenticates it.
 Different people sharing a browser can select separate profiles, but these
 profiles are not access controls. No account is introduced. Without the optional service below, the leaderboard is local to this browser.

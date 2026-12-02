@@ -123,7 +123,7 @@ function freshRuntime(source=themed,backend=storage){
 }
 let browser=freshRuntime();
 assert.equal(browser.quizVersions().length,5);assert.equal((browser.quizDialogMarkup().match(/data-quiz-open=/g)||[]).length,5);assert.doesNotMatch(browser.quizDialogMarkup(),/data-quiz-answer=|quiz-score/);
-assert.match(browser.quizDialogMarkup(),/Choose a theme/);assert.match(browser.quizDialogMarkup(),/Playing as/);assert.match(browser.quizDialogMarkup(),/Saved in this browser/);
+assert.match(browser.quizDialogMarkup(),/Choose a theme/);assert.doesNotMatch(browser.quizDialogMarkup(),/Playing as|data-quiz-player/);assert.match(browser.quizDialogMarkup(),/Saved in this browser/);
 browser.quizAction('player','alpha');browser.quizAction('version','theme-0');browser.quizAction('select',0);browser.quizAction('submit');browser.quizAction('select',2);
 const progressKey=browser.quizStorageKey(browser.currentQuiz()),record=JSON.parse(stored.get(progressKey));assert.equal(record.submitted,1);assert.equal(record.answers[1],2);assert.equal(record.complete,false);
 assert.doesNotMatch(stored.get(progressKey),/Explanation|prompt|Synthetic reading|Player Alpha|玩家甲/,'No question text or participant names stored');
@@ -140,7 +140,7 @@ browser=freshRuntime();browser.quizAction('choose');assert.match(browser.quizDia
 browser.quizAction('player','beta');browser.quizAction('version','theme-0');assert.equal(browser.quizState().complete,false);assert.equal(browser.quizState().answers[0],null,'Players have isolated progress');
 browser.quizAction('player','alpha');browser.quizAction('version','theme-0');assert.equal(browser.quizState().complete,true);
 browser.quizAction('version','theme-1');assert.equal(browser.quizState().answers[0],null,'Themes have isolated progress');
-vm.runInContext("activeTrip={key:'other-persistent-trip'}",browser);assert.equal(browser.quizPlayer(),'device');assert.equal(browser.quizState().complete,false,'Trips have isolated progress');
+vm.runInContext("activeTrip={key:'other-persistent-trip'}",browser);assert.equal(browser.quizPlayer(),'alpha','Shared profile follows the same prepared participant across trips');assert.equal(browser.quizState().complete,false,'Trips have isolated progress');
 const changedThemed=structuredClone(themed);changedThemed.sections.overview.quiz.questions[0].prompt=pair('An updated fact?','已更新的知识？');
 browser=freshRuntime(changedThemed);browser.quizAction('player','alpha');browser.quizAction('version','theme-0');assert.equal(browser.quizState().answers[0],null);assert.equal(browser.quizState().best,null,'Changed content invalidates obsolete saved scores');
 const savedGood=stored.get(progressKey);

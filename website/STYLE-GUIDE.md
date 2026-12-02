@@ -48,6 +48,8 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 
 ## Layout and media
 
+- Use [the shared user profile](../docs/user-profile-standard.md) immediately left of the hamburger. Guest has a small dotted empty circle and label; selected travellers use the existing source portrait or blank fallback. Keep restrained padding and 44px targets, shared typography, bilingual accessible names and visible focus. The dropdown contains the prepared travellers and Guest. Do not repeat identity pickers inside quizzes or dinner cards. Appearance is an icon-and-label menu row immediately after About.
+
 - Language is a presentation choice: keep the same cards, optional content,
   icons, clock values, artwork and actions, and retain the selected day, view
   and theme. Day and overview headings use the shared bilingual title resolver.

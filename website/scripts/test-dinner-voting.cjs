@@ -57,7 +57,7 @@ function browser(store=new Map(),input=trip){
  vm.runInContext(script,ctx);ctx.fixture=copy(input);vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",ctx);ctx.dinner=ctx.fixture.sections.route[date].dinner;ctx.store=store;return ctx;
 }
 async function main(){
- const a=browser(),b=browser();a.store.set('travel-dinner-player:example','alpha');b.store.set('travel-dinner-player:example','beta');
+ const a=browser(),b=browser();a.store.set('emilie-profile:v1','alpha');b.store.set('emilie-profile:v1','beta');
  assert.equal(a.dinnerVoteContext(a.dinner,date).state.loaded,false);
  await a.syncDinnerVotes(a.dinner,date);await b.syncDinnerVotes(b.dinner,date);
  assert.deepEqual(copy(a.dinnerVoteContext(a.dinner,date).choices),ballot.options,'Server/client identity parity');
@@ -69,13 +69,13 @@ async function main(){
  const reopened=browser(a.store);await reopened.syncDinnerVotes(reopened.dinner,date);assert.equal(reopened.dinnerVoteContext(reopened.dinner,date).state.pending,null);assert.deepEqual(copy(reopened.dinnerVoteContext(reopened.dinner,date).state.records.alpha.choice),[]);
  loseReply=true;await reopened.castDinnerVote(reopened.dinner,date,other);assert.ok(reopened.dinnerVoteContext(reopened.dinner,date).state.pending);
  const uncertain=browser(a.store),rows=tabs.get('Dinner Votes').rows.length;await uncertain.syncDinnerVotes(uncertain.dinner,date);assert.equal(tabs.get('Dinner Votes').rows.length,rows);assert.equal(uncertain.dinnerVoteContext(uncertain.dinner,date).state.pending,null,'Unknown save outcome recovers idempotently after reload');
- const stale=browser();stale.store.set('travel-dinner-player:example','alpha');await stale.syncDinnerVotes(stale.dinner,date);
+ const stale=browser();stale.store.set('emilie-profile:v1','alpha');await stale.syncDinnerVotes(stale.dinner,date);
  await uncertain.castDinnerVote(uncertain.dinner,date,other);await stale.castDinnerVote(stale.dinner,date,choice);assert.equal(stale.dinnerVoteContext(stale.dinner,date).state.error,'revision_conflict','Stale device cannot silently replace a newer vote');
  invalidReply=true;await b.syncDinnerVotes(b.dinner,date);assert.equal(b.dinnerVoteContext(b.dinner,date).state.error,'invalid_reply');invalidReply=false;
  const original=get(),reply=copy(original);reply.votes.push(copy(reply.votes[0]));assert.throws(()=>a.dinnerReply(reply,a.dinnerVoteContext(a.dinner,date)),/invalid_reply/);
  const reordered=copy(a.dinner);reordered.groups[0][1].reverse();assert.equal(a.dinnerVoteContext(reordered,date).fingerprint,ballot.fingerprint,'Reordering choices preserves identity');
  const duplicate=copy(a.dinner);duplicate.groups.push([pair('Other group','其他'),[copy(duplicate.groups[0][1][0])]]);assert.equal(a.dinnerVoteContext(duplicate,date).fingerprint,ballot.fingerprint,'Repeated display of a restaurant cannot create extra votes');
- const localTrip=copy(trip);delete localTrip.sections.overview.dinnerVoting;localTrip.sections.overview.participants[0].image='alex';localTrip.images.alex={path:'/images/example/alex.webp'};const local=browser(new Map(),localTrip);local.store.set('travel-dinner-player:example','alpha');await local.castDinnerVote(local.dinner,date,choice);const localReload=browser(local.store,localTrip);assert.deepEqual(copy(localReload.dinnerVoteContext(localReload.dinner,date).state.records.alpha.choice),[choice]);
+ const localTrip=copy(trip);delete localTrip.sections.overview.dinnerVoting;localTrip.sections.overview.participants[0].image='alex';localTrip.images.alex={path:'/images/example/alex.webp'};const local=browser(new Map(),localTrip);local.store.set('emilie-profile:v1','alpha');await local.castDinnerVote(local.dinner,date,choice);const localReload=browser(local.store,localTrip);assert.deepEqual(copy(localReload.dinnerVoteContext(localReload.dinner,date).state.records.alpha.choice),[choice]);
  const panel=vm.runInContext('panel',local),status={textContent:''},button={dataset:{dinnerChoice:choice},setAttribute(key,value){this[key]=value;}},voters={dataset:{dinnerVoters:choice},innerHTML:''};
  panel.querySelector=()=>({querySelector:()=>status});panel.querySelectorAll=selector=>selector.includes('data-dinner-choice')?[button]:[voters];
  local.mountDinnerVotes(local.dinner,date);assert.equal(button['aria-pressed'],'true');assert.match(voters.innerHTML,/class="trip-avatar/);assert.match(voters.innerHTML,/src="\/images\/example\/alex.webp"/);assert.match(voters.innerHTML,/aria-label="Voted: Alex"/);assert.doesNotMatch(voters.innerHTML,/>Alex</,'Voter name is accessible, not a repeated visible text line');assert.match(status.textContent,/Saved in this browser/);assert.doesNotMatch(status.textContent,/Shared/);
@@ -98,15 +98,15 @@ async function main(){
  const legacyStore=new Map(),legacyClient=browser(legacyStore,localTrip),legacyContext=legacyClient.dinnerVoteContext(legacyClient.dinner,date);
  legacyStore.set('emilie-dinner:v1:'+legacyContext.key,JSON.stringify({records:{alpha:{choice,revision:3}},pending:null}));
  const migrated=browser(legacyStore,localTrip);assert.deepEqual(copy(migrated.dinnerVoteContext(migrated.dinner,date).state.records.alpha.choice),[choice],'Retain legacy local single-choice votes');
- vm.runInContext('trip=[{date:"'+date+'"}];',local);panel.listeners.change({target:{matches:selector=>selector==='[data-dinner-player]',value:'beta'}});assert.equal(local.dinnerVoteContext(local.dinner,date).player,'beta','Native profile selection uses prepared participant IDs');
- const blocked=browser(new Map(),localTrip);blocked.localStorage.setItem=()=>{throw Error('Storage full');};blocked.store.set('travel-dinner-player:example','alpha');await blocked.castDinnerVote(blocked.dinner,date,choice);assert.equal(blocked.dinnerVoteContext(blocked.dinner,date).state.storage,false,'Blocked storage retains memory without claiming durable saving');
- local.store.set('travel-dinner-player:example','alpha');
- for(const lang of ['en','zh-Hans']){local.document.documentElement.lang=lang;const markup=local.dinnerOptions(local.dinner,date);assert.match(markup,/data-dinner-player/);assert.equal((markup.match(/data-dinner-choice=/g)||[]).length,2);assert.match(markup,/<a href=/);assert.ok(markup.includes('Restaurant alpha')&&markup.includes('Restaurant beta'));}
+ vm.runInContext('trip=[{date:"'+date+'"}];',local);local.setUserProfile('beta');assert.equal(local.dinnerVoteContext(local.dinner,date).player,'beta','Native profile selection uses prepared participant IDs');
+ const blocked=browser(new Map(),localTrip);blocked.localStorage.setItem=()=>{throw Error('Storage full');};blocked.store.set('emilie-profile:v1','alpha');await blocked.castDinnerVote(blocked.dinner,date,choice);assert.equal(blocked.dinnerVoteContext(blocked.dinner,date).state.storage,false,'Blocked storage retains memory without claiming durable saving');
+ local.store.set('emilie-profile:v1','alpha');
+ for(const lang of ['en','zh-Hans']){local.document.documentElement.lang=lang;const markup=local.dinnerOptions(local.dinner,date);assert.doesNotMatch(markup,/data-dinner-player/);assert.equal((markup.match(/data-dinner-choice=/g)||[]).length,2);assert.match(markup,/<a href=/);assert.ok(markup.includes('Restaurant alpha')&&markup.includes('Restaurant beta'));}
 
  // A saved v1 request with an unknown outcome retains its request/hash and replays safely.
  const legacyPending=payload({player:'beta',choice,before:b.dinnerVoteContext(b.dinner,date).state.records.beta.revision});
  const legacySaved=post(legacyPending);assert.equal(legacySaved.ok,true);
- const legacyPendingStore=new Map([['travel-dinner-player:example','beta']]);
+ const legacyPendingStore=new Map([['emilie-profile:v1','beta']]);
  const legacyPendingClient=browser(legacyPendingStore),legacyPendingContext=legacyPendingClient.dinnerVoteContext(legacyPendingClient.dinner,date);
  legacyPendingStore.set('emilie-dinner:v1:'+legacyPendingContext.key,JSON.stringify({records:{},pending:legacyPending}));
  const retryLegacy=browser(legacyPendingStore),beforeLegacyRetry=writes.length;

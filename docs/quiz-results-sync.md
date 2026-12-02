@@ -61,9 +61,9 @@ The leaderboard uses only acknowledged server summaries when sync is configured.
 All prepared participants remain visible, including people with no completed
 themes. Unknown remote state is shown as unsynced/blank, not falsely labelled
 unplayed before a successful read. Select a participant to see their theme status.
-This device attempts are never uploaded. Partial progress from another phone is
+Guest (`device`) attempts are never uploaded. Partial progress from another phone is
 visible, but its private local answer choices are not downloaded/resumed.
-Result captions identify the selected player. For This device, explain that the
+Result captions identify the selected player. For Guest, explain that the
 score remains local and that choosing a name applies to future attempts; never
 label that score as shared or silently assign it to a named participant.
 

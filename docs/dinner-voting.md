@@ -3,7 +3,8 @@
 Use the existing prepared `route.<date>.dinner.groups` restaurant choices and
 `overview.participants` in Website Data. Never hardcode an Osaka date or infer a
 restaurant from a meal note. Every prepared dinner-option card uses the same
-compact control: choose your name, upvote any restaurants you like across
+compact control: use the [shared header profile](user-profile-standard.md),
+upvote any restaurants you like across
 cuisines, and tap a selected option to withdraw only that vote. Voting for
 another restaurant retains earlier selections; one person cannot upvote the
 same restaurant twice. Show acknowledged

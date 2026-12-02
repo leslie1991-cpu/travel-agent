@@ -1,0 +1,40 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const html=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n');
+const pair=(en,zh)=>[en,zh],date='2099-01-01';
+const fixture={images:{portrait:{path:'/images/example/profile.webp'}},days:[{date}],sections:{overview:{participants:['alpha','beta','gamma','delta'].map((id,i)=>({id,name:pair(i===0?'Alex <A>':'Person '+i,'旅伴'+i),...(i===0?{image:'portrait'}:{})})),quiz:{id:'example-quiz',title:pair('Quiz','测验'),questions:Array.from({length:10},(_,i)=>({id:'q'+i,prompt:pair('Question '+i,'问题'+i),options:[0,1,2,3].map(n=>pair('Option '+n,'选项'+n)),answer:0,explanation:pair('Context','背景'),source:{section:'overview',path:'/places'}}))}},route:{[date]:{dinner:{groups:[[pair('Food','美食'),[{name:'Restaurant A',source:'https://example.org/a'}]]]}}}}};
+function node(){return {innerHTML:'',open:false,attributes:{},listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},setAttribute(k,v){this.attributes[k]=v;},focus(){this.focused=true;},querySelector:()=>null,querySelectorAll:()=>[],classList:{add(){},toggle(){}}};}
+function runtime(store=new Map(),blocked=false){
+ const nodes=new Map(),element=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},summary=node(),popup=node(),profile=element('user-profile');
+ profile.querySelector=selector=>selector==='summary'?summary:selector==='.popup'?popup:null;profile.contains=target=>target===profile||target===summary;
+ const document={documentElement:{lang:'en',dataset:{}},listeners:{},getElementById:element,querySelector:()=>null,querySelectorAll:()=>[],addEventListener(type,fn){this.listeners[type]=fn;}};
+ const ctx=vm.createContext({document,URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:false})},localStorage:{getItem:k=>{if(blocked)throw Error('Denied');return store.get(k)??null;},setItem:(k,v)=>{if(blocked)throw Error('Denied');store.set(k,v);},removeItem:k=>store.delete(k)}});
+ vm.runInContext(script,ctx);ctx.fixture=structuredClone(fixture);vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",ctx);ctx.initUserProfile();
+ return {ctx,store,document,summary,popup,profile,menu:element('trip-menu'),appearance:element('appearance')};
+}
+const store=new Map([['emilie-quiz-player:example','beta'],['travel-dinner-player:example','gamma']]),a=runtime(store),before=JSON.stringify(a.ctx.fixture),dinner=a.ctx.fixture.sections.route[date].dinner;
+assert.equal(a.ctx.userProfile(),'','Independent legacy identities cannot choose a shared person silently');assert.equal(a.ctx.quizPlayer(),'device');assert.equal(a.ctx.dinnerVoteContext(dinner,date).player,'');
+assert.match(a.summary.innerHTML,/profile-guest/);assert.match(a.summary.innerHTML,/Guest/);assert.equal((a.popup.innerHTML.match(/data-user-profile=/g)||[]).length,5,'Four prepared people plus Guest');
+assert.match(a.popup.innerHTML,/Alex &lt;A&gt;/);assert.match(a.popup.innerHTML,/\/images\/example\/profile.webp/);assert.match(a.popup.innerHTML,/trip-avatar is-empty/);
+const guest=a.ctx.quizState();a.ctx.quizAction('answer',{index:0,answer:1});assert.equal(guest.index,1);
+a.profile.listeners.click({target:{closest:()=>({dataset:{userProfile:'alpha'}})}});
+assert.equal(a.ctx.userProfile(),'alpha');assert.equal(a.ctx.quizPlayer(),'alpha');assert.equal(a.ctx.dinnerVoteContext(dinner,date).player,'alpha');assert.equal(store.get('emilie-profile:v1'),'alpha');assert.equal(a.profile.open,false);assert.equal(a.summary.focused,true);assert.doesNotMatch(a.summary.innerHTML,/Guest/);assert.match(a.summary.attributes['aria-label'],/Alex <A>/);
+const alpha=a.ctx.quizState();assert.equal(alpha.index,0);a.ctx.quizAction('answer',{index:0,answer:0});
+(async()=>{
+ const choice=a.ctx.dinnerVoteContext(dinner,date).choices[0];await a.ctx.castDinnerVote(dinner,date,choice);
+ a.ctx.setUserProfile('beta');assert.equal(a.ctx.quizState().index,0);assert.equal(a.ctx.dinnerVoteContext(dinner,date).state.records.beta,undefined);assert.equal(a.ctx.dinnerVoteContext(dinner,date).state.records.alpha.choice[0],choice);
+ a.ctx.setUserProfile('alpha');assert.strictEqual(a.ctx.quizState(),alpha);assert.equal(alpha.index,1);assert.equal(guest.answers[0],1,'Guest answers never transfer to a named person');
+ const reload=runtime(store);assert.equal(reload.ctx.userProfile(),'alpha');assert.equal(reload.ctx.quizState().index,1);assert.equal(reload.ctx.quizState().answers[0],0);
+ vm.runInContext("activeTrip={key:'other'}",reload.ctx);assert.equal(reload.ctx.userProfile(),'alpha');assert.equal(reload.ctx.quizState().index,0,'Cross-trip identity shares no attempt state');
+ reload.ctx.fixture.sections.overview.participants=[];assert.equal(reload.ctx.userProfile(),'');assert.equal(reload.ctx.quizPlayer(),'device');
+ a.ctx.setUserProfile('unknown');assert.equal(a.ctx.userProfile(),'alpha');a.ctx.setUserProfile('');assert.equal(a.ctx.quizPlayer(),'device');assert.strictEqual(a.ctx.quizState(),guest);assert.equal(a.ctx.dinnerVoteContext(dinner,date).player,'');
+ const prior=JSON.stringify(a.ctx.dinnerVoteContext(dinner,date).state.records);await a.ctx.castDinnerVote(dinner,date,choice);assert.equal(JSON.stringify(a.ctx.dinnerVoteContext(dinner,date).state.records),prior,'Guest cannot cast votes');
+ a.ctx.setUserProfile('alpha');const ballot=a.ctx.dinnerVoteContext(dinner,date);ballot.state.pending={player:'alpha',choice:[choice],request:'synthetic-pending'};a.ctx.setUserProfile('beta');assert.equal(ballot.state.pending.player,'alpha','Profile switch never reattributes a pending vote');
+ const memory=runtime(new Map(),true);memory.ctx.setUserProfile('delta');assert.equal(memory.ctx.quizPlayer(),'delta');assert.equal(memory.ctx.dinnerVoteContext(memory.ctx.fixture.sections.route[date].dinner,date).player,'delta');assert.equal(runtime(new Map(),true).ctx.userProfile(),'','Blocked storage retains selection only for this visit');
+ for(const lang of ['en','zh-Hans']){a.document.documentElement.lang=lang;a.ctx.setUserProfile('');a.ctx.renderUserProfile();assert.match(a.summary.innerHTML,lang==='en'?/Guest/:/访客/);a.ctx.theme('light');assert.match(a.appearance.innerHTML,lang==='en'?/Dark mode/:/深色模式/);a.ctx.theme('dark');assert.match(a.appearance.innerHTML,lang==='en'?/Light mode/:/浅色模式/);assert.equal(a.document.documentElement.dataset.theme,'dark');}
+ a.profile.open=true;a.menu.open=true;a.profile.listeners.toggle();assert.equal(a.menu.open,false);a.menu.open=true;a.menu.listeners.toggle();assert.equal(a.profile.open,false);
+ a.profile.open=true;a.document.listeners.click({target:a.summary});assert.equal(a.profile.open,true);a.document.listeners.click({target:{}});assert.equal(a.profile.open,false);
+ a.profile.open=true;a.summary.focused=false;a.document.listeners.keydown({key:'Escape'});assert.equal(a.profile.open,false);assert.equal(a.summary.focused,true);
+ assert.equal(JSON.stringify(a.ctx.fixture),before,'Selection never modifies source trip data');
+ assert.doesNotMatch(html,/data-quiz-player|data-dinner-player/);assert.equal((html.match(/id="appearance"/g)||[]).length,1);assert.match(html,/<details id="user-profile">[\s\S]*?<\/details><details id="trip-menu">/);assert.match(html,/id="about-menu"[^>]*>About<\/button><button id="appearance"/);assert.match(html,/\.profile-guest\{[^}]*border:1px dotted/);
+ console.log('Shared user profile passed: Guest/four source travellers, portraits/fallbacks, remembered identity, isolated quiz/vote ownership, legacy identity safety, pending votes, blocked storage, bilingual theme menu, dropdown keyboard/outside behavior and unchanged source. Browser geometry remains unverified.');
+})().catch(error=>{console.error(error);process.exitCode=1;});
