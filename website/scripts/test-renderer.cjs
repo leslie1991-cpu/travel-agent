@@ -195,6 +195,16 @@ function checkHighlightsAndPlanning() {
   assert.equal(JSON.stringify(tripData), before, 'Rendering pending decisions must preserve their data');
   context.document.documentElement.lang = 'zh-Hans';
   assert.match(context.planningItems(), /海岛备选/);
+  tripData.sections.route['2099-01-02'].pendingAlternatives[0].status = 'selected_pending_planning';
+  for (const language of ['en', 'zh-Hans']) {
+    context.document.documentElement.lang = language;
+    const selected = context.planningItems('2099-01-02');
+    assert.match(selected, language === 'en' ? /Selected · Planning pending/ : /已选择 · 待安排行程/);
+    assert.doesNotMatch(selected, /Decision required|需要决定|Confirmed|已确认/,
+      'A chosen but unprepared option is neither an undecided choice nor a confirmed booking');
+    assert.match(selected, language === 'en' ? /Approval required/ : /替换前需要批准/,
+      'Selection must preserve unresolved constraints and the scheduled itinerary');
+  }
   console.log('Renderer photo-only tiles, text-only highlights, bilingual descriptions, closure warnings and preserved pending alternatives passed.');
 }
 

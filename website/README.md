@@ -154,6 +154,16 @@ field definitions above for a verified append; do not claim synchronization.
 
 ### Journey groups
 
+An approved option that is not yet a prepared dated itinerary may use
+`pendingAlternatives[].status: "selected_pending_planning"`. It renders as
+“Selected · Planning pending” / “已选择 · 待安排行程”, never “Decision required”
+or a confirmed booking. Keep remaining entry, booking and displaced-activity
+constraints in bilingual notes. This status records the user's choice without
+creating scheduled stops or removing the existing day. Once its coherent dated
+source plan is approved and prepared, reconcile the planning item with that plan
+under the existing preservation process. A chosen destination is not proof of
+entry eligibility or a booked ferry.
+
 Both `route YYYY-MM-DD` and `arrival YYYY-MM-DD` accept a `journey` array.
 Each group has a stable, trip-wide unique `id`, bilingual `title`, optional
 bilingual `note`, optional HTTPS `sources` retained for fact-checking, and a
