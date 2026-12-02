@@ -966,7 +966,7 @@ function checkCityGuide() {
     assert.equal((markup.match(/aria-expanded="false"/g)??[]).length,3);
     assert.equal((markup.match(/role="region"[^>]* hidden/g)??[]).length,3);
     assert.ok(markup.lastIndexOf('</button>')<markup.indexOf('<section'), 'All controls precede every panel; expanding cannot insert text between buttons');
-    assert.match(markup,language==='en'?/<span>Craft<\/span>/:/<span>工艺<\/span>/);
+    assert.match(markup,language==='en'?/data-short-label="Craft">Craft<\/span>/:/data-short-label="工艺">工艺<\/span>/);
     assert.match(markup,language==='en'?/aria-label="Craft · Local craft"/:/aria-label="工艺 · 本地工艺"/);
     assert.doesNotMatch(markup,/>About |>认识/,'Topic buttons show the source topic name without a repeated prefix');
     for (const field of ['overview', 'history', 'culture', 'significance']) assert.ok(markup.includes(guide[field][language === 'en' ? 0 : 1]));
@@ -991,6 +991,9 @@ function checkCityGuide() {
   ctx.document.documentElement.lang='en';
   assert.match(ctx.renderPlaceGuides({cityGuide:{...guide,name:['City <script>','示例城市']}}),/City &lt;script&gt;/);
   assert.match(sourceForFunction('show'), /renderPlaceGuides\(header\)/);
+  assert.match(sourceForFunction('show'), /fitPlaceGuideLabels\(panel\.querySelector/);
+  assert.match(sourceForFunction('init'), /ResizeObserver/);
+  checkFittingTopicLabels();
   assert.match(html,/\.place-guide-actions\{display:grid;grid-template-columns:repeat\(3,auto\)/);
   assert.match(html,/\.place-guide-trigger\{[^}]*min-width:0;[^}]*white-space:nowrap/);
   assert.doesNotMatch(html,/\.place-guide-actions\{[^}]*overflow/,'Topic rows cannot scroll or clip their contents');
@@ -999,6 +1002,35 @@ function checkCityGuide() {
   console.log('Daily topics keep a stable button group before hidden full-width panels, one active panel, bilingual labels and source content; actual browser geometry remains separate.');
 }
 
+
+function checkFittingTopicLabels() {
+  const ctx=renderer(['fitPlaceGuideLabels']);
+  for(const pairs of [
+    [['City','Example city'],['Food','Local food'],['Craft','Local craft']],
+    [['城市','示例城市'],['美食','地方美食'],['工艺','本地工艺']]
+  ]) {
+    let available=60;
+    const labels=pairs.map(([shortLabel,fullLabel])=>({dataset:{shortLabel,fullLabel},textContent:shortLabel}));
+    const total=()=>labels.reduce((n,label)=>n+[...label.textContent].length*5+12,0);
+    const row={get clientWidth(){return available},get scrollWidth(){return Math.max(available,total())},querySelectorAll:selector=>selector==='[data-topic-label]'?labels:buttons};
+    const buttons=labels.map(label=>({get clientWidth(){return [...label.textContent].length*5+12},get scrollWidth(){return this.clientWidth}}));
+    const compact=pairs.map(pair=>pair[0]),full=pairs.map(pair=>pair[1]);
+    available=compact.reduce((n,label)=>n+[...label].length*5+12,0);
+    ctx.fitPlaceGuideLabels(row);assert.deepEqual(labels.map(label=>label.textContent),compact);
+    available=total()+1000;ctx.fitPlaceGuideLabels(row);assert.deepEqual(labels.map(label=>label.textContent),full,'Restore full source names when there is room');
+    available=compact.reduce((n,label)=>n+[...label].length*5+12,0);
+    ctx.fitPlaceGuideLabels(row);assert.deepEqual(labels.map(label=>label.textContent),compact,'Return to short source labels after narrowing');
+    assert.ok(row.scrollWidth<=row.clientWidth,'Never retain an expansion that overflows the row');
+    available+=([...(full[1])].length-[...(compact[1])].length)*5;
+    ctx.fitPlaceGuideLabels(row);assert.ok(labels.some(label=>label.textContent===label.dataset.fullLabel),'Use spare room for a fuller label even if all full names cannot fit');
+    assert.ok(row.scrollWidth<=row.clientWidth);
+    available=1000;
+    Object.defineProperty(buttons[0],'scrollWidth',{get(){return labels[0].textContent===full[0]?this.clientWidth+10:this.clientWidth}});
+    ctx.fitPlaceGuideLabels(row);assert.equal(labels[0].textContent,compact[0],'Check individual button overflow as well as row overflow');
+    available=0;ctx.fitPlaceGuideLabels(row);ctx.fitPlaceGuideLabels(null);
+    assert.deepEqual(labels.map(label=>[label.dataset.shortLabel,label.dataset.fullLabel]),pairs,'Responsive fitting does not rewrite source labels');
+  }
+}
 
 function checkAllDayTimelines() {
   const day = { date: '2099-01-01', summary: 'Example day', stops: [

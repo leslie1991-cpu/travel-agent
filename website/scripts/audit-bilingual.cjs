@@ -78,7 +78,7 @@ function auditBilingual(data, template) {
             const guides = [config?.cityGuide, config?.regionGuide, ...(config?.topicGuides ?? [])].filter(Boolean);
             for (const guide of guides) {
               assert.ok(markup().includes('aria-controls="place-guide-panel-' + escape(guide.id) + '"'), 'Daily topic control absent: ' + slug + '/' + day.date);
-              assert.ok(markup().includes('<span>' + escape((guide.shortName ?? guide.name)[language])), 'Daily topic translation absent: ' + slug + '/' + day.date);
+              assert.ok(markup().includes('data-short-label="' + escape((guide.shortName ?? guide.name)[language]) + '"'), 'Daily topic translation absent: ' + slug + '/' + day.date);
               assert.ok(markup().includes('id="place-guide-panel-' + escape(guide.id) + '" role="region"'), 'Daily topic panel absent: ' + slug + '/' + day.date);
             }
           }

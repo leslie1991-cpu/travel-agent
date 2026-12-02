@@ -1539,8 +1539,22 @@ function renderPlaceGuides(config){
  const guides=[config?.cityGuide,config?.regionGuide,...(config?.topicGuides??[])].filter(Boolean);
  return guides.length?'<div class="place-guides"><div class="place-guide-actions" role="group" aria-label="'+local("Explore today’s topics",'了解今天的话题')+'">'+guides.map(guide=>
   '<button type="button" class="place-guide-trigger" id="place-guide-trigger-'+esc(guide.id)+'" data-place-guide aria-controls="place-guide-panel-'+esc(guide.id)+'" aria-expanded="false" aria-label="'+esc((guide.shortName&&text(guide.shortName)!==text(guide.name)?text(guide.shortName)+' · ':'')+text(guide.name)+(guide.optional?local(' (optional visit)','（可选行程）'):''))+'">'+lineIcon('book')+
-  '<span>'+esc(text(guide.shortName??guide.name))+'</span></button>').join('')+
+  '<span data-topic-label data-full-label="'+esc(text(guide.name))+'" data-short-label="'+esc(text(guide.shortName??guide.name))+'">'+esc(text(guide.shortName??guide.name))+'</span></button>').join('')+
   '</div>'+guides.map(renderCityGuide).join('')+'</div>':'';
+}
+function fitPlaceGuideLabels(row){
+ if(!row?.clientWidth)return;
+ const labels=[...row.querySelectorAll('[data-topic-label]')];
+ const buttons=[...row.querySelectorAll('[data-place-guide]')];
+ // Re-evaluate from source labels on every resize, never shorten already-shortened text.
+ labels.forEach(label=>{label.textContent=label.dataset.shortLabel;});
+ const fits=()=>row.scrollWidth<=row.clientWidth&&buttons.every(button=>button.scrollWidth<=button.clientWidth);
+ const candidates=labels.filter(label=>label.dataset.fullLabel!==label.dataset.shortLabel)
+  .sort((a,b)=>([...a.dataset.fullLabel].length-[...a.dataset.shortLabel].length)-([...b.dataset.fullLabel].length-[...b.dataset.shortLabel].length));
+ for(const label of candidates){
+  label.textContent=label.dataset.fullLabel;
+  if(!fits())label.textContent=label.dataset.shortLabel;
+ }
 }
 function togglePlaceGuide(button){
  const root=button.closest('.place-guides');if(!root)return;
@@ -1873,6 +1887,7 @@ function show(day){
  else panel.innerHTML=simpleDay(day)+cards+recommendation;
  panel.insertAdjacentHTML('afterbegin',renderPlaceGuides(header)+flightCards(current.date));
  panel.insertAdjacentHTML('beforeend',planningItems(current.date));
+ fitPlaceGuideLabels(panel.querySelector('.place-guide-actions'));
  addDayWeather(entry,banner);
  const mapConfig=arrival?.map??route?.map;
  if(mapConfig)showMap(mapConfig,current.date);
@@ -1937,6 +1952,7 @@ function init(){
   document.getElementById('language').addEventListener('click',changeLanguage);
   const popup=document.querySelector('#trip-menu .popup');
   popup.addEventListener('error',participantImageFallback,true);
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>fitPlaceGuideLabels(panel.querySelector('.place-guide-actions'))).observe(panel);
   popup.querySelectorAll('.trip-link:not([data-past])').forEach(link=>link.remove());
   const orderedTrips=[...data.registry].sort((a,b)=>data.trips[a.key].days[0].date.localeCompare(data.trips[b.key].days[0].date));
   const tripLinks=orderedTrips.map(entry=>{
