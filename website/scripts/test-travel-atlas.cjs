@@ -54,7 +54,7 @@ for (const language of ['en', 'zh']) for (const dark of [false, true]) {
   assert.match(svg, /data-country="DDD" class="land"/);
   assert.match(svg, /aria-labelledby="atlas-title atlas-desc"/);
   assert.match(svg, language === 'en' ? /countries &amp; regions/ : /个国家及地区/);
-  assert.ok(svg.includes(dark ? '#292720' : '#f7f3e9'));
+  assert.ok(svg.includes(dark ? '#394f54' : '#d8e5e8'));
   assert.equal(svg, renderAtlas(geography, visits, { language, dark }), 'Artwork is reproducible');
 }
 // Country label coordinates never supply or suppress place markers.
@@ -66,7 +66,8 @@ assert.match(labelledSvg, /Visited area at supplied regional level/);
 assert.equal((labelledSvg.match(/class="visit-area"/g) ?? []).length, 1);
 assert.doesNotMatch(labelledSvg, /country-pin/);
 assert.match(labelledSvg, /class="compass"/);
-assert.match(labelledSvg, /pattern id="grain"/);
+assert.doesNotMatch(labelledSvg,/pattern id="grain"|url\(#paper\)|font-family:Georgia/,'Use the clean country-popup style instead of parchment texture');
+assert.match(labelledSvg,/font-family:system-ui/);
 assert.doesNotMatch(renderAtlas(geography, visits), /class="country-pin"/);
 assert.equal(JSON.stringify(geography), before, 'Source geography is not modified');
 const moved = withVisitAreas(parseVisits(tsv.replaceAll('\t1\t0.5\t', '\t1\t1.5\t'), geography), geography, boundaries);
@@ -103,7 +104,7 @@ const malformedUnit=structuredClone(leftUnit);malformedUnit.geometry.coordinates
 assert.throws(()=>worldDivisionBorders(geography,{type:'FeatureCollection',features:[malformedUnit]}),/Invalid admin-1 coordinate/);
 for(const language of ['en','zh'])for(const dark of [false,true]){
  const svg=renderAtlas(geography,visits,{language,dark,overview:true,divisionBorders:internalBorders});
- assert.match(svg,/stroke-width="0.32" opacity="0.5" pointer-events="none" aria-hidden="true"/,'Subdivision layer stays quiet and noninteractive');
+ assert.match(svg,/stroke-width="0.32" opacity="0.5" stroke-dasharray="3 2" pointer-events="none" aria-hidden="true"/,'Subdivision layer stays quiet and noninteractive');
  assert.ok(svg.indexOf('class="land"')<svg.indexOf('class="world-division-border"')&&svg.indexOf('class="world-division-border"')<svg.indexOf('class="place-pin"'),'Internal lines sit above land and below visit markers');
  assert.equal((svg.match(/class="place-pin"/g)??[]).length,visits.placeCount,'Borders never add or remove visits');
 }
@@ -394,7 +395,7 @@ console.log('Visit granularity passed: explicit regions/countries shade their so
 async function checkOverviewHits(){
  const overlays=[{innerHTML:'',addEventListener(){}}],controls={innerHTML:'',hidden:true,querySelector:()=>({addEventListener(){}})};
  const root={isConnected:true,querySelector:()=>controls,querySelectorAll:()=>overlays};
- context.document.documentElement.lang='en';vm.runInContext('panel',context).querySelector=()=>root;context.fetch=async url=>{assert.equal(url,'/images/travel-history/explore.json?v=mercator-20261202','Overlay geometry uses the same cache revision as the north-up artwork');return {ok:true,json:async()=>explore};};
+ context.document.documentElement.lang='en';vm.runInContext('panel',context).querySelector=()=>root;context.fetch=async url=>{assert.equal(url,'/images/travel-history/explore.json?v=north-up-blue-20261202','Overlay geometry uses the same cache revision as the north-up artwork');return {ok:true,json:async()=>explore};};
  await context.mountAtlasExplore();
  assert.ok(overlays[0].innerHTML.includes('viewBox="'+explore.worldViewBox.join(' ')+'"'),'Clicks stay aligned with the visible map after framing');
  assert.equal(controls.hidden,false);
@@ -408,7 +409,7 @@ for(const language of ['en','zh-Hans']){
  const markup=context.travelAtlas();
  assert.doesNotMatch(markup,/world-visited-/,'Do not send Full size back to the old poster margins');
  for(const dark of [false,true]){
-  const code=language==='en'?'en':'zh',asset='/images/travel-history/world-overview-'+code+(dark?'-dark':'')+'.svg?v=mercator-20261202';
+  const code=language==='en'?'en':'zh',asset='/images/travel-history/world-overview-'+code+(dark?'-dark':'')+'.svg?v=north-up-blue-20261202';
   assert.ok(markup.includes('href="'+asset+'"')&&markup.includes('src="'+asset+'"'),'Link and preview use the exact same cropped artwork');
  }
 }

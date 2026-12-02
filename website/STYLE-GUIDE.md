@@ -10,7 +10,7 @@ Automated checks do not replace rendered visual review.
 
 Use sentence case for ordinary website text, including headings, buttons, labels and booking statuses. Never use ALL CAPS for emphasis or force uppercase with CSS. Preserve official brand capitalization and meaningful acronyms/codes (for example, JI Hotel, SGD, flight numbers and booking references). Format source booking states for display without changing their stored values.
 
-Use the shared system sans-serif stack for every view, including map labels, form controls, and charts. Chinese text uses sans-serif system fallbacks. Define font families once in the `--font-family` token in `src/index.html`. Components inherit the stack. The original static travel-atlas illustration may use serif cartographic lettering; surrounding app controls and labels retain the shared stack. Avoid component-specific font families and use explicit size, weight, and line-height properties to preserve that inheritance.
+Use the shared system sans-serif stack for every view, including map labels, form controls, and charts. Chinese text uses sans-serif system fallbacks. Define font families once in the `--font-family` token in `src/index.html`. Components inherit the stack. The static travel-atlas artwork uses the same sans-serif family as its country popups and surrounding app controls. Avoid component-specific font families and use explicit size, weight, and line-height properties to preserve that inheritance.
 
 | Role | Shared token | Size at the default browser setting | Use |
 | --- | --- | --- | --- |
@@ -222,3 +222,8 @@ inset fits inside its actual sourced boundary, not merely its bounding box.
 Hide labels that cross coasts, concavities, holes or gaps between islands; never
 shrink or wrap them to force a fit. Keep all borders and visited-place controls.
 Reconsider labels after resizing or changing the map frame.
+
+The main travel map shares the country-popup visual style: blue water, quiet
+green land, clear boundaries, shared sans-serif labels and green visit markers.
+Keep the approved north-up geometry and framing; remove parchment/grain effects
+rather than mixing a vintage poster with clean country maps. Support both themes.

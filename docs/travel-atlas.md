@@ -7,10 +7,13 @@ Planned trips and wishlist entries must never be added automatically.
 
 ## Design and geography
 
-The vintage-atlas treatment uses warm parchment, subtle vector paper grain,
-neutral land, fine boundaries and a quiet compass rose. Dark artwork uses warm
-charcoal with parchment ink. Cartographic labels inside the artwork use serif
-type; application UI retains the system sans stack. Display granularity follows
+Use the same clean north-up visual language as the country popup: blue water,
+quiet green land, fine national/subdivision boundaries, green visit markers and
+the shared system sans-serif stack. Dark mode uses muted blue water, dark green
+land and readable light labels/markers. Omit parchment gradients, paper grain
+and serif map type. Preserve the improved world framing and Web Mercator
+geometry; country popups retain their local north-up projection. Both remain
+north-up without stretching geography. Display granularity follows
 the owner's supplied entry. Cities/towns and landmarks use individual pins.
 Explicit states, regions and islands use their actual sourced boundaries;
 explicit country-level entries may fill that country. A city visit never implies
