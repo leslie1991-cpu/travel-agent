@@ -83,4 +83,16 @@ Use the [versioned plugin synchronization procedure](docs/travel-rules-sync.md);
 
 ## Owner scheduling requests
 
+Latest target: genuine constrained scheduling of the same authoritative Sheets
+records from either the app or Sheets. Flexible sightseeing may be skipped
+(retained as a dotted, reversible card) or moved only within the verified city
+stay and availability/route windows. Flights, booked trains and essential
+arrival/departure transfers stay fixed; preserve meal and hotel endpoints.
+Longer hotel rest must respect those constraints. Unknown constraints block
+application. The local-only synthetic schedule playground demonstrates the
+interaction; it does not write real itineraries or fulfill direct-save sync.
+The existing production service remains queue-only until reviewed constraint
+data, authenticated narrow writes, conflict handling and preservation checks
+are implemented and verified. See docs/schedule-editor.md.
+
 Leslie's latest website-editing scope is dates and times of individual existing stops, with constraints; names and information stay fixed. Follow [owner scheduling](docs/schedule-editor.md). The separate Google-authenticated owner service may write only pending schedule requests to the fixed Schedule Requests tab in an existing registered trip workbook. It cannot write Website Data, bookings or finance. Requests are not applied itineraries. Review opening hours, fixed bookings, visit durations, both affected days' transport, meals and hotel/airport endpoints before a fresh-source merge. Unknown constraints block application. Quiz names are not authentication. Report Google deployment and real write/read-back verification separately from code tests. Do not claim automatic day moves or live refresh from a request queue. External plugin synchronization remains pending.

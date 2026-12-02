@@ -168,7 +168,7 @@ function checkLiveParity(baseline) {
 async function main() {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
   if (!process.argv.includes('--preview')) {
-    for (const test of ["test-itinerary-editor.cjs", 'test-trip-quiz.cjs', 'test-quiz-sync.cjs', 'test-booking-sections.cjs', 'test-attraction-photos.cjs', 'test-design.cjs', 'test-itinerary-flow.cjs', 'test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-timeline-timing.cjs', 'test-sheets-sync.cjs', 'test-export-policy.cjs', 'test-travel-atlas.cjs', 'test-renderer.cjs', 'test-bilingual.cjs', 'test-daily-topics.cjs', 'test-participants.cjs']) {
+    for (const test of ['test-schedule-playground.cjs', "test-itinerary-editor.cjs", 'test-trip-quiz.cjs', 'test-quiz-sync.cjs', 'test-booking-sections.cjs', 'test-attraction-photos.cjs', 'test-design.cjs', 'test-itinerary-flow.cjs', 'test-itinerary-diff.cjs', 'test-privacy.cjs', 'test-schema.cjs', 'test-timeline-timing.cjs', 'test-sheets-sync.cjs', 'test-export-policy.cjs', 'test-travel-atlas.cjs', 'test-renderer.cjs', 'test-bilingual.cjs', 'test-daily-topics.cjs', 'test-participants.cjs']) {
       execFileSync(process.execPath, [path.join(__dirname, test)], { stdio: 'inherit' });
     }
   }

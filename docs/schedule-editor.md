@@ -6,6 +6,45 @@ other content stay fixed. This supersedes the earlier suggestion to expose
 editable names/notes. Whole-day swaps and adding/deleting visits are outside
 this editor's scope.
 
+## Latest target and local interaction review
+
+Leslie wants genuine constrained scheduling from either Sheets or the app,
+editing the same authoritative records. A request queue alone does not meet
+that target. The latest arrival-day example adds **Skip** and **Move** for
+flexible sightseeing, plus longer hotel rest. Flights, booked trains and
+essential airport/hotel/station transfers remain fixed. Names, descriptions,
+photos and booking information remain immutable. Skipping must preserve the
+stop and its content in a compact dotted card, with an explicit skipped state
+and a reversible action; it is not deletion. Moving must preserve its identity
+and offer only days still within that city's stay, with sufficient verified
+opening/visit and connecting-travel time around fixed commitments and meals.
+Unknown constraints block application rather than suggesting a feasible slot.
+
+The local-only `/schedule-playground/` review demonstrates those interactions
+using the shared application timeline, icons, type tokens and attraction card.
+It labels all times, city boundaries and travel allowances as **illustrative**;
+the real Sanfang Qixiang itinerary is not changed. It supports skip, restore,
+Undo, same-day delay, cross-day move, hotel rest, and English/Chinese and
+light/dark toggles. A moved card leaves a dotted reference on its original day.
+The example is in memory only, resets on reload and has no network/storage or
+Google write capability. The owner request service and public site are unchanged.
+
+```sh
+node website/scripts/preview-schedule-playground.cjs /private/preview/schedule-playground/index.html
+node website/scripts/test-schedule-playground.cjs
+```
+
+Review the interaction before expanding the production source schema or
+replacing the queue-only service. Production direct-save still needs explicit
+stable stop/city/stay identities, sourced availability and route constraints,
+authenticated narrow writes, fresh-source concurrency checks, preserved skip
+records, relocation of all bilingual overlays and journeys, and full reread,
+schema/privacy/preservation/flow validation on both affected days. Both Sheets
+and app edits must use the same source, with no parallel travel database. No
+prototype result establishes real route feasibility or Google activation.
+Browser QA is pending because the existing session browser block remains in
+force; synthetic controller tests and source design checks do not replace it.
+
 ## Current implementation and boundary
 
 The owner-only editor submits date/start/duration **requests**, not automatic
