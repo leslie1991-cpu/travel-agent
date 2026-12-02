@@ -1345,9 +1345,9 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
 {
  const tripData={sections:{route:{}},schedules:{},images:{actual:{path:'/images/example/photo.webp',alt:['Garden pond','花园池塘']},art:{path:'/images/example/art.webp',alt:['Illustration','插画']}}};
  const ctx=renderer(['routeStop','image','timedStop','timelineMarker','timelineIcon','activityIcon','lineIcon','formatTimes','readableParagraph'],{
-  tripData,journeyGroups:()=>'',routeLeg:()=>'',walkingDetails:()=>'',attractionGuide:()=>'',bookedFlightForStop:()=>null,bookedHotelForStop:()=>null
+  tripData,journeyGroups:()=>'',routeLeg:()=>'',walkingDetails:()=>'',attractionGuide:guide=>ctx.readableParagraph(guide?.about)+ctx.readableParagraph(guide?.aboutExtended),bookedFlightForStop:()=>null,bookedHotelForStop:()=>null
  });
- const stop={title:['Garden','花园'],type:['Attraction','景点'],time:['10:00','10:00'],photo:'actual',guide:{gallery:[{image:'art'}]},timing:{start:'10:00',minutes:60}};
+ const stop={title:['Garden','花园'],type:['Attraction','景点'],time:['10:00','10:00'],photo:'actual',guide:{about:['A historic garden beside the river.','河边的历史园林。'],aboutExtended:['More garden history.','更多园林历史。'],gallery:[{image:'art'}]},timing:{start:'10:00',minutes:60}};
  const original=JSON.stringify({tripData,stop});
  for(const lang of ['en','zh-Hans']){
   ctx.document.documentElement.lang=lang;
@@ -1356,6 +1356,18 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.match(summary,/src="\/images\/example\/photo.webp"/);
   assert.match(summary,lang==='en'?/alt="Garden pond"/:/alt="花园池塘"/);
   assert.doesNotMatch(summary,/art.webp/);
+  const description=lang==='en'?'A historic garden beside the river.':'河边的历史园林。';
+  assert.ok(summary.indexOf('</h3>')<summary.indexOf('class="stop-description"'));
+  assert.ok(summary.indexOf('class="stop-description"')<summary.indexOf('class="stop-duration"'));
+  assert.equal(rendered.split(description).length-1,1,'The introduction moves to the summary without duplication');
+  assert.ok(rendered.includes(lang==='en'?'More garden history.':'更多园林历史。'),'Extended guide remains inside the card');
+  const noDescription=ctx.routeStop({...stop,guide:{gallery:stop.guide.gallery}},0,{date:'2099-01-01',stops:[]});
+  assert.doesNotMatch(noDescription,/stop-description|undefined/,'Missing text creates no row or placeholder');
+  const textOnly=ctx.routeStop({...stop,photo:undefined,guide:{...stop.guide,gallery:[]}},0,{date:'2099-01-01',stops:[]});
+  assert.doesNotMatch(textOnly.split('</summary>')[0],/stop-description/);
+  assert.ok(textOnly.includes(description),'Text-only cards preserve their expanded introduction');
+  const unsafe=ctx.routeStop({...stop,guide:{about:['<script>alert(1)</script>','<b>文字</b>']}},0,{date:'2099-01-01',stops:[]});
+  assert.doesNotMatch(unsafe,/<script>|<b>文字/,'Description is escaped plain text');
  }
  assert.equal(JSON.stringify({tripData,stop}),original);
 }

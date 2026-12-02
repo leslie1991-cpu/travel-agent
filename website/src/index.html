@@ -121,6 +121,7 @@
  .timed-stop-card[open]>summary:after{transform:rotate(90deg)}
  .timed-stop-card>summary img{width:clamp(70px,21vw,110px);aspect-ratio:4/3;object-fit:cover;border-radius:8px;flex:none}
  .timed-stop-card h3{margin:0 0 .2rem}
+ .timed-stop-card .stop-description{display:block;margin:0 0 .25rem;font-size:var(--text-support);font-weight:400;line-height:1.4;color:var(--muted);white-space:normal}
  .stop-duration .line-icon{width:1em;height:1em;flex:none}
  .timed-stop-card .stop-duration{display:flex;align-items:center;gap:.3em;font-size:.84rem;color:var(--muted)}
  .timed-stop-body{padding:0 .65rem .65rem}
@@ -1545,7 +1546,7 @@ function timelineTime(value,caption){
  const time='<time class="rail-time" datetime="'+esc(value)+'">'+esc(formatTimes(value))+'</time>';
  return caption?'<p class="journey-time">'+time+'<span>'+esc(caption)+'</span></p>':time;
 }
-function timedStop(title,label,body,{schedule,photo,flight=false,type,timingLabel}={}){
+function timedStop(title,label,body,{schedule,photo,description,flight=false,type,timingLabel}={}){
  const clock=value=>value.replace(/^(0?[1-9]|1[0-2]):([0-5]\d)\s*(am|pm)$/i,(_,hour,minute,period)=>String(Number(hour)%12+(period.toLowerCase()==='pm'?12:0)).padStart(2,'0')+':'+minute);
  label=label.trim().split(/([–-])/).map(clock).join('');
  const span=label.trim().match(/^(\d{2}:\d{2})[–-](\d{2}:\d{2})$/);
@@ -1560,6 +1561,7 @@ function timedStop(title,label,body,{schedule,photo,flight=false,type,timingLabe
   '<details class="timed-stop-card"><summary class="compact-row">'+image(photo)+
   '<span class="stop-copy">'+(!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
   '<h3>'+esc(title)+'</h3>'+
+  (description?'<span class="stop-description">'+esc(description)+'</span>':'')+
   (duration?'<span class="stop-duration">'+lineIcon('clock')+'<span>'+esc(duration)+'</span></span>':'')+
   '</span></summary><div class="timed-stop-body">'+body+'</div></details></div>';
 }
@@ -1906,8 +1908,9 @@ function routeStop(stop,index,day){
   (route?.journey??[]).some(group=>group.placement==='before'&&group.sourceOrder===stop.sourceOrder);
  const identity=canonicalStop({...stop,sourceOrder:stop.sourceOrder??(!route?.stops?.length?index+1:undefined)},day.date);
  const flight=bookedFlightForStop(stop,day.date,identity),hotel=bookedHotelForStop(stop,day.date,identity);
+ const description=photo&&!flight&&!hotel&&!journeyCoversTransfer?text(guide?.about):undefined;
  const note=String(text(stop.note)??'').trim()===String(text(guide?.about)??'').trim()?'':stop.note;
- const body=readableParagraph(note)+warnings+(flight?'':walkingDetails(stop.walking))+attractionGuide(guide)+
+ const body=readableParagraph(note)+warnings+(flight?'':walkingDetails(stop.walking))+attractionGuide(description?{...guide,about:undefined}:guide)+
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+(flight?'':photos)+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
@@ -1915,7 +1918,7 @@ function routeStop(stop,index,day){
  if(journeyCoversTransfer)return groups;
  if(hotel&&!(day.lodging&&stayFor(day).bookingHotel))return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop">'+timelineMarker('bed')+'<div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
  return groups+(groups?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?(body?'<div class="timeline-note">'+body+'</div>':''):timedStop(text(stop.title),text(stop.time),body,{
-    schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules[day.date]?.[index],timingLabel,photo,type:stop.type,flight:/flight|航班/i.test(text(stop.type))
+    schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules[day.date]?.[index],timingLabel,photo,description,type:stop.type,flight:/flight|航班/i.test(text(stop.type))
    }));
 }
 function walkingSummaryData(day){

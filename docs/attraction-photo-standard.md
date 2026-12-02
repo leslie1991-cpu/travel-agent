@@ -6,6 +6,18 @@ Include optional attractions and shopping destinations. Distinctive food markets
 and other major experiences recorded as Food use `photoRequired: true`; ordinary
 meals, hotels, flights and transfers do not require attraction photos.
 
+## Compact card description
+
+On photographed timeline cards, show the existing bilingual `guide.about` text
+between the title and estimated duration. Use a quiet supporting-text line and
+keep the approved photo, title and duration hierarchy. Prefer one concise sentence
+from Sheets; do not generate, truncate or hardcode a trip description in the
+renderer. Natural wrapping is allowed at narrow widths; never clip text or add
+horizontal scrolling to force one line. Missing descriptions produce no blank
+row or placeholder. Move this same text out of the expanded body to avoid
+repetition, preserving extended guides, warnings, practical details and source
+records. Text-only cards keep their current expanded introduction.
+
 ## Source template
 
 Store files under `website/dist/images/<trip>/`. In Website Data, Y:AB maps each
