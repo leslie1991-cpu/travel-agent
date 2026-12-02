@@ -20,12 +20,12 @@ ctx.quizAction('select',7);assert.equal(state.answers[0],null);
 function noEarlyFeedback(markup){assert.doesNotMatch(markup,/Explanation|解释|Correct answer|正确答案|Your answer|你的答案|is-correct|quiz-feedback|quiz-review|quiz-score/,'No correctness, score, explanation or answer review before completion');}
 for(const language of ['en','zh-Hans']){
  document.documentElement.lang=language;const markup=ctx.quizMarkup();
- assert.equal((markup.match(/type="radio"/g)||[]).length,4);assert.match(markup,/<fieldset/);assert.match(markup,/<legend/);assert.match(markup,/data-quiz-action="submit" disabled/);noEarlyFeedback(markup);
+ assert.equal((markup.match(/data-quiz-answer=/g)||[]).length,4);assert.match(markup,/<fieldset/);assert.match(markup,/<legend/);assert.equal((markup.match(/data-quiz-question=/g)||[]).length,10);assert.doesNotMatch(markup,/data-quiz-action="submit"|Next question|See results/);noEarlyFeedback(markup);
  assert.match(ctx.quizLaunch(),/data-launch-quiz/);
 }
 ctx.quizAction('select',1);ctx.quizAction('select',0);noEarlyFeedback(ctx.quizMarkup());
 ctx.quizAction('submit');assert.equal(state.index,1,'Submission advances immediately');assert.equal(ctx.quizScore(data.sections.overview.quiz,state),1);
-assert.equal(state.answers[0],0,'Submitted answer stays locked on the previous question');
+assert.equal(state.answers[0],0,'Answer remains recorded on the previous question');
 ctx.quizAction('submit');assert.equal(state.index,1,'Double submit cannot skip the unanswered next question');noEarlyFeedback(ctx.quizMarkup());
 assert.strictEqual(ctx.quizState(),state,'Closing and reopening can resume the same session state');
 for(let i=1;i<10;i++){
@@ -33,8 +33,8 @@ for(let i=1;i<10;i++){
  ctx.quizAction('select',data.sections.overview.quiz.questions[i].answer);
  const before=JSON.stringify(state);document.documentElement.lang='en';const en=ctx.quizMarkup();document.documentElement.lang='zh-Hans';const zh=ctx.quizMarkup();
  assert.equal(JSON.stringify(state),before,'Language changes preserve answers and scoring');
- assert.equal((en.match(/type="radio"/g)||[]).length,4);assert.equal((zh.match(/type="radio"/g)||[]).length,4);noEarlyFeedback(en);noEarlyFeedback(zh);
- if(i===9){assert.match(en,/See results/);assert.match(zh,/查看结果/);}
+ assert.equal((en.match(/data-quiz-answer=/g)||[]).length,4);assert.equal((zh.match(/data-quiz-answer=/g)||[]).length,4);noEarlyFeedback(en);noEarlyFeedback(zh);
+ if(i===9){assert.match(en,/data-quiz-question="9" aria-current="step"/);}
  ctx.quizAction('submit');assert.equal(state.checked[i],true);
 }
 state=ctx.quizState();assert.equal(state.complete,true);assert.equal(ctx.quizScore(data.sections.overview.quiz,state),10);
@@ -97,7 +97,7 @@ for(let version=1;version<=10;version++){
  document.documentElement.lang='en';const en=ctx.quizMarkup();document.documentElement.lang='zh-Hans';const zh=ctx.quizMarkup();
  assert.equal((en.match(/class="quiz-review"/g)||[]).length,10);assert.equal((zh.match(/class="quiz-review"/g)||[]).length,10);
  assert.match(en,/10 \/ 10/);assert.match(zh,/10 \/ 10/);
- assert.match(en,/data-quiz-action="choose"/);ctx.quizAction('choose');assert.match(ctx.quizDialogMarkup(),/data-quiz-open=/);assert.doesNotMatch(ctx.quizDialogMarkup(),/type="radio"/,'Theme selection comes before questions');
+ assert.match(en,/data-quiz-action="choose"/);ctx.quizAction('choose');assert.match(ctx.quizDialogMarkup(),/data-quiz-open=/);assert.doesNotMatch(ctx.quizDialogMarkup(),/data-quiz-answer=/,'Theme selection comes before questions');
 }
 ctx.quizAction('version','example-version-2');ctx.quizAction('restart');assert.equal(ctx.quizState().complete,false);
 ctx.quizAction('version','example-quiz');assert.equal(ctx.quizState().complete,true,'Retake resets only its own version');
@@ -122,12 +122,12 @@ function freshRuntime(source=themed,backend=storage){
  context.sourceTrip=source;vm.runInContext("tripData=sourceTrip;trip=sourceTrip.days;activeTrip={key:'persistent'};",context);return context;
 }
 let browser=freshRuntime();
-assert.equal(browser.quizVersions().length,5);assert.equal((browser.quizDialogMarkup().match(/data-quiz-open=/g)||[]).length,5);assert.doesNotMatch(browser.quizDialogMarkup(),/type="radio"|quiz-score/);
+assert.equal(browser.quizVersions().length,5);assert.equal((browser.quizDialogMarkup().match(/data-quiz-open=/g)||[]).length,5);assert.doesNotMatch(browser.quizDialogMarkup(),/data-quiz-answer=|quiz-score/);
 assert.match(browser.quizDialogMarkup(),/Choose a theme/);assert.match(browser.quizDialogMarkup(),/Playing as/);assert.match(browser.quizDialogMarkup(),/Saved in this browser/);
 browser.quizAction('player','alpha');browser.quizAction('version','theme-0');browser.quizAction('select',0);browser.quizAction('submit');browser.quizAction('select',2);
 const progressKey=browser.quizStorageKey(browser.currentQuiz()),record=JSON.parse(stored.get(progressKey));assert.equal(record.submitted,1);assert.equal(record.answers[1],2);assert.equal(record.complete,false);
 assert.doesNotMatch(stored.get(progressKey),/Explanation|prompt|Synthetic reading|Player Alpha|玩家甲/,'No question text or participant names stored');
-browser=freshRuntime();assert.equal(browser.quizPlayer(),'alpha','Player choice survives a reload');assert.match(browser.quizDialogMarkup(),/Continue/);assert.doesNotMatch(browser.quizDialogMarkup(),/type="radio"/,'Every fresh launch starts with the chooser');
+browser=freshRuntime();assert.equal(browser.quizPlayer(),'alpha','Player choice survives a reload');assert.match(browser.quizDialogMarkup(),/Continue/);assert.doesNotMatch(browser.quizDialogMarkup(),/data-quiz-answer=/,'Every fresh launch starts with the chooser');
 browser.quizAction('version','theme-0');assert.equal(browser.quizState().index,1);assert.equal(browser.quizState().answers[1],2,'Unchecked choice survives reload');
 for(let i=1;i<10;i++){browser.quizAction('select',browser.currentQuiz().questions[i].answer);noEarlyFeedback(browser.quizMarkup());browser.quizAction('submit');}
 assert.equal(browser.quizState().last,10);assert.equal(browser.quizState().best,10);
@@ -171,7 +171,28 @@ for(const language of ['en','zh-Hans']){
 reopened.quizAction('player','beta');assert.doesNotMatch(reopened.quizDialogMarkup(),/is-complete/,'Another player sees none of the first player’s completions');
 reopened=freshRuntime(themed,profileStorage);assert.equal(reopened.quizPlayer(),'beta','Reopening remembers the most recently selected player');
 reopened.quizAction('player','alpha');assert.equal((reopened.quizDialogMarkup().match(/class="quiz-theme-card is-complete"/g)||[]).length,2,'Switching back restores both completed themes');
+// Answer buttons advance atomically; the bar revisits answered questions without gaps.
+const immediateRecords=new Map(),immediateStorage={getItem:key=>immediateRecords.get(key)??null,setItem:(key,value)=>immediateRecords.set(key,String(value)),removeItem:key=>immediateRecords.delete(key)};
+let immediate=freshRuntime(themed,immediateStorage);immediate.quizAction('player','alpha');immediate.quizAction('version','theme-0');
+assert.match(immediate.quizMarkup(),/data-quiz-question="9"[^>]* disabled/);
+immediate.quizAction('go',9);assert.equal(immediate.quizState().index,0,'Future unanswered questions cannot be skipped');
+immediate.quizAction('answer',{index:0,answer:9});assert.equal(immediate.quizState().index,0,'Invalid answer does not advance');
+immediate.quizAction('answer',{index:0,answer:1});assert.equal(immediate.quizState().index,1);assert.equal(immediate.quizState().checked[0],true);noEarlyFeedback(immediate.quizMarkup());
+immediate.quizAction('answer',{index:0,answer:2});assert.equal(immediate.quizState().index,1,'Stale answer event cannot answer the next question');
+immediate.quizAction('answer',{index:1,answer:2});assert.equal(immediate.quizState().index,2);
+immediate.quizAction('go',0);assert.equal(immediate.quizState().index,0);assert.match(immediate.quizMarkup(),/data-quiz-answer="1"[^>]*aria-pressed="true"/);
+immediate=freshRuntime(themed,immediateStorage);immediate.quizAction('version','theme-0');assert.equal(immediate.quizState().index,0,'Reload retains the revisited question');
+immediate.quizAction('answer',{index:0,answer:0});assert.equal(immediate.quizState().answers[0],0,'A previous answer can be changed');assert.equal(immediate.quizState().index,1);assert.equal(immediate.quizState().checked.filter(Boolean).length,2,'Revising does not double-count answered questions');
+for(const language of ['en','zh-Hans']){immediate.document.documentElement.lang=language;const markup=immediate.quizMarkup();assert.match(markup,/data-quiz-question="1" aria-current="step"/);assert.equal((markup.match(/data-quiz-question=/g)||[]).length,10);noEarlyFeedback(markup);}
+immediate.quizAction('go',2);
+for(let index=2;index<10;index++){noEarlyFeedback(immediate.quizMarkup());immediate.quizAction('answer',{index,answer:immediate.currentQuiz().questions[index].answer});}
+assert.equal(immediate.quizState().complete,true);assert.equal(immediate.quizState().last,9,'Final score uses the revised answers, once each');assert.equal((immediate.quizMarkup().match(/class="quiz-review" open/g)||[]).length,10);
+immediate=freshRuntime(themed,immediateStorage);immediate.quizAction('version','theme-0');assert.equal(immediate.quizState().last,9,'Completed immediate-answer attempt survives reopening');
+immediate.quizAction('go',0);immediate.quizAction('answer',{index:9,answer:0});assert.equal(immediate.quizState().last,9,'Results are final until retake');
+const legacyKey=immediate.quizStorageKey(immediate.currentQuiz()),legacy=JSON.parse(immediateRecords.get(legacyKey));delete legacy.index;immediateRecords.set(legacyKey,JSON.stringify(legacy));
+immediate=freshRuntime(themed,immediateStorage);immediate.quizAction('version','theme-0');assert.equal(immediate.quizState().complete,true,'Existing stored attempts without an index remain valid');
+console.log('Immediate answer and question-bar navigation passed: revisiting/editing, stale-event guard, no skipped questions or early feedback, remembered position, legacy saves and final scoring.');
 console.log('Two-theme profile scenario passed: first and third themes remain done after reopening; second stays untaken; player switching preserves separate records in both languages.');
 console.log('Theme chooser and local progress passed: five source-authored reference sets, no count caption, chooser-first launch, done status, reload resume, best/latest scores, player/theme/trip isolation, stale/corrupt storage and quota/permission fallback. No account or device sync.');
 console.log('Ten-version collection passed: named Sheets rows, 100 unique bilingual questions, strict references/unknown fields, additive migration, version/order preservation, isolated scoring/retake/resume, all-version language parity and stale-version reset.');
-console.log('Trip quizzes passed: strict 10×4 bilingual schema/references, safe public export, preserved questions, final-only feedback, immediate progression, locked scoring, all-correct/all-wrong results, session resume, trip isolation, source refresh, retake and escaped accessible markup. Browser keyboard/geometry remains separate.');
+console.log('Trip quizzes passed: strict 10×4 bilingual schema/references, safe public export, preserved questions, final-only feedback, immediate progression, revisable answers, all-correct/all-wrong results, session resume, trip isolation, source refresh, retake and escaped accessible markup. Browser keyboard/geometry remains separate.');

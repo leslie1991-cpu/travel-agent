@@ -79,13 +79,20 @@ public in the client export: this is a casual knowledge quiz, not a secure exam.
   Completed themes have a checkmark and tinted border/background; colour is not
   the only indicator. Selecting a theme resumes its saved attempt or results.
   A Themes action returns to this chooser without resetting anything.
-- Open a native modal dialog with one question at a time, four labelled radio
-  options, progress, an explicit Next question action and an accessible close
-  control. Keep the close/language/theme controls reachable while scrolling.
-- Selecting an option does not navigate; Next question submits it, locks it and
-  immediately advances. The last action is See results. Never reveal correctness,
-  explanations, answer-key styling or a running score during the attempt.
-  Repeated clicks cannot increase the score or skip an unanswered question.
+- Open a native modal dialog with one question at a time, four answer buttons,
+  progress and an accessible close control. Keep close/language/theme controls
+  reachable while scrolling. Activating an answer by touch, click, Enter or Space
+  immediately records it and advances; no separate Next or See results action.
+  Move focus to the new question heading, not another answer button.
+- Keep a compact numbered question bar below the answers, with distinct current
+  and answered states plus accessible labels. Revisit answered questions and the
+  first unanswered question; later questions stay disabled. Previous selections
+  remain visible and can be changed before completion. Selecting the same option
+  again also advances. Do not double-count revisions or accept stale answer events
+  for another question. Remember the current question when reopening the browser.
+- Answering the final outstanding question opens results. Never reveal correctness,
+  explanations, answer-key styling or a running score before all ten answers.
+  Completed attempts are final until Try again starts a fresh attempt.
 - Only after all ten submissions, show the score out of ten and all ten correct
   answers, explanations and reading labels. Open the review disclosures initially
   so every correct answer is visible; users can collapse them. Include a wrong
@@ -106,10 +113,10 @@ public in the client export: this is a casual knowledge quiz, not a secure exam.
 
 Use first-party `localStorage`, not cookies, cache, Sheets or a tracking service.
 Persist selected player and each trip/player/theme's answers (including an
-unchecked current choice), submitted count, completion, latest/best scores,
+unchecked current choice), submitted count, current question index, completion, latest/best scores,
 record version and content fingerprint. Do not store names, question text,
 booking data or documents in progress records. Validate restored field types,
-answer ranges, prefix/order, completion, scores and fingerprint; ignore malformed
+answer ranges, prefix/order, current index, completion, scores and fingerprint; ignore malformed
 or stale records without breaking the quiz. If storage is blocked/full, keep the
 current in-memory attempt functional and say that it lasts for this visit only.
 
@@ -128,18 +135,19 @@ backend design; do not imply cookies or a saved player name provide that sync.
 ## Checks and release
 
 `test-trip-quiz.cjs` is part of the Node 24 suite. It checks strict schema and
-source references, export/privacy, question preservation, scoring/locking,
+source references, export/privacy, question preservation, scoring/revision,
 all-correct/all-incorrect results, retry, per-trip isolation, stale-content reset,
 bilingual markup and escaping. Also test theme references/preservation, chooser-first
 launch, no count caption, completed-state labels, simulated reloads, unchecked-choice
-resume, latest/best scores, trip/theme/player isolation and blocked/corrupt storage.
+resume, automatic advancement, prior-answer edits, question navigation, stale-event
+protection, latest/best scores, trip/theme/player isolation and blocked/corrupt storage.
 The source-render audit enforces launcher
 placement and quiz structure through language/theme round trips. Quiz headers,
 questions, answers, references and ordering participate in preservation checks.
 
 These source/VM checks do not establish browser keyboard behaviour or layout.
 Review both current quizzes at phone/desktop widths, English/Chinese and light/
-dark themes, including close/reopen, Escape, radio keyboard controls, focus
+dark themes, including close/reopen, Escape, answer-button keyboard controls, question-bar navigation, focus
 return, reload/player switching, text resizing and long answer reviews before publication. Keep trip
 snapshots private and follow the existing release gate. External plugin sync
 remains pending unless independently verified.

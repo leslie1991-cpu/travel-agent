@@ -34,8 +34,9 @@ IDs/titles, resolvable non-repeated questions and strict unknown fields. See
 Launch quiz below Overview weather and on Day 1 opens the theme chooser, without
 a version/count caption. Cards show explicit completion and score with a checkmark
 and tint. A player selector uses the prepared trip participants or This device;
-it is a local profile, not authentication. Next question submits without feedback;
-all answers/explanations and the score appear only after the last question.
+it is a local profile, not authentication. Tapping an answer submits and advances immediately. A compact numbered bar at the
+bottom revisits earlier questions for edits before completion; future unanswered
+questions stay disabled. No separate Next button. All answers/explanations and the score appear only after the last question.
 
 Validated localStorage records remember trip/player/theme progress and latest/best
 scores on the same browser/origin. No cookies, account, tracking, server or device
