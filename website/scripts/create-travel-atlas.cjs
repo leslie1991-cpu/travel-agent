@@ -152,16 +152,28 @@ function atlasSummary(geography, visits) {
   return { countries: visits.countries.size, places: visits.placeCount, continents: continents.size };
 }
 
+// Conventional north-up country views use geographic coordinates, not world-poster pixels.
+function geographicArea(feature) {
+ const polygons=feature.geometry.type==='Polygon'?[feature.geometry.coordinates]:feature.geometry.coordinates;
+ const points=polygons.flatMap(p=>p.flat());
+ return {path:polygons.map(p=>p.map(r=>line(r,.035)+'Z').join('')).join(''),bounds:[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))]};
+}
 // Derived display geometry only; the private owner-supplied list remains the input.
-function atlasExplore(geography, visits) {
+function atlasExplore(geography, visits, detail=null) {
   const countries = geography.features.filter(feature => feature.properties.ADM0_A3 !== 'ATA').map(feature => {
     const p = feature.properties, polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
     const points = polygons.flatMap(polygon => polygon.flatMap(ring => ring.map(point)));
     return { code: p.ADM0_A3, name: [p.ADMIN, p.NAME_ZH || p.ADMIN], path: featurePath(feature),
       bounds: [Math.min(...points.map(p => p[0])), Math.min(...points.map(p => p[1])), Math.max(...points.map(p => p[0])), Math.max(...points.map(p => p[1]))].map(value => Math.round(value * 100) / 100) };
   });
+  if(detail)for(const country of countries){
+    const feature=geography.features.find(f=>f.properties.ADM0_A3===country.code);
+    const divisions=visits.countries.has(country.code)?detail.divisions.features.filter(f=>f.properties.adm0_a3===country.code&&(f.properties.name_en||f.properties.name)).map(f=>({...geographicArea(f),name:[f.properties.name_en||f.properties.name,f.properties.name_zh||f.properties.name_en||f.properties.name]})):[];
+    country.geography={...geographicArea(feature),divisions};
+  }
   const places = visits.places.map(place => ({ country: place.code, name: place.city, kind: place.kind, area: place.area, ...(place.display ? {display:place.display} : {}),
-    point: point([place.longitude, place.latitude]).map(value => Math.round(value * 100) / 100) }));
+    point: point([place.longitude, place.latitude]).map(value => Math.round(value * 100) / 100),
+    ...(detail?{geography:{point:[place.longitude,place.latitude],area:place.area?geographicArea(place.kind==='country'?geography.features.find(f=>f.properties.ADM0_A3===place.code):detail.areas.features.find(f=>f.properties.country===place.code&&f.properties.place.toLocaleLowerCase('en')===place.city.toLocaleLowerCase('en'))):null}}:{}) }));
   return { v: 3, worldViewBox: atlasWorldFrame(countries, places), countries, places };
 }
 
@@ -253,7 +265,7 @@ function renderAtlas(geography, visits, { language = 'en', dark = false, overvie
 }
 
 if (require.main === module) {
-  const [listFile, geographyFile, output, boundariesFile] = process.argv.slice(2);
+  const [listFile, geographyFile, output, boundariesFile, divisionsFile] = process.argv.slice(2);
   assert.ok(listFile && geographyFile && output, 'Usage: node create-travel-atlas.cjs /private/visits.tsv /private/countries.geojson output-directory');
   const geography = JSON.parse(fs.readFileSync(geographyFile, 'utf8'));
   const visits = withVisitAreas(parseVisits(fs.readFileSync(listFile, 'utf8'), geography), geography,
@@ -266,7 +278,7 @@ if (require.main === module) {
   fs.mkdirSync(output, { recursive: true });
   for (const [file, svg] of assets) fs.writeFileSync(path.join(output, file), svg);
   fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify(atlasSummary(geography, visits)) + '\n');
-  fs.writeFileSync(path.join(output, 'explore.json'), JSON.stringify(atlasExplore(geography, visits)) + '\n');
+  fs.writeFileSync(path.join(output, 'explore.json'), JSON.stringify(atlasExplore(geography, visits, divisionsFile?{divisions:JSON.parse(fs.readFileSync(divisionsFile,'utf8')),areas:JSON.parse(fs.readFileSync(boundariesFile,'utf8'))}:null)) + '\n');
   console.log('Created four atlas posters and four focused overviews: ' + visits.countries.size + ' countries/regions, ' + visits.placeCount + ' places; ' + visits.duplicates + ' duplicates and ' + visits.skippedNumeric + ' numeric rows excluded.');
 }
 

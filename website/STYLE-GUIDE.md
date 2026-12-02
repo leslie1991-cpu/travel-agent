@@ -166,3 +166,9 @@ An explicit owner preference may display a supplied region as a normal point.
 Penang uses this exception: the same dot and selection ring as other places,
 without shading or a type suffix. Keep its source geography/provenance and
 apply the prepared display preference in the shared renderer and artwork.
+
+Country detail maps use conventional north-up geography, not the curved world
+poster projection. Keep clear land/sea contrast, a recognisable country outline,
+quiet sourced state/province boundaries and labels, and prominent clickable
+visited dots. Project every layer together; never distort a country to fill a
+card or invent roads, places or boundaries to imitate a reference map.

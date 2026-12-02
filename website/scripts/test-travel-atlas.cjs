@@ -263,8 +263,37 @@ assert.match(popup.innerHTML,/data-atlas-place="1" aria-pressed="true"/,'Frame t
 events.get('click')({ target: { closest: selector => selector === '[data-atlas-close]' ? {} : null } });
 assert.equal(removed, 1); assert.equal(restoredFocus, 1, 'Closing restores focus to the map or picker');
 context.openAtlasCountry(explore, 'DDD'); assert.equal(shown, 1, 'Unknown/unvisited countries do not open an empty dialog');
+// Country detail geography uses one conventional north-up projection for land,
+// neighbours, boundaries and pins; the world poster stays in Equal Earth.
+const divisionFeature=structuredClone(geography.features[0]);divisionFeature.properties={adm0_a3:'AAA',name:'West district',name_en:'West district',name_zh:'西区'};
+const detailed=atlasExplore(geography,visits,{areas:boundaries,divisions:{features:[divisionFeature]}}),detailBefore=JSON.stringify(detailed);
+assert.equal(context.atlasExploreValid(detailed),true);
+const localMap=context.atlasCountryMapData(detailed,'AAA');
+assert.equal(context.atlasCountryMapData(detailed,'AAA'),localMap,'Cache projections without rewriting source data');
+assert.equal(localMap.places.length,detailed.places.length);
+assert.equal(localMap.countries.find(c=>c.code==='AAA').divisions.length,1);
+const rectangleGeo=structuredClone(detailed);rectangleGeo.countries[0].geography.path='M0,0L10,0L10,10L0,10Z';
+rectangleGeo.countries[0].geography.bounds=[0,0,10,10];
+rectangleGeo.places[0].geography.point=[2,8];rectangleGeo.places[1].geography.point=[2,2];rectangleGeo.places[2].geography.point=[8,8];
+const northUp=context.atlasCountryMapData(rectangleGeo,'AAA');
+assert.equal(northUp.places[0].point[0],northUp.places[1].point[0],'Same longitude stays vertically aligned');
+assert.equal(northUp.places[0].point[1],northUp.places[2].point[1],'Same latitude stays horizontally aligned');
+assert.ok(northUp.places[0].point[1]<northUp.places[1].point[1],'North is always up');
+for(const language of ['en','zh-Hans']){
+ context.document.documentElement.lang=language;
+ const markup=context.atlasCountryMarkup(detailed,'AAA');
+ assert.match(markup,/class="atlas-division-border"/);
+ assert.ok(markup.includes(language==='en'?'West district':'西区'));
+ assert.equal((markup.match(/<button[^>]*data-atlas-place=/g)??[]).length,2);
+}
+for(const mutate of [d=>delete d.countries[0].geography,d=>d.places[0].geography.point[0]=181,d=>d.places[0].geography.extra=true,d=>d.countries[0].geography.divisions[0].name=['only one'],d=>d.countries[0].geography.path='<script>',d=>d.places[1].geography.area=null]){
+ const bad=structuredClone(detailed);mutate(bad);assert.equal(context.atlasExploreValid(bad),false,'Detailed geography remains strictly validated');
+}
+assert.equal(JSON.stringify(detailed),detailBefore,'Projection retains all source points and geometry');
 const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, '../dist/images/travel-history/explore.json'), 'utf8'));
 assert.equal(context.atlasExploreValid(shipped), true);
+assert.ok(Buffer.byteLength(JSON.stringify(shipped))<3000000,'Keep deferred country geometry within its reviewed size budget');
+assert.ok(shipped.countries.every(c=>c.geography),'Current atlas prepares north-up detail for every country');
 assert.equal(shipped.places.length, summary.places);
 assert.equal(new Set(shipped.places.map(place => place.country)).size, summary.countries);
 for(const language of ['en','zh'])for(const dark of [false,true]){

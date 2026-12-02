@@ -217,3 +217,31 @@ provenance and unknown fields. The shared static generator, world hit layer and
 country popup render its normal marker, selection ring and plain name. All other
 regions keep their boundaries. Do not make a trip/country/place-specific renderer
 branch. Rebuild all eight artwork variants and explore.json from the same input.
+
+### Conventional country maps
+
+Country popups use a conventional north-up local equirectangular projection,
+centred on the selected country’s main land group with horizontal scaling at
+its central latitude. Do not reuse curved Equal Earth poster pixels for these
+views: it skews distant countries such as Australia. All land, neighbouring
+context, regional highlights and city points must use the same transform.
+Longitude wrapping keeps rings continuous at the dateline; the existing focused
+and complete-area controls retain remote places. The world poster and its
+interactive layer keep their existing Equal Earth projection.
+
+Optional detailed geography is generated from the same pinned Natural Earth
+country source, the existing sourced regional boundaries and 5.1.2 1:10m admin-1
+geometry. Pass the private admin-1 file as the fifth generator argument after
+the private regional boundary file. Derived countries include geographic paths,
+bounds and named divisions; places include original geographic points and area
+geometry. The strict client accepts only these known fields and requires a
+complete matching geographic dataset; no partial or unknown fields. No raw
+GeoJSON, private travel input, tile provider, API key or itinerary data is added.
+
+Use a quiet blue sea, a stronger country outline, fine state/province boundaries
+and a restrained set of sourced labels. Preserve proper name capitalization
+without forced uppercase. Unnamed source fragments supply no invented label.
+The selected place label stays above context; all original place controls remain.
+Cache derived country projections, fetch details only when opening About, and
+keep the display asset below the reviewed 3 MB budget. Actual mobile/desktop
+label collision and visual checks remain required.
