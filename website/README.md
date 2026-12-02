@@ -430,7 +430,13 @@ require restricted-audience evidence. With it, the exception applies only to
 names (`en`/`zh`), assigned `seat`, `bookingCode` and e-ticket `ticket` under
 `trips.<slug>.sections.bookings.flights[].travellers[]`. It does not grant access
 to linked tickets. Cabin, baggage, status and stable traveller IDs remain
-supported metadata. Unexpected fields fail schema validation, even when they
+supported metadata. The optional traveller `portrait` is a resolvable image key;
+`aircraftLayout` contains only prepared `seatGroups` (nonempty groups of unique
+uppercase seat letters). These public presentation fields do not authorize
+additional personal information or grant PDF access. Follow the
+[flight document workflow](../docs/flight-widget-standard.md#e-ticket-document-workflow-and-completeness-review)
+for corrected PDFs, shared booking documents and missing/access reviews.
+Unexpected fields fail schema validation, even when they
 would be inside an omitted document. Keep cards collapsed by default and use synthetic passenger details,
 references and ticket URLs in GitHub, tests and screenshots.
 
@@ -443,6 +449,9 @@ Sheets/private audits, and omitted from every export:
 | --- | --- |
 | `flights[].travellers[].fareClass`, `.cabinBaggage`, `.checkedBaggage`, `.seatSelection` | String |
 | `flights[].travellers[].addOns` | Array of strings (may be empty) |
+| `flights[].aircraft`, `.departureAirport`, `.arrivalAirport`, `.departureTerminalName`, `.arrivalTerminalName` | String |
+| `flights[].durationMinutes` | Positive safe integer |
+| `flights[].connectionMinutes` | Nonnegative safe integer |
 | `flights[].preTrip` | Boolean |
 | `flights[].status` | String; distinct from supported traveller-level `status` |
 | `paymentReceipts` | Array of the receipt records described below |
@@ -454,6 +463,9 @@ Sheets/private audits, and omitted from every export:
 An airfare receipt requires string `bookingCode`, `currency`, `status`, `source`, and
 finite numeric `total`, `baseFare`, `taxes`. Optional `processingFee` and `changeFee`
 are finite numbers; optional `approvedPayments` is an array of finite numbers.
+Optional `receipt` is an HTTPS URL without embedded credentials, `bookingDate`
+is a valid ISO calendar date, `balanceDue` and `seatFees` are finite numbers,
+and `fare` is a string. These additions remain source-only.
 The separate mileage-redemption receipt shape requires string `bookingCode`,
 `currency` and `source`, finite numeric `total`, nonnegative safe-integer `miles`,
 and a string array `includes`. Optional `milesDiscount` is a finite number.

@@ -101,3 +101,41 @@ record, not another payment. Actual expenditure remains exclusively the existing
 Sheets finance query. Preserve supersession evidence privately and never commit
 emails, attachments, receipts or raw Sheet snapshots. Shared Website Schema and
 external-plugin documentation synchronisation must be verified separately.
+
+## E-ticket document workflow and completeness review
+
+Use the existing flight records in `Website Data!M5` and the booking checklist
+in `M18`. Normal Chat retrieves and interprets airline evidence, stores the
+selected PDF in restricted Drive, records each passenger's authorized `ticket`
+URL on the existing flight, and rereads the updates. A shared booking PDF may
+legitimately be linked from several passenger rows; do not manufacture separate
+documents or count those links as separate payments.
+
+For a corrected PDF, Normal Chat checks its issue date and supersession evidence,
+updates affected existing traveller links, seats and cabins, and retains prior
+evidence privately. Preserve booking groups, identities, other flights and
+checklist ordering. A replacement itinerary is not another payment. Financial
+transactions remain owned by the existing finance query.
+
+Codex consumes prepared links without downloading or changing airline PDFs,
+retrieving Gmail, altering Drive permissions or making documents public. Public
+flight export authorization permits the prepared link; it does not grant access
+to its target. Keep receipt and Gmail links, loyalty numbers, private attachments
+and raw source snapshots out of public output and GitHub. Do not silently
+substitute an itinerary email or receipt for an e-ticket.
+
+Read current Sheets for each review and distinguish:
+
+- Missing seats, cabins and tickets, counted per passenger-flight and grouped by
+  flight/date. Keep real-trip checklists private, outside this standard and code.
+- A recorded URL versus verified PDF access. Restricted or unverified access is
+  not a missing booking. Leave restricted-access review paused unless resumed.
+- Unknown prepared seat layout: hide the diagram and keep normal passenger rows.
+  Optional layout metadata is not a missing ticket or release error.
+- Source/checklist conflicts or malformed links: report the exact Sheet cell and
+  field path without printing private references or document URLs.
+
+Missing source fields retain the shared dotted UI; never put `Missing`, `TBC`
+or invented values in Sheets. Normal Chat resolves booking evidence gaps and
+updates Sheets. Codex rereads, validates and renders the result. A local refresh
+or PR update does not publish the website.
