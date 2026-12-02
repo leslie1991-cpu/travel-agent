@@ -122,7 +122,9 @@ or bypass fresh Sheets/privacy/preservation gates.
 
 The About world map has a same-origin SVG hit layer over the original artwork.
 Click or keyboard-activate a visited country to open a native modal focused on its
-outline and completed places. A labelled country picker provides the same action
+outline and completed places, with muted neighbouring geography filling the
+surrounding map frame. The selected country keeps the stronger accent outline;
+context boundaries are decorative and do not imply completed visits. A labelled country picker provides the same action
 for small countries and touch/keyboard users. Place buttons below the map highlight
 the corresponding pin or area and display its label; names stay readable HTML at phone
 widths. Escape, close and backdrop dismissal restore focus. Both themes inherit
@@ -147,7 +149,12 @@ invalid asset leaves the original static artwork and Full size action usable.
 Country focus includes every recorded point, even where the source groups a place
 outside the main outline (for example, a regional entry). Do not omit remote
 territories/points to make a tighter crop or infer visits to unlisted neighbors.
-The popup contains only the selected country's supplied places. Tests check
+The popup's pins, selected labels and place buttons contain only the selected
+country's supplied places. Neighbouring land uses the existing validated country
+paths, drawn first beneath the selected outline and clipped to its unchanged
+focus frame. Neighbouring geography never expands the frame, changes counts or
+adds visit markers or place controls. Apply the same treatment to every country
+and both themes; no additional data source or map service is needed. Tests check
 filtering, complete focus bounds, escaping, unknown-field rejection, place selection,
 modal close/focus behavior and immutable history. Actual phone/desktop pointer,
 keyboard and visual checks remain required before release.

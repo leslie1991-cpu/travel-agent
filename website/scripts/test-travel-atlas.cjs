@@ -148,6 +148,28 @@ for (const language of ['en', 'zh-Hans']) {
   assert.match(markup, /aria-pressed="true"/);
   assert.match(markup, /id="atlas-country-title"/);
 }
+// Geographic context is independent of completed visits and never reframes the focus.
+const withContext=structuredClone(explore),[fx,fy,fw,fh]=focused.bounds;
+const rectangle=(code,x,y)=>({code,name:[code,code],bounds:[x,y,x+2,y+2],path:'M'+x+','+y+'L'+(x+2)+','+y+'L'+(x+2)+','+(y+2)+'L'+x+','+(y+2)+'Z'});
+withContext.countries.push(rectangle('EEE',fx+1,fy+1),rectangle('FFF',fx+fw+20,fy+fh+20));
+const contextBefore=JSON.stringify(withContext);
+assert.equal(context.atlasExploreValid(withContext),true);
+assert.equal(context.atlasCountryView(withContext,'EEE'),null,'Context land does not create a visited country');
+assert.deepEqual(context.atlasCountryView(withContext,'AAA').bounds,focused.bounds,'Neighbours never zoom out the selected country');
+for(const language of ['en','zh-Hans'])for(const theme of ['light','dark']){
+ context.document.documentElement.lang=language;context.document.documentElement.dataset={theme};
+ const markup=context.atlasCountryMarkup(withContext,'AAA');
+ assert.match(markup,/<path class="atlas-country-context" aria-hidden="true" data-context-country="EEE"/,'Unvisited neighbours fill geographic context');
+ assert.doesNotMatch(markup,/data-context-country="(?:AAA|FFF)"/,'Selected country and distant land are excluded from context');
+ assert.ok(markup.indexOf('atlas-country-context')<markup.indexOf('atlas-country-land'),'Context is below the stronger selected outline');
+ assert.equal((markup.match(/<button[^>]*data-atlas-place=/g)??[]).length,focused.places.length,'No neighbour place controls or visits');
+ assert.equal((markup.match(/class="atlas-place-dot"/g)??[]).length,focused.places.filter(p=>!p.area).length);
+ assert.ok(!markup.includes('data-atlas-country='),'Context land has no navigation/visit action');
+}
+assert.equal(JSON.stringify(withContext),contextBefore,'Context rendering preserves all history and geometry');
+assert.match(template,/\.atlas-country-land\{[^}]*stroke:var\(--primary\);stroke-width:2;/);
+assert.match(template,/\.atlas-country-context\{[^}]*stroke-width:\.75;[^}]*pointer-events:none/);
+assert.match(template,/\.atlas-country-map\{[^}]*overflow:hidden;border-radius:inherit/,'Clip context at the rounded map viewport');
 assert.match(context.atlasCountryMarkup(explore, 'AAA', 1), /data-atlas-place="1" aria-pressed="true"/);
 assert.match(context.atlasCountryMarkup(explore, 'AAA', 1), /class="atlas-visit-area is-selected"/);
 assert.equal((context.atlasCountryMarkup(explore, 'AAA').match(/class="atlas-place-dot"/g)??[]).length, 1);

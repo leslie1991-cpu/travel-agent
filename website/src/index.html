@@ -388,8 +388,9 @@
  .atlas-dialog-header p{margin:4px 0 0;font-size:var(--text-support);color:var(--muted)}
  .atlas-dialog-close{min-height:var(--action-size-compact);min-width:var(--action-size-compact);padding:0;font-size:var(--icon-control);background:transparent;border:0}
  .atlas-country-map-wrap{position:relative;aspect-ratio:16/10;border:1px solid var(--border);border-radius:12px;background:var(--card)}
- .atlas-country-map{display:block;width:100%;height:100%}
- .atlas-country-land{fill:color-mix(in srgb,var(--primary) 9%,var(--paper));stroke:var(--muted);stroke-width:1;vector-effect:non-scaling-stroke}
+ .atlas-country-map{display:block;width:100%;height:100%;overflow:hidden;border-radius:inherit}
+ .atlas-country-context{fill:color-mix(in srgb,var(--muted) 7%,var(--paper));stroke:var(--border);stroke-width:.75;vector-effect:non-scaling-stroke;pointer-events:none}
+ .atlas-country-land{fill:color-mix(in srgb,var(--primary) 9%,var(--paper));stroke:var(--primary);stroke-width:2;vector-effect:non-scaling-stroke}
  .atlas-place-dot{fill:var(--primary);stroke:var(--paper);stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
  .atlas-place-active{fill:none;stroke:var(--primary);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none}
  .atlas-visit-area{fill:var(--primary);fill-opacity:.25;stroke:var(--primary);stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
@@ -1238,10 +1239,12 @@ function atlasCountryView(data,code){
 function atlasCountryMarkup(data,code,selected=0){
  const focus=atlasCountryView(data,code);if(!focus)return '';
  const {country,places,bounds}=focus,[x,y,width,height]=bounds;
+ const neighbours=data.countries.filter(other=>other.code!==code&&other.bounds[0]<=x+width&&other.bounds[2]>=x&&other.bounds[1]<=y+height&&other.bounds[3]>=y);
+ const context=neighbours.map(other=>'<path class="atlas-country-context" aria-hidden="true" data-context-country="'+other.code+'" d="'+other.path+'"/>').join('');
  const scale=Math.max(width/800,height/500),radius=5*scale;
  const current=places[selected]??places[0],labelX=(current.point[0]-x)/width*100,labelY=(current.point[1]-y)/height*100;
  return '<header class="atlas-dialog-header"><div><h2 id="atlas-country-title">'+esc(text(country.name))+'</h2><p>'+places.length+local(' places visited',' 处足迹')+'</p></div><button type="button" class="atlas-dialog-close" data-atlas-close aria-label="'+local('Close map','关闭地图')+'">×</button></header>'+
-  '<div class="atlas-country-map-wrap"><svg class="atlas-country-map" viewBox="'+bounds.join(' ')+'" role="img" aria-label="'+esc(text(country.name)+local(' · places visited',' · 去过的地方'))+'"><path class="atlas-country-land" d="'+country.path+'"/>'+places.map((place,index)=>place.area?'<path class="atlas-visit-area'+(place===current?' is-selected':'')+'" data-atlas-place="'+index+'" d="'+place.area.path+'"><title>'+esc(place.name)+'</title></path>':'').join('')+places.map((place,index)=>place.area?'':'<circle class="atlas-place-dot" data-atlas-place="'+index+'" cx="'+place.point[0]+'" cy="'+place.point[1]+'" r="'+radius+'"><title>'+esc(place.name)+'</title></circle>').join('')+
+  '<div class="atlas-country-map-wrap"><svg class="atlas-country-map" viewBox="'+bounds.join(' ')+'" role="img" aria-label="'+esc(text(country.name)+local(' · places visited',' · 去过的地方'))+'">'+context+'<path class="atlas-country-land" d="'+country.path+'"/>'+places.map((place,index)=>place.area?'<path class="atlas-visit-area'+(place===current?' is-selected':'')+'" data-atlas-place="'+index+'" d="'+place.area.path+'"><title>'+esc(place.name)+'</title></path>':'').join('')+places.map((place,index)=>place.area?'':'<circle class="atlas-place-dot" data-atlas-place="'+index+'" cx="'+place.point[0]+'" cy="'+place.point[1]+'" r="'+radius+'"><title>'+esc(place.name)+'</title></circle>').join('')+
   (current.area?'':'<circle class="atlas-place-active" cx="'+current.point[0]+'" cy="'+current.point[1]+'" r="'+radius*2+'"/>')+'</svg><span class="atlas-place-label" style="left:clamp(78px,'+labelX+'%,calc(100% - 78px));top:'+labelY+'%">'+esc(current.name)+'</span></div>'+
   '<div class="atlas-place-list" aria-label="'+local('Select a place','选择地点')+'">'+places.map((place,index)=>'<button type="button" data-atlas-place="'+index+'" aria-pressed="'+(place===current)+'">'+esc(place.name)+(place.area?' · '+local({state:'state',island:'island',region:'region',country:'country'}[place.area.level],{state:'州',island:'岛屿',region:'区域',country:'国家'}[place.area.level]):'')+'</button>').join('')+'</div>';
 }
