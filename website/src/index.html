@@ -371,7 +371,7 @@
  .travel-atlas-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
  .travel-atlas-heading h3{margin:0;font-size:var(--text-stop);font-weight:var(--weight-heading);letter-spacing:-.02em}
  .travel-atlas .atlas-open{min-height:32px;padding:4px 8px;font-size:var(--text-label);font-weight:var(--weight-label);gap:5px}
- .atlas-art{display:block;position:relative;aspect-ratio:12/5;border:1px solid var(--border);border-radius:16px;overflow:hidden;background:var(--paper)}
+ .atlas-art{display:block;position:relative;aspect-ratio:2/1;border:1px solid var(--border);border-radius:16px;overflow:hidden;background:var(--paper)}
  .atlas-art img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
  .atlas-overlay{position:absolute;inset:0}
  .atlas-overlay svg{display:block;width:100%;height:100%}
@@ -1219,7 +1219,7 @@ function travelAtlas(){
  const alt=local('World map showing completed visits at their supplied level: city pins and shaded regions.','世界地图按所提供的层级显示旅行足迹：城市用点标记，区域按范围着色。');
  const openLink=dark=>'<a class="action atlas-open '+(dark?'atlas-dark':'atlas-light')+'" href="'+asset(dark)+'" target="_blank" rel="noopener" aria-label="'+label+'">'+local('Full size','查看大图')+' <span aria-hidden="true">↗</span></a>';
  return '<section class="travel-atlas" aria-labelledby="travel-atlas-title"><div class="travel-atlas-heading"><h3 id="travel-atlas-title">'+local('Where I’ve been','去过的地方')+'</h3>'+openLink(false)+openLink(true)+'</div>'+
-  [false,true].map(dark=>'<div class="atlas-art '+(dark?'atlas-dark':'atlas-light')+'"><img src="'+asset(dark)+'" width="1680" height="700" loading="lazy" alt="'+alt+'"><div class="atlas-overlay"></div></div>').join('')+
+  [false,true].map(dark=>'<div class="atlas-art '+(dark?'atlas-dark':'atlas-light')+'"><img src="'+asset(dark)+'" width="1600" height="800" loading="lazy" alt="'+alt+'"><div class="atlas-overlay"></div></div>').join('')+
   '<div class="atlas-explore-control" hidden></div>'+
   '<div class="atlas-stats" aria-label="'+local('Travel totals','旅行足迹统计')+'"></div>'+
   '<p class="atlas-caption"><span class="atlas-key">'+local('Cities & landmarks','城市及地标')+'</span><span class="atlas-key atlas-region-key">'+local('Areas','区域')+'</span><a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener">'+local('Map: Natural Earth','地图：Natural Earth')+'</a><a href="https://www.geonames.org/" target="_blank" rel="noopener">'+local('Places: GeoNames','地点：GeoNames')+'</a><a href="https://www.wikidata.org/wiki/Wikidata:Licensing" target="_blank" rel="noopener">Wikidata</a></p></section>';
@@ -1227,7 +1227,7 @@ function travelAtlas(){
 function atlasExploreValid(data){
  const fields=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
  const coordinate=value=>Number.isFinite(value)&&Math.abs(value)<=3000;
- if(!fields(data,['v','worldViewBox','countries','places'])||data.v!==3||!Array.isArray(data.worldViewBox)||data.worldViewBox.length!==4||!data.worldViewBox.every(coordinate)||data.worldViewBox[2]<=0||data.worldViewBox[3]<=0||Math.abs(data.worldViewBox[2]/data.worldViewBox[3]-12/5)>1e-8||!Array.isArray(data.countries)||!data.countries.length||data.countries.length>300||!Array.isArray(data.places)||!data.places.length||data.places.length>2000)return false;
+ if(!fields(data,['v','worldViewBox','countries','places'])||data.v!==3||!Array.isArray(data.worldViewBox)||data.worldViewBox.length!==4||!data.worldViewBox.every(coordinate)||data.worldViewBox[2]<=0||data.worldViewBox[3]<=0||Math.abs(data.worldViewBox[2]/data.worldViewBox[3]-2)>1e-8||!Array.isArray(data.countries)||!data.countries.length||data.countries.length>300||!Array.isArray(data.places)||!data.places.length||data.places.length>2000)return false;
  const geoPoint=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90;
  const geoArea=a=>a&&typeof a.path==='string'&&a.path.length>0&&a.path.length<=500000&&/^[MLZ0-9.,-]+$/.test(a.path)&&Array.isArray(a.bounds)&&a.bounds.length===4&&a.bounds.every(Number.isFinite)&&a.bounds[0]>=-180&&a.bounds[2]<=180&&a.bounds[1]>=-90&&a.bounds[3]<=90&&a.bounds[0]<a.bounds[2]&&a.bounds[1]<a.bounds[3];
  const hasGeo=data.countries.some(c=>c&&Object.hasOwn(c,'geography'));

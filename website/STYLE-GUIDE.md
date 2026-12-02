@@ -125,8 +125,8 @@ Every major attraction card, including optional attractions, uses the shared Uji
 
 ## Travel map framing
 
-Use the conventional rectangular equirectangular world map, with straight
-meridians and parallels, in the focused 12:5 atlas artwork in the About view, with matching image and
+Use the conventional rectangular Web Mercator world map, with straight
+meridians and parallels, in the focused 2:1 atlas artwork in the About view, with matching image and
 click-layer viewports. Remove decorative ocean labels and the large compass from
 this compact view. Full size must open the same focused artwork; never send the
 user back to a decorative poster with wide empty ocean margins. Keep only a small

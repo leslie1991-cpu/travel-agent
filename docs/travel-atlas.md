@@ -42,8 +42,8 @@ headings, links and language/theme controls remain live HTML. A compact full-siz
 link opens the same tightly framed vector artwork as the overview. The About view uses a separately generated,
 tightly framed overview and renders the same totals as readable HTML at phone
 widths. The overview removes the large compass, ocean labels and baked-in counters,
-trims empty Pacific margins to a small eight-unit safety inset and keeps the full north/south land extent. Its
-12:5 canvas expands to contain every recorded point and complete shaded area;
+trims empty Pacific margins to a small eight-unit safety inset and keeps useful nonpolar context and every recorded extent. Its
+2:1 canvas expands to contain every recorded point and complete shaded area;
 it never stretches the projection or drops outlying visits to fit. Some unvisited
 geography at the outer Pacific edges lies outside this focused view; Full size
 retains every supplied visit using the same focused frame. The original decorative
@@ -56,9 +56,9 @@ Research references:
   restrained neutral land and a clear distinction for visited locations.
 - [Mapiful](https://support.mapiful.com/hc/en-us/articles/360014875440-Can-I-create-a-world-map):
   uncluttered map-poster composition and quiet supporting typography.
-- [Equirectangular / PROJ](https://proj.org/en/stable/operations/projections/eqc.html):
-  a conventional rectangular world atlas with straight meridians and parallels. Shape, area and
-  distance are not preserved. The atlas is not a navigation map.
+- [Web Mercator / PROJ](https://proj.org/en/stable/operations/projections/webmerc.html):
+  the familiar Google Maps projection, with straight meridians/parallels and
+  increasing latitude scale toward the poles. The atlas is not a navigation map.
 - [Natural Earth terms](https://www.naturalearthdata.com/about/terms-of-use/):
   public-domain geographic data. Commercial reference artwork was not copied.
 
@@ -137,7 +137,7 @@ The generator also emits `images/travel-history/explore.json`: versioned, derive
 country paths/bounds, bilingual country names, the exact projected place points
 and explicit area paths/bounds/levels/sources already in the SVGs. Version 3
 also requires `worldViewBox`, shared exactly by the overview artwork and its
-interactive hit layer, at the same 12:5 aspect ratio. Validate that it contains
+interactive hit layer, at the same 2:1 aspect ratio. Validate that it contains
 every supplied point and full area; reject stale/mismatched viewports rather
 than shifting click targets or hiding visits. The display format still
 requires `area: null` for city/landmark points and a complete sourced area for
@@ -228,7 +228,7 @@ views: it skews distant countries such as Australia. All land, neighbouring
 context, regional highlights and city points must use the same transform.
 Longitude wrapping keeps rings continuous at the dateline; the existing focused
 and complete-area controls retain remote places. The world poster and its
-interactive layer use the same conventional equirectangular world projection.
+interactive layer use the same Web Mercator world projection.
 
 Optional detailed geography is generated from the same pinned Natural Earth
 country source, the existing sourced regional boundaries and 5.1.2 1:10m admin-1
@@ -253,16 +253,26 @@ label collision and visual checks remain required.
 Country maps show names above or beside visited points when space permits. Lay out labels using measured screen-pixel dimensions at the current viewport, avoiding other labels and marker dots; recalculate after selection, framing changes and resizing. Keep the selected place named, then prioritize prepared major-place preferences and source order. Suppress lower-priority names in crowded areas while retaining every clickable dot and place button. Background state/province names yield to visited-place labels. Do not add visits, rename cities as whole regions or infer popularity from source order. The private atlas input may provide optional `Label priority` (integer 1–9, lower first), exported only as strict optional `labelPriority` display metadata. This is a display preference, not a population claim. Preserve all names, coordinates, areas, provenance and counts. Actual browser label collisions and mobile geometry still require visual review.
 
 
-### Flat world overview
+### Google Maps-style world projection
 
-Leslie requested a conventional flat world map rather than the rounded projection.
-Use Plate carrée (equirectangular): longitudes are straight vertical meridians,
-latitudes are straight horizontal parallels. Generate country paths, supplied
-regional areas, place dots, grid lines and the hit layer with the same transform.
-Keep the focused frame and Full size parity; never stretch an existing curved
-image or move a marker independently. Regenerate all language/theme assets and
-explore.json together. Preserve geographic coordinates, visited identities,
-source provenance, display priorities, counts and all country-detail geography.
-Country popups keep their existing local north-up transform and label layout.
-This projection does not preserve area or distance; it is a travel overview,
-not a navigation or area-comparison tool. Browser visual checks remain required.
+Leslie clarified that the world should use the familiar projection seen in
+Google Maps. Use Web Mercator (EPSG:3857), not Plate carrée or a rounded
+projection. Longitudes remain straight vertical meridians and latitudes are
+straight horizontal parallels with increasing spacing toward the poles. Apply
+the standard finite +/-85.05112878-degree rendering limit while preserving
+original geographic coordinates in the source/provenance data.
+
+Generate land, supplied regional areas, dots, grid and hit targets together.
+Use the focused 2:1 frame and identical Full size artwork; fit all eight assets
+without stretching geometry. Limit unvisited polar context to 72° north and
+58° south; expand beyond these context limits for every supplied point and
+complete region. The legacy poster fits the same map uniformly inside its
+panel, retaining all visits. Fill the actual viewport and preserve readable
+labels in both themes. No Google tile service, API key or new dependency is
+introduced; this is the projection used by Google Maps, not its basemap.
+
+Preserve identities, source geographic coordinates, region provenance, counts,
+marker preferences, label priorities and local country-detail geometry. Country
+popups retain their existing local north-up transform. Test known Mercator
+coordinates, polar finiteness, straight lines, every shipped marker, complete
+visit extents and image/hit alignment. Actual browser review remains required.

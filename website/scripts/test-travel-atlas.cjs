@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { equirectangular, parseVisits, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas } = require('./create-travel-atlas.cjs');
+const { webMercator, parseVisits, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas } = require('./create-travel-atlas.cjs');
 
 // Invented places and simple geometry; no personal travel records in fixtures.
 function country(code, name, longitude, sovereign = code) {
@@ -30,15 +30,18 @@ assert.throws(() => parseVisits(header+'Example\tUnknown country', geography), /
 assert.throws(() => parseVisits(header+'Example\t', geography), /Missing city\/country/);
 assert.throws(() => parseVisits('Destination\nExample', geography), /City and Country/);
 assert.throws(() => parseVisits(header+'1.2\t0.3', geography), /empty/);
-assert.deepEqual(equirectangular(0, 0), [0, 0]);
-assert.equal(equirectangular(100, 60)[0],equirectangular(100, 0)[0],'Constant longitude stays on a straight vertical meridian');
-assert.equal(equirectangular(-100, 40)[1],equirectangular(100, 40)[1],'Constant latitude stays on a straight horizontal parallel');
-assert.equal(equirectangular(0, 30)[1]*2,equirectangular(0, 60)[1],'World latitudes retain the conventional linear atlas scale');
-const [east, north] = equirectangular(90, 45), [west, south] = equirectangular(-90, -45);
+assert.deepEqual(webMercator(0, 0), [0, 0]);
+assert.equal(webMercator(100, 60)[0],webMercator(100, 0)[0],'Constant longitude stays on a straight vertical meridian');
+assert.equal(webMercator(-100, 40)[1],webMercator(100, 40)[1],'Constant latitude stays on a straight horizontal parallel');
+assert.ok(Math.abs(webMercator(0,45)[1]-Math.log(1+Math.sqrt(2)))<1e-12,'Known Web Mercator ordinate at 45 degrees');
+assert.ok(webMercator(0,60)[1]>webMercator(0,30)[1]*2,'Google Maps projection expands the latitude scale toward the poles');
+assert.ok(Math.abs(webMercator(0,90)[1]-Math.PI)<1e-12,'Standard polar cap remains finite');
+assert.ok(Math.abs(webMercator(0,-90)[1]+Math.PI)<1e-12,'South polar cap remains finite');
+const [east, north] = webMercator(90, 45), [west, south] = webMercator(-90, -45);
 assert.ok(Math.abs(east + west) < 1e-12 && Math.abs(north + south) < 1e-12, 'Projection is symmetric');
-assert.ok(Math.abs(equirectangular(180, 0)[0] - Math.PI) < 1e-12, 'Flat rectangular equatorial extent');
-assert.throws(() => equirectangular(181, 0), /coordinate/);
-assert.throws(() => equirectangular(0, NaN), /coordinate/);
+assert.ok(Math.abs(webMercator(180, 0)[0] - Math.PI) < 1e-12, 'Flat rectangular equatorial extent');
+assert.throws(() => webMercator(181, 0), /coordinate/);
+assert.throws(() => webMercator(0, NaN), /coordinate/);
 for (const language of ['en', 'zh']) for (const dark of [false, true]) {
   const svg = renderAtlas(geography, visits, { language, dark });
   assert.match(svg, /River &amp; Hill/);
@@ -84,6 +87,7 @@ const summary = JSON.parse(fs.readFileSync(path.join(__dirname, '../dist/images/
 assert.deepEqual(Object.keys(summary).sort(), ['continents', 'countries', 'places']);
 assert.ok(Object.values(summary).every(value => Number.isSafeInteger(value) && value > 0));
 assert.ok(summary.places >= summary.countries && summary.continents <= 7);
+const shippedWorldFrame=JSON.parse(fs.readFileSync(path.join(__dirname,'../dist/images/travel-history/explore.json'),'utf8')).worldViewBox;
 let markerGeometry, areaGeometry;
 for (const language of ['en', 'zh']) for (const dark of [false, true]) {
   const file = 'world-visited-' + language + (dark ? '-dark' : '') + '.svg';
@@ -97,7 +101,11 @@ for (const language of ['en', 'zh']) for (const dark of [false, true]) {
   const markers = [...svg.matchAll(/<g class="place-pin"[^>]*data-point-x="([^"]+)" data-point-y="([^"]+)"/g)]
     .map((match, index) => [identities[index], Number(match[1]), Number(match[2])]);
   assert.equal(markers.length, summary.places);
-  assert.ok(markers.every(([, x, y]) => Number.isFinite(x) && Number.isFinite(y) && x >= 30 && x <= 1570 && y >= 45 && y <= 740), 'Every marker is on the visible map');
+  assert.ok(markers.every(([, x, y]) => Number.isFinite(x) && Number.isFinite(y) && x>=shippedWorldFrame[0] && x<=shippedWorldFrame[0]+shippedWorldFrame[2] && y>=shippedWorldFrame[1] && y<=shippedWorldFrame[1]+shippedWorldFrame[3]), 'Every marker is on the visible map');
+  const fit=svg.match(/transform="translate\(([-0-9.e]+) ([-0-9.e]+)\) scale\(([-0-9.e]+)\) translate\(([-0-9.e]+) ([-0-9.e]+)\)"/);
+  assert.ok(fit,'Legacy poster uniformly fits the same complete map into its panel');
+  const [tx,ty,scale,dx,dy]=fit.slice(1).map(Number);
+  assert.ok(markers.every(([,x,y])=>tx+scale*(x+dx)>=30&&tx+scale*(x+dx)<=1570&&ty+scale*(y+dy)>=45&&ty+scale*(y+dy)<=740),'Every fitted poster marker remains visible');
   if (markerGeometry) assert.deepEqual(markers, markerGeometry, 'Both languages and themes preserve identical place locations');
   else markerGeometry = markers;
   const areas = [...svg.matchAll(/<path class="visit-area" data-boundary-source="([^"]+)" d="([^"]+)"/g)].map(match => [match[1], match[2]]);
@@ -118,7 +126,7 @@ vm.runInContext(template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ni
 const explore = atlasExplore(geography, visits), frozen = JSON.stringify(explore);
 assert.equal(explore.v,3);
 const inside=(box,frame)=>box[0]>=frame[0]&&box[1]>=frame[1]&&box[2]<=frame[0]+frame[2]&&box[3]<=frame[1]+frame[3];
-assert.ok(Math.abs(explore.worldViewBox[2]/explore.worldViewBox[3]-12/5)<1e-8);
+assert.ok(Math.abs(explore.worldViewBox[2]/explore.worldViewBox[3]-2)<1e-8);
 assert.ok(explore.worldViewBox[2]*explore.worldViewBox[3]<1600*770*.8,'The synthetic focused frame removes the old empty world margins');
 assert.ok(explore.places.every(p=>inside(p.area?.bounds??[...p.point,...p.point],explore.worldViewBox)));
 // An outlying supplied place expands the frame instead of being clipped away.
@@ -128,7 +136,7 @@ assert.ok(inside([1550,750,1550,750],remoteFrame));
 assert.ok(remote.every(p=>inside(p.area?.bounds??[...p.point,...p.point],remoteFrame)));
 for(const language of ['en','zh'])for(const dark of [false,true]){
  const overview=renderAtlas(geography,visits,{language,dark,overview:true}),poster=renderAtlas(geography,visits,{language,dark});
- assert.match(overview,/width="1680" height="700"/);
+ assert.match(overview,/width="1600" height="800"/);
  assert.ok(overview.includes('viewBox="'+explore.worldViewBox.join(' ')+'"'));
  assert.doesNotMatch(overview,/class="compass"|Pacific Ocean|太平洋|countries &amp; regions|个国家及地区/);
  assert.match(poster,/width="1600" height="940" viewBox="0 0 1600 940"/);
@@ -171,7 +179,7 @@ for(const language of ['en','zh-Hans'])for(const theme of ['light','dark']){
 }
 assert.equal(JSON.stringify(withContext),contextBefore,'Context rendering preserves all history and geometry');
 // A far-off island must not shrink the mainland to a tiny speck.
-const scattered={v:3,worldViewBox:[-20,-20,1600,1600*5/12],countries:[{code:'AAA',name:['Example country','示例国家'],path:'M0,0L100,0L100,80L0,80ZM800,20L820,20L820,40L800,40Z',bounds:[0,0,820,80]}],places:[
+const scattered={v:3,worldViewBox:[-20,-20,1600,800],countries:[{code:'AAA',name:['Example country','示例国家'],path:'M0,0L100,0L100,80L0,80ZM800,20L820,20L820,40L800,40Z',bounds:[0,0,820,80]}],places:[
  {country:'AAA',name:'Mainland city',kind:'locality',point:[30,40],area:null},
  {country:'AAA',name:'Remote island',kind:'locality',point:[810,30],area:null}
 ]};
@@ -267,7 +275,7 @@ events.get('click')({ target: { closest: selector => selector === '[data-atlas-c
 assert.equal(removed, 1); assert.equal(restoredFocus, 1, 'Closing restores focus to the map or picker');
 context.openAtlasCountry(explore, 'DDD'); assert.equal(shown, 1, 'Unknown/unvisited countries do not open an empty dialog');
 // Country detail geography uses one conventional north-up projection for land,
-// neighbours, boundaries and pins; the world overview uses a conventional equirectangular projection.
+// neighbours, boundaries and pins; the world overview uses Web Mercator.
 const divisionFeature=structuredClone(geography.features[0]);divisionFeature.properties={adm0_a3:'AAA',name:'West district',name_en:'West district',name_zh:'西区'};
 const detailed=atlasExplore(geography,visits,{areas:boundaries,divisions:{features:[divisionFeature]}}),detailBefore=JSON.stringify(detailed);
 assert.equal(context.atlasExploreValid(detailed),true);
@@ -297,12 +305,20 @@ const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, '../dist/images/
 assert.equal(context.atlasExploreValid(shipped), true);
 assert.ok(Buffer.byteLength(JSON.stringify(shipped))<3000000,'Keep deferred country geometry within its reviewed size budget');
 assert.ok(shipped.countries.every(c=>c.geography),'Current atlas prepares north-up detail for every country');
+const panelScale=Math.min(1540/shipped.worldViewBox[2],695/shipped.worldViewBox[3]);
+for(const place of shipped.places){
+ const b=place.area?.bounds??[...place.point,...place.point];
+ assert.ok(inside(b,shipped.worldViewBox),'Full sourced visit boundary stays inside focused Mercator frame');
+ const left=800-shipped.worldViewBox[2]*panelScale/2+(b[0]-shipped.worldViewBox[0])*panelScale,right=800-shipped.worldViewBox[2]*panelScale/2+(b[2]-shipped.worldViewBox[0])*panelScale;
+ const top=392.5-shipped.worldViewBox[3]*panelScale/2+(b[1]-shipped.worldViewBox[1])*panelScale,bottom=392.5-shipped.worldViewBox[3]*panelScale/2+(b[3]-shipped.worldViewBox[1])*panelScale;
+ assert.ok(left>=30&&right<=1570&&top>=45&&bottom<=740,'Complete regional boundaries also fit the legacy poster panel');
+}
 assert.equal(shipped.places.length, summary.places);
 assert.equal(new Set(shipped.places.map(place => place.country)).size, summary.countries);
 for(const language of ['en','zh'])for(const dark of [false,true]){
  const svg=fs.readFileSync(path.join(__dirname,'../dist/images/travel-history/world-overview-'+language+(dark?'-dark':'')+'.svg'),'utf8');
  assert.ok(svg.includes('viewBox="'+shipped.worldViewBox.join(' ')+'"'));
- assert.match(svg,/width="1680" height="700"/);
+ assert.match(svg,/width="1600" height="800"/);
  assert.equal((svg.match(/class="place-pin"/g)??[]).length,summary.places);
  for(const label of svg.matchAll(/<text x="([^"]+)" y="([^"]+)" font-size="([^"]+)">([^<]+)<\/text>/g)){
   const width=(language==='zh'?label[4].length*Number(label[3]):label[4].length*Number(label[3])*.53)+12;
@@ -310,7 +326,7 @@ for(const language of ['en','zh'])for(const dark of [false,true]){
  }
  assert.ok(shipped.places.every(p=>inside(p.area?.bounds??[...p.point,...p.point],shipped.worldViewBox)),'All current cities, landmarks and complete region boundaries remain inside the overview');
 }
-assert.match(template,/\.atlas-art\{[^}]*aspect-ratio:12\/5/);
+assert.match(template,/\.atlas-art\{[^}]*aspect-ratio:2\/1/);
 assert.match(template,/\.atlas-art img\{[^}]*object-fit:contain/);
 for (const place of shipped.places) {
   const view = context.atlasCountryView(shipped, place.country);
@@ -364,8 +380,8 @@ for(const language of ['en','zh-Hans']){
 const visitLeft=Math.min(...shipped.places.map(p=>p.area?.bounds[0]??p.point[0]));
 assert.ok(visitLeft-shipped.worldViewBox[0]<9,'Current flat world map has no broad left ocean margin beyond its westernmost complete recorded region');
 for(const place of shipped.places){
- const raw=place.geography.point,[px,py]=equirectangular(...raw);
- assert.ok(Math.abs(place.point[0]-(800+px*245))<.006&&Math.abs(place.point[1]-(412-py*245))<.006,'Every shipped marker uses the same rectangular world projection as its geography');
+ const raw=place.geography.point,[px,py]=webMercator(...raw);
+ assert.ok(Math.abs(place.point[0]-(800+px*205))<.006&&Math.abs(place.point[1]-(412-py*205))<.006,'Every shipped marker uses the same rectangular world projection as its geography');
 }
 
 const tightWorld=atlasWorldFrame([{bounds:[0,0,300,100]}],[{point:[0,0],area:null},{point:[300,100],area:null}]);
