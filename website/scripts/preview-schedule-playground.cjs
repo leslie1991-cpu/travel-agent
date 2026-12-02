@@ -95,7 +95,7 @@ function playgroundUI(){
    actions='<label for="rest">'+tr('Rest until','休息至')+'</label><select id="rest">'+options+'</select>';
   }else if(!event.fixed&&!ghost){
    const title=text(event.title);
-   tools=iconAction('move',event.id,'edit',tr('Change day or time for ','调整日期或时间：')+title)+
+   tools=iconAction('move',event.id,'edit',(event.meal?tr('Change time for ','调整时间：'):tr('Change day or time for ','调整日期或时间：'))+title)+
     (event.meal?'':skipped?iconAction('restore',event.id,'reload',tr('Restore ','恢复：')+title):iconAction('skip',event.id,'close',tr('Skip ','跳过：')+title));
   }
   if(status)html=html.replace('<h3>','<span class="schedule-state">'+esc(status)+'</span><h3>');
@@ -138,9 +138,10 @@ function playgroundUI(){
  function dismissMove(){editing=null;render();const trigger=moveTrigger;moveTrigger=null;if(trigger)document.querySelector('[data-'+trigger.kind+'="'+trigger.id+'"]')?.focus();}
  function renderMove(){
   const event=source.events.find(e=>e.id===editing);
-  $('move-heading').textContent=tr('Move ','移动 ')+text(event.title);
+  $('move-heading').textContent=(event.meal?tr('Change time · ','调整时间 · '):tr('Move ','移动 '))+text(event.title);
+  $('choices').hidden=!!event.meal;
   $('move-note').textContent=event.meal?tr('Change dinner time on this day. The return journey and hotel arrival move together, keeping travel time and the hotel arrival limit.','调整当天晚餐时间。返程和抵达酒店时间随之调整，保留路程时间与抵达限制。'):tr('Move earlier or later using slots that pass the example city, opening-window, rest and connecting-journey checks. Flights, booked trains and essential transfers stay fixed. Dinner can move separately.','可提前或推迟至通过示例城市停留、开放窗口、休息及衔接路程检查的时段。航班、已预订列车及必要接送保持不变，晚餐时间可单独调整。');
-  const choices=source.days.map(d=>api.options(source,state,editing,d.id)),first=choices.find(c=>c.slots.length&&c.day===day)??choices.find(c=>c.slots.length);
+  const choices=source.days.filter(d=>!event.meal||d.id===event.day).map(d=>api.options(source,state,editing,d.id)),first=choices.find(c=>c.slots.length&&c.day===day)??choices.find(c=>c.slots.length);
   $('choices').innerHTML='<legend>'+tr('Choose a day','选择日期')+'</legend>'+choices.map(c=>'<label class="schedule-choice"><input type="radio" name="target-day" value="'+c.day+'"'+(!c.slots.length?' disabled':first?.day===c.day?' checked':'')+'><span>'+esc(label(c.day))+'<span>'+esc(c.slots.length?tr('Available example slots','可用示例时段'):text(api.reasons[c.reason]))+'</span></span></label>').join('');
   $('time-label').textContent=tr('Start','开始');$('apply').textContent=tr('Apply to example','应用至示例');$('cancel').textContent=tr('Cancel','取消');
   document.querySelectorAll('[name="target-day"]').forEach(node=>node.onchange=renderTimes);renderTimes();

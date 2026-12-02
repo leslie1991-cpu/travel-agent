@@ -247,3 +247,6 @@ These are review constraints, not verified Sanfang Qixiang or restaurant hours.
 Unknown meal constraints, conflicting fixed commitments, shorter travel buffers
 and out-of-city moves remain blocked. Flights, booked trains and essential
 transfers are unchanged. No real trip data, source schema or Google writes change.
+
+
+Dinner is a daily meal obligation, not a sightseeing stop to postpone to tomorrow. “Dinner near hotel” may change time within its own day when verified constraints allow; never offer cross-day moves or skipping the meal. Use a time-only editor without a date chooser. Keep restaurant preference voting separate from meal scheduling and preserve the return journey and overnight hotel endpoint.
