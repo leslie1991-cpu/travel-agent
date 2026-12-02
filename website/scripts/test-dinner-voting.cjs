@@ -2,6 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const schema=require('./website-schema.cjs'),{projectExport}=require('./export-policy.cjs'),{checkPrivacy}=require('./privacy-check.cjs');
 const copy=value=>JSON.parse(JSON.stringify(value)),pair=(en,zh)=>[en,zh],date='2099-01-02',endpoint='https://script.google.com/macros/s/syntheticDinnerDeployment123456789/exec';
 const dinner={city:'Example City',from:'hotel',directionLabel:pair('Directions','路线'),intro:pair('Choose a restaurant','选择餐厅'),suggestedStart:'18:00',groups:[[pair('Local food','本地菜'),['alpha','beta'].map(name=>({name:'Restaurant '+name,source:'https://example.org/'+name,dish:pair('Example dish','示例菜'),queue:pair('Booking not confirmed','尚未确认预订')}))]]};
+dinner.groups.push([pair('Japanese','日式'),dinner.groups[0][1].splice(1)]);
 const trip={days:[],images:{},sections:{overview:{participants:[{id:'alpha',name:pair('Alex','艾力')},{id:'beta',name:pair('Sam','小森')}],dinnerVoting:{endpoint}},route:{[date]:{dinner}},points:{hotel:['Example hotel','示例酒店',[1,1]]}}};
 schema.sectionKeys(trip.sections,'example');
 for(const mutate of [t=>{t.sections.overview.dinnerVoting.extra=true;},t=>{t.sections.overview.dinnerVoting.endpoint=endpoint+'?token=secret';},t=>{t.sections.overview.dinnerVoting.endpoint='https://example.org/exec';},t=>{delete t.sections.overview.participants;},t=>{t.sections.overview.participants[0].id='device';},t=>{t.sections.overview.dinnerVoting=null;}]){const bad=copy(trip);mutate(bad);assert.throws(()=>schema.sectionKeys(bad.sections,'example'));}
@@ -22,15 +23,20 @@ const tabs=new Map([['Website Data',new Tab('Website Data',copy(sourceRows))],['
 let locked=false;
 const server=vm.createContext({SpreadsheetApp:{openById:id=>{assert.equal(id,'syntheticWorkbookId123456789');return book;},flush(){}},PropertiesService:{getScriptProperties:()=>({getProperty:key=>{assert.equal(key,'DINNER_TRIPS');return JSON.stringify({example:'syntheticWorkbookId123456789'});}})},Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()]},LockService:{getScriptLock:()=>({tryLock:()=>!locked,releaseLock(){}})},ContentService:{MimeType:{JSON:'json'},createTextOutput:text=>({text,setMimeType(){return this;}})}});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../dinner-voting/Code.gs'),'utf8'),server);
-const decode=output=>JSON.parse(output.text),get=()=>decode(server.doGet({parameter:{v:'1',trip:'example'}})),post=body=>decode(server.doPost({postData:{contents:JSON.stringify(body)}}));
+const decode=output=>JSON.parse(output.text),get=()=>decode(server.doGet({parameter:{v:'2',trip:'example'}})),post=body=>decode(server.doPost({postData:{contents:JSON.stringify(body)}}));
 const ballot=get().catalog[0],choice=ballot.options[0],other=ballot.options[1];
 function payload(values={}){return {v:1,trip:'example',date,fingerprint:ballot.fingerprint,player:'alpha',choice,before:0,request:crypto.randomUUID(),...values};}
-const first=payload();assert.equal(post(first).votes[0].choice,choice);assert.equal(post(first).ack.revision,1);assert.equal(writes.length,1,'Retries do not double count');
+const first=payload();assert.deepEqual(post(first).votes[0].choice,[choice]);assert.equal(post(first).ack.revision,1);assert.equal(writes.length,1,'Retries do not double count');
 assert.equal(post(Object.fromEntries(Object.entries(first).reverse())).ok,true,'Property order does not break idempotency');
 assert.equal(post({...first,choice:other}).error,'request_conflict');assert.equal(post(payload()).error,'revision_conflict');
-assert.equal(post(payload({before:1,choice:other})).votes[0].choice,other);assert.equal(tabs.get('Dinner Votes').rows.length,2,'Changing a vote updates its one row');
-assert.equal(post(payload({before:2,choice:null})).votes[0].choice,null,'Withdraw without deleting the record');
+assert.deepEqual(post(payload({before:1,choice:other})).votes[0].choice,[other]);assert.equal(tabs.get('Dinner Votes').rows.length,2,'Changing a vote updates its one row');
+assert.deepEqual(post(payload({before:2,choice:null})).votes[0].choice,[],'Withdraw without deleting the record');
 for(const bad of [{...payload(),player:'device'},{...payload(),choice:'option-unknown'},{...payload(),fingerprint:'stale'},{...payload(),workbook:'arbitrary'},{...payload(),player:'=FORMULA()'},{...payload(),before:-1}])assert.equal(post(bad).ok,false);
+const multi=payload({v:2,before:3,choice:[choice,other]});assert.deepEqual(post(multi).votes[0].choice,[choice,other].sort());
+assert.equal(post(multi).ack.revision,4,'Retrying a multi-vote is idempotent');
+assert.deepEqual(post(payload({v:2,before:4,choice:[other]})).votes[0].choice,[other],'Withdraw only one selected restaurant');
+for(const selection of [[choice,choice],['option-unknown'],null,choice,{},Array(101).fill(choice)])assert.equal(post(payload({v:2,before:5,choice:selection})).ok,false,'Reject invalid or duplicate selections');
+assert.equal(decode(server.doGet({parameter:{v:'1',trip:'example'}})).ok,false,'Legacy clients cannot load and overwrite multi-votes');
 locked=true;assert.equal(post(payload()).error,'busy');locked=false;
 const originalCatalog=server.dCatalog;let catalogReads=0;server.dCatalog=(...args)=>{const current=originalCatalog(...args);if(++catalogReads===2)current.players=current.players.filter(player=>player!=='beta');return current;};
 const beforeRace=writes.length;assert.equal(post(payload({player:'beta'})).error,'source_changed');assert.equal(writes.length,beforeRace,'A participant removed during validation cannot receive a new vote');server.dCatalog=originalCatalog;
@@ -56,11 +62,11 @@ async function main(){
  await a.syncDinnerVotes(a.dinner,date);await b.syncDinnerVotes(b.dinner,date);
  assert.deepEqual(copy(a.dinnerVoteContext(a.dinner,date).choices),ballot.options,'Server/client identity parity');
  await a.castDinnerVote(a.dinner,date,choice);await b.castDinnerVote(b.dinner,date,choice);await a.syncDinnerVotes(a.dinner,date);
- assert.equal(Object.values(a.dinnerVoteContext(a.dinner,date).state.records).filter(row=>row.choice===choice).length,2,'Two devices share acknowledged counts');
- await a.castDinnerVote(a.dinner,date,other);await b.syncDinnerVotes(b.dinner,date);assert.equal(b.dinnerVoteContext(b.dinner,date).state.records.alpha.choice,other);
- await a.castDinnerVote(a.dinner,date,other);assert.equal(a.dinnerVoteContext(a.dinner,date).state.records.alpha.choice,null);
- offline=true;await a.castDinnerVote(a.dinner,date,choice);assert.ok(a.dinnerVoteContext(a.dinner,date).state.pending);assert.equal(a.dinnerVoteContext(a.dinner,date).state.records.alpha.choice,null,'Pending vote does not inflate counts');offline=false;
- const reopened=browser(a.store);await reopened.syncDinnerVotes(reopened.dinner,date);assert.equal(reopened.dinnerVoteContext(reopened.dinner,date).state.pending,null);assert.equal(reopened.dinnerVoteContext(reopened.dinner,date).state.records.alpha.choice,choice);
+ assert.equal(Object.values(a.dinnerVoteContext(a.dinner,date).state.records).filter(row=>row.choice.includes(choice)).length,2,'Two devices share acknowledged counts');
+ await a.castDinnerVote(a.dinner,date,other);await b.syncDinnerVotes(b.dinner,date);assert.deepEqual(copy(b.dinnerVoteContext(b.dinner,date).state.records.alpha.choice),[choice,other].sort(),'Voting for a second cuisine retains the first vote');
+ await a.castDinnerVote(a.dinner,date,other);assert.deepEqual(copy(a.dinnerVoteContext(a.dinner,date).state.records.alpha.choice),[choice]);
+ offline=true;await a.castDinnerVote(a.dinner,date,choice);assert.ok(a.dinnerVoteContext(a.dinner,date).state.pending);assert.deepEqual(copy(a.dinnerVoteContext(a.dinner,date).state.records.alpha.choice),[choice],'Pending withdrawal does not alter acknowledged counts');offline=false;
+ const reopened=browser(a.store);await reopened.syncDinnerVotes(reopened.dinner,date);assert.equal(reopened.dinnerVoteContext(reopened.dinner,date).state.pending,null);assert.deepEqual(copy(reopened.dinnerVoteContext(reopened.dinner,date).state.records.alpha.choice),[]);
  loseReply=true;await reopened.castDinnerVote(reopened.dinner,date,other);assert.ok(reopened.dinnerVoteContext(reopened.dinner,date).state.pending);
  const uncertain=browser(a.store),rows=tabs.get('Dinner Votes').rows.length;await uncertain.syncDinnerVotes(uncertain.dinner,date);assert.equal(tabs.get('Dinner Votes').rows.length,rows);assert.equal(uncertain.dinnerVoteContext(uncertain.dinner,date).state.pending,null,'Unknown save outcome recovers idempotently after reload');
  const stale=browser();stale.store.set('travel-dinner-player:example','alpha');await stale.syncDinnerVotes(stale.dinner,date);
@@ -69,18 +75,40 @@ async function main(){
  const original=get(),reply=copy(original);reply.votes.push(copy(reply.votes[0]));assert.throws(()=>a.dinnerReply(reply,a.dinnerVoteContext(a.dinner,date)),/invalid_reply/);
  const reordered=copy(a.dinner);reordered.groups[0][1].reverse();assert.equal(a.dinnerVoteContext(reordered,date).fingerprint,ballot.fingerprint,'Reordering choices preserves identity');
  const duplicate=copy(a.dinner);duplicate.groups.push([pair('Other group','其他'),[copy(duplicate.groups[0][1][0])]]);assert.equal(a.dinnerVoteContext(duplicate,date).fingerprint,ballot.fingerprint,'Repeated display of a restaurant cannot create extra votes');
- const localTrip=copy(trip);delete localTrip.sections.overview.dinnerVoting;const local=browser(new Map(),localTrip);local.store.set('travel-dinner-player:example','alpha');await local.castDinnerVote(local.dinner,date,choice);const localReload=browser(local.store,localTrip);assert.equal(localReload.dinnerVoteContext(localReload.dinner,date).state.records.alpha.choice,choice);
+ const localTrip=copy(trip);delete localTrip.sections.overview.dinnerVoting;const local=browser(new Map(),localTrip);local.store.set('travel-dinner-player:example','alpha');await local.castDinnerVote(local.dinner,date,choice);const localReload=browser(local.store,localTrip);assert.deepEqual(copy(localReload.dinnerVoteContext(localReload.dinner,date).state.records.alpha.choice),[choice]);
  const panel=vm.runInContext('panel',local),status={textContent:''},button={dataset:{dinnerChoice:choice},setAttribute(key,value){this[key]=value;}},voters={dataset:{dinnerVoters:choice},textContent:''};
  panel.querySelector=()=>({querySelector:()=>status});panel.querySelectorAll=selector=>selector.includes('data-dinner-choice')?[button]:[voters];
  local.mountDinnerVotes(local.dinner,date);assert.equal(button['aria-pressed'],'true');assert.equal(voters.textContent,'Alex');assert.match(status.textContent,/Saved in this browser/);assert.doesNotMatch(status.textContent,/Shared/);
- panel.listeners.click({target:{closest:selector=>selector==='[data-dinner-choice]'?{dataset:{dinnerDate:date,dinnerChoice:other}}:null}});assert.equal(local.dinnerVoteContext(local.dinner,date).state.records.alpha.choice,other,'Shipped delegated click changes the vote');
+ panel.listeners.click({target:{closest:selector=>selector==='[data-dinner-choice]'?{dataset:{dinnerDate:date,dinnerChoice:other}}:null}});assert.deepEqual(copy(local.dinnerVoteContext(local.dinner,date).state.records.alpha.choice),[choice,other].sort(),'Shipped delegated click adds a vote without replacing the first');
+ await local.castDinnerVote(local.dinner,date,choice);assert.deepEqual(copy(local.dinnerVoteContext(local.dinner,date).state.records.alpha.choice),[other],'Withdrawing first cuisine retains second');
+ const multiReload=browser(local.store,localTrip);assert.deepEqual(copy(multiReload.dinnerVoteContext(multiReload.dinner,date).state.records.alpha.choice),[other]);
+ const legacyStore=new Map(),legacyClient=browser(legacyStore,localTrip),legacyContext=legacyClient.dinnerVoteContext(legacyClient.dinner,date);
+ legacyStore.set('emilie-dinner:v1:'+legacyContext.key,JSON.stringify({records:{alpha:{choice,revision:3}},pending:null}));
+ const migrated=browser(legacyStore,localTrip);assert.deepEqual(copy(migrated.dinnerVoteContext(migrated.dinner,date).state.records.alpha.choice),[choice],'Retain legacy local single-choice votes');
  vm.runInContext('trip=[{date:"'+date+'"}];',local);panel.listeners.change({target:{matches:selector=>selector==='[data-dinner-player]',value:'beta'}});assert.equal(local.dinnerVoteContext(local.dinner,date).player,'beta','Native profile selection uses prepared participant IDs');
  const blocked=browser(new Map(),localTrip);blocked.localStorage.setItem=()=>{throw Error('Storage full');};blocked.store.set('travel-dinner-player:example','alpha');await blocked.castDinnerVote(blocked.dinner,date,choice);assert.equal(blocked.dinnerVoteContext(blocked.dinner,date).state.storage,false,'Blocked storage retains memory without claiming durable saving');
+ local.store.set('travel-dinner-player:example','alpha');
  for(const lang of ['en','zh-Hans']){local.document.documentElement.lang=lang;const markup=local.dinnerOptions(local.dinner,date);assert.match(markup,/data-dinner-player/);assert.equal((markup.match(/data-dinner-choice=/g)||[]).length,2);assert.match(markup,/<a href=/);assert.ok(markup.includes('Restaurant alpha')&&markup.includes('Restaurant beta'));}
 
+ // A saved v1 request with an unknown outcome retains its request/hash and replays safely.
+ const legacyPending=payload({player:'beta',choice,before:b.dinnerVoteContext(b.dinner,date).state.records.beta.revision});
+ const legacySaved=post(legacyPending);assert.equal(legacySaved.ok,true);
+ const legacyPendingStore=new Map([['travel-dinner-player:example','beta']]);
+ const legacyPendingClient=browser(legacyPendingStore),legacyPendingContext=legacyPendingClient.dinnerVoteContext(legacyPendingClient.dinner,date);
+ legacyPendingStore.set('emilie-dinner:v1:'+legacyPendingContext.key,JSON.stringify({records:{},pending:legacyPending}));
+ const retryLegacy=browser(legacyPendingStore),beforeLegacyRetry=writes.length;
+ await retryLegacy.syncDinnerVotes(retryLegacy.dinner,date);
+ assert.equal(writes.length,beforeLegacyRetry,'Legacy unknown-save retry does not duplicate or overwrite the saved ballot');
+ assert.equal(retryLegacy.dinnerVoteContext(retryLegacy.dinner,date).state.pending,null);
+ assert.deepEqual(copy(retryLegacy.dinnerVoteContext(retryLegacy.dinner,date).state.records.beta.choice),[choice]);
+ // Reject malformed selection arrays from a server without counting them.
+ for(const selections of [[choice,choice],['option-unknown'],null,choice]){
+  const badReply=copy(get());badReply.votes[0].choice=selections;
+  assert.throws(()=>a.dinnerReply(badReply,a.dinnerVoteContext(a.dinner,date)),/invalid_reply/);
+ }
  // A single dinner disclosure contains flat restaurant rows, never cuisine disclosures.
- const alphaChoice=local.dinnerChoice(local.dinner.groups[0][1][0]),betaChoice=local.dinnerChoice(local.dinner.groups[0][1][1]),localContext=local.dinnerVoteContext(local.dinner,date);
- localContext.state.records={alpha:{choice:betaChoice,revision:10},beta:{choice:betaChoice,revision:1}};
+ const alphaChoice=local.dinnerChoice(local.dinner.groups[0][1][0]),betaChoice=local.dinnerChoice(local.dinner.groups[1][1][0]),localContext=local.dinnerVoteContext(local.dinner,date);
+ localContext.state.records={alpha:{choice:[alphaChoice,betaChoice],revision:10},beta:{choice:[betaChoice],revision:1}};
  assert.equal(local.dinnerRankedOptions(local.dinner,date)[0].choice,betaChoice,'Most votes ranks first');
  const rankedMarkup=local.dinnerOptions(local.dinner,date);
  assert.ok(rankedMarkup.indexOf('data-dinner-row="'+betaChoice+'"')<rankedMarkup.indexOf('data-dinner-row="'+alphaChoice+'"'));
@@ -106,6 +134,6 @@ async function main(){
  const noPeople=copy(localTrip);delete noPeople.sections.overview.participants;const legacy=browser(new Map(),noPeople);assert.doesNotMatch(legacy.dinnerOptions(legacy.dinner,date),/class="dinner-vote-actions"/,'No empty voting rows on legacy sources');
  const changed=copy(dinner);changed.groups[0][1].pop();tabs.get('Website Data').rows[1]=config('route '+date,{dinner:changed});assert.equal(post(payload()).error,'source_changed');await b.syncDinnerVotes(b.dinner,date);assert.equal(b.dinnerVoteContext(b.dinner,date).state.error,'source_changed');
  assert.deepEqual(tabs.get('Website Data').rows[0],preserved[0]);assert.deepEqual(tabs.get('Website Data').rows[2],preserved[2]);
- console.log('Dinner voting passed: strict schema/export, separate fixed-tab writes, one vote/change/withdrawal, source identities, two-device totals, offline/reload/unknown-save retries, conflict rejection, safe replies, local fallback, bilingual existing dinner content and privacy boundaries. Google/browser activation remains unverified.');
+ console.log('Dinner voting passed: strict schema/export, separate fixed-tab writes, multi-cuisine selections/independent withdrawal, source identities, two-device totals, offline/reload/unknown-save retries, conflict rejection, safe replies, local fallback, bilingual existing dinner content and privacy boundaries. Google/browser activation remains unverified.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

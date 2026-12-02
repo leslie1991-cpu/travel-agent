@@ -2177,6 +2177,7 @@ function simpleDay(day){
 const dinnerVoteStates=new Map();
 function dinnerHash(value){const input=JSON.stringify(value);let a=2166136261,b=5381;for(let i=0;i<input.length;i++){const c=input.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return input.length+':'+(a>>>0).toString(36)+':'+(b>>>0).toString(36);}
 function dinnerChoice(place){return 'option-'+dinnerHash([place.name,place.source]).replaceAll(':','-');}
+function dinnerSelections(value){return Array.isArray(value)?value:value===null||value===undefined?[]:[value];}
 function dinnerVoteContext(dinner,date){
  const players=tripData.sections.overview?.participants??[];
  if(!dinner||!/^\d{4}-\d\d-\d\d$/.test(date??'')||!players.length)return null;
@@ -2187,8 +2188,8 @@ function dinnerVoteContext(dinner,date){
  if(!state){
   state={records:{},pending:null,loaded:!endpoint,busy:false,error:'',storage:true};
   try{const saved=JSON.parse(localStorage.getItem('emilie-dinner:v1:'+key)||'null');
-   if(!endpoint&&saved?.records)for(const [player,row]of Object.entries(saved.records))if(players.some(p=>p.id===player)&&(row.choice===null||choices.includes(row.choice))&&Number.isSafeInteger(row.revision)&&row.revision>0)state.records[player]={choice:row.choice,revision:row.revision};
-   const p=saved?.pending;if(endpoint&&p?.v===1&&p.trip===activeTrip.key&&p.date===date&&p.fingerprint===fingerprint&&players.some(person=>person.id===p.player)&&(p.choice===null||choices.includes(p.choice))&&Number.isSafeInteger(p.before)&&p.before>=0&&/^[A-Za-z0-9-]{16,80}$/.test(p.request))state.pending={v:1,trip:p.trip,date,player:p.player,fingerprint,choice:p.choice,before:p.before,request:p.request};
+   if(!endpoint&&saved?.records)for(const [player,row]of Object.entries(saved.records))if(players.some(p=>p.id===player)&&dinnerSelections(row.choice).every(id=>choices.includes(id))&&new Set(dinnerSelections(row.choice)).size===dinnerSelections(row.choice).length&&Number.isSafeInteger(row.revision)&&row.revision>0)state.records[player]={choice:dinnerSelections(row.choice),revision:row.revision};
+   const p=saved?.pending;if(endpoint&&(p?.v===1||p?.v===2)&&p.trip===activeTrip.key&&p.date===date&&p.fingerprint===fingerprint&&players.some(person=>person.id===p.player)&&dinnerSelections(p.choice).every(id=>choices.includes(id))&&new Set(dinnerSelections(p.choice)).size===dinnerSelections(p.choice).length&&Number.isSafeInteger(p.before)&&p.before>=0&&/^[A-Za-z0-9-]{16,80}$/.test(p.request))state.pending={v:p.v,trip:p.trip,date,player:p.player,fingerprint,choice:p.choice,before:p.before,request:p.request};
   }catch{state.storage=false;}
   dinnerVoteStates.set(key,state);
  }
@@ -2196,24 +2197,24 @@ function dinnerVoteContext(dinner,date){
  return {date,players,choices,fingerprint,endpoint,key,state,player:players.some(p=>p.id===player)?player:''};
 }
 function dinnerPersist(context){try{localStorage.setItem('emilie-dinner:v1:'+context.key,JSON.stringify({records:context.endpoint?{}:context.state.records,pending:context.state.pending}));}catch{context.state.storage=false;}}
-function dinnerVoteLabel(context,choice){const count=Object.values(context.state.records).filter(row=>row.choice===choice).length;return context.state.loaded?String(count):'—';}
-function dinnerVoteButton(dinner,date,place){const c=dinnerVoteContext(dinner,date);if(!c)return '';const choice=dinnerChoice(place),label=(c.state.records[c.player]?.choice===choice?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+place.name;return '<div class="dinner-vote-actions"><button type="button" class="dinner-vote-button" data-dinner-choice="'+esc(choice)+'" data-dinner-date="'+esc(date)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-pressed="'+(c.state.records[c.player]?.choice===choice)+'"'+(!c.player||c.state.busy||c.state.pending||c.endpoint&&!c.state.loaded?' disabled':'')+'>'+lineIcon('upvote')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span></button></div>';}
+function dinnerVoteLabel(context,choice){const count=Object.values(context.state.records).filter(row=>dinnerSelections(row.choice).includes(choice)).length;return context.state.loaded?String(count):'—';}
+function dinnerVoteButton(dinner,date,place){const c=dinnerVoteContext(dinner,date);if(!c)return '';const choice=dinnerChoice(place),label=(dinnerSelections(c.state.records[c.player]?.choice).includes(choice)?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+place.name;return '<div class="dinner-vote-actions"><button type="button" class="dinner-vote-button" data-dinner-choice="'+esc(choice)+'" data-dinner-date="'+esc(date)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-pressed="'+(dinnerSelections(c.state.records[c.player]?.choice).includes(choice))+'"'+(!c.player||c.state.busy||c.state.pending||c.endpoint&&!c.state.loaded?' disabled':'')+'>'+lineIcon('upvote')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span></button></div>';}
 function dinnerVotingHeader(dinner,date){const c=dinnerVoteContext(dinner,date);if(!c)return '';return '<div class="dinner-voting" data-dinner-ballot="'+esc(date)+'"><div class="dinner-voting-controls"><label for="dinner-player-'+esc(date)+'">'+local('Voting as','投票人')+'</label><select id="dinner-player-'+esc(date)+'" data-dinner-player><option value="">'+local('Choose your name','选择姓名')+'</option>'+c.players.map(person=>'<option value="'+esc(person.id)+'"'+(c.player===person.id?' selected':'')+'>'+esc(text(person.name))+'</option>').join('')+'</select>'+(c.endpoint?'<button type="button" data-dinner-refresh>'+local('Refresh votes','刷新投票')+'</button>':'')+'</div><p class="dinner-vote-status" role="status" aria-live="polite"></p></div>';}
 function dinnerReply(reply,c,request){
  const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(key=>keys.includes(key));
- if(!exact(reply,['v','ok','trip','catalog','votes','ack'])||reply.v!==1||reply.ok!==true||reply.trip!==activeTrip.key||!Array.isArray(reply.catalog)||!Array.isArray(reply.votes)||reply.catalog.length>1000||reply.votes.length>2000)throw Error('invalid_reply');
+ if(!exact(reply,['v','ok','trip','catalog','votes','ack'])||reply.v!==2||reply.ok!==true||reply.trip!==activeTrip.key||!Array.isArray(reply.catalog)||!Array.isArray(reply.votes)||reply.catalog.length>1000||reply.votes.length>2000)throw Error('invalid_reply');
  const dates=new Set();for(const ballot of reply.catalog){if(!exact(ballot,['date','fingerprint','options'])||typeof ballot.date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(ballot.date)||dates.has(ballot.date)||!Array.isArray(ballot.options)||!ballot.options.length||ballot.options.length>100||new Set(ballot.options).size!==ballot.options.length||ballot.options.some(id=>typeof id!=='string'||!/^option-[a-z0-9-]+$/.test(id))||ballot.fingerprint!==dinnerHash(ballot.options.slice().sort()))throw Error('invalid_reply');dates.add(ballot.date);}
  const ballot=reply.catalog.find(row=>row.date===c.date);if(!ballot||ballot.fingerprint!==c.fingerprint||JSON.stringify(ballot.options.slice().sort())!==JSON.stringify(c.choices.slice().sort()))throw Error('source_changed');
  const records={},seen=new Set();for(const row of reply.votes){
   const current=reply.catalog.find(item=>item.date===row.date),key=JSON.stringify([row.date,row.player]);
-  if(!exact(row,['date','fingerprint','player','choice','revision'])||!current||current.fingerprint!==row.fingerprint||!c.players.some(p=>p.id===row.player)||row.choice!==null&&!current.options.includes(row.choice)||!Number.isSafeInteger(row.revision)||row.revision<1||seen.has(key))throw Error('invalid_reply');
-  seen.add(key);if(row.date===c.date)records[row.player]={choice:row.choice,revision:row.revision};
+  if(!exact(row,['date','fingerprint','player','choice','revision'])||!current||current.fingerprint!==row.fingerprint||!c.players.some(p=>p.id===row.player)||!Array.isArray(row.choice)||row.choice.length>current.options.length||new Set(row.choice).size!==row.choice.length||row.choice.some(id=>!current.options.includes(id))||!Number.isSafeInteger(row.revision)||row.revision<1||seen.has(key))throw Error('invalid_reply');
+  seen.add(key);if(row.date===c.date)records[row.player]={choice:dinnerSelections(row.choice),revision:row.revision};
  }
- if(request){const ack=reply.ack;if(!exact(ack,['request','date','player','fingerprint','revision'])||ack.request!==request.request||ack.date!==request.date||ack.player!==request.player||ack.fingerprint!==request.fingerprint||ack.revision!==request.before+1||records[request.player]?.revision!==ack.revision||records[request.player]?.choice!==request.choice)throw Error('invalid_reply');}
+ if(request){const ack=reply.ack;if(!exact(ack,['request','date','player','fingerprint','revision'])||ack.request!==request.request||ack.date!==request.date||ack.player!==request.player||ack.fingerprint!==request.fingerprint||ack.revision!==request.before+1||records[request.player]?.revision!==ack.revision||JSON.stringify(records[request.player]?.choice.slice().sort())!==JSON.stringify(dinnerSelections(request.choice).slice().sort()))throw Error('invalid_reply');}
  return records;
 }
 async function dinnerTransport(c,body){
- const url=new URL(c.endpoint);url.searchParams.set('v','1');url.searchParams.set('trip',activeTrip.key);
+ const url=new URL(c.endpoint);url.searchParams.set('v','2');url.searchParams.set('trip',activeTrip.key);
  const response=await fetch(body?c.endpoint:url.href,{method:body?'POST':'GET',mode:'cors',credentials:'omit',signal:AbortSignal.timeout(15000),...(body?{headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:{})});
  if(!response.ok||response.type==='opaque')throw Error('offline');const reply=await response.json();
  if(reply?.ok===false)throw Error(['revision_conflict','source_changed','request_conflict'].includes(reply.error)?reply.error:'offline');return reply;
@@ -2228,22 +2229,23 @@ async function syncDinnerVotes(dinner,date){
 }
 async function castDinnerVote(dinner,date,choice){
  const c=dinnerVoteContext(dinner,date);if(!c||!c.player||!c.choices.includes(choice)||c.state.busy||c.endpoint&&!c.state.loaded)return;
- const state=c.state,existing=state.records[c.player],value=existing?.choice===choice?null:choice;
+ const state=c.state,existing=state.records[c.player],selected=dinnerSelections(existing?.choice),value=selected.includes(choice)?selected.filter(id=>id!==choice):[...selected,choice].sort();
  if(c.endpoint){
   if(state.pending){await syncDinnerVotes(dinner,date);return;}
   const request=globalThis.crypto?.randomUUID?.();if(!request){state.error='unavailable';mountDinnerVotes(dinner,date);return;}
-  state.pending={v:1,trip:activeTrip.key,date,fingerprint:c.fingerprint,player:c.player,choice:value,before:existing?.revision??0,request};dinnerPersist(c);await syncDinnerVotes(dinner,date);
+  state.pending={v:2,trip:activeTrip.key,date,fingerprint:c.fingerprint,player:c.player,choice:value,before:existing?.revision??0,request};dinnerPersist(c);await syncDinnerVotes(dinner,date);
  }else{state.records[c.player]={choice:value,revision:(existing?.revision??0)+1};dinnerPersist(c);mountDinnerVotes(dinner,date);}
 }
 function mountDinnerVotes(dinner,date){
  const c=dinnerVoteContext(dinner,date);if(!c)return;const root=panel.querySelector('[data-dinner-ballot="'+date+'"]');if(!root)return;
- const state=c.state,cast=Object.values(state.records).filter(row=>row.choice!==null).length;
+ const state=c.state,cast=Object.values(state.records).filter(row=>dinnerSelections(row.choice).length>0).length;
  let status=c.endpoint?(state.loaded?local('Shared votes','共享投票'):local('Shared votes not loaded','尚未读取共享投票')):(state.storage?local('Saved in this browser','保存在此浏览器'):local('For this visit only','仅本次访问有效'));
  if(state.busy)status+=local(' · syncing…',' · 同步中…');else if(['revision_conflict','request_conflict'].includes(state.error))status=local('Vote changed on another device. Refresh, then vote again.','其他设备已修改投票。请刷新后重新投票。');else if(state.error==='source_changed')status=local('Dinner choices changed. The trip needs an update before voting.','晚餐选项已更改，需更新行程后才能投票。');else if(state.error)status+=state.pending?(state.storage?local(' · vote not confirmed; retry with Refresh',' · 投票未确认，请刷新重试'):local(' · vote not confirmed; keep this page open and retry',' · 投票未确认，请保留此页面并重试')):local(' · could not refresh',' · 刷新失败');
  else if(state.loaded)status+=' · '+cast+'/'+c.players.length+local(' voted','人已投票');
+ status+=local(' · Choose any you like',' · 可多选');
  root.querySelector('.dinner-vote-status').textContent=status;
- panel.querySelectorAll('[data-dinner-choice][data-dinner-date="'+date+'"]').forEach(button=>{const choice=button.dataset.dinnerChoice,selected=state.pending?.player===c.player?state.pending.choice:state.records[c.player]?.choice;button.disabled=!c.player||state.busy||Boolean(state.pending)||Boolean(c.endpoint&&(!state.loaded||state.error==='source_changed'||state.error==='invalid_reply'));button.setAttribute('aria-pressed',String(selected===choice));const place=dinner.groups.flatMap(([,places])=>places).find(place=>dinnerChoice(place)===choice),label=(selected===choice?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+(place?.name??'');button.setAttribute('aria-label',label);button.title=label;button.innerHTML=lineIcon('upvote')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span>';});
- panel.querySelectorAll('[data-dinner-voters]').forEach(node=>{node.textContent=state.loaded?c.players.filter(person=>state.records[person.id]?.choice===node.dataset.dinnerVoters).map(person=>text(person.name)).join(local(' · ','、')):'';});
+ panel.querySelectorAll('[data-dinner-choice][data-dinner-date="'+date+'"]').forEach(button=>{const choice=button.dataset.dinnerChoice,selected=state.pending?.player===c.player?state.pending.choice:state.records[c.player]?.choice;button.disabled=!c.player||state.busy||Boolean(state.pending)||Boolean(c.endpoint&&(!state.loaded||state.error==='source_changed'||state.error==='invalid_reply'));button.setAttribute('aria-pressed',String(dinnerSelections(selected).includes(choice)));const place=dinner.groups.flatMap(([,places])=>places).find(place=>dinnerChoice(place)===choice),label=(dinnerSelections(selected).includes(choice)?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+(place?.name??'');button.setAttribute('aria-label',label);button.title=label;button.innerHTML=lineIcon('upvote')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span>';});
+ panel.querySelectorAll('[data-dinner-voters]').forEach(node=>{node.textContent=state.loaded?c.players.filter(person=>dinnerSelections(state.records[person.id]?.choice).includes(node.dataset.dinnerVoters)).map(person=>text(person.name)).join(local(' · ','、')):'';});
  const list=panel.querySelector('[data-dinner-list="'+date+'"]');
  if(list?.insertBefore){
   const focused=document.activeElement;
@@ -2265,7 +2267,7 @@ function dinnerRankedOptions(dinner,date){
   if(!row.cuisines.some(value=>JSON.stringify(value)===JSON.stringify(cuisine)))row.cuisines.push(cuisine);
   if(!row.variants.some(value=>JSON.stringify(value)===JSON.stringify(place)))row.variants.push(place);
  }
- return [...rows.values()].map(row=>({...row,count:c?.state.loaded?Object.values(c.state.records).filter(vote=>vote.choice===row.choice).length:0})).sort((a,b)=>b.count-a.count||a.index-b.index);
+ return [...rows.values()].map(row=>({...row,count:c?.state.loaded?Object.values(c.state.records).filter(vote=>dinnerSelections(vote.choice).includes(row.choice)).length:0})).sort((a,b)=>b.count-a.count||a.index-b.index);
 }
 function dinnerOptions(dinner,date){
  if(!dinner)return '';

@@ -6,6 +6,14 @@ function dObject(value,fields){if(!value||typeof value!=='object'||Array.isArray
 function dId(value){return typeof value==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(value);}
 function dHash(value){const input=JSON.stringify(value);let a=2166136261,b=5381;for(let i=0;i<input.length;i++){const c=input.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return input.length+':'+(a>>>0).toString(36)+':'+(b>>>0).toString(36);}
 function dChoices(dinner){return [...new Set(dinner.groups.flatMap(([,places])=>places.map(place=>'option-'+dHash([place.name,place.source]).replaceAll(':','-'))))];}
+// Legacy single-choice cells remain readable; new ballots store a bounded JSON array.
+function dSelections(value){
+ if(value===''||value===null)return [];
+ if(Array.isArray(value))return value;
+ if(typeof value==='string'&&value.startsWith('[')){try{return JSON.parse(value);}catch{dFail('invalid_votes');}}
+ return [value];
+}
+function dValidSelections(value,options){return Array.isArray(value)&&value.length<=options.length&&new Set(value).size===value.length&&value.every(id=>options.includes(id));}
 function dTrips(){
  const trips=JSON.parse(PropertiesService.getScriptProperties().getProperty('DINNER_TRIPS')||'{}');
  if(!trips||Array.isArray(trips)||!Object.keys(trips).length)dFail('not_configured');
@@ -38,18 +46,18 @@ function dResult(trip,catalog,rows,ack){
   if(rowTrip!==trip)continue;
   const ballot=catalog.catalog.find(item=>item.date===date&&item.fingerprint===fingerprint);if(!ballot)continue;
   const key=JSON.stringify([date,fingerprint,player]);
-  if(seen.has(key)||!catalog.players.includes(player)||choice!==''&&!ballot.options.includes(choice)||!Number.isSafeInteger(revision)||revision<1||typeof request!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(request)||typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash)||typeof updatedAt!=='string'||!/^\d{4}-\d\d-\d\dT.*Z$/.test(updatedAt))dFail('invalid_votes');
-  seen.add(key);votes.push({date,fingerprint,player,choice:choice||null,revision});
+  if(seen.has(key)||!catalog.players.includes(player)||!dValidSelections(dSelections(choice),ballot.options)||!Number.isSafeInteger(revision)||revision<1||typeof request!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(request)||typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash)||typeof updatedAt!=='string'||!/^\d{4}-\d\d-\d\dT.*Z$/.test(updatedAt))dFail('invalid_votes');
+  seen.add(key);votes.push({date,fingerprint,player,choice:dSelections(choice),revision});
  }
- return {v:1,ok:true,trip,catalog:catalog.catalog,votes,...(ack?{ack}:{})};
+ return {v:2,ok:true,trip,catalog:catalog.catalog,votes,...(ack?{ack}:{})};
 }
 function dSave(body){
  dObject(body,['v','trip','date','fingerprint','player','choice','before','request']);
- if(body.v!==1||!dId(body.player)||typeof body.date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(body.date)||typeof body.fingerprint!=='string'||!Number.isSafeInteger(body.before)||body.before<0||body.before>1000000||typeof body.request!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(body.request)||body.choice!==null&&!dId(body.choice))dFail('invalid_request');
+ if(![1,2].includes(body.v)||!dId(body.player)||typeof body.date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(body.date)||typeof body.fingerprint!=='string'||!Number.isSafeInteger(body.before)||body.before<0||body.before>1000000||typeof body.request!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(body.request)||(body.v===1?body.choice!==null&&!dId(body.choice):!Array.isArray(body.choice)||body.choice.length>100||new Set(body.choice).size!==body.choice.length||body.choice.some(id=>!dId(id))))dFail('invalid_request');
  const catalog=dCatalog(body.trip),ballot=catalog.catalog.find(item=>item.date===body.date);
  if(!catalog.players.includes(body.player)||!ballot)dFail('unknown_player_or_dinner');
  if(ballot.fingerprint!==body.fingerprint)dFail('source_changed');
- if(body.choice!==null&&!ballot.options.includes(body.choice))dFail('unknown_choice');
+ if(!dValidSelections(dSelections(body.choice),ballot.options))dFail('unknown_choice');
  const tab=dTab(catalog.book),rows=dRows(tab);dResult(body.trip,catalog,rows);
  const hash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([body.trip,body.date,body.fingerprint,body.player,body.choice,body.before,body.request]),Utilities.Charset.UTF_8).map(v=>((v+256)%256).toString(16).padStart(2,'0')).join('');
  const index=rows.findIndex(row=>row[0]===body.trip&&row[1]===body.date&&row[2]===body.fingerprint&&row[3]===body.player),previous=rows[index];
@@ -58,7 +66,7 @@ function dSave(body){
  if(body.before!==(previous?.[5]||0))dFail('revision_conflict');
  if(!previous&&rows.length>=2000)dFail('votes_full');
  const latestCatalog=dCatalog(body.trip),latest=latestCatalog.catalog.find(item=>item.date===body.date);if(latest?.fingerprint!==body.fingerprint||!latestCatalog.players.includes(body.player))dFail('source_changed');
- const row=[body.trip,body.date,body.fingerprint,body.player,body.choice||'',body.before+1,body.request,hash,new Date().toISOString()],candidate=rows.slice();
+ const row=[body.trip,body.date,body.fingerprint,body.player,body.v===1?(body.choice||''):JSON.stringify(body.choice.slice().sort()),body.before+1,body.request,hash,new Date().toISOString()],candidate=rows.slice();
  if(previous)candidate[index]=row;else candidate.push(row);
  ack.revision=row[5];const result=dResult(body.trip,catalog,candidate,ack),target=previous?index+2:rows.length+2;
  tab.getRange(target,1,1,9).setNumberFormat('@').setValues([row]);SpreadsheetApp.flush();
@@ -66,9 +74,9 @@ function dSave(body){
  return result;
 }
 function dOutput(fn){
- let result;try{result=fn();}catch(error){const allowed=['invalid_request','not_configured','unknown_trip','source_unavailable','invalid_source','votes_not_ready','votes_full','invalid_votes','unknown_player_or_dinner','source_changed','unknown_choice','revision_conflict','request_conflict','write_not_verified','busy'];result={v:1,ok:false,error:allowed.includes(error.message)?error.message:'service_unavailable'};}
+ let result;try{result=fn();}catch(error){const allowed=['invalid_request','not_configured','unknown_trip','source_unavailable','invalid_source','votes_not_ready','votes_full','invalid_votes','unknown_player_or_dinner','source_changed','unknown_choice','revision_conflict','request_conflict','write_not_verified','busy'];result={v:2,ok:false,error:allowed.includes(error.message)?error.message:'service_unavailable'};}
  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }
-function doGet(event){return dOutput(()=>{const params=event?.parameter;dObject(params,['v','trip']);if(params.v!=='1')dFail('invalid_request');const catalog=dCatalog(params.trip);return dResult(params.trip,catalog,dRows(dTab(catalog.book)));});}
-function doPost(event){return dOutput(()=>{if(typeof event?.postData?.contents!=='string'||event.postData.contents.length>2048)dFail('invalid_request');const lock=LockService.getScriptLock();if(!lock.tryLock(5000))dFail('busy');try{return dSave(JSON.parse(event.postData.contents));}finally{lock.releaseLock();}});}
+function doGet(event){return dOutput(()=>{const params=event?.parameter;dObject(params,['v','trip']);if(params.v!=='2')dFail('invalid_request');const catalog=dCatalog(params.trip);return dResult(params.trip,catalog,dRows(dTab(catalog.book)));});}
+function doPost(event){return dOutput(()=>{if(typeof event?.postData?.contents!=='string'||event.postData.contents.length>8192)dFail('invalid_request');const lock=LockService.getScriptLock();if(!lock.tryLock(5000))dFail('busy');try{return dSave(JSON.parse(event.postData.contents));}finally{lock.releaseLock();}});}
 function setupDinnerVotes(){for(const workbook of Object.values(dTrips())){const book=SpreadsheetApp.openById(workbook);if(!book.getSheetByName(DINNER_TAB))book.insertSheet(DINNER_TAB).getRange(1,1,1,9).setValues([DINNER_HEADERS]);dTab(book);}}

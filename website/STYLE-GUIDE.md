@@ -181,6 +181,9 @@ One restaurant occupies one compact row with a cuisine label and a trailing
 up-arrow/count button; only the restaurant row expands for details. Do not add
 expandable cuisine sections. Keep vote controls outside disclosure summaries,
 retain full source details, and preserve open rows/focus while ranking changes.
+Allow multiple independently reversible selections across cuisines; each person
+counts at most once per restaurant. Do not replace earlier selections when
+another restaurant is upvoted.
 
 
 ### Visited-place labels
