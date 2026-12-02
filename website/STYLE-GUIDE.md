@@ -125,7 +125,8 @@ Every major attraction card, including optional attractions, uses the shared Uji
 
 ## Travel map framing
 
-Use the focused 40:21 atlas artwork in the About view, with matching image and
+Use the conventional rectangular equirectangular world map, with straight
+meridians and parallels, in the focused 12:5 atlas artwork in the About view, with matching image and
 click-layer viewports. Remove decorative ocean labels and the large compass from
 this compact view. Full size must open the same focused artwork; never send the
 user back to a decorative poster with wide empty ocean margins. Keep only a small
@@ -169,8 +170,8 @@ Penang uses this exception: the same dot and selection ring as other places,
 without shading or a type suffix. Keep its source geography/provenance and
 apply the prepared display preference in the shared renderer and artwork.
 
-Country detail maps use conventional north-up geography, not the curved world
-poster projection. Keep clear land/sea contrast, a recognisable country outline,
+Country detail maps use a local north-up projection rather than world-atlas
+pixels. Keep clear land/sea contrast, a recognisable country outline,
 quiet sourced state/province boundaries and labels, and prominent clickable
 visited dots. Project every layer together; never distort a country to fill a
 card or invent roads, places or boundaries to imitate a reference map.

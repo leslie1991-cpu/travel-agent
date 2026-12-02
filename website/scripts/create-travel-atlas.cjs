@@ -78,22 +78,18 @@ function parseVisits(tsv, geography) {
   return { countries, regions, places: [...places.values()], placeCount: places.size, skippedNumeric, duplicates };
 }
 
-// Equal Earth, spherical form. Preserves area, not shape, distance or angles.
-// https://proj.org/en/stable/operations/projections/eqearth.html
-function equalEarth(longitude, latitude) {
+// Conventional rectangular world atlas (Plate carrée / equirectangular).
+// Straight meridians and parallels; one projection for land, areas and markers.
+// https://proj.org/en/stable/operations/projections/eqc.html
+function equirectangular(longitude, latitude) {
   assert.ok(Number.isFinite(longitude) && Number.isFinite(latitude) &&
     Math.abs(longitude) <= 180 && Math.abs(latitude) <= 90, 'Invalid map coordinate');
-  const A1 = 1.340264, A2 = -0.081106, A3 = 0.000893, A4 = 0.003796;
-  const theta = Math.asin(Math.sqrt(3) / 2 * Math.sin(latitude * Math.PI / 180));
-  const t2 = theta * theta, t6 = t2 * t2 * t2;
-  return [longitude * Math.PI / 180 * Math.cos(theta) /
-    (Math.sqrt(3) / 2 * (A1 + 3 * A2 * t2 + t6 * (7 * A3 + 9 * A4 * t2))),
-  theta * (A1 + A2 * t2 + t6 * (A3 + A4 * t2))];
+  return [longitude * Math.PI / 180, latitude * Math.PI / 180];
 }
 
 const point = ([longitude, latitude]) => {
-  const [x, y] = equalEarth(longitude, latitude);
-  return [800 + x * 270, 412 - y * 270];
+  const [x, y] = equirectangular(longitude, latitude);
+  return [800 + x * 245, 412 - y * 245];
 };
 
 // Douglas-Peucker in projected pixels retains small islands while keeping SVGs compact.
@@ -181,7 +177,7 @@ function atlasExplore(geography, visits, detail=null) {
 
 // Frame the travel overview, rather than squeezing the full decorative poster
 // into a card. Keep the complete north/south land extent and every supplied pin
-// or area; trim empty Pacific margins. Expand one axis to the shared 40:21
+// or area; trim empty Pacific margins. Expand one axis to the shared 12:5
 // canvas ratio. Never stretch geometry or drop an outlying visit to fit it.
 function atlasWorldFrame(countries, places) {
   assert.ok(countries.length && places.length, 'World frame needs geography and visits');
@@ -189,7 +185,7 @@ function atlasWorldFrame(countries, places) {
   const left = Math.min(...boxes.map(b => b[0])) - 8, right = Math.max(...boxes.map(b => b[2])) + 8;
   const top = Math.min(...countries.map(c => c.bounds[1]), ...boxes.map(b => b[1])) - 8;
   const bottom = Math.max(...countries.map(c => c.bounds[3]), ...boxes.map(b => b[3])) + 8;
-  const width = Math.max(right-left, (bottom-top)*40/21), height = width*21/40;
+  const width = Math.max(right-left, (bottom-top)*12/5), height = width*5/12;
   return [(left+right-width)/2, (top+bottom-height)/2, width, height];
 }
 
@@ -252,16 +248,18 @@ function renderAtlas(geography, visits, { language = 'en', dark = false, overvie
   const compass = '<g class="compass" transform="translate(210 625)" stroke="' + palette.muted + '" stroke-width="0.8"><circle r="36" fill="none" opacity="0.5"/><circle r="28" fill="none" opacity="0.4"/><path d="M0 -46L8 0L0 46L-8 0Z" fill="' + palette.paper + '"/><path d="M-46 0L0 -8L46 0L0 8Z" fill="' + palette.paper + '"/><path d="M0 -46L0 0L8 0Z M46 0L0 0L0 8Z M0 46L0 0L-8 0Z M-46 0L0 0L0 -8Z" fill="' + palette.muted + '"/><circle r="3" fill="' + palette.accent + '"/><text y="-55" text-anchor="middle" stroke="none" fill="' + palette.muted + '" font-size="14">' + local('N', '北') + '</text></g>';
   const stats = [[visits.countries.size, local('countries & regions', '个国家及地区')],
     [visits.placeCount, local('places visited', '处足迹')], [continents.size, local('continents', '大洲')]];
+  const surface = overview ? 'x="'+frame[0]+'" y="'+frame[1]+'" width="'+frame[2]+'" height="'+frame[3]+'"' : 'x="30" y="45" width="1540" height="695" rx="18"';
+  const background = overview ? '<rect '+surface+' fill="'+palette.paper+'"/><rect '+surface+' fill="url(#paper)"/>' : '<rect width="1600" height="940" fill="'+palette.paper+'"/><rect '+surface+' fill="url(#paper)"/>';
   const clip = overview ? '<rect x="'+frame[0]+'" y="'+frame[1]+'" width="'+frame[2]+'" height="'+frame[3]+'"/>' : '<rect x="30" y="45" width="1540" height="695" rx="18"/>';
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="'+(overview?840:940)+'" viewBox="'+frame.join(' ')+'" role="img" aria-labelledby="atlas-title atlas-desc" lang="' + (zh ? 'zh-Hans' : 'en') + '">' +
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+(overview?1680:1600)+'" height="'+(overview?700:940)+'" viewBox="'+frame.join(' ')+'" role="img" aria-labelledby="atlas-title atlas-desc" lang="' + (zh ? 'zh-Hans' : 'en') + '">' +
     '<title id="atlas-title">' + local('Places I have been', '去过的地方') + '</title><desc id="atlas-desc">' + xml(inventory) + '</desc>' +
-    '<metadata>Original Emilie Travel artwork. Natural Earth 5.1.2, 1:50m Admin 0 countries and 1:10m area boundaries, public domain. Place coordinates: GeoNames, CC BY 4.0, and Wikidata, CC0. Equal Earth projection. Completed visits supplied by the owner; no planned trips included. Granularity follows the supplied entry: localities and landmarks use points; explicit regional/country entries use their sourced boundaries. No city visit implies its entire state or country was visited.</metadata>' +
+    '<metadata>Original Emilie Travel artwork. Natural Earth 5.1.2, 1:50m Admin 0 countries and 1:10m area boundaries, public domain. Place coordinates: GeoNames, CC BY 4.0, and Wikidata, CC0. Equirectangular (Plate carrée) projection. Completed visits supplied by the owner; no planned trips included. Granularity follows the supplied entry: localities and landmarks use points; explicit regional/country entries use their sourced boundaries. No city visit implies its entire state or country was visited.</metadata>' +
     '<style>text{font-family:Georgia,"Times New Roman","Noto Serif CJK SC",serif}.land{fill:' + palette.land + '}</style>' +
     '<defs><radialGradient id="pin" cx="30%" cy="25%"><stop stop-color="' + palette.paper + '"/><stop offset="0.45" stop-color="' + palette.accent + '"/><stop offset="1" stop-color="' + palette.ink + '"/></radialGradient><pattern id="grain" width="7" height="11" patternUnits="userSpaceOnUse"><path d="M1 2h1M5 8h1" stroke="' + palette.muted + '" stroke-width="0.6" opacity="0.12"/></pattern><radialGradient id="paper"><stop stop-color="' + palette.ocean + '"/><stop offset="1" stop-color="' + palette.paper + '"/></radialGradient><clipPath id="world-clip">'+clip+'</clipPath></defs>' +
-    '<rect width="1600" height="940" fill="' + palette.paper + '"/><rect x="30" y="45" width="1540" height="695" rx="18" fill="url(#paper)"/>' +
+    background +
     '<g clip-path="url(#world-clip)"><g fill="none" stroke="' + palette.grid + '" stroke-width="0.6" opacity="0.35">' + graticule + '</g>' +
-    '<g stroke="' + palette.border + '" stroke-width="0.55" stroke-linejoin="round" fill-rule="evenodd">' + shapes + '</g>' + '<g fill="' + palette.ink + '" text-anchor="middle" style="paint-order:stroke;stroke:' + palette.land + ';stroke-width:2px;stroke-linejoin:round">' + labels + '</g>' + pins + '</g>' +
-    '<rect x="30" y="45" width="1540" height="695" fill="url(#grain)" pointer-events="none"/>' + (overview ? '' : compass + '<g fill="' + palette.muted + '" font-size="19" font-style="italic" text-anchor="middle"><text x="295" y="478">' + local('Pacific Ocean', '太平洋') + '</text><text x="708" y="412">' + local('Atlantic Ocean', '大西洋') + '</text><text x="1054" y="593">' + local('Indian Ocean', '印度洋') + '</text></g>' +
+    '<g stroke="' + palette.border + '" stroke-width="0.55" stroke-linejoin="round" fill-rule="evenodd">' + shapes + '</g>' + '<g fill="' + palette.ink + '" text-anchor="middle">' + labels + '</g>' + pins + '</g>' +
+    '<rect '+surface+' fill="url(#grain)" pointer-events="none"/>' + (overview ? '' : compass + '<g fill="' + palette.muted + '" font-size="19" font-style="italic" text-anchor="middle"><text x="295" y="478">' + local('Pacific Ocean', '太平洋') + '</text><text x="708" y="412">' + local('Atlantic Ocean', '大西洋') + '</text><text x="1054" y="593">' + local('Indian Ocean', '印度洋') + '</text></g>' +
     '<path d="M96 773H1504" stroke="' + palette.grid + '"/>' +
     stats.map(([count, label], index) => '<g transform="translate(' + (290 + index * 510) + ' 846)" text-anchor="middle"><text fill="' + palette.ink + '" font-size="57" font-weight="500" style="font-variant-numeric:tabular-nums">' + count + '</text><text y="36" fill="' + palette.muted + '" font-size="23">' + xml(label) + '</text></g>').join('')) + '</svg>\n';
 }
@@ -284,4 +282,4 @@ if (require.main === module) {
   console.log('Created four atlas posters and four focused overviews: ' + visits.countries.size + ' countries/regions, ' + visits.placeCount + ' places; ' + visits.duplicates + ' duplicates and ' + visits.skippedNumeric + ' numeric rows excluded.');
 }
 
-module.exports = { parseVisits, equalEarth, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas };
+module.exports = { parseVisits, equirectangular, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas };
