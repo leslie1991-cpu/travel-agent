@@ -129,7 +129,7 @@ access, fresh data/release checks and approved browser review.
 Add `cityGuide` to the existing `arrival YYYY-MM-DD` or `route YYYY-MM-DD`
 configuration on the destination's first visit date. Use one stable, lowercase
 slug `id` per destination, unique across both section types within a trip.
-The renderer shows a compact, initially closed “About [topic]” / “认识[话题]”
+The renderer shows a compact, initially closed topic-name
 button. Keep profiles factual, referenced and independent of the day's
 activity descriptions. Write an approachable encyclopedia entry with meaningful
 geographic, historical and cultural context, rather than a short tourism slogan.
