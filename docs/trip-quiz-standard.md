@@ -111,7 +111,9 @@ public in the client export: this is a casual knowledge quiz, not a secure exam.
 
 ## Remembering progress on a phone
 
-Use first-party `localStorage`, not cookies, cache, Sheets or a tracking service.
+Use first-party `localStorage` for local attempts, not cookies, cache or tracking.
+The optional user-authorised Sheets results service below is separate from local
+answer/position storage.
 Persist selected player and each trip/player/theme's answers (including an
 unchecked current choice), submitted count, current question index, completion, latest/best scores,
 record version and content fingerprint. Do not store names, question text,
@@ -124,13 +126,13 @@ The player selector uses prepared `overview.participants` IDs/names, plus This
 device for an unselected person. Remember the choice on this browser; never
 infer identity from bookings or claim that selecting a name authenticates it.
 Different people sharing a browser can select separate profiles, but these
-profiles are not access controls. No server or account is introduced. The leaderboard below is local to this browser.
+profiles are not access controls. No account is introduced. Without the optional service below, the leaderboard is local to this browser.
 
 Progress survives closing/reopening the same browser on the same origin. Clearing
 site data or private-session cleanup removes it. Another phone/browser will have
 its own progress. Local preview ports and the published hostname also have separate
-storage. Cross-device identity and syncing require a separately authorised account/
-backend design; do not imply cookies or a saved player name provide that sync.
+storage. Cross-device identity requires a separately authorised authentication design;
+shared result syncing uses the explicitly authorised service below. Without it, do not imply cookies or a saved player name provide that sync.
 
 ## Browser-local leaderboard
 
@@ -147,14 +149,29 @@ retakes. Better retakes replace one theme's best; never add every attempt togeth
 Exclude stale source fingerprints and removed profiles, and preserve trip isolation.
 Reading rankings must not switch profiles or write scores. Use prepared bilingual
 participant names and escape them; do not introduce another name list or write
-scores to Sheets, the trip export or GitHub. Highlight the selected player and use
+scores to trip-content Sheets cells, the trip export or GitHub. The explicitly
+authorised service below may write only to its fixed Quiz Results tab. Highlight the selected player and use
 semantic table headers/caption with shared typography, compact padding and no
 horizontal scrolling. Show no leaderboard or scores on question screens.
 
 Label rankings as this browser's results. People playing on separate phones do
 not share a leaderboard; selecting a name is not authentication. With blocked
-storage, rank only the current visit's in-memory records. Shared rankings require
-a separately authorised backend/sync design.
+storage, rank only the current visit's in-memory records. Shared rankings require the user-authorised optional service described below.
+
+## Optional shared results
+
+[Quiz-results sync](quiz-results-sync.md) documents the explicitly authorised
+website → Quiz Results exception. Strict optional `overview.quiz.sync` contains
+only `endpoint`, a real deployed Google Apps Script `/exec` URL. The service uses
+current prepared players, themes and question keys, writes fixed results rows,
+computes scores itself, preserves retake bests and returns minimal shared summaries.
+Local answer storage remains the fallback; device-only attempts stay unshared.
+Show shared completion/progress on the chooser and acknowledged server scores on
+the leaderboard, including prepared players with no completed quizzes. Never
+label unread remote state as unplayed or a failed/opaque request as synced.
+No deployment/transport verification means no activation claim. Do not add a
+placeholder endpoint or expose OAuth credentials. See the dedicated document for
+headers, outbox replay, identity limits and exact activation/release gates.
 
 ## Checks and release
 

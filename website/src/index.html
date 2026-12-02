@@ -520,6 +520,7 @@
  .quiz-theme-card .line-icon{flex:none}
  .quiz-theme-card.is-complete{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,var(--card))}
  .quiz-storage-note{margin:12px 0 0;font-size:var(--text-label);line-height:var(--leading-label);color:var(--muted)}
+ .quiz-sync-refresh{min-height:var(--action-size-compact);margin-inline-start:6px;padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);font-size:var(--text-label);font-weight:var(--weight-medium)}
  .quiz-leaderboard{margin:12px 0 0;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--card)}
  .quiz-leaderboard>summary{font-size:var(--text-support);font-weight:var(--weight-medium)}
  .quiz-leaderboard table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:6px;font-size:var(--text-support);line-height:var(--leading-label)}
@@ -1573,18 +1574,21 @@ function quizFingerprint(quiz){
  for(let i=0;i<input.length;i++){const c=input.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}
  return input.length+':'+(a>>>0).toString(36)+':'+(b>>>0).toString(36);
 }
-function quizFreshState(quiz){return {signature:JSON.stringify(quiz),index:0,answers:quiz.questions.map(()=>null),checked:quiz.questions.map(()=>false),complete:false,best:null,last:null};}
+function quizFreshState(quiz){return {signature:JSON.stringify(quiz),index:0,answers:quiz.questions.map(()=>null),checked:quiz.questions.map(()=>false),complete:false,best:null,last:null,syncAttempt:null,syncRevision:0};}
 function quizRestore(quiz,player=quizPlayer()){
  try{
   const raw=localStorage.getItem(quizStorageKey(quiz,player));if(!raw)return null;
   const saved=JSON.parse(raw),score=value=>value===null||Number.isSafeInteger(value)&&value>=0&&value<=10;
-  if(!saved||typeof saved!=='object'||Array.isArray(saved)||Object.keys(saved).some(key=>!['v','fingerprint','answers','submitted','complete','best','last','index'].includes(key)))return null;
+  if(!saved||typeof saved!=='object'||Array.isArray(saved)||Object.keys(saved).some(key=>!['v','fingerprint','answers','submitted','complete','best','last','index','syncAttempt','syncRevision'].includes(key)))return null;
   if(saved.v!==1||saved.fingerprint!==quizFingerprint(quiz)||!Array.isArray(saved.answers)||saved.answers.length!==10||!saved.answers.every(value=>value===null||Number.isSafeInteger(value)&&value>=0&&value<4))return null;
   if(!Number.isSafeInteger(saved.submitted)||saved.submitted<0||saved.submitted>10||saved.complete!==(saved.submitted===10)||!score(saved.best)||!score(saved.last))return null;
   if((saved.best===null)!==(saved.last===null)||saved.best!==null&&saved.best<saved.last)return null;
   if(saved.answers.some((value,index)=>index<saved.submitted?value===null:index>saved.submitted&&value!==null))return null;
   if(saved.index!==undefined&&(!Number.isSafeInteger(saved.index)||saved.index<0||saved.index>Math.min(saved.submitted,9)))return null;
+  if(saved.syncAttempt!==undefined&&saved.syncAttempt!==null&&(typeof saved.syncAttempt!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(saved.syncAttempt)))return null;
+  if(saved.syncRevision!==undefined&&(!Number.isSafeInteger(saved.syncRevision)||saved.syncRevision<0||saved.syncRevision>1000000))return null;
   const state={...quizFreshState(quiz),index:saved.index??Math.min(saved.submitted,9),answers:saved.answers,checked:saved.answers.map((_,index)=>index<saved.submitted),complete:saved.complete,best:saved.best,last:saved.last};
+  state.syncAttempt=saved.syncAttempt??null;state.syncRevision=saved.syncRevision??0;
   if(state.complete&&(state.last!==quizScore(quiz,state)||state.best<state.last))return null;
   return state;
  }catch{return null;}
@@ -1595,26 +1599,121 @@ function quizState(quiz=currentQuiz(),player=quizPlayer()){
  if(!state||state.signature!==signature){state=quizRestore(quiz,player)??quizFreshState(quiz);tripQuizStates.set(key,state);}
  return state;
 }
-function quizPersist(quiz,state){
- const saved={v:1,fingerprint:quizFingerprint(quiz),answers:state.answers,submitted:state.checked.filter(Boolean).length,index:state.index,complete:state.complete,best:state.best,last:state.last};
- try{localStorage.setItem(quizStorageKey(quiz),JSON.stringify(saved));quizStorageWorks=true;}catch{quizStorageWorks=false;}
+function quizPersist(quiz,state,player=quizPlayer()){
+ quizSyncEnqueue(quiz,state,player);
+ const saved={v:1,fingerprint:quizFingerprint(quiz),answers:state.answers,submitted:state.checked.filter(Boolean).length,index:state.index,complete:state.complete,best:state.best,last:state.last,syncAttempt:state.syncAttempt,syncRevision:state.syncRevision};
+ try{localStorage.setItem(quizStorageKey(quiz,player),JSON.stringify(saved));quizStorageWorks=true;}catch{quizStorageWorks=false;}
 }
-function quizStorageNote(){return '<p class="quiz-storage-note">'+(quizCanPersist()?local('Saved in this browser · no device sync','保存在此浏览器 · 不跨设备同步'):local('Storage unavailable · progress lasts for this visit only','无法使用浏览器存储 · 进度仅在本次访问保留'))+'</p>';}
+function quizStorageNote(){
+ const context=quizSyncContext();
+ if(context){const box=quizSyncBox(context);return '<p class="quiz-storage-note"><span role="status">'+(box.status==='synced'?local('Shared results up to date','共享成绩已更新'):box.status==='offline'?local('Sync unavailable · local progress kept for retry','暂时无法同步 · 本地进度已保留，稍后重试'):box.status==='source_changed'?local('Quiz changed · refresh the website before syncing','测验已更新 · 请刷新网站后同步'):local('Syncing shared results…','正在同步共享成绩…'))+(!quizCanPersist()?local(' · progress lasts for this visit only',' · 进度仅在本次访问保留'):'')+'</span><button type="button" class="quiz-sync-refresh" data-quiz-action="sync">'+local('Refresh','刷新')+'</button></p>';}
+ return '<p class="quiz-storage-note">'+(quizCanPersist()?local('Saved in this browser · no device sync','保存在此浏览器 · 不跨设备同步'):local('Storage unavailable · progress lasts for this visit only','无法使用浏览器存储 · 进度仅在本次访问保留'))+'</p>';
+}
 function quizLaunch(){return tripData.sections.overview?.quiz?'<div class="quiz-launch"><button type="button" class="action compact-row" data-launch-quiz data-quiz-id="'+esc(tripData.sections.overview.quiz.id)+'">'+lineIcon('quiz')+'<span>'+local('Launch quiz!','开始测验！')+'</span></button></div>':'';}
 function quizScore(quiz,state){return quiz.questions.reduce((score,question,index)=>score+(state.checked[index]&&state.answers[index]===question.answer?1:0),0);}
+const tripQuizSync=new Map(),tripQuizOutbox=new Map(),tripQuizSyncTimers=new Map(),tripQuizSyncJobs=new Map();
+function quizSyncContext(){
+ const endpoint=tripData.sections.overview?.quiz?.sync?.endpoint;
+ if(typeof endpoint!=='string'||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/.test(endpoint))return null;
+ return {trip:activeTrip.key,endpoint,players:quizPlayers().filter(player=>player.id!=='device').map(player=>player.id),quizzes:quizVersions()};
+}
+function quizSyncBox(context){
+ const signature=context.endpoint+JSON.stringify(context.quizzes.map(quiz=>[quiz.id,quizFingerprint(quiz)]))+JSON.stringify(context.players);
+ let box=tripQuizSync.get(context.trip);
+ if(!box||box.signature!==signature){box={signature,rows:[],loaded:false,status:'loading'};tripQuizSync.set(context.trip,box);}
+ return box;
+}
+function quizSharedResult(quiz,player=quizPlayer()){
+ const context=quizSyncContext();return context?quizSyncBox(context).rows.find(row=>row.player===player&&row.quiz===quiz.id):null;
+}
+function quizSyncPendingKey(payload){return 'emilie-quiz-outbox:v1:'+JSON.stringify([payload.trip,payload.player,payload.quiz]);}
+function quizSyncPayloadValid(payload,context){
+ if(!payload||typeof payload!=='object'||Array.isArray(payload)||Object.keys(payload).some(key=>!['v','trip','player','quiz','fingerprint','attempt','revision','answers','submitted'].includes(key)))return false;
+ const quiz=context.quizzes.find(quiz=>quiz.id===payload.quiz);
+ return payload.v===1&&payload.trip===context.trip&&context.players.includes(payload.player)&&quiz&&payload.fingerprint===quizFingerprint(quiz)&&typeof payload.attempt==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(payload.attempt)&&Number.isSafeInteger(payload.revision)&&payload.revision>0&&payload.revision<=1000000&&Number.isInteger(payload.submitted)&&payload.submitted>0&&payload.submitted<=10&&Array.isArray(payload.answers)&&payload.answers.length===10&&payload.answers.every((value,index)=>index<payload.submitted?Number.isInteger(value)&&value>=0&&value<4:value===null);
+}
+function quizSyncEnqueue(quiz,state,player){
+ const context=quizSyncContext(),submitted=state.checked.filter(Boolean).length;
+ if(!context||!context.players.includes(player)||!submitted)return;
+ if(!state.syncAttempt)state.syncAttempt=globalThis.crypto?.randomUUID?.()??('attempt-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+ state.syncRevision++;
+ const payload={v:1,trip:context.trip,player,quiz:quiz.id,fingerprint:quizFingerprint(quiz),attempt:state.syncAttempt,revision:state.syncRevision,answers:state.answers.map((answer,index)=>state.checked[index]?answer:null),submitted};
+ if(!quizSyncPayloadValid(payload,context))return;
+ const key=quizSyncPendingKey(payload);tripQuizOutbox.set(key,payload);
+ try{localStorage.setItem(key,JSON.stringify(payload));}catch{quizStorageWorks=false;}
+ quizSyncBox(context).status='pending';
+ clearTimeout(tripQuizSyncTimers.get(context.trip));tripQuizSyncTimers.set(context.trip,setTimeout(()=>quizSyncFlush(context),350));
+}
+function quizSyncDecode(data,context){
+ if(!data||data.v!==1||data.ok!==true||Object.keys(data).some(key=>!['v','ok','trip','rows','catalog'].includes(key))||data.trip!==context.trip||!Array.isArray(data.rows)||data.rows.length>context.players.length*context.quizzes.length||!Array.isArray(data.catalog)||data.catalog.some(item=>!item||typeof item!=='object'||Object.keys(item).some(key=>!['id','fingerprint'].includes(key))||typeof item.id!=='string'||typeof item.fingerprint!=='string'))throw Error(data?.error==='source_changed'?'source_changed':'sync_unavailable');
+ if(data.catalog.length!==context.quizzes.length||new Set(data.catalog.map(item=>item.id)).size!==context.quizzes.length||context.quizzes.some(quiz=>!data.catalog.some(item=>item.id===quiz.id&&item.fingerprint===quizFingerprint(quiz))))throw Error('source_changed');
+ const seen=new Set();
+ for(const row of data.rows){
+  if(!row||typeof row!=='object'||Object.keys(row).some(key=>!['player','quiz','fingerprint','answered','best','last','updatedAt'].includes(key)))throw Error('sync_unavailable');
+  const quiz=context.quizzes.find(quiz=>quiz.id===row.quiz),key=JSON.stringify([row.player,row.quiz]),score=value=>value===null||Number.isInteger(value)&&value>=0&&value<=10;
+  if(!context.players.includes(row.player)||!quiz||row.fingerprint!==quizFingerprint(quiz)||seen.has(key)||!Number.isInteger(row.answered)||row.answered<1||row.answered>10||!score(row.best)||!score(row.last)||(row.best===null)!==(row.last===null)||(row.answered===10)!==(row.best!==null)||row.best!==null&&row.best<row.last||typeof row.updatedAt!=='string'||!/^\d{4}-\d\d-\d\dT.*Z$/.test(row.updatedAt)||!Number.isFinite(Date.parse(row.updatedAt)))throw Error('sync_unavailable');
+  seen.add(key);
+ }
+ return data.rows;
+}
+async function quizSyncRequest(context,payload){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const endpoint=new URL(context.endpoint);
+  if(!payload){endpoint.searchParams.set('v','1');endpoint.searchParams.set('trip',context.trip);}
+  const response=await fetch(endpoint.href,{method:payload?'POST':'GET',mode:'cors',credentials:'omit',redirect:'follow',cache:'no-store',signal:controller.signal,...(payload?{headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(payload),keepalive:true}:{})});
+  if(!response.ok||response.type==='opaque')throw Error('sync_unavailable');
+  return quizSyncDecode(await response.json(),context);
+ }finally{clearTimeout(timer);}
+}
+function quizSyncRender(context){
+ if(activeTrip.key!==context.trip)return;
+ const dialog=document.getElementById('trip-quiz-dialog');
+ if(dialog?.open&&(tripQuizScreen==='choose'||quizState()?.complete))renderQuizDialog(dialog);
+}
+function quizSyncRun(context,operation){
+ const previous=tripQuizSyncJobs.get(context.trip)??Promise.resolve();
+ const job=previous.catch(()=>{}).then(operation).catch(error=>{const box=quizSyncBox(context);box.status=error.message==='source_changed'?'source_changed':'offline';quizSyncRender(context);});
+ tripQuizSyncJobs.set(context.trip,job);return job;
+}
+function quizSyncFlush(context=quizSyncContext()){
+ if(!context)return Promise.resolve();
+ return quizSyncRun(context,async()=>{
+  let wrote=false;
+  for(const [key,payload]of [...tripQuizOutbox]){
+   if(payload.trip!==context.trip||!quizSyncPayloadValid(payload,context))continue;
+   const rows=await quizSyncRequest(context,payload),box=quizSyncBox(context);box.rows=rows;box.loaded=true;wrote=true;
+   if(tripQuizOutbox.get(key)===payload){tripQuizOutbox.delete(key);try{if(localStorage.getItem(key)===JSON.stringify(payload))localStorage.removeItem(key);}catch{quizStorageWorks=false;}}
+  }
+  if(wrote)quizSyncBox(context).status=[...tripQuizOutbox.values()].some(payload=>payload.trip===context.trip&&quizSyncPayloadValid(payload,context))?'pending':'synced';
+  quizSyncRender(context);
+ });
+}
+function quizSyncRefresh(){
+ const context=quizSyncContext();if(!context)return Promise.resolve();
+ for(const player of context.players)for(const quiz of context.quizzes){
+  const key=quizSyncPendingKey({trip:context.trip,player,quiz:quiz.id});
+  try{const saved=JSON.parse(localStorage.getItem(key));if(!tripQuizOutbox.has(key)&&quizSyncPayloadValid(saved,context))tripQuizOutbox.set(key,saved);}catch{}
+  const state=quizState(quiz,player);if(!state.syncAttempt&&state.checked.some(Boolean))quizPersist(quiz,state,player);
+ }
+ return quizSyncRun(context,async()=>{
+  const rows=await quizSyncRequest(context),box=quizSyncBox(context);box.rows=rows;box.loaded=true;box.status=[...tripQuizOutbox.values()].some(payload=>payload.trip===context.trip&&quizSyncPayloadValid(payload,context))?'pending':'synced';quizSyncRender(context);
+ }).then(()=>quizSyncFlush(context));
+}
 function quizLeaderboard(quiz=null){
- const quizzes=quiz?[quiz]:quizVersions();
+ const quizzes=quiz?[quiz]:quizVersions(),context=quizSyncContext();
  const rows=quizPlayers().map(player=>{
-  const scores=quizzes.map(item=>quizState(item,player.id).best).filter(score=>score!==null);
-  return {id:player.id,name:player.name,completed:scores.length,score:scores.reduce((total,score)=>total+score,0),possible:quizzes.length*10};
- }).filter(player=>player.completed>0).sort((a,b)=>b.score-a.score||b.completed-a.completed);
- rows.forEach((player,index)=>{player.rank=index&&rows[index-1].score===player.score?rows[index-1].rank:index+1;});
+  const scores=quizzes.map(item=>context?(quizSharedResult(item,player.id)?.best??null):quizState(item,player.id).best).filter(score=>score!==null);
+  return {id:player.id,name:player.name,completed:scores.length,score:scores.reduce((total,score)=>total+score,0),possible:quizzes.length*10,known:!context||quizSyncBox(context).loaded||scores.length>0};
+ }).filter(player=>player.completed>0||context&&player.id!=='device').sort((a,b)=>b.score-a.score||b.completed-a.completed);
+ rows.forEach((player,index)=>{player.rank=player.completed?(index&&rows[index-1].score===player.score?rows[index-1].rank:index+1):null;});
  return rows;
 }
 function quizLeaderboardMarkup(quiz=null){
  const rows=quizLeaderboard(quiz),total=quizVersions().length;
- const caption=quiz?text(quiz.title)+local(' · best score · this browser',' · 最高分 · 此浏览器'):local('Sum of best theme scores · this browser','各主题最高分之和 · 此浏览器');
- return '<details class="quiz-leaderboard"'+(quiz?' open':'')+'><summary>'+local('Leaderboard','排行榜')+'</summary>'+(rows.length?'<table><caption>'+esc(caption)+'</caption><thead><tr><th scope="col">'+local('Rank','名次')+'</th><th scope="col">'+local('Player','答题者')+'</th>'+(!quiz?'<th scope="col" class="quiz-leaderboard-count">'+local('Themes','主题')+'</th>':'')+'<th scope="col">'+local('Best','最高分')+'</th></tr></thead><tbody>'+rows.map(player=>'<tr data-quiz-leaderboard-player="'+esc(player.id)+'"'+(player.id===quizPlayer()?' class="is-player"':'')+'><td>'+player.rank+'</td><th scope="row">'+esc(text(player.name))+'</th>'+(!quiz?'<td class="quiz-leaderboard-count">'+player.completed+'/'+total+'</td>':'')+'<td>'+player.score+'/'+player.possible+'</td></tr>').join('')+'</tbody></table>':'<p class="quiz-leaderboard-empty">'+local('No completed quizzes yet.','还没有完成的测验。')+'</p>')+'</details>';
+ const shared=Boolean(quizSyncContext());
+ const caption=quiz?text(quiz.title)+(shared?local(' · shared best scores',' · 共享最高分'):local(' · best score · this browser',' · 最高分 · 此浏览器')):(shared?local('Shared best scores across themes','各主题共享最高分之和'):local('Sum of best theme scores · this browser','各主题最高分之和 · 此浏览器'));
+ return '<details class="quiz-leaderboard"'+(quiz?' open':'')+'><summary>'+local('Leaderboard','排行榜')+'</summary>'+(rows.length?'<table><caption>'+esc(caption)+'</caption><thead><tr><th scope="col">'+local('Rank','名次')+'</th><th scope="col">'+local('Player','答题者')+'</th>'+(!quiz?'<th scope="col" class="quiz-leaderboard-count">'+local('Themes','主题')+'</th>':'')+'<th scope="col">'+local('Best','最高分')+'</th></tr></thead><tbody>'+rows.map(player=>'<tr data-quiz-leaderboard-player="'+esc(player.id)+'"'+(player.id===quizPlayer()?' class="is-player"':'')+'><td>'+(player.rank??'—')+'</td><th scope="row">'+esc(text(player.name))+'</th>'+(!quiz?'<td class="quiz-leaderboard-count">'+(player.known?player.completed+'/'+total:'—')+'</td>':'')+'<td>'+(player.completed?player.score+'/'+player.possible:'—')+'</td></tr>').join('')+'</tbody></table>':'<p class="quiz-leaderboard-empty">'+local('No completed quizzes yet.','还没有完成的测验。')+'</p>')+'</details>';
 }
 function quizHeader(title,back=false){
  return '<header class="quiz-header"><div>'+(back?'<button type="button" class="quiz-back" data-quiz-action="choose">'+local('← Themes','← 主题')+'</button>':'')+'<h2 id="trip-quiz-title">'+esc(text(title))+'</h2></div><div class="quiz-controls"><button type="button" data-quiz-action="language" aria-label="'+local('Switch to Chinese','切换至英语')+'">'+local('中文','English')+'</button><button type="button" data-quiz-action="theme" aria-label="'+local('Switch colour theme','切换主题')+'"><span aria-hidden="true">◐</span></button><button type="button" data-quiz-action="close" aria-label="'+local('Close quiz','关闭测验')+'">×</button></div></header>';
@@ -1622,7 +1721,7 @@ function quizHeader(title,back=false){
 function quizChooserMarkup(){
  if(!quizVersions().length)return '';
  return quizHeader(tripData.sections.overview.quiz.title)+'<div class="quiz-body"><h3 class="quiz-choose-title">'+local('Choose a theme','选择主题')+'</h3><div class="quiz-player"><label for="quiz-player">'+local('Playing as','答题者')+'</label><select id="quiz-player" data-quiz-player>'+quizPlayers().map(person=>'<option value="'+esc(person.id)+'"'+(person.id===quizPlayer()?' selected':'')+'>'+esc(text(person.name))+'</option>').join('')+'</select></div><div class="quiz-theme-grid">'+quizVersions().map((quiz,index)=>{
-  const state=quizState(quiz),started=state.answers.some(answer=>answer!==null),done=state.complete,status=done?local('Done','已完成')+' · '+state.last+'/10':started?local('Continue','继续')+' · '+state.checked.filter(Boolean).length+'/10':local('Not started','未开始');
+  const state=quizState(quiz),remote=quizSharedResult(quiz),started=state.answers.some(answer=>answer!==null),done=state.complete||!started&&remote?.best!==null&&remote?.best!==undefined,context=quizSyncContext(),unknown=context&&!quizSyncBox(context).loaded,status=done?local('Done','已完成')+' · '+(state.complete?state.last:remote.last)+'/10':started?local('Continue','继续')+' · '+state.checked.filter(Boolean).length+'/10':remote?.answered?local('In progress','进行中')+' · '+remote.answered+'/10':unknown?local('Not synced','尚未同步'):local('Not started','未开始');
   const title=tripData.sections.overview.quiz.themes?text(quiz.title):local('Quiz '+(index+1),'测验 '+(index+1));
   return '<button type="button" class="quiz-theme-card'+(done?' is-complete':'')+'" data-quiz-open="'+esc(quiz.id)+'">'+lineIcon(quiz.icon??'quiz')+'<span><strong>'+esc(title)+'</strong><small>'+esc(status)+'</small>'+(state.best!==null&&(!done||state.best!==state.last)?'<small>'+local('Best ','最高分 ')+state.best+'/10</small>':'')+'</span>'+(done?lineIcon('check'):'')+'</button>';
  }).join('')+'</div>'+quizLeaderboardMarkup()+quizStorageNote()+'</div>';
@@ -1670,7 +1769,9 @@ function quizMarkup(){
 }
 function quizDialogMarkup(){return tripQuizScreen==='choose'?quizChooserMarkup():quizMarkup();}
 function renderQuizDialog(dialog,focus=false){
+ const board=dialog.querySelector('.quiz-leaderboard'),wasOpen=board?.open;
  dialog.innerHTML=quizDialogMarkup();
+ if(wasOpen!==undefined){const next=dialog.querySelector('.quiz-leaderboard');if(next)next.open=wasOpen;}
  if(focus)(tripQuizScreen==='choose'?dialog.querySelector('[data-quiz-open]'):dialog.querySelector('.quiz-question legend')??dialog.querySelector('[data-quiz-action="restart"]'))?.focus();
 }
 function openTripQuiz(){
@@ -1687,13 +1788,14 @@ function openTripQuiz(){
   const question=event.target.closest('[data-quiz-question]');if(question){quizAction('go',Number(question.dataset.quizQuestion));renderQuizDialog(dialog,true);return;}
   const action=event.target.closest('[data-quiz-action]')?.dataset.quizAction;
   if(action==='close'){dialog.close();return;}
+  if(action==='sync'){quizSyncRefresh();return;}
   if(action==='language'){changeLanguage();renderQuizDialog(dialog);dialog.querySelector('[data-quiz-action="language"]')?.focus();return;}
   if(action==='theme'){const next=document.documentElement.dataset.theme==='dark'?'light':'dark';savePreference('travel-theme',next);theme(next);return;}
   if(['restart','choose'].includes(action)){quizAction(action);renderQuizDialog(dialog,true);return;}
   if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();}
  });
  dialog.addEventListener('close',()=>{dialog.remove();(previous?.isConnected?previous:(view==='overview'?todayPanel:panel).querySelector('[data-launch-quiz]'))?.focus();},{once:true});
- document.body.append(dialog);dialog.showModal();renderQuizDialog(dialog,true);
+ document.body.append(dialog);dialog.showModal();renderQuizDialog(dialog,true);quizSyncRefresh();
 }
 
 function overview(){

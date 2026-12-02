@@ -92,3 +92,12 @@ records with `record`; enable `recordLinks: "required"`. Dates and stable flight
 number/stay key must match. Do not fuzzy-join by translated names/date alone or
 invent confirmations from prices/payment/missing PDFs. Reread every source write;
 keep actual spending, hotel planning costs and document privacy separate.
+
+## Authorised quiz-results writes
+
+See docs/quiz-results-sync.md. Website write-back is permitted only for bounded
+quiz progress and server-computed scores in the fixed Quiz Results tab of each
+existing trip workbook. Website Data, itinerary, booking and finance records stay
+read-only from the website. Preserve existing results/headers; never add fake
+participant scores or put results into trip exports. Record setup separately from
+actual Apps Script deployment and successful cross-phone verification.

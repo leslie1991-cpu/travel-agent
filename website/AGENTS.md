@@ -12,3 +12,13 @@ actual browser geometry, bilingual layout and visual review remain required.
 ## Compact mobile rows
 
 - Overview hotel metadata contains only the bed icon, shortened hotel name, current/total night count with a night label, and available destination temperature, all on one line. Omit payment, shortlist and confirmation/pending labels, including status suffixes embedded in display names. Reserve count and temperature space; truncate only the hotel name. Keep booking/payment states in the expanded hotel card and preserve source records. Verify both trips at a narrow phone width before publication.
+
+## Optional shared quiz results
+
+Follow [quiz results sync](../docs/quiz-results-sync.md). Only the fixed Quiz Results
+tab is writable through the reviewed Apps Script service. Keep Website Data,
+bookings, finance and documents read-only from the browser. Optional
+overview.quiz.sync.endpoint is a real, verified deployment URL, never a token or
+a placeholder. Do not claim activation before actual Google deployment and
+CORS/CSP plus two-browser write/read-back tests. Keep local-only fallback and
+strict schema/privacy/preservation gates.

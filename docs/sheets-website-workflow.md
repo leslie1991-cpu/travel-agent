@@ -15,7 +15,8 @@ flowchart LR
   D -->|Blocked| G[Retain previous preview and source baseline]
 ```
 
-This is a one-way read/build workflow. The website does not edit Sheets, generate
+For trip content, this is a one-way read/build workflow. The website does not edit
+travel Sheets records, generate
 missing itineraries, select pending alternatives or keep another authoritative
 travel database. The private source snapshots are validation/audit caches, not
 an independently editable source. The existing finance query remains the sole
@@ -196,3 +197,11 @@ added pending items and private vouchers, unknown-field rejection, failed-update
 retention, fresh/matching reads, lock cleanup and unchanged-build timestamps.
 No CI job receives real trip data or Google credentials. Live watching requires
 actual authorized Google access and is not established by synthetic tests.
+
+## Narrow quiz-results exception
+
+The separately authorised [quiz-results sync](quiz-results-sync.md) may write only
+quiz progress and computed scores to Quiz Results in the existing trip workbooks.
+It does not change this itinerary/booking/finance read-build workflow. It has its
+own strict endpoint, fixed-tab, server-scoring and activation checks; no existing
+source data becomes browser-writable.

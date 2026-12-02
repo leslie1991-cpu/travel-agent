@@ -3,7 +3,8 @@ const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
   overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants attractionPhotos quiz',
-  'overview.quiz': 'id title questions versionIds themes',
+  'overview.quiz': 'id title questions versionIds themes sync',
+  'overview.quiz.sync': 'endpoint',
   'overview.quiz.themes[]': 'id title icon questionIds',
   'overview.quiz.questions[]': 'id prompt options answer explanation source',
   'overview.quiz.questions[].source': 'section path label',
@@ -642,6 +643,14 @@ function quizVersions(sections, trip) {
     return;
   }
   tripQuiz(primary, sections, trip + '/overview.quiz');
+  if (primary.sync !== undefined) {
+    assert.ok(primary.sync && typeof primary.sync === 'object' && !Array.isArray(primary.sync), 'Expected quiz sync configuration: ' + trip);
+    assert.match(primary.sync.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed Google Apps Script quiz endpoint: ' + trip);
+    assert.ok((sections.overview.participants ?? []).length > 0, 'Quiz sync requires prepared participants: ' + trip);
+    const syncIds = [...sections.overview.participants.map(person => person.id), primary.id, ...(primary.versionIds ?? []), ...(primary.themes ?? []).map(theme => theme.id), ...[primary, ...Object.values(extra)].flatMap(quiz => quiz.questions.map(question => question.id))];
+    assert.ok(syncIds.every(id => typeof id === 'string' && id.length <= 80), 'Quiz sync IDs must have at most 80 characters: ' + trip);
+    assert.ok(sections.overview.participants.every(person => person.id !== 'device'), 'The device ID is reserved for local quiz attempts: ' + trip);
+  }
   const ids = primary.versionIds ?? [];
   assert.ok(Array.isArray(ids) && (primary.versionIds === undefined || ids.length >= 1 && ids.length <= 9), 'Expected one to nine additional question-bank versions: ' + trip);
   assert.equal(new Set([primary.id, ...ids]).size, ids.length + 1, 'Duplicate quiz version ID: ' + trip);

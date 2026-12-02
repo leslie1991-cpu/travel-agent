@@ -39,11 +39,14 @@ bottom revisits earlier questions for edits before completion; future unanswered
 questions stay disabled. No separate Next button. All answers/explanations and the score appear only after the last question.
 
 Validated localStorage records remember trip/player/theme progress and latest/best
-scores on the same browser/origin. No cookies, account, tracking, server or device
-sync is added. A compact local leaderboard uses these same records: overall sums
+scores on the same browser/origin. Without the optional shared-results service
+documented below, no backend or cross-device sync is used. No cookies, account
+or tracking is added. A compact local leaderboard uses these same records: overall sums
 of best theme scores and completed-theme counts on the chooser, and per-theme
 rankings after results. Ties share rank; incomplete/stale scores are excluded.
-Scores never enter Sheets or public exports. Separate phones have separate rankings.
+Scores never enter travel-content cells or public trip exports. The optional
+authorised service writes only to Quiz Results and shares standings across phones;
+without it, separate phones have separate rankings.
 Blocked/full storage falls back to the current visit. Clearing site
 data/private-session cleanup clears progress; previews and the live hostname have
 separate storage. Question answers are public client content, not a secure exam.
@@ -627,3 +630,17 @@ first overnight in the consecutive period. Source links merge presentation, not
 records. Unknown/ambiguous links block validation; an absent policy blocks release
 when active flight/hotel requirements exist. Keep cancelled history and all notes.
 See the standard for status/count/filter semantics and review routes.
+
+## Optional shared quiz progress and results
+
+See [quiz-results sync](../docs/quiz-results-sync.md) for the reviewed Apps Script
+service, fixed Quiz Results!A1:K1 headers, one-time Google-owner setup, strict
+source field and live transport/release gates. The sole new optional source field
+is overview.quiz.sync = {endpoint}, with a verified
+https://script.google.com/macros/s/<deployment-id>/exec URL. No tokens, secrets,
+additional settings or placeholder URLs. Participants and quiz/question IDs must
+be at most 80 characters; device remains local-only. Without the field, all
+existing local-only behaviour remains. Shared scores are server-calculated,
+acknowledged summaries, not client-claimed totals. No itinerary/booking/finance
+writes or score export is permitted. Shared schema documentation must be appended
+and reread when access is restored; code tests do not establish deployment.

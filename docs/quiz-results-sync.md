@@ -1,0 +1,124 @@
+# Shared quiz results in Google Sheets
+
+This is a narrow, opt-in exception to the read-only trip-content workflow.
+The website may send quiz answer indexes/progress to the fixed **Quiz Results**
+tab in each existing trip workbook. It cannot edit Website Data, itinerary,
+booking, document, hotel or finance records. No second travel database or new
+website is introduced. Without a configured endpoint, quizzes remain browser-local.
+
+## Components and source configuration
+
+- `website/quiz-sync/Code.gs`: standalone Google Apps Script service.
+- `website/quiz-sync/appsscript.json`: V8 runtime and Sheets-only OAuth scope.
+- `overview.quiz.sync: {"endpoint":"https://script.google.com/macros/s/<deployment-id>/exec"}`
+  in the existing Website Data overview cell. The endpoint is public configuration,
+  not an OAuth token, password or secret. Strict schema rejects other fields,
+  HTTP, custom hosts, query credentials and non-deployment URLs. Prepared
+  participant and quiz/question IDs must be at most 80 characters; `device` is
+  reserved for unshared attempts. Never insert a fake URL to enable the UI.
+- Apps Script's private `QUIZ_TRIPS` Script Property maps registered trip IDs to
+  their existing workbook IDs. No arbitrary workbook/range comes from the browser.
+
+The source questions, themes, bilingual participant names and answer keys stay in
+Website Data. The service finds the overview and named quiz configuration rows
+through column L, and reads only those M cells. It does not read booking JSON,
+finance formulas, emails or documents. Scores are calculated in the service from
+the current answer key, not accepted as a client-provided score.
+
+## Results tab contract
+
+Create one tab named `Quiz Results`, with these exact A1:K1 headers:
+
+| A | B | C | D | E | F | G | H | I | J | K |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Trip ID | Player ID | Quiz ID | Fingerprint | Attempt ID | Revision | Answered | Complete | Score | Updated at | Payload hash |
+
+Data begins at A2. The service creates/updates one row per trip/player/theme/source
+fingerprint/attempt. It stores no names, question text, raw answer arrays, booking
+data, documents or credentials. The payload hash supports idempotency; it is not
+identity verification. Current progress and completion are written to that row;
+a retake gets a new attempt ID, preserving earlier completed results. The server
+aggregates best/latest scores across attempts from the current question version.
+Old-source rows stay in Sheets but do not affect current standings.
+
+Strict payload checks, fixed headers, bounded inputs, script-level write locking,
+monotonic revisions, read-back verification and idempotent retries prevent broad
+writes and accidental duplicate points. A completed attempt cannot be rewritten
+with different answers. The service stops at 2,000 attempt rows per trip rather
+than silently deleting results; any archival change needs separate review.
+
+## Browser behaviour
+
+Opening the quiz or choosing Refresh reads shared progress, completion and scores.
+Each answer queues the newest snapshot, debounced by 350ms. A durable first-party
+local outbox retries on the next open/Refresh if a request fails. A successful,
+validated server reply is required before acknowledging an upload or showing
+Shared results up to date. A failed GET followed by an empty queue cannot claim
+success. Same-origin browser storage remains the fallback for the actual answers
+and the current question; no cookie, separate account or tracking service is added.
+
+The leaderboard uses only acknowledged server summaries when sync is configured.
+All prepared participants remain visible, including people with no completed
+themes. Unknown remote state is shown as unsynced/blank, not falsely labelled
+unplayed before a successful read. Select a participant to see their theme status.
+This device attempts are never uploaded. Partial progress from another phone is
+visible, but its private local answer choices are not downloaded/resumed.
+
+The current answer-backed attempt can migrate from old local storage when sync
+is enabled. An older retained best score without its corresponding answers cannot
+be verified or uploaded as a claimed score; retake to establish it in shared results.
+Selecting a player is self-identification, not authentication: this is a casual
+family scoreboard, not a secure examination or a verified identity system.
+
+## One-time Google-owner setup and activation
+
+1. Create a **standalone** project at <https://script.google.com/> under an account
+   that can edit both existing trip workbooks. Copy `Code.gs` and the manifest.
+   Keep the project source in sync with the reviewed GitHub commit.
+2. In Project settings → Script Properties, add `QUIZ_TRIPS` as a JSON object,
+   for example `{"example-trip":"existing-workbook-id"}`. Use the verified live
+   Registry's real trip IDs/workbooks, never the synthetic example.
+3. Run `setupQuizResults` as the owner and complete Google's actual authorization.
+   It verifies existing headers without resetting any results. The standalone
+   service requests Sheets scope; its code limits writes to the fixed results tab.
+4. After code review, deploy a web app executing as that owner, with access for
+   Anyone if the Google account permits it. Record the `/exec` deployment URL and
+   deployed source version. Do not put owner OAuth tokens in HTML or GitHub.
+5. Before enabling the source field, test an anonymous GET and a synthetic
+   write/read-back against a separately configured synthetic workbook. Also test
+   from the actual Sites origin and an approved browser. Requests use ordinary
+   CORS GET and `text/plain` POST, follow Google's Content Service redirect and
+   omit credentials. This avoids JSON preflights; it does **not** prove that the
+   deployed service, Google account policy or Sites CSP permits the requests.
+   If any of those block the response, stop and report the exact error. Never use
+   opaque `no-cors` responses as success, JSONP writes or disabled browser security.
+   Do not put synthetic results into real participant records.
+6. After transport verification, narrowly merge the real endpoint into the latest
+   JP3/CN4 overview cells, preserving every existing field. Reread both writes and
+   run strict source/public schema, privacy and full-source preservation checks.
+   Append/verify this field and tab contract in the shared Website Schema without
+   replacing existing rules. No shared workbook access means documentation remains
+   pending, not silently completed.
+7. Run the normal fresh release and browser gates, then have Work Chat publish the
+   existing Sites project only with publication authorization. No Sheet edit,
+   endpoint preparation or PR push publishes the static website automatically.
+
+If deployment access is absent, finish the service/client/tests and prepare the
+headers, but report sync as **implemented, not activated**. Do not claim live
+cross-phone verification from synthetic tests or existing cached trip snapshots.
+Removing `overview.quiz.sync` disables new network sync; it preserves the local
+answers and the results tab. Do not clear shared rows as a rollback shortcut.
+
+## Validation
+
+`node website/scripts/test-quiz-sync.cjs` uses synthetic Sheets and two independent
+browser stores. It executes the actual Apps Script and website functions, including
+server scoring, strict payload/endpoint checks, fixed-tab writes, locking/retries,
+revision conflicts, retakes, cross-browser progress/completion, invalid replies,
+source-change conflicts and offline replay. The Node 24 suite includes it.
+These tests do not certify Google OAuth/deployment, live CORS/CSP, quotas, browser
+geometry or real-phone behaviour; those remain activation/release checks.
+
+Google references: [web apps](https://developers.google.com/apps-script/guides/web),
+[Content Service and redirects](https://developers.google.com/apps-script/guides/content),
+[LockService](https://developers.google.com/apps-script/reference/lock/lock-service).
