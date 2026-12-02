@@ -35,7 +35,7 @@ function renderer(functions, additions = {}, language = 'en') {
   });
   context.dinnerVoteStates=new Map();
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['travellerIdentity','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['travellerIdentity','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -1386,6 +1386,42 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.equal((partial.match(/class="guide-section"/g)||[]).length,1,'Only populated sections appear');
  }
  assert.equal(JSON.stringify(guide),before,'Guide redesign never mutates source content');
+}
+
+// Approved photo grids use exact source links and never fabricate missing photos.
+{
+ const images={};for(let i=1;i<=6;i++)images['image'+i]={path:'/images/example/photo'+i+'.webp',alt:['Subject '+i,'主题 '+i]};
+ images.alias={path:images.image1.path,alt:['Same first subject','同一主题']};
+ const ctx=renderer(['attractionGuide','guideSection','highlightCards','guideList','guideGallery','guideShops','guideRestaurants','practicalInfo','guideAlternative','guidePrice','readableParagraph','image','externalUrl','formatTimes'],{tripData:{images},mapsButton:()=>'',documentLink:()=>''});
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  for(const count of [1,2,3,4,6]){
+   const guide={highlights:Array.from({length:count},(_,i)=>({image:'image'+(i+1),label:['Highlight '+(i+1),'亮点 '+(i+1)],description:['Description '+(i+1),'说明 '+(i+1)]}))};
+   const before=JSON.stringify(guide),out=ctx.attractionGuide(guide);
+   assert.equal((out.match(/class="guide-photo"/g)??[]).length,count,'All verified photos appear once');
+   assert.match(out,new RegExp('class="guide-photo-grid '+(count===1?'is-single':count===3?'is-three':'is-pair')+'" data-photo-count="'+count+'"'));
+   assert.equal((out.match(/<img /g)??[]).length,count);assert.doesNotMatch(out,/<details[^>]* open/,'Photo and reading sections stay collapsed');
+   for(const highlight of guide.highlights){const index=lang==='en'?0:1;assert.equal(out.split(highlight.label[index]).length-1,1);assert.equal(out.split(highlight.description[index]).length-1,1);}
+   assert.equal(JSON.stringify(guide),before);
+  }
+  const mixed={aboutExtended:['Story remains','保留故事'],visitorInfo:{notes:['Visit remains','保留参观信息']},highlights:[
+   {image:'image1',label:['Original <object>','原件 <展品>'],description:['Fine <details>','细致 <说明>'],why:['Unique reason','独特理由'],availability:'closed'},
+   {image:'unavailable',label:['Unpictured object','尚无照片的展品'],description:['Unpictured description','无照片说明']}],
+   gallery:[{image:'alias',label:['Alternate caption','另一说明'],source:'https://example.org/photo-source'},{image:'image2',label:['Second caption','第二说明'],source:'javascript:alert(1)'},{image:'missing',label:['Missing gallery','缺失图库']}],photoSpots:[['Courtyard viewpoint','庭院机位']]};
+  const frozen=JSON.stringify(mixed),out=ctx.attractionGuide(mixed);
+  assert.equal((out.match(/class="guide-photo"/g)??[]).length,2,'Same asset aliases share one photo while both caption records survive');
+  assert.equal((out.match(/photo1.webp/g)??[]).length,1);assert.equal((out.match(/class="highlight-card text-only"/g)??[]).length,1);
+  assert.ok(out.indexOf('guide-photo-grid')<out.indexOf('highlight-card text-only'),'Verified images precede preserved unpictured highlights');
+  assert.match(out,/https:\/\/example.org\/photo-source/);assert.doesNotMatch(out,/javascript:|<object>|<details[^>]* open|photo-strip|Photo pending/);
+  for(const field of [mixed.aboutExtended,mixed.visitorInfo.notes,mixed.highlights[0].label,mixed.highlights[0].description,mixed.highlights[0].why,mixed.highlights[1].label,mixed.highlights[1].description,mixed.gallery[0].label,mixed.gallery[1].label,...mixed.photoSpots])assert.ok(out.includes(field[lang==='en'?0:1].replaceAll('<','&lt;').replaceAll('>','&gt;')));
+  assert.equal(JSON.stringify(mixed),frozen);
+  const missing=ctx.guideHighlights({highlights:[{label:['Pending subject','待补主题']}]});assert.doesNotMatch(missing,/guide-photo-grid|<img |Photo pending/);assert.match(missing,/highlight-card text-only/);
+ }
+ assert.match(html,/@container\(min-width:420px\)\{\.guide-photo-grid\.is-three\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/,'Three-wide layout depends on actual content width');
+ assert.match(html,/\.guide-photo-grid\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/,'Four images use two columns at every width');
+ assert.match(html,/\.guide-photo figcaption p\{[^}]*font-size:var\(--text-support\)/,'Photo descriptions use supporting typography');
+ assert.match(html,/if\(guidePhoto\)\{guidePhoto.classList.add\('is-missing-photo'\);img.remove\(\);return;\}/,'A failed image retains its caption and source links');
+ console.log('Attraction photo grids: 1/2/3/4/6 photos, responsive layouts, caption typography, same-asset aliases, retained missing-photo content, source links, warnings and bilingual source immutability passed.');
 }
 
 // Primary photography stays visible before expansion in either language.

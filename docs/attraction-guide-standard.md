@@ -43,11 +43,28 @@ weight for its supporting copy. Do not shrink text further to force a layout.
 Full guide prose, facts and text-only highlight headings retain their body roles.
 Story & context and Visit details remain initially collapsed.
 
+The shared `guideHighlights` renderer groups verified highlight and gallery
+images into one grid before unpictured highlights. Three distinct images use a
+three-column row when the guide body is at least 420px wide; narrower content
+uses two columns. Four images use two columns. One or two images remain one or
+two images; longer galleries retain every image. Never invent a fourth image
+for a three-image phone layout or truncate a larger gallery to fit a mockup.
+
+Group exact asset-path aliases into one picture, preserving all distinct
+captions, descriptions, closure warnings and gallery source links. Compare
+labels only for exact display equality; never infer subject matches from names
+or attach an image to another highlight by resemblance. Keep unpictured
+highlights readable at the body role and keep photo spots after the grid.
+An image loading failure removes only the broken image, retaining its caption
+and sources. No carousel, autoplay, fixed text heights or horizontal scrolling.
+
 Do not duplicate, invent or substitute unrelated images to fill a grid. The
 mockups may show explicit pending-photo tiles; production requires verified
 source image references and must preserve all existing content and sources.
 
-The Node 24 suite enforces populated/empty groups, bilingual placement, retained
+The Node 24 suite enforces 1/2/3/4/6-photo layouts, exact asset-alias grouping,
+missing-photo fallbacks, responsive column contracts and shared caption roles,
+as well as populated/empty groups, bilingual placement, retained
 content, optional caveats, safe escaping and shared typography role bindings.
 Mutation tests reject ad hoc font sizes/weights and per-component role overrides.
 Real mobile/desktop, light/dark, keyboard and 200% text review remains a release

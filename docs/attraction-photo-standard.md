@@ -53,6 +53,15 @@ Never imply a museum exterior depicts its textile or automobile exhibits, or
 that an unconfirmed demonstration is guaranteed. Photographs illustrate places;
 they do not verify current weather, opening, access or future exhibit availability.
 
+## Expanded highlight photos
+
+Use the approved [guide photo grids](attraction-guide-standard.md#approved-photo-layouts-and-captions)
+inside Highlights & photos. They consume verified `guide.highlights[].image` and
+`guide.gallery[].image` references and the existing image dictionary; imageSearch,
+imageStatus and imageAsset research records do not supply an image. No new Sheet
+schema field or per-trip renderer branch is needed. Preserve source-only research
+metadata and every unresolved subject; report exact missing image paths/cells.
+
 ## Mechanical checks
 
 - Import and public projection validate photo references, the policy, strict

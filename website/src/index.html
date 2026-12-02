@@ -142,6 +142,17 @@
  .attraction-guide .guide-section-body .facts li+li{margin-top:6px}
  .attraction-guide .guide-section-body .guide-reference{font-size:var(--text-support)}
  .attraction-guide .guide-section-body .gallery{margin:0 0 8px}
+ .attraction-guide .guide-section-body{container-type:inline-size}
+ .guide-photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin:0 0 12px;align-items:start}
+ .guide-photo-grid.is-single{grid-template-columns:minmax(0,1fr);max-width:260px}
+ .guide-photo{min-width:0;margin:0;background:transparent;border-radius:0;overflow:visible}
+ .guide-photo>a{display:block}.guide-photo img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+ .attraction-guide .guide-section-body .guide-photo figcaption{padding:7px 0 0;color:var(--ink);font-size:var(--text-support);line-height:var(--leading-body)}
+ .guide-photo figcaption>strong{display:block;font-weight:var(--weight-medium);overflow-wrap:anywhere}
+ .attraction-guide .guide-section-body .guide-photo figcaption p{margin:5px 0 0;font-size:var(--text-support);font-weight:var(--weight-normal);line-height:var(--leading-body);overflow-wrap:anywhere}
+ .attraction-guide .guide-section-body .guide-photo figcaption .closure-warning{font-weight:var(--weight-medium)}
+ .guide-photo-sources{display:block;margin-top:5px;font-size:var(--text-label)}.guide-photo-sources a{color:var(--muted);overflow-wrap:anywhere}
+ @container(min-width:420px){.guide-photo-grid.is-three{grid-template-columns:repeat(3,minmax(0,1fr))}}
  .attraction-guide .guide-section-body .highlight-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:0 0 8px}
  .attraction-guide .guide-section-body .highlight-card.text-only{padding:8px 0;border-block-end:1px solid var(--border)}
  .attraction-guide .guide-section-body .highlight-card.text-only:last-child{border-block-end:0}
@@ -2669,6 +2680,33 @@ function highlightCards(highlights,{heading=true}={}){
    readableParagraph(item.description)+readableParagraph(item.why)+'</article>';
  }).join('')+'</div>';
 }
+function guideHighlights(guide){
+ const groups=new Map(),missing=[];
+ const add=key=>{
+  const asset=tripData.images[key],identity=asset.path;
+  if(!groups.has(identity))groups.set(identity,{key,highlights:[],gallery:[]});
+  return groups.get(identity);
+ };
+ for(const item of guide.highlights??[]){
+  if(item.image&&Object.hasOwn(tripData.images,item.image))add(item.image).highlights.push(item);
+  else missing.push(item);
+ }
+ for(const item of guide.gallery??[])if(item?.image&&Object.hasOwn(tripData.images,item.image))add(item.image).gallery.push(item);
+ const photos=[...groups.values()].map(group=>{
+  const labels=new Set(),caption=[];
+  const label=value=>{const content=String(text(value)??'');if(!content||labels.has(content))return '';labels.add(content);return '<strong>'+esc(content)+'</strong>';};
+  for(const item of group.highlights)caption.push(label(item.label)+
+   (item.availability==='closed'?'<p class="closure-warning">'+local('Closed · check visitor information','已关闭 · 请查看参观信息')+'</p>':'')+
+   readableParagraph(item.description)+readableParagraph(item.why));
+  for(const item of group.gallery)caption.push(label(item.label??tripData.images[item.image].alt));
+  const sources=[...new Set(group.gallery.map(item=>externalUrl(item.source)).filter(url=>url!=='#'))];
+  const picture=image(group.key),linked=sources.length?'<a href="'+esc(sources[0])+'" target="_blank" rel="noopener">'+picture+'</a>':picture;
+  return '<figure class="guide-photo">'+linked+'<figcaption>'+caption.join('')+
+   (sources.length?'<span class="guide-photo-sources">'+sources.map((url,index)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+local('Photo source','照片来源')+(sources.length>1?' '+(index+1):'')+'</a>').join(' · ')+'</span>':'')+'</figcaption></figure>';
+ }).join('');
+ const grid=photos?'<div class="guide-photo-grid '+(groups.size===1?'is-single':groups.size===3?'is-three':'is-pair')+'" data-photo-count="'+groups.size+'">'+photos+'</div>':'';
+ return grid+highlightCards(missing,{heading:false})+guideList(local('Photo spots','拍照地点'),guide.photoSpots);
+}
 function guideAlternative(alternative){
  if(!alternative)return '';
  const {name,reason,referenceAdmissionCNY}=alternative;
@@ -2681,8 +2719,7 @@ function guideSection(label,body){
 function attractionGuide(guide){
  if(!guide)return '';
  const story=readableParagraph(guide.aboutExtended)+guideList(local('Fun facts','趣味知识'),guide.facts);
- const highlights=highlightCards(guide.highlights??[],{heading:false})+guideGallery(guide.gallery??[])+
-  guideList(local('Photo spots','拍照地点'),guide.photoSpots);
+ const highlights=guideHighlights(guide);
  const food=guideShops(guide.shops)+guideRestaurants(guide.restaurants);
  const tips=Array.isArray(guide.tips?.[0])?guideList(local('Tips','游览建议'),guide.tips):
   guide.tips?'<h4>'+local('Tips','游览建议')+'</h4>'+readableParagraph(guide.tips):'';
@@ -2943,6 +2980,8 @@ panel.addEventListener('error',event=>{
  const img=event.target;
  if(img.tagName!=='IMG')return;
  if(img.closest('.trip-avatar')){participantImageFallback(event);return;}
+ const guidePhoto=img.closest('.guide-photo');
+ if(guidePhoto){guidePhoto.classList.add('is-missing-photo');img.remove();return;}
  const figure=img.closest('.gallery figure');
  if(figure)figure.hidden=true;
  else if(img.closest('.highlight-card')){
