@@ -48,7 +48,7 @@ const html=previewSchedulePlayground(fs.readFileSync(path.join(__dirname,'../src
 new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
 assert.deepEqual(require('./check-design.cjs').auditSource(html).failures,[],'Prototype retains shared design contracts');
 for(const text of ['Sanfang Qixiang','三坊七巷','timed-stop-card','data-timeline-icon="flight"','data-timeline-icon="train"','schedule-dotted','aria-live="polite"','No Sheet was changed','未更改表格'])assert.ok(html.includes(text)||html.includes(text.replaceAll('"','\\"')),text);
-assert.ok(!html.includes('grid-column:2'),'Action rows must not create a second grid column');
+assert.match(html,/\.schedule-actions\{[^}]*grid-column:1[;}]/,'Action rows remain in the timeline content column');
 assert.ok(!html.includes('google.script.run')&&!html.includes('localStorage.setItem')&&!html.includes('fetch('),'Prototype cannot save or call a backend');
 // Execute the actual generated controller against a minimal synthetic DOM.
 // This verifies event wiring/state only, not browser rendering or geometry.
@@ -63,12 +63,26 @@ function node(id){
 }
 const document={documentElement:{dataset:{}},getElementById:node,querySelectorAll:()=>[],querySelector:selector=>selector==='[name="target-day"]:checked'&&targetDay?{value:targetDay}:null};
 vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],{document});
+const openCard={open:true,closest:()=>({dataset:{event:'lanes'}})};
+document.querySelectorAll=selector=>selector==='[data-event] details[open]'?[openCard]:selector==='[data-event] details'?[openCard]:[];
+node('theme').onclick();assert.equal(openCard.open,true,'Toolbar wrapper preserves expanded card state on rerender');
+node('theme').onclick();
+document.querySelectorAll=()=>[];
 const click=dataset=>node('timeline').onclick({target:{closest:()=>({dataset})}});
 assert.ok(node('timeline').innerHTML.includes('data-skip="lanes"'));
+const attraction=node('timeline').innerHTML.split('data-event="lanes"')[1].split('data-event="dinner"')[0];
+assert.match(attraction,/<div class="schedule-card-frame"><details/);
+assert.match(attraction,/<\/details><div class="schedule-card-tools"/,'Action buttons are siblings of the disclosure, not nested in summary');
+assert.ok(!attraction.match(/<summary[\s\S]*?<button[\s\S]*?<\/summary>/),'Action clicks must not toggle the attraction disclosure');
+assert.match(attraction,/data-skip="lanes" aria-label="Skip Sanfang Qixiang" title="Skip Sanfang Qixiang"><svg/);
+assert.match(attraction,/data-move="lanes" aria-label="Change day or time for Sanfang Qixiang"[^>]*><svg/);
+assert.ok(!attraction.includes('class="schedule-actions"'),'Editable attraction has no redundant action row below it');
 assert.ok(!node('timeline').innerHTML.includes('data-skip="flight"'));
 click({skip:'lanes'});assert.ok(node('timeline').innerHTML.includes('Skipped'));
 assert.ok(node('timeline').innerHTML.includes('schedule-dotted'));assert.equal(node('undo').disabled,false);
 node('language').onclick();assert.ok(node('timeline').innerHTML.includes('已跳过'));
+assert.ok(node('timeline').innerHTML.includes('aria-label="恢复：三坊七巷"'));
+assert.ok(node('timeline').innerHTML.includes('aria-label="调整日期或时间：三坊七巷"'));
 node('undo').onclick();assert.ok(!node('timeline').innerHTML.includes('schedule-dotted'));
 node('language').onclick();click({move:'lanes'});
 assert.equal(node('move-panel').hidden,false);assert.ok(node('choices').innerHTML.includes('Outside your city stay'));

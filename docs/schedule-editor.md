@@ -54,6 +54,13 @@ prototype result establishes real route feasibility or Google activation.
 Browser QA is pending because the existing session browser block remains in
 force; synthetic controller tests and source design checks do not replace it.
 
+Editable attraction cards use two compact top-right icon buttons: pencil for
+changing day/time and × for skipping. A skipped card replaces × with Restore.
+Keep translated action/stop labels and tooltips. Buttons are siblings of the
+disclosure, never interactive controls nested in its summary. Reserve heading
+space for them, retain the photo/description and disclosure affordance, and
+avoid a redundant bottom action row. This remains a local interaction review.
+
 ## Current implementation and boundary
 
 The owner-only editor submits date/start/duration **requests**, not automatic
