@@ -1242,7 +1242,7 @@ function externalUrl(url){
 }
 function travelAtlas(){
  const language=local('en','zh');
- const asset=dark=>'/images/travel-history/world-overview-'+language+(dark?'-dark':'')+'.svg?v=north-up-blue-20261202';
+ const asset=dark=>'/images/travel-history/world-overview-'+language+(dark?'-dark':'')+'.svg?v=country-space-20261202';
  const label=local('Open full-size travel map','打开完整旅行地图');
  const alt=local('World map showing completed visits at their supplied level: city pins and shaded regions.','世界地图按所提供的层级显示旅行足迹：城市用点标记，区域按范围着色。');
  const openLink=dark=>'<a class="action atlas-open '+(dark?'atlas-dark':'atlas-light')+'" href="'+asset(dark)+'" target="_blank" rel="noopener" aria-label="'+label+'">'+local('Full size','查看大图')+' <span aria-hidden="true">↗</span></a>';
@@ -1509,7 +1509,7 @@ async function mountAtlasExplore(){
  mountAtlasZoom(root);
  const language=document.documentElement.lang;
  try{
-  const response=await fetch('/images/travel-history/explore.json?v=north-up-blue-20261202');if(!response.ok)throw Error('Atlas unavailable');
+  const response=await fetch('/images/travel-history/explore.json?v=country-space-20261202');if(!response.ok)throw Error('Atlas unavailable');
   const data=await response.json();if(!atlasExploreValid(data))throw Error('Invalid atlas');
   if(!root.isConnected||document.documentElement.lang!==language)return;
   const countries=data.countries.filter(country=>data.places.some(place=>place.country===country.code)).sort((a,b)=>text(a.name).localeCompare(text(b.name)));

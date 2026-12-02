@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { webMercator, worldDivisionBorders, parseVisits, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas } = require('./create-travel-atlas.cjs');
+const { countryLabelFits, countryLabelLayout, webMercator, worldDivisionBorders, parseVisits, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas } = require('./create-travel-atlas.cjs');
 
 // Invented places and simple geometry; no personal travel records in fixtures.
 function country(code, name, longitude, sovereign = code) {
@@ -57,6 +57,36 @@ for (const language of ['en', 'zh']) for (const dark of [false, true]) {
   assert.ok(svg.includes(dark ? '#394f54' : '#d8e5e8'));
   assert.equal(svg, renderAtlas(geography, visits, { language, dark }), 'Artwork is reproducible');
 }
+// Country text follows the same padded-polygon rule as state labels.
+const labelRectangle='M0,0L300,0L300,200L0,200Z';
+assert.equal(countryLabelFits(labelRectangle,{x:50,y:40,width:150,height:50}),true);
+assert.equal(countryLabelFits(labelRectangle+'M500,500L500,500Z',{x:50,y:40,width:150,height:50}),true,'Collapsed offshore fragments cannot invalidate a spacious mainland');
+for(const [shape,box]of [
+ [labelRectangle,{x:250,y:40,width:100,height:30}],
+ ['M0,0L200,0L0,200Z',{x:120,y:120,width:20,height:20}],
+ [labelRectangle+'M100,50L140,50L140,100L100,100Z',{x:50,y:40,width:150,height:80}],
+ ['M0,0L200,0L200,200L120,200L120,50L80,50L80,200L0,200Z',{x:40,y:100,width:120,height:30}],
+ ['M0,0L100,0L100,100L0,100ZM200,0L300,0L300,100L200,100Z',{x:120,y:30,width:60,height:20}]
+])assert.equal(countryLabelFits(shape,box),false,'Do not cross borders, holes, concavities or island gaps');
+const roomy=country('BIG','Broadland',0),unvisited=country('NEW','Unvisited continent',90);
+roomy.geometry.coordinates=[[[0,0],[70,0],[70,55],[0,55],[0,0]]];
+unvisited.geometry.coordinates=[[[80,0],[150,0],[150,55],[80,55],[80,0]]];
+Object.assign(roomy.properties,{NAME:'Abbreviated',LABELRANK:1,LABEL_X:1,LABEL_Y:1});Object.assign(unvisited.properties,{LABELRANK:1,LABEL_X:115,LABEL_Y:30});
+const roomyGeo={type:'FeatureCollection',features:[roomy,unvisited]},roomyVisits=withVisitAreas(parseVisits(header+'Stop\tBroadland\t5\t5\thttps://www.geonames.org/123\tlocality\n',roomyGeo),roomyGeo);
+for(const language of ['en','zh'])for(const dark of [false,true])for(const overview of [false,true]){
+ const artwork=renderAtlas(roomyGeo,roomyVisits,{language,dark,overview});
+ assert.match(artwork,/class="country-label" data-country-label="BIG"/);assert.doesNotMatch(artwork,/data-country-label="NEW"/);assert.match(artwork,/data-country="NEW" class="land"/,'Retain unvisited context borders');
+ if(language==='en'){assert.match(artwork,/>Broadland<\/text>/);assert.doesNotMatch(artwork,/>Abbreviated<\/text>/,'Use the complete source name');}
+ const label=artwork.match(/data-label-box="([^"]+)"/)[1].split(' ').map(Number),shape=artwork.match(/data-country="BIG" class="land" d="([^"]+)"/)[1];
+ assert.equal(countryLabelFits(shape,{x:label[0],y:label[1],width:label[2],height:label[3]}),true,'Serialized clearance stays within the displayed path');
+ assert.equal((artwork.match(/class="place-pin"/g)||[]).length,1);
+}
+const labelFrame=[0,0,1600,940];
+assert.equal(countryLabelLayout(roomy,'This complete country name is far too long to fit comfortably',labelFrame),null);
+const skinny=structuredClone(roomy);skinny.geometry.coordinates=[[[0,0],[70,0],[70,3],[0,3],[0,0]]];assert.equal(countryLabelLayout(skinny,'Broadland',labelFrame),null);
+const islands=structuredClone(roomy);islands.geometry={type:'MultiPolygon',coordinates:[[[[0,0],[10,0],[10,10],[0,10],[0,0]]],[[[50,0],[60,0],[60,10],[50,10],[50,0]]]]};assert.equal(countryLabelLayout(islands,'Broadland',labelFrame),null,'Distant islands cannot supply space for a label');
+const candidate=countryLabelLayout(roomy,'Broadland',labelFrame);assert.ok(candidate);assert.equal(countryLabelLayout(roomy,'Broadland',labelFrame,[],[{x:0,y:0,width:1600,height:940}]),null,'Do not collide with existing labels');
+console.log('Country names: visited-only, complete source labels, generous containment, long/narrow/dispersed suppression, holes, border/frame clearance and preserved context/markers passed.');
 // Country label coordinates never supply or suppress place markers.
 const labelled = structuredClone(geography);
 Object.assign(labelled.features[0].properties, { LABEL_X: 1, LABEL_Y: 1, LABELRANK: 1 });
@@ -107,6 +137,15 @@ for(const language of ['en','zh'])for(const dark of [false,true]){
  assert.match(svg,/stroke-width="0.32" opacity="0.5" stroke-dasharray="3 2" pointer-events="none" aria-hidden="true"/,'Subdivision layer stays quiet and noninteractive');
  assert.ok(svg.indexOf('class="land"')<svg.indexOf('class="world-division-border"')&&svg.indexOf('class="world-division-border"')<svg.indexOf('class="place-pin"'),'Internal lines sit above land and below visit markers');
  assert.equal((svg.match(/class="place-pin"/g)??[]).length,visits.placeCount,'Borders never add or remove visits');
+}
+
+// Check the actual eight artifacts against their own displayed country geometry.
+const shippedExplore=JSON.parse(fs.readFileSync(path.join(__dirname,'../dist/images/travel-history/explore.json'),'utf8')),visitedCodes=new Set(shippedExplore.places.map(place=>place.country));
+for(const language of ['en','zh'])for(const dark of [false,true])for(const variant of ['overview','visited']){
+ const svg=fs.readFileSync(path.join(__dirname,'../dist/images/travel-history/world-'+variant+'-'+language+(dark?'-dark':'')+'.svg'),'utf8');
+ const labels=[...svg.matchAll(/data-country-label="([^"]+)" data-label-box="([^"]+)"[^>]*>([^<]+)<\/text>/g)];assert.ok(labels.length,'Do not replace the fitting rule with blanket removal');
+ for(const [,code,rectangle]of labels){assert.ok(visitedCodes.has(code),'Unvisited countries have no visible context name');const [x,y,width,height]=rectangle.split(' ').map(Number),shape=shippedExplore.countries.find(country=>country.code===code);assert.ok(shape);assert.equal(countryLabelFits(shape.path,{x,y,width,height}),true,'Complete padded name must fit the shipped country polygon');}
+ assert.equal((svg.match(/class="place-pin"/g)||[]).length,shippedExplore.places.length,'Keep every visit');
 }
 
 // Actual artwork must remain self-contained and shipped, but tests never embed its visits.
@@ -395,7 +434,7 @@ console.log('Visit granularity passed: explicit regions/countries shade their so
 async function checkOverviewHits(){
  const overlays=[{innerHTML:'',addEventListener(){}}],controls={innerHTML:'',hidden:true,querySelector:()=>({addEventListener(){}})};
  const root={isConnected:true,querySelector:()=>controls,querySelectorAll:selector=>selector==='.atlas-overlay'?overlays:[]};
- context.document.documentElement.lang='en';vm.runInContext('panel',context).querySelector=()=>root;context.fetch=async url=>{assert.equal(url,'/images/travel-history/explore.json?v=north-up-blue-20261202','Overlay geometry uses the same cache revision as the north-up artwork');return {ok:true,json:async()=>explore};};
+ context.document.documentElement.lang='en';vm.runInContext('panel',context).querySelector=()=>root;context.fetch=async url=>{assert.equal(url,'/images/travel-history/explore.json?v=country-space-20261202','Overlay geometry uses the same cache revision as the north-up artwork');return {ok:true,json:async()=>explore};};
  await context.mountAtlasExplore();
  assert.ok(overlays[0].innerHTML.includes('viewBox="'+explore.worldViewBox.join(' ')+'"'),'Clicks stay aligned with the visible map after framing');
  assert.equal(controls.hidden,false);
@@ -409,7 +448,7 @@ for(const language of ['en','zh-Hans']){
  const markup=context.travelAtlas();
  assert.doesNotMatch(markup,/world-visited-/,'Do not send Full size back to the old poster margins');
  for(const dark of [false,true]){
-  const code=language==='en'?'en':'zh',asset='/images/travel-history/world-overview-'+code+(dark?'-dark':'')+'.svg?v=north-up-blue-20261202';
+  const code=language==='en'?'en':'zh',asset='/images/travel-history/world-overview-'+code+(dark?'-dark':'')+'.svg?v=country-space-20261202';
   assert.ok(markup.includes('href="'+asset+'"')&&markup.includes('src="'+asset+'"'),'Link and preview use the exact same cropped artwork');
  }
 }

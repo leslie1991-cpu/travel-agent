@@ -237,6 +237,48 @@ function worldDivisionBorders(geography, divisions) {
   return result;
 }
 
+// Sparse context labels: full names must have a broad interior in their own
+// displayed polygon. Keep unvisited countries and their borders as quiet context.
+function countryLabelFits(path,box){
+ const rings=[...path.matchAll(/M([^M]+)Z/g)].map(match=>{const n=match[1].match(/-?\d+(?:\.\d+)?/g)?.map(Number)??[];return Array.from({length:n.length/2},(_,i)=>[n[i*2],n[i*2+1]]);}).filter(ring=>ring.length>=3);
+ if(!rings.length||![box.x,box.y,box.width,box.height].every(Number.isFinite)||box.width<=0||box.height<=0)return false;
+ const inside=(x,y)=>{let hit=false;for(const ring of rings)for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[i],[c,d]=ring[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)hit=!hit;}return hit;};
+ const left=box.x,right=box.x+box.width,top=box.y,bottom=box.y+box.height;
+ if(![[left,top],[right,top],[left,bottom],[right,bottom]].every(([x,y])=>inside(x,y)))return false;
+ for(const ring of rings)for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const [x,y]=ring[j],[endX,endY]=ring[i],dx=endX-x,dy=endY-y;let low=0,high=1,crosses=true;
+  for(const [p,q]of [[-dx,x-left],[dx,right-x],[-dy,y-top],[dy,bottom-y]]){if(p===0){if(q<0){crosses=false;break;}}else{const t=q/p;if(p<0)low=Math.max(low,t);else high=Math.min(high,t);if(low>high){crosses=false;break;}}}
+  if(crosses)return false;
+ }
+ return true;
+}
+function countryLabelLayout(feature,name,frame,markers=[],occupied=[]){
+ const polygons=feature.geometry.type==='Polygon'?[feature.geometry.coordinates]:feature.geometry.coordinates;
+ const area=ring=>Math.abs(ring.reduce((sum,[x,y],i)=>{const next=ring[(i+1)%ring.length];return sum+x*next[1]-next[0]*y;},0)/2);
+ const groups=polygons.map(polygon=>{
+  const rings=polygon.map(ring=>ring.map(point)),outer=rings[0],xs=outer.map(p=>p[0]),ys=outer.map(p=>p[1]);
+  return {x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys),area:area(outer)-rings.slice(1).reduce((sum,ring)=>sum+area(ring),0)};
+ }).sort((a,b)=>b.area-a.area),land=groups[0];
+ if(!land||land.width<=0||land.height<=0||land.area/(land.width*land.height)<.35)return null;
+ const size=15,height=size*1.35;
+ // Conservative sans-serif glyph allowances plus generous clearance: never
+ // squeeze, abbreviate, wrap or shrink a country name just to retain it.
+ const width=[...name].reduce((sum,char)=>sum+size*(/\s/.test(char)?.35:/[ilI.,'’]/.test(char)?.33:/[MW@]/.test(char)?1:/[A-Z]/.test(char)?.8:/[\u0000-\u007f]/.test(char)?.65:1.05),0);
+ const padX=Math.max(width*.4,height,12),padY=Math.max(height,12),path=featurePath(feature);
+ const centre=[land.x+land.width/2,land.y+land.height/2],p=feature.properties;
+ const offsets=[0,-.1,.1,-.2,.2].flatMap(dx=>[0,-.1,.1,-.2,.2].map(dy=>[dx,dy])).sort((a,b)=>a[0]**2+a[1]**2-b[0]**2-b[1]**2);
+ const anchors=offsets.map(([dx,dy])=>[centre[0]+dx*land.width,centre[1]+dy*land.height]);
+ if(Number.isFinite(p.LABEL_X)&&Number.isFinite(p.LABEL_Y))anchors.unshift(point([p.LABEL_X,p.LABEL_Y]));
+ const intersects=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
+ for(const [x,y]of anchors){
+  const box={x:x-width/2,y:y-height/2,width,height},padded={x:box.x-padX,y:box.y-padY,width:width+2*padX,height:height+2*padY};
+  if(padded.x<frame[0]+6||padded.y<frame[1]+6||padded.x+padded.width>frame[0]+frame[2]-6||padded.y+padded.height>frame[1]+frame[3]-6)continue;
+  if(!countryLabelFits(path,padded)||occupied.some(other=>intersects(padded,other))||markers.some(([mx,my])=>intersects(box,{x:mx-5,y:my-5,width:10,height:10})))continue;
+  return {x,y,size,box:padded};
+ }
+ return null;
+}
+
 function renderAtlas(geography, visits, { language = 'en', dark = false, overview = false, divisionBorders = [] } = {}) {
   const zh = language === 'zh', local = (english, chinese) => zh ? chinese : english;
   // Match the north-up country popup: blue water, quiet green land and sans type.
@@ -261,28 +303,14 @@ function renderAtlas(geography, visits, { language = 'en', dark = false, overvie
     return '<path data-country="' + xml(feature.properties.ADM0_A3) + '" class="land" d="' + featurePath(feature) + '"><title>' + xml(title) + '</title></path>';
   }).join('');
   const subdivisions = divisionBorders.filter(border=>codes.has(border.code)).map(border=>'<path class="world-division-border" data-division-country="'+xml(border.code)+'" d="'+border.path+'"/>').join('');
-  // Country labels are context only. Every visit gets its own sourced point;
-  // never use country label coordinates as a substitute for a place location.
-  const occupied = [];
+  const occupied = [],markers=visits.places.filter(place=>!place.area||place.display==='point').map(place=>point([place.longitude,place.latitude]));
   let labels = '', pins = '';
-  const candidates = features.filter(feature => Number.isFinite(feature.properties.LABEL_X) &&
-    Number.isFinite(feature.properties.LABEL_Y)).sort((a, b) =>
-    (b.properties.LABELRANK ?? 9) - (a.properties.LABELRANK ?? 9));
-  candidates.reverse();
+  const candidates = features.filter(feature=>visits.regions.has(feature.properties.ADM0_A3)).sort((a,b)=>(a.properties.LABELRANK??9)-(b.properties.LABELRANK??9));
   for (const feature of candidates) {
-    const p = feature.properties;
-    const [projectedX, y] = point([p.LABEL_X, p.LABEL_Y]);
-    const rank = p.LABELRANK ?? 9;
-    if (rank > 2) continue;
-    const name = zh ? countryName(feature) : p.NAME || p.NAME_EN || p.ADMIN, size = rank <= 2 ? 15 : 12;
-    const width = (zh ? name.length * size : name.length * size * 0.53) + 12;
-    // Country context labels may move inward; visited pins/areas never move.
-    const x = overview ? Math.max(frame[0]+width/2+12,Math.min(projectedX,frame[0]+frame[2]-width/2-12)) : projectedX;
-    const box = { x: x - width / 2, y: y - 11, width, height: 25 };
-    if (occupied.some(other => box.x < other.x + other.width && box.x + box.width > other.x &&
-      box.y < other.y + other.height && box.y + box.height > other.y)) continue;
-    occupied.push(box);
-    labels += '<text x="' + x.toFixed(1) + '" y="' + (y + 3).toFixed(1) + '" font-size="' + size + '">' + xml(name) + '</text>';
+    const name=countryName(feature),layout=countryLabelLayout(feature,name,mapFrame,markers,occupied);
+    if(!layout)continue;
+    occupied.push(layout.box);
+    labels += '<text class="country-label" data-country-label="'+xml(feature.properties.ADM0_A3)+'" data-label-box="'+[layout.box.x,layout.box.y,layout.box.width,layout.box.height].map(n=>n.toFixed(3)).join(' ')+'" x="'+layout.x.toFixed(2)+'" y="'+layout.y.toFixed(2)+'" dominant-baseline="central" font-size="'+layout.size+'">'+xml(name)+'</text>';
   }
   assert.equal(visits.places.length, visits.placeCount, 'Every completed place needs a marker');
   for (const place of visits.places) {
@@ -337,4 +365,4 @@ if (require.main === module) {
   console.log('Created four atlas posters and four focused overviews: ' + visits.countries.size + ' countries/regions, ' + visits.placeCount + ' places; ' + visits.duplicates + ' duplicates and ' + visits.skippedNumeric + ' numeric rows excluded.');
 }
 
-module.exports = { parseVisits, webMercator, worldDivisionBorders, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas };
+module.exports = { countryLabelFits, countryLabelLayout, parseVisits, webMercator, worldDivisionBorders, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas };

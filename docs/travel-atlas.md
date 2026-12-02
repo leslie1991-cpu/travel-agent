@@ -352,3 +352,35 @@ Synthetic regressions cover transforms, bounds, reset, theme parity, pointer
 cancel/drag versus click, keyboard panning/focus and repeated mounting. Real
 mobile/desktop touch, keyboard, focus/overflow and country-hit alignment remain
 browser QA gates, including both languages and themes.
+
+## Sparse world country names
+
+Visible country names are optional context, not another visit marker. Show only
+countries/regions represented by the supplied completed visits, and only when
+the complete source name has a broad, quiet interior inside its own displayed
+polygon. Unvisited countries retain their land, national/state borders and
+underlying source names; their visible context labels are omitted.
+
+The offline generator uses the full bilingual country name, the existing 15px
+artwork type size and conservative glyph allowances. Require at least 40% of
+the label width or one label-height of horizontal clearance, and one height of
+vertical clearance. Test the entire padded rectangle against the actual
+simplified SVG polygon, including holes, concavities and disconnected islands;
+a bounding box alone is insufficient. A collapsed offshore line does not
+invalidate an otherwise valid mainland. Require a compact main landmass, avoid
+visit dots and other labels, and keep clearance inside the world frame. Try
+nearby broad-interior anchors rather than pushing text across a border or
+clamping it into the viewport. If it cannot fit comfortably, omit it. Never
+shrink, wrap, clip or abbreviate the text to retain a name.
+
+Both themes use the same geometry; English and Chinese names are checked
+individually. Sparse labels may differ by language because their complete names
+have different widths. This is an artwork rule: names do not grow back simply
+because the SVG is zoomed. Country pickers, borders, city/region dots, visited
+areas, source records and map framing are preserved. Rebuild all eight SVGs
+and update the shared artwork/hit-layer cache revision. `explore.json` and
+`summary.json` should remain byte-identical for a label-only change.
+
+Synthetic geometry and shipped-artifact tests enforce these rules without
+hardcoded country names or exemptions. Static raster inspection verifies the
+artwork; actual phone/desktop bilingual/light-dark browser QA remains separate.
