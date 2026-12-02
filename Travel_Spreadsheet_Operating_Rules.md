@@ -6,6 +6,11 @@ Every trip spreadsheet may differ. Inspect before editing. Never assume the curr
 ## Editing Authorization
 Follow the standing Sheets authorization in AGENTS.md: make necessary source-data edits within the active task without routine confirmation, verify the readback, and report the changed cells. Preserve newer edits and existing itinerary requirements. Honor later task-specific restrictions; destructive itinerary changes and publishing retain their separate approval requirements.
 
+Apply the [low-friction decision and approval rules](docs/low-friction-operations.md).
+Do not repeat an already resolved content decision because a comparison digest
+changed. Review the exact new diff and bind only the previously authorized scope.
+Bring genuinely new conflicts or unexplained destructive changes to the user.
+
 ## Before Any Write
 Read spreadsheet metadata, target tab, headers, nearby rows, formulas and validations where relevant. Determine formula-derived fields, manually entered fields, sorted/calculated fields and dropdown-controlled fields.
 

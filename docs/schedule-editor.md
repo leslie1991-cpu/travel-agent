@@ -1,5 +1,12 @@
 # Owner scheduling editor
 
+The approved product target is updated by
+[low-friction travel changes](low-friction-operations.md#approved-synchronization-target--not-implemented-by-this-document):
+Leslie and Emily can apply valid scheduling changes immediately, including
+reversible skips for the whole group. The queue-only behavior and MYSELF access
+described below are the current implementation, not the desired final approval
+flow. This documentation does not activate direct writes or two-editor access.
+
 Leslie's approved scope is **time and day changes for individual existing
 stops**, with constraints. Names, descriptions, photos, booking information and
 other content stay fixed. This supersedes the earlier suggestion to expose
