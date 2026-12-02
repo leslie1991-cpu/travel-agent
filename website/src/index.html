@@ -373,6 +373,29 @@
  .travel-atlas .atlas-open{min-height:32px;padding:4px 8px;font-size:var(--text-label);font-weight:var(--weight-label);gap:5px}
  .atlas-art{display:block;position:relative;aspect-ratio:1600/770;border:1px solid var(--border);border-radius:16px;overflow:hidden;background:var(--paper)}
  .atlas-art img{display:block;position:absolute;top:0;left:0;width:100%;height:auto;aspect-ratio:80/47}
+ .atlas-overlay{position:absolute;inset:0}
+ .atlas-overlay svg{display:block;width:100%;height:100%}
+ .atlas-country-hit{fill:transparent;cursor:pointer;stroke:none}
+ .atlas-country-hit:hover,.atlas-country-hit:focus{fill:var(--primary);fill-opacity:.15;stroke:var(--primary);stroke-width:1}
+ .atlas-explore-control{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:var(--text-label);color:var(--muted)}
+ .atlas-explore-control[hidden]{display:none}
+ .atlas-explore-control select{max-width:100%;min-width:0;min-height:var(--action-size-compact);padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);font-size:inherit}
+ .atlas-country-dialog{width:min(920px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--paper);color:var(--ink)}
+ .atlas-country-dialog::backdrop{background:rgb(20 28 24 / .42)}
+ .atlas-dialog-header{display:flex;align-items:flex-start;gap:12px;margin-bottom:12px}
+ .atlas-dialog-header>div{flex:1;min-width:0}
+ .atlas-dialog-header h2{margin:0;font-size:var(--text-section);font-weight:var(--weight-heading)}
+ .atlas-dialog-header p{margin:4px 0 0;font-size:var(--text-support);color:var(--muted)}
+ .atlas-dialog-close{min-height:var(--action-size-compact);min-width:var(--action-size-compact);padding:0;font-size:var(--icon-control);background:transparent;border:0}
+ .atlas-country-map-wrap{position:relative;aspect-ratio:16/10;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+ .atlas-country-map{display:block;width:100%;height:100%}
+ .atlas-country-land{fill:color-mix(in srgb,var(--primary) 9%,var(--paper));stroke:var(--muted);stroke-width:1;vector-effect:non-scaling-stroke}
+ .atlas-place-dot{fill:var(--primary);stroke:var(--paper);stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
+ .atlas-place-active{fill:none;stroke:var(--primary);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none}
+ .atlas-place-label{position:absolute;max-width:min(140px,calc(100% - 16px));transform:translate(-50%,-100%);margin-top:-12px;padding:2px 6px;border-radius:4px;background:var(--paper);color:var(--ink);font-size:var(--text-support);font-weight:var(--weight-medium);line-height:var(--leading-label);overflow-wrap:anywhere;pointer-events:none}
+ .atlas-place-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+ .atlas-place-list button{min-height:var(--action-size-compact);padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);font-size:var(--text-label);border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);max-width:100%;overflow-wrap:anywhere}
+ .atlas-place-list button[aria-pressed=true]{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,var(--paper))}
  .atlas-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:75px;padding:13px 0 4px;text-align:center}
  .atlas-stats[hidden]{display:none}
  .atlas-stats strong{display:block;font-size:var(--text-stat);font-weight:var(--weight-label);font-variant-numeric:tabular-nums;line-height:1.2}
@@ -1159,9 +1182,79 @@ function travelAtlas(){
  const alt=local('World map marking individual places from my completed travels. Regional entries use reference points.','世界地图，逐一标出去过的地方；区域条目使用参考点。');
  const openLink=dark=>'<a class="action atlas-open '+(dark?'atlas-dark':'atlas-light')+'" href="'+asset(dark)+'" target="_blank" rel="noopener" aria-label="'+label+'">'+local('Full size','查看大图')+' <span aria-hidden="true">↗</span></a>';
  return '<section class="travel-atlas" aria-labelledby="travel-atlas-title"><div class="travel-atlas-heading"><h3 id="travel-atlas-title">'+local('Where I’ve been','去过的地方')+'</h3>'+openLink(false)+openLink(true)+'</div>'+
-  [false,true].map(dark=>'<a class="atlas-art '+(dark?'atlas-dark':'atlas-light')+'" href="'+asset(dark)+'" target="_blank" rel="noopener" aria-label="'+label+'"><img src="'+asset(dark)+'" width="1600" height="940" loading="lazy" alt="'+alt+'"></a>').join('')+
+  [false,true].map(dark=>'<div class="atlas-art '+(dark?'atlas-dark':'atlas-light')+'"><img src="'+asset(dark)+'" width="1600" height="940" loading="lazy" alt="'+alt+'"><div class="atlas-overlay"></div></div>').join('')+
+  '<div class="atlas-explore-control" hidden></div>'+
   '<div class="atlas-stats" aria-label="'+local('Travel totals','旅行足迹统计')+'"></div>'+
   '<p class="atlas-caption"><span class="atlas-key">'+local('Places visited','去过的地方')+'</span><a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener">'+local('Map: Natural Earth','地图：Natural Earth')+'</a><a href="https://www.geonames.org/" target="_blank" rel="noopener">'+local('Places: GeoNames','地点：GeoNames')+'</a><a href="https://www.wikidata.org/wiki/Wikidata:Licensing" target="_blank" rel="noopener">Wikidata</a></p></section>';
+}
+function atlasExploreValid(data){
+ const fields=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
+ const coordinate=value=>Number.isFinite(value)&&Math.abs(value)<=3000;
+ if(!fields(data,['v','countries','places'])||data.v!==1||!Array.isArray(data.countries)||!data.countries.length||data.countries.length>300||!Array.isArray(data.places)||!data.places.length||data.places.length>2000)return false;
+ const codes=new Set(),places=new Set();
+ for(const country of data.countries){
+  if(!fields(country,['code','name','path','bounds'])||!/^[A-Z]{3}$/.test(country.code)||codes.has(country.code)||!Array.isArray(country.name)||country.name.length!==2||!country.name.every(name=>typeof name==='string'&&name.length>0&&name.length<=200)||typeof country.path!=='string'||!country.path.length||country.path.length>300000||!/^[MLZ0-9.,-]+$/.test(country.path)||!Array.isArray(country.bounds)||country.bounds.length!==4||!country.bounds.every(coordinate)||country.bounds[0]>=country.bounds[2]||country.bounds[1]>=country.bounds[3])return false;
+  codes.add(country.code);
+ }
+ for(const place of data.places){
+  const identity=place?.country+'/'+place?.name;
+  if(!fields(place,['country','name','kind','point'])||!codes.has(place.country)||typeof place.name!=='string'||!place.name.length||place.name.length>200||!['locality','region','landmark'].includes(place.kind)||!Array.isArray(place.point)||place.point.length!==2||!place.point.every(coordinate)||places.has(identity))return false;
+  places.add(identity);
+ }
+ return true;
+}
+function atlasCountryView(data,code){
+ const country=data.countries.find(country=>country.code===code),places=data.places.filter(place=>place.country===code);
+ if(!country||!places.length)return null;
+ const [left,top,right,bottom]=country.bounds;
+ const x=Math.min(left,...places.map(place=>place.point[0])),y=Math.min(top,...places.map(place=>place.point[1]));
+ const width=Math.max(right,...places.map(place=>place.point[0]))-x,height=Math.max(bottom,...places.map(place=>place.point[1]))-y;
+ const pad=Math.max(width,height)*.1+1;
+ const fitWidth=Math.max(width+pad*2,(height+pad*2)*1.6),fitHeight=fitWidth/1.6;
+ return {country,places,bounds:[x+width/2-fitWidth/2,y+height/2-fitHeight/2,fitWidth,fitHeight]};
+}
+function atlasCountryMarkup(data,code,selected=0){
+ const focus=atlasCountryView(data,code);if(!focus)return '';
+ const {country,places,bounds}=focus,[x,y,width,height]=bounds;
+ const scale=Math.max(width/800,height/500),radius=5*scale;
+ const current=places[selected]??places[0],labelX=(current.point[0]-x)/width*100,labelY=(current.point[1]-y)/height*100;
+ return '<header class="atlas-dialog-header"><div><h2 id="atlas-country-title">'+esc(text(country.name))+'</h2><p>'+places.length+local(' places visited',' 处足迹')+'</p></div><button type="button" class="atlas-dialog-close" data-atlas-close aria-label="'+local('Close map','关闭地图')+'">×</button></header>'+
+  '<div class="atlas-country-map-wrap"><svg class="atlas-country-map" viewBox="'+bounds.join(' ')+'" role="img" aria-label="'+esc(text(country.name)+local(' · places visited',' · 去过的地方'))+'"><path class="atlas-country-land" d="'+country.path+'"/>'+places.map((place,index)=>'<circle class="atlas-place-dot" data-atlas-place="'+index+'" cx="'+place.point[0]+'" cy="'+place.point[1]+'" r="'+radius+'"><title>'+esc(place.name)+'</title></circle>').join('')+
+  '<circle class="atlas-place-active" cx="'+current.point[0]+'" cy="'+current.point[1]+'" r="'+radius*2+'"/></svg><span class="atlas-place-label" style="left:clamp(78px,'+labelX+'%,calc(100% - 78px));top:'+labelY+'%">'+esc(current.name)+'</span></div>'+
+  '<div class="atlas-place-list" aria-label="'+local('Select a place','选择地点')+'">'+places.map((place,index)=>'<button type="button" data-atlas-place="'+index+'" aria-pressed="'+(place===current)+'">'+esc(place.name)+(place.kind==='region'?local(' · region',' · 区域'):'')+'</button>').join('')+'</div>';
+}
+function openAtlasCountry(data,code){
+ if(!atlasCountryView(data,code))return;
+ const previous=document.activeElement,dialog=document.createElement('dialog');
+ dialog.className='atlas-country-dialog';dialog.setAttribute('aria-labelledby','atlas-country-title');dialog.innerHTML=atlasCountryMarkup(data,code);
+ dialog.addEventListener('click',event=>{
+  if(event.target.closest('[data-atlas-close]')){dialog.close();return;}
+  const place=event.target.closest('[data-atlas-place]');
+  if(place){const index=Number(place.dataset.atlasPlace);dialog.innerHTML=atlasCountryMarkup(data,code,index);dialog.querySelector('button[data-atlas-place="'+index+'"]')?.focus();return;}
+  if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();}
+ });
+ dialog.addEventListener('close',()=>{dialog.remove();if(previous?.isConnected)previous.focus();},{once:true});
+ document.body.append(dialog);dialog.showModal();dialog.querySelector('[data-atlas-close]').focus();
+}
+async function mountAtlasExplore(){
+ const root=panel.querySelector('.travel-atlas');if(!root)return;
+ const language=document.documentElement.lang;
+ try{
+  const response=await fetch('/images/travel-history/explore.json');if(!response.ok)throw Error('Atlas unavailable');
+  const data=await response.json();if(!atlasExploreValid(data))throw Error('Invalid atlas');
+  if(!root.isConnected||document.documentElement.lang!==language)return;
+  const countries=data.countries.filter(country=>data.places.some(place=>place.country===country.code)).sort((a,b)=>text(a.name).localeCompare(text(b.name)));
+  const controls=root.querySelector('.atlas-explore-control');
+  controls.innerHTML='<label for="atlas-country-select">'+local('Explore a country','探索国家或地区')+'</label><select id="atlas-country-select"><option value="">'+local('Choose…','请选择…')+'</option>'+countries.map(country=>'<option value="'+country.code+'">'+esc(text(country.name))+'</option>').join('')+'</select>';
+  controls.hidden=false;
+  controls.querySelector('select').addEventListener('change',event=>{if(event.target.value){openAtlasCountry(data,event.target.value);event.target.value='';}});
+  const hits='<svg viewBox="0 0 1600 770" role="group" aria-label="'+local('Choose a visited country on the map','在地图上选择去过的国家或地区')+'">'+countries.map(country=>'<path class="atlas-country-hit" role="button" tabindex="0" data-atlas-country="'+country.code+'" aria-label="'+esc(text(country.name))+'" d="'+country.path+'"><title>'+esc(text(country.name))+'</title></path>').join('')+data.places.map(place=>'<circle class="atlas-country-hit" data-atlas-country="'+place.country+'" cx="'+place.point[0]+'" cy="'+place.point[1]+'" r="7"/>').join('')+'</svg>';
+  root.querySelectorAll('.atlas-overlay').forEach(overlay=>{
+   overlay.innerHTML=hits;
+   overlay.addEventListener('click',event=>{const hit=event.target.closest('[data-atlas-country]');if(hit)openAtlasCountry(data,hit.dataset.atlasCountry);});
+   overlay.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key)){const hit=event.target.closest('[data-atlas-country]');if(hit){event.preventDefault();openAtlasCountry(data,hit.dataset.atlasCountry);}}});
+  });
+ }catch{ /* The static map and full-size link remain available. */ }
 }
 async function renderAtlasStats(){
  const target=panel.querySelector('.atlas-stats');
@@ -1212,6 +1305,7 @@ function about(){
   '<details id="photo-credits"><summary>'+local('Image licenses','图片版权')+'</summary><ul></ul></details></section>';
  renderPhotoCredits();
  renderAtlasStats();
+ mountAtlasExplore();
  window.scrollTo(0,0);
 }
 function renderPhotoCredits(){

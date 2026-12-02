@@ -101,3 +101,31 @@ Verify the About view at phone and desktop widths in both languages/themes befor
 release. Asset inspection and DOM-stub regressions do not replace browser QA.
 Follow the existing PR and Sites release process; this feature does not deploy
 or bypass fresh Sheets/privacy/preservation gates.
+
+## Country drill-down
+
+The About world map has a same-origin SVG hit layer over the original artwork.
+Click or keyboard-activate a visited country to open a native modal focused on its
+outline and completed places. A labelled country picker provides the same action
+for small countries and touch/keyboard users. Place buttons below the map highlight
+the corresponding dot and display its label; names stay readable HTML at phone
+widths. Escape, close and backdrop dismissal restore focus. Both themes inherit
+application colors, and country names/controls follow the selected language.
+Owner-supplied place names remain intact.
+
+The generator also emits `images/travel-history/explore.json`: versioned, derived
+country paths/bounds, bilingual country names and the exact projected place points
+already in the SVGs. This is a display asset, not another editable travel database.
+It contains no bookings, planned destinations, finance or credentials. Regenerate
+it with all four SVGs from the same private input. The client strictly checks its
+shape, bounds, path syntax and identities before rendering. No external tiles,
+map API, key, geocoder or new runtime dependency is needed. An unavailable or
+invalid asset leaves the original static artwork and Full size action usable.
+
+Country focus includes every recorded point, even where the source groups a place
+outside the main outline (for example, a regional entry). Do not omit remote
+territories/points to make a tighter crop or infer visits to unlisted neighbors.
+The popup contains only the selected country's supplied places. Tests check
+filtering, complete focus bounds, escaping, unknown-field rejection, place selection,
+modal close/focus behavior and immutable history. Actual phone/desktop pointer,
+keyboard and visual checks remain required before release.

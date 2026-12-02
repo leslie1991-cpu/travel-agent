@@ -121,6 +121,19 @@ function atlasSummary(geography, visits) {
   return { countries: visits.countries.size, places: visits.placeCount, continents: continents.size };
 }
 
+// Derived display geometry only; the private owner-supplied list remains the input.
+function atlasExplore(geography, visits) {
+  const countries = geography.features.filter(feature => feature.properties.ADM0_A3 !== 'ATA').map(feature => {
+    const p = feature.properties, polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
+    const points = polygons.flatMap(polygon => polygon.flatMap(ring => ring.map(point)));
+    return { code: p.ADM0_A3, name: [p.ADMIN, p.NAME_ZH || p.ADMIN], path: featurePath(feature),
+      bounds: [Math.min(...points.map(p => p[0])), Math.min(...points.map(p => p[1])), Math.max(...points.map(p => p[0])), Math.max(...points.map(p => p[1]))].map(value => Math.round(value * 100) / 100) };
+  });
+  const places = visits.places.map(place => ({ country: place.code, name: place.city, kind: place.kind,
+    point: point([place.longitude, place.latitude]).map(value => Math.round(value * 100) / 100) }));
+  return { v: 1, countries, places };
+}
+
 function renderAtlas(geography, visits, { language = 'en', dark = false } = {}) {
   const zh = language === 'zh', local = (english, chinese) => zh ? chinese : english;
   const palette = dark
@@ -200,7 +213,8 @@ if (require.main === module) {
   fs.mkdirSync(output, { recursive: true });
   for (const [file, svg] of assets) fs.writeFileSync(path.join(output, file), svg);
   fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify(atlasSummary(geography, visits)) + '\n');
+  fs.writeFileSync(path.join(output, 'explore.json'), JSON.stringify(atlasExplore(geography, visits)) + '\n');
   console.log('Created four atlas assets: ' + visits.countries.size + ' countries/regions, ' + visits.placeCount + ' places; ' + visits.duplicates + ' duplicates and ' + visits.skippedNumeric + ' numeric rows excluded.');
 }
 
-module.exports = { parseVisits, equalEarth, renderAtlas, atlasSummary };
+module.exports = { parseVisits, equalEarth, renderAtlas, atlasSummary, atlasExplore };

@@ -1193,7 +1193,7 @@ function checkTravelAtlasAbout() {
       panel, todayPanel: visibility, dateNav: {}, dayHeading: {}, map: null,
       snapshotDate: '2099-01-01', snapshotVersion: 'synthetic-preview', sourceVerifiedAt: null,
       activeTrip: { timezone: 'UTC' }, window: { scrollTo() {} },
-      selectView: value => { selected = value; }, renderPhotoCredits: () => { credits++; }, renderAtlasStats() {}
+      selectView: value => { selected = value; }, renderPhotoCredits: () => { credits++; }, renderAtlasStats() {}, mountAtlasExplore() {}
     }, language);
     ctx.about();
     assert.equal(selected, 'about');
@@ -1206,7 +1206,7 @@ function checkTravelAtlasAbout() {
     for (const dark of [false, true]) {
       const asset = '/images/travel-history/world-visited-' + code + (dark ? '-dark' : '') + '.svg';
       assert.ok(panel.innerHTML.includes('src="' + asset + '"'));
-      assert.equal(panel.innerHTML.split('href="' + asset + '"').length - 1, 2, 'Image and compact action open the full-size artwork');
+      assert.equal(panel.innerHTML.split('href="' + asset + '"').length - 1, 1, 'Compact action preserves full-size artwork while the map supports country drill-down');
     }
     assert.equal((panel.innerHTML.match(/class="travel-atlas"/g) ?? []).length, 1);
     assert.match(panel.innerHTML, language === 'en' ? /Where I’ve been/ : /去过的地方/);

@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { equalEarth, parseVisits, renderAtlas, atlasSummary } = require('./create-travel-atlas.cjs');
+const vm = require('node:vm');
+const { equalEarth, parseVisits, renderAtlas, atlasSummary, atlasExplore } = require('./create-travel-atlas.cjs');
 
 // Invented places and simple geometry; no personal travel records in fixtures.
 function country(code, name, longitude, sovereign = code) {
@@ -95,3 +96,59 @@ for (const language of ['en', 'zh']) for (const dark of [false, true]) {
   assert.ok(Buffer.byteLength(svg) < 450_000, 'Keep the static atlas small enough for mobile');
 }
 console.log('Travel atlas passed: deduplication, no invented countries, sourced place coordinates, no country shading, coordinate/conflict guards, projection, escaped offline SVGs and both languages/themes.');
+
+// Exercise the actual country explorer with synthetic places and geometry.
+const template = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
+const element = () => ({ addEventListener() {}, querySelectorAll: () => [], classList: { add() {}, toggle() {} } });
+const context = vm.createContext({ document: { documentElement: { lang: 'en' }, getElementById: element, querySelectorAll: () => [], querySelector: element },
+  URL, URLSearchParams, Intl, Date, AbortSignal, Map, window: { matchMedia: () => ({ matches: false }) }, localStorage: { getItem: () => null } });
+vm.runInContext(template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/, '\n'), context);
+const explore = atlasExplore(geography, visits), frozen = JSON.stringify(explore);
+assert.equal(context.atlasExploreValid(explore), true);
+assert.equal(context.atlasCountryView(explore, 'AAA').places.length, 2);
+assert.equal(context.atlasCountryView(explore, 'BBB').places.length, 1);
+assert.equal(context.atlasCountryView(explore, 'DDD'), null, 'Unvisited countries cannot invent a history');
+assert.equal(context.atlasCountryView(explore, 'ZZZ'), null);
+const focused = context.atlasCountryView(explore, 'AAA');
+assert.ok(focused.places.every(place => place.point[0] >= focused.bounds[0] && place.point[0] <= focused.bounds[0] + focused.bounds[2]), 'Regional points beyond the main outline stay visible');
+for (const language of ['en', 'zh-Hans']) {
+  context.document.documentElement.lang = language;
+  const markup = context.atlasCountryMarkup(explore, 'BBB');
+  assert.match(markup, /Garden &lt;script&gt;/);
+  assert.doesNotMatch(markup, /River &amp; Hill|<script/);
+  assert.equal((markup.match(/class="atlas-place-dot"/g) ?? []).length, 1);
+  assert.match(markup, /data-atlas-close/);
+  assert.match(markup, /aria-pressed="true"/);
+  assert.match(markup, /id="atlas-country-title"/);
+}
+assert.match(context.atlasCountryMarkup(explore, 'AAA', 1), /data-atlas-place="1" aria-pressed="true"/);
+for (const mutate of [data => data.places[0].country = 'ZZZ', data => data.places[0].point[0] = NaN,
+  data => data.countries[0].path = '<script>', data => data.places.push(data.places[0]),
+  data => data.countries[0].unexpected = true, data => data.places[0].point.push(0)]) {
+  const invalid = structuredClone(explore); mutate(invalid); assert.equal(context.atlasExploreValid(invalid), false);
+}
+assert.equal(JSON.stringify(explore), frozen, 'Drill-down never mutates completed history');
+const events = new Map(); let shown = 0, removed = 0, restoredFocus = 0, appended = 0, controlFocus = 0;
+const popup = { innerHTML: '', setAttribute(key, value) { assert.equal(key, 'aria-labelledby'); assert.equal(value, 'atlas-country-title'); },
+  addEventListener(event, callback) { events.set(event, callback); }, showModal() { shown++; }, remove() { removed++; },
+  close() { events.get('close')(); }, querySelector() { return { focus() { controlFocus++; } }; } };
+context.document = { documentElement: { lang: 'en' }, activeElement: { isConnected: true, focus() { restoredFocus++; } },
+  createElement(tag) { assert.equal(tag, 'dialog'); return popup; }, body: { append(element) { assert.equal(element, popup); appended++; } } };
+context.openAtlasCountry(explore, 'AAA');
+assert.equal(shown, 1); assert.equal(appended, 1); assert.equal(controlFocus, 1);
+events.get('click')({ target: { closest: selector => selector === '[data-atlas-place]' ? { dataset: { atlasPlace: '1' } } : null } });
+assert.match(popup.innerHTML, /data-atlas-place="1" aria-pressed="true"/);
+assert.equal(controlFocus, 2, 'Place selection retains focus after updating the marker');
+events.get('click')({ target: { closest: selector => selector === '[data-atlas-close]' ? {} : null } });
+assert.equal(removed, 1); assert.equal(restoredFocus, 1, 'Closing restores focus to the map or picker');
+context.openAtlasCountry(explore, 'DDD'); assert.equal(shown, 1, 'Unknown/unvisited countries do not open an empty dialog');
+const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, '../dist/images/travel-history/explore.json'), 'utf8'));
+assert.equal(context.atlasExploreValid(shipped), true);
+assert.equal(shipped.places.length, summary.places);
+assert.equal(new Set(shipped.places.map(place => place.country)).size, summary.countries);
+for (const place of shipped.places) {
+  const view = context.atlasCountryView(shipped, place.country);
+  assert.ok(place.point[0] >= view.bounds[0] && place.point[0] <= view.bounds[0] + view.bounds[2] &&
+    place.point[1] >= view.bounds[1] && place.point[1] <= view.bounds[1] + view.bounds[3]);
+}
+console.log('Country explorer passed: place-only filtering, complete focus bounds, bilingual escaped markup, immutable history and strict display-data validation. Browser interaction remains separate.');
