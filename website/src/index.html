@@ -396,9 +396,11 @@
  .atlas-visit-area{fill:var(--primary);fill-opacity:.25;stroke:var(--primary);stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
  .atlas-visit-area.is-selected{fill-opacity:.4;stroke-width:2}
  .atlas-place-label{position:absolute;max-width:min(140px,calc(100% - 16px));transform:translate(-50%,-100%);margin-top:-12px;padding:2px 6px;border-radius:4px;background:var(--paper);color:var(--ink);font-size:var(--text-support);font-weight:var(--weight-medium);line-height:var(--leading-label);overflow-wrap:anywhere;pointer-events:none}
+ .atlas-frame-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+ .atlas-frame-note{color:var(--muted);font-size:var(--text-label)}
  .atlas-place-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
- .atlas-place-list button{min-height:var(--action-size-compact);padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);font-size:var(--text-label);border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);max-width:100%;overflow-wrap:anywhere}
- .atlas-place-list button[aria-pressed=true]{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,var(--paper))}
+ .atlas-place-list button,.atlas-frame-actions button{min-height:var(--action-size-compact);padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);font-size:var(--text-label);border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);max-width:100%;overflow-wrap:anywhere}
+ .atlas-place-list button[aria-pressed=true],.atlas-frame-actions button[aria-pressed=true]{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,var(--paper))}
  .atlas-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:75px;padding:13px 0 4px;text-align:center}
  .atlas-stats[hidden]{display:none}
  .atlas-stats strong{display:block;font-size:var(--text-stat);font-weight:var(--weight-label);font-variant-numeric:tabular-nums;line-height:1.2}
@@ -1226,36 +1228,73 @@ function atlasExploreValid(data){
  }
  return true;
 }
-function atlasCountryView(data,code){
+function atlasLandGroups(path){
+ const parts=(path.match(/M[^M]+/g)??[]).map(ring=>{
+  const points=[...ring.matchAll(/(-?[0-9.]+),(-?[0-9.]+)/g)].map(match=>[Number(match[1]),Number(match[2])]);
+  const area=Math.abs(points.reduce((sum,p,index)=>{const next=points[(index+1)%points.length];return sum+p[0]*next[1]-next[0]*p[1];},0))/2;
+  return {area,bounds:[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))]};
+ }).sort((a,b)=>b.area-a.area),groups=[];
+ while(parts.length){
+  const first=parts.shift(),box=[...first.bounds],gap=Math.max(box[2]-box[0],box[3]-box[1])*.08;
+  let area=first.area,changed=true;
+  while(changed){changed=false;for(let i=parts.length-1;i>=0;i--){const b=parts[i].bounds;
+   if(b[0]<=box[2]+gap&&b[2]>=box[0]-gap&&b[1]<=box[3]+gap&&b[3]>=box[1]-gap){
+    area+=parts[i].area;box[0]=Math.min(box[0],b[0]);box[1]=Math.min(box[1],b[1]);box[2]=Math.max(box[2],b[2]);box[3]=Math.max(box[3],b[3]);parts.splice(i,1);changed=true;
+   }
+  }}groups.push({bounds:box,area});
+ }
+ return groups.sort((a,b)=>b.area-a.area);
+}
+function atlasCountryView(data,code,selected=null,allAreas=true){
  const country=data.countries.find(country=>country.code===code),places=data.places.filter(place=>place.country===code);
  if(!country||!places.length)return null;
- const [left,top,right,bottom]=country.bounds;
- const x=Math.min(left,...places.map(place=>place.area?.bounds[0]??place.point[0])),y=Math.min(top,...places.map(place=>place.area?.bounds[1]??place.point[1]));
- const width=Math.max(right,...places.map(place=>place.area?.bounds[2]??place.point[0]))-x,height=Math.max(bottom,...places.map(place=>place.area?.bounds[3]??place.point[1]))-y;
+ let land=country.bounds,visible=places;
+ if(!allAreas){
+  const groups=atlasLandGroups(country.path),main=groups[0];
+  const current=places[selected]??places[0],contains=(b,p)=>p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3];
+  let target=main;
+  if(current.area){
+   const areaGroups=atlasLandGroups(current.area.path),largest=areaGroups[0];
+   if(largest&&!contains(main.bounds,[(largest.bounds[0]+largest.bounds[2])/2,(largest.bounds[1]+largest.bounds[3])/2]))target=largest;
+  }else if(!contains(main.bounds,current.point)){
+   target=groups.find(group=>contains(group.bounds,current.point))??{bounds:[current.point[0]-4,current.point[1]-4,current.point[0]+4,current.point[1]+4]};
+  }
+  land=target.bounds;
+  visible=places.filter(place=>contains(land,place.point)&&!place.area);
+ }
+ const [left,top,right,bottom]=land;
+ const x=Math.min(left,...visible.map(place=>place.area?.bounds[0]??place.point[0])),y=Math.min(top,...visible.map(place=>place.area?.bounds[1]??place.point[1]));
+ const width=Math.max(right,...visible.map(place=>place.area?.bounds[2]??place.point[0]))-x,height=Math.max(bottom,...visible.map(place=>place.area?.bounds[3]??place.point[1]))-y;
  const pad=Math.max(width,height)*.1+1;
  const fitWidth=Math.max(width+pad*2,(height+pad*2)*1.6),fitHeight=fitWidth/1.6;
  return {country,places,bounds:[x+width/2-fitWidth/2,y+height/2-fitHeight/2,fitWidth,fitHeight]};
 }
-function atlasCountryMarkup(data,code,selected=0){
- const focus=atlasCountryView(data,code);if(!focus)return '';
+function atlasCountryMarkup(data,code,selected=0,allAreas=false){
+ const focus=atlasCountryView(data,code,selected,allAreas);if(!focus)return '';
  const {country,places,bounds}=focus,[x,y,width,height]=bounds;
  const neighbours=data.countries.filter(other=>other.code!==code&&other.bounds[0]<=x+width&&other.bounds[2]>=x&&other.bounds[1]<=y+height&&other.bounds[3]>=y);
  const context=neighbours.map(other=>'<path class="atlas-country-context" aria-hidden="true" data-context-country="'+other.code+'" d="'+other.path+'"/>').join('');
  const scale=Math.max(width/800,height/500),radius=5*scale;
- const current=places[selected]??places[0],labelX=(current.point[0]-x)/width*100,labelY=(current.point[1]-y)/height*100;
+ const current=places[selected]??places[0],labelPoint=current.point[0]>=x&&current.point[0]<=x+width&&current.point[1]>=y&&current.point[1]<=y+height?current.point:[x+width/2,y+height/2];
+ const labelX=(labelPoint[0]-x)/width*100,labelY=(labelPoint[1]-y)/height*100;
+ const outside=places.filter(place=>{const b=place.area?.bounds??[...place.point,...place.point];return b[0]<x||b[1]<y||b[2]>x+width||b[3]>y+height;}).length;
  return '<header class="atlas-dialog-header"><div><h2 id="atlas-country-title">'+esc(text(country.name))+'</h2><p>'+places.length+local(' places visited',' 处足迹')+'</p></div><button type="button" class="atlas-dialog-close" data-atlas-close aria-label="'+local('Close map','关闭地图')+'">×</button></header>'+
+  '<div class="atlas-frame-actions" role="group" aria-label="'+local('Map framing','地图范围')+'"><button type="button" data-atlas-frame="focus" aria-pressed="'+!allAreas+'">'+local('Focused map','聚焦地图')+'</button><button type="button" data-atlas-frame="all" aria-pressed="'+allAreas+'">'+local('All areas','全部区域')+'</button>'+(outside?'<span class="atlas-frame-note">'+outside+local((outside===1?' place':' places')+' beyond this view · select a place to focus',' 处足迹位于此视图之外 · 选择地点可聚焦')+'</span>':'')+'</div>'+
   '<div class="atlas-country-map-wrap"><svg class="atlas-country-map" viewBox="'+bounds.join(' ')+'" role="img" aria-label="'+esc(text(country.name)+local(' · places visited',' · 去过的地方'))+'">'+context+'<path class="atlas-country-land" d="'+country.path+'"/>'+places.map((place,index)=>place.area?'<path class="atlas-visit-area'+(place===current?' is-selected':'')+'" data-atlas-place="'+index+'" d="'+place.area.path+'"><title>'+esc(place.name)+'</title></path>':'').join('')+places.map((place,index)=>place.area?'':'<circle class="atlas-place-dot" data-atlas-place="'+index+'" cx="'+place.point[0]+'" cy="'+place.point[1]+'" r="'+radius+'"><title>'+esc(place.name)+'</title></circle>').join('')+
   (current.area?'':'<circle class="atlas-place-active" cx="'+current.point[0]+'" cy="'+current.point[1]+'" r="'+radius*2+'"/>')+'</svg><span class="atlas-place-label" style="left:clamp(78px,'+labelX+'%,calc(100% - 78px));top:'+labelY+'%">'+esc(current.name)+'</span></div>'+
   '<div class="atlas-place-list" aria-label="'+local('Select a place','选择地点')+'">'+places.map((place,index)=>'<button type="button" data-atlas-place="'+index+'" aria-pressed="'+(place===current)+'">'+esc(place.name)+(place.area?' · '+local({state:'state',island:'island',region:'region',country:'country'}[place.area.level],{state:'州',island:'岛屿',region:'区域',country:'国家'}[place.area.level]):'')+'</button>').join('')+'</div>';
 }
 function openAtlasCountry(data,code){
  if(!atlasCountryView(data,code))return;
+ let selected=0,allAreas=false;
  const previous=document.activeElement,dialog=document.createElement('dialog');
  dialog.className='atlas-country-dialog';dialog.setAttribute('aria-labelledby','atlas-country-title');dialog.innerHTML=atlasCountryMarkup(data,code);
  dialog.addEventListener('click',event=>{
   if(event.target.closest('[data-atlas-close]')){dialog.close();return;}
+  const frame=event.target.closest('[data-atlas-frame]');
+  if(frame){allAreas=frame.dataset.atlasFrame==='all';dialog.innerHTML=atlasCountryMarkup(data,code,selected,allAreas);dialog.querySelector('[data-atlas-frame="'+frame.dataset.atlasFrame+'"]')?.focus();return;}
   const place=event.target.closest('[data-atlas-place]');
-  if(place){const index=Number(place.dataset.atlasPlace);dialog.innerHTML=atlasCountryMarkup(data,code,index);dialog.querySelector('button[data-atlas-place="'+index+'"]')?.focus();return;}
+  if(place){selected=Number(place.dataset.atlasPlace);dialog.innerHTML=atlasCountryMarkup(data,code,selected,allAreas);dialog.querySelector('button[data-atlas-place="'+selected+'"]')?.focus();return;}
   if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();}
  });
  dialog.addEventListener('close',()=>{dialog.remove();if(previous?.isConnected)previous.focus();},{once:true});

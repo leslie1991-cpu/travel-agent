@@ -149,7 +149,7 @@ for (const language of ['en', 'zh-Hans']) {
   assert.match(markup, /id="atlas-country-title"/);
 }
 // Geographic context is independent of completed visits and never reframes the focus.
-const withContext=structuredClone(explore),[fx,fy,fw,fh]=focused.bounds;
+const withContext=structuredClone(explore),[fx,fy,fw,fh]=context.atlasCountryView(explore,'AAA',0,false).bounds;
 const rectangle=(code,x,y)=>({code,name:[code,code],bounds:[x,y,x+2,y+2],path:'M'+x+','+y+'L'+(x+2)+','+y+'L'+(x+2)+','+(y+2)+'L'+x+','+(y+2)+'Z'});
 withContext.countries.push(rectangle('EEE',fx+1,fy+1),rectangle('FFF',fx+fw+20,fy+fh+20));
 const contextBefore=JSON.stringify(withContext);
@@ -167,6 +167,31 @@ for(const language of ['en','zh-Hans'])for(const theme of ['light','dark']){
  assert.ok(!markup.includes('data-atlas-country='),'Context land has no navigation/visit action');
 }
 assert.equal(JSON.stringify(withContext),contextBefore,'Context rendering preserves all history and geometry');
+// A far-off island must not shrink the mainland to a tiny speck.
+const scattered={v:3,worldViewBox:[-20,-20,1600,840],countries:[{code:'AAA',name:['Example country','示例国家'],path:'M0,0L100,0L100,80L0,80ZM800,20L820,20L820,40L800,40Z',bounds:[0,0,820,80]}],places:[
+ {country:'AAA',name:'Mainland city',kind:'locality',point:[30,40],area:null},
+ {country:'AAA',name:'Remote island',kind:'locality',point:[810,30],area:null}
+]};
+const scatteredBefore=JSON.stringify(scattered);
+assert.equal(context.atlasExploreValid(scattered),true);
+const full=context.atlasCountryView(scattered,'AAA'),main=context.atlasCountryView(scattered,'AAA',0,false),island=context.atlasCountryView(scattered,'AAA',1,false);
+assert.ok(main.bounds[2]<full.bounds[2]/4,'Mainland uses the map instead of fitting remote islands');
+assert.ok(inside([0,0,100,80],main.bounds),'Mainland remains fully visible');
+assert.ok(inside([800,20,820,40],island.bounds),'Selecting a remote place focuses its actual island');
+assert.ok(scattered.places.every(p=>inside([...p.point,...p.point],full.bounds)),'All areas retains every place');
+for(const lang of ['en','zh-Hans']){
+ context.document.documentElement.lang=lang;
+ const focusedMarkup=context.atlasCountryMarkup(scattered,'AAA'),allMarkup=context.atlasCountryMarkup(scattered,'AAA',0,true);
+ assert.ok(focusedMarkup.includes('viewBox="'+main.bounds.join(' ')+'"'));
+ assert.ok(allMarkup.includes('viewBox="'+full.bounds.join(' ')+'"'));
+ assert.match(focusedMarkup,/data-atlas-frame="focus" aria-pressed="true"/);
+ assert.match(allMarkup,/data-atlas-frame="all" aria-pressed="true"/);
+ assert.equal((focusedMarkup.match(/<button[^>]*data-atlas-place=/g)??[]).length,2,'Every place stays reachable');
+ assert.match(focusedMarkup,/atlas-frame-note/,'Focused view discloses offscreen places');
+ assert.doesNotMatch(allMarkup,/class="atlas-frame-note"/,'Complete view has no offscreen-place warning');
+}
+assert.equal(JSON.stringify(scattered),scatteredBefore,'Framing does not change history');
+
 assert.match(template,/\.atlas-country-land\{[^}]*stroke:var\(--primary\);stroke-width:2;/);
 assert.match(template,/\.atlas-country-context\{[^}]*stroke-width:\.75;[^}]*pointer-events:none/);
 assert.match(template,/\.atlas-country-map\{[^}]*overflow:hidden;border-radius:inherit/,'Clip context at the rounded map viewport');
@@ -197,6 +222,13 @@ assert.equal(shown, 1); assert.equal(appended, 1); assert.equal(controlFocus, 1)
 events.get('click')({ target: { closest: selector => selector === '[data-atlas-place]' ? { dataset: { atlasPlace: '1' } } : null } });
 assert.match(popup.innerHTML, /data-atlas-place="1" aria-pressed="true"/);
 assert.equal(controlFocus, 2, 'Place selection retains focus after updating the marker');
+events.get('click')({target:{closest:selector=>selector==='[data-atlas-frame]'?{dataset:{atlasFrame:'all'}}:null}});
+assert.match(popup.innerHTML,/data-atlas-frame="all" aria-pressed="true"/);
+assert.ok(popup.innerHTML.includes('viewBox="'+focused.bounds.join(' ')+'"'),'All areas uses complete framing');
+events.get('click')({target:{closest:selector=>selector==='[data-atlas-frame]'?{dataset:{atlasFrame:'focus'}}:null}});
+assert.match(popup.innerHTML,/data-atlas-frame="focus" aria-pressed="true"/);
+assert.match(popup.innerHTML,/data-atlas-place="1" aria-pressed="true"/,'Frame toggle keeps the selected place');
+
 events.get('click')({ target: { closest: selector => selector === '[data-atlas-close]' ? {} : null } });
 assert.equal(removed, 1); assert.equal(restoredFocus, 1, 'Closing restores focus to the map or picker');
 context.openAtlasCountry(explore, 'DDD'); assert.equal(shown, 1, 'Unknown/unvisited countries do not open an empty dialog');

@@ -144,9 +144,16 @@ user-controlled disclosure/filter state across language/theme changes.
 
 - Trip quizzes use [the shared quiz standard](../docs/trip-quiz-standard.md): Launch quiz has no count caption and opens a compact theme chooser first. Topic-icon cards show explicit Not started/Continue/Done status, scores and a checkmark/tint for completion; never rely on colour alone. A small source-driven player selector separates people on the same browser. Keep an accessible Themes action on questions/results, shared typography/palette and restrained padding. Choosing an answer immediately advances without correctness feedback. A compact numbered bar below the answers revisits previous questions and allows edits before completion; all correct answers/explanations and the score appear only at the end. Retakes hide the answer key again. Keep the browser-local leaderboard compact: a collapsed semantic table on the chooser, an open per-theme table after results, shared type roles, restrained insets, selected-player highlighting and explicit local-only scope. Local storage retains answers on this browser. An explicitly configured and verified quiz-results service may show shared progress and rankings; label its actual state, keep unread remote results unknown, and show prepared unplayed participants without fake zero scores. Never imply account verification or successful sync from local-only results. Never duplicate real questions in code.
 
-Country-map popups keep the selected country centred in its existing complete
+Country-map popups keep the selected geographic group centred in a useful
 focus frame with a stronger accent outline. Fill surrounding space with muted
 neighbouring geography from the same map data; do not isolate the country on a
 blank canvas. Context land does not imply a visit and adds no place markers or
 counts. Keep the selected country's clickable dots, area highlights and place
 labels above that context, preserving all supplied geographic granularity.
+
+Do not shrink a country’s main landmass to fit remote islands or dateline
+fragments. Use Focused map for a readable main/selected land group and provide
+All areas for the complete extent. Every supplied place stays selectable;
+selecting a distant place focuses it, with an explicit offscreen-place count
+when records lie beyond the focused view. Never delete or relocate history
+to improve the crop.
