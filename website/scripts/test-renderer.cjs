@@ -1220,7 +1220,7 @@ function checkTravelAtlasAbout() {
       panel, todayPanel: visibility, dateNav: {}, dayHeading: {}, map: null,
       snapshotDate: '2099-01-01', snapshotVersion: 'synthetic-preview', sourceVerifiedAt: null,
       activeTrip: { timezone: 'UTC' }, window: { scrollTo() {} },
-      selectView: value => { selected = value; }, renderPhotoCredits: () => { credits++; }, renderAtlasStats() {}, mountAtlasExplore() {}
+      feedStatus: () => '', selectView: value => { selected = value; }, renderPhotoCredits: () => { credits++; }, renderAtlasStats() {}, mountAtlasExplore() {}
     }, language);
     ctx.about();
     assert.equal(selected, 'about');

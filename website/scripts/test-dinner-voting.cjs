@@ -45,12 +45,13 @@ const beforeSetup=JSON.stringify(tabs.get('Dinner Votes').rows);server.setupDinn
 // Client tests execute the shipped script using two independent stores.
 tabs.get('Dinner Votes').rows=[headers.slice()];writes.length=0;
 const template=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),script=template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n');
-let offline=false,loseReply=false,invalidReply=false;
+let offline=false,loseReply=false,invalidReply=false,holdPost=null;
 function browser(store=new Map(),input=trip){
  const nodes=new Map(),element=id=>{if(!nodes.has(id))nodes.set(id,{listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},querySelector:()=>null,querySelectorAll:()=>[],classList:{add(){},toggle(){}}});return nodes.get(id);};
  const document={documentElement:{lang:'en'},getElementById:element,querySelector:()=>null,querySelectorAll:()=>[]};
  const ctx=vm.createContext({document,URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,crypto:{randomUUID:()=>crypto.randomUUID()},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},fetch:async(url,options)=>{
   assert.equal(options.credentials,'omit');assert.equal(options.mode,'cors');if(offline)throw Error('Offline');
+  if(options.method==='POST'&&holdPost){const gate=holdPost;holdPost=null;gate.started();await gate.wait;}
   const result=options.method==='POST'?post(JSON.parse(options.body)):get();if(options.method==='POST'&&loseReply){loseReply=false;throw Error('Reply lost after save');}
   return {ok:true,type:'cors',json:async()=>invalidReply?{v:1,ok:true,trip:'wrong',catalog:[],votes:[]}:result};
  }});
@@ -65,13 +66,38 @@ async function main(){
  assert.equal(Object.values(a.dinnerVoteContext(a.dinner,date).state.records).filter(row=>row.choice.includes(choice)).length,2,'Two devices share acknowledged counts');
  await a.castDinnerVote(a.dinner,date,other);await b.syncDinnerVotes(b.dinner,date);assert.deepEqual(copy(b.dinnerVoteContext(b.dinner,date).state.records.alpha.choice),[choice,other].sort(),'Voting for a second cuisine retains the first vote');
  await a.castDinnerVote(a.dinner,date,other);assert.deepEqual(copy(a.dinnerVoteContext(a.dinner,date).state.records.alpha.choice),[choice]);
- offline=true;await a.castDinnerVote(a.dinner,date,choice);assert.ok(a.dinnerVoteContext(a.dinner,date).state.pending);assert.deepEqual(copy(a.dinnerVoteContext(a.dinner,date).state.records.alpha.choice),[choice],'Pending withdrawal does not alter acknowledged counts');offline=false;
+ offline=true;await a.castDinnerVote(a.dinner,date,choice);assert.ok(Object.keys(a.dinnerVoteContext(a.dinner,date).state.intents.alpha).length);assert.deepEqual(copy(a.dinnerVoteContext(a.dinner,date).state.records.alpha.choice),[choice],'Pending withdrawal does not alter acknowledged counts');offline=false;
  const reopened=browser(a.store);await reopened.syncDinnerVotes(reopened.dinner,date);assert.equal(reopened.dinnerVoteContext(reopened.dinner,date).state.pending,null);assert.deepEqual(copy(reopened.dinnerVoteContext(reopened.dinner,date).state.records.alpha.choice),[]);
  loseReply=true;await reopened.castDinnerVote(reopened.dinner,date,other);assert.ok(reopened.dinnerVoteContext(reopened.dinner,date).state.pending);
  const uncertain=browser(a.store),rows=tabs.get('Dinner Votes').rows.length;await uncertain.syncDinnerVotes(uncertain.dinner,date);assert.equal(tabs.get('Dinner Votes').rows.length,rows);assert.equal(uncertain.dinnerVoteContext(uncertain.dinner,date).state.pending,null,'Unknown save outcome recovers idempotently after reload');
  const stale=browser();stale.store.set('emilie-profile:v1','alpha');await stale.syncDinnerVotes(stale.dinner,date);
- await uncertain.castDinnerVote(uncertain.dinner,date,other);await stale.castDinnerVote(stale.dinner,date,choice);assert.equal(stale.dinnerVoteContext(stale.dinner,date).state.error,'revision_conflict','Stale device cannot silently replace a newer vote');
+ await uncertain.castDinnerVote(uncertain.dinner,date,other);await stale.castDinnerVote(stale.dinner,date,choice);assert.equal(stale.dinnerVoteContext(stale.dinner,date).state.error,'','Explicit choice intent can rebase without replacing a newer ballot');
  invalidReply=true;await b.syncDinnerVotes(b.dinner,date);assert.equal(b.dinnerVoteContext(b.dinner,date).state.error,'invalid_reply');invalidReply=false;
+ // Multiple rapid choices remain interactive during a POST and survive reload.
+ const rapid=browser();rapid.store.set('emilie-profile:v1','beta');await rapid.syncDinnerVotes(rapid.dinner,date);
+ let releasePost,startedPost;const enteredPost=new Promise(resolve=>{startedPost=resolve;});
+ holdPost={started:startedPost,wait:new Promise(resolve=>{releasePost=resolve;})};
+ const firstTap=rapid.castDinnerVote(rapid.dinner,date,other);await enteredPost;
+ await rapid.castDinnerVote(rapid.dinner,date,choice);
+ assert.equal(rapid.dinnerCanVote(rapid.dinnerVoteContext(rapid.dinner,date)),true);
+ const desired=copy(rapid.dinnerDesired(rapid.dinnerVoteContext(rapid.dinner,date)));
+ releasePost();await firstTap;
+ assert.deepEqual(copy(rapid.dinnerVoteContext(rapid.dinner,date).state.records.beta.choice),desired);
+ // A competing phone can change an unrelated choice after our GET. Rebase only
+ // our explicit toggle and retain that remote selection.
+ const raceA=browser(),raceB=browser();raceA.store.set('emilie-profile:v1','alpha');raceB.store.set('emilie-profile:v1','alpha');
+ await raceA.syncDinnerVotes(raceA.dinner,date);await raceB.syncDinnerVotes(raceB.dinner,date);
+ // Establish a clear base for the two-choice concurrency scenario.
+ for(const id of [choice,other])if(raceA.dinnerDesired(raceA.dinnerVoteContext(raceA.dinner,date)).includes(id))await raceA.castDinnerVote(raceA.dinner,date,id);
+ await raceB.syncDinnerVotes(raceB.dinner,date);
+ let releaseRace,startRace;const raceEntered=new Promise(resolve=>{startRace=resolve;});
+ holdPost={started:startRace,wait:new Promise(resolve=>{releaseRace=resolve;})};
+ const inFlight=raceA.castDinnerVote(raceA.dinner,date,choice);await raceEntered;
+ await raceB.castDinnerVote(raceB.dinner,date,other);releaseRace();await inFlight;
+ assert.deepEqual(copy(raceA.dinnerVoteContext(raceA.dinner,date).state.records.alpha.choice),[choice,other].sort(),'Concurrent unrelated choice survives rebase');
+ offline=true;await raceA.castDinnerVote(raceA.dinner,date,choice);await raceA.castDinnerVote(raceA.dinner,date,other);offline=false;
+ const reloadRapid=browser(raceA.store);await reloadRapid.syncDinnerVotes(reloadRapid.dinner,date);
+ assert.deepEqual(copy(reloadRapid.dinnerVoteContext(reloadRapid.dinner,date).state.records.alpha.choice),[],'Multiple offline withdrawals survive reload');
  const original=get(),reply=copy(original);reply.votes.push(copy(reply.votes[0]));assert.throws(()=>a.dinnerReply(reply,a.dinnerVoteContext(a.dinner,date)),/invalid_reply/);
  const reordered=copy(a.dinner);reordered.groups[0][1].reverse();assert.equal(a.dinnerVoteContext(reordered,date).fingerprint,ballot.fingerprint,'Reordering choices preserves identity');
  const duplicate=copy(a.dinner);duplicate.groups.push([pair('Other group','其他'),[copy(duplicate.groups[0][1][0])]]);assert.equal(a.dinnerVoteContext(duplicate,date).fingerprint,ballot.fingerprint,'Repeated display of a restaurant cannot create extra votes');
@@ -104,7 +130,7 @@ async function main(){
  for(const lang of ['en','zh-Hans']){local.document.documentElement.lang=lang;const markup=local.dinnerOptions(local.dinner,date);assert.doesNotMatch(markup,/data-dinner-player/);assert.equal((markup.match(/data-dinner-choice=/g)||[]).length,2);assert.match(markup,/<a href=/);assert.ok(markup.includes('Restaurant alpha')&&markup.includes('Restaurant beta'));}
 
  // A saved v1 request with an unknown outcome retains its request/hash and replays safely.
- const legacyPending=payload({player:'beta',choice,before:b.dinnerVoteContext(b.dinner,date).state.records.beta.revision});
+ const legacyPending=payload({player:'beta',choice,before:get().votes.find(row=>row.player==='beta').revision});
  const legacySaved=post(legacyPending);assert.equal(legacySaved.ok,true);
  const legacyPendingStore=new Map([['emilie-profile:v1','beta']]);
  const legacyPendingClient=browser(legacyPendingStore),legacyPendingContext=legacyPendingClient.dinnerVoteContext(legacyPendingClient.dinner,date);

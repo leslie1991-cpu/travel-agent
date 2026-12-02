@@ -46,9 +46,10 @@ assert.equal(post(payload()).rows[0].answered,3);assert.equal(post(payload()).ro
 assert.equal(post(payload({revision:2,correct:1})).ok,true);assert.equal(post(payload({revision:2,correct:2})).error,'revision_conflict');assert.equal(post(payload({revision:3,submitted:2})).error,'attempt_conflict');
 assert.equal(post(payload()).ok,true,'Older revisions cannot overwrite newer progress');
 let result=post(payload({revision:3,submitted:10,correct:8}));assert.equal(result.rows[0].best,8);assert.equal(result.rows[0].last,8);
-assert.equal(post(payload({revision:4,submitted:10,correct:8})).ok,true,'Unchanged completed answers remain idempotent across revisions');assert.equal(post(payload({revision:4,submitted:10,correct:10})).error,'attempt_conflict');
+assert.equal(post(payload({revision:4,submitted:10,correct:8})).ok,true,'Unchanged completed answers remain idempotent across revisions');assert.equal(post(payload({revision:5,submitted:10,correct:10})).error,'attempt_conflict');
 result=post(payload({attempt:'attempt-synthetic-00000002',submitted:10,correct:2}));assert.equal(result.rows[0].best,8);assert.equal(result.rows[0].last,2);
 result=post(payload({attempt:'attempt-synthetic-00000003',submitted:10,correct:10}));assert.equal(result.rows[0].best,10);
+assert.equal(post(payload({revision:5,submitted:10,correct:8})).rows[0].last,10,'Retrying an older completed attempt does not make it the latest completion');
 assert.doesNotMatch(JSON.stringify(result),/PRIVATE_SENTINEL|answers|booking|Workbook|Player Alpha/,'Public sync replies contain only allowed score summaries');
 assert.ok(!reads.some(([name,r,c])=>name==='Website Data'&&c===13&&r===sourceRows.length),'Backend does not read bookings config');
 locked=true;assert.equal(post(payload()).error,'busy');locked=false;
@@ -59,15 +60,15 @@ assert.equal(response(server.doPost({postData:{contents:'x'.repeat(8193)}})).err
 // Two independent browser stores communicate through the actual server functions.
 tabs.get('Quiz Results').rows=[HEADER.slice()];writes.length=0;
 const template=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),script=template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n');
-let offline=false,invalidResponse=false,holdNext=null,requests=[];
+let offline=false,invalidResponse=false,replyOverride=null,holdNext=null,requests=[];
 function browser(store=new Map(),input=source){
  const element=()=>({open:false,addEventListener(){},querySelectorAll:()=>[],classList:{add(){},toggle(){}}});
  const document={documentElement:{lang:'en'},getElementById:element,querySelectorAll:()=>[],querySelector:element};
  const localStorage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value)),removeItem:key=>store.delete(key)};
  let timer=0;const timers=new Map();
- const context=vm.createContext({document,localStorage,URL,URLSearchParams,Intl,Date,AbortController,AbortSignal,Map,crypto:{randomUUID:()=>crypto.randomUUID()},setTimeout:(fn,ms)=>{timers.set(++timer,{fn,ms});return timer;},clearTimeout:id=>timers.delete(id),window:{matchMedia:()=>({matches:false})},fetch:async(url,options)=>{
+ const context=vm.createContext({document,localStorage,URL,URLSearchParams,Intl,Date,AbortController,AbortSignal,Map,crypto:{randomUUID:()=>crypto.randomUUID(),subtle:crypto.webcrypto.subtle},TextEncoder,Uint8Array,setTimeout:(fn,ms)=>{timers.set(++timer,{fn,ms});return timer;},clearTimeout:id=>timers.delete(id),window:{matchMedia:()=>({matches:false})},fetch:async(url,options)=>{
   if(offline)throw Error('Offline');assert.equal(options.mode,'cors');assert.equal(options.credentials,'omit');assert.notEqual(options.mode,'no-cors');requests.push({url,options});
-  const output=options.method==='POST'?response(server.doPost({postData:{contents:options.body}})):response(server.doGet({parameter:Object.fromEntries(new URL(url).searchParams)}));
+  const output=replyOverride ? replyOverride(options) : options.method==='POST'?response(server.doPost({postData:{contents:options.body}})):response(server.doGet({parameter:Object.fromEntries(new URL(url).searchParams)}));
   if(holdNext){const gate=holdNext;holdNext=null;gate.started();await gate.wait;}
   return {ok:true,type:'cors',json:async()=>invalidResponse?{v:1,ok:true,trip:'example',rows:[{player:'unknown',quiz:'theme-0',best:999}]}:output};
  }});
@@ -107,6 +108,25 @@ async function main(){
  const firstUpload=racing.quizSyncFlush();await entered;answer(racing);release();await firstUpload;
  assert.ok([...racing.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'An older acknowledgement cannot delete a newer queued answer');
  await racing.quizSyncFlush();assert.ok(![...racing.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'The newer revision is eventually acknowledged');
+ // A catalog is not a write receipt, even when it is perfectly valid.
+ const unacknowledged=browser();choose(unacknowledged,'beta');answer(unacknowledged);
+ replyOverride=()=>({...get('example'),v:2,rows:[]});
+ await unacknowledged.quizSyncFlush();
+ assert.match(unacknowledged.quizStorageNote(),/Sync unavailable/);
+ assert.ok([...unacknowledged.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')));
+ replyOverride=options=>{
+  const reply=post(JSON.parse(options.body));return {...reply,ack:{...reply.ack,revision:999}};
+ };
+ await unacknowledged.quizSyncFlush();assert.match(unacknowledged.quizStorageNote(),/Sync unavailable/);
+ assert.ok([...unacknowledged.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')));
+ replyOverride=null;await unacknowledged.quizSyncFlush();
+ assert.ok(![...unacknowledged.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')));
+ // A read cannot acknowledge a write, nor can a v1 deployment claim v2 success.
+ replyOverride=()=>get('example');await unacknowledged.quizSyncRefresh();assert.match(unacknowledged.quizStorageNote(),/Sync unavailable/);replyOverride=null;
+ const v2=payload({v:2,attempt:'attempt-ack-0000000000001'});v2.v=2;
+ const ack=post(v2).ack;assert.equal(ack.attempt,v2.attempt);assert.equal(ack.revision,v2.revision);
+ assert.equal(post({...v2,revision:2}).ack.revision,2);
+ assert.equal(post(v2).error,'revision_conflict');
  const frozen=JSON.stringify(source);await otherPhone.quizSyncRefresh();assert.equal(JSON.stringify(source),frozen,'No itinerary/config data is modified by sync');
  assert.ok(writes.every(([name,r,c,n,m])=>name==='Quiz Results'&&r>=2&&c===1&&n===1&&m===11));
  console.log('Quiz sync passed: strict endpoint/schema and payloads, server scoring, fixed-tab writes, idempotency/locks, two independent browser stores, shared progress/completion/rankings, durable offline replay, unverified-reply rejection, stale-source guard and local-only fallback. Actual Google deployment/CORS/browser validation remains required.');

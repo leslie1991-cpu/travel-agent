@@ -1,13 +1,17 @@
-// Separate owner-only Google project; never extend the public quiz endpoint.
+// Separate authenticated editor Google project; never extend the public quiz endpoint.
 const EDITOR_REGISTRY = '10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M';
 const EDITOR_TAB = 'Schedule Requests';
 const EDITOR_HEADERS = ['Request ID','Trip','Source revision','Payload hash','Created at','State','Changes (JSON)'];
 function editorOwner_() {
   const properties = PropertiesService.getScriptProperties();
-  const expected = (properties.getProperty('EDITOR_OWNER') || '').trim().toLowerCase();
+  const legacy = (properties.getProperty('EDITOR_OWNER') || '').trim().toLowerCase();
+  const configured = properties.getProperty('EDITOR_EDITORS');
+  let allowed;
+  try {allowed = configured ? JSON.parse(configured) : legacy ? [legacy] : [];} catch (_) {throw new Error('Editor allowlist is not configured');}
+  if(!Array.isArray(allowed)||allowed.length<1||allowed.length>2||allowed.some(email=>typeof email!=='string'||email!==email.trim().toLowerCase()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))||new Set(allowed).size!==allowed.length)throw new Error('Editor allowlist is not configured');
   const active = (Session.getActiveUser().getEmail() || '').trim().toLowerCase();
   const effective = (Session.getEffectiveUser().getEmail() || '').trim().toLowerCase();
-  if (!expected || active !== expected || effective !== expected) throw new Error('Owner Google sign-in required');
+  if (!active || active !== effective || !allowed.includes(active)) throw new Error('Owner Google sign-in required: authorized editor account');
   return properties;
 }
 function editorBook_(trip) {

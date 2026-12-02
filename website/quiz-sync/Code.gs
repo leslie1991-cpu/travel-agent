@@ -73,12 +73,16 @@ function qSummary(trip, catalog, rows) {
   }
   return [...summaries.values()].map(({ completedAt, ...summary }) => summary);
 }
-function qResult(trip, catalog, rows) {
-  return { v: 1, ok: true, trip, catalog: catalog.quizzes.map(quiz => ({ id: quiz.id, fingerprint: qFingerprint(quiz) })), rows: qSummary(trip, catalog, rows) };
+function qResult(trip, catalog, rows, version = 1, ack) {
+  return { v: version, ok: true, trip, catalog: catalog.quizzes.map(quiz => ({ id: quiz.id, fingerprint: qFingerprint(quiz) })), rows: qSummary(trip, catalog, rows), ...(ack ? {ack} : {}) };
+}
+function qAck(body, row) {
+  return {trip: body.trip, player: body.player, quiz: body.quiz, fingerprint: body.fingerprint,
+    attempt: body.attempt, revision: row[5], hash: row[10]};
 }
 function qSave(body) {
   qObject(body, ['v', 'trip', 'player', 'quiz', 'fingerprint', 'attempt', 'revision', 'answers', 'submitted']);
-  if (body.v !== 1 || !qId(body.player) || !qId(body.quiz) || typeof body.attempt !== 'string' || !/^[A-Za-z0-9-]{16,80}$/.test(body.attempt) || !Number.isSafeInteger(body.revision) || body.revision < 1 || body.revision > 1000000 || !Number.isInteger(body.submitted) || body.submitted < 1 || body.submitted > 10 || !Array.isArray(body.answers) || body.answers.length !== 10 || body.answers.some((answer, index) => index < body.submitted ? !Number.isInteger(answer) || answer < 0 || answer > 3 : answer !== null)) qFail('invalid_request');
+  if (![1, 2].includes(body.v) || !qId(body.player) || !qId(body.quiz) || typeof body.attempt !== 'string' || !/^[A-Za-z0-9-]{16,80}$/.test(body.attempt) || !Number.isSafeInteger(body.revision) || body.revision < 1 || body.revision > 1000000 || !Number.isInteger(body.submitted) || body.submitted < 1 || body.submitted > 10 || !Array.isArray(body.answers) || body.answers.length !== 10 || body.answers.some((answer, index) => index < body.submitted ? !Number.isInteger(answer) || answer < 0 || answer > 3 : answer !== null)) qFail('invalid_request');
   const catalog = qCatalog(body.trip), quiz = catalog.quizzes.find(item => item.id === body.quiz);
   if (!catalog.players.includes(body.player) || !quiz) qFail('unknown_player_or_quiz');
   if (body.fingerprint !== qFingerprint(quiz)) qFail('source_changed');
@@ -89,22 +93,28 @@ function qSave(body) {
   if (matches.length > 1) qFail('invalid_results');
   const index = matches[0], previous = index === undefined ? null : rows[index];
   if (previous) {
-    if (body.revision < previous[5]) return qResult(body.trip, catalog, rows);
+    if (body.revision < previous[5]) {
+      if (body.v === 2) qFail('revision_conflict');
+      return qResult(body.trip, catalog, rows);
+    }
     if (body.revision === previous[5]) {
       if (previous[10] !== hash) qFail('revision_conflict');
-      return qResult(body.trip, catalog, rows);
+      return qResult(body.trip, catalog, rows, body.v, body.v === 2 ? qAck(body, previous) : undefined);
     }
     if (previous[7]) {
       if (previous[10] !== hash) qFail('attempt_conflict');
-      return qResult(body.trip, catalog, rows);
+      // Persist a newer revision even if completed answers are identical.
+      // A v2 acknowledgement must describe the exact persisted request.
     }
     if (body.submitted < previous[6]) qFail('attempt_conflict');
   } else if (rows.length >= QUIZ_MAX_ROWS) qFail('results_full');
   const complete = body.submitted === 10, score = complete ? quiz.questions.reduce((total, question, index) => total + (question.answer === body.answers[index] ? 1 : 0), 0) : '';
-  const row = [body.trip, body.player, body.quiz, body.fingerprint, body.attempt, body.revision, body.submitted, complete, score, new Date().toISOString(), hash];
+  const row = [body.trip, body.player, body.quiz, body.fingerprint, body.attempt, body.revision, body.submitted, complete, score, previous && previous[7] ? previous[9] : new Date().toISOString(), hash];
   // Validate the whole candidate before any write; never overwrite itinerary tabs.
   const candidate = rows.slice(); if (previous) candidate[index] = row; else candidate.push(row);
-  const result = qResult(body.trip, catalog, candidate);
+  const result = qResult(body.trip, catalog, candidate, body.v, body.v === 2 ? qAck(body, row) : undefined);
+  const fresh = qCatalog(body.trip), current = fresh.quizzes.find(item => item.id === body.quiz);
+  if (!fresh.players.includes(body.player) || !current || qFingerprint(current) !== body.fingerprint) qFail('source_changed');
   const target = previous ? index + 2 : rows.length + 2;
   tab.getRange(target, 10, 1, 2).setNumberFormat('@');
   tab.getRange(target, 1, 1, QUIZ_HEADERS.length).setValues([row]);
@@ -123,9 +133,9 @@ function qOutput(fn) {
 function doGet(event) {
   return qOutput(() => {
     const params = event && event.parameter; qObject(params, ['v', 'trip']);
-    if (params.v !== '1') qFail('invalid_request');
+    if (!['1', '2'].includes(params.v)) qFail('invalid_request');
     const catalog = qCatalog(params.trip);
-    return qResult(params.trip, catalog, qRows(qTab(catalog.book)));
+    return qResult(params.trip, catalog, qRows(qTab(catalog.book)), Number(params.v));
   });
 }
 function doPost(event) {

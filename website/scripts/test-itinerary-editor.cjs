@@ -65,6 +65,12 @@ const saved=context.saveEditor(copy(move));assert.equal(saved.status,'pending_re
 assert.equal(context.saveEditor(copy(move)).status,'already_saved');assert.equal(state.writes.length,1,'Idempotent retry cannot duplicate request');
 const reused=copy(move);reused.changes[0].value.start='10:00';assert.throws(()=>context.saveEditor(reused),/identity conflict/);
 for(const identity of ['', 'other@example.invalid']){state.active=identity;assert.throws(()=>context.getEditor('example'),/Owner Google/);assert.throws(()=>context.saveEditor(copy(move)),/Owner Google/);}state.active=props.EDITOR_OWNER;state.effective='other@example.invalid';assert.throws(()=>context.getEditor('example'),/Owner Google/);state.effective=props.EDITOR_OWNER;
+props.EDITOR_EDITORS=JSON.stringify(['owner@example.invalid','second@example.invalid']);
+state.active='second@example.invalid';state.effective=state.active;
+assert.equal(context.getEditor('example').stops.length,6,'Second independently authenticated allowlisted editor can use the service');
+state.active='other@example.invalid';state.effective=state.active;assert.throws(()=>context.getEditor('example'),/Owner Google/);
+for(const invalid of ['not-json','[]','["owner@example.invalid","owner@example.invalid"]','["Owner@example.invalid"]']){props.EDITOR_EDITORS=invalid;assert.throws(()=>context.getEditor('example'),/allowlist/);}
+delete props.EDITOR_EDITORS;state.active=props.EDITOR_OWNER;state.effective=props.EDITOR_OWNER;
 assert.throws(()=>context.getEditor('unknown'),/not enabled/);assert.equal(state.locked,false);
 const normalGet=context.Sheets.Spreadsheets.Values.get;
 context.Sheets.Spreadsheets.Values.get=(id,range)=>{const value=normalGet(id,range);if(range.includes('Website Data'))state.source[1][0]='concurrent-change';return value;};
@@ -73,7 +79,7 @@ const append=context.Sheets.Spreadsheets.Values.append;
 context.Sheets.Spreadsheets.Values.append=(...args)=>{append(...args);throw new Error('Synthetic network failure after save');};
 const uncertain=copy(move);uncertain.attempt='synthetic-request-uncertain';assert.throws(()=>context.saveEditor(uncertain),/outcome unknown/);context.Sheets.Spreadsheets.Values.append=append;
 assert.equal(context.saveEditor(uncertain).status,'already_saved');assert.equal(state.writes.length,2,'Unknown-outcome recovery keeps one request');
-const manifest=JSON.parse(fs.readFileSync(path.join(editor,'appsscript.json')));assert.equal(manifest.webapp.access,'MYSELF');assert.equal(manifest.webapp.executeAs,'USER_ACCESSING');
+const manifest=JSON.parse(fs.readFileSync(path.join(editor,'appsscript.json')));assert.equal(manifest.webapp.access,'ANYONE');assert.equal(manifest.webapp.executeAs,'USER_ACCESSING');
 const html=fs.readFileSync(path.join(editor,'Editor.html'),'utf8');new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1].replace('<?!= JSON.stringify(trip) ?>','"example"'));
 assert.ok(!html.includes('textarea'),'Names and information have no editing controls');assert.match(html,/Move to day/);assert.match(html,/awaiting constraint review/);
 const launchRows=copy(rows),ov=launchRows.find(r=>r[11]==='overview'),o=JSON.parse(ov[12]);o.scheduleEditor={endpoint:'https://script.google.com/macros/s/synthetic-owner-editor-deployment/exec'};ov[12]=JSON.stringify(o);assert.equal(model(launchRows,'example',true).stops.length,6);

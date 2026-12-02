@@ -2,8 +2,9 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed',
   'overview.dinnerVoting': 'endpoint',
+  'overview.dataFeed': 'endpoint',
   'overview.scheduleEditor': 'endpoint',
   'overview.quiz': 'id title questions versionIds themes sync',
   'overview.quiz.sync': 'endpoint',
@@ -362,6 +363,10 @@ function sectionKeys(sections, trip, options) {
       if (name === 'overview' && value.scheduleEditor !== undefined) {
         assert.ok(value.scheduleEditor && typeof value.scheduleEditor === 'object' && !Array.isArray(value.scheduleEditor), 'Expected schedule editor configuration: '+trip);
         assert.match(value.scheduleEditor.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed owner schedule editor endpoint: '+trip);
+      }
+      if(name==='overview'&&value.dataFeed!==undefined){
+        assert.ok(value.dataFeed&&typeof value.dataFeed==='object'&&!Array.isArray(value.dataFeed),'Expected data feed configuration: '+trip);
+        assert.match(value.dataFeed.endpoint??'',/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed read-only data feed endpoint: '+trip);
       }
       if(name==='overview'&&value.dinnerVoting!==undefined){
         assert.ok(value.dinnerVoting&&typeof value.dinnerVoting==='object'&&!Array.isArray(value.dinnerVoting),'Expected dinner voting configuration: '+trip);

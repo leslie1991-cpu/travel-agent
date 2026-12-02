@@ -27,6 +27,7 @@ function project(source, { restrictedAudience = false } = {}, historicalBaseline
   const data = structuredClone(source);
   for (const [slug, trip] of Object.entries(data.trips)) {
     const { bookings, bookingChecklist } = trip.sections;
+    omitSourceFields(trip.sections.itineraryRules, 'itineraryRules');
     omitSourceFields(bookings, 'bookings');
     omitSourceFields(bookings?.hotel, 'bookings.hotel');
     for (const flight of bookings?.flights ?? []) {
