@@ -1181,7 +1181,21 @@ async function main() {
 }
 
 function checkParticipantStrip() {
-  const ctx=renderer(['participantStrip','participantImageFallback']);
+  const ctx=renderer(['participantStrip','participantImageFallback','tripMenuDate']);
+  for(const [date,full,compact,label] of [
+    ['2099-12-25',"Dec '99",'Dec99','Dec 2099'],
+    ['2100-03',"Mar '00",'Mar00','Mar 2100']
+  ]) {
+    const markup=ctx.tripMenuDate(date);
+    assert.ok(markup.includes('>'+full.replaceAll("'",'&#39;')+'</span>'));
+    assert.ok(markup.includes('>'+compact+'</span>'));
+    assert.ok(markup.includes('aria-label="'+label+'"'));
+    assert.ok(markup.includes('datetime="'+date.slice(0,7)+'"'));
+  }
+  assert.match(html, /container-type:inline-size/);
+  assert.match(html, /@container \(max-width:280px\)\{\s*#trip-menu \.trip-date-full\{display:none\}\s*#trip-menu \.trip-date-compact\{display:inline\}/);
+  assert.match(sourceForFunction('init'), /tripMenuDate\(start\)/);
+  assert.match(sourceForFunction('init'), /tripMenuDate\(entry.month\)/);
   const people=[{id:'one',name:['Alex','小艾'],image:'alex'},{id:'two',name:['Sam','小森'],image:'sam'},
     {id:'three',name:['Robin','小林']},{id:'four',name:['Taylor','小陶']}];
   const images={alex:{path:'/images/example/alex.webp'},sam:{path:'/images/example/sam.webp'}},before=JSON.stringify({people,images});
