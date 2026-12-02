@@ -296,3 +296,16 @@ These are separate budgets for the explicitly added boundary layer; retain the
 existing 3 MB deferred country-data ceiling and all preservation/privacy checks.
 Keep raw geographic inputs private. Browser responsive/interaction QA remains
 separate from static artwork inspection and synthetic geometry tests.
+
+
+### Country label collisions
+
+Measured collision layout applies to state/province names as well as visited
+place names. Keep existing region-area ordering so larger regions get first
+choice. A background name must fit within 90% of its region's projected bounding
+box and the map's inset, and avoid earlier accepted region names, visited-place
+labels and dots. Hide tiny-territory or crowded names instead of shrinking the
+font or overlapping neighbouring states. Keep their boundaries and source names
+unchanged. Reconsider all candidates after selection, framing or viewport resize;
+initially hide background names until measured. This rule applies equally in both
+languages. Browser geometry remains a separate check.

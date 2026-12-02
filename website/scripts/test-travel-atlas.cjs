@@ -325,6 +325,7 @@ for(const language of ['en','zh-Hans']){
  context.document.documentElement.lang=language;
  const markup=context.atlasCountryMarkup(detailed,'AAA');
  assert.match(markup,/class="atlas-division-border"/);
+ assert.match(markup,/class="atlas-division-label" hidden aria-hidden="true" data-region-width="[0-9.]+" data-region-height="[0-9.]+"/,'Both languages defer region names until measured layout');
  assert.ok(markup.includes(language==='en'?'West district':'西区'));
  assert.equal((markup.match(/<button[^>]*data-atlas-place=/g)??[]).length,2);
 }
@@ -463,6 +464,31 @@ context.atlasLayoutPlaceLabels(fakeRoot);
 assert.ok(labelNodes.filter(n=>!n.hidden).length>1,'Shipped DOM layout reveals multiple labels');
 const oldLeft=labelNodes[0].style.left;fakeMap.clientWidth=800;fakeMap.clientHeight=500;context.atlasLayoutPlaceLabels(fakeRoot);
 assert.notEqual(labelNodes[0].style.left,oldLeft,'Reflow uses the current viewport dimensions');
+// Background region names must not overlap each other, even with no nearby
+// visited dot. Tiny territory names yield instead of spilling across states.
+const divisionMap={clientWidth:320,clientHeight:200,getBoundingClientRect:()=>({left:0,top:0})};
+const visitedNode={dataset:{x:'.25',y:'.4',selected:'true'},offsetWidth:65,offsetHeight:24,hidden:true,style:{}};
+const regionNode=(x,y,w,h,regionWidth=.5,regionHeight=.3)=>({hidden:true,dataset:{regionWidth:String(regionWidth),regionHeight:String(regionHeight)},getBoundingClientRect(){return {left:x/320*divisionMap.clientWidth-w/2,top:y/200*divisionMap.clientHeight-h/2,width:w,height:h};}});
+const majorRegion=regionNode(200,120,100,20),overlappingRegion=regionNode(205,123,100,20),tinyTerritory=regionNode(290,175,140,20,.02,.02),edgeRegion=regionNode(5,175,80,20),dotConflict=regionNode(80,80,90,20);
+const regionNodes=[majorRegion,overlappingRegion,tinyTerritory,edgeRegion,dotConflict];
+divisionMap.querySelectorAll=selector=>selector==='[data-atlas-label]'?[visitedNode]:selector==='.atlas-division-label'?regionNodes:[];
+for(const [width,height] of [[320,200],[800,500]]){
+ divisionMap.clientWidth=width;divisionMap.clientHeight=height;
+ context.atlasLayoutPlaceLabels({querySelector:()=>divisionMap});
+ assert.equal(majorRegion.hidden,false,'A large region keeps its readable name');
+ assert.equal(overlappingRegion.hidden,true,'Overlapping region names yield to the earlier larger region');
+ assert.equal(tinyTerritory.hidden,true,'Tiny regions cannot spill a long name over neighbouring states');
+ assert.equal(edgeRegion.hidden,true,'Region names remain inside the map frame');
+ assert.equal(dotConflict.hidden,true,'Region names yield to visited dots and place labels');
+}
+// A region label can return when a larger view provides enough geographic room.
+const responsiveRegion=regionNode(240,150,70,20,.15,.1);
+divisionMap.querySelectorAll=selector=>selector==='[data-atlas-label]'?[]:selector==='.atlas-division-label'?[responsiveRegion]:[];
+divisionMap.clientWidth=320;divisionMap.clientHeight=200;context.atlasLayoutPlaceLabels({querySelector:()=>divisionMap});
+assert.equal(responsiveRegion.hidden,true);
+divisionMap.clientWidth=800;divisionMap.clientHeight=500;context.atlasLayoutPlaceLabels({querySelector:()=>divisionMap});
+assert.equal(responsiveRegion.hidden,false,'Wider views reconsider previously hidden region names');
+
 for(const lang of ['en','zh-Hans']){
  context.document.documentElement.lang=lang;
  const markup=context.atlasCountryMarkup(preferred,'AAA',0,true);

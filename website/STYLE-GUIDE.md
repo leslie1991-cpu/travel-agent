@@ -196,3 +196,9 @@ subdivision names on the crowded world overview. Preserve the country popup's
 detailed boundaries and every recorded visit. Follow [the atlas boundary
 contract](../docs/travel-atlas.md#state-and-province-boundaries) for sourced shared
 edges, size budgets and verification requirements.
+
+
+State/province names must fit their region and avoid each other, visited dots and
+place labels. Prefer larger-region names; hide small-territory and crowded labels
+without changing typography or removing boundaries. Re-evaluate on resize. See
+[the country label contract](../docs/travel-atlas.md#country-label-collisions).
