@@ -1178,6 +1178,24 @@ async function renderAtlasStats(){
   target.innerHTML=keys.map(key=>'<span><strong>'+data[key]+'</strong><span>'+esc(labels[key])+'</span></span>').join('');
  }catch{if(target.isConnected)target.hidden=true;}
 }
+function snapshotAge(value,now=Date.now()){
+ const elapsed=now-Date.parse(value);
+ if(!Number.isFinite(elapsed)||elapsed<0)return '';
+ const total=Math.floor(elapsed/60000);
+ if(total===0)return local('Just now','刚刚');
+ const days=Math.floor(total/1440),hours=Math.floor(total%1440/60),minutes=total%60;
+ if(document.documentElement.lang!=='en')return (days?days+' 天 ':'')+(days||hours?hours+' 小时 ':'')+minutes+' 分钟前';
+ return (days?days+(days===1?' day ':' days '):'')+(days||hours?hours+(hours===1?' hour ':' hours '):'')+minutes+(minutes===1?' min ago':' mins ago');
+}
+function snapshotAgeMarkup(value){
+ const age=snapshotAge(value);
+ return '<span id="snapshot-age"'+(age?'':' hidden')+'>'+(age?' · '+esc(age):'')+'</span>';
+}
+function updateSnapshotAge(now=Date.now()){
+ if(view!=='about')return;
+ const target=document.getElementById('snapshot-age');if(!target)return;
+ const age=snapshotAge(snapshotDate,now);target.hidden=!age;target.textContent=age?' · '+age:'';
+}
 function about(){
  document.getElementById('trip-menu').open=false;
  selectView('about');
@@ -1188,7 +1206,7 @@ function about(){
  panel.innerHTML='<section class="about-page"><h2 class="view-title">'+local('About','关于')+'</h2>'+
   '<p>'+local('Emilie Travel keeps trip plans, bookings and maps in one place.','Emilie Travel 汇集行程、预订和地图。')+'</p>'+
   travelAtlas()+
-  '<p id="snapshot-date">'+local('Sheet snapshot','行程表快照')+' · '+esc(date)+(snapshotVersion?' · '+esc(snapshotVersion):'')+'</p>'+
+  '<p id="snapshot-date">'+local('Sheet snapshot','行程表快照')+' · '+esc(date)+snapshotAgeMarkup(snapshotDate)+(snapshotVersion?' · '+esc(snapshotVersion):'')+'</p>'+
   '<p>'+local('Last verified Sheets refresh','最近验证的表格同步')+' · '+(sourceVerifiedAt?esc(formatter.format(new Date(sourceVerifiedAt))):
    local('Unverified preview snapshot','未经验证的预览快照'))+'</p>'+
   '<details id="photo-credits"><summary>'+local('Image licenses','图片版权')+'</summary><ul></ul></details></section>';
@@ -2511,6 +2529,8 @@ function init(){
   reload.innerHTML=lineIcon('reload');
   reload.addEventListener('click',()=>location.reload());
   document.getElementById('language').addEventListener('click',changeLanguage);
+  setInterval(()=>updateSnapshotAge(),60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateSnapshotAge();});
   const popup=document.querySelector('#trip-menu .popup');
   popup.addEventListener('error',participantImageFallback,true);
   if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>fitPlaceGuideLabels(panel.querySelector('.place-guide-actions'))).observe(panel);

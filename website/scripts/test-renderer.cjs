@@ -1188,7 +1188,7 @@ function checkTravelAtlasAbout() {
   for (const language of ['en', 'zh-Hans']) {
     const panel = { innerHTML: '' }, menu = { open: true }, visibility = {};
     let selected, credits = 0;
-    const ctx = renderer(['travelAtlas', 'about'], {
+    const ctx = renderer(['travelAtlas', 'about', 'snapshotAge', 'snapshotAgeMarkup'], {
       document: { documentElement: { lang: language }, getElementById: () => menu },
       panel, todayPanel: visibility, dateNav: {}, dayHeading: {}, map: null,
       snapshotDate: '2099-01-01', snapshotVersion: 'synthetic-preview', sourceVerifiedAt: null,
@@ -1423,4 +1423,24 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.match(card,/data-seat-flight="1"/,'Seat popup retains the original flight index');
   assert.match(card,/data-booking-requirement="test"/);assert.match(card,/flight-missing/);assert.match(card,/data-missing="true" disabled/);
  }
+}
+
+// Snapshot age is elapsed time from the displayed snapshot, never a fresh Sheets read.
+{
+ const target={textContent:'',hidden:false},stamp='2099-01-01T00:00:00Z',start=Date.parse(stamp);
+ const ctx=renderer(['snapshotAge','snapshotAgeMarkup','updateSnapshotAge'],{snapshotDate:stamp,view:'about',document:{documentElement:{lang:'en'},getElementById:()=>target}});
+ assert.equal(ctx.snapshotAge(stamp,start+((1440+120+3)*60000)),'1 day 2 hours 3 mins ago');
+ assert.equal(ctx.snapshotAge('2099-01-01T08:00:00+08:00',start+60000),'1 min ago','Timezone offsets refer to the same instant');
+ assert.equal(ctx.snapshotAge(stamp,start+((2*1440+60+1)*60000)),'2 days 1 hour 1 min ago');
+ assert.equal(ctx.snapshotAge(stamp,start+86400000),'1 day 0 hours 0 mins ago');
+ assert.equal(ctx.snapshotAge(stamp,start+59999),'Just now');
+ assert.equal(ctx.snapshotAge(stamp,start-1),'','Future times never claim a negative age');
+ assert.equal(ctx.snapshotAge('invalid',start),'','Invalid timestamps never become NaN age labels');
+ ctx.updateSnapshotAge(start+60000);assert.equal(target.textContent,' · 1 min ago');
+ ctx.updateSnapshotAge(start+120000);assert.equal(target.textContent,' · 2 mins ago','The visible age can update without reloading the page');
+ ctx.document.documentElement.lang='zh-Hans';ctx.updateSnapshotAge(start+((1440+120+3)*60000));assert.equal(target.textContent,' · 1 天 2 小时 3 分钟前');
+ ctx.updateSnapshotAge(start-1);assert.equal(target.hidden,true);
+ assert.match(html,/setInterval\(\(\)=>updateSnapshotAge\(\),60000\)/);
+ assert.match(html,/visibilitychange[^\n]+updateSnapshotAge/,'Returning to the page refreshes an age after background timer throttling');
+ console.log('Snapshot age passed: elapsed day/hour/minute arithmetic, bilingual labels, offsets, minute updates and future/invalid guards.');
 }

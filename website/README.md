@@ -506,7 +506,9 @@ Schema when that workbook is accessible. No Sheet edits are part of this change.
 
 `lastSuccessfulRefreshAt` records a verified fresh two-read/direct-Sheets import.
 The UI refresh button only reloads deployed data. It does not read Sheets or
-advance that timestamp.
+advance that timestamp. About also shows elapsed days/hours/minutes beside the
+original Sheet snapshot timestamp, updating each minute and on return to the tab.
+This age uses the recorded snapshot instant, not a new Sheets read.
 
 ### Extended Sheet fields
 
