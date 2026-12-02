@@ -130,7 +130,7 @@ Add `cityGuide` to the existing `arrival YYYY-MM-DD` or `route YYYY-MM-DD`
 configuration on the destination's first visit date. Use one stable, lowercase
 slug `id` per destination, unique across both section types within a trip.
 The renderer shows a compact, initially closed topic-name
-button. Optional bilingual `shortName` supplies the compact button label (English at most 12 characters; Chinese at most 4). Full `name` remains in the accessible label and expanded heading; optional-visit caveats also remain there. The three daily controls use one row with no horizontal scrolling. Prepare concise source labels instead of clipping text or shrinking controls. Keep profiles factual, referenced and independent of the day's
+button. Optional bilingual `shortName` supplies the compact button label (English at most 16 characters; Chinese at most 4). Full `name` remains in the accessible label and expanded heading; optional-visit caveats also remain there. The three daily controls use one row with no horizontal scrolling. Prepare concise source labels instead of clipping text or shrinking controls. Keep profiles factual, referenced and independent of the day's
 activity descriptions. Write an approachable encyclopedia entry with meaningful
 geographic, historical and cultural context, rather than a short tourism slogan.
 
@@ -573,4 +573,4 @@ Use `scripts/preview-day-standard.cjs` with a private dataset for a local review
 of all days through the shared app. Keep the generated gallery private and serve
 only on loopback. An approved browser review remains required for publication.
 
-Daily-topic schema documentation follow-up: append `placeGuide.shortName` (optional English/Chinese pair, maximum 12/4 Unicode code points; concise button label only, preserve full name/content) to the shared Website Schema when access is restored. Do not overwrite existing definitions. Current shared-workbook read returns `notFound`; no shared documentation cells changed for this feature.
+Daily-topic schema documentation follow-up: append `placeGuide.shortName` (optional English/Chinese pair, maximum 16/4 Unicode code points; concise button label only, preserve full name/content) to the shared Website Schema when access is restored. Do not overwrite existing definitions. Current shared-workbook read returns `notFound`; no shared documentation cells changed for this feature.

@@ -991,7 +991,7 @@ function checkCityGuide() {
   ctx.document.documentElement.lang='en';
   assert.match(ctx.renderPlaceGuides({cityGuide:{...guide,name:['City <script>','示例城市']}}),/City &lt;script&gt;/);
   assert.match(sourceForFunction('show'), /renderPlaceGuides\(header\)/);
-  assert.match(html,/\.place-guide-actions\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(html,/\.place-guide-actions\{display:grid;grid-template-columns:repeat\(3,auto\)/);
   assert.match(html,/\.place-guide-trigger\{[^}]*min-width:0;[^}]*white-space:nowrap/);
   assert.doesNotMatch(html,/\.place-guide-actions\{[^}]*overflow/,'Topic rows cannot scroll or clip their contents');
   assert.doesNotMatch(html,/\.place-guides>\.city-guide\[open\]\{flex-basis:100%/);

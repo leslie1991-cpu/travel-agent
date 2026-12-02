@@ -344,7 +344,7 @@ function cityGuide(guide, label) {
   for (const field of ['name', 'overview', 'history', 'culture', 'significance']) pair(guide[field], label + '.' + field);
   if (guide.shortName !== undefined) {
     pair(guide.shortName, label + '.shortName');
-    for (const [index,limit] of [[0,12],[1,4]]) assert.ok([...guide.shortName[index]].length <= limit, 'Short topic label too long: ' + label + '.shortName[' + index + ']');
+    for (const [index,limit] of [[0,16],[1,4]]) assert.ok([...guide.shortName[index]].length <= limit, 'Short topic label too long: ' + label + '.shortName[' + index + ']');
   }
   for (const field of ['knownFor', 'facts']) {
     assert.ok(Array.isArray(guide[field]) && guide[field].length > 0, 'Add city guide ' + field + ': ' + label);
