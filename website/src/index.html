@@ -2716,9 +2716,10 @@ function routeStop(stop,index,day){
  const {guide,choices,suggestions}=stop;
  const optional=stop.optional??/optional|可选/i.test(text(stop.type)+' '+text(stop.time));
  const timingLabel=stop.timing?local('Planned','计划时间')+(optional?local(' · Optional',' · 可选'):''):undefined;
- const photos=stop.images?.length?'<div class="photo-strip">'+stop.images.map(key=>image(key)).join('')+'</div>':'';
+ const photo=stopPhoto(stop),primaryPath=tripData.images?.[photo]?.path;
+ const extraImages=(stop.images??[]).filter(key=>key!==photo&&(!primaryPath||tripData.images?.[key]?.path!==primaryPath));
+ const photos=extraImages.length?'<div class="photo-strip">'+extraImages.map(key=>image(key)).join('')+'</div>':'';
  const warnings=guide?.closureWarnings?.length?'<aside class="closure-warning">'+guideList(local('Closure notices','关闭提示'),guide.closureWarnings)+'</aside>':'';
- const photo=stopPhoto(stop);
  const route=tripData.sections.route[day.date];
  const first=!(route?.stops??[]).slice(0,index).some(item=>item.sourceOrder===stop.sourceOrder);
  const journeyCoversTransfer=first&&/transit|transfer|交通|接送/i.test(text(stop.type))&&

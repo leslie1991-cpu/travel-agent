@@ -1390,7 +1390,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
 
 // Primary photography stays visible before expansion in either language.
 {
- const tripData={sections:{route:{}},schedules:{},images:{actual:{path:'/images/example/photo.webp',alt:['Garden pond','花园池塘']},art:{path:'/images/example/art.webp',alt:['Illustration','插画']}}};
+ const tripData={sections:{route:{}},schedules:{},images:{actual:{path:'/images/example/photo.webp',alt:['Garden pond','花园池塘']},alias:{path:'/images/example/photo.webp',alt:['Same pond','同一池塘']},art:{path:'/images/example/art.webp',alt:['Illustration','插画']}}};
  const ctx=renderer(['routeStop','image','timedStop','timelineMarker','timelineIcon','activityIcon','lineIcon','formatTimes','readableParagraph'],{
   tripData,journeyGroups:()=>'',routeLeg:()=>'',walkingDetails:()=>'',attractionGuide:guide=>ctx.readableParagraph(guide?.about)+ctx.readableParagraph(guide?.aboutExtended),bookedFlightForStop:()=>null,bookedHotelForStop:()=>null
  });
@@ -1408,6 +1408,13 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.ok(summary.indexOf('class="stop-description"')<summary.indexOf('class="stop-duration"'));
   assert.equal(rendered.split(description).length-1,1,'The introduction moves to the summary without duplication');
   assert.ok(rendered.includes(lang==='en'?'More garden history.':'更多园林历史。'),'Extended guide remains inside the card');
+  const duplicateStop={...stop,images:['actual','alias','art']},duplicateBefore=JSON.stringify(duplicateStop);
+  const deduplicated=ctx.routeStop(duplicateStop,0,{date:'2099-01-01',stops:[]});
+  assert.equal((deduplicated.match(/src="\/images\/example\/photo.webp"/g)??[]).length,1,'The summary photo is not repeated at the bottom, including aliases of the same asset');
+  assert.match(deduplicated.split('</summary>')[1],/src="\/images\/example\/art.webp"/,'Distinct additional images remain available');
+  assert.equal(JSON.stringify(duplicateStop),duplicateBefore,'Deduplication never removes source image references');
+  const onlyDuplicate=ctx.routeStop({...stop,images:['actual','alias']},0,{date:'2099-01-01',stops:[]});
+  assert.doesNotMatch(onlyDuplicate,/class="photo-strip"/,'No empty trailing strip when all images repeat the thumbnail');
   const noDescription=ctx.routeStop({...stop,guide:{gallery:stop.guide.gallery}},0,{date:'2099-01-01',stops:[]});
   assert.doesNotMatch(noDescription,/stop-description|undefined/,'Missing text creates no row or placeholder');
   const textOnly=ctx.routeStop({...stop,photo:undefined,guide:{...stop.guide,gallery:[]}},0,{date:'2099-01-01',stops:[]});

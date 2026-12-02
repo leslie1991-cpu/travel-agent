@@ -38,7 +38,13 @@ Enable `overview.attractionPhotos: "required"` and keep it enabled. For example:
 
 `photo` is the primary closed-card image. It takes precedence over the first
 `guide.gallery[].image`, then the first `images[]` entry. Existing galleries and
-illustrations stay intact. Expanded-only highlights, proposed image searches,
+illustrations stay intact.
+
+Do not repeat the summary thumbnail in the trailing expanded photo strip, including
+image-key aliases that resolve to the same stored path. Keep distinct extra photos,
+the Highlights & photos gallery and every source image reference intact.
+
+Expanded-only highlights, proposed image searches,
 source-page links and day-banner artwork do not fulfil this requirement.
 
 For a choose-one card, identify the pictured alternative accurately in alt text
