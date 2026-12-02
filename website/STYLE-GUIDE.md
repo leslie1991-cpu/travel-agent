@@ -172,3 +172,9 @@ poster projection. Keep clear land/sea contrast, a recognisable country outline,
 quiet sourced state/province boundaries and labels, and prominent clickable
 visited dots. Project every layer together; never distort a country to fill a
 card or invent roads, places or boundaries to imitate a reference map.
+
+Dinner choices use one initially closed dinner card and a flat ranked list.
+One restaurant occupies one compact row with a cuisine label and a trailing
+up-arrow/count button; only the restaurant row expands for details. Do not add
+expandable cuisine sections. Keep vote controls outside disclosure summaries,
+retain full source details, and preserve open rows/focus while ranking changes.

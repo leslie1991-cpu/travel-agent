@@ -40,7 +40,7 @@ GitHub. Old option-set records are retained but excluded from current counts.
 Source name+reference identity is exact, never fuzzy or translated-label matching.
 Photo/description/order changes retain votes; changing the actual choice set
 invalidates the old ballot. A restaurant repeated in two cuisines is one choice
-for voting, while both source displays remain intact.
+for voting, while all source cuisines and distinct details remain available in its single row.
 
 The server validates current source choices/participants, strict payloads,
 fixed headers, duplicate rows and revision conflicts. Writes are locked,
@@ -96,3 +96,23 @@ one vote per person, changing/withdrawal, revision conflicts, offline/reload and
 unknown-save recovery, local fallback and bilingual existing dinner content.
 It is included in the existing Node 24 suite. Real-source browser reviews stay
 private. External Travel Agent plugin synchronization remains pending.
+
+## Compact ranked restaurant list
+
+Start with one closed dinner widget. Opening it reveals one flat list, one
+restaurant per compact line: name, cuisine label and a small up-arrow/count
+action at the end. Cuisine is a label, never another expandable section.
+Clicking the row opens that restaurant’s full name, cuisine, photos, ratings,
+dishes, queue conditions, directions/source links and prepared voter names.
+Keep voting as a sibling control outside the disclosure summary, so a vote
+does not open/close the details. Long collapsed names/labels may shorten visually
+with ellipsis; retain the full accessible text, title and expanded content.
+
+Rank by confirmed vote count, descending; ties preserve prepared source order.
+Do not invent external popularity scores or rank pending writes as shared votes.
+Reorder existing DOM rows after acknowledged/local updates, retaining open
+restaurant details and focus. Preserve dinner and restaurant expansion across
+language changes. A restaurant repeated under several cuisines has one row and
+one voting action, with every distinct cuisine/content variant preserved inside.
+The source groups and ballot identities remain unchanged. Keep the normal one
+vote/change/withdrawal, local/shared scope, privacy and source-validation rules.

@@ -77,6 +77,32 @@ async function main(){
  vm.runInContext('trip=[{date:"'+date+'"}];',local);panel.listeners.change({target:{matches:selector=>selector==='[data-dinner-player]',value:'beta'}});assert.equal(local.dinnerVoteContext(local.dinner,date).player,'beta','Native profile selection uses prepared participant IDs');
  const blocked=browser(new Map(),localTrip);blocked.localStorage.setItem=()=>{throw Error('Storage full');};blocked.store.set('travel-dinner-player:example','alpha');await blocked.castDinnerVote(blocked.dinner,date,choice);assert.equal(blocked.dinnerVoteContext(blocked.dinner,date).state.storage,false,'Blocked storage retains memory without claiming durable saving');
  for(const lang of ['en','zh-Hans']){local.document.documentElement.lang=lang;const markup=local.dinnerOptions(local.dinner,date);assert.match(markup,/data-dinner-player/);assert.equal((markup.match(/data-dinner-choice=/g)||[]).length,2);assert.match(markup,/<a href=/);assert.ok(markup.includes('Restaurant alpha')&&markup.includes('Restaurant beta'));}
+
+ // A single dinner disclosure contains flat restaurant rows, never cuisine disclosures.
+ const alphaChoice=local.dinnerChoice(local.dinner.groups[0][1][0]),betaChoice=local.dinnerChoice(local.dinner.groups[0][1][1]),localContext=local.dinnerVoteContext(local.dinner,date);
+ localContext.state.records={alpha:{choice:betaChoice,revision:10},beta:{choice:betaChoice,revision:1}};
+ assert.equal(local.dinnerRankedOptions(local.dinner,date)[0].choice,betaChoice,'Most votes ranks first');
+ const rankedMarkup=local.dinnerOptions(local.dinner,date);
+ assert.ok(rankedMarkup.indexOf('data-dinner-row="'+betaChoice+'"')<rankedMarkup.indexOf('data-dinner-row="'+alphaChoice+'"'));
+ assert.equal((rankedMarkup.match(/data-dinner-disclosure=/g)??[]).length,1);
+ assert.equal((rankedMarkup.match(/data-dinner-restaurant=/g)??[]).length,2);
+ assert.doesNotMatch(rankedMarkup,/data-dinner-group=|meal-choice-group/,'Cuisine is a label, not an extra disclosure');
+ assert.equal((rankedMarkup.match(/class="dinner-cuisine"/g)??[]).length,2);
+ for(const summary of rankedMarkup.matchAll(/<summary[^>]*>([\s\S]*?)<\/summary>/g))assert.doesNotMatch(summary[1],/<button|<a /,'Voting must not also expand a restaurant');
+ assert.match(rankedMarkup,/<\/details><div class="dinner-vote-actions">/,'Vote action is outside the restaurant disclosure');
+ assert.equal(local.dinnerVoteLabel(localContext,betaChoice),'2','Button shows only the upvote count');
+ const duplicateRows=copy(local.dinner);duplicateRows.groups.push([pair('Another cuisine','其他菜系'),[{...duplicateRows.groups[0][1][0],queue:pair('Unique extra condition','额外条件') }]]);
+ assert.equal(local.dinnerRankedOptions(duplicateRows,date).length,2,'Same restaurant has one row');
+ assert.ok(local.dinnerOptions(duplicateRows,date).includes('Unique extra condition')||local.dinnerOptions(duplicateRows,date).includes('额外条件'),'Merging a row preserves all source variants');
+ const rowNodes=[alphaChoice,betaChoice].map(choice=>({choice,open:true}));
+ const liveList={children:rowNodes,querySelector(selector){return this.children.find(row=>selector.includes(row.choice));},insertBefore(row,before){this.children.splice(this.children.indexOf(row),1);this.children.splice(before?this.children.indexOf(before):this.children.length,0,row);}};
+ let focusReturned=0;local.document.activeElement={isConnected:true,closest:()=>liveList,focus(){focusReturned++;}};
+ panel.querySelector=selector=>selector.includes('data-dinner-list')?liveList:{querySelector:()=>status};
+ local.mountDinnerVotes(local.dinner,date);assert.equal(liveList.children[0].choice,betaChoice,'Acknowledged votes reorder existing rows');
+ assert.ok(liveList.children.every(row=>row.open),'Ranking does not recreate or collapse restaurant details');assert.equal(focusReturned,1);
+ localContext.state.records={};localContext.state.pending={choice:betaChoice,player:'alpha'};
+ assert.equal(local.dinnerRankedOptions(local.dinner,date)[0].choice,alphaChoice,'Unconfirmed votes do not change ranking; ties retain prepared order');
+ localContext.state.pending=null;
  const noPeople=copy(localTrip);delete noPeople.sections.overview.participants;const legacy=browser(new Map(),noPeople);assert.doesNotMatch(legacy.dinnerOptions(legacy.dinner,date),/class="dinner-vote-actions"/,'No empty voting rows on legacy sources');
  const changed=copy(dinner);changed.groups[0][1].pop();tabs.get('Website Data').rows[1]=config('route '+date,{dinner:changed});assert.equal(post(payload()).error,'source_changed');await b.syncDinnerVotes(b.dinner,date);assert.equal(b.dinnerVoteContext(b.dinner,date).state.error,'source_changed');
  assert.deepEqual(tabs.get('Website Data').rows[0],preserved[0]);assert.deepEqual(tabs.get('Website Data').rows[2],preserved[2]);

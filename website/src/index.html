@@ -596,7 +596,21 @@
  .dinner-voting-controls,.dinner-vote-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
  .dinner-voting-controls label,.dinner-voters,.dinner-vote-status{font-size:var(--text-label);color:var(--muted);font-weight:var(--weight-normal)}
  .dinner-voting-controls select,.dinner-voting-controls button,.dinner-vote-actions button{min-height:var(--action-size-compact);padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);font-size:var(--text-label);font-weight:var(--weight-medium);max-width:100%}
- .dinner-vote-actions{margin:8px 0}
+ .dinner-option{position:relative;border-top:1px solid var(--border)}
+ .dinner-option-list .dinner-restaurant{margin:0;padding:0;border:0;border-radius:0;background:transparent}
+ .dinner-option-list .dinner-restaurant>summary{display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 0;list-style:none;font-size:var(--text-support);font-weight:var(--weight-medium)}
+ .dinner-option:has(>.dinner-vote-actions)>.dinner-restaurant>summary{padding-inline-end:62px}
+ .dinner-restaurant>summary::-webkit-details-marker{display:none}
+ .dinner-option-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .dinner-cuisine{flex:none;max-width:30%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--border);border-radius:5px;padding:1px 5px;color:var(--muted);font-size:var(--text-micro);font-weight:var(--weight-normal)}
+ .dinner-option-chevron{flex:none;color:var(--muted)}
+ .dinner-restaurant[open]>summary .dinner-option-chevron{transform:rotate(90deg)}
+ .dinner-restaurant-body{padding:4px 0 10px;font-size:var(--text-support)}
+ .dinner-restaurant-body .dinner-photo{display:block;max-width:100%;max-height:160px;width:auto;border-radius:8px;margin-bottom:8px}
+ .dinner-restaurant-body p{margin:5px 0}
+ .dinner-restaurant-body .dinner-voters:empty{display:none}
+ .dinner-vote-actions{position:absolute;top:6px;right:0;margin:0}
+ .dinner-vote-actions .dinner-vote-button{justify-content:center;min-width:52px;padding:5px 6px}
  .dinner-vote-button{display:inline-flex;align-items:center;gap:6px}
  .dinner-vote-button .line-icon{width:14px;height:14px}
  .dinner-vote-button[aria-pressed=true]{background:var(--primary);color:var(--card);border-color:var(--primary)}
@@ -641,6 +655,7 @@ function dayDate(day){
 }
 function lineIcon(name, modifier=''){
  const paths={
+  upvote:'<path d="m6 11 6-6 6 6M12 5v14"/>',
   edit:'<path d="m14 5 5 5M4 20l5-1L21 7a2.1 2.1 0 0 0-5-5L4 14v6Z"/>',
   close:'<path d="m6 6 12 12M18 6 6 18"/>',
   appearance:'<path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/>',
@@ -2142,8 +2157,8 @@ function dinnerVoteContext(dinner,date){
  return {date,players,choices,fingerprint,endpoint,key,state,player:players.some(p=>p.id===player)?player:''};
 }
 function dinnerPersist(context){try{localStorage.setItem('emilie-dinner:v1:'+context.key,JSON.stringify({records:context.endpoint?{}:context.state.records,pending:context.state.pending}));}catch{context.state.storage=false;}}
-function dinnerVoteLabel(context,choice){const selected=context.state.pending?.player===context.player?context.state.pending.choice:context.state.records[context.player]?.choice;const count=Object.values(context.state.records).filter(row=>row.choice===choice).length;return (selected===choice?local('Voted','已投票'):local('Vote','投票'))+' · '+(context.state.loaded?count:'—');}
-function dinnerVoteButton(dinner,date,place){const c=dinnerVoteContext(dinner,date);if(!c)return '';const choice=dinnerChoice(place),label=(c.state.records[c.player]?.choice===choice?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+place.name;return '<div class="dinner-vote-actions"><button type="button" class="dinner-vote-button" data-dinner-choice="'+esc(choice)+'" data-dinner-date="'+esc(date)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-pressed="'+(c.state.records[c.player]?.choice===choice)+'"'+(!c.player||c.state.busy||c.state.pending||c.endpoint&&!c.state.loaded?' disabled':'')+'>'+lineIcon('check')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span></button><span class="dinner-voters" data-dinner-voters="'+esc(choice)+'"></span></div>';}
+function dinnerVoteLabel(context,choice){const count=Object.values(context.state.records).filter(row=>row.choice===choice).length;return context.state.loaded?String(count):'—';}
+function dinnerVoteButton(dinner,date,place){const c=dinnerVoteContext(dinner,date);if(!c)return '';const choice=dinnerChoice(place),label=(c.state.records[c.player]?.choice===choice?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+place.name;return '<div class="dinner-vote-actions"><button type="button" class="dinner-vote-button" data-dinner-choice="'+esc(choice)+'" data-dinner-date="'+esc(date)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-pressed="'+(c.state.records[c.player]?.choice===choice)+'"'+(!c.player||c.state.busy||c.state.pending||c.endpoint&&!c.state.loaded?' disabled':'')+'>'+lineIcon('upvote')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span></button></div>';}
 function dinnerVotingHeader(dinner,date){const c=dinnerVoteContext(dinner,date);if(!c)return '';return '<div class="dinner-voting" data-dinner-ballot="'+esc(date)+'"><div class="dinner-voting-controls"><label for="dinner-player-'+esc(date)+'">'+local('Voting as','投票人')+'</label><select id="dinner-player-'+esc(date)+'" data-dinner-player><option value="">'+local('Choose your name','选择姓名')+'</option>'+c.players.map(person=>'<option value="'+esc(person.id)+'"'+(c.player===person.id?' selected':'')+'>'+esc(text(person.name))+'</option>').join('')+'</select>'+(c.endpoint?'<button type="button" data-dinner-refresh>'+local('Refresh votes','刷新投票')+'</button>':'')+'</div><p class="dinner-vote-status" role="status" aria-live="polite"></p></div>';}
 function dinnerReply(reply,c,request){
  const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(key=>keys.includes(key));
@@ -2188,24 +2203,38 @@ function mountDinnerVotes(dinner,date){
  if(state.busy)status+=local(' · syncing…',' · 同步中…');else if(['revision_conflict','request_conflict'].includes(state.error))status=local('Vote changed on another device. Refresh, then vote again.','其他设备已修改投票。请刷新后重新投票。');else if(state.error==='source_changed')status=local('Dinner choices changed. The trip needs an update before voting.','晚餐选项已更改，需更新行程后才能投票。');else if(state.error)status+=state.pending?(state.storage?local(' · vote not confirmed; retry with Refresh',' · 投票未确认，请刷新重试'):local(' · vote not confirmed; keep this page open and retry',' · 投票未确认，请保留此页面并重试')):local(' · could not refresh',' · 刷新失败');
  else if(state.loaded)status+=' · '+cast+'/'+c.players.length+local(' voted','人已投票');
  root.querySelector('.dinner-vote-status').textContent=status;
- panel.querySelectorAll('[data-dinner-choice][data-dinner-date="'+date+'"]').forEach(button=>{const choice=button.dataset.dinnerChoice,selected=state.pending?.player===c.player?state.pending.choice:state.records[c.player]?.choice;button.disabled=!c.player||state.busy||Boolean(state.pending)||Boolean(c.endpoint&&(!state.loaded||state.error==='source_changed'||state.error==='invalid_reply'));button.setAttribute('aria-pressed',String(selected===choice));const place=dinner.groups.flatMap(([,places])=>places).find(place=>dinnerChoice(place)===choice),label=(selected===choice?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+(place?.name??'');button.setAttribute('aria-label',label);button.title=label;button.innerHTML=lineIcon('check')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span>';});
+ panel.querySelectorAll('[data-dinner-choice][data-dinner-date="'+date+'"]').forEach(button=>{const choice=button.dataset.dinnerChoice,selected=state.pending?.player===c.player?state.pending.choice:state.records[c.player]?.choice;button.disabled=!c.player||state.busy||Boolean(state.pending)||Boolean(c.endpoint&&(!state.loaded||state.error==='source_changed'||state.error==='invalid_reply'));button.setAttribute('aria-pressed',String(selected===choice));const place=dinner.groups.flatMap(([,places])=>places).find(place=>dinnerChoice(place)===choice),label=(selected===choice?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+(place?.name??'');button.setAttribute('aria-label',label);button.title=label;button.innerHTML=lineIcon('upvote')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span>';});
  panel.querySelectorAll('[data-dinner-voters]').forEach(node=>{node.textContent=state.loaded?c.players.filter(person=>state.records[person.id]?.choice===node.dataset.dinnerVoters).map(person=>text(person.name)).join(local(' · ','、')):'';});
+ const list=panel.querySelector('[data-dinner-list="'+date+'"]');
+ if(list?.insertBefore){
+  const focused=document.activeElement;
+  dinnerRankedOptions(dinner,date).forEach((row,index)=>{const node=list.querySelector('[data-dinner-row="'+row.choice+'"]');if(node&&list.children[index]!==node)list.insertBefore(node,list.children[index]??null);});
+  if(focused?.isConnected&&focused.closest?.('[data-dinner-list]')===list)focused.focus({preventScroll:true});
+ }
+
 }
 function choiceLinks(choices){
  return choices.map(([name,note,source])=>'<a class="meal-choice" href="'+esc(externalUrl(source))+
   '" target="_blank" rel="noopener">'+lineIcon('pin')+'<span><strong>'+esc(text(name))+'</strong><small>'+
   esc(text(note))+'</small></span><span aria-hidden="true">›</span></a>').join('');
 }
+function dinnerRankedOptions(dinner,date){
+ const c=dinnerVoteContext(dinner,date),rows=new Map();let index=0;
+ for(const [cuisine,places]of dinner.groups)for(const place of places){
+  const choice=dinnerChoice(place);let row=rows.get(choice);
+  if(!row){row={choice,place,cuisines:[],variants:[],index:index++};rows.set(choice,row);}
+  if(!row.cuisines.some(value=>JSON.stringify(value)===JSON.stringify(cuisine)))row.cuisines.push(cuisine);
+  if(!row.variants.some(value=>JSON.stringify(value)===JSON.stringify(place)))row.variants.push(place);
+ }
+ return [...rows.values()].map(row=>({...row,count:c?.state.loaded?Object.values(c.state.records).filter(vote=>vote.choice===row.choice).length:0})).sort((a,b)=>b.count-a.count||a.index-b.index);
+}
 function dinnerOptions(dinner,date){
  if(!dinner)return '';
- const body='<p>'+esc(text(dinner.intro))+'</p>'+dinnerVotingHeader(dinner,date)+dinner.groups.map(([cuisine,places])=>
-   '<details class="dinner-group meal-choice-group" data-dinner-group="'+esc(dinnerHash(places.map(dinnerChoice).sort()))+'"><summary>'+esc(text(cuisine))+' · '+places.length+local(' options','个选择')+
-   '</summary>'+places.map(place=>'<div class="dinner-row">'+image(place.image,'dinner-photo')+'<strong>'+esc(place.name)+
-    '</strong><p>'+(place.rating?'Google '+esc(place.rating)+' / 5 · ':local('Google rating unverified · ','Google 评分未核实 · '))+
-    esc(text(place.dish))+'</p><p>'+esc(text(place.queue))+'</p>'+
-    '<a href="'+esc(mapsDirections([place.name,dinner.city].filter(Boolean).join(', '),point(dinner.from)[2],'walking'))+
-    '" target="_blank" rel="noopener">'+esc(text(dinner.directionLabel))+'</a> · <a href="'+esc(externalUrl(place.source))+
-    '" target="_blank" rel="noopener">'+local('Details','详情')+'</a>'+dinnerVoteButton(dinner,date,place)+'</div>').join('')+'</details>').join('');
+ const body='<p>'+esc(text(dinner.intro))+'</p>'+dinnerVotingHeader(dinner,date)+'<div class="dinner-option-list" data-dinner-list="'+esc(date??'')+'">'+dinnerRankedOptions(dinner,date).map(row=>{
+  const cuisine=row.cuisines.map(text).join(' · '),place=row.place;
+  const details=row.variants.map(variant=>image(variant.image,'dinner-photo')+'<strong>'+esc(variant.name)+'</strong><p>'+(variant.rating?'Google '+esc(variant.rating)+' / 5 · ':local('Google rating unverified · ','Google 评分未核实 · '))+esc(text(variant.dish))+'</p><p>'+esc(text(variant.queue))+'</p><a href="'+esc(mapsDirections([variant.name,dinner.city].filter(Boolean).join(', '),point(dinner.from)[2],'walking'))+'" target="_blank" rel="noopener">'+esc(text(dinner.directionLabel))+'</a> · <a href="'+esc(externalUrl(variant.source))+'" target="_blank" rel="noopener">'+local('Details','详情')+'</a>').join('');
+  return '<div class="dinner-option" data-dinner-row="'+esc(row.choice)+'"><details class="dinner-restaurant" data-dinner-restaurant="'+esc(row.choice)+'"><summary title="'+esc(place.name+' · '+cuisine)+'"><span class="dinner-option-name">'+esc(place.name)+'</span><span class="dinner-cuisine">'+esc(cuisine)+'</span><span class="dinner-option-chevron" aria-hidden="true">›</span></summary><div class="dinner-restaurant-body"><p class="dinner-cuisine-full">'+esc(cuisine)+'</p>'+details+'<p class="dinner-voters" data-dinner-voters="'+esc(row.choice)+'"></p></div></details>'+dinnerVoteButton(dinner,date,place)+'</div>';
+ }).join('')+'</div>';
  return timedStop(local('Choose dinner','选择晚餐'),dinner.suggestedStart??local('Dinner','晚餐'),body,
   {type:'Food',timingLabel:dinner.suggestedStart?local('Suggested dinner','建议晚餐时间'):undefined}).replace('<details class="timed-stop-card">','<details class="timed-stop-card" data-dinner-disclosure="'+esc(date??'')+'">');
 }
@@ -2756,10 +2785,10 @@ panel.addEventListener('error',event=>{
  else img.remove();
 },true);
 function changeLanguage(){
- const dinnerOpen=new Map([...panel.querySelectorAll('[data-dinner-disclosure],[data-dinner-group]')].map(node=>[node.dataset.dinnerDisclosure??node.dataset.dinnerGroup,node.open]));
+ const dinnerOpen=new Map([...panel.querySelectorAll('[data-dinner-disclosure],[data-dinner-restaurant]')].map(node=>[node.dataset.dinnerDisclosure??node.dataset.dinnerRestaurant,node.open]));
  document.documentElement.lang=local('zh-Hans','en');savePreference('travel-language',document.documentElement.lang);
  labels();if(view==='day')show(selectedDay);else if(view==='bookings')bookings(false);else if(view==='about')about();else overview();
- panel.querySelectorAll('[data-dinner-disclosure],[data-dinner-group]').forEach(node=>{node.open=dinnerOpen.get(node.dataset.dinnerDisclosure??node.dataset.dinnerGroup)??false;});
+ panel.querySelectorAll('[data-dinner-disclosure],[data-dinner-restaurant]').forEach(node=>{node.open=dinnerOpen.get(node.dataset.dinnerDisclosure??node.dataset.dinnerRestaurant)??false;});
 }
 function tripMenuDate(date){
  const month=new Intl.DateTimeFormat('en',{month:'short',timeZone:'UTC'}).format(new Date(date.slice(0,7)+'-01'));
