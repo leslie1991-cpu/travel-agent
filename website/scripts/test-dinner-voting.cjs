@@ -1,0 +1,85 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),crypto=require('node:crypto');
+const schema=require('./website-schema.cjs'),{projectExport}=require('./export-policy.cjs'),{checkPrivacy}=require('./privacy-check.cjs');
+const copy=value=>JSON.parse(JSON.stringify(value)),pair=(en,zh)=>[en,zh],date='2099-01-02',endpoint='https://script.google.com/macros/s/syntheticDinnerDeployment123456789/exec';
+const dinner={city:'Example City',from:'hotel',directionLabel:pair('Directions','路线'),intro:pair('Choose a restaurant','选择餐厅'),suggestedStart:'18:00',groups:[[pair('Local food','本地菜'),['alpha','beta'].map(name=>({name:'Restaurant '+name,source:'https://example.org/'+name,dish:pair('Example dish','示例菜'),queue:pair('Booking not confirmed','尚未确认预订')}))]]};
+const trip={days:[],images:{},sections:{overview:{participants:[{id:'alpha',name:pair('Alex','艾力')},{id:'beta',name:pair('Sam','小森')}],dinnerVoting:{endpoint}},route:{[date]:{dinner}},points:{hotel:['Example hotel','示例酒店',[1,1]]}}};
+schema.sectionKeys(trip.sections,'example');
+for(const mutate of [t=>{t.sections.overview.dinnerVoting.extra=true;},t=>{t.sections.overview.dinnerVoting.endpoint=endpoint+'?token=secret';},t=>{t.sections.overview.dinnerVoting.endpoint='https://example.org/exec';},t=>{delete t.sections.overview.participants;},t=>{t.sections.overview.participants[0].id='device';},t=>{t.sections.overview.dinnerVoting=null;}]){const bad=copy(trip);mutate(bad);assert.throws(()=>schema.sectionKeys(bad.sections,'example'));}
+const exported=projectExport({registry:[],trips:{example:trip}});checkPrivacy(exported);assert.equal(exported.trips.example.sections.overview.dinnerVoting.endpoint,endpoint);
+const headers=['Trip ID','Dinner date','Fingerprint','Player ID','Choice ID','Revision','Request ID','Payload hash','Updated at'],writes=[],reads=[];
+class Tab{
+ constructor(name,rows){this.name=name;this.rows=rows;}
+ getLastRow(){return this.rows.length;}getLastColumn(){return Math.max(0,...this.rows.map(row=>row.length));}
+ getRange(r,c,n=1,m=1){const tab=this;return {
+  getValues(){reads.push([tab.name,r,c]);return Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>tab.rows[r+i-1]?.[c+j-1]??''));},getValue(){return this.getValues()[0][0];},
+  setNumberFormat(format){assert.equal(format,'@');assert.equal(tab.name,'Dinner Votes');return this;},
+  setValues(values){assert.equal(tab.name,'Dinner Votes','Never write trip/quiz/booking/finance tabs');assert.equal(c,1);assert.equal(m,9);writes.push([r,copy(values)]);for(let i=0;i<n;i++)tab.rows[r+i-1]=copy(values[i]);return this;}
+ };}
+}
+const config=(key,value)=>[...Array(11).fill(''),key,JSON.stringify(value)];
+const sourceRows=[config('overview',trip.sections.overview),config('route '+date,{dinner}),config('bookings',{private:'PRIVATE_SENTINEL'})];
+const tabs=new Map([['Website Data',new Tab('Website Data',copy(sourceRows))],['Dinner Votes',new Tab('Dinner Votes',[headers.slice()])]]),book={getSheetByName:name=>tabs.get(name),insertSheet:name=>{assert.equal(name,'Dinner Votes');const tab=new Tab(name,[]);tabs.set(name,tab);return tab;}};
+let locked=false;
+const server=vm.createContext({SpreadsheetApp:{openById:id=>{assert.equal(id,'syntheticWorkbookId123456789');return book;},flush(){}},PropertiesService:{getScriptProperties:()=>({getProperty:key=>{assert.equal(key,'DINNER_TRIPS');return JSON.stringify({example:'syntheticWorkbookId123456789'});}})},Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()]},LockService:{getScriptLock:()=>({tryLock:()=>!locked,releaseLock(){}})},ContentService:{MimeType:{JSON:'json'},createTextOutput:text=>({text,setMimeType(){return this;}})}});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../dinner-voting/Code.gs'),'utf8'),server);
+const decode=output=>JSON.parse(output.text),get=()=>decode(server.doGet({parameter:{v:'1',trip:'example'}})),post=body=>decode(server.doPost({postData:{contents:JSON.stringify(body)}}));
+const ballot=get().catalog[0],choice=ballot.options[0],other=ballot.options[1];
+function payload(values={}){return {v:1,trip:'example',date,fingerprint:ballot.fingerprint,player:'alpha',choice,before:0,request:crypto.randomUUID(),...values};}
+const first=payload();assert.equal(post(first).votes[0].choice,choice);assert.equal(post(first).ack.revision,1);assert.equal(writes.length,1,'Retries do not double count');
+assert.equal(post(Object.fromEntries(Object.entries(first).reverse())).ok,true,'Property order does not break idempotency');
+assert.equal(post({...first,choice:other}).error,'request_conflict');assert.equal(post(payload()).error,'revision_conflict');
+assert.equal(post(payload({before:1,choice:other})).votes[0].choice,other);assert.equal(tabs.get('Dinner Votes').rows.length,2,'Changing a vote updates its one row');
+assert.equal(post(payload({before:2,choice:null})).votes[0].choice,null,'Withdraw without deleting the record');
+for(const bad of [{...payload(),player:'device'},{...payload(),choice:'option-unknown'},{...payload(),fingerprint:'stale'},{...payload(),workbook:'arbitrary'},{...payload(),player:'=FORMULA()'},{...payload(),before:-1}])assert.equal(post(bad).ok,false);
+locked=true;assert.equal(post(payload()).error,'busy');locked=false;
+const originalCatalog=server.dCatalog;let catalogReads=0;server.dCatalog=(...args)=>{const current=originalCatalog(...args);if(++catalogReads===2)current.players=current.players.filter(player=>player!=='beta');return current;};
+const beforeRace=writes.length;assert.equal(post(payload({player:'beta'})).error,'source_changed');assert.equal(writes.length,beforeRace,'A participant removed during validation cannot receive a new vote');server.dCatalog=originalCatalog;
+const preserved=copy(tabs.get('Website Data').rows);assert.ok(!reads.some(([name,r,c])=>name==='Website Data'&&r===3&&c===13),'Never read booking values');assert.doesNotMatch(JSON.stringify(get()),/Restaurant|PRIVATE_SENTINEL|Workbook|Alex/);
+const beforeSetup=JSON.stringify(tabs.get('Dinner Votes').rows);server.setupDinnerVotes();assert.equal(JSON.stringify(tabs.get('Dinner Votes').rows),beforeSetup,'Setup preserves votes');
+// Client tests execute the shipped script using two independent stores.
+tabs.get('Dinner Votes').rows=[headers.slice()];writes.length=0;
+const template=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),script=template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n');
+let offline=false,loseReply=false,invalidReply=false;
+function browser(store=new Map(),input=trip){
+ const nodes=new Map(),element=id=>{if(!nodes.has(id))nodes.set(id,{listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},querySelector:()=>null,querySelectorAll:()=>[],classList:{add(){},toggle(){}}});return nodes.get(id);};
+ const document={documentElement:{lang:'en'},getElementById:element,querySelector:()=>null,querySelectorAll:()=>[]};
+ const ctx=vm.createContext({document,URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,crypto:{randomUUID:()=>crypto.randomUUID()},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},fetch:async(url,options)=>{
+  assert.equal(options.credentials,'omit');assert.equal(options.mode,'cors');if(offline)throw Error('Offline');
+  const result=options.method==='POST'?post(JSON.parse(options.body)):get();if(options.method==='POST'&&loseReply){loseReply=false;throw Error('Reply lost after save');}
+  return {ok:true,type:'cors',json:async()=>invalidReply?{v:1,ok:true,trip:'wrong',catalog:[],votes:[]}:result};
+ }});
+ vm.runInContext(script,ctx);ctx.fixture=copy(input);vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",ctx);ctx.dinner=ctx.fixture.sections.route[date].dinner;ctx.store=store;return ctx;
+}
+async function main(){
+ const a=browser(),b=browser();a.store.set('travel-dinner-player:example','alpha');b.store.set('travel-dinner-player:example','beta');
+ assert.equal(a.dinnerVoteContext(a.dinner,date).state.loaded,false);
+ await a.syncDinnerVotes(a.dinner,date);await b.syncDinnerVotes(b.dinner,date);
+ assert.deepEqual(copy(a.dinnerVoteContext(a.dinner,date).choices),ballot.options,'Server/client identity parity');
+ await a.castDinnerVote(a.dinner,date,choice);await b.castDinnerVote(b.dinner,date,choice);await a.syncDinnerVotes(a.dinner,date);
+ assert.equal(Object.values(a.dinnerVoteContext(a.dinner,date).state.records).filter(row=>row.choice===choice).length,2,'Two devices share acknowledged counts');
+ await a.castDinnerVote(a.dinner,date,other);await b.syncDinnerVotes(b.dinner,date);assert.equal(b.dinnerVoteContext(b.dinner,date).state.records.alpha.choice,other);
+ await a.castDinnerVote(a.dinner,date,other);assert.equal(a.dinnerVoteContext(a.dinner,date).state.records.alpha.choice,null);
+ offline=true;await a.castDinnerVote(a.dinner,date,choice);assert.ok(a.dinnerVoteContext(a.dinner,date).state.pending);assert.equal(a.dinnerVoteContext(a.dinner,date).state.records.alpha.choice,null,'Pending vote does not inflate counts');offline=false;
+ const reopened=browser(a.store);await reopened.syncDinnerVotes(reopened.dinner,date);assert.equal(reopened.dinnerVoteContext(reopened.dinner,date).state.pending,null);assert.equal(reopened.dinnerVoteContext(reopened.dinner,date).state.records.alpha.choice,choice);
+ loseReply=true;await reopened.castDinnerVote(reopened.dinner,date,other);assert.ok(reopened.dinnerVoteContext(reopened.dinner,date).state.pending);
+ const uncertain=browser(a.store),rows=tabs.get('Dinner Votes').rows.length;await uncertain.syncDinnerVotes(uncertain.dinner,date);assert.equal(tabs.get('Dinner Votes').rows.length,rows);assert.equal(uncertain.dinnerVoteContext(uncertain.dinner,date).state.pending,null,'Unknown save outcome recovers idempotently after reload');
+ const stale=browser();stale.store.set('travel-dinner-player:example','alpha');await stale.syncDinnerVotes(stale.dinner,date);
+ await uncertain.castDinnerVote(uncertain.dinner,date,other);await stale.castDinnerVote(stale.dinner,date,choice);assert.equal(stale.dinnerVoteContext(stale.dinner,date).state.error,'revision_conflict','Stale device cannot silently replace a newer vote');
+ invalidReply=true;await b.syncDinnerVotes(b.dinner,date);assert.equal(b.dinnerVoteContext(b.dinner,date).state.error,'invalid_reply');invalidReply=false;
+ const original=get(),reply=copy(original);reply.votes.push(copy(reply.votes[0]));assert.throws(()=>a.dinnerReply(reply,a.dinnerVoteContext(a.dinner,date)),/invalid_reply/);
+ const reordered=copy(a.dinner);reordered.groups[0][1].reverse();assert.equal(a.dinnerVoteContext(reordered,date).fingerprint,ballot.fingerprint,'Reordering choices preserves identity');
+ const duplicate=copy(a.dinner);duplicate.groups.push([pair('Other group','其他'),[copy(duplicate.groups[0][1][0])]]);assert.equal(a.dinnerVoteContext(duplicate,date).fingerprint,ballot.fingerprint,'Repeated display of a restaurant cannot create extra votes');
+ const localTrip=copy(trip);delete localTrip.sections.overview.dinnerVoting;const local=browser(new Map(),localTrip);local.store.set('travel-dinner-player:example','alpha');await local.castDinnerVote(local.dinner,date,choice);const localReload=browser(local.store,localTrip);assert.equal(localReload.dinnerVoteContext(localReload.dinner,date).state.records.alpha.choice,choice);
+ const panel=vm.runInContext('panel',local),status={textContent:''},button={dataset:{dinnerChoice:choice},setAttribute(key,value){this[key]=value;}},voters={dataset:{dinnerVoters:choice},textContent:''};
+ panel.querySelector=()=>({querySelector:()=>status});panel.querySelectorAll=selector=>selector.includes('data-dinner-choice')?[button]:[voters];
+ local.mountDinnerVotes(local.dinner,date);assert.equal(button['aria-pressed'],'true');assert.equal(voters.textContent,'Alex');assert.match(status.textContent,/Saved in this browser/);assert.doesNotMatch(status.textContent,/Shared/);
+ panel.listeners.click({target:{closest:selector=>selector==='[data-dinner-choice]'?{dataset:{dinnerDate:date,dinnerChoice:other}}:null}});assert.equal(local.dinnerVoteContext(local.dinner,date).state.records.alpha.choice,other,'Shipped delegated click changes the vote');
+ vm.runInContext('trip=[{date:"'+date+'"}];',local);panel.listeners.change({target:{matches:selector=>selector==='[data-dinner-player]',value:'beta'}});assert.equal(local.dinnerVoteContext(local.dinner,date).player,'beta','Native profile selection uses prepared participant IDs');
+ const blocked=browser(new Map(),localTrip);blocked.localStorage.setItem=()=>{throw Error('Storage full');};blocked.store.set('travel-dinner-player:example','alpha');await blocked.castDinnerVote(blocked.dinner,date,choice);assert.equal(blocked.dinnerVoteContext(blocked.dinner,date).state.storage,false,'Blocked storage retains memory without claiming durable saving');
+ for(const lang of ['en','zh-Hans']){local.document.documentElement.lang=lang;const markup=local.dinnerOptions(local.dinner,date);assert.match(markup,/data-dinner-player/);assert.equal((markup.match(/data-dinner-choice=/g)||[]).length,2);assert.match(markup,/<a href=/);assert.ok(markup.includes('Restaurant alpha')&&markup.includes('Restaurant beta'));}
+ const noPeople=copy(localTrip);delete noPeople.sections.overview.participants;const legacy=browser(new Map(),noPeople);assert.doesNotMatch(legacy.dinnerOptions(legacy.dinner,date),/class="dinner-vote-actions"/,'No empty voting rows on legacy sources');
+ const changed=copy(dinner);changed.groups[0][1].pop();tabs.get('Website Data').rows[1]=config('route '+date,{dinner:changed});assert.equal(post(payload()).error,'source_changed');await b.syncDinnerVotes(b.dinner,date);assert.equal(b.dinnerVoteContext(b.dinner,date).state.error,'source_changed');
+ assert.deepEqual(tabs.get('Website Data').rows[0],preserved[0]);assert.deepEqual(tabs.get('Website Data').rows[2],preserved[2]);
+ console.log('Dinner voting passed: strict schema/export, separate fixed-tab writes, one vote/change/withdrawal, source identities, two-device totals, offline/reload/unknown-save retries, conflict rejection, safe replies, local fallback, bilingual existing dinner content and privacy boundaries. Google/browser activation remains unverified.');
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

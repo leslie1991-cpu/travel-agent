@@ -33,8 +33,9 @@ function renderer(functions, additions = {}, language = 'en') {
     activeTrip: { timezone: 'Asia/Tokyo' },
     ...additions
   });
-  const helpers = ['local', 'text', 'bilingual', 'esc'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', ...functions])].map(sourceForFunction).join('\n'), context);
+  context.dinnerVoteStates=new Map();
+  const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
+  vm.runInContext(helpers + '\n' + [...new Set(['dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 

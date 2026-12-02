@@ -206,6 +206,14 @@ It does not change this itinerary/booking/finance read-build workflow. It has it
 own strict endpoint, fixed-tab, server-scoring and activation checks; no existing
 source data becomes browser-writable.
 
+## Narrow dinner-votes exception
+
+The separate [dinner voting service](dinner-voting.md) is another narrow results
+exception: it may write only Dinner Votes in the existing registered workbook.
+Restaurant options and participant names remain sourced from Website Data.
+Votes do not select a booked meal or edit source itineraries. Keep its deployment,
+endpoint and activation checks separate from quiz results and owner scheduling.
+
 ## Owner scheduling requests
 
 The separate [owner scheduling editor](schedule-editor.md) may also save pending date/time requests to Schedule Requests in the same registered workbook. Names and information stay read-only. It does not write Website Data or bypass constraint review. After a feasible request is applied and verified in the actual source, the existing read/build flow renders it. The queue alone does not move a stop, activate watching or publish.

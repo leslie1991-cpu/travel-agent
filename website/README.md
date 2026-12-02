@@ -650,3 +650,8 @@ and reread when access is restored; code tests do not establish deployment.
 ## Owner scheduling editor
 
 See [owner scheduling](../docs/schedule-editor.md) for the separately authenticated Google editor, build/setup instructions, optional `overview.scheduleEditor: {endpoint}` launch setting, request-only write scope and constraint review. Names and information remain read-only; dates/times of individual existing stops can be requested. Requests are not applied itineraries. No current endpoint has been activated by this implementation; do not put placeholders or owner account details into Website Data. Shared Schema documentation is pending access; no documentation cells were changed.
+
+
+## Dinner option votes
+
+Prepared dinner restaurant groups support one reversible vote per prepared traveller. Without a deployed `overview.dinnerVoting.endpoint`, results are clearly browser-local. The optional separate Apps Script service writes only Dinner Votes in existing trip workbooks, never Website Data, bookings, finance or quiz results. Follow [setup, privacy and activation](../docs/dinner-voting.md). No shared activation or publication follows from a code change alone.

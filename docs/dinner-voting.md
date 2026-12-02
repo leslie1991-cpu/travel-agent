@@ -1,0 +1,98 @@
+# Dinner option voting
+
+Use the existing prepared `route.<date>.dinner.groups` restaurant choices and
+`overview.participants` in Website Data. Never hardcode an Osaka date or infer a
+restaurant from a meal note. Every prepared dinner-option card uses the same
+compact control: choose your name, vote for one restaurant, tap another to
+change your vote, or tap the selected option to withdraw. Show acknowledged
+counts and the prepared names of voters. Preserve all cuisines, restaurants,
+photos, descriptions, queues, map/source links and meal timing. A preference
+vote does not book a restaurant or edit the itinerary.
+
+Without shared configuration, votes stay in first-party browser storage,
+separated by trip/dinner/options/player, with an in-memory fallback when storage
+is blocked/full. Label this scope clearly. No cookies or new identity system.
+Choosing a prepared traveller name is self-identification, not authentication;
+this is a casual family poll, not verified identity or a secure ballot.
+
+## Optional shared votes
+
+`overview.dinnerVoting: {"endpoint":"https://script.google.com/macros/s/<deployment-id>/exec"}`
+enables a **separate** Google Apps Script deployment from `website/dinner-voting/`.
+Strict schema permits only this stable Google deployment URL, with no token,
+query string or arbitrary host. Prepared participant IDs must be at most 80
+characters and cannot use the reserved `device` ID. Do not insert a placeholder
+URL or claim that the existing quiz endpoint supports dinner voting.
+
+The service reads only overview and route configuration M cells, locating them
+by column L. Private `DINNER_TRIPS` properties map approved trip IDs to the
+existing registered workbooks; browser requests cannot choose workbooks, ranges,
+tabs or JSON paths. It writes only the fixed **Dinner Votes** tab, with headers:
+
+| A | B | C | D | E | F | G | H | I |
+|---|---|---|---|---|---|---|---|---|
+| Trip ID | Dinner date | Fingerprint | Player ID | Choice ID | Revision | Request ID | Payload hash | Updated at |
+
+One row per trip/date/current option set/player stores the latest vote or its
+withdrawal. Values contain opaque IDs, not restaurant names, free text, booking
+details or financial information. Votes never enter public trip JSON/HTML or
+GitHub. Old option-set records are retained but excluded from current counts.
+Source name+reference identity is exact, never fuzzy or translated-label matching.
+Photo/description/order changes retain votes; changing the actual choice set
+invalidates the old ballot. A restaurant repeated in two cuisines is one choice
+for voting, while both source displays remain intact.
+
+The server validates current source choices/participants, strict payloads,
+fixed headers, duplicate rows and revision conflicts. Writes are locked,
+idempotent and reread. A stale device cannot silently overwrite a newer vote.
+At 2,000 rows the service stops instead of deleting history. The client keeps a
+durable pending outbox for uncertain/offline saves, requires a matching server
+acknowledgement and never counts unconfirmed local votes as shared votes.
+Refresh fetches current totals and retries pending writes. Conflicts require a
+fresh read and another deliberate vote. Source mismatch blocks voting until
+the published choices match the fresh Sheet; no arbitrary choice is reassigned.
+
+The existing Quiz Results service and owner Schedule Requests service retain
+their original scopes. This dinner-results exception cannot write Website Data,
+bookings, finance, quiz answers or scheduling requests. Keep credentials and raw
+trip snapshots out of GitHub.
+
+## Owner deployment and activation
+
+1. Restore fresh Registry/Website Schema access and verify both trip mappings.
+   Do not substitute cached data as a fresh release read.
+2. Create a **new standalone Apps Script project**. Copy `Code.gs` and the
+   manifest from `website/dinner-voting/`. Preserve both existing deployments.
+3. Set private Script Property `DINNER_TRIPS` to a JSON mapping of approved trip
+   IDs to their verified existing workbook IDs. No credentials go in source.
+4. Run `setupDinnerVotes` as the Google owner. Existing headers/rows are verified,
+   never reset. Authorize the stated Sheets scope.
+5. Deploy as the owner, access Anyone if permitted by the account. Record the
+   stable `/exec` URL and reviewed source commit. Test first using an isolated
+   synthetic workbook/property mapping: GET, vote/change/withdraw, retries,
+   stale-device conflict and actual write/read-back, then two real browser stores.
+   Verify CORS/Google redirects and the existing Sites CSP; no `no-cors`, opaque
+   success, JSONP writes or disabled browser security.
+6. Only after verification, narrowly add the real `dinnerVoting.endpoint` to
+   each selected trip's existing overview M cell, found through the `overview`
+   key in L. Reread and validate every write, preserving all other source fields.
+   Append the field/tab contract to the shared Schema without replacing rows;
+   report exact cells actually changed. If access fails, this remains pending.
+7. Run fresh full schema/privacy/preservation and bilingual rendering gates,
+   Node 24/CI and mobile/desktop light/dark keyboard/browser review. Work Chat
+   publishes the existing Sites project only after explicit authorization.
+
+Removing only the endpoint disables shared mode and preserves all result rows.
+Local votes are not silently uploaded when shared mode is enabled. Deployment,
+live source verification, CORS/CSP and browser QA are separate activation gates;
+Node mocks cannot certify them.
+
+## Verification
+
+`test-dinner-voting.cjs` executes the actual Apps Script and shipped renderer
+with synthetic Sheets and independent browser stores. It checks strict schema,
+export/privacy boundaries, fixed-tab writes, identities, source changes,
+one vote per person, changing/withdrawal, revision conflicts, offline/reload and
+unknown-save recovery, local fallback and bilingual existing dinner content.
+It is included in the existing Node 24 suite. Real-source browser reviews stay
+private. External Travel Agent plugin synchronization remains pending.

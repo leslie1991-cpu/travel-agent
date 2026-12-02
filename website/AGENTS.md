@@ -26,3 +26,12 @@ strict schema/privacy/preservation gates.
 ## Owner scheduling requests
 
 Follow [owner scheduling](../docs/schedule-editor.md). The authorized scope is individual stops' dates and times, with constraints; names and information remain read-only. A separate Google-authenticated owner service may write pending requests only to Schedule Requests in the existing registered workbook, never Website Data, bookings or finance. Strict source/request validation, fixed-flight locks, conflict checks and constraint review precede any actual source merge. Requests stay pending until opening hours, fixed bookings, journeys, meals and hotel/airport endpoints are reviewed and the source update reread and validated. Keep quiz sync separate. No automatic live publication.
+
+## Dinner voting
+
+Follow [dinner voting](../docs/dinner-voting.md). Reuse prepared dinner choices and
+participants. Local votes stay browser-local; optional `overview.dinnerVoting`
+uses a separately deployed service writing only Dinner Votes in existing trip
+workbooks. Keep quiz/owner-editor scopes unchanged. Preserve content, strict
+schema/privacy, source-set identity, acknowledged counts and conflict checks.
+Report Google activation and actual browser QA separately from synthetic tests.
