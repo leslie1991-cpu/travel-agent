@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { equalEarth, parseVisits, renderAtlas, atlasSummary, atlasExplore, withVisitAreas } = require('./create-travel-atlas.cjs');
+const { equalEarth, parseVisits, renderAtlas, atlasSummary, atlasExplore, atlasWorldFrame, withVisitAreas } = require('./create-travel-atlas.cjs');
 
 // Invented places and simple geometry; no personal travel records in fixtures.
 function country(code, name, longitude, sovereign = code) {
@@ -113,6 +113,24 @@ const context = vm.createContext({ document: { documentElement: { lang: 'en' }, 
   URL, URLSearchParams, Intl, Date, AbortSignal, Map, window: { matchMedia: () => ({ matches: false }) }, localStorage: { getItem: () => null } });
 vm.runInContext(template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/, '\n'), context);
 const explore = atlasExplore(geography, visits), frozen = JSON.stringify(explore);
+assert.equal(explore.v,3);
+const inside=(box,frame)=>box[0]>=frame[0]&&box[1]>=frame[1]&&box[2]<=frame[0]+frame[2]&&box[3]<=frame[1]+frame[3];
+assert.ok(Math.abs(explore.worldViewBox[2]/explore.worldViewBox[3]-40/21)<1e-8);
+assert.ok(explore.worldViewBox[2]*explore.worldViewBox[3]<1600*770*.8,'The synthetic focused frame removes the old empty world margins');
+assert.ok(explore.places.every(p=>inside(p.area?.bounds??[...p.point,...p.point],explore.worldViewBox)));
+// An outlying supplied place expands the frame instead of being clipped away.
+const remote=structuredClone(explore.places);remote.push({point:[1550,750],area:null});
+const remoteFrame=atlasWorldFrame(explore.countries,remote);
+assert.ok(inside([1550,750,1550,750],remoteFrame));
+assert.ok(remote.every(p=>inside(p.area?.bounds??[...p.point,...p.point],remoteFrame)));
+for(const language of ['en','zh'])for(const dark of [false,true]){
+ const overview=renderAtlas(geography,visits,{language,dark,overview:true}),poster=renderAtlas(geography,visits,{language,dark});
+ assert.match(overview,/width="1600" height="840"/);
+ assert.ok(overview.includes('viewBox="'+explore.worldViewBox.join(' ')+'"'));
+ assert.doesNotMatch(overview,/class="compass"|Pacific Ocean|太平洋|countries &amp; regions|个国家及地区/);
+ assert.match(poster,/width="1600" height="940" viewBox="0 0 1600 940"/);
+ assert.deepEqual([...overview.matchAll(/<g class="place-pin"[^>]*>.*?<\/g>/g)].map(m=>m[0]),[...poster.matchAll(/<g class="place-pin"[^>]*>.*?<\/g>/g)].map(m=>m[0]),'Framing preserves every supplied point, area and identity exactly');
+}
 assert.equal(context.atlasExploreValid(explore), true);
 assert.equal(context.atlasCountryView(explore, 'AAA').places.length, 2);
 assert.equal(context.atlasCountryView(explore, 'BBB').places.length, 1);
@@ -139,7 +157,10 @@ for (const mutate of [data => data.places[0].country = 'ZZZ', data => data.place
   data => data.countries[0].unexpected = true, data => data.places[0].point.push(0),
   data => data.places[1].area = null, data => data.places[0].area = data.places[1].area,
   data => data.places[1].area.path = '<script>', data => data.places[1].area.unexpected = true,
-  data => data.places[1].area.level = 'country', data => data.v = 1]) {
+  data => data.places[1].area.level = 'country', data => data.v = 2,
+  data => delete data.worldViewBox, data => data.worldViewBox[2]=0,
+  data => data.worldViewBox[0]=NaN, data => data.worldViewBox[2]*=2,
+  data => {data.worldViewBox[0]=2500;}, data => data.worldViewBox.push(0)]) {
   const invalid = structuredClone(explore); mutate(invalid); assert.equal(context.atlasExploreValid(invalid), false);
 }
 assert.equal(JSON.stringify(explore), frozen, 'Drill-down never mutates completed history');
@@ -161,6 +182,15 @@ const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, '../dist/images/
 assert.equal(context.atlasExploreValid(shipped), true);
 assert.equal(shipped.places.length, summary.places);
 assert.equal(new Set(shipped.places.map(place => place.country)).size, summary.countries);
+for(const language of ['en','zh'])for(const dark of [false,true]){
+ const svg=fs.readFileSync(path.join(__dirname,'../dist/images/travel-history/world-overview-'+language+(dark?'-dark':'')+'.svg'),'utf8');
+ assert.ok(svg.includes('viewBox="'+shipped.worldViewBox.join(' ')+'"'));
+ assert.match(svg,/width="1600" height="840"/);
+ assert.equal((svg.match(/class="place-pin"/g)??[]).length,summary.places);
+ assert.ok(shipped.places.every(p=>inside(p.area?.bounds??[...p.point,...p.point],shipped.worldViewBox)),'All current cities, landmarks and complete region boundaries remain inside the overview');
+}
+assert.match(template,/\.atlas-art\{[^}]*aspect-ratio:40\/21/);
+assert.match(template,/\.atlas-art img\{[^}]*object-fit:contain/);
 for (const place of shipped.places) {
   const view = context.atlasCountryView(shipped, place.country);
   assert.ok(place.point[0] >= view.bounds[0] && place.point[0] <= view.bounds[0] + view.bounds[2] &&
@@ -187,3 +217,15 @@ for (const place of shipped.places) {
   else assert.equal(place.area, null, 'A locality never inherits its state or country fill');
 }
 console.log('Visit granularity passed: explicit regions/countries shade their sourced boundary; cities remain pins; missing/duplicate boundaries block generation.');
+
+// Image geometry and country hit targets must use the same focused viewBox.
+async function checkOverviewHits(){
+ const overlays=[{innerHTML:'',addEventListener(){}}],controls={innerHTML:'',hidden:true,querySelector:()=>({addEventListener(){}})};
+ const root={isConnected:true,querySelector:()=>controls,querySelectorAll:()=>overlays};
+ context.document.documentElement.lang='en';vm.runInContext('panel',context).querySelector=()=>root;context.fetch=async()=>({ok:true,json:async()=>explore});
+ await context.mountAtlasExplore();
+ assert.ok(overlays[0].innerHTML.includes('viewBox="'+explore.worldViewBox.join(' ')+'"'),'Clicks stay aligned with the visible map after framing');
+ assert.equal(controls.hidden,false);
+ console.log('World overview: tighter proportional frame, all visit extents, complete full-size fallback, both languages/themes and aligned country hit targets passed.');
+}
+checkOverviewHits().catch(error=>{console.error(error.message);process.exitCode=1;});

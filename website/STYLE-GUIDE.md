@@ -123,6 +123,15 @@ disclosures, date navigation and Hourly controls.
 
 Every major attraction card, including optional attractions, uses the shared Uji photo treatment. Follow [the attraction photo standard](../docs/attraction-photo-standard.md); retain compact summary geometry and preserve existing gallery content. Photo subject/licence review and rendered browser QA remain required.
 
+## Travel map framing
+
+Use the focused 40:21 atlas artwork in the About view, with matching image and
+click-layer viewports. Remove decorative ocean labels and the large compass from
+this compact view; retain the complete poster behind Full size. Derive framing
+from the supplied visits and preserve every pin and complete shaded region.
+Expand the view for outliers rather than clipping them, stretching geography or
+forcing a mismatched image/container ratio. See [travel atlas](../docs/travel-atlas.md).
+
 ## Booking categories
 
 Use [the approved Option B standard](../docs/booking-tab-standard.md) for all

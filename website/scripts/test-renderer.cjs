@@ -1217,7 +1217,7 @@ function checkTravelAtlasAbout() {
     const code = language === 'en' ? 'en' : 'zh';
     for (const dark of [false, true]) {
       const asset = '/images/travel-history/world-visited-' + code + (dark ? '-dark' : '') + '.svg';
-      assert.ok(panel.innerHTML.includes('src="' + asset + '"'));
+      assert.ok(panel.innerHTML.includes('src="' + asset.replace('/world-visited-','/world-overview-') + '"'));
       assert.equal(panel.innerHTML.split('href="' + asset + '"').length - 1, 1, 'Compact action preserves full-size artwork while the map supports country drill-down');
     }
     assert.equal((panel.innerHTML.match(/class="travel-atlas"/g) ?? []).length, 1);

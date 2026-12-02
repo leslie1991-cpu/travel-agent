@@ -38,8 +38,14 @@ country/state/island geometry is public domain.
 This is original artwork, without copying proprietary branding or artwork. English
 and Chinese assets share identical place points, geography and counts. Website
 headings, links and language/theme controls remain live HTML. A compact full-size
-link opens the vector artwork. The About view crops the poster's miniature counters
-and renders the same totals as readable HTML at phone widths. The generated
+link opens the complete vector poster. The About view uses a separately generated,
+tightly framed overview and renders the same totals as readable HTML at phone
+widths. The overview removes the large compass, ocean labels and baked-in counters,
+trims empty Pacific margins and keeps the full north/south land extent. Its
+40:21 canvas expands to contain every recorded point and complete shaded area;
+it never stretches the projection or drops outlying visits to fit. Some unvisited
+geography at the outer Pacific edges lies outside this focused view; Full size
+retains the complete world poster. The generated
 `summary.json` contains only three derived counts, not an editable travel source.
 
 Research references:
@@ -100,7 +106,7 @@ edition. Synthetic tests enforce marker coverage, coordinate movement within a
 country, missing/invalid coordinate rejection, duplicate conflicts and the absence
 of broader visit shading inferred from a city. Future editions use the current source count.
 
-Commit only the four approved SVG assets and their generated count summary,
+Commit only the four poster SVGs, four focused overview SVGs and their generated count summary,
 generator, synthetic tests and app/docs
 changes. The SVG's country titles and accessibility description intentionally
 contain the authorized travel history and public coordinate provenance; no booking data is used. SVGs contain no
@@ -125,11 +131,15 @@ Owner-supplied place names remain intact.
 
 The generator also emits `images/travel-history/explore.json`: versioned, derived
 country paths/bounds, bilingual country names, the exact projected place points
-and explicit area paths/bounds/levels/sources already in the SVGs. Version 2
+and explicit area paths/bounds/levels/sources already in the SVGs. Version 3
+also requires `worldViewBox`, shared exactly by the overview artwork and its
+interactive hit layer, at the same 40:21 aspect ratio. Validate that it contains
+every supplied point and full area; reject stale/mismatched viewports rather
+than shifting click targets or hiding visits. The display format still
 requires `area: null` for city/landmark points and a complete sourced area for
 regional/country entries; old or inconsistent display data fails closed. This is a display asset, not another editable travel database.
 It contains no bookings, planned destinations, finance or credentials. Regenerate
-it with all four SVGs from the same private input. The client strictly checks its
+it with all eight SVGs from the same private input. The client strictly checks its
 shape, bounds, path syntax and identities before rendering. No external tiles,
 map API, key, geocoder or new runtime dependency is needed. An unavailable or
 invalid asset leaves the original static artwork and Full size action usable.
