@@ -20,6 +20,8 @@ Each hotel widget instead shows that stay's latest valid booking cost, prepared 
 Leslie's standing instruction: "whenever ua re done, give me a promopt to \"handover \" to wokr chat + aksing worjdchat to publih on lvie site". At task completion, include a paste-ready Work chat handover stating completed code and Sheets changes, verification results, remaining access/review checks, the PR and the existing Sites project. Include the request for Work chat to publish the verified changes to the live site after the required release checks; stop on blockers. Providing this handover does not authorize Codex to deploy or bypass review/release gates. Keep restricted-access review paused unless separately authorized. Report external travel-plugin synchronization as pending until verified.
 
 ## Itinerary rules
+Follow [low-friction travel changes](docs/low-friction-operations.md): proceed with routine authorized changes, preserve reversible scheduling/skip history, and ask only about meaningful unresolved conflicts or new destructive changes. Existing user approval persists; a fresh digest requires an exact scoped evidence review and correctly bound approval, not automatic repeat permission. Keep current schema/privacy strict, handle historical compatibility separately, and establish baseline provenance. The document also records the approved future two-editor immediate-save and automatic-data-refresh target; current queue-only/static behavior remains unchanged until implemented and verified.
+
 Every day must account for lunch and dinner, normally both sit-down meals.
 Lunch defaults to a 90-minute planning allowance; flag shorter allowances
 (for example 45 minutes) with the fixed constraint, or suggest a labelled
