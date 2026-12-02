@@ -1,0 +1,75 @@
+# Trip knowledge quizzes
+
+Google Sheets owns each trip's optional `overview.quiz` object in Website Data!M2.
+The shared application renders it; do not hardcode real trip questions, answers,
+booking details or reading articles in application code or test fixtures.
+
+A quiz has a stable `id`, bilingual `title` and exactly ten `questions`. Each
+question has a stable `id`, bilingual `prompt`, exactly four bilingual `options`,
+a zero-based integer `answer` (0–3), bilingual `explanation`, and a reading
+`source`. The source contains `section`, JSON-pointer `path` and bilingual `label`.
+For example, a synthetic question entry could be:
+
+```json
+{
+  "id": "historic-quarter",
+  "prompt": ["What is this quarter known for?", "这个街区以什么闻名？"],
+  "options": [["Merchant houses", "商人民居"], ["Ski slopes", "滑雪场"], ["Desert dunes", "沙丘"], ["Glaciers", "冰川"]],
+  "answer": 0,
+  "explanation": ["The reading describes a preserved merchant quarter.", "文章介绍了一处保留的商人街区。"],
+  "source": {"section": "route 2099-01-01", "path": "/stops/0/guide/about", "label": ["Historic quarter", "历史街区"]}
+}
+```
+
+The source section is `overview`, `arrival YYYY-MM-DD` or `route YYYY-MM-DD`.
+Its pointer must resolve to prepared text in that section; the quiz cannot cite
+itself. Unknown fields, incomplete bilingual pairs, duplicate IDs/prompts/options,
+wrong question/option counts, invalid answer indices and broken references fail
+schema validation. Reference validation establishes that evidence exists, not
+that a question or translation is semantically correct. Review every question
+against the current reading, preserving uncertainty about future services.
+
+Use cultural, geographic, food, transport and attraction facts from the actual
+trip. Avoid private bookings, passenger data, financial transactions or questions
+that present unsettled plans as confirmed. Answers/explanations are intentionally
+public in the client export: this is a casual knowledge quiz, not a secure exam.
+
+## Interaction and placement
+
+- Show the compact Launch quiz! / 开始测验！ action immediately below overview
+  weather and at the beginning of Day 1. Day 0 never receives the Day 1 action.
+  No configured quiz means no empty widget or placeholder.
+- Open a native modal dialog with one question at a time, four labelled radio
+  options, progress, an explicit Check answer action and an accessible close
+  control. Keep the close/language/theme controls reachable while scrolling.
+- Do not expose feedback until the answer is checked. Lock a checked answer;
+  repeated clicks must not increase its score or skip unanswered questions.
+- Show the explanation and reading label after checking, plus text labels for
+  the correct/selected answer so colour is never the only feedback.
+- Award one point per correct answer, out of ten. Show a final score, all ten
+  review disclosures and a Try again action that resets that attempt.
+- Closing and reopening the dialog on the same page resumes its attempt.
+  Language/theme changes retain progress. Different trip keys never share an
+  attempt; changed quiz content invalidates stale attempts. Attempts stay in
+  page memory, not Sheets, cookies or a tracking service; a page reload resets
+  them. No leaderboard, personal data collection or scoring backend is added.
+- Native Escape/focus trapping and close/backdrop dismissal return focus to the
+  launch control. Use the shared type, palette and restrained spacing roles.
+  Long options/explanations wrap naturally; never clip or horizontally scroll
+  reading text to force a narrow layout.
+
+## Checks and release
+
+`test-trip-quiz.cjs` is part of the Node 24 suite. It checks strict schema and
+source references, export/privacy, question preservation, scoring/locking,
+all-correct/all-incorrect results, retry, per-trip isolation, stale-content reset,
+bilingual markup and escaping. The source-render audit enforces launcher
+placement and quiz structure through language/theme round trips. Quiz headers,
+questions, answers, references and ordering participate in preservation checks.
+
+These source/VM checks do not establish browser keyboard behaviour or layout.
+Review both current quizzes at phone/desktop widths, English/Chinese and light/
+dark themes, including close/reopen, Escape, radio keyboard controls, focus
+return, text resizing and long answer reviews before publication. Keep trip
+snapshots private and follow the existing release gate. External plugin sync
+remains pending unless independently verified.

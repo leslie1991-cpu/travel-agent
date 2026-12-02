@@ -61,6 +61,11 @@ function inventory(data) {
     for (const [order, person] of (sections.overview?.participants ?? []).entries()) {
       add(trip, 'participant', { ...person, order }, { id: person.id });
     }
+    if (sections.overview?.quiz) {
+      const {questions,...header}=sections.overview.quiz;
+      add(trip, 'quiz', header, {id:header.id});
+      for(const [order,question]of questions.entries()) add(trip,'quiz-question',{...question,order},{id:header.id+':'+question.id});
+    }
     if (sections.overview?.attractionPhotos !== undefined) {
       add(trip, 'photo-policy', { attractionPhotos: sections.overview.attractionPhotos }, { id: 'attraction-photos' });
     }

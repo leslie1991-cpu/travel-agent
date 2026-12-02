@@ -35,8 +35,9 @@ class Element {
 function signature(html) {
   const collect = pattern => [...html.matchAll(pattern)].map(match => match[1]);
   return {
-    structure: collect(/<(details|summary|button|img|time|h[1-6])\b[^>]*>/g),
+    structure: collect(/<(details|summary|button|img|time|fieldset|legend|input|progress|h[1-6])\b[^>]*>/g),
     icons: collect(/data-timeline-icon="([^"]+)"/g),
+    quizzes: collect(/data-quiz-id="([^"]+)"/g),
     topicIcons: collect(/data-topic-icon="([^"]+)"/g),
     bookingCategories: collect(/data-booking-category="([^"]+)"/g),
     bookingRecords: collect(/data-booking-record="([^"]+)"/g),
@@ -71,6 +72,11 @@ function auditBilingual(data, template) {
       vm.runInContext('theme(preferences("travel-theme"));' + item.run, context);
       const markup = () => item.name === 'overview' ? element('today').innerHTML : element('day-heading').innerHTML + element('itinerary').innerHTML;
       const checkTitles = language => {
+        if (trip.sections.overview?.quiz) {
+          const expected = item.name === 'overview' || item.day && (item.day.dayNumber ?? item.index + 1) === 1 ? 1 : 0;
+          assert.equal((markup().match(/data-launch-quiz/g) ?? []).length, expected, 'Quiz launcher belongs only to Overview and Day 1: ' + slug + '/' + item.name);
+          if (item.name === 'overview') assert.ok(markup().indexOf('overview-weather') < markup().indexOf('data-launch-quiz'), 'Quiz launcher must follow overview weather');
+        }
         const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
         for (const day of item.day ? [item.day] : item.name === 'overview' ? trip.days : []) {
           const config = trip.sections.arrival?.[day.date] ?? trip.sections.route?.[day.date];
@@ -91,10 +97,12 @@ function auditBilingual(data, template) {
       };
       checkTitles(0);
       const original = markup(), english = signature(original);
+      const quizEnglish = trip.sections.overview?.quiz ? signature(vm.runInContext('quizMarkup()', context)) : null;
       const state = vm.runInContext('JSON.stringify({selectedDay,view})', context);
       vm.runInContext('changeLanguage()', context);
       checkTitles(1);
       const chinese = signature(markup());
+      if (quizEnglish) assert.deepEqual(signature(vm.runInContext('quizMarkup()', context)), quizEnglish, 'Quiz structure changes with language: ' + slug);
       for (const field of Object.keys(english)) if (JSON.stringify(english[field]) !== JSON.stringify(chinese[field])) {
         findings.push({ trip: slug, view: item.name, theme, field });
       }

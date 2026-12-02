@@ -1,0 +1,52 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const schema=require('./website-schema.cjs'),{projectExport}=require('./export-policy.cjs'),{compareItineraries,enforcePreservation}=require('./itinerary-diff.cjs'),{checkPrivacy}=require('./privacy-check.cjs');
+const template=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),pair=(en,zh)=>[en,zh];
+function fixture(){return {days:[{date:'2099-01-01',dayNumber:1,title:'Example',titleZh:'示例',stops:[]}],sections:{overview:{places:pair('Synthetic reading','示例文章'),quiz:{id:'example-quiz',title:pair('Example quiz','示例测验'),questions:Array.from({length:10},(_,i)=>({id:'question-'+i,prompt:pair('Question '+i+'?','第'+i+'题？'),options:Array.from({length:4},(_,o)=>pair('Option '+o,'选项'+o)),answer:i%4,explanation:pair('Explanation '+i,'解释'+i),source:{section:'overview',path:'/places',label:pair('Example reading','示例文章')}}))}}}};}
+const data=fixture(),original=JSON.stringify(data);schema.sectionKeys(data.sections,'example');
+for(const mutate of [d=>d.sections.overview.quiz.questions.pop(),d=>d.sections.overview.quiz.questions[0].options.pop(),d=>d.sections.overview.quiz.questions[0].answer=4,d=>d.sections.overview.quiz.questions[0].answer=1.5,d=>d.sections.overview.quiz.questions[0].prompt=['English only'],d=>d.sections.overview.quiz.questions[0].options[1]=d.sections.overview.quiz.questions[0].options[0],d=>d.sections.overview.quiz.questions[1].id='question-0',d=>d.sections.overview.quiz.questions[1].prompt=d.sections.overview.quiz.questions[0].prompt,d=>d.sections.overview.quiz.questions[0].surprise=true,d=>d.sections.overview.quiz.extra=true,d=>d.sections.overview.quiz.questions[0].source.path='/absent',d=>d.sections.overview.quiz.questions[0].source.path='/quiz/questions/0/prompt',d=>d.sections.overview.quiz.questions[0].source.section='route 2099-01-02',d=>d.sections.overview.quiz.questions[0].source.path='/__proto__',d=>d.sections.overview.quiz.questions[0].explanation=null]){
+ const invalid=structuredClone(data);mutate(invalid);assert.throws(()=>schema.sectionKeys(invalid.sections,'example'),'Invalid quiz must fail strict source validation');
+}
+const exported=projectExport({registry:[],trips:{example:data}});checkPrivacy(exported);
+assert.deepEqual(exported.trips.example.sections.overview.quiz,data.sections.overview.quiz,'Knowledge questions/answers survive the existing public projection');
+const removed=structuredClone(exported);removed.trips.example.sections.overview.quiz.questions.pop();assert.throws(()=>enforcePreservation(compareItineraries(exported,removed)),/Unapproved/,'Question removals remain protected');
+const element=()=>({addEventListener(){},querySelectorAll(){return []},classList:{add(){},toggle(){}}});
+const document={documentElement:{lang:'en'},getElementById:element,querySelectorAll:()=>[],querySelector:element};
+const ctx=vm.createContext({document,URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},fetch:()=>Promise.reject(Error('Offline'))});
+vm.runInContext(template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n'),ctx);
+ctx.sourceTrip=data;vm.runInContext("tripData=sourceTrip;trip=sourceTrip.days;activeTrip={key:'example'};",ctx);
+let state=ctx.quizState();assert.equal(state.answers.length,10);assert.equal(ctx.quizScore(data.sections.overview.quiz,state),0);
+ctx.quizAction('next');assert.equal(state.index,0);ctx.quizAction('check');assert.equal(state.checked[0],false);
+ctx.quizAction('select',7);assert.equal(state.answers[0],null);
+for(const language of ['en','zh-Hans']){
+ document.documentElement.lang=language;const markup=ctx.quizMarkup();
+ assert.equal((markup.match(/type="radio"/g)||[]).length,4);assert.match(markup,/<fieldset/);assert.match(markup,/<legend/);assert.match(markup,/data-quiz-action="check" disabled/);
+ assert.doesNotMatch(markup,/Explanation 0|解释0/,'Answers are not revealed before submission');
+ assert.match(ctx.quizLaunch(),/data-launch-quiz/);
+}
+ctx.quizAction('select',0);ctx.quizAction('check');assert.equal(ctx.quizScore(data.sections.overview.quiz,state),1);
+ctx.quizAction('select',1);assert.equal(state.answers[0],0,'Submitted answer cannot be changed');
+assert.strictEqual(ctx.quizState(),state,'Closing and reopening can resume the same session state');
+for(let i=0;i<10;i++){
+ state=ctx.quizState();assert.equal(state.index,i);
+ ctx.quizAction('select',data.sections.overview.quiz.questions[i].answer);ctx.quizAction('check');
+ const before=JSON.stringify(state);document.documentElement.lang='en';const en=ctx.quizMarkup();document.documentElement.lang='zh-Hans';const zh=ctx.quizMarkup();
+ assert.equal(JSON.stringify(state),before,'Language changes preserve answers and scoring');
+ assert.equal((en.match(/type="radio"/g)||[]).length,(zh.match(/type="radio"/g)||[]).length);
+ assert.match(en,/Explanation/);assert.match(zh,/解释/);ctx.quizAction('next');
+}
+state=ctx.quizState();assert.equal(state.complete,true);assert.equal(ctx.quizScore(data.sections.overview.quiz,state),10);
+const results=ctx.quizMarkup();assert.match(results,/10 \/ 10/);assert.equal((results.match(/class="quiz-review"/g)||[]).length,10);
+ctx.quizAction('next');assert.equal(state.index,9,'Completed quiz cannot step beyond its final question');
+vm.runInContext("activeTrip={key:'other'}",ctx);const other=ctx.quizState();assert.notStrictEqual(other,state);assert.equal(other.checked.filter(Boolean).length,0);
+vm.runInContext("activeTrip={key:'example'}",ctx);ctx.quizAction('restart');assert.equal(ctx.quizState().complete,false);assert.equal(ctx.quizState().index,0);assert.equal(other.checked.filter(Boolean).length,0);
+for(let i=0;i<10;i++){ctx.quizAction('select',(data.sections.overview.quiz.questions[i].answer+1)%4);ctx.quizAction('check');ctx.quizAction('next');}
+assert.equal(ctx.quizScore(data.sections.overview.quiz,ctx.quizState()),0,'All incorrect answers score zero');
+const changed=structuredClone(data);changed.sections.overview.quiz.questions[0].prompt=pair('Changed question?','已更新的问题？');ctx.sourceTrip=changed;vm.runInContext('tripData=sourceTrip',ctx);assert.equal(ctx.quizState().checked.filter(Boolean).length,0,'Changed source content invalidates stale attempts');
+ctx.sourceTrip=fixture();ctx.sourceTrip.sections.overview.quiz.questions[0].prompt=pair('<img src=x>','<script>危险</script>');vm.runInContext('tripData=sourceTrip',ctx);assert.doesNotMatch(ctx.quizMarkup(),/<img src=x>|<script>危险/,'Quiz text is escaped');
+delete ctx.sourceTrip.sections.overview.quiz;assert.equal(ctx.quizLaunch(),'');assert.equal(ctx.quizMarkup(),'');
+assert.equal(JSON.stringify(data),original,'Quiz attempts never alter Sheets-derived content');
+assert.match(template,/overview-weather[\s\S]*?quizLaunch\(\)/,'Overview launcher comes after weather');
+assert.match(template,/todayPanel\.querySelectorAll\('button\[data-index\]'\)/,'Quiz launcher cannot be mistaken for a day selector');
+assert.match(template,/entry\.dayNumber\?\?index\+1\)===1/,'Day 1 is selected by day number, including a preceding Day 0');
+assert.match(template,/dialog\.showModal\(\)/);assert.match(template,/aria-labelledby','trip-quiz-title'/);assert.match(template,/dialog\.addEventListener\('close'/);
+console.log('Trip quizzes passed: strict 10×4 bilingual schema/references, safe public export, preserved questions, locked scoring, all-correct/all-wrong results, session resume, trip isolation, source refresh, retake and escaped accessible markup. Browser keyboard/geometry remains separate.');

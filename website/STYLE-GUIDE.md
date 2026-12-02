@@ -132,3 +132,5 @@ states. Do not duplicate cards in a full checklist. Preserve native focus and
 user-controlled disclosure/filter state across language/theme changes.
 
 - All attraction cards, with or without photos, show the Sheets `guide.about` introduction below the title and above the estimated duration, in quiet supporting typography. Keep it compact, allow natural wrapping on phones, and omit the row when absent. Do not repeat the same introduction in the expanded body; preserve all guide details and source fields. See [the attraction photo standard](../docs/attraction-photo-standard.md).
+
+- Trip quizzes use [the shared quiz standard](../docs/trip-quiz-standard.md): a compact launch action below overview weather and on Day 1, one question per native dialog page, four labelled radio options, explicit feedback and a final score/review. Keep the shared type/palette/spacing roles, natural wrapping and visible keyboard focus; never duplicate trip questions in code.

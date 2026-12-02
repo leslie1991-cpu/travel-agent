@@ -19,6 +19,17 @@ Copy `Website Data Template` from JP3 into a new spreadsheet and name it `Websit
 
 Place image files in `dist/images/<trip-slug>/` and use their root-relative paths, such as `/images/example/gardens.webp`, in column Z. Reference an image by its key in column Y. The importer checks that the file exists. Add the photographer, license and source page in AE:AF for credited photos. An ordinary HTTPS page can still be the source link for a gallery entry.
 
+### Trip quizzes
+
+Optional `overview.quiz` in Website Data!M2 supplies exactly ten bilingual
+questions with four options each, a zero-based answer index, explanation and
+resolvable reading reference. See [the quiz schema and interaction standard](../docs/trip-quiz-standard.md).
+The application shows Launch quiz below Overview weather and on Day 1; all
+content comes from Sheets. Attempts and scores remain in page memory. Questions
+and answers are public knowledge content, not protected assessment data. Shared
+Website Schema documentation is pending while its workbook returns `notFound`;
+no shared documentation cells have been changed for this feature.
+
 ### Optional sections in L:M
 
 Bilingual strings can be supplied as `["English", "中文"]`. Copy the corresponding section from JP3 or CN4 for a full example.

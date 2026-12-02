@@ -2,7 +2,10 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants attractionPhotos',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants attractionPhotos quiz',
+  'overview.quiz': 'id title questions',
+  'overview.quiz.questions[]': 'id prompt options answer explanation source',
+  'overview.quiz.questions[].source': 'section path label',
   'overview.participants[]': 'id name image',
   'overview.artwork': 'subject place season source',
   'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost',
@@ -315,6 +318,7 @@ function sectionKeys(sections, trip, options) {
       });
     } else {
       keys(value, name, trip + '/' + name, options);
+      if (name === 'overview' && value.quiz !== undefined) tripQuiz(value.quiz, sections, trip + '/overview.quiz');
       if (name === 'overview' && value.timelineTiming !== undefined) assert.equal(value.timelineTiming, 'planned', 'Unsupported timeline timing policy');
       if (name === 'overview' && value.dailyTopics !== undefined) assert.equal(value.dailyTopics, 'required', 'Unsupported daily topic policy');
       if (name === 'overview' && value.attractionPhotos !== undefined) assert.equal(value.attractionPhotos, 'required', 'Unsupported attraction photo policy');
@@ -624,3 +628,45 @@ function bookingRecords(trip, label, { release = false } = {}) {
   }
 }
 module.exports.bookingRecords=bookingRecords;
+
+// Casual knowledge quizzes are public content; references must resolve to prepared reading text.
+function tripQuiz(quiz, sections, label) {
+  assert.ok(quiz && typeof quiz === 'object' && !Array.isArray(quiz), 'Expected quiz object: ' + label);
+  assert.match(quiz.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable quiz ID: ' + label);
+  pair(quiz.title, label + '.title');
+  assert.ok(Array.isArray(quiz.questions) && quiz.questions.length === 10, 'Expected exactly ten quiz questions: ' + label);
+  const ids = new Set(), prompts = [new Set(), new Set()];
+  for (const [index, question] of quiz.questions.entries()) {
+    const field = label + '.questions[' + index + ']';
+    assert.match(question.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable question ID: ' + field);
+    assert.ok(!ids.has(question.id), 'Duplicate quiz question ID: ' + field); ids.add(question.id);
+    pair(question.prompt, field + '.prompt'); pair(question.explanation, field + '.explanation');
+    assert.ok(Array.isArray(question.options) && question.options.length === 4, 'Expected exactly four quiz options: ' + field);
+    for (const option of question.options) pair(option, field + '.options');
+    for (const language of [0, 1]) {
+      const normalized = question.prompt[language].normalize('NFKC').trim().toLocaleLowerCase();
+      assert.ok(!prompts[language].has(normalized), 'Duplicate quiz question text: ' + field); prompts[language].add(normalized);
+      const options = question.options.map(option => option[language].normalize('NFKC').trim().toLocaleLowerCase());
+      assert.equal(new Set(options).size, 4, 'Duplicate quiz options: ' + field);
+    }
+    assert.ok(Number.isSafeInteger(question.answer) && question.answer >= 0 && question.answer < 4, 'Expected zero-based answer index 0–3: ' + field);
+    const ref = question.source;
+    assert.ok(ref && typeof ref === 'object' && !Array.isArray(ref), 'Expected quiz reading reference: ' + field);
+    pair(ref.label, field + '.source.label');
+    let target;
+    if (ref.section === 'overview') target = sections.overview;
+    else {
+      const match = /^(arrival|route) (\d{4}-\d{2}-\d{2})$/.exec(ref.section ?? '');
+      assert.ok(match, 'Expected prepared reading section: ' + field + '.source.section');
+      date(match[2], field + '.source.section'); target = sections[match[1]]?.[match[2]];
+    }
+    assert.ok(target, 'Quiz reading section missing: ' + field + '.source.section');
+    assert.match(ref.path ?? '', /^(?:\/(?:[^~\/]|~[01])+)+$/, 'Expected JSON pointer to reading text: ' + field + '.source.path');
+    assert.ok(!(ref.section === 'overview' && ref.path.startsWith('/quiz')), 'Quiz cannot cite itself: ' + field);
+    for (const token of ref.path.slice(1).split('/').map(token => token.replace(/~1/g, '/').replace(/~0/g, '~'))) {
+      assert.ok(target && Object.hasOwn(target, token), 'Quiz reading field missing: ' + field + '.source.path'); target = target[token];
+    }
+    assert.ok(typeof target === 'string' && target.trim() || Array.isArray(target) && target.length && target.every(part => typeof part === 'string' && part.trim()), 'Quiz must cite reading text: ' + field + '.source.path');
+  }
+}
+module.exports.tripQuiz = tripQuiz;
