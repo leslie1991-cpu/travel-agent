@@ -49,9 +49,14 @@ function previewSchedulePlayground(template){
  .schedule-choice{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px;padding:8px 0}
  .schedule-choice input{margin:4px 0}
  .schedule-choice span span{display:block;color:var(--muted);font-size:var(--text-support);font-weight:var(--weight-normal)}
+ .schedule-move-dialog{box-sizing:border-box;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;margin:auto;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--paper);color:var(--ink);box-shadow:0 16px 60px #0003}
+ .schedule-move-dialog::backdrop{background:#0006;backdrop-filter:blur(3px)}
+ .schedule-move-dialog h2{margin:0 0 8px;font-size:var(--text-section);font-weight:var(--weight-heading)}
  .schedule-review fieldset{min-width:0;border:1px solid var(--border);border-radius:12px;padding:12px;margin:12px 0}
  .schedule-review legend{font-weight:var(--weight-medium)}
  .schedule-review .schedule-note{color:var(--muted);font-size:var(--text-support);margin:6px 0 12px}
+ .schedule-review #move-notice:empty{display:none}
+ .schedule-review #move-notice{font-size:var(--text-support);color:var(--muted);margin:8px 0}
  .schedule-review #notice{min-height:1.5em;font-size:var(--text-support);margin:8px 0}
  .schedule-future-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 0}
  .schedule-future-row p{margin:0;font-size:var(--text-support)}
@@ -60,20 +65,19 @@ function previewSchedulePlayground(template){
  <p id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
  <div class="schedule-review-tools"><label for="scenario" id="scenario-label"></label><select id="scenario"></select><label for="day" id="day-label"></label><select id="day"></select></div>
  <section id="future-panel" hidden aria-labelledby="future-heading"><h3 id="future-heading"></h3><div id="future-stops"></div></section>
- <section id="move-panel" hidden aria-labelledby="move-heading"><h2 id="move-heading" class="view-title"></h2><p id="move-note" class="schedule-note"></p><fieldset id="choices"></fieldset><div class="schedule-review-tools"><label id="time-label" for="move-time"></label><select id="move-time"></select><button id="apply" type="button"></button><button id="cancel" type="button"></button></div></section>
  <section aria-label="Itinerary example"><div id="timeline" class="day-timeline plain-timeline"></div></section>
- </main><script>
+ </main><dialog id="move-panel" class="schedule-review schedule-move-dialog" aria-labelledby="move-heading" aria-describedby="move-note"><h2 id="move-heading"></h2><p id="move-note" class="schedule-note"></p><fieldset id="choices"></fieldset><p id="move-notice" role="status" aria-live="polite" aria-atomic="true"></p><div class="schedule-review-tools"><label id="time-label" for="move-time"></label><select id="move-time"></select><button id="apply" type="button"></button><button id="cancel" type="button"></button></div></dialog><script>
  const api=(${createSchedulePlayground.toString()})();let source=${json(source)};const cards=${json(cards)},icons=${json(icons)};
  (${playgroundUI.toString()})();
  </script></body></html>`;
 }
 // Browser-only controller. No network, storage, identity or Google write capability.
 function playgroundUI(){
- let state=api.initial(),lang='en',day='arrival',editing=null,dark=false,scenario='rest';
+ let state=api.initial(),lang='en',day='arrival',editing=null,dark=false,scenario='rest',moveTrigger=null;
  const $=id=>document.getElementById(id),tr=(en,zh)=>lang==='en'?en:zh,text=pair=>pair[lang==='en'?0:1];
  const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const label=id=>text(source.days.find(d=>d.id===id).title);
- function notice(message){$('notice').textContent=message;}
+ function notice(message){$('notice').textContent=message;$('move-notice').textContent=editing?message:'';}
  function failure(error){return api.reasons[error.message]?text(api.reasons[error.message]):tr('That adjustment cannot be applied.','无法应用此调整。');}
  function change(action){try{state=api.apply(source,state,action);editing=null;render();notice(tr('Example updated locally. No Sheet was changed.','示例已在本页更新，未更改表格。'));return true;}catch(error){notice(failure(error));return false;}}
  function iconAction(action,id,icon,label){return '<button type="button" class="schedule-icon-action" data-'+action+'="'+esc(id)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+icons[icon]+'</button>';}
@@ -126,9 +130,11 @@ function playgroundUI(){
   }).sort((a,b)=>(a.ghost?a.event.start:a.value.start).localeCompare(b.ghost?b.event.start:b.value.start));
   $('timeline').innerHTML=events.map(item=>card(item.event,item.value,item.ghost)).join('');
   document.querySelectorAll('[data-event] details').forEach(node=>{node.open=open.includes(node.closest('[data-event]').dataset.event);});
-  $('move-panel').hidden=!editing;
-  if(editing)renderMove();
+  if(editing){renderMove();if(!$('move-panel').open)$('move-panel').showModal();}
+  else if($('move-panel').open)$('move-panel').close();
  }
+ function openMove(id,kind){$('move-notice').textContent='';moveTrigger={id,kind};editing=id;render();$('choices').querySelector('input:checked:not(:disabled)')?.focus();}
+ function dismissMove(){editing=null;render();const trigger=moveTrigger;moveTrigger=null;if(trigger)document.querySelector('[data-'+trigger.kind+'="'+trigger.id+'"]')?.focus();}
  function renderMove(){
   const event=source.events.find(e=>e.id===editing);
   $('move-heading').textContent=tr('Move ','移动 ')+text(event.title);
@@ -146,13 +152,15 @@ function playgroundUI(){
  $('timeline').onclick=event=>{
   const button=event.target.closest('button');if(!button)return;
   if(button.dataset.skip){change({type:'skip',id:button.dataset.skip});$('undo').focus();}
-  if(button.dataset.move){editing=button.dataset.move;render();$('choices').querySelector('input:not(:disabled)')?.focus();}
+  if(button.dataset.move)openMove(button.dataset.move,'move');
   if(button.dataset.restore){const original=source.events.find(e=>e.id===button.dataset.restore),value=state.changes[original.id]??original;change({type:'move',id:original.id,day:value.day,start:value.start});$('undo').focus();}
  };
  $('timeline').onchange=event=>{if(event.target.id==='rest'){change({type:'rest',minutes:Number(event.target.value)});$('rest').focus();}};
- $('future-stops').onclick=event=>{const button=event.target.closest('button[data-forward]');if(!button)return;editing=button.dataset.forward;render();$('choices').querySelector('input:not(:disabled)')?.focus();};
+ $('future-stops').onclick=event=>{const button=event.target.closest('button[data-forward]');if(!button)return;openMove(button.dataset.forward,'forward');};
  $('apply').onclick=()=>{const target=document.querySelector('[name="target-day"]:checked')?.value;if(change({type:'move',id:editing,day:target,start:$('move-time').value})){$('undo').focus();}};
- $('cancel').onclick=()=>{editing=null;render();$('day').focus();};
+ $('cancel').onclick=dismissMove;
+ $('move-panel').oncancel=event=>{event.preventDefault();dismissMove();};
+ $('move-panel').onclose=()=>{if(editing&&!$('move-panel').open)dismissMove();};
  $('undo').onclick=()=>{change({type:'undo'});$('day').focus();};
  $('reset').onclick=()=>{state=api.initial();editing=null;day='arrival';render();notice(tr('Example reset.','示例已重置。'));};
  $('scenario').onchange=()=>{scenario=$('scenario').value;source=api.fixture(scenario);state=api.initial();editing=null;day='arrival';render();notice(tr('Example reset. No Sheet was changed.','示例已重置，未更改表格。'));};

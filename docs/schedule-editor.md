@@ -220,3 +220,14 @@ describing optional `overview.scheduleEditor: {endpoint}` (stable deployed
 Google Apps Script HTTPS `/exec` URL only), owner-only request writes, immutable
 content, and review-before-application. Never overwrite existing Schema rows.
 External plugin rule synchronization remains pending until independently verified.
+
+### Day chooser popup
+
+The local scheduling playground opens day/time choices in a compact native modal
+from the attraction’s Change action or Move to this day. It does not insert a
+chooser above the timeline. Keep unavailable days and their reasons visible,
+focus within the modal, and Cancel/Escape reversible without changes. Cancellation
+returns focus to the originating action; a successful adjustment closes the popup
+and retains Undo. Invalid adjustments remain open with feedback inside the popup.
+This changes only the synthetic local review, not real itinerary editing or Sheets
+synchronization. Real-browser keyboard and responsive review remain required.

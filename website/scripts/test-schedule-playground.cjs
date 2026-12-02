@@ -50,18 +50,20 @@ assert.deepEqual(require('./check-design.cjs').auditSource(html).failures,[],'Pr
 for(const text of ['Sanfang Qixiang','三坊七巷','timed-stop-card','data-timeline-icon="flight"','data-timeline-icon="train"','schedule-dotted','aria-live="polite"','No Sheet was changed','未更改表格'])assert.ok(html.includes(text)||html.includes(text.replaceAll('"','\\"')),text);
 assert.match(html,/\.schedule-actions\{[^}]*grid-column:1[;}]/,'Action rows remain in the timeline content column');
 assert.ok(!html.includes('google.script.run')&&!html.includes('localStorage.setItem')&&!html.includes('fetch('),'Prototype cannot save or call a backend');
+assert.match(html,/<\/main><dialog id="move-panel"[^>]*aria-labelledby="move-heading" aria-describedby="move-note"/,'Chooser is a labelled native modal outside the timeline');
+assert.ok(!html.includes('<section id="move-panel"'),'No inline day chooser');
 // Execute the actual generated controller against a minimal synthetic DOM.
 // This verifies event wiring/state only, not browser rendering or geometry.
-const nodes=new Map();let targetDay=null;
+const nodes=new Map();let targetDay=null,lastFocus=null;
 function node(id){
  if(nodes.has(id))return nodes.get(id);
- const item={value:'',textContent:'',dataset:{},hidden:false,disabled:false,focus(){},querySelector:()=>({focus(){}})};
+ const item={value:'',textContent:'',dataset:{},hidden:false,disabled:false,open:false,showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},focus(){lastFocus=id;},querySelector:()=>({focus(){}})};
  let content='';Object.defineProperty(item,'innerHTML',{get:()=>content,set:value=>{content=value;
   if(id==='day'||id==='move-time'||id==='rest'){const choices=[...value.matchAll(/<option value="([^"]+)"([^>]*)>/g)];item.value=(choices.find(c=>c[2].includes('selected'))??choices[0])?.[1]??'';}
   if(id==='choices')targetDay=value.match(/value="([^"]+)" checked/)?.[1]??null;
  }});nodes.set(id,item);return item;
 }
-const document={documentElement:{dataset:{}},getElementById:node,querySelectorAll:()=>[],querySelector:selector=>selector==='[name="target-day"]:checked'&&targetDay?{value:targetDay}:null};
+const document={documentElement:{dataset:{}},getElementById:node,querySelectorAll:()=>[],querySelector:selector=>selector==='[name="target-day"]:checked'&&targetDay?{value:targetDay}:selector.startsWith('[data-')?{focus(){lastFocus=selector;}}:null};
 vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],{document});
 const openCard={open:true,closest:()=>({dataset:{event:'lanes'}})};
 document.querySelectorAll=selector=>selector==='[data-event] details[open]'?[openCard]:selector==='[data-event] details'?[openCard]:[];
@@ -84,10 +86,23 @@ node('language').onclick();assert.ok(node('timeline').innerHTML.includes('已跳
 assert.ok(node('timeline').innerHTML.includes('aria-label="恢复：三坊七巷"'));
 assert.ok(node('timeline').innerHTML.includes('aria-label="调整日期或时间：三坊七巷"'));
 node('undo').onclick();assert.ok(!node('timeline').innerHTML.includes('schedule-dotted'));
-node('language').onclick();click({move:'lanes'});
-assert.equal(node('move-panel').hidden,false);assert.ok(node('choices').innerHTML.includes('Outside your city stay'));
+node('language').onclick();
+assert.equal(node('move-panel').open,false,'Chooser stays closed until Change');
+click({move:'lanes'});assert.equal(node('move-panel').open,true);
+node('cancel').onclick();assert.equal(node('move-panel').open,false,'Cancel closes without moving');
+assert.equal(lastFocus,'[data-move="lanes"]','Cancel returns focus to the current attraction action');
+assert.ok(!node('timeline').innerHTML.includes('Moved to Day 2'));
+click({move:'lanes'});let prevented=false;node('move-panel').oncancel({preventDefault(){prevented=true;}});
+assert.equal(prevented,true);assert.equal(node('move-panel').open,false,'Escape dismisses without applying');
+click({move:'lanes'});node('move-panel').close();assert.equal(node('move-panel').open,false,'Native close clears editor state');
+node('theme').onclick();assert.equal(node('move-panel').open,false,'Closed modal does not reopen on rerender');
+node('theme').onclick();click({move:'lanes'});
+assert.equal(node('move-panel').open,true);assert.ok(node('choices').innerHTML.includes('Outside your city stay'));
+targetDay='next-city';node('move-time').value='09:00';node('apply').onclick();
+assert.equal(node('move-panel').open,true,'Invalid move keeps chooser open');
+assert.ok(node('move-notice').textContent.length,'Failure is announced inside the modal');
 targetDay='departure';node('move-time').value='09:30';node('apply').onclick();
-assert.ok(node('timeline').innerHTML.includes('Moved to Day 2'));assert.equal(node('move-panel').hidden,true);
+assert.ok(node('timeline').innerHTML.includes('Moved to Day 2'));assert.equal(node('move-panel').open,false);
 node('day').value='departure';node('day').onchange();assert.ok(node('timeline').innerHTML.includes('Moved from Day 1'));
 node('theme').onclick();assert.equal(document.documentElement.dataset.theme,'dark');
 node('reset').onclick();assert.ok(!node('timeline').innerHTML.includes('schedule-dotted'));assert.equal(node('undo').disabled,true);
