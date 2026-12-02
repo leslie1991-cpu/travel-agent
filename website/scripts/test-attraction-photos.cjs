@@ -56,6 +56,12 @@ for (const alt of [['English only'], ['', '花园'], ['Garden', '']]) {
   const data = fixture(); data.trips.example.images.garden.alt = alt;
   assert.throws(() => validate(data), /bilingual/);
 }
+for (const alt of [['Watercolor garden', '花园'], ['Garden', '花园插画']]) {
+  const data = fixture(); data.trips.example.images.garden.alt = alt;
+  assert.throws(() => validate(data), /Artwork cannot fulfil/);
+}
+const banner = fixture(); banner.trips.example.sections.route[date].illustration = 'garden';
+assert.throws(() => validate(banner), /Artwork cannot fulfil/, 'A configured day banner is not an attraction photograph');
 for (const imagePath of ['https://example.org/photo.jpg', '/images/example/../../private.jpg', '/images/example/illustration.svg']) {
   const data = fixture(); data.trips.example.images.garden.path = imagePath;
   assert.throws(() => validate(data), /stored raster/);

@@ -34,6 +34,11 @@ function attractionPhotos(trip, label) {
         'Attraction photo must be a stored raster image: ' + location);
       assert.ok(Array.isArray(asset.alt) && asset.alt.length === 2 && asset.alt.every(value => typeof value === 'string' && value.trim()),
         'Missing bilingual attraction photo alt text: ' + location);
+      const overview = trip.sections.overview;
+      const headerKeys = [overview?.illustratedHeader ? overview.image : undefined,
+        trip.sections.route?.[day.date]?.illustration, trip.sections.arrival?.[day.date]?.illustration].filter(Boolean);
+      assert.ok(!headerKeys.includes(key) && !/watercolou?r|illustration|水彩|插画|插畫/i.test(asset.alt.join(' ')),
+        'Artwork cannot fulfil attraction photography: ' + location);
       records.push({ trip: label, date: day.date, stopIndex: index, sourceOrder: stop.sourceOrder,
         key, path: asset.path, optional: stop.optional === true || /optional|可选/.test(String(stop.type).toLowerCase()) });
     }

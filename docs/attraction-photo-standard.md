@@ -42,6 +42,8 @@ they do not verify current weather, opening, access or future exhibit availabili
 - An attraction/visit/shopping source type requires a photo even if an overlay
   changes its type or omits its source stop. Optional attractions count too.
   `photoRequired: true` adds coverage; `false` is rejected.
+- Configured day banners and images labelled as illustrations/watercolors cannot
+  fulfil photo coverage. Accurate metadata and manual subject review remain necessary.
 - The release checker requires the policy on every registered trip, including
   future trips. It checks that referenced files remain inside the asset tree and
   contain recognised raster signatures. An absent key/file blocks release.
