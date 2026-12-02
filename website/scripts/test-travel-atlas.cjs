@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { equalEarth, parseVisits, renderAtlas, atlasSummary, atlasExplore } = require('./create-travel-atlas.cjs');
+const { equalEarth, parseVisits, renderAtlas, atlasSummary, atlasExplore, withVisitAreas } = require('./create-travel-atlas.cjs');
 
 // Invented places and simple geometry; no personal travel records in fixtures.
 function country(code, name, longitude, sovereign = code) {
@@ -15,7 +15,10 @@ const geography = { type: 'FeatureCollection', features: [country('AAA', 'Exampl
 const header = 'City\tCountry\tLatitude\tLongitude\tCoordinate source\tPlace type\n';
 const tsv = header + '1.69\t0.53\nRiver & Hill\tExample A\t1\t0.5\thttps://www.geonames.org/100\tlocality\nriver & hill\tExample A\t1\t0.5\thttps://www.geonames.org/100\tlocality\nExample island\tExample A\t1\t30.5\thttps://www.wikidata.org/wiki/Q100\tregion\nGarden <script>\tExample B\t1\t20.5\thttps://www.geonames.org/200\tlandmark\n';
 const before = JSON.stringify(geography);
-const visits = parseVisits(tsv, geography);
+const areaFeature = structuredClone(geography.features[2]);
+areaFeature.properties = { country: 'AAA', place: 'Example island', level: 'island', source: 'https://www.naturalearthdata.com/' };
+const boundaries = { type: 'FeatureCollection', features: [areaFeature] };
+const visits = withVisitAreas(parseVisits(tsv, geography), geography, boundaries);
 assert.equal(visits.placeCount, 3);
 assert.equal(visits.countries.size, 2);
 assert.equal(visits.duplicates, 1);
@@ -39,7 +42,9 @@ for (const language of ['en', 'zh']) for (const dark of [false, true]) {
   assert.match(svg, /Garden &lt;script&gt;/);
   assert.doesNotMatch(svg, /<script|<foreignObject|\bon\w+=|(?:href|src)=|NaN|Infinity/);
   assert.equal((svg.match(/class="place-pin"/g) ?? []).length, 3, 'Every unique place has a marker');
-  assert.doesNotMatch(svg, /class="visited"|country-pin/, 'Visits never shade a whole country or use country pins');
+  assert.doesNotMatch(svg, /class="visited"|country-pin/, 'City visits never shade a whole country or use country pins');
+  assert.equal((svg.match(/class="visit-area"/g) ?? []).length, 1);
+  assert.equal((svg.match(/<circle cx=/g) ?? []).length, 2, 'Only the locality and landmark use dots');
   assert.match(svg, /data-country="DDD" class="land"/);
   assert.match(svg, /aria-labelledby="atlas-title atlas-desc"/);
   assert.match(svg, language === 'en' ? /countries &amp; regions/ : /个国家及地区/);
@@ -51,13 +56,14 @@ const labelled = structuredClone(geography);
 Object.assign(labelled.features[0].properties, { LABEL_X: 1, LABEL_Y: 1, LABELRANK: 1 });
 const labelledSvg = renderAtlas(labelled, visits);
 assert.equal((labelledSvg.match(/class="place-pin"/g) ?? []).length, 3);
-assert.match(labelledSvg, /Regional reference point/);
+assert.match(labelledSvg, /Visited area at supplied regional level/);
+assert.equal((labelledSvg.match(/class="visit-area"/g) ?? []).length, 1);
 assert.doesNotMatch(labelledSvg, /country-pin/);
 assert.match(labelledSvg, /class="compass"/);
 assert.match(labelledSvg, /pattern id="grain"/);
 assert.doesNotMatch(renderAtlas(geography, visits), /class="country-pin"/);
 assert.equal(JSON.stringify(geography), before, 'Source geography is not modified');
-const moved = parseVisits(tsv.replaceAll('\t1\t0.5\t', '\t1\t1.5\t'), geography);
+const moved = withVisitAreas(parseVisits(tsv.replaceAll('\t1\t0.5\t', '\t1\t1.5\t'), geography), geography, boundaries);
 assert.notEqual(renderAtlas(geography, moved), renderAtlas(geography, visits), 'Moving a place within the same country moves its marker');
 for (const row of [
  'Example\tExample A\t\t1\thttps://www.geonames.org/1\tlocality',
@@ -75,7 +81,7 @@ const summary = JSON.parse(fs.readFileSync(path.join(__dirname, '../dist/images/
 assert.deepEqual(Object.keys(summary).sort(), ['continents', 'countries', 'places']);
 assert.ok(Object.values(summary).every(value => Number.isSafeInteger(value) && value > 0));
 assert.ok(summary.places >= summary.countries && summary.continents <= 7);
-let markerGeometry;
+let markerGeometry, areaGeometry;
 for (const language of ['en', 'zh']) for (const dark of [false, true]) {
   const file = 'world-visited-' + language + (dark ? '-dark' : '') + '.svg';
   const svg = fs.readFileSync(path.join(__dirname, '../dist/images/travel-history', file), 'utf8');
@@ -85,17 +91,20 @@ for (const language of ['en', 'zh']) for (const dark of [false, true]) {
   assert.doesNotMatch(svg, /country-pin|class="visited"/);
   const identities = [...svg.matchAll(/class="place-pin" data-place="([^"]+)" data-region="([^"]+)"/g)].map(match => match[2]+'/'+match[1]);
   assert.equal(new Set(identities).size, summary.places);
-  const markers = [...svg.matchAll(/<g class="place-pin"[^>]*><title>[^<]*<\/title><circle cx="([^"]+)" cy="([^"]+)"/g)]
+  const markers = [...svg.matchAll(/<g class="place-pin"[^>]*data-point-x="([^"]+)" data-point-y="([^"]+)"/g)]
     .map((match, index) => [identities[index], Number(match[1]), Number(match[2])]);
   assert.equal(markers.length, summary.places);
   assert.ok(markers.every(([, x, y]) => Number.isFinite(x) && Number.isFinite(y) && x >= 30 && x <= 1570 && y >= 45 && y <= 740), 'Every marker is on the visible map');
   if (markerGeometry) assert.deepEqual(markers, markerGeometry, 'Both languages and themes preserve identical place locations');
   else markerGeometry = markers;
+  const areas = [...svg.matchAll(/<path class="visit-area" data-boundary-source="([^"]+)" d="([^"]+)"/g)].map(match => [match[1], match[2]]);
+  if (areaGeometry) assert.deepEqual(areas, areaGeometry, 'Both languages and themes preserve identical regional boundaries');
+  else areaGeometry = areas;
   assert.match(svg, /GeoNames, CC BY 4\.0/);
   assert.doesNotMatch(svg, /<script|<foreignObject|\bon\w+=|(?:href|src)=|NaN|Infinity/);
   assert.ok(Buffer.byteLength(svg) < 450_000, 'Keep the static atlas small enough for mobile');
 }
-console.log('Travel atlas passed: deduplication, no invented countries, sourced place coordinates, no country shading, coordinate/conflict guards, projection, escaped offline SVGs and both languages/themes.');
+console.log('Travel atlas passed: deduplication, no invented countries, sourced place coordinates, no country shading, source-granularity boundaries, coordinate/conflict guards, projection, escaped offline SVGs and both languages/themes.');
 
 // Exercise the actual country explorer with synthetic places and geometry.
 const template = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
@@ -122,9 +131,15 @@ for (const language of ['en', 'zh-Hans']) {
   assert.match(markup, /id="atlas-country-title"/);
 }
 assert.match(context.atlasCountryMarkup(explore, 'AAA', 1), /data-atlas-place="1" aria-pressed="true"/);
+assert.match(context.atlasCountryMarkup(explore, 'AAA', 1), /class="atlas-visit-area is-selected"/);
+assert.equal((context.atlasCountryMarkup(explore, 'AAA').match(/class="atlas-place-dot"/g)??[]).length, 1);
+assert.doesNotMatch(context.atlasCountryMarkup(explore, 'AAA', 1), /class="atlas-place-active"/, 'Regional entries highlight their boundary, not an invented city dot');
 for (const mutate of [data => data.places[0].country = 'ZZZ', data => data.places[0].point[0] = NaN,
   data => data.countries[0].path = '<script>', data => data.places.push(data.places[0]),
-  data => data.countries[0].unexpected = true, data => data.places[0].point.push(0)]) {
+  data => data.countries[0].unexpected = true, data => data.places[0].point.push(0),
+  data => data.places[1].area = null, data => data.places[0].area = data.places[1].area,
+  data => data.places[1].area.path = '<script>', data => data.places[1].area.unexpected = true,
+  data => data.places[1].area.level = 'country', data => data.v = 1]) {
   const invalid = structuredClone(explore); mutate(invalid); assert.equal(context.atlasExploreValid(invalid), false);
 }
 assert.equal(JSON.stringify(explore), frozen, 'Drill-down never mutates completed history');
@@ -152,3 +167,23 @@ for (const place of shipped.places) {
     place.point[1] >= view.bounds[1] && place.point[1] <= view.bounds[1] + view.bounds[3]);
 }
 console.log('Country explorer passed: place-only filtering, complete focus bounds, bilingual escaped markup, immutable history and strict display-data validation. Browser interaction remains separate.');
+
+// Explicit city, state and country records must retain their supplied scope.
+assert.throws(() => withVisitAreas(parseVisits(tsv, geography), geography), /Missing boundary/);
+const onlyCity = withVisitAreas(parseVisits(header+'River & Hill\tExample A\t1\t0.5\thttps://www.geonames.org/100\tlocality', geography), geography);
+assert.equal(onlyCity.places[0].area, null);
+assert.doesNotMatch(renderAtlas(geography, onlyCity), /class="visit-area"/);
+const cityInRegion = withVisitAreas(parseVisits(tsv+'Harbour Town\tExample A\t1\t30.5\thttps://www.geonames.org/300\tlocality', geography), geography, boundaries);
+assert.equal(cityInRegion.places.length, visits.places.length + 1, 'An explicitly supplied city and region remain distinct records');
+assert.equal(cityInRegion.places.at(-1).area, null, 'A city inside a supplied region still has only a city pin');
+const wholeCountry = withVisitAreas(parseVisits(header+'Example A\tExample A\t1\t0.5\thttps://www.geonames.org/100\tcountry', geography), geography);
+assert.equal(wholeCountry.places[0].area.level, 'country');
+assert.equal(context.atlasExploreValid(atlasExplore(geography, wholeCountry)), true);
+assert.equal((renderAtlas(geography, wholeCountry).match(/class="visit-area"/g)??[]).length, 1);
+assert.equal(explore.places[1].area.level, 'island');
+assert.throws(() => withVisitAreas(parseVisits(tsv, geography), geography, {type:'FeatureCollection',features:[areaFeature,areaFeature]}), /Duplicate/);
+for (const place of shipped.places) {
+  if (place.kind === 'region' || place.kind === 'country') assert.ok(place.area && place.area.path && place.area.source);
+  else assert.equal(place.area, null, 'A locality never inherits its state or country fill');
+}
+console.log('Visit granularity passed: explicit regions/countries shade their sourced boundary; cities remain pins; missing/duplicate boundaries block generation.');

@@ -44,7 +44,7 @@ function parseVisits(tsv, geography) {
     const source = row[sourceIndex]?.trim(), kind = row[kindIndex]?.trim();
     assert.ok(/^https:\/\/(?:www\.geonames\.org\/[0-9]+\/?|www\.wikidata\.org\/wiki\/Q[0-9]+)$/.test(source),
       'Missing or invalid coordinate source at source row ' + (index + 2));
-    assert.ok(['locality', 'region', 'landmark'].includes(kind), 'Invalid place type at source row ' + (index + 2));
+    assert.ok(['locality', 'region', 'landmark', 'country'].includes(kind), 'Invalid place type at source row ' + (index + 2));
     const identity = code + '/' + city.toLocaleLowerCase('en');
     if (places.has(identity)) {
       assert.deepEqual(places.get(identity), { city: places.get(identity).city, code, latitude, longitude, source, kind },
@@ -106,14 +106,42 @@ function simplify(points, tolerance = 0.28) {
     ...simplify(points.slice(furthest), tolerance)] : [first, last];
 }
 
-const line = points => simplify(points).map(([x, y], index) =>
-  (index ? 'L' : 'M') + x.toFixed(1) + ',' + y.toFixed(1)).join('');
+const line = (points, tolerance = 0.28) => simplify(points, tolerance).map(([x, y], index) =>
+  (index ? 'L' : 'M') + x.toFixed(tolerance < .1 ? 3 : 1) + ',' + y.toFixed(tolerance < .1 ? 3 : 1)).join('');
 
-function featurePath(feature) {
+function featurePath(feature, tolerance = 0.28) {
   const geometry = feature.geometry;
   assert.ok(['Polygon', 'MultiPolygon'].includes(geometry.type), 'Expected country polygons');
   const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
-  return polygons.flatMap(polygon => polygon.map(ring => line(ring.map(point)) + 'Z')).join('');
+  return polygons.flatMap(polygon => polygon.map(ring => line(ring.map(point), tolerance) + 'Z')).join('');
+}
+
+function displayArea(feature, source, level) {
+  const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
+  const points = polygons.flatMap(polygon => polygon.flatMap(ring => ring.map(point)));
+  const bounds = [Math.min(...points.map(p => p[0])), Math.min(...points.map(p => p[1])), Math.max(...points.map(p => p[0])), Math.max(...points.map(p => p[1]))].map(value => Math.round(value * 100) / 100);
+  const extent = Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]);
+  return { path: featurePath(feature, Math.min(.12, Math.max(.003, extent / 500))), bounds, source, level };
+}
+
+function withVisitAreas(visits, geography, boundaries = { type: 'FeatureCollection', features: [] }) {
+  assert.equal(boundaries.type, 'FeatureCollection', 'Expected visit-area GeoJSON');
+  const areas = new Map();
+  for (const feature of boundaries.features) {
+    const { country, place, source, level } = feature.properties;
+    const identity = country + '/' + place.toLocaleLowerCase('en');
+    assert.ok(!areas.has(identity), 'Duplicate visit-area boundary');
+    assert.ok(['state', 'island', 'region'].includes(level) && /^https:\/\//.test(source), 'Invalid visit-area provenance');
+    assert.ok(visits.places.some(item => item.kind === 'region' && item.code === country && item.city.toLocaleLowerCase('en') === place.toLocaleLowerCase('en')), 'Boundary has no matching regional visit');
+    areas.set(identity, displayArea(feature, source, level));
+  }
+  return { ...visits, places: visits.places.map(place => {
+    const identity = place.code + '/' + place.city.toLocaleLowerCase('en');
+    const country = geography.features.find(feature => feature.properties.ADM0_A3 === place.code);
+    const area = place.kind === 'country' ? displayArea(country, 'https://www.naturalearthdata.com/', 'country') : areas.get(identity) ?? null;
+    assert.ok(place.kind !== 'region' || area, 'Missing boundary for regional visit: ' + place.city);
+    return { ...place, area };
+  }) };
 }
 
 function atlasSummary(geography, visits) {
@@ -129,9 +157,9 @@ function atlasExplore(geography, visits) {
     return { code: p.ADM0_A3, name: [p.ADMIN, p.NAME_ZH || p.ADMIN], path: featurePath(feature),
       bounds: [Math.min(...points.map(p => p[0])), Math.min(...points.map(p => p[1])), Math.max(...points.map(p => p[0])), Math.max(...points.map(p => p[1]))].map(value => Math.round(value * 100) / 100) };
   });
-  const places = visits.places.map(place => ({ country: place.code, name: place.city, kind: place.kind,
+  const places = visits.places.map(place => ({ country: place.code, name: place.city, kind: place.kind, area: place.area,
     point: point([place.longitude, place.latitude]).map(value => Math.round(value * 100) / 100) }));
-  return { v: 1, countries, places };
+  return { v: 2, countries, places };
 }
 
 function renderAtlas(geography, visits, { language = 'en', dark = false } = {}) {
@@ -178,19 +206,20 @@ function renderAtlas(geography, visits, { language = 'en', dark = false } = {}) 
   assert.equal(visits.places.length, visits.placeCount, 'Every completed place needs a marker');
   for (const place of visits.places) {
     const [x, y] = point([place.longitude, place.latitude]);
-    const description = place.city + ' · ' + (place.kind === 'region' ? local('Regional reference point', '区域参考点') :
+    assert.ok(Object.hasOwn(place, 'area') && (place.kind !== 'region' || place.area), 'Prepare visit-area boundaries before rendering');
+    const description = place.city + ' · ' + (place.kind === 'region' ? local('Visited area at supplied regional level', '按提供的区域范围标记') : place.kind === 'country' ? local('Country-level entry', '国家级条目') :
       place.kind === 'landmark' ? local('Landmark location', '地标位置') : local('Locality reference point', '城市或城镇参考点'));
     pins += '<g class="place-pin" data-place="' + xml(place.city) + '" data-region="' + xml(place.code) +
-      '" data-coordinate-source="' + xml(place.source) + '" data-place-type="' + place.kind + '"><title>' + xml(description) +
-      '</title><circle cx="' + x.toFixed(2) + '" cy="' + y.toFixed(2) + '" r="2.6" fill="' + palette.accent +
-      '" stroke="' + palette.paper + '" stroke-width="0.75"/></g>';
+      '" data-coordinate-source="' + xml(place.source) + '" data-place-type="' + place.kind + '" data-point-x="' + x.toFixed(2) + '" data-point-y="' + y.toFixed(2) + '"><title>' + xml(description) +
+      '</title>' + (place.area ? '<path class="visit-area" data-boundary-source="' + xml(place.area.source) + '" d="' + place.area.path + '" fill="' + palette.accent + '" fill-opacity="0.35" stroke="' + palette.accent + '" stroke-width="0.55"/>' :
+        '<circle cx="' + x.toFixed(2) + '" cy="' + y.toFixed(2) + '" r="2.6" fill="' + palette.accent + '" stroke="' + palette.paper + '" stroke-width="0.75"/>') + '</g>';
   }
   const compass = '<g class="compass" transform="translate(210 625)" stroke="' + palette.muted + '" stroke-width="0.8"><circle r="36" fill="none" opacity="0.5"/><circle r="28" fill="none" opacity="0.4"/><path d="M0 -46L8 0L0 46L-8 0Z" fill="' + palette.paper + '"/><path d="M-46 0L0 -8L46 0L0 8Z" fill="' + palette.paper + '"/><path d="M0 -46L0 0L8 0Z M46 0L0 0L0 8Z M0 46L0 0L-8 0Z M-46 0L0 0L0 -8Z" fill="' + palette.muted + '"/><circle r="3" fill="' + palette.accent + '"/><text y="-55" text-anchor="middle" stroke="none" fill="' + palette.muted + '" font-size="14">' + local('N', '北') + '</text></g>';
   const stats = [[visits.countries.size, local('countries & regions', '个国家及地区')],
     [visits.placeCount, local('places visited', '处足迹')], [continents.size, local('continents', '大洲')]];
   return '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="940" viewBox="0 0 1600 940" role="img" aria-labelledby="atlas-title atlas-desc" lang="' + (zh ? 'zh-Hans' : 'en') + '">' +
     '<title id="atlas-title">' + local('Places I have been', '去过的地方') + '</title><desc id="atlas-desc">' + xml(inventory) + '</desc>' +
-    '<metadata>Original Emilie Travel artwork. Natural Earth 5.1.2, 1:50m Admin 0 countries, public domain. Place coordinates: GeoNames, CC BY 4.0, and Wikidata, CC0. Equal Earth projection. Completed visits supplied by the owner; no planned trips included. Points identify localities, landmarks or regional reference points, not exact visited buildings.</metadata>' +
+    '<metadata>Original Emilie Travel artwork. Natural Earth 5.1.2, 1:50m Admin 0 countries and 1:10m area boundaries, public domain. Place coordinates: GeoNames, CC BY 4.0, and Wikidata, CC0. Equal Earth projection. Completed visits supplied by the owner; no planned trips included. Granularity follows the supplied entry: localities and landmarks use points; explicit regional/country entries use their sourced boundaries. No city visit implies its entire state or country was visited.</metadata>' +
     '<style>text{font-family:Georgia,"Times New Roman","Noto Serif CJK SC",serif}.land{fill:' + palette.land + '}</style>' +
     '<defs><radialGradient id="pin" cx="30%" cy="25%"><stop stop-color="' + palette.paper + '"/><stop offset="0.45" stop-color="' + palette.accent + '"/><stop offset="1" stop-color="' + palette.ink + '"/></radialGradient><pattern id="grain" width="7" height="11" patternUnits="userSpaceOnUse"><path d="M1 2h1M5 8h1" stroke="' + palette.muted + '" stroke-width="0.6" opacity="0.12"/></pattern><radialGradient id="paper"><stop stop-color="' + palette.ocean + '"/><stop offset="1" stop-color="' + palette.paper + '"/></radialGradient><clipPath id="world-clip"><rect x="30" y="45" width="1540" height="695" rx="18"/></clipPath></defs>' +
     '<rect width="1600" height="940" fill="' + palette.paper + '"/><rect x="30" y="45" width="1540" height="695" rx="18" fill="url(#paper)"/>' +
@@ -202,10 +231,11 @@ function renderAtlas(geography, visits, { language = 'en', dark = false } = {}) 
 }
 
 if (require.main === module) {
-  const [listFile, geographyFile, output] = process.argv.slice(2);
+  const [listFile, geographyFile, output, boundariesFile] = process.argv.slice(2);
   assert.ok(listFile && geographyFile && output, 'Usage: node create-travel-atlas.cjs /private/visits.tsv /private/countries.geojson output-directory');
   const geography = JSON.parse(fs.readFileSync(geographyFile, 'utf8'));
-  const visits = parseVisits(fs.readFileSync(listFile, 'utf8'), geography);
+  const visits = withVisitAreas(parseVisits(fs.readFileSync(listFile, 'utf8'), geography), geography,
+    boundariesFile ? JSON.parse(fs.readFileSync(boundariesFile, 'utf8')) : undefined);
   const assets = [];
   for (const language of ['en', 'zh']) for (const dark of [false, true]) {
     assets.push(['world-visited-' + language + (dark ? '-dark' : '') + '.svg', renderAtlas(geography, visits, { language, dark })]);
@@ -217,4 +247,4 @@ if (require.main === module) {
   console.log('Created four atlas assets: ' + visits.countries.size + ' countries/regions, ' + visits.placeCount + ' places; ' + visits.duplicates + ' duplicates and ' + visits.skippedNumeric + ' numeric rows excluded.');
 }
 
-module.exports = { parseVisits, equalEarth, renderAtlas, atlasSummary, atlasExplore };
+module.exports = { parseVisits, equalEarth, renderAtlas, atlasSummary, atlasExplore, withVisitAreas };

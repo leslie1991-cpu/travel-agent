@@ -10,21 +10,30 @@ Planned trips and wishlist entries must never be added automatically.
 The vintage-atlas treatment uses warm parchment, subtle vector paper grain,
 neutral land, fine boundaries and a quiet compass rose. Dark artwork uses warm
 charcoal with parchment ink. Cartographic labels inside the artwork use serif
-type; application UI retains the system sans stack. Countries are never shaded
-as visited. Each deduplicated completed place gets a dot at its individually
-sourced coordinate, regardless of country-label availability or label collisions.
-No country-label point may stand in for a place. Nearby dots may overlap at world
-scale; the full-size vector remains zoomable and its accessible inventory retains
-all places. Do not shift dots away from their locations to make them appear separate.
+type; application UI retains the system sans stack. Display granularity follows
+the owner's supplied entry. Cities/towns and landmarks use individual pins.
+Explicit states, regions and islands use their actual sourced boundaries;
+explicit country-level entries may fill that country. A city visit never implies
+that its whole state or country was visited. No country-label point may stand in
+for a place. Nearby city dots may overlap at world scale; retain every supplied
+entry and never shift or silently replace one to simplify the artwork.
 
-City/town coordinates represent the locality, not a particular visited building.
-Regional entries such as Alaska, Bali, Penang and Santorini use explicitly labelled
-regional reference points. Landmarks use their own coordinates. The private
-normalization input records the coordinate source and place type for every row;
-missing/invalid/unsourced coordinates and conflicting duplicates block generation.
-The generated SVG records each marker's place, country grouping, coordinate source
-and type. GeoNames coordinates are attributed under CC BY 4.0; Wikidata coordinates
-are CC0. Country geography remains Natural Earth public domain.
+Examples: “Alaska, USA” shades Alaska; “Anchorage, Alaska” marks Anchorage only.
+“Penang, Malaysia” shades Penang state (island and mainland); “George Town,
+Penang, Malaysia” marks George Town only. Parent names locate/group a city and
+do not add broader visits. If both a state and a city are explicitly supplied,
+retain both records and their distinct display scopes. Marking an area indicates
+the supplied geographic level, not a claim of visiting every place within it.
+
+The current regional entries are Alaska and Penang (states), and Bali and
+Santorini (islands). Their regional reference coordinates position labels only;
+the visit itself is represented by the boundary, not a fabricated city pin.
+The private input records coordinate provenance/type and a separate matched
+boundary input records place, country grouping, source and level. Missing or
+conflicting regional boundaries block generation. Do not substitute a larger
+administrative area for an island or guess a region from a city name.
+GeoNames coordinates are CC BY 4.0; Wikidata coordinates are CC0. Natural Earth
+country/state/island geometry is public domain.
 
 This is original artwork, without copying proprietary branding or artwork. English
 and Chinese assets share identical place points, geography and counts. Website
@@ -51,8 +60,9 @@ The pinned geography is Natural Earth **5.1.2**, **1:50m Admin 0 countries**:
 
 SHA-256: `3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb`.
 The generator projects the real polygons and simplifies them in display pixels.
-Place markers never imply that an entire mainland or its overseas territories
-were visited. Country boundaries are context only. Geography follows Natural Earth's cartographic units;
+City pins never imply that an entire mainland or its overseas territories
+were visited. Country boundaries provide context unless an explicit country-level
+entry authorizes country shading. Geography follows Natural Earth's cartographic units;
 the count follows the supplied country/region grouping and is not a claim about
 sovereignty. Places include regions such as Alaska, not only cities.
 
@@ -67,14 +77,14 @@ in a private working input; do not silently substitute ambiguous places.
 With a private TSV containing `City`, `Country`, `Latitude`, `Longitude`,
 `Coordinate source` and `Place type` headers. Coordinates must be reviewed against
 GeoNames or Wikidata; record their stable HTTPS record URL in Coordinate source.
-Place type is `locality`, `region` or `landmark`. Do not substitute a nearby town
+Place type is `locality`, `region`, `landmark` or `country`. Do not substitute a nearby town
 or guess ambiguous locations. Coordinate enrichment is a private build input,
 not another editable trip/history database:
 
 ```sh
 node website/scripts/create-travel-atlas.cjs \
   /private/completed-visits-geolocated.tsv /private/countries.geojson \
-  website/dist/images/travel-history
+  website/dist/images/travel-history /private/visit-areas.geojson
 node website/scripts/test-website.cjs
 ```
 
@@ -85,10 +95,10 @@ For this edition it excluded one stray numeric row and one repeat Frankfurt row:
 **169 places, 53 countries/regions, six continents**. No future JP3/CN4 destination
 was inferred as visited. Place labels are retained in the supplied language;
 Chinese artwork localizes map labels and counters; supplied place names remain intact.
-Every language/theme asset must contain exactly 169 unique place markers for this
+Every language/theme asset must represent exactly 169 unique place entries for this
 edition. Synthetic tests enforce marker coverage, coordinate movement within a
 country, missing/invalid coordinate rejection, duplicate conflicts and the absence
-of country-level visit shading. Future editions use the current source count.
+of broader visit shading inferred from a city. Future editions use the current source count.
 
 Commit only the four approved SVG assets and their generated count summary,
 generator, synthetic tests and app/docs
@@ -108,14 +118,16 @@ The About world map has a same-origin SVG hit layer over the original artwork.
 Click or keyboard-activate a visited country to open a native modal focused on its
 outline and completed places. A labelled country picker provides the same action
 for small countries and touch/keyboard users. Place buttons below the map highlight
-the corresponding dot and display its label; names stay readable HTML at phone
+the corresponding pin or area and display its label; names stay readable HTML at phone
 widths. Escape, close and backdrop dismissal restore focus. Both themes inherit
 application colors, and country names/controls follow the selected language.
 Owner-supplied place names remain intact.
 
 The generator also emits `images/travel-history/explore.json`: versioned, derived
-country paths/bounds, bilingual country names and the exact projected place points
-already in the SVGs. This is a display asset, not another editable travel database.
+country paths/bounds, bilingual country names, the exact projected place points
+and explicit area paths/bounds/levels/sources already in the SVGs. Version 2
+requires `area: null` for city/landmark points and a complete sourced area for
+regional/country entries; old or inconsistent display data fails closed. This is a display asset, not another editable travel database.
 It contains no bookings, planned destinations, finance or credentials. Regenerate
 it with all four SVGs from the same private input. The client strictly checks its
 shape, bounds, path syntax and identities before rendering. No external tiles,
@@ -129,3 +141,22 @@ The popup contains only the selected country's supplied places. Tests check
 filtering, complete focus bounds, escaping, unknown-field rejection, place selection,
 modal close/focus behavior and immutable history. Actual phone/desktop pointer,
 keyboard and visual checks remain required before release.
+
+## Boundary provenance and build contract
+
+Private `visit-areas.geojson` is a FeatureCollection. Each regional feature has
+exact matching `properties.place`, `properties.country` (the source country code),
+`properties.level` (`state`, `island` or `region`) and an HTTPS `properties.source`,
+plus Polygon/MultiPolygon geometry. Match state boundaries by their stable code;
+never choose a boundary merely because it has a similar name. Duplicate,
+unmatched and missing boundaries stop the build. Country-level entries derive
+the explicitly requested country outline. City-only records always have no area.
+Preserve the original travel list; boundaries are private build enrichment.
+
+For this edition, state polygons come from Natural Earth 5.1.2 1:10m
+`ne_10m_admin_1_states_provinces.geojson` (US-AK and MY-07). Island polygons come
+from the corresponding country geometry in 1:10m `ne_10m_admin_0_countries.geojson`,
+selecting the single land component containing each verified island reference
+coordinate; this does not shade the larger province or neighboring islands.
+Both downloads use the pinned v5.1.2 Natural Earth repository. No raw gazetteer,
+boundary download, normalized list or real trip snapshot is committed.
