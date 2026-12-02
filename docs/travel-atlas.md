@@ -148,15 +148,13 @@ shape, bounds, path syntax and identities before rendering. No external tiles,
 map API, key, geocoder or new runtime dependency is needed. An unavailable or
 invalid asset leaves the original static artwork and Full size action usable.
 
-All areas includes every recorded point and complete supplied area, even where
-the source groups a place outside the main outline. The default Focused map
-frames the main geographic group around the selected place, so remote islands
-and dateline fragments cannot shrink a mainland to a speck. Nearby boundary
-components are grouped by their projected extents; selecting a distant place
-focuses its land group, or its sourced regional outline. A compact All areas
-control restores the complete extent. All places remain in the list, and a
-notice counts records extending beyond a focused view. Never remove remote
-territories, points or area components from the data or infer unlisted visits.
+Country framing is automatic: start with a readable main land group and fit the
+selected place when it changes. A distant locality focuses its own land group;
+selecting a supplied region fits its complete sourced boundary. Keep every place
+in the list and disclose records beyond the current frame. Do not show Focused
+map / All areas mode buttons. Never remove remote territories, points or area
+components from the data, or infer unlisted visits. The internal complete-extent
+geometry remains available to preservation checks.
 The popup's pins, selected labels and place buttons contain only the selected
 country's supplied places. Neighbouring land uses the existing validated country
 paths, drawn first beneath the selected outline and clipped to the selected
@@ -188,15 +186,14 @@ boundary download, normalized list or real trip snapshot is committed.
 
 ### Dispersed-country framing
 
-The focused country view uses the largest connected group of projected land
-components by default, and the selected distant place or regional group when
-needed. It does not stretch or relocate geography. Selecting a region retains
-its original sourced area highlight; Focused map may show only its main
-component, while All areas always includes every component. Keep all original
-place buttons and counts in either mode, retain selection when toggling frames,
-and preserve neighbour context. Synthetic tests must cover a mainland and a
-remote island, frame size, remote-place selection, full-area recovery and modal
-control wiring. Real-browser geometry and keyboard review remain required.
+The country view uses the largest connected group of projected land components
+for a mainland place, its actual land group for a remote locality, or the complete
+sourced area for a regional entry. It does not stretch or relocate geography.
+Selecting another place updates the frame automatically; retain selected-place
+focus, every place button/count and neighbour context. No manual framing modes.
+Synthetic tests must cover readable mainland framing, remote-place selection,
+complete regional extents and return to the mainland through a place selection.
+Real-browser geometry and keyboard review remain required.
 
 Place buttons show the supplied name without an administrative-type suffix
 (for example state or island). This display simplification does not change

@@ -226,8 +226,8 @@ for(const lang of ['en','zh-Hans']){
  const focusedMarkup=context.atlasCountryMarkup(scattered,'AAA'),allMarkup=context.atlasCountryMarkup(scattered,'AAA',0,true);
  assert.ok(focusedMarkup.includes('viewBox="'+main.bounds.join(' ')+'"'));
  assert.ok(allMarkup.includes('viewBox="'+full.bounds.join(' ')+'"'));
- assert.match(focusedMarkup,/data-atlas-frame="focus" aria-pressed="true"/);
- assert.match(allMarkup,/data-atlas-frame="all" aria-pressed="true"/);
+ assert.doesNotMatch(focusedMarkup,/data-atlas-frame=|Focused map|All areas|聚焦地图|全部区域/,'Framing controls are absent in both languages');
+ assert.doesNotMatch(allMarkup,/data-atlas-frame=/);
  assert.equal((focusedMarkup.match(/<button[^>]*data-atlas-place=/g)??[]).length,2,'Every place stays reachable');
  assert.match(focusedMarkup,/atlas-frame-note/,'Focused view discloses offscreen places');
  assert.doesNotMatch(allMarkup,/class="atlas-frame-note"/,'Complete view has no offscreen-place warning');
@@ -295,12 +295,15 @@ assert.equal(shown, 1); assert.equal(appended, 1); assert.equal(controlFocus, 1)
 events.get('click')({ target: { closest: selector => selector === '[data-atlas-place]' ? { dataset: { atlasPlace: '1' } } : null } });
 assert.match(popup.innerHTML, /data-atlas-place="1" aria-pressed="true"/);
 assert.equal(controlFocus, 2, 'Place selection retains focus after updating the marker');
-events.get('click')({target:{closest:selector=>selector==='[data-atlas-frame]'?{dataset:{atlasFrame:'all'}}:null}});
-assert.match(popup.innerHTML,/data-atlas-frame="all" aria-pressed="true"/);
-assert.ok(popup.innerHTML.includes('viewBox="'+focused.bounds.join(' ')+'"'),'All areas uses complete framing');
-events.get('click')({target:{closest:selector=>selector==='[data-atlas-frame]'?{dataset:{atlasFrame:'focus'}}:null}});
-assert.match(popup.innerHTML,/data-atlas-frame="focus" aria-pressed="true"/);
-assert.match(popup.innerHTML,/data-atlas-place="1" aria-pressed="true"/,'Frame toggle keeps the selected place');
+const selectedRegionView=context.atlasCountryView(explore,'AAA',1,false);
+assert.ok(popup.innerHTML.includes('viewBox="'+selectedRegionView.bounds.join(' ')+'"'),'Selecting a remote region automatically fits its complete sourced area');
+assert.ok(inside(explore.places[1].area.bounds,selectedRegionView.bounds),'Complete selected regional boundary stays reachable without an extent toggle');
+assert.doesNotMatch(popup.innerHTML,/data-atlas-frame=/);
+events.get('click')({target:{closest:selector=>selector==='[data-atlas-place]'?{dataset:{atlasPlace:'0'}}:null}});
+const mainAgain=context.atlasCountryView(explore,'AAA',0,false);
+assert.ok(popup.innerHTML.includes('viewBox="'+mainAgain.bounds.join(' ')+'"'),'Selecting a mainland place restores readable mainland framing automatically');
+assert.match(popup.innerHTML,/data-atlas-place="0" aria-pressed="true"/);
+assert.equal(controlFocus,3,'Automatic framing keeps focus on the selected place');
 
 events.get('click')({ target: { closest: selector => selector === '[data-atlas-close]' ? {} : null } });
 assert.equal(removed, 1); assert.equal(restoredFocus, 1, 'Closing restores focus to the map or picker');
