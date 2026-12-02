@@ -75,10 +75,23 @@ async function main(){
  const original=get(),reply=copy(original);reply.votes.push(copy(reply.votes[0]));assert.throws(()=>a.dinnerReply(reply,a.dinnerVoteContext(a.dinner,date)),/invalid_reply/);
  const reordered=copy(a.dinner);reordered.groups[0][1].reverse();assert.equal(a.dinnerVoteContext(reordered,date).fingerprint,ballot.fingerprint,'Reordering choices preserves identity');
  const duplicate=copy(a.dinner);duplicate.groups.push([pair('Other group','其他'),[copy(duplicate.groups[0][1][0])]]);assert.equal(a.dinnerVoteContext(duplicate,date).fingerprint,ballot.fingerprint,'Repeated display of a restaurant cannot create extra votes');
- const localTrip=copy(trip);delete localTrip.sections.overview.dinnerVoting;const local=browser(new Map(),localTrip);local.store.set('travel-dinner-player:example','alpha');await local.castDinnerVote(local.dinner,date,choice);const localReload=browser(local.store,localTrip);assert.deepEqual(copy(localReload.dinnerVoteContext(localReload.dinner,date).state.records.alpha.choice),[choice]);
- const panel=vm.runInContext('panel',local),status={textContent:''},button={dataset:{dinnerChoice:choice},setAttribute(key,value){this[key]=value;}},voters={dataset:{dinnerVoters:choice},textContent:''};
+ const localTrip=copy(trip);delete localTrip.sections.overview.dinnerVoting;localTrip.sections.overview.participants[0].image='alex';localTrip.images.alex={path:'/images/example/alex.webp'};const local=browser(new Map(),localTrip);local.store.set('travel-dinner-player:example','alpha');await local.castDinnerVote(local.dinner,date,choice);const localReload=browser(local.store,localTrip);assert.deepEqual(copy(localReload.dinnerVoteContext(localReload.dinner,date).state.records.alpha.choice),[choice]);
+ const panel=vm.runInContext('panel',local),status={textContent:''},button={dataset:{dinnerChoice:choice},setAttribute(key,value){this[key]=value;}},voters={dataset:{dinnerVoters:choice},innerHTML:''};
  panel.querySelector=()=>({querySelector:()=>status});panel.querySelectorAll=selector=>selector.includes('data-dinner-choice')?[button]:[voters];
- local.mountDinnerVotes(local.dinner,date);assert.equal(button['aria-pressed'],'true');assert.equal(voters.textContent,'Alex');assert.match(status.textContent,/Saved in this browser/);assert.doesNotMatch(status.textContent,/Shared/);
+ local.mountDinnerVotes(local.dinner,date);assert.equal(button['aria-pressed'],'true');assert.match(voters.innerHTML,/class="trip-avatar/);assert.match(voters.innerHTML,/src="\/images\/example\/alex.webp"/);assert.match(voters.innerHTML,/aria-label="Voted: Alex"/);assert.doesNotMatch(voters.innerHTML,/>Alex</,'Voter name is accessible, not a repeated visible text line');assert.match(status.textContent,/Saved in this browser/);assert.doesNotMatch(status.textContent,/Shared/);
+ // Voters reuse participant portraits/blank circles, localize names and exclude unacknowledged votes.
+ const avatarState=local.dinnerVoteContext(local.dinner,date).state;
+ avatarState.records.beta={choice:[choice],revision:1};
+ local.mountDinnerVotes(local.dinner,date);
+ assert.equal((voters.innerHTML.match(/class="trip-avatar/g)||[]).length,2);
+ assert.equal((voters.innerHTML.match(/is-empty/g)||[]).length,1,'Missing portrait retains a blank circle');
+ assert.match(voters.innerHTML,/Voted: Alex, Sam/);
+ local.document.documentElement.lang='zh-Hans';local.mountDinnerVotes(local.dinner,date);assert.match(voters.innerHTML,/已投票：艾力、小森/);
+ local.document.documentElement.lang='en';delete avatarState.records.beta;
+ avatarState.pending={player:'beta',choice:[choice]};local.mountDinnerVotes(local.dinner,date);assert.equal((voters.innerHTML.match(/class="trip-avatar/g)||[]).length,1,'Pending shared selections do not add a voter portrait');avatarState.pending=null;
+ avatarState.loaded=false;local.mountDinnerVotes(local.dinner,date);assert.equal(voters.innerHTML,'','Unloaded shared votes have no portraits');avatarState.loaded=true;
+ const failedAvatar={tagName:'IMG',closest:selector=>selector==='.trip-avatar'?{}:null,parentElement:{classList:{add(value){this.value=value;}}},remove(){this.removed=true;}};
+ panel.listeners.error({target:failedAvatar});assert.equal(failedAvatar.parentElement.classList.value,'is-empty');assert.equal(failedAvatar.removed,true,'Broken portrait retains the blank circle');
  panel.listeners.click({target:{closest:selector=>selector==='[data-dinner-choice]'?{dataset:{dinnerDate:date,dinnerChoice:other}}:null}});assert.deepEqual(copy(local.dinnerVoteContext(local.dinner,date).state.records.alpha.choice),[choice,other].sort(),'Shipped delegated click adds a vote without replacing the first');
  await local.castDinnerVote(local.dinner,date,choice);assert.deepEqual(copy(local.dinnerVoteContext(local.dinner,date).state.records.alpha.choice),[other],'Withdrawing first cuisine retains second');
  const multiReload=browser(local.store,localTrip);assert.deepEqual(copy(multiReload.dinnerVoteContext(multiReload.dinner,date).state.records.alpha.choice),[other]);

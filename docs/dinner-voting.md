@@ -146,3 +146,9 @@ Expanded restaurant details add information below the persistent name/cuisine
 summary. Do not repeat the restaurant name as another heading or the cuisine as
 a separate paragraph. Retain photographs, rating/dish details, practical notes,
 links and voter names; keep source records unchanged.
+
+Show dinner voters with the shared compact circular participant portraits, not
+a visible line of names. Use the existing Sheets participant/image references,
+blank circles for missing or broken images, and bilingual accessible voter names
+and hover names. Include only acknowledged/local votes, never pending shared
+selections. Do not add profile data or change vote identities.
