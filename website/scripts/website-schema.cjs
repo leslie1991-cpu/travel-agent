@@ -51,7 +51,7 @@ const shapes = {
   'route.stops[].guide.restaurants[]': 'name address hours priceNote website source maps phone notes dinnerBudgetJPY budgetBasis tabelogUrl reservationPolicy checked tabelogRating tabelogReviewCount reservationUrl',
   'route.stops[].guide.sources[]': 'url label',
   'route.stops[].guide.bookingInfo': 'bookingChannel bookingCheckDate bookingWindowDays checked currency notes referenceAdultReturnFare referenceTotal status travellers',
-  'route.stops[].guide.gallery[]': 'image label source',
+  'route.stops[].guide.gallery[]': 'image label source kind',
   'route.stops[].guide.highlights[]': 'image imageSearch imageStatus label source description why imageAsset availability',
   'route.stops[].guide.highlights[].imageAsset': 'filePage fileName author license status caption',
   planning: 'items',
@@ -264,6 +264,7 @@ function guide(value, label, checkImage, warnings) {
   });
   value.gallery?.forEach((photo, index) => {
     const location = label + '.gallery[' + index + ']';
+    if (photo.kind !== undefined) assert.ok(['photo', 'illustration'].includes(photo.kind), 'Invalid gallery kind: ' + location);
     assert.ok(present(photo.image), 'Provide an image key for ' + location);
     checkImage(photo.image);
     pair(photo.label, location + '.label');

@@ -43,6 +43,21 @@ weight for its supporting copy. Do not shrink text further to force a layout.
 Full guide prose, facts and text-only highlight headings retain their body roles.
 Story & context and Visit details remain initially collapsed.
 
+Gallery entries may explicitly set `kind: "illustration"` (or `"photo"`; omitted
+means photo). Retain earlier illustrations, their bilingual captions and source
+links in the closed Story & context section. They never count toward A/B photo
+coverage. Unknown kinds and unexpected gallery fields remain validation errors.
+This distinction must be prepared in Sheets, never inferred from a caption.
+
+Source photographs must match the actual place or clearly labelled dish reference.
+Check the picture itself as well as its catalogue metadata: search results can
+show nearby buildings, storefronts rather than dishes or repeated thumbnails.
+Compare source identities and visual similarity against existing images before
+writing gallery references. Keep author, original file page, licence URL and
+modification credit in the image mapping and the public photo-credits document.
+Retain the source licence for each resized derivative, including ShareAlike terms.
+Archived scenery does not verify future seasonal conditions or exhibit operation.
+
 The shared `guideHighlights` renderer groups verified highlight and gallery
 images into one grid before unpictured highlights. Three distinct images use a
 three-column row when the guide body is at least 420px wide; narrower content

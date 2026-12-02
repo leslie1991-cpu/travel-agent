@@ -2691,7 +2691,7 @@ function guideHighlights(guide){
   if(item.image&&Object.hasOwn(tripData.images,item.image))add(item.image).highlights.push(item);
   else missing.push(item);
  }
- for(const item of guide.gallery??[])if(item?.image&&Object.hasOwn(tripData.images,item.image))add(item.image).gallery.push(item);
+ for(const item of guide.gallery??[])if(item?.kind!=='illustration'&&item?.image&&Object.hasOwn(tripData.images,item.image))add(item.image).gallery.push(item);
  const photos=[...groups.values()].map(group=>{
   const labels=new Set(),caption=[];
   const label=value=>{const content=String(text(value)??'');if(!content||labels.has(content))return '';labels.add(content);return '<strong>'+esc(content)+'</strong>';};
@@ -2718,7 +2718,7 @@ function guideSection(label,body){
 }
 function attractionGuide(guide){
  if(!guide)return '';
- const story=readableParagraph(guide.aboutExtended)+guideList(local('Fun facts','趣味知识'),guide.facts);
+ const story=readableParagraph(guide.aboutExtended)+guideList(local('Fun facts','趣味知识'),guide.facts)+guideGallery((guide.gallery??[]).filter(item=>item.kind==='illustration'));
  const highlights=guideHighlights(guide);
  const food=guideShops(guide.shops)+guideRestaurants(guide.restaurants);
  const tips=Array.isArray(guide.tips?.[0])?guideList(local('Tips','游览建议'),guide.tips):

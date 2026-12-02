@@ -39,7 +39,7 @@ function auditAttractionWidgets(data, template) {
         if (!stop.guide && !stop.photoRequired && !attractionType(type)) continue;
         context.reviewStop = stop; context.reviewDay = day; context.reviewIndex = index;
         const guide = vm.runInContext('attractionPhotoGuide(reviewStop)', context);
-        const keys = [...(guide?.highlights ?? []), ...(guide?.gallery ?? [])].map(item => item.image).filter(key => trip.images[key]);
+        const keys = [...(guide?.highlights ?? []), ...(guide?.gallery ?? []).filter(item => item.kind !== 'illustration')].map(item => item.image).filter(key => trip.images[key]);
         const photoCount = new Set(keys.map(key => trip.images[key].path)).size;
         const layout = photoCount === 3 ? 'A' : photoCount === 4 ? 'B' : null;
         const issues = [];
