@@ -513,7 +513,7 @@
  .trip-participants{display:inline-flex;align-items:center;flex:none;margin-inline-start:3px;isolation:isolate;vertical-align:middle}
  .trip-avatar{position:relative;display:inline-flex;inline-size:24px;block-size:24px;flex:none;border:2px solid var(--avatar-rim,var(--paper));border-radius:50%;background:var(--avatar-rim,var(--paper));overflow:hidden;z-index:calc(5 - var(--avatar-order,0))}
  .trip-avatar+.trip-avatar{margin-inline-start:-6px}
- .trip-avatar img{display:block;inline-size:100%;block-size:100%;object-fit:cover}
+ .trip-avatar img{display:block;inline-size:100%;block-size:100%;object-fit:cover;border:1px solid #000;border-radius:50%}
  .trip-avatar.is-empty::after{content:'';position:absolute;inset:0;border:1px solid #92998e;border-radius:50%}
  .trip-avatar.is-more{align-items:center;justify-content:center;font-size:var(--text-micro);color:#52645a}
  #trip-menu a[aria-current=page] .trip-participants{--avatar-rim:#e4e9d9}

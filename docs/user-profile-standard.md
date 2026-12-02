@@ -51,6 +51,9 @@ inherited typography. Keep the name visible and allow natural wrapping; avoid
 a separate portrait row, initials or a repeated accessible name. Portraits are
 decorative when adjacent to text. Missing/broken photos retain a blank circle,
 including inside modals.
+Every prepared portrait photo has a thin 1px black circular outline inside its
+existing bounds. Apply it through the shared avatar image rule, preserving
+portrait sizes, stack spacing and the existing empty/Guest indicators.
 
 Resolve an exact current `overview.participants[].id`, or an explicit prepared
 flight traveller `portrait` image key. Booking-specific IDs may differ from the
