@@ -3,9 +3,10 @@
 This is built code behind a disabled feature gate, not a claim of live sync.
 The default editor still queues requests. The optional immediate editor supports
 **same-day time/duration changes in existing source order**, including linked
-meal/activity changes and the resulting return/hotel-arrival clocks. It does not
-apply production skips, restore skipped cards, reorder visits or move dates.
-Those require prepared replacement routes and the remaining source/render adapter.
+meal/activity changes and the resulting return/hotel-arrival clocks. The optional flexible adapter additionally supports skips, restore, reordering
+and day moves when prepared replacement routes and normalized bindings exist;
+see [the flexible source contract](scheduling-flexible-source.md). Both remain
+disabled for current real trips pending source preparation and activation.
 
 ## Source contract and safety boundary
 
@@ -30,7 +31,8 @@ Normalized days have one bound start journey, one `before` journey per subsequen
 stop and one `end` journey. Journeys containing meals, separate dinner widgets,
 arrival-section journeys, parallel/optional route branches and split/unbound
 stops are deliberately unsupported by this first adapter. Preserve that content;
-do not delete it to make the gate pass. Those trips need the broader adapter.
+do not delete it to make the gate pass. Those trips still need source structural integration; the flexible adapter has
+the same structural limits. Do not claim current-trip readiness.
 Existing clock aliases must be plain HH:MM or HH:MM–HH:MM in both languages.
 Do not discard curated operational timing text to satisfy this assumption.
 
@@ -129,7 +131,7 @@ history reset, creates the fixed history headers and applies protections.
 Google blocks browser RPC invocation of underscore-suffixed functions. Keep
 `EDITOR_IMMEDIATE_ENABLED` unset/false throughout preparation and testing until
 authorized activation; true switches the authenticated editor page to the new
-same-day controls. Missing protections/readiness cause an explicit error, never
+source-compatible same-day or flexible controls. Missing protections/readiness cause an explicit error, never
 an unnoticed queue fallback. Keep endpoint configuration source-owned in Sheets.
 
 Verify both real Google accounts, unauthorized/blank identities, formulas,

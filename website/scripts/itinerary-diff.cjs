@@ -69,6 +69,7 @@ function inventory(data) {
       }
     }
     const sections = value.sections ?? {};
+    if (sections.itineraryRules?.schedulingRoutes) add(trip, 'scheduling-routes', sections.itineraryRules.schedulingRoutes, {id:'source-scheduling-routes'});
     if (sections.itineraryRules?.schedulingJourneys) add(trip, 'scheduling-journeys', sections.itineraryRules.schedulingJourneys, {id:'source-scheduling-journeys'});
     if (sections.itineraryRules?.scheduling) add(trip, 'scheduling-constraints', sections.itineraryRules.scheduling, {id:'source-scheduling'});
     for (const [order, person] of (sections.overview?.participants ?? []).entries()) {
@@ -111,7 +112,7 @@ function inventory(data) {
     for (const [section, configurations] of Object.entries(sections)) {
       if (!['arrival', 'route'].includes(section)) continue;
       for (const [date, config] of Object.entries(configurations ?? {})) {
-        const { stops, pendingAlternatives, journey, ...rest } = config;
+        const { stops, pendingAlternatives, journey, scheduleAdjusted, ...rest } = config;
         add(trip, section, rest, { name: config.title, date });
         for (const [position, group] of (journey ?? []).entries()) {
           add(trip, 'journey', group, { id: group.id, date, position });
@@ -120,7 +121,8 @@ function inventory(data) {
         for (const [position, stop] of (stops ?? []).entries()) {
           const source = stop.sourceId ? day?.stops?.find(item => item.id === stop.sourceId) :
             day?.stops?.[stop.sourceOrder - 1];
-          const { sourceOrder, sourceId, ...content } = stop;
+          const { sourceOrder, sourceId, scheduleState, ...content } = stop;
+          if(source?.id&&(scheduleState||sections.itineraryRules?.schedulingRoutes))add(trip,'schedule-state',scheduleState??{originDate:date,skipped:false},{id:source.id});
           // A source-only overlay adds no independent requirement.
           if (!Object.keys(content).length) continue;
           add(trip, 'route-stop', content, {
@@ -234,6 +236,7 @@ function compareItineraries(before, after) {
     if (old.date !== current.date) event('rescheduled', old, current, { destructive: false });
     if (old.fingerprint !== current.fingerprint) {
       const missing = removedFields(old.value, current.value);
+      if(old.type==='schedule-state'&&old.value.originDate!==current.value.originDate)missing.push('originDate');
       event('modified', old, current, { destructive: missing.length > 0,
         fields: changedFields(old.value, current.value), removedFields: missing });
     }
@@ -270,12 +273,19 @@ function compareItineraries(before, after) {
     }
   }
   for (const old of remainingBefore) {
-    const deferred = ['stop', 'route-stop', 'alternative'].includes(old.type) &&
+    // A routed journey may become inactive after an authorized skip/move.
+    // Its unique content must survive EXACTLY in the strict source route catalog.
+    const archivedJourney=old.type==='journey'&&(after.trips?.[old.trip]?.sections?.itineraryRules?.schedulingRoutes??[]).find(item=>{
+      if(item.date!==old.date||item.journey.id!==old.id)return false;
+      const {placement,sourceOrder,suggestedStart,suggestedArrival,...content}=old.value;
+      return digest(content)===digest(item.journey);
+    });
+    const deferred = archivedJourney || ['stop', 'route-stop', 'alternative'].includes(old.type) &&
       (after.trips?.[old.trip]?.sections?.planning?.items ?? []).find(item =>
         ['pending', 'deferred'].includes(item.status) && [old.id, old.key].filter(Boolean).includes(item.sourceId) &&
         normalize(item.name) === normalize(nameOf(old.value)));
     event(deferred ? 'deferred' : 'removed', old, null, { destructive: !deferred,
-      ...(deferred ? { deferredTo: deferred.id } : {}) });
+      ...(deferred ? { deferredTo: archivedJourney?'prepared-route:'+old.id:deferred.id } : {}) });
   }
   for (const item of remainingAfter) event('added', null, item, { destructive: false });
   return { version: 1, beforeDigest: before ? digest(before) : null, afterDigest: digest(after),

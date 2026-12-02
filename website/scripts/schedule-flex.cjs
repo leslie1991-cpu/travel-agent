@@ -1,0 +1,117 @@
+// Source adapter for evidence-prepared, uniquely bound flexible itineraries.
+// Mutates canonical dated fields only; co-located config/image cells stay put.
+const assert=require('node:assert/strict');
+const {importTrip}=require('./import-website-data.cjs');
+const {projectExport}=require('./export-policy.cjs');
+const {checkPrivacy}=require('./privacy-check.cjs');
+const {digest,compareItineraries,enforcePreservation}=require('./itinerary-diff.cjs');
+const kernel=require('./schedule-constraints.cjs');
+const {validate:validateRoutes,journeys}=require('./schedule-routes.cjs');
+const copy=value=>JSON.parse(JSON.stringify(value));
+const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3));
+function clock(value){assert.ok(Number.isSafeInteger(value)&&value>=0&&value<1440,'Revised journey crosses the day boundary');return String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');}
+const core=group=>{const {placement,sourceOrder,suggestedStart,suggestedArrival,...rest}=group;return rest;};
+const overlayCore=stop=>{const {sourceOrder,timing,time,scheduleState,...rest}=stop;return rest;};
+const stopColumns=[6,7,8,9,10,20,21,28,29],dayColumns=[0,1,2,3,4,18,19];
+const literal=(row,column)=>row[column]??'';
+function load(rows,trip,policy,now){
+ const imported=importTrip(rows,trip),source={trips:{[trip]:imported}};
+ checkPrivacy(projectExport(source),{includePublicFlightDetails:policy===true});
+ assert.equal(imported.sections.overview?.timelineTiming,'planned','Complete timeline source preparation is required');
+ const rules=imported.sections.itineraryRules?.scheduling,templates=imported.sections.itineraryRules?.schedulingRoutes;
+ assert.ok(rules&&templates,'Verified scheduling constraints and route alternatives are required');validateRoutes(templates);
+ assert.equal(imported.days.length,rules.days.length,'Scheduling must cover every day');
+ const records=[],routes=[],slots=[],days=new Map();
+ for(const day of imported.days){
+  const dated=rows.map((row,index)=>({row,index})).filter(item=>item.row[0]===day.date);
+  const configs=rows.map((row,index)=>({row,index})).filter(item=>item.row[11]==='route '+day.date);assert.equal(configs.length,1,'A unique day route is required');
+  const route=JSON.parse(configs[0].row[12]);
+  assert.ok(!route.dinner&&!imported.sections.arrival[day.date]?.journey?.length,'Separate dinner/arrival anchors require explicit integration');
+  assert.equal(route.stops?.length,dated.length,'Split/unbound source stops require explicit integration');
+  const dayMeta=dated[0].row;
+  for(const item of dated)for(const column of dayColumns)assert.equal(literal(item.row,column),literal(dayMeta,column),'Inconsistent day metadata needs source review');
+  days.set(day.date,{meta:dayMeta,recommendation:day.recommendation??null});
+  for(const [i,item]of dated.entries()){
+   const stop=route.stops[i],id=item.row[10],constraint=rules.stops.find(stop=>stop.id===id);
+   assert.ok(id&&stop.sourceId===id&&stop.sourceOrder===i+1&&Number(item.row[5])===i+1&&!stop.sourcePart,'Every flexible source record needs one explicit binding');
+   assert.ok(!stop.parallelGroup&&!stop.leg,'Parallel or embedded transfer content needs source integration');assert.ok(constraint,'Missing stop constraints');
+   const type=[item.row[8],item.row[29],stop.type].flat().join(' ');
+   if(/flight|transit|transfer|hotel|stay|航班|交通|接送|酒店|住宿/i.test(type))assert.ok(['fixed','transfer'].includes(constraint.kind),'Transport and hotel anchors must be fixed by source constraints');
+   if(stop.meal)assert.equal(constraint.kind,stop.meal,'Meal kind differs from source constraints');
+   else assert.ok(!['lunch','dinner'].includes(constraint.kind),'Meals require explicit meal bindings');
+   if(/food|meal|用餐/i.test(type))assert.ok(['lunch','dinner','fixed'].includes(constraint.kind),'Food cannot become movable sightseeing');
+   const origin=stop.scheduleState?.originDate??day.date;
+   assert.ok(imported.days.some(day=>day.date===origin),'Original day is not part of this trip');
+   const labels=[item.row[6],item.row[28],...(stop.time===undefined?[]:Array.isArray(stop.time)?stop.time:[stop.time])];
+   assert.ok(labels.every(value=>typeof value==='string'&&/^\d{2}:\d{2}(?:[–-]\d{2}:\d{2})?$/.test(value)),'Preserve curated clocks through source review');
+   records.push({id,date:day.date,start:stop.timing.start,minutes:stop.timing.minutes,skipped:stop.scheduleState?.skipped??false,origin,row:item.row,index:item.index,overlay:stop});slots.push(item.index);
+  }
+  routes.push({date:day.date,index:configs[0].index,route});
+ }
+ const plan=records.map(({id,date,start,minutes,skipped})=>({id,date,start,minutes,skipped}));
+ const warnings=kernel.validatePlan(plan,rules,now);assert.equal(new Set(records.map(record=>record.id)).size,records.length,'Stop IDs must be unique across the trip');
+ const labels=new Map();
+ for(const template of templates){
+  assert.ok(rules.days.some(day=>day.date===template.date)&&rules.links.some(link=>link.date===template.date&&link.from===template.from&&link.to===template.to),'Prepared route has no verified travel allowance');
+  for(const [point,label]of [[template.from,template.journey.legs[0].from],[template.to,template.journey.legs.at(-1).to]]){
+   const key=template.date+'/'+point;if(labels.has(key))assert.deepEqual(label,labels.get(key),'Prepared routes disagree about an endpoint');else labels.set(key,label);
+  }
+ }
+ const expected=journeys(plan,rules,templates);
+ for(const route of routes)assert.deepEqual(route.route.journey,expected.get(route.date),'Active journey content or clocks do not match the prepared route graph');
+ const scheduleSlots=rows.map((row,index)=>row[14]?index:-1).filter(index=>index>=0);
+ assert.ok(!scheduleSlots.length||scheduleSlots.length===records.length,'Schedule aliases must cover every source stop or be absent');
+ return {rows,imported,source,rules,templates,records,routes,slots:slots.sort((a,b)=>a-b),days,plan,warnings,scheduleSlots};
+}
+const order=(a,b)=>minutes(a.start)-minutes(b.start)||a.id.localeCompare(b.id);
+function semantic(state){
+ const remaining=copy(state.rows);
+ for(const index of state.slots)for(const column of [...dayColumns,5,...stopColumns,22,23])remaining[index][column]='';
+ for(const index of state.scheduleSlots)for(let column=14;column<18;column++)remaining[index][column]='';
+ for(const route of state.routes){const value=copy(route.route);delete value.stops;delete value.journey;delete value.scheduleAdjusted;remaining[route.index][12]=JSON.stringify(value);}
+ // Pad source rows equivalently: the Sheets API omits trailing empty cells.
+ for(const row of remaining)while(row.length&&row.at(-1)==='')row.pop();
+ return {remaining,days:state.imported.days.map(day=>({date:day.date,dayNumber:day.dayNumber,title:day.title,titleZh:day.titleZh,summary:day.summary,summaryZh:day.summaryZh,lodging:day.lodging,recommendation:day.recommendation??null})),
+  stops:state.records.map(record=>({id:record.id,origin:record.origin,raw:stopColumns.filter(column=>![6,28].includes(column)).map(column=>literal(record.row,column)),overlay:overlayCore(record.overlay)})).sort((a,b)=>a.id.localeCompare(b.id))};
+}
+function factory(trip,policy=false,now=Date.now()){
+ function validate(before,after){
+  const old=load(before,trip,policy,now),next=load(after,trip,policy,now);
+  assert.equal(digest(semantic(old)),digest(semantic(next)),'Flexible scheduling changed immutable itinerary or source content');
+  for(const stop of old.plan){const current=next.plan.find(item=>item.id===stop.id),kind=old.rules.stops.find(rule=>rule.id===stop.id).kind;
+   if(['fixed','transfer'].includes(kind))assert.deepEqual(current,stop,'Fixed booking or essential transfer cannot change');
+   if(['lunch','dinner'].includes(kind))assert.ok(current.date===stop.date&&!current.skipped,'Daily meals cannot move dates or be skipped');
+  }
+  enforcePreservation(compareItineraries(old.source,next.source));
+ }
+ return {describe(rows){const state=load(rows,trip,policy,now);return {v:1,mode:'flexible',sourceRevision:digest(rows),plan:state.plan,warnings:state.warnings,
+  stops:state.records.map(record=>{const rule=state.rules.stops.find(rule=>rule.id===record.id);return {id:record.id,date:record.date,originDate:record.origin,title:[record.row[7],record.row[20]],kind:rule.kind,minimumMinutes:rule.minimumMinutes,mealException:rule.mealException,windows:rule.windows};}),fixed:state.rules.stops.filter(rule=>['fixed','transfer'].includes(rule.kind)).map(rule=>rule.id)};},
+  prepare(rows,operations){
+   const state=load(rows,trip,policy,now),result=kernel.prepare(state.plan,state.rules,{v:1,before:digest({plan:state.plan,rules:state.rules}),operations},now),next=copy(rows);
+   const groups=journeys(result.plan,state.rules,state.templates),ordered=[];
+   for(const day of state.imported.days){
+    const stops=result.plan.filter(stop=>stop.date===day.date).sort(order),route=state.routes.find(route=>route.date===day.date),metadata=state.days.get(day.date);
+    route.route.stops=stops.map((stop,index)=>{
+     const original=state.records.find(record=>record.id===stop.id),overlay=copy(original.overlay),range=stop.start+'–'+clock(minutes(stop.start)+stop.minutes);
+     overlay.sourceOrder=index+1;overlay.timing={start:stop.start,minutes:stop.minutes};const clocksChanged=stop.start!==original.start||stop.minutes!==original.minutes;if(clocksChanged&&overlay.time!==undefined)overlay.time=Array.isArray(overlay.time)?[range,range]:range;
+     // Preserve the first home date through repeated moves, skips and restores.
+     if(stop.skipped||stop.date!==original.origin||original.overlay.scheduleState)overlay.scheduleState={originDate:original.origin,skipped:stop.skipped};
+     ordered.push({stop,original,metadata,order:index+1,range,clocksChanged,recommendation:index===0?metadata.recommendation:null});return overlay;
+    });
+    route.route.journey=groups.get(day.date);
+    if(digest(state.plan.filter(stop=>stop.date===day.date))!==digest(result.plan.filter(stop=>stop.date===day.date)))route.route.scheduleAdjusted=true;
+    next[route.index][12]=JSON.stringify(route.route);
+   }
+   for(const [i,item]of ordered.entries()){
+    const row=next[state.slots[i]];for(const column of dayColumns)row[column]=literal(item.metadata.meta,column);
+    for(const column of stopColumns)row[column]=literal(item.original.row,column);
+    row[5]=item.order;if(item.clocksChanged){row[6]=item.range;row[28]=item.range;}row[22]=item.recommendation?.[0]??'';row[23]=item.recommendation?.[1]??'';
+    if(state.scheduleSlots.length){const schedule=next[state.scheduleSlots[i]];schedule[14]=item.stop.date;schedule[15]=item.order;schedule[16]=item.stop.start;schedule[17]=item.stop.minutes;}
+   }
+   validate(rows,next);
+   const writes=[];for(let r=0;r<rows.length;r++)for(let c=0;c<Math.max(rows[r].length,next[r].length);c++)if(digest(rows[r][c]??'')!==digest(next[r][c]??''))writes.push({row:r,column:c,before:rows[r][c]??'',value:next[r][c]??''});
+   return {writes};
+  },validate,validateUndo(before,after){validate(before,after);}
+ };
+}
+module.exports={factory,journeys,core};

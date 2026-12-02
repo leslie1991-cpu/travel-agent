@@ -5,8 +5,8 @@ const {digest}=require('./itinerary-diff.cjs');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const directory=path.resolve(__dirname,'../itinerary-editor');
 execFileSync(process.execPath,[path.join(directory,'build.cjs')],{stdio:'pipe'});
-function harness(){
- const state={source:fixture(),history:[['Transaction ID','Trip','Request hash','Created at','State','Record (JSON)']],active:'first@example.invalid',effective:'first@example.invalid',locked:false,batches:[],failure:'',formula:false};
+function harness(flexible=false){
+ const state={source:flexible?require('./test-schedule-flex.cjs').fixture():fixture(),history:[['Transaction ID','Trip','Request hash','Created at','State','Record (JSON)']],active:'first@example.invalid',effective:'first@example.invalid',locked:false,batches:[],failure:'',formula:false};
  const props={EDITOR_EDITORS:'["first@example.invalid","second@example.invalid"]',EDITOR_TRIPS:'["example"]',EDITOR_PUBLIC_FLIGHT_DETAILS:'true',EDITOR_IMMEDIATE_ENABLED:'true',EDITOR_GRID_POLICY:'coordinator-only'};
  const protection={getDescription:()=> 'Emilie Travel coordinated scheduling',isWarningOnly:()=>false,canDomainEdit:()=>false,getUnprotectedRanges:()=>[],getEditors:()=>JSON.parse(props.EDITOR_EDITORS).map(email=>({getEmail:()=>email}))};
  const tab=name=>({getSheetId:()=>name==='Website Data'?1:2,getLastRow:()=>name==='Website Data'?state.source.length:state.history.length,getProtections:()=>[protection]});
@@ -67,3 +67,16 @@ for(const mutate of [h=>h.props.EDITOR_IMMEDIATE_ENABLED='false',h=>h.props.EDIT
  const h=harness(),req=request(h);h.state.failure='commit-before';assert.throws(()=>h.context.saveImmediateEditor(clone(req)));assert.equal(h.context.cancelImmediateEditor(clone(req)).status,'aborted');assert.equal(h.state.source.find(row=>row[10]==='stop-0-0')[6],'09:00');assert.equal(h.state.locked,false);
 }
 console.log('Actual Apps Script immediate-save service passed synthetic atomic batches, authenticated two-editor access, activation/protection gates, formula refusal, source/journal read-back, timeout recovery and narrow Undo. Google deployment remains unverified.');
+
+{
+ const h=harness(true),model=h.context.getImmediateEditor('example');assert.equal(model.mode,'flexible');
+ const req=request(h,'synthetic-flex-service-001');req.action.operations=[{id:'stop-0-0',kind:'skip'}];
+ const ack=h.context.saveImmediateEditor(clone(req));assert.equal(ack.status,'committed');assert.equal(h.context.getImmediateEditor('example').plan.find(stop=>stop.id==='stop-0-0').skipped,true);
+ assert.equal(h.context.saveImmediateEditor(clone(req)).transaction,req.attempt);assert.equal(h.state.batches.length,1);
+ const undo={v:1,trip:'example',attempt:'synthetic-flex-service-undo-001',before:digest(h.state.source),action:{kind:'undo',transaction:req.attempt}};
+ assert.equal(h.context.saveImmediateEditor(undo).status,'committed');assert.equal(h.context.getImmediateEditor('example').plan.find(stop=>stop.id==='stop-0-0').skipped,false);
+ const move=request(h,'synthetic-flex-service-move-001');move.action.operations=[{id:'stop-0-0',kind:'time',date:model.plan[3].date,start:'15:00',minutes:60}];
+ assert.equal(h.context.saveImmediateEditor(move).status,'committed');assert.equal(h.context.getImmediateEditor('example').plan.find(stop=>stop.id==='stop-0-0').date,model.plan[3].date);
+ h.state.active='outsider@example.invalid';h.state.effective=h.state.active;assert.throws(()=>h.context.getImmediateEditor('example'),/sign-in/);
+ console.log('Flexible Apps Script dispatch passed authenticated skip/move, exact retry and compensating Undo through real bundled validators.');
+}

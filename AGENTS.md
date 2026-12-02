@@ -162,9 +162,11 @@ Google identity per RPC. The default path remains queue-only. An optional,
 disabled-by-default same-day time editor now has a normalized source adapter,
 atomic Sheet source/journal batches, exact retry recovery and compensating Undo;
 follow [the transaction contract](docs/scheduling-transactions.md). Both real
-trips lack the required source preparation. Group skip/day-move source adapters
-and their production rendering remain unfinished; kernel/prototype support does
-not satisfy them. Direct raw-grid writes are outside the coordinated writer path;
+trips lack the required source preparation. A normalized flexible source adapter and shared skip/move rendering now exist
+when verified replacement routes are prepared; see docs/scheduling-flexible-source.md.
+Real split/parallel, separate arrival/dinner and embedded transfer integration
+remain unfinished. Kernel/prototype or normalized fixture support does not
+establish real-trip readiness. Direct raw-grid writes are outside the coordinated writer path;
 Sheet protection does not exclude owners and ScriptLock is not a Sheet CAS.
 Do not enable immediate mode before source preparation, coordination, real Google
 identity/write/read-back tests and rendered browser QA pass.

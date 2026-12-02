@@ -15,14 +15,18 @@ Restricted-access review stays paused; external plugin sync remains pending.
 - Strict scheduling constraints/kernel, and an optional normalized same-day source
   adapter plus atomic source/history batch, timeout recovery, cancellation,
   compensating Undo and bilingual editor with persistent per-account outbox.
+- Source-prepared flexible adapter, whole-group skip/restore, both-direction day
+  moves, reorder, rebuilt journeys, retained original-day references, shared dotted
+  disclosures and conditional editor controls. See docs/scheduling-flexible-source.md.
 - Regression harnesses execute the actual client and generated Apps Script code
   with synthetic data. No real trip snapshots, documents or credentials tracked.
 
 ## What is not ready
 
-- Production skip/move/reordering source adapter and dotted skipped/moved-reference
-  rendering. Kernel/playground behavior is not that adapter. This remains Codex
-  implementation work; do not hand it to Work Chat as a publishing step.
+- Integration with real split/parallel stops, embedded transfer legs, separate
+  dinner/arrival structures. The normalized flexible adapter now exists, but
+  unsupported structures still fail closed. This remains Codex work; preserve
+  content rather than handing development to Work Chat as a publishing step.
 - Both real trips lack IDs at Website Data!K2:K31 and verified scheduling data,
   including the new explicit journey bindings. Current split/separate meal/arrival
   structures are not accepted by the conservative same-day adapter. Preserve them;
@@ -41,7 +45,7 @@ Restricted-access review stays paused; external plugin sync remains pending.
 
 Leslie expects one paste to Work Chat. Do not ask Leslie to coordinate separate
 prompts for the outstanding work. This document is **not an end-to-end completion
-handover** while production skip/move code and source prerequisites are absent.
+handover** while real-source structural integration and source prerequisites remain absent.
 Codex retains the unfinished implementation; missing source evidence must remain
 explicit and cannot be guessed or silently turned into a publisher task.
 

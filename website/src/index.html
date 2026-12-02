@@ -460,6 +460,7 @@
  .copy-address{display:grid;place-items:center;flex:none;width:28px;min-height:24px;padding:0;border:0;background:transparent;color:var(--ink);cursor:pointer}
  .copy-address .line-icon{width:15px;height:15px}
  .copy-feedback{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .skipped-stop{border-style:dotted}.schedule-reference{font-size:var(--text-support);color:var(--muted)}
  .walking-summary{margin:8px 0 12px;padding:0;color:var(--muted);font-size:var(--text-support);white-space:nowrap;overflow-x:auto}
  .walking-details{color:var(--muted);font-size:var(--text-label)}
  .overview-row .row-copy{min-width:0;overflow:hidden}
@@ -2929,6 +2930,10 @@ function attractionPhotoGuide(stop){
  }
  return extra.length?{...guide,gallery:[...(guide?.gallery??[]),...extra]}:guide;
 }
+function movedStopReferences(day){
+ return Object.entries(tripData.sections.route??{}).filter(([date])=>date!==day.date).flatMap(([date,route])=>(route.stops??[])
+  .filter(stop=>stop.scheduleState?.originDate===day.date).map(stop=>'<p class="schedule-reference">'+esc(text(stop.title??trip.find(day=>day.date===date)?.stops?.find(source=>source.id===stop.sourceId)?.title))+' · '+local('Moved to ','已移至 ')+esc(date)+'</p>')).join('');
+}
 function routeStop(stop,index,day){
  const source=stop.sourceOrder?day.stops[stop.sourceOrder-1]:null;
  stop={...source,...stop};
@@ -2952,6 +2957,7 @@ function routeStop(stop,index,day){
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
+ if(stop.scheduleState?.skipped)return '<details class="skipped-stop"><summary>'+esc(text(stop.title))+' · '+local('Skipped','已跳过')+'</summary>'+(photo?image(photo,'photo'):'')+readableParagraph(description)+body+'</details>';
  const groups=first?journeyGroups(route,'before',stop.sourceOrder,journeyCoversTransfer?body:''):'';
  if(journeyCoversTransfer)return groups;
  if(hotel&&!(day.lodging&&stayFor(day).bookingHotel))return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop">'+timelineMarker('bed')+'<div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
@@ -2961,6 +2967,8 @@ function routeStop(stop,index,day){
 }
 function walkingSummaryData(day){
  const route=tripData.sections.route[day.date];
+ // A changed plan has no fresh aggregate walking evidence. Keep source estimates intact.
+ if(route?.scheduleAdjusted)return null;
  const estimates=tripData.sections.estimatedSteps??{};
  const optionalOrders=new Set(route?.walkingPlan?.optionalSourceOrders??[]);
  const detailed=route?.stops?.length?route.stops:day.stops;
@@ -2970,6 +2978,7 @@ function walkingSummaryData(day){
   const order=route?.stops?.length?overlay.sourceOrder:index+1;
   const source=order?day.stops[order-1]:null;
   const stop={...source,...overlay};
+  if(stop.scheduleState?.skipped)continue;
   const estimate=estimates.perStopByDate?.[day.date]?.find(item=>item.sourceId?item.sourceId===source?.id:item.sourceOrder===order);
   let steps=stop.estimatedSteps??stop.walking?.steps;
   if(steps===undefined&&order&&!seenSources.has(order))steps=estimate?.steps;
@@ -3071,7 +3080,9 @@ function routePanel(route,day){
  const actions=route.actions?.map(action=>link(...action))??[];
  const locations=route.locations?.map(([label,key])=>mapsButton(text(label),mapPoint(key)))??[];
  const links=[...actions,...locations];
- return mapPanel(route.map)+dailyWalking(trip.find(entry=>entry.date===day.date))+(links.length?'<div class="routebar">'+links.join('')+'</div>':'')+
+ const original=mapPanel(route.map)+(links.length?'<div class="routebar">'+links.join('')+'</div>':'');
+ const map=route.scheduleAdjusted?'<p class="schedule-reference">'+local('Plan adjusted · use the journey maps below.','行程已调整 · 请使用下方分段路线地图。')+'</p>'+(original?'<details class="original-route"><summary>'+local('Original route reference','原行程路线参考')+'</summary>'+original+'</details>':''):original;
+ return map+dailyWalking(trip.find(entry=>entry.date===day.date))+(route.scheduleAdjusted?movedStopReferences(day):'')+
   '<section class="day-timeline">'+journeyGroups(route,'start')+route.stops.map((stop,index)=>routeStop(stop,index,day)).join('')+journeyGroups(route,'dinner')+dinnerOptions(route.dinner,day.date)+journeyGroups(route,'end')+hotelEndpoint(day)+'</section>';
 }
 function addRoutePins(target,markers){
@@ -3118,6 +3129,14 @@ function showMap(route,date){
  addRoutePins(map,route.markers);
  if(route.walk?.length)drawWalkingRoute(map,route);
 }
+function mountDayMap(config,date,adjusted){
+ if(!config)return;
+ const original=adjusted?panel.querySelector('.original-route'):null;
+ if(!original){showMap(config,date);return;}
+ // Leaflet needs visible dimensions. Do not initialize a hidden original map.
+ let initialized=false;
+ original.addEventListener('toggle',()=>{if(original.open&&!initialized){showMap(config,date);initialized=true;}});
+}
 function show(day){
  selectedDay=day;selectView('day');
  todayPanel.hidden=true;
@@ -3148,7 +3167,7 @@ function show(day){
  if(route?.dinner){mountDinnerVotes(route.dinner,current.date);if(tripData.sections.overview?.dinnerVoting)syncDinnerVotes(route.dinner,current.date);}
  addDayWeather(entry,banner);
  const mapConfig=arrival?.map??route?.map;
- if(mapConfig)showMap(mapConfig,current.date);
+ mountDayMap(mapConfig,current.date,!arrival&&route?.scheduleAdjusted);
 }
 todayPanel.addEventListener('click',event=>{if(event.target.closest('[data-launch-quiz]'))openTripQuiz();});
 panel.addEventListener('click',event=>{

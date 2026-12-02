@@ -5,7 +5,9 @@ tested. It is **not itself an applied Sheet transaction or live itinerary editor
 The default Google service still writes Schedule Requests only. A subsequently
 built optional same-day source/transaction/editor path is documented in
 [scheduling transactions](scheduling-transactions.md); it is disabled and does
-not implement production skip/day moves. Current editor models
+supports a source-prepared flexible adapter as well; see
+[the flexible source contract](scheduling-flexible-source.md). Real-trip structural
+integration and activation remain blocked. Current editor models
 include `scheduling` readiness with exact missing-ID cells and explicit remaining
 transaction work; `writesEnabled` stays false.
 
@@ -85,8 +87,10 @@ inventing them. Existing finance formulas and booking data are outside scope.
 
 The subsequent build implements the conservative same-day adapter, atomic
 source/history batches, preparation recovery, exact retry, compensating Undo and
-bilingual immediate-mode controls. It does not complete cross-day/skip source
-routing or live activation. The broader checklist below remains applicable to
+bilingual immediate-mode controls. The normalized flexible adapter now completes source-prepared cross-day/skip
+routing and shared rendering. Real split/parallel, separate arrival/dinner and
+embedded-transfer structures still need integration, and live activation is
+unverified. The broader checklist below remains applicable to
 those unsupported operations; see the transaction contract for precise scope.
 
 

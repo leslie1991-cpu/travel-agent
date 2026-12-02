@@ -41,7 +41,10 @@ Report Google activation and actual browser QA separately from synthetic tests.
 The latest authorized build adds a separate, disabled immediate mode described
 in [scheduling transactions](../docs/scheduling-transactions.md). Its normalized
 adapter writes same-day clocks, schedules and existing bound journey/return
-clocks together. It does not apply skips, reorder visits or move dates. Preserve
+clocks together. The optional flexible adapter additionally applies retained skips/restores,
+reorder and day moves when the exact source-prepared replacement-route contract
+is present; see ../docs/scheduling-flexible-source.md. Real trip structural
+integration remains blocked; never delete unsupported source content to activate. Preserve
 the default queue mode until genuine trip readiness and Google/browser activation
 pass. Both Google identities are checked per RPC; a profile is never permission.
 All app/Sheet scheduling controls must use the same coordinator. Protected tabs

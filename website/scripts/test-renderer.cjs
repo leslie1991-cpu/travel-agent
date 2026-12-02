@@ -1662,3 +1662,32 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  assert.match(html,/visibilitychange[^\n]+updateSnapshotAge/,'Returning to the page refreshes an age after background timer throttling');
  console.log('Snapshot age passed: elapsed day/hour/minute arithmetic, bilingual labels, offsets, minute updates and future/invalid guards.');
 }
+
+{
+ const fixture=walkingFixture([{id:'retained',estimatedSteps:5000}], [{sourceOrder:1,scheduleState:{originDate:'2099-01-01',skipped:true}}]);
+ fixture.tripData.sections.route[fixture.day.date].scheduleAdjusted=true;
+ assert.equal(fixture.context.walkingSummaryData(fixture.day),null,'Revised plans cannot reuse stale aggregate walking totals');
+ const ctx=renderer(['movedStopReferences','routeStop','readableParagraph','formatTimes'],{
+  canonicalStop:()=>({}),bookedFlightForStop:()=>null,bookedHotelForStop:()=>null,stopPhoto:()=>null,
+  walkingDetails:()=>'',attractionGuide:()=>'<p>Retained guide</p>',journeyGroups:()=>{throw Error('Skipped activity cannot have active inbound journey');}
+ });
+ const date='2099-01-01',later='2099-01-02',stop={title:['Example stop','示例景点'],note:['Unique original note','独特原注释'],scheduleState:{originDate:date,skipped:true}};
+ ctx.tripData.sections.route[later]={stops:[stop]};const before=JSON.stringify(ctx.tripData);
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  const output=ctx.routeStop(stop,0,{date:later,stops:[]});
+  assert.match(output,/class="skipped-stop"/);assert.match(output,/Retained guide/);assert.doesNotMatch(output,/<details[^>]* open|timed-stop/);
+  assert.match(ctx.movedStopReferences({date}),/2099-01-02/);assert.equal(ctx.movedStopReferences({date:later}),'');
+ }
+ assert.equal(JSON.stringify(ctx.tripData),before,'Skipped rendering and moved reference never mutate source');
+ const panel=renderer(['routePanel','movedStopReferences'],{trip:[{date}],mapPanel:()=>'<div>Saved map</div>',dailyWalking:()=>'',link:()=>'',routeStop:()=>'',journeyGroups:()=>'',dinnerOptions:()=>'',hotelEndpoint:()=>''});
+ const output=panel.routePanel({scheduleAdjusted:true,map:{},stops:[]},{date});assert.match(output,/Original route reference/);assert.match(output,/journey maps/);assert.match(output,/Saved map/);
+ console.log('Flexible renderer states passed: retained dotted skipped disclosure, immutable original-day references, stale aggregate suppression and labelled original map context in both languages. Browser geometry remains unverified.');
+}
+
+{
+ let calls=0;const disclosure={open:false,addEventListener(event,handler){assert.equal(event,'toggle');this.toggle=handler;}};
+ const ctx=renderer(['mountDayMap'],{panel:{querySelector:()=>disclosure},showMap:()=>{calls++;}});
+ ctx.mountDayMap({},'2099-01-01',true);assert.equal(calls,0,'Original route map initializes only at visible dimensions');disclosure.open=true;disclosure.toggle();assert.equal(calls,1);disclosure.open=false;disclosure.toggle();disclosure.open=true;disclosure.toggle();assert.equal(calls,1,'Reopening original map does not initialize it twice');
+ ctx.mountDayMap({},'2099-01-01',false);assert.equal(calls,2,'Unadjusted routes retain normal map rendering');
+}

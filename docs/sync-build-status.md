@@ -11,8 +11,9 @@ of this build. The audit's earlier findings remain a record of that earlier SHA.
 | Dinner preferences | Durable per-choice intents, rapid/offline taps, reload recovery and bounded conflict rebase preserving unrelated remote choices | Separate deployment and real endpoint/configuration; CN4 choices need source preparation |
 | Automatic data feed | Read-only Google service, shared strict validators, private full-source last-good state, public projection, browser polling/backoff/dialog deferral | Registry/Schema access, trusted private baseline transfer, real Google deployment, source endpoint and host/browser/quota verification |
 | Editor identity | Up to two private allowlisted independently authenticated Google accounts; every RPC checks identity; legacy single-owner property remains compatible | Set Leslie/Emily accounts privately; verify actual Google access. Default writes remain queue-only; optional immediate mode is disabled |
-| Scheduling kernel | Strict source-only constraint schema; meals/city/windows/travel/fixed locks; linked changes, retained group skips, identity-preserving day moves, conflict/Undo validation | Real IDs/constraints absent; conservative same-day adapter/history is built separately; replacement-route source adapter and live skip/move rendering remain unfinished |
+| Scheduling kernel | Strict source-only constraint schema; meals/city/windows/travel/fixed locks; linked changes, retained group skips, identity-preserving day moves, conflict/Undo validation | Real IDs/constraints absent; conservative same-day adapter/history is built separately; source-prepared flexible adapter and shared skip/move rendering now exist; real-trip structural integration/activation remain blocked |
 | Same-day source transactions | Normalized adapter synchronizes bilingual source clocks, route timing, O:R schedules and explicitly bound journey/hotel-return clocks; one atomic source/committed-journal batch; exact retries, authenticated cancellation, read-back and narrow Undo; bilingual editor with durable per-account retry outbox | Disabled; both trips lack IDs, constraints and journey bindings. Requires coordinated editing/protection, real Google two-account tests and browser QA. Does not implement skip/day moves or visit reordering |
+| Flexible canonical source | Prepared route catalog, group skip/restore, both-direction moves, reorder, rebuilt journeys, retained original-day references, dotted disclosures and conditional Google editor controls; actual generated-service and client tests | Disabled. Requires normalized source plus verified replacement routes. Separate dinner/arrival, split/parallel and embedded transfer structures still need integration; see [contract](scheduling-flexible-source.md) |
 | Handover | Portable evidence contract and developer/publisher prompts | Private evidence transfer and deployment verification remain actual operator steps |
 
 No service is marked activated by unit tests. No quiz/dinner/editor/feed endpoint
@@ -49,7 +50,8 @@ are not evaluated-source release validation. Registry/Schema access still return
 
 See [the morning handover](overnight-sync-handover.md) for the distinct source,
 implementation, activation and publication gates. Work Chat is not assigned the
-unfinished skip/move source adapter as a publication chore.
+remaining real-source structural integration as a publication chore. The
+normalized flexible adapter is implemented; it is not activation evidence.
 
 ## Handover readiness enforcement
 

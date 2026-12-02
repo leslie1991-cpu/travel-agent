@@ -232,6 +232,7 @@ function importTrip(rows, key) {
   for (const date of Object.keys(estimates?.perStopByDate ?? {})) {
     assert.ok(dates.has(date), 'Per-stop estimate date is outside the trip: ' + date);
   }
+  for (const [date,route] of Object.entries(sections.route))for(const stop of route.stops??[])if(stop.scheduleState){assert.ok(dates.has(stop.scheduleState.originDate),'Original scheduling day outside trip: '+date);}
   for (const day of days) reconcileDay(day, sections.route[day.date], schedules, estimates);
   const imported = { days, sections, images, schedules };
   schema.timelineTiming(imported, key);

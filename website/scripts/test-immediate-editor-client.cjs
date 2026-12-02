@@ -3,7 +3,7 @@ const {factory}=require('./schedule-source.cjs'),{fixture}=require('./test-sched
 const clone=value=>JSON.parse(JSON.stringify(value));
 const html=fs.readFileSync(path.resolve(__dirname,'../itinerary-editor/ImmediateEditor.html'),'utf8');
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1].replace('<?!= JSON.stringify(trip) ?>','"example"');
-function harness(seed=new Map()){
+function harness(seed=new Map(),flex=false){
  class Element{
   constructor(tag='div'){this.tag=tag;this.children=[];this.handlers={};this._value='';this.hidden=false;this.disabled=false;}
   append(...nodes){this.children.push(...nodes);}
@@ -13,13 +13,14 @@ function harness(seed=new Map()){
   addEventListener(event,handler){this.handlers[event]=handler;}
   querySelectorAll(selector){return this.children.flatMap(child=>[...(selector.split(',').includes(child.tag)?[child]:[]),...child.querySelectorAll(selector)]);}
   reportValidity(){return true;}
+  setAttribute(key,value){this[key]=value;}
  }
  const elements=new Map(),rpc=[],state={storageFailure:false};const element=id=>{if(!elements.has(id))elements.set(id,new Element(id==='day'?'select':'div'));return elements.get(id);};
  const context=vm.createContext({document:{documentElement:{},getElementById:element,createElement:tag=>new Element(tag)},window:{addEventListener(){}},localStorage:{getItem:key=>{if(state.storageFailure)throw Error('unavailable');return seed.get(key)||null;},setItem:(key,value)=>{if(state.storageFailure)throw Error('unavailable');seed.set(key,value);},removeItem:key=>{if(state.storageFailure)throw Error('unavailable');seed.delete(key);}},crypto:{randomUUID:()=> 'synthetic-browser-save-0001'},confirm:()=>true,
   google:{script:{run:{withSuccessHandler(success){return {withFailureHandler(failure){return {getImmediateEditor:trip=>rpc.push({kind:'get',trip,success,failure}),saveImmediateEditor:request=>rpc.push({kind:'save',request:clone(request),success,failure}),cancelImmediateEditor:request=>rpc.push({kind:'cancel',request:clone(request),success,failure})};}};}}}}
  });
  vm.runInContext(script,context);
- const model={...factory('example',true).describe(fixture()),actorKey:'synthetic-actor-hash',history:[]};
+ const model={...(flex?require('./schedule-flex.cjs').factory('example',true).describe(require('./test-schedule-flex.cjs').fixture()):factory('example',true).describe(fixture())),actorKey:'synthetic-actor-hash',history:[]};
  rpc.shift().success(clone(model));
  return {context,elements,element,rpc,seed,state,model};
 }
@@ -40,6 +41,13 @@ function draft(h){const input=h.element('stops').querySelectorAll('input')[0];in
 {
  const h=harness(),save=draft(h);save.failure({message:'Disconnected'});h.element('discard').handlers.click();const cancel=h.rpc.shift();assert.equal(cancel.kind,'cancel');assert.equal(h.seed.size,1,'Keep outbox until cancellation is acknowledged');cancel.success({v:1,trip:'example',transaction:save.request.attempt,status:'aborted'});assert.equal(h.seed.size,0);assert.equal(h.rpc.shift().kind,'get');
 }
-assert.ok(!html.includes('Move to day'),'Unsupported cross-day action is not offered as functional');
+{
+ const h=harness(new Map(),true),card=h.element('stops').children[0],toggle=card.querySelectorAll('button')[0];toggle.handlers.click();h.element('save').handlers.click();const save=h.rpc.shift();assert.deepEqual(save.request.action.operations,[{id:h.model.plan[0].id,kind:'skip'}]);
+}
+{
+ const h=harness(new Map(),true),selector=h.element('stops').querySelectorAll('select')[0];selector.value=h.model.plan[3].date;selector.handlers.change();h.element('save').handlers.click();const save=h.rpc.shift();assert.equal(save.request.action.operations[0].date,h.model.plan[3].date);assert.equal(save.request.action.operations[0].kind,'time');
+ assert.equal(h.element('stops').querySelectorAll('select').length,1,'Meals never offer day selection');
+}
+
 assert.match(html,/font-weight:700/);assert.match(html,/prefers-color-scheme:dark/);assert.match(html,/type==='number'/);
 console.log('Immediate editor client passed: bilingual controls, persistent per-authenticated-editor outbox, exact retries, ACK identity, reload recovery, storage refusal and fresh read after save. Rendered browser QA is separate.');

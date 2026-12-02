@@ -36,13 +36,13 @@ const shapes = {
   'bookings.flights[].aircraftLayout': 'seatGroups',
   'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh portrait',
   arrival: 'cityGuide regionGuide topicGuides journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
-  route: 'cityGuide regionGuide topicGuides journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
+  route: 'scheduleAdjusted cityGuide regionGuide topicGuides journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
   'route.walkingPlan.schedule[]': 'time activity',
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
   'route.dinner': 'city directionLabel from groups intro suggestedStart',
   'route.dinner.groups[][][]': 'dish image name queue rating source',
-  'route.stops[]': 'choices estimatedSteps estimatedStepsMethod guide images photo photoRequired leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate timing meal',
+  'route.stops[]': 'scheduleState choices estimatedSteps estimatedStepsMethod guide images photo photoRequired leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate timing meal',
   'route.stops[].walkingEstimate': 'distanceKm movingMinutes method',
   'route.stops[].walking': 'steps distanceKm minutes measurement kind start end entrance exit terrain stairs uphill accessibility taxiAlternative transitAlternative rest maps source difficulty',
   'route.stops[].leg': 'from icons mode preview steps title to',
@@ -81,6 +81,7 @@ for (const section of ['arrival', 'route']) {
   shapes[section + '.artwork'] = shapes['overview.artwork'];
 }
 
+shapes['route.stops[].scheduleState'] = 'originDate skipped';
 shapes['route.stops[].timing'] = 'start minutes';
 
 const dictionaries = new Set(['points', 'weather', 'stays', 'quiz', 'finances.byCategory',
@@ -311,6 +312,28 @@ function sectionKeys(sections, trip, options) {
         'Expected portrait image key: ' + at + '.travellers[' + personIndex + '].portrait');
     }
   }
+  if(options?.source&&sections.itineraryRules?.schedulingRoutes){
+    require('./schedule-routes.cjs').validate(sections.itineraryRules.schedulingRoutes);
+    const rules=sections.itineraryRules.scheduling;assert.ok(rules,'Prepared route alternatives need scheduling constraints');
+    const provider=sections.overview?.mapProvider??'google';
+    for(const item of sections.itineraryRules.schedulingRoutes){
+      assert.ok(rules.links.some(link=>link.date===item.date&&link.from===item.from&&link.to===item.to),'Prepared route lacks a verified travel allowance: '+trip);
+      keys({...item.journey,placement:'start'},'route.journey[]',trip+'/prepared-route');
+      journey([{...item.journey,placement:'start'}],trip+'/prepared-route',0,provider);
+    }
+    const plan=Object.entries(sections.route??{}).flatMap(([day,route])=>(route.stops??[]).map(stop=>({id:stop.sourceId,date:day,start:stop.timing?.start,minutes:stop.timing?.minutes,skipped:stop.scheduleState?.skipped??false})));
+    // Historical/source feasibility is checked at its recorded evidence time;
+    // actual edit application separately requires unexpired evidence now.
+    require('./schedule-constraints.cjs').validatePlan(plan,rules,Date.parse(rules.verifiedAt));
+    const expected=require('./schedule-routes.cjs').journeys(plan,rules,sections.itineraryRules.schedulingRoutes);
+    for(const [day,route]of Object.entries(sections.route??{}))assert.ok(require('./itinerary-diff.cjs').digest(route.journey)===require('./itinerary-diff.cjs').digest(expected.get(day)),'Active journeys do not follow the prepared schedule: '+trip);
+    for(const [day,route]of Object.entries(sections.route??{}))for(const group of route.journey??[]){
+      const prepared=sections.itineraryRules.schedulingRoutes.find(item=>item.date===day&&item.journey.id===group.id);
+      assert.ok(prepared,'Active journey is absent from the retained source route catalog: '+trip);
+      const {placement,sourceOrder,suggestedStart,suggestedArrival,...content}=group;
+      assert.ok(require('./itinerary-diff.cjs').digest(content)===require('./itinerary-diff.cjs').digest(prepared.journey),'Active journey differs from its prepared route content: '+trip);
+    }
+  }
   const cities = new Set();
   const topicNames = [new Set(), new Set()];
   for (const [name, value] of Object.entries(sections)) {
@@ -319,6 +342,7 @@ function sectionKeys(sections, trip, options) {
       Object.entries(value).forEach(([day, config]) => {
         const label = trip + '/' + name + ' ' + day;
         keys(config, name, label, options);
+        if (config.scheduleAdjusted !== undefined) assert.equal(typeof config.scheduleAdjusted,'boolean','Expected scheduling adjustment flag: '+label);
         if (config.title !== undefined) pair(config.title, label + '.title');
         if (config.overviewTitle !== undefined && !historicalText(config.overviewTitle, historicalBaseline)) {
           pair(config.overviewTitle, label + '.overviewTitle');
@@ -330,6 +354,7 @@ function sectionKeys(sections, trip, options) {
           clock(group.suggestedArrival, label + '.journey.suggestedArrival');
         }
         for (const [index, stop] of (config.stops ?? []).entries()) {
+          if(stop.scheduleState!==undefined){date(stop.scheduleState.originDate,label+'.scheduleState.originDate');assert.equal(typeof stop.scheduleState.skipped,'boolean','Expected group skip state: '+label);assert.ok(stop.sourceId,'Scheduling state requires explicit source ID: '+label);timing(stop.timing,label+'.scheduleState.timing');if(stop.scheduleState.skipped)assert.ok(!stop.meal&&!/flight|food|meal|transit|transfer|航班|用餐|交通|接送/i.test([stop.type].flat().join(' ')),'Meals and fixed transport cannot be skipped: '+label);}
           if (stop.guide) guideBilingualText(stop.guide, label + '.stops[' + index + '].guide', historicalBaseline);
           if (stop.timing !== undefined) timing(stop.timing, label + '.stops[' + index + '].timing');
           if (stop.meal !== undefined) assert.ok(['breakfast', 'lunch', 'dinner'].includes(stop.meal), 'Invalid meal kind: ' + label);
@@ -553,6 +578,7 @@ function timelineTiming(trip, label) {
     groups('start').forEach(addGroup);
     for (const [index, stop] of route.stops.entries()) {
       const where = at + '.stops[' + index + ']';
+      if(stop.scheduleState?.skipped){assert.ok(!stop.meal&&!/flight|food|meal|transit|transfer|航班|用餐|交通|接送/i.test([day.stops[stop.sourceOrder-1]?.type].flat().join(' ')),'Meals and fixed transport cannot be skipped: '+where);continue;}
       timing(stop.timing, where + '.timing');
       assert.ok(Number.isInteger(stop.sourceOrder) && stop.sourceOrder >= 1 && stop.sourceOrder <= day.stops.length, 'Unknown timing source: ' + where);
       const first = !route.stops.slice(0, index).some(s => s.sourceOrder === stop.sourceOrder);
