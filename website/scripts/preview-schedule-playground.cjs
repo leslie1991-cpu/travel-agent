@@ -11,7 +11,7 @@ function previewSchedulePlayground(template){
  for(const lang of ['en','zh-Hans']){
   document.documentElement.lang=lang;cards[lang]={};
   for(const event of source.events){
-   const starts=event.fixed?[event.start]:Array.from({length:48},(_,i)=>String(Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00'));
+   const starts=event.fixed&&!event.follows?[event.start]:Array.from({length:48},(_,i)=>String(Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00'));
    for(const start of starts)for(const minutes of event.id==='rest'?[90,120,150,180,210,240]:[event.minutes]){
     ctx.event={...event,start,minutes};
     cards[lang][event.id+':'+start+':'+minutes]=vm.runInContext("timedStop(text(event.title),event.start,'<p>'+esc(text(event.note))+'</p>',{schedule:[event.start,event.minutes],type:event.kind,flight:event.kind==='flight',photo:event.id==='lanes'?'lanes':undefined,description:event.id==='lanes'?local('Historic lanes and courtyard houses','历史街巷与院落民居'):undefined})",ctx);
@@ -96,10 +96,11 @@ function playgroundUI(){
   }else if(!event.fixed&&!ghost){
    const title=text(event.title);
    tools=iconAction('move',event.id,'edit',tr('Change day or time for ','调整日期或时间：')+title)+
-    (skipped?iconAction('restore',event.id,'reload',tr('Restore ','恢复：')+title):iconAction('skip',event.id,'close',tr('Skip ','跳过：')+title));
+    (event.meal?'':skipped?iconAction('restore',event.id,'reload',tr('Restore ','恢复：')+title):iconAction('skip',event.id,'close',tr('Skip ','跳过：')+title));
   }
   if(status)html=html.replace('<h3>','<span class="schedule-state">'+esc(status)+'</span><h3>');
-  if(event.fixed&&event.id!=='rest')html=html.replace('</h3>',' <span class="schedule-state">· '+tr('Fixed','固定')+'</span></h3>');
+  if(event.fixed&&!event.follows&&event.id!=='rest')html=html.replace('</h3>',' <span class="schedule-state">· '+tr('Fixed','固定')+'</span></h3>');
+  if(event.follows)html=html.replace('</h3>',' <span class="schedule-state">· '+tr('Follows dinner','随晚餐调整')+'</span></h3>');
   html=html.replace('class="stop timed-stop"','class="stop timed-stop'+(ghost||skipped?' schedule-dotted':'')+'" data-event="'+event.id+'"');
   if(tools)html=html.replace('<details class="timed-stop-card">','<div class="schedule-card-frame"><details class="timed-stop-card">').replace('</details></div>','</details><div class="schedule-card-tools" role="group" aria-label="'+esc(tr('Adjust stop','调整此站'))+'">'+tools+'</div></div></div>');
   return html.replace('</details></div>','</details>'+(actions?'<div class="schedule-actions">'+actions+'</div>':'')+'</div>');
@@ -115,7 +116,7 @@ function playgroundUI(){
   $('scenario-label').textContent=tr('Example','示例');$('scenario').innerHTML=[['rest',tr('Rest / move later','休息 / 推迟游览')],['energetic',tr('Bring tomorrow forward','提前明天的游览')]].map(([id,title])=>'<option value="'+id+'"'+(id===scenario?' selected':'')+'>'+esc(title)+'</option>').join('');
   const future=source.events.filter(event=>{
    const value=state.changes[event.id]??event;
-   return !event.fixed&&value.status!=='skipped'&&source.days.findIndex(d=>d.id===value.day)>source.days.findIndex(d=>d.id===day);
+   return !event.fixed&&!event.meal&&value.status!=='skipped'&&source.days.findIndex(d=>d.id===value.day)>source.days.findIndex(d=>d.id===day);
   });
   $('future-panel').hidden=!future.length;$('future-heading').textContent=tr('From later days','后几天的游览');
   $('future-stops').innerHTML=future.map(event=>{
@@ -138,7 +139,7 @@ function playgroundUI(){
  function renderMove(){
   const event=source.events.find(e=>e.id===editing);
   $('move-heading').textContent=tr('Move ','移动 ')+text(event.title);
-  $('move-note').textContent=tr('Move earlier or later using slots that pass the example city, opening-window, rest and connecting-journey checks. The flight, train, transfers and meals stay fixed.','可提前或推迟至通过示例城市停留、开放窗口、休息及衔接路程检查的时段。航班、列车、接送与用餐保持不变。');
+  $('move-note').textContent=event.meal?tr('Change dinner time on this day. The return journey and hotel arrival move together, keeping travel time and the hotel arrival limit.','调整当天晚餐时间。返程和抵达酒店时间随之调整，保留路程时间与抵达限制。'):tr('Move earlier or later using slots that pass the example city, opening-window, rest and connecting-journey checks. Flights, booked trains and essential transfers stay fixed. Dinner can move separately.','可提前或推迟至通过示例城市停留、开放窗口、休息及衔接路程检查的时段。航班、已预订列车及必要接送保持不变，晚餐时间可单独调整。');
   const choices=source.days.map(d=>api.options(source,state,editing,d.id)),first=choices.find(c=>c.slots.length&&c.day===day)??choices.find(c=>c.slots.length);
   $('choices').innerHTML='<legend>'+tr('Choose a day','选择日期')+'</legend>'+choices.map(c=>'<label class="schedule-choice"><input type="radio" name="target-day" value="'+c.day+'"'+(!c.slots.length?' disabled':first?.day===c.day?' checked':'')+'><span>'+esc(label(c.day))+'<span>'+esc(c.slots.length?tr('Available example slots','可用示例时段'):text(api.reasons[c.reason]))+'</span></span></label>').join('');
   $('time-label').textContent=tr('Start','开始');$('apply').textContent=tr('Apply to example','应用至示例');$('cancel').textContent=tr('Cancel','取消');
@@ -147,6 +148,8 @@ function playgroundUI(){
  function renderTimes(){
   const target=document.querySelector('[name="target-day"]:checked')?.value;
   $('move-time').innerHTML=(target?api.options(source,state,editing,target).slots:[]).map(start=>'<option value="'+start+'">'+start+'</option>').join('');
+  const current=state.changes[editing]??source.events.find(e=>e.id===editing);
+  if(target&&api.options(source,state,editing,target).slots.includes(current.start))$('move-time').value=current.start;
   $('apply').disabled=!target||!$('move-time').value;
  }
  $('timeline').onclick=event=>{

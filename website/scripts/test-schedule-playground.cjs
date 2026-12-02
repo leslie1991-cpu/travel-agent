@@ -5,12 +5,35 @@ const api=createSchedulePlayground(),source=api.fixture(),before=JSON.stringify(
 assert.equal(api.check(source,initial,'lanes','arrival','15:00').ok,true);
 assert.deepEqual(api.options(source,initial,'lanes','departure').slots,['09:00','09:30']);
 assert.deepEqual(api.options(source,initial,'lanes','next-city'),{day:'next-city',slots:[],reason:'city'});
-for(const id of ['flight','transfer','station','train','hotel','dinner']){
+for(const id of ['flight','transfer','station','train','hotel','return']){
  for(const action of [{type:'skip',id},{type:'move',id,day:'departure',start:'09:00'}])assert.throws(()=>api.apply(source,initial,action),/Fixed arrangement/);
 }
 assert.throws(()=>api.apply(source,initial,{type:'move',id:'lanes',day:'departure',start:'11:00'}));
 assert.throws(()=>api.apply(source,initial,{type:'move',id:'lanes',day:'next-city',start:'09:00'}),/city/);
 assert.throws(()=>api.apply(source,initial,{type:'rest',minutes:120}),/rest/);
+assert.throws(()=>api.apply(source,initial,{type:'skip',id:'dinner'}),/meal/,'Dinner cannot be skipped');
+assert.throws(()=>api.apply(source,initial,{type:'move',id:'dinner',day:'departure',start:'18:00'}),/meal/,'Dinner stays on its day');
+assert.equal(api.check(source,initial,'lanes','arrival','17:00').ok,false,'Original dinner blocks later sightseeing');
+const lateDinner=api.apply(source,initial,{type:'move',id:'dinner',day:'arrival',start:'19:00'});
+assert.equal(api.check(source,initial,'dinner','arrival','23:30').ok,false,'Late-night candidates return a blocked result');
+const fixedDinner=api.fixture();fixedDinner.events.find(e=>e.id==='dinner').fixed=true;
+assert.equal(api.options(fixedDinner,initial,'dinner','arrival').slots.length,0,'A genuinely fixed dinner remains locked');
+assert.equal(lateDinner.changes.return.start,'20:00');assert.equal(lateDinner.changes.hotel.start,'20:30','Hotel arrival follows the full return journey');
+assert.ok(api.options(source,lateDinner,'lanes','arrival').slots.includes('17:00'),'Moving dinner later opens the later attraction slot');
+const lateAttraction=api.apply(source,lateDinner,{type:'move',id:'lanes',day:'arrival',start:'17:00'});
+const longRest=api.apply(source,lateAttraction,{type:'rest',minutes:210});
+assert.equal(longRest.restMinutes,210,'Later attraction allows hotel rest until 16:30');
+let reversed=longRest;for(let i=0;i<3;i++)reversed=api.apply(source,reversed,{type:'undo'});
+assert.deepEqual(reversed,initial,'Undo reverses the full rest, attraction and dinner sequence');
+assert.equal(source.events.length,11,'All original arrangements remain');
+assert.throws(()=>api.apply(source,longRest,{type:'move',id:'dinner',day:'arrival',start:'18:00'}),/overlap/,'Cannot move dinner back over sightseeing');
+assert.deepEqual(api.apply(source,lateDinner,{type:'undo'}),initial,'One Undo restores dinner, return and hotel together');
+assert.throws(()=>api.apply(source,initial,{type:'move',id:'dinner',day:'arrival',start:'20:30'}),/window/,'Kitchen window still limits dinner');
+const earlierHotel=api.fixture();earlierHotel.events.find(e=>e.id==='hotel').latestArrival='20:00';
+assert.throws(()=>api.apply(earlierHotel,initial,{type:'move',id:'dinner',day:'arrival',start:'19:00'}),/hotel/,'Hotel arrival limit still applies');
+const unverifiedDinner=api.fixture();unverifiedDinner.events.find(e=>e.id==='dinner').windows[0].verified=false;
+assert.equal(api.options(unverifiedDinner,initial,'dinner','arrival').slots.length,0,'Unknown dinner constraints block changes');
+assert.equal(JSON.stringify(source),before,'Meal edits never mutate original content');
 const skipped=api.apply(source,initial,{type:'skip',id:'lanes'});
 assert.equal(skipped.changes.lanes.status,'skipped');assert.equal(source.events.length,11,'Skip retains every record');
 const rested=api.apply(source,skipped,{type:'rest',minutes:240});
@@ -57,7 +80,7 @@ assert.ok(!html.includes('<section id="move-panel"'),'No inline day chooser');
 const nodes=new Map();let targetDay=null,lastFocus=null;
 function node(id){
  if(nodes.has(id))return nodes.get(id);
- const item={value:'',textContent:'',dataset:{},hidden:false,disabled:false,open:false,showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},focus(){lastFocus=id;},querySelector:()=>({focus(){}})};
+ const item={id,value:'',textContent:'',dataset:{},hidden:false,disabled:false,open:false,showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},focus(){lastFocus=id;},querySelector:()=>({focus(){}})};
  let content='';Object.defineProperty(item,'innerHTML',{get:()=>content,set:value=>{content=value;
   if(id==='day'||id==='move-time'||id==='rest'){const choices=[...value.matchAll(/<option value="([^"]+)"([^>]*)>/g)];item.value=(choices.find(c=>c[2].includes('selected'))??choices[0])?.[1]??'';}
   if(id==='choices')targetDay=value.match(/value="([^"]+)" checked/)?.[1]??null;
@@ -80,6 +103,18 @@ assert.match(attraction,/data-skip="lanes" aria-label="Skip Sanfang Qixiang" tit
 assert.match(attraction,/data-move="lanes" aria-label="Change day or time for Sanfang Qixiang"[^>]*><svg/);
 assert.ok(!attraction.includes('class="schedule-actions"'),'Editable attraction has no redundant action row below it');
 assert.ok(!node('timeline').innerHTML.includes('data-skip="flight"'));
+assert.ok(node('timeline').innerHTML.includes('data-move="dinner"'),'Dinner has a pencil');
+assert.ok(!node('timeline').innerHTML.includes('data-skip="dinner"'),'Dinner has no skip button');
+click({move:'dinner'});assert.equal(node('move-panel').open,true);
+assert.ok(node('move-note').textContent.includes('return journey and hotel arrival'));
+node('move-time').value='19:00';node('apply').onclick();
+assert.ok(node('timeline').innerHTML.includes('20:30'),'Hotel arrival rerenders after dinner moves');
+click({move:'lanes'});assert.ok(node('move-time').innerHTML.includes('value="17:00"'),'Later attraction choice appears');
+node('move-time').value='17:00';node('apply').onclick();
+node('rest').value='210';node('timeline').onchange({target:node('rest')});
+assert.equal(node('rest').value,'210','UI applies longer rest after dinner and attraction shifts');
+node('language').onclick();assert.ok(node('timeline').innerHTML.includes('随晚餐调整'));
+node('language').onclick();node('reset').onclick();
 click({skip:'lanes'});assert.ok(node('timeline').innerHTML.includes('Skipped'));
 assert.ok(node('timeline').innerHTML.includes('schedule-dotted'));assert.equal(node('undo').disabled,false);
 node('language').onclick();assert.ok(node('timeline').innerHTML.includes('已跳过'));
@@ -118,4 +153,4 @@ node('day').value='departure';node('day').onchange();assert.ok(node('timeline').
 node('language').onclick();assert.ok(node('timeline').innerHTML.includes('已移至 第1天'));
 node('undo').onclick();assert.ok(!node('timeline').innerHTML.includes('schedule-dotted'));
 assert.ok(node('timeline').innerHTML.includes('data-skip="lanes"'),'Undo restores tomorrow’s active stop');
-console.log('Scheduling prototype: earlier/later moves, fixed locks, city boundaries, unknown constraints, route allowances, meal conflicts, rest, skip/move preservation, Undo and shared bilingual card generation passed. Browser QA remains separate.');
+console.log('Scheduling prototype: flexible dinner and linked return/hotel timing, later sightseeing/rest, earlier/later moves, fixed locks, city boundaries, unknown constraints, route allowances, meal conflicts, rest, skip/move preservation, Undo and shared bilingual card generation passed. Browser QA remains separate.');

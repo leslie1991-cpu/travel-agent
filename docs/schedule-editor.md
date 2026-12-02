@@ -8,7 +8,7 @@ this editor's scope.
 
 ## Latest target and local interaction review
 
-Meal timing follows [the canonical daily meal rule](itinerary-flow-review.md#daily-lunch-and-dinner): every day retains lunch and dinner, normally sit-down. Lunch defaults to 90 minutes; proposals must flag a shorter allowance and its constraint, or a longer 2–3-hour suggestion and its available gap, with travel/access buffers intact. A quick/takeaway lunch is a rare exception for an unavoidable short break. Unbooked dinner should move later by default when needed. The target is a coordinated proposal for rest, activities, meals and the return/hotel-arrival times, applied together with Undo, bounded by genuine fixed commitments and verified service/route constraints. The current fixture's fixed meal anchors demonstrate a limitation of the prototype, not the desired planning rule. Neither coordinated rescheduling nor direct Sheets saving is active yet.
+Meal timing follows [the canonical daily meal rule](itinerary-flow-review.md#daily-lunch-and-dinner): every day retains lunch and dinner, normally sit-down. Lunch defaults to 90 minutes; proposals must flag a shorter allowance and its constraint, or a longer 2–3-hour suggestion and its available gap, with travel/access buffers intact. A quick/takeaway lunch is a rare exception for an unavoidable short break. Unbooked dinner should move later by default when needed. The target is a coordinated proposal for rest, activities, meals and the return/hotel-arrival times, applied together with Undo, bounded by genuine fixed commitments and verified service/route constraints. The local fixture now allows same-day unbooked dinner shifts and moves the return journey and hotel arrival together. It retains lunch as a fixed prototype anchor; broader coordinated rest/activity/meal proposals and direct Sheets saving are not active yet.
 
 Leslie wants genuine constrained scheduling from either Sheets or the app,
 editing the same authoritative records. A request queue alone does not meet
@@ -231,3 +231,19 @@ returns focus to the originating action; a successful adjustment closes the popu
 and retains Undo. Invalid adjustments remain open with feedback inside the popup.
 This changes only the synthetic local review, not real itinerary editing or Sheets
 synchronization. Real-browser keyboard and responsive review remain required.
+
+### Flexible dinner example
+
+In the local arrival-day example, use dinner’s pencil to set 19:00, then the
+attraction’s pencil to set 17:00. Hotel rest can then extend to 16:30. Moving
+dinner automatically moves the 30-minute return journey and the arrival at the
+same hotel (20:00 departure, 20:30 arrival in this example). A single Undo restores
+all three dinner/return/hotel times together. Dinner cannot be skipped or moved
+to another day. A later attraction still needs its full visit and travel buffers.
+
+All availability is synthetic: the example attraction window now extends to
+19:30, dinner service finishes by 21:00, and hotel arrival is limited to 22:00.
+These are review constraints, not verified Sanfang Qixiang or restaurant hours.
+Unknown meal constraints, conflicting fixed commitments, shorter travel buffers
+and out-of-city moves remain blocked. Flights, booked trains and essential
+transfers are unchanged. No real trip data, source schema or Google writes change.
