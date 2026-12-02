@@ -31,6 +31,9 @@ highlight descriptions at the body role instead of shrinking them per card.
 Guide subsection labels use the support role with medium weight; item names
 use the body role with heading weight.
 
+The masthead language toggle keeps the shared heading weight (`--weight-heading`)
+in both languages and themes; generic form-control font resets must not demote it.
+
 All application font sizes and weights must bind to these named roles or
 inherit. No one-off component sizes, arbitrary weights or local token overrides.
 The only zero-size exception replaces the open menu glyph with its close glyph;
