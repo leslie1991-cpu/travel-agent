@@ -672,7 +672,7 @@ function checkJourneyTimelineAndGuideSources() {
   const route = { journey: [group], stops: [{ sourceOrder: 1 }, { sourceOrder: 1, title: ['Museum', '博物馆'], leg: {} }, { sourceOrder: 2 }] };
   const tripData = { sections: { route: { [day.date]: route } }, schedules: {}, images: {} };
   const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes',
-    'attractionGuide', 'highlightCards', 'guideList', 'guideGallery', 'guideShops', 'guideRestaurants',
+    'attractionGuide', 'guideSection', 'highlightCards', 'guideList', 'guideGallery', 'guideShops', 'guideRestaurants',
     'practicalInfo', 'guideAlternative', 'guidePrice'], {
     tripData, walkingDetails: () => '', routeLeg: leg => leg ? '<div>INTRA-ATTRACTION-LEG</div>' : '',
     timedStop: (title, time, content) => '<article>'+title+content+'</article>', mapsButton: (label, url) => '<a class="test-map-action" href="'+url+'">'+label+'</a>', documentLink: () => '<a>Action</a>',
@@ -1339,6 +1339,40 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
     assert.match(meal, /45/); assert.doesNotMatch(meal, /<details[^>]*\bopen/);
     assert.equal(ctx.journeyMeals(group, 'before'), '');
   }
+}
+
+// Expanded guides expose named sections without a second wrapper/Read More gate.
+{
+ const ctx=renderer(['attractionGuide','guideSection','highlightCards','guideList','guideGallery','guideShops','guideRestaurants','practicalInfo','guideAlternative','guidePrice','readableParagraph','image','externalUrl','formatTimes'],{
+  mapsButton:()=>'',documentLink:()=>''
+ });
+ const pair=(en,zh)=>[en,zh];
+ const guide={about:pair('Short introduction','简介'),aboutExtended:pair('Long history preserved in full.','完整保留的历史。'),
+  facts:[pair('Distinct fact','独特事实')],photoSpots:[pair('River viewpoint','河边拍照点')],
+  highlights:[{label:pair('Historic theatre','历史戏台'),description:pair('Original stage','原有舞台')}],
+  shops:[{name:pair('Local shop','本地店铺'),description:pair('Local craft','本地手艺')}],
+  restaurants:[{name:pair('Local restaurant','本地餐厅'),notes:pair('Unique dining condition','独特用餐条件')}],
+  tips:[pair('Practical tip','实用建议')],visitorInfo:{notes:pair('Access condition','入场条件')},
+  bookingInfo:{notes:pair('Booking condition','预订条件')},alternative:{name:pair('Optional house','可选民居'),reason:pair('Closed Wednesday','周三关闭')},
+  verification:pair('March service unconfirmed','三月服务尚未确认'),researchStatus:pair('Check later','稍后核实')};
+ const before=JSON.stringify(guide);
+ for(const language of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=language;
+  const rendered=ctx.attractionGuide(guide);
+  assert.equal((rendered.match(/class="guide-section"/g)||[]).length,4,'Four meaningful guide entry points');
+  assert.equal((rendered.match(/class="guide-section-body"/g)||[]).length,4);
+  assert.doesNotMatch(rendered,/<details class="attraction-guide"|Read More|阅读更多|class="read-more"|<details[^>]* open/,'No redundant disclosure gate or automatic wall of text');
+  for(const text of [guide.about,guide.aboutExtended,...guide.facts,...guide.photoSpots,guide.highlights[0].label,guide.highlights[0].description,
+   guide.shops[0].name,guide.shops[0].description,guide.restaurants[0].name,guide.restaurants[0].notes,...guide.tips,
+   guide.visitorInfo.notes,guide.bookingInfo.notes,guide.alternative.name,guide.alternative.reason,guide.verification,guide.researchStatus]){
+   const value=text[language==='en'?0:1];
+   assert.equal(rendered.split(value).length-1,1,'Every prepared content field remains available exactly once: '+value);
+  }
+  assert.equal(ctx.attractionGuide({}), '','Empty guides add no controls');
+  const partial=ctx.attractionGuide({facts:guide.facts});
+  assert.equal((partial.match(/class="guide-section"/g)||[]).length,1,'Only populated sections appear');
+ }
+ assert.equal(JSON.stringify(guide),before,'Guide redesign never mutates source content');
 }
 
 // Primary photography stays visible before expansion in either language.

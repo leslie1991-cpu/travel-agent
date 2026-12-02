@@ -4,6 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { auditSource, parseCSS, contrast, resolve } = require('./check-design.cjs');
 const { auditRenderedUI } = require('./audit-rendered-ui.cjs');
+const { previewDesignStandard } = require('./preview-design-standard.cjs');
 const html = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
 assert.deepEqual(auditSource(html).failures, [], 'Shared source design contracts must pass');
 assert.equal(contrast('#000000', '#ffffff'), 21);
@@ -27,6 +28,12 @@ for (const [changed, id] of [
   [html.replace('--ink:#f4eee3', '--ink:#4e6255'), 'palette-contrast'],
   [html.replace('--focus-color:var(--ink)', '--focus-color:var(--absent)'), 'palette-contrast'],
   [appended('.new-component{font-family:serif}'), 'font-stack'],
+  [appended('.new-component{font-size:.91rem}'), 'type-role'],
+  [appended('.new-component{font-size:var(--text-invented)}'), 'type-role'],
+  [appended('.new-component{font-weight:560}'), 'type-weight'],
+  [appended('.attraction-guide .guide-section-body p{font-size:var(--text-micro)}'), 'component-binding'],
+  [appended('.new-component{--text-main:.5rem}'), 'type-local-override'],
+  [html.replace('--weight-heading:650','--weight-heading:300'), 'type-weight'],
   [appended('.new-component{text-transform:uppercase}'), 'sentence-case'],
   [appended('button:focus{outline:none}'), 'focus'],
   [appended('body{overflow-x:hidden}'), 'page-overflow'],
@@ -111,3 +118,13 @@ focused.style.outlineStyle = 'solid';
 assert.ok(renderAudit({ controls: [focused], focus: focused, top: element('nav') }).failures.some(item => item.code === 'focus-obscured'));
 assert.doesNotMatch(JSON.stringify(report), /Synthetic explanatory text|Example action/, 'Reports must omit page content');
 console.log('Design contracts passed; mutation tests catch spacing, typography, palette, focus, zoom and component regressions. Browser-audit algorithms passed synthetic geometry tests; actual browser verification remains separate.');
+
+const preview=previewDesignStandard(html);
+const variants=JSON.parse(preview.match(/const variants=([\s\S]*?);let language=/)[1]);
+for(const lang of ['en','zh-Hans']){
+ assert.equal((variants[lang].attraction.match(/class="guide-section"/g)||[]).length,4,'Review reuses all actual guide sections');
+ assert.match(variants[lang].flights,/flight-passenger/);assert.match(variants[lang].hotel,/stay-cost/);
+}
+assert.match(preview,/review-language/);assert.match(preview,/review-theme/);
+assert.match(preview,/SYNTHETIC/);assert.doesNotMatch(preview,/trips\.json|docs\.google\.com/,'Review has no dependency on real trip data');
+assert.deepEqual(auditSource(preview).failures,[],'Review uses the same audited shared stylesheet');

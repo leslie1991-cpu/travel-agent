@@ -12,13 +12,37 @@ Use sentence case for ordinary website text, including headings, buttons, labels
 
 Use the shared system sans-serif stack for every view, including map labels, form controls, and charts. Chinese text uses sans-serif system fallbacks. Define font families once in the `--font-family` token in `src/index.html`. Components inherit the stack. The original static travel-atlas illustration may use serif cartographic lettering; surrounding app controls and labels retain the shared stack. Avoid component-specific font families and use explicit size, weight, and line-height properties to preserve that inheritance.
 
-| Role | Use |
-| --- | --- |
-| Page title | Use the responsive title scale, with a tight line height and balanced wrapping. |
-| Section and card heading | Use a heavier weight than the surrounding text. |
-| Body | Use the main text token and a comfortable line height. |
-| Supporting text and labels | Use the support and label tokens. Keep secondary details readable in both themes. |
-| Times, temperatures and prices | Use tabular numerals when values sit side by side or align in a column. |
+| Role | Shared token | Size at the default browser setting | Use |
+| --- | --- | --- | --- |
+| Page title | `--text-title` | 24–38.4px, responsive | Day, overview and view titles |
+| Section heading | `--text-section` | 18px | Major groups such as Finance and dialog headings |
+| Card heading | `--text-stop` | 17px | Attraction, flight and stay names |
+| Body / disclosure heading | `--text-main` | 16px | Reading text; section controls distinguished by weight |
+| Supporting text | `--text-support` | 14px | Descriptions, duration estimates, passenger rows, verification and subordinate guide labels |
+| Label / compact action | `--text-label` | 13px | Dates, counts, map actions |
+| Micro label | `--text-micro` | 12px | Credits, small badges and chart labels, never long reading text |
+
+Use `--weight-heading` (650), `--weight-medium` (600), `--weight-label` (500)
+and `--weight-normal` (400). Reading text uses `--leading-body` (1.5), card
+headings `--leading-heading` (1.28), labels `--leading-label` (1.35), and page
+titles `--leading-title` (1.12). Price/time numerals may use tabular figures;
+they do not get a different font family. Keep guide paragraphs, bullets and
+highlight descriptions at the body role instead of shrinking them per card.
+Guide subsection labels use the support role with medium weight; item names
+use the body role with heading weight.
+
+All application font sizes and weights must bind to these named roles or
+inherit. No one-off component sizes, arbitrary weights or local token overrides.
+The only zero-size exception replaces the open menu glyph with its close glyph;
+it is not readable content. Named icon sizes are separate from prose. Statistics,
+seat-grid numbers and weather have documented data-display roles, defined once
+at the root; do not use them for paragraphs or ordinary headings. The static
+atlas image's baked-in lettering remains artwork.
+
+Use [the attraction guide standard](../docs/attraction-guide-standard.md) for
+expanded reading flow. Review the actual shared components using
+`node website/scripts/preview-design-standard.cjs /private/preview/design-standard/index.html`.
+The fixture is synthetic; it does not read trip data or establish browser QA.
 
 Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-hour format. Keep machine-readable schedule times in 24-hour format.
 

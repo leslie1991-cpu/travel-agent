@@ -156,14 +156,34 @@ function auditSource(html) {
   if (!(roleSizes['--text-stop'] > roleSizes['--text-main'] && roleSizes['--text-main'] > roleSizes['--text-support'] && roleSizes['--text-support'] >= roleSizes['--text-label'])) fail('type-hierarchy', 'Heading, body and supporting roles must keep their hierarchy');
   const title = valueOf(tokens['--text-title'])?.match(/^clamp\(([\d.]+)rem,\s*[\d.]+vw,\s*([\d.]+)rem\)$/);
   if (!title || Number(title[1]) * 16 <= roleSizes['--text-stop'] || Number(title[2]) < Number(title[1])) fail('type-title', 'Page title must scale above card headings');
+  for (const [role, expected] of Object.entries({section:'1.125rem',stat:'1.5rem',brand:'1rem',weather:'clamp(.8125rem,2.65cqw,1.125rem)','weather-action':'.8125rem',seat:'clamp(1.0625rem,5vw,2rem)'})) {
+    if (tokens['--text-'+role] !== expected) fail('type-scale', 'Keep the reviewed ' + role + ' scale consistent');
+  }
+  for (const [role, expected] of Object.entries({heading:'650',medium:'600',label:'500',normal:'400'})) {
+    if (tokens['--weight-'+role] !== expected) fail('type-weight', 'Keep the reviewed ' + role + ' weight consistent');
+  }
   const definitions = rules.flatMap(rule => rule.declarations).filter(item => item.property === '--font-family');
   if (definitions.length !== 1) fail('font-stack', 'Define one shared system font stack');
   for (const rule of rules) for (const { property, value } of rule.declarations) {
+    if (/^--(?:text-|weight-|leading-|icon-|font-family$)/.test(property) && rule.selector !== ':root') fail('type-local-override', 'Define typography roles once at :root, not per component: ' + rule.selector);
     if (property === 'font-family' && value !== 'var(--font-family)') fail('font-stack', 'Use the shared font stack: ' + rule.selector);
     if (property === 'font' && value !== 'inherit') fail('font-stack', 'Font shorthand must preserve inheritance: ' + rule.selector);
     if (property === 'text-transform' && value === 'uppercase') fail('sentence-case', 'Do not force ordinary UI text to uppercase');
     if (property === 'outline' && /^(?:none|0(?:px)?)\b/.test(value)) fail('focus', 'Do not remove keyboard focus outlines');
     if (/^overflow(?:-x)?$/.test(property) && /^(hidden|clip)$/.test(value) && rule.selectors.some(selector => ['html', 'body', 'main', '#itinerary'].includes(selector))) fail('page-overflow', 'Do not hide page overflow to conceal layout defects');
+    if (property === 'font-size') {
+      const approved = new Set(['main','support','label','micro','stop','title','section','stat','brand','weather','weather-action','seat']);
+      const iconRoles = new Set(['control','weather','flag']);
+      const textRole = value.match(/^var\(--text-([a-z-]+)\)$/);
+      const iconRole = value.match(/^var\(--icon-([a-z-]+)\)$/);
+      const replacementGlyph = value === '0' && rule.selector === '#trip-menu[open]>summary';
+      if (!(value === 'inherit' || replacementGlyph || textRole && approved.has(textRole[1]) || iconRole && iconRoles.has(iconRole[1]))) {
+        fail('type-role', 'Use a named shared typography role, not a component-specific size: ' + rule.selector);
+      } else if (value !== 'inherit' && !replacementGlyph) valueOf(value);
+    }
+    if (property === 'font-weight' && !/^var\(--weight-(?:heading|medium|label|normal)\)$/.test(value)) {
+      fail('type-weight', 'Use a shared semantic weight: ' + rule.selector);
+    }
     if (property === 'font-size') {
       const size = value.match(/^([\d.]+)(rem|px)$/);
       if (size && Number(size[1]) * (size[2] === 'rem' ? 16 : 1) < 12) observations.push({ id: 'legacy-small-type', selector: rule.selector, message: 'Sub-12px declaration needs rendered review; later cascade may override it' });
@@ -174,6 +194,10 @@ function auditSource(html) {
     const declarations = rules.filter(rule => rule.selectors.includes(selector)).flatMap(rule => rule.declarations).filter(item => item.property === property);
     if (!declarations.length || declarations.some(item => item.value !== expected)) fail('component-binding', selector + ' must use shared ' + property + ' = ' + expected);
   };
+  binding('.attraction-guide .guide-section>summary', 'font-size', 'var(--text-main)');
+  binding('.attraction-guide .guide-section>summary', 'font-weight', 'var(--weight-medium)');
+  binding('.attraction-guide .guide-section-body p', 'font-size', 'var(--text-main)');
+  binding('.attraction-guide .guide-section-body p', 'line-height', 'var(--leading-body)');
   binding('.flight-seat-actions', 'padding', 'var(--card-action-space-before) var(--card-action-inset) var(--card-action-space-after)');
   binding('.flight-seat-actions .action', 'padding', 'var(--compact-action-pad-block) var(--compact-action-pad-inline)');
   binding('.flight-seat-actions .action', 'gap', 'var(--compact-action-gap)');

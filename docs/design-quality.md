@@ -103,11 +103,18 @@ also runs the source contracts, so the existing transactional release gate fails
 before promoting a candidate whose design contracts are broken. There is no
 accept-all baseline or automatic exception mechanism.
 
-The initial source audit reports **13 sub-12px declarations**. Some may be
-superseded by the cascade; the count is an observation, not a conclusion that all
-13 render badly. The About and image-credit action labels now use the shared
-12px micro role. Remaining small text needs actual rendered inspection. Do not
-silently exempt it or claim this work has completed a site-wide accessibility audit.
+The original source audit reported **13 sub-12px declarations**. The typography
+review now reports **zero**: all font-size declarations bind to shared named
+roles or inherit, apart from the documented zero-size menu-glyph replacement.
+The smallest readable role is 12px; reading text uses the body role. Sizes,
+weights and local typography overrides are now enforced by mutation-tested
+contracts, including scoped guide paragraph bindings that resist legacy stop
+styles. This describes source consistency, not rendered accessibility or fit.
+
+See [the attraction guide reading flow](attraction-guide-standard.md) for the
+named sections and content-preservation contract. Generate a synthetic shared-
+component review with `preview-design-standard.cjs`; real trip pages still need
+browser checks across the matrix below.
 
 ### Read-only browser audit
 

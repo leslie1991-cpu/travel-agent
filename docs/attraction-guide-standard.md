@@ -1,0 +1,44 @@
+# Attraction guide reading flow
+
+All current and future trips use the same `attractionGuide` renderer. Preserve
+all prepared bilingual content, optional alternatives, closure/booking caveats,
+images, links and source fields. This is presentation, not a content rewrite.
+
+The closed attraction card shows title, prepared short description and duration.
+On opening the card, show useful operational notes and closure warnings first,
+then a compact list of meaningful reading sections. Remove the redundant outer
+Attraction guide disclosure and nested Read More gate.
+
+| Section | Prepared fields |
+| --- | --- |
+| Story & context | aboutExtended, facts |
+| Highlights & photos | highlights, gallery, photoSpots |
+| Food & shops | shops, restaurants |
+| Visit details | visitorInfo, bookingInfo, tips, alternative, verification, researchStatus |
+
+Show only populated sections, each initially closed with its own native keyboard
+operable disclosure. Allow several sections open together so readers can compare
+content. Headings explain the content without requiring a second generic click.
+Keep the short about introduction once in its existing card position; guides
+rendered independently retain it. Do not truncate, summarize, slice sentences,
+remove source details or merge caveats just to shorten the panel.
+
+Use one system sans-serif stack. Section controls use the 16px body role with
+medium weight; paragraphs, bullets and highlight descriptions use the same body
+role with normal weight and 1.5 line height. Internal category labels use 14px
+support text with medium weight, distinct from 17px attraction/card titles.
+Keep source verification secondary. Use quiet separators and restrained insets;
+do not put another rounded bordered box around every paragraph. Highlights may
+flow into columns when space permits and reflow at narrow widths. No clipped
+text, horizontal prose scrolling or fixed content heights.
+
+The Node 24 suite enforces populated/empty groups, bilingual placement, retained
+content, optional caveats, safe escaping and shared typography role bindings.
+Mutation tests reject ad hoc font sizes/weights and per-component role overrides.
+Real mobile/desktop, light/dark, keyboard and 200% text review remains a release
+gate. A browser policy block must be reported, not bypassed.
+
+A synthetic shared-component review is available with
+`node website/scripts/preview-design-standard.cjs /private/preview/design-standard/index.html`.
+Use the existing day galleries for actual prepared trip content. Neither source
+checks nor the fixture generator constitutes visual browser verification.
