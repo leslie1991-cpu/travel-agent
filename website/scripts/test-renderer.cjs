@@ -955,7 +955,7 @@ function checkCityGuide() {
     knownFor: [['Markets', '市场']], facts: [['An old river port.', '古老河港。']],
     sources: [{url:'https://example.org/source',label:['City archive','城市档案']}] };
   const region = { ...guide, id:'example-region', name:['Example Region','示例地区'] };
-  const topic = { ...guide, id:'example-craft', name:['Local craft','本地工艺'] };
+  const topic = { ...guide, id:'example-craft', name:['Local craft','本地工艺'], shortName:['Craft','工艺'] };
   const config = { cityGuide:guide, regionGuide:region, topicGuides:[topic] }, before=JSON.stringify(config);
   assert.equal(ctx.renderPlaceGuides(undefined),''); assert.equal(ctx.renderCityGuide(undefined),'');
   for(const language of ['en','zh-Hans']) {
@@ -966,10 +966,12 @@ function checkCityGuide() {
     assert.equal((markup.match(/aria-expanded="false"/g)??[]).length,3);
     assert.equal((markup.match(/role="region"[^>]* hidden/g)??[]).length,3);
     assert.ok(markup.lastIndexOf('</button>')<markup.indexOf('<section'), 'All controls precede every panel; expanding cannot insert text between buttons');
-    assert.match(markup,language==='en'?/<span>Local craft<\/span>/:/<span>本地工艺<\/span>/);
+    assert.match(markup,language==='en'?/<span>Craft<\/span>/:/<span>工艺<\/span>/);
+    assert.match(markup,language==='en'?/aria-label="Craft · Local craft"/:/aria-label="工艺 · 本地工艺"/);
     assert.doesNotMatch(markup,/>About |>认识/,'Topic buttons show the source topic name without a repeated prefix');
     for (const field of ['overview', 'history', 'culture', 'significance']) assert.ok(markup.includes(guide[field][language === 'en' ? 0 : 1]));
     for (const field of ['knownFor', 'facts']) assert.ok(markup.includes(guide[field][0][language === 'en' ? 0 : 1]));
+    assert.match(markup,language==='en'?/<h4>Local craft<\/h4>/:/<h4>本地工艺<\/h4>/,'Expanded panel retains the complete topic title');
     assert.match(markup,/https:\/\/example.org\/source/);
     assert.match(ctx.renderPlaceGuides({cityGuide:{...guide,optional:true}}),language==='en'?/optional visit/:/可选行程/);
     assert.equal((ctx.renderPlaceGuides({regionGuide:region}).match(/class="place-guide-trigger"/g)??[]).length,1);
@@ -989,9 +991,9 @@ function checkCityGuide() {
   ctx.document.documentElement.lang='en';
   assert.match(ctx.renderPlaceGuides({cityGuide:{...guide,name:['City <script>','示例城市']}}),/City &lt;script&gt;/);
   assert.match(sourceForFunction('show'), /renderPlaceGuides\(header\)/);
-  assert.match(html,/\.place-guide-actions\{display:flex;flex-wrap:nowrap;[^}]*overflow-x:auto/);
-  assert.match(html,/\.place-guide-trigger\{[^}]*flex:none;[^}]*white-space:nowrap/);
-  assert.doesNotMatch(html,/\.place-guide-actions\{[^}]*(?:overflow:hidden|overflow-x:hidden)/,'Every topic remains reachable when the row is wider than the viewport');
+  assert.match(html,/\.place-guide-actions\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(html,/\.place-guide-trigger\{[^}]*min-width:0;[^}]*white-space:nowrap/);
+  assert.doesNotMatch(html,/\.place-guide-actions\{[^}]*overflow/,'Topic rows cannot scroll or clip their contents');
   assert.doesNotMatch(html,/\.place-guides>\.city-guide\[open\]\{flex-basis:100%/);
   assert.match(script,/event.target.closest\('\[data-place-guide\]'\)/);
   console.log('Daily topics keep a stable button group before hidden full-width panels, one active panel, bilingual labels and source content; actual browser geometry remains separate.');

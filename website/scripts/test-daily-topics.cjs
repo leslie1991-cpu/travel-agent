@@ -12,6 +12,13 @@ const trip = () => ({ days: [{ date, title: 'Example', titleZh: '示例', stops:
 } });
 const validate = value => { schema.sectionKeys(value.sections, 'example'); schema.dailyTopics(value, 'example'); };
 validate(trip());
+const compact = trip(); compact.sections.route[date].cityGuide.shortName = ['City','城市']; validate(compact);
+const compactSource={registry:[],trips:{example:compact}};
+assert.deepEqual(projectExport(compactSource).trips.example.sections.route[date].cityGuide.shortName,['City','城市']);
+for(const invalid of [['Only English'],['Label is too long','城市'],['City','中文标签过长'],['','城市']]) {
+ const bad=trip();bad.sections.route[date].cityGuide.shortName=invalid;
+ assert.throws(()=>validate(bad),/shortName|English and Chinese/);
+}
 const missing = trip(); missing.sections.route[date].topicGuides = [];
 assert.throws(() => validate(missing), /at least three distinct/);
 const future = trip(); future.days.push({ date: '2099-01-02', title: 'Future', titleZh: '未来', stops: [] });
