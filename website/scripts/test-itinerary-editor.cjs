@@ -50,6 +50,17 @@ const context=vm.createContext({Intl,Utilities:utilities});
 vm.runInContext(fs.readFileSync(path.join(editor,'generated/Validators.gs'),'utf8'),context);
 assert.deepEqual(copy(context.ItineraryEditor.model(copy(rows),'example',true)),model(rows,'example',true));
 assert.deepEqual(copy(context.ItineraryEditor.proposal(copy(rows),copy(move),true)),proposal(rows,move,true));
+// The deployed bundle recognizes the exact source-only constraint contract and
+// reports readiness without enabling a source write.
+const constrained=copy(rows),baseModel=model(constrained,'example',true);
+for(const row of constrained.filter(row=>String(row[11]).startsWith('route '))){const route=JSON.parse(row[12]);for(const stop of route.stops)stop.sourceId=constrained.find(item=>item[0]===row[11].slice(6)&&Number(item[5])===stop.sourceOrder)[10];row[12]=JSON.stringify(route);}
+const constraints={v:1,verifiedAt:'2020-01-01T00:00:00Z',validUntil:'2100-01-01T00:00:00Z',sources:['https://example.org/synthetic-constraints'],
+ days:baseModel.dates.map(date=>({date,city:'example-city',start:'08:00',end:'22:00',startPoint:'hotel',endPoint:'hotel'})),
+ stops:baseModel.stops.map(stop=>({id:stop.id,city:'example-city',kind:stop.id.endsWith('-1')?'lunch':stop.id.endsWith('-2')?'dinner':'flexible',minimumMinutes:60,mealException:stop.id.endsWith('-1')?['Synthetic short-meal constraint','测试短餐限制']:[],windows:[{date:stop.date,start:'08:00',end:'21:00'}]})),
+ links:baseModel.dates.flatMap(date=>{const ids=['hotel',...baseModel.stops.filter(stop=>stop.date===date).map(stop=>stop.id)];return ids.flatMap(from=>ids.filter(to=>to!==from).map(to=>({date,from,to,minutes:10})));})};
+constrained.push([...Array(11).fill(''),'itineraryRules',JSON.stringify({scheduling:constraints})]);
+const readiness=model(constrained,'example',true).scheduling;assert.equal(readiness.constraintsPrepared,true);assert.equal(readiness.writesEnabled,false);
+assert.deepEqual(copy(context.ItineraryEditor.model(copy(constrained),'example',true).scheduling),readiness);
 const service=fs.readFileSync(path.join(editor,'Code.gs'),'utf8');
 const state={active:'owner@example.invalid',effective:'owner@example.invalid',source:copy(rows),queue:[],writes:[],locked:false};
 const props={EDITOR_OWNER:'owner@example.invalid',EDITOR_TRIPS:'["example"]',EDITOR_PUBLIC_FLIGHT_DETAILS:'true'};

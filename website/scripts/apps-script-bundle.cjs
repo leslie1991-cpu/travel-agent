@@ -24,7 +24,7 @@ function urlModule(file) {
   });
   return item.id;
 }
-const urlEntry = urlModule(require.resolve('core-js-pure/actual/url'));
+const urlEntry = urlModule(require.resolve('core-js-pure/actual/url',{paths:[path.join(root,'itinerary-editor')]}));
 const urlBundle = '// core-js-pure 3.47.0 (MIT); see URL-LICENSE.txt\nvar EditorURL=(function(){const cache={};const modules={'+
   [...urlModules.values()].map(item=>item.id+':function(module,exports,require){\n'+item.source+'\n}').join(',\n')+
   '};function require(id){if(!cache[id]){const module={exports:{}};cache[id]=module;modules[id](module,module.exports,require);}return cache[id].exports;}return require('+urlEntry+');})();\n';

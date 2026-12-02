@@ -671,3 +671,13 @@ See [owner scheduling](../docs/schedule-editor.md) for the separately authentica
 ## Dinner option votes
 
 Prepared dinner restaurant groups support one reversible vote per prepared traveller. Without a deployed `overview.dinnerVoting.endpoint`, results are clearly browser-local. The optional separate Apps Script service writes only Dinner Votes in existing trip workbooks, never Website Data, bookings, finance or quiz results. Follow [setup, privacy and activation](../docs/dinner-voting.md). No shared activation or publication follows from a code change alone.
+
+### Optional automatic trip data
+
+`overview.dataFeed: {endpoint}` accepts only a stable Google Apps Script HTTPS
+`/exec` URL. The separate read-only service and browser refresh are implemented
+but require real activation; see [setup and recovery](../docs/trip-data-feed.md).
+Unknown fields remain errors. The source-only `itineraryRules.scheduling` object
+is described in the [constraint contract](../docs/scheduling-constraint-contract.md);
+it is validated before export omission and retained in full-source preservation.
+It does not enable direct writes, live skips or automatic day moves by itself.

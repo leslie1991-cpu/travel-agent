@@ -51,9 +51,10 @@ than silently deleting results; any archival change needs separate review.
 
 Opening the quiz or choosing Refresh reads shared progress, completion and scores.
 Each answer queues the newest snapshot, debounced by 350ms. A durable first-party
-local outbox retries on the next open/Refresh if a request fails. A successful,
-validated server reply is required before acknowledging an upload or showing
-Shared results up to date. A failed GET followed by an empty queue cannot claim
+local outbox retries on the next open/Refresh if a request fails. Protocol v2 requires an acknowledgement of the exact persisted trip/player/theme,
+attempt, revision and SHA-256 payload hash before acknowledging an upload or showing
+Shared results up to date. A valid catalog/aggregate response without that matching
+write acknowledgement never clears the outbox. A failed GET followed by an empty queue cannot claim
 success. Same-origin browser storage remains the fallback for the actual answers
 and the current question; no cookie, separate account or tracking service is added.
 
@@ -125,3 +126,18 @@ geometry or real-phone behaviour; those remain activation/release checks.
 Google references: [web apps](https://developers.google.com/apps-script/guides/web),
 [Content Service and redirects](https://developers.google.com/apps-script/guides/content),
 [LockService](https://developers.google.com/apps-script/reference/lock/lock-service).
+
+## Protocol v2 rollout
+
+Update the existing quiz Apps Script deployment before enabling this frontend.
+The service retains v1 GET/POST support for the earlier published client; the
+updated client requests v2 and fails closed against a v1-only deployment. Legacy
+v1 local outbox payloads retry as v2 with their original attempt/revision, never
+as client-claimed scores. Keep the existing results headers and rows unchanged.
+A stale v2 revision returns a conflict instead of pretending that exact request
+was saved. Matching duplicate attempts return a persisted acknowledgement; newer
+identical completed revisions retain the original completion timestamp.
+
+Regression tests now include valid-but-nonacknowledging replies, wrong revisions,
+old service versions and acknowledgements arriving while a newer answer is queued.
+Google deployment and actual write/read-back verification remain pending.

@@ -217,3 +217,12 @@ endpoint and activation checks separate from quiz results and owner scheduling.
 ## Owner scheduling requests
 
 The separate [owner scheduling editor](schedule-editor.md) may also save pending date/time requests to Schedule Requests in the same registered workbook. Names and information stay read-only. It does not write Website Data or bypass constraint review. After a feasible request is applied and verified in the actual source, the existing read/build flow renders it. The queue alone does not move a stop, activate watching or publish.
+
+## Optional runtime data feed
+
+[The validated read-only feed](trip-data-feed.md) and browser refresh are now
+implemented behind `overview.dataFeed.endpoint`. They remain unconfigured and
+unverified on the live site. Activation requires trusted private baseline
+transfer, Google deployment, strict fresh-source checks and real host/browser
+verification. Without it the static publication and local watcher behavior above
+remains unchanged. It never grants the browser arbitrary Sheet writes.

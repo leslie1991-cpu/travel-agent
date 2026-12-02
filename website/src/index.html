@@ -1606,7 +1606,7 @@ function feedStatus(){
  const state=tripFeedContext()?.state;if(!state)return '';
  return state.status==='offline'?local(' · refresh unavailable; showing last verified plan',' · 刷新暂不可用，显示上次验证的行程'):
  state.status==='blocked'?local(' · Sheet update needs review; showing last verified plan',' · 表格更新需检查，显示上次验证的行程'):
- state.pending?local(' · update ready; close the dialog to refresh',' · 更新已就绪，关闭弹窗后刷新'):'';
+ state.pending?local(' · update ready',' · 更新已就绪'):'';
 }
 function updateFeedStatus(){const node=document.getElementById('trip-feed-status');if(node)node.textContent=feedStatus();}
 async function tripFeedDigest(value){
@@ -1630,7 +1630,7 @@ async function decodeTripFeed(reply,c){
 }
 function applyTripFeed(c,reply){
  if(activeTrip.key!==c.trip||tripFeedContext()?.endpoint!==c.endpoint)return;
- if(document.querySelector('dialog[open]')||document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]')){c.state.pending=reply;updateFeedStatus();return;}
+ if(document.querySelector('dialog[open]')||panel.contains?.(document.activeElement)&&document.activeElement?.matches?.('button,a,summary,input,textarea,select,[contenteditable="true"]')){c.state.pending=reply;updateFeedStatus();return;}
  if(reply.data){
   const currentDate=trip[selectedDay]?.date,scroll=window.scrollY,oldSelected=selectedDay,oldSnapshot=snapshotDate,oldVerified=sourceVerifiedAt;
   const key=node=>{const parts=[];for(let item=node;item;item=item.parentElement?.closest?.('details'))parts.unshift(item.id||item.dataset?.dinnerRestaurant||item.dataset?.dinnerDisclosure||item.querySelector('summary')?.textContent?.trim());return JSON.stringify(parts);};
@@ -1712,7 +1712,7 @@ function scheduleEditorAction(){
  const endpoint=tripData.sections.overview?.scheduleEditor?.endpoint;
  if(typeof endpoint!=='string'||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/.test(endpoint))return '';
  const url=new URL(endpoint);url.searchParams.set('trip',activeTrip.key);
- return '<div class="doc-actions"><a class="action compact-row" href="'+esc(url.href)+'" target="_blank" rel="noopener">'+lineIcon('clock')+local('Adjust schedule · owner','调整时间与日期 · 仅限本人')+'</a></div>';
+ return '<div class="doc-actions"><a class="action compact-row" href="'+esc(url.href)+'" target="_blank" rel="noopener">'+lineIcon('clock')+local('Adjust schedule','调整时间与日期')+'</a></div>';
 }
 function renderPhotoCredits(){
  const credits=document.getElementById('photo-credits');
@@ -3266,6 +3266,7 @@ function init(){
   window.addEventListener?.('focus',()=>refreshSharedData());
   window.addEventListener?.('online',()=>refreshSharedData(true));
   document.addEventListener('close',()=>{const c=tripFeedContext();if(c?.state.pending)applyTripFeed(c,c.state.pending);},true);
+  document.addEventListener('focusout',()=>queueMicrotask(()=>{const c=tripFeedContext();if(c?.state.pending)applyTripFeed(c,c.state.pending);}),true);
   refreshSharedData(true);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateSnapshotAge();refreshSharedData();}});
   const popup=document.querySelector('#trip-menu .popup');

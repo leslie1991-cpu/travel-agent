@@ -72,6 +72,15 @@ async function main(){
  for(const mutate of [r=>{r.contract=2;},r=>{r.trip='wrong';},r=>{r.revision='0'.repeat(64);},r=>{r.raw=baseline;},r=>{r.data.days=[];}]){const bad=copy(publicReply);mutate(bad);await assert.rejects(()=>browser.decodeTripFeed(bad,c));}
  await assert.rejects(()=>browser.decodeTripFeed({...publicReply,data:undefined,unchanged:true},c));
  c.state.revision=candidate.revision;await browser.decodeTripFeed(response(state,'example',state.revision),c);
+ const apply=browser.applyTripFeed,priorTrip=browser.fixture;
+ browser.document.querySelector=()=>({open:true});
+ apply(c,publicReply);assert.equal(c.state.pending,publicReply,'An open dialog defers data replacement');
+ assert.equal(vm.runInContext('tripData',browser),priorTrip);
+ browser.document.querySelector=()=>null;c.state.pending=null;
+ const livePanel=vm.runInContext('panel',browser);livePanel.contains=()=>true;
+ browser.document.activeElement={matches:()=>true};apply(c,publicReply);
+ assert.equal(c.state.pending,publicReply,'Do not replace a focused keyboard interaction');
+ browser.document.activeElement=null;livePanel.contains=()=>false;c.state.pending=null;
  let calls=0,release;const gate=new Promise(resolve=>{release=resolve;});
  browser.fetch=async()=>{calls++;await gate;return{ok:true,type:'cors',json:async()=>response(state,'example',state.revision)};};
  browser.applyTripFeed=()=>{};

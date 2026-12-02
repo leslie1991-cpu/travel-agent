@@ -95,3 +95,11 @@ source configuration, deployment evidence and verification limits. The
 services. Use the [release handover contract](release-handover-contract.md) to
 prepare portable evidence and minimize repeated publication work. These planning
 documents do not authorize building, modifying Sheets or deploying services.
+
+## Subsequent implementation authorization
+
+Leslie subsequently instructed “go ahead an buld go”. That authorizes the
+implementation work described in [build status](sync-build-status.md), superseding
+the earlier planning-only restriction for this task. It does not establish service
+activation, data readiness or publication. Remaining direct-save code and source
+prerequisites are reported explicitly; current source writes remain queue-only.

@@ -1205,7 +1205,7 @@ function checkTimelineIcons() {
   const ctx=renderer(['scheduleEditorAction','lineIcon'],{activeTrip:{key:'sample'},tripData:{sections:{overview:{scheduleEditor:{endpoint}}}}},language);
   const out=ctx.scheduleEditorAction();
   assert.match(out,/\?trip=sample/);assert.match(out,/target="_blank" rel="noopener"/);
-  assert.match(out,language==='en'?/Adjust schedule · owner/:/调整时间与日期 · 仅限本人/);
+  assert.match(out,language==='en'?/Adjust schedule/:/调整时间与日期/);
   ctx.tripData.sections.overview.scheduleEditor.endpoint='https://example.org/untrusted';assert.equal(ctx.scheduleEditorAction(),'');
   delete ctx.tripData.sections.overview.scheduleEditor;assert.equal(ctx.scheduleEditorAction(),'');
  }

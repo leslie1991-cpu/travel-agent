@@ -1,0 +1,101 @@
+# Scheduling constraint contract — source preparation and remaining adapter
+
+The pure engine in `website/scripts/schedule-constraints.cjs` is implemented and
+tested. It is **not an applied Sheet transaction or live itinerary editor**.
+The Google service still writes Schedule Requests only. Current editor models
+include `scheduling` readiness with exact missing-ID cells and explicit remaining
+transaction work; `writesEnabled` stays false.
+
+Normal Chat prepares evidence; Codex implements validation and source adapters.
+Do not infer opening hours, city windows, route durations or reservations from
+the synthetic tests. Unknown or expired constraints block application.
+
+## Source-only configuration
+
+Optional `itineraryRules.scheduling` lives in the existing Website Data config
+row keyed `itineraryRules` in L, with its JSON in M. Strict source validation
+accepts only this exact contract; the entire object is omitted from public JSON,
+HTML and the data feed. Full-source preservation protects it from silent removal.
+It is absent from both current trips. Do not enable direct writes just because
+the object parses.
+
+The object has these required fields:
+
+| Field | Contract |
+| --- | --- |
+| `v` | `1` |
+| `verifiedAt`, `validUntil` | UTC ISO timestamps; evidence window must be current when planning/applying |
+| `sources` | Nonempty bounded HTTPS evidence URL array, without credentials |
+| `days` | Exact `{date,city,start,end,startPoint,endPoint}` records, one per day; dates and opaque city/endpoint IDs, HH:MM bounds |
+| `stops` | Exact `{id,city,kind,minimumMinutes,windows,mealException}` records, one per retained stop |
+| `links` | Exact `{date,from,to,minutes}` verified travel allowances between source IDs/endpoints, unique per dated pair |
+
+Each stop `id` must be the explicit K-column Stop ID, with a unique route overlay
+bound by `sourceId`. `kind` is `flexible`, `fixed`, `transfer`, `lunch` or `dinner`.
+`minimumMinutes` is a positive integer. `windows` contains exact
+`{date,start,end}` availability intervals inside that stop's verified city stay.
+`mealException` is an empty array, or a meaningful English/Chinese pair for a
+sourced meal exception. A lunch minimum under 90 minutes requires that pair.
+
+Links use nonnegative integer minutes, including access/wait buffers established
+by the source preparation. They are not inferred from map-search URLs. A move or
+skip needs the resulting predecessor → successor connection prepared; having the
+original two legs is insufficient. Hotel/departure endpoints must have verified
+return links and deadlines. On boundary days use destination arrival/departure
+points; do not introduce home–Changi transfers.
+
+The engine retains an exact plan of `{id,date,start,minutes,skipped}` records.
+Skipping changes state for the whole group and retains the record. Only flexible
+sightseeing can skip or move dates. Fixed bookings/essential transfers cannot
+change; lunch and dinner remain on their own day. Every day retains both meals.
+All active visits must fit availability, duration, travel and endpoint bounds.
+Linked time changes validate together, allowing later dinner and sightseeing
+when the entire day still works. Short and relaxed lunches return explicit
+warnings. No meal, activity, booking or content is silently dropped to make room.
+
+Requests contain a version, expected digest of the plan plus constraints and
+bounded exact operations. Invalid/unknown fields fail. Another edit invalidates
+the digest. Undo validates a recorded inverse against the current constraints
+and refuses to overwrite an intervening change. The future service must read
+history itself; never accept a browser-supplied history record as trusted evidence.
+
+## Current data readiness
+
+Fresh configuration inspection found:
+
+- JP3 and CN4: `Website Data!K2:K31` lack explicit Stop IDs.
+- Both: no `itineraryRules` configuration row and no scheduling constraint object.
+- Neither overview at `M2` configures `scheduleEditor.endpoint`.
+- JP3 lacks the fully prepared `timelineTiming: planned` policy.
+- Prepared route overlays still require complete unique-ID binding and a review
+  of split/unbound entries and separate meal widgets before a source adapter can
+  apply cross-day changes safely.
+
+This inspection used raw formula reads; it is not complete evaluated-source
+release validation. The shared Registry/Schema workbook remains inaccessible
+here. Normal Chat should preserve every source item, guide/photo/document,
+optional branch and unique note while preparing IDs and constraints, reread
+writes and report the exact cells. Do not resolve pending hotels/services by
+inventing them. Existing finance formulas and booking data are outside scope.
+
+## Remaining implementation before direct saves
+
+1. Normalize real route/meal bindings and implement the strict source adapter:
+   update dated rows, both language clock aliases, overlay timing, schedules and
+   affected journeys together, preserving all immutable content and original-day
+   references. The pure plan alone does not perform any of these writes.
+2. Add the production reversible skip/moved-reference representation to shared
+   rendering and timing/preservation checks; do not treat the prototype as live.
+3. Route app and Sheet scheduling controls through one coordinator. Script locks
+   do not exclude direct human grid edits. Review/protect canonical scheduling
+   cells and establish a maintenance path before claiming conflict-safe saves.
+4. Implement bounded idempotent source transactions, durable prepared/committed
+   history, exact read-back, recovery and a scoped compensating Undo. No success
+   from an append or a speculative plan result.
+5. Verify both actual Google identities, transport, permissions and all
+   [acceptance scenarios](sync-acceptance-matrix.md), then enable direct UI actions.
+
+These are explicit remaining code/data gates, not tasks silently delegated to
+Work Chat as “just publish”. Work Chat should activate only independently ready
+services and keep direct itinerary writes disabled until the implementation and
+source evidence pass.

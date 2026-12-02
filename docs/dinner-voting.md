@@ -52,8 +52,9 @@ idempotent and reread. A stale device cannot silently overwrite a newer vote.
 At 2,000 rows the service stops instead of deleting history. The client keeps a
 durable pending outbox for uncertain/offline saves, requires a matching server
 acknowledgement and never counts unconfirmed local votes as shared votes.
-Refresh fetches current totals and retries pending writes. Conflicts require a
-fresh read and another deliberate vote. Source mismatch blocks voting until
+Refresh fetches current totals and retries pending writes. New per-choice intents rebase bounded revision conflicts after a fresh read,
+preserving unrelated remote choices. Legacy pending full-ballot requests without
+recorded per-choice intent remain blocked for deliberate conflict resolution. Source mismatch blocks voting until
 the published choices match the fresh Sheet; no arbitrary choice is reassigned.
 
 The existing Quiz Results service and owner Schedule Requests service retain
@@ -153,3 +154,17 @@ a visible line of names. Use the existing Sheets participant/image references,
 blank circles for missing or broken images, and bilingual accessible voter names
 and hover names. Include only acknowledged/local votes, never pending shared
 selections. Do not add profile data or change vote identities.
+
+## Durable choice intents
+
+The current frontend keeps vote actions usable during a save. Rapid/offline taps
+record each choice's desired state, separately per participant, before attempting
+transport. A matching acknowledgement clears only those still-matching intents;
+new taps survive an in-flight request. Reload retries the same uncertain request
+ID before sending later intents. Confirmed counts/ranking/portraits exclude
+unacknowledged choices. Automatic visible/focus/reconnection refresh reads results
+and retries pending work; source changes never reassign old choices.
+
+Synthetic tests cover rapid taps during POST, multiple offline withdrawals and a
+competing phone's unrelated selection. This does not authenticate participants
+or prove the Google service has been deployed.

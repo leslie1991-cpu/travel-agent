@@ -123,3 +123,23 @@ Leslie's latest website-editing scope is dates and times of individual existing 
 
 
 Dinner is a daily meal obligation, not a sightseeing stop to postpone to tomorrow. “Dinner near hotel” may change time within its own day when verified constraints allow; never offer cross-day moves or skipping the meal. Use a time-only editor without a date chooser. Keep restaurant preference voting separate from meal scheduling and preserve the return journey and overnight hotel endpoint.
+
+
+## Integration build and activation status
+
+Follow [integration build status](docs/sync-build-status.md). The optional
+[read-only runtime feed](docs/trip-data-feed.md) is implemented behind the real
+Sheets `overview.dataFeed.endpoint`; it never writes source or exposes raw data.
+Use the trusted full-source baseline and the normal strict privacy/preservation
+gates. Quiz v2 uploads require exact persisted attempt/revision/hash ACKs before
+clearing the outbox. Dinner per-choice intents preserve rapid/offline taps and
+unrelated remote preferences. Google deployment and browser activation are
+separate evidence.
+
+The editor now supports a private allowlist for Leslie and Emily, checking real
+Google identity per RPC, but remains queue-only. The source-only scheduling
+constraint contract/kernel does not implement applied source transactions or live
+move/skip/Undo UI. Preserve these boundaries until the remaining source adapter,
+coordinator, history/read-back and real-trip constraints are built and verified.
+Do not treat the old planning-only instruction as a prohibition on the subsequently
+authorized build. Keep restricted-access review paused and external plugin sync pending.

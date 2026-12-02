@@ -1,0 +1,38 @@
+# Integration build status
+
+This updates the historical [read-only audit](sync-integration-audit.md).
+Leslie subsequently authorized implementation. Code is on a separate feature
+branch based on merged PR #10 (`a8d4621`); no deployment or Sheets edits are part
+of this build. The audit's earlier findings remain a record of that earlier SHA.
+
+| Package | Built | Activation / remaining work |
+| --- | --- | --- |
+| Quiz acknowledgement | Protocol v2 requires exact persisted attempt/revision/SHA-256 payload acknowledgement; valid non-ACK replies retain outbox; legacy queued payloads retry as v2 | Update existing service before frontend activation; v1 read clients remain supported; real Google write/read-back/browser test pending |
+| Dinner preferences | Durable per-choice intents, rapid/offline taps, reload recovery and bounded conflict rebase preserving unrelated remote choices | Separate deployment and real endpoint/configuration; CN4 choices need source preparation |
+| Automatic data feed | Read-only Google service, shared strict validators, private full-source last-good state, public projection, browser polling/backoff/dialog deferral | Registry/Schema access, trusted private baseline transfer, real Google deployment, source endpoint and host/browser/quota verification |
+| Editor identity | Up to two private allowlisted independently authenticated Google accounts; every RPC checks identity; legacy single-owner property remains compatible | Set Leslie/Emily accounts privately; verify actual Google access. Writes remain queue-only |
+| Scheduling kernel | Strict source-only constraint schema; meals/city/windows/travel/fixed locks; linked changes, retained group skips, identity-preserving day moves, conflict/Undo validation | Real IDs/constraints absent; production source adapter, coordinated writes, history and live skip/move rendering remain unfinished |
+| Handover | Portable evidence contract and developer/publisher prompts | Private evidence transfer and deployment verification remain actual operator steps |
+
+No service is marked activated by unit tests. No quiz/dinner/editor/feed endpoint
+was inserted in either Sheet. No raw source, scores, documents or credentials are
+committed. Shared Website Schema documentation could not be updated because its
+workbook returns `notFound`; exact changed documentation cells: **none**.
+
+Build/test from the repository root with Node 24:
+
+```sh
+npm --prefix website/itinerary-editor ci --ignore-scripts --no-fund --no-audit
+node website/scripts/test-website.cjs
+```
+
+The full existing suite includes the new real-source-code synthetic feed and
+constraint tests. Existing CI runs the same suite. They test privacy/export,
+preservation, bilingual rendering, shared components, offline/idempotent saves
+and historical compatibility; they do not replace fresh evaluated-source release
+checks, Google activation or rendered mobile/desktop QA.
+
+See [feed setup](trip-data-feed.md), [quiz setup](quiz-results-sync.md),
+[dinner setup](dinner-voting.md), and
+[scheduling prerequisites](scheduling-constraint-contract.md). Keep restricted
+review paused and external plugin synchronization pending.

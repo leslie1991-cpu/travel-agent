@@ -3,9 +3,9 @@
 The approved product target is updated by
 [low-friction travel changes](low-friction-operations.md#approved-synchronization-target--not-implemented-by-this-document):
 Leslie and Emily can apply valid scheduling changes immediately, including
-reversible skips for the whole group. The queue-only behavior and MYSELF access
-described below are the current implementation, not the desired final approval
-flow. This documentation does not activate direct writes or two-editor access.
+reversible skips for the whole group. The service still writes requests only. Its server-side private allowlist now
+supports two authenticated editors, but Google deployment and real two-account
+verification remain pending. It does not activate direct source writes.
 
 Leslie's approved scope is **time and day changes for individual existing
 stops**, with constraints. Names, descriptions, photos, booking information and
@@ -97,11 +97,13 @@ needs opening-hour and fixed-booking review. Nothing is published automatically.
 
 ## Separation and authentication
 
-Deploy this as a **separate owner-only Apps Script project**. Never add itinerary
+Deploy this as a **separate Google-authenticated Apps Script project**. Never add itinerary
 writes to the public quiz service or replace its existing deployment. Use Google
-sign-in, `MYSELF` access and `USER_ACCESSING` execution. Every RPC independently
-checks active and effective Google identities against a private `EDITOR_OWNER`
-Script Property; blank/mismatched identities fail closed. Self-selected quiz
+sign-in, signed-in `ANYONE` access and `USER_ACCESSING` execution. Every RPC
+independently checks matching active/effective identities against the private
+`EDITOR_EDITORS` array (one or two lowercase Google account emails). Blank,
+nonallowlisted, mismatched or malformed configurations fail closed. The legacy
+`EDITOR_OWNER` remains a one-account fallback only when the new property is absent. Self-selected quiz
 names are never authentication. There are no browser OAuth tokens, app secrets,
 third-party services or new trip workbooks.
 
@@ -146,13 +148,17 @@ node build.cjs
    and `generated/appsscript.json` into matching project files. Keep
    `generated/URL-LICENSE.txt` with the distributed build as its MIT notice.
 4. Under Project Settings → Script Properties set:
-   - `EDITOR_OWNER`: the owner's exact Google account email (private).
+   - `EDITOR_EDITORS`: JSON array of Leslie's and Emily's exact lowercase Google
+     account emails (private). Do not put these in Website Data or public output.
    - `EDITOR_TRIPS`: `["jp3","cn4"]`, after verifying both Registry mappings.
    - `EDITOR_PUBLIC_FLIGHT_DETAILS`: `true` only for the existing authorized
      public names/seats/references/ticket scope. All other exclusions remain.
 5. Deploy → New deployment → Web app. Execute as **User accessing the web app**;
-   access **Only myself**. Do not broaden access if that option is unavailable.
-   Authorize the stated Sheets and email-identity scopes with the owner account.
+   access **Anyone with a Google account** if the account supports this setting.
+   Server allowlist checks remain mandatory. Verify both allowed accounts and a
+   denied account before enabling the source URL. Each allowed accessing user
+   needs legitimate workbook access and authorizes the stated scopes. If Google
+   cannot supply reliable matching identities, keep this deployment disabled.
 6. Open the stable `/exec?trip=cn4` and `/exec?trip=jp3` URLs. Test first against
    an owner's synthetic workbook registered in an isolated test Registry build.
    Verify a real save/read-back and same-ID retry there. Check signed-out and
@@ -160,7 +166,7 @@ node build.cjs
 7. Only after these checks, narrow-merge the deployed `/exec` URL into the
    existing Website Data `overview.scheduleEditor.endpoint` object and reread
    it. Do not add a placeholder endpoint or private owner email to source data.
-   The shared About view then provides a bilingual **Adjust schedule · owner**
+   The shared About view then provides a bilingual **Adjust schedule**
    link. A visible URL is not an access control; server authentication is.
 
 This repository does not deploy Apps Script or activate Google access. Current
@@ -257,3 +263,12 @@ transfers are unchanged. No real trip data, source schema or Google writes chang
 
 
 Dinner is a daily meal obligation, not a sightseeing stop to postpone to tomorrow. “Dinner near hotel” may change time within its own day when verified constraints allow; never offer cross-day moves or skipping the meal. Use a time-only editor without a date chooser. Keep restaurant preference voting separate from meal scheduling and preserve the return journey and overnight hotel endpoint.
+
+## Constraint preparation status
+
+The [strict source-only constraint contract](scheduling-constraint-contract.md)
+and pure scheduling engine are now implemented. Editor models report missing
+IDs, unique route bindings and constraints, plus remaining source transaction
+work. The kernel's plans do not bypass the queue or mutate source. Do not claim
+that day moves, group skips or Undo are live until the production source adapter,
+write coordination, history/read-back and source/rendering gates are implemented.
