@@ -447,13 +447,13 @@
  .atlas-region-key::before{border-radius:2px;opacity:.6}
  .atlas-caption a{color:inherit;text-underline-offset:3px}
  @supports(grid-template-columns:subgrid){
-  .flight-passengers{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content max-content;column-gap:8px;margin:0 var(--card-action-inset) 8px}
+  .flight-passengers{display:grid;grid-template-columns:minmax(0,1fr) max-content fit-content(24%) fit-content(28%);column-gap:8px;margin:0 var(--card-action-inset) 8px}
   .flight-passengers .flight-party{display:grid;grid-template-columns:subgrid;grid-column:1/-1;margin:0 0 8px}
   .flight-passengers .flight-party>p{grid-column:1/-1}
   .flight-passengers .flight-passenger{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;gap:2px 8px}
   .flight-passenger>strong{min-width:0;overflow-wrap:anywhere}
-  .flight-passenger .flight-cabin{white-space:normal;min-width:0}
-  .flight-passenger .action{justify-self:stretch;margin-inline-start:0}
+  .flight-passenger .flight-cabin{white-space:normal;min-width:0;overflow-wrap:anywhere}
+  .flight-passenger .action{justify-self:stretch;margin-inline-start:0;min-width:0;white-space:normal;overflow-wrap:anywhere}
  }
  .address-line{display:flex;align-items:center;gap:.25rem;margin:0;line-height:var(--leading-heading);position:relative}
  .address-text{min-width:0}
@@ -480,6 +480,8 @@
  .journey-path,.journey-map-note{color:var(--muted)}
  .journey-map-references{margin:8px 0 0;padding:6px 8px;background:transparent}
  .journey-map-references summary,.journey-map-references a{font-size:var(--text-label)}
+ .agent-suggestion>summary{min-height:var(--action-size-dense)}
+ .journey-map-references>summary{min-height:var(--action-size-dense)}
  .journey-map-references a,.journey-leg-map{color:var(--muted);overflow-wrap:anywhere;font-size:var(--text-label)}
  .highlight-card.text-only{grid-column:1/-1}
  .highlight-card.text-only figure{margin:0}
@@ -627,13 +629,14 @@
  .dinner-option-list .dinner-restaurant>summary{display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 0;list-style:none;font-size:var(--text-support);font-weight:var(--weight-medium)}
  .dinner-option:has(>.dinner-vote-actions)>.dinner-restaurant>summary{padding-inline-end:62px}
  .dinner-restaurant>summary::-webkit-details-marker{display:none}
- .dinner-option-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .dinner-option-name{flex:1;min-width:0;overflow-wrap:anywhere}
  .dinner-cuisine{flex:none;max-width:30%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--border);border-radius:5px;padding:1px 5px;color:var(--muted);font-size:var(--text-micro);font-weight:var(--weight-normal)}
  .dinner-option-chevron{flex:none;color:var(--muted)}
  .dinner-restaurant[open]>summary .dinner-option-chevron{transform:rotate(90deg)}
  .dinner-restaurant-body{padding:4px 0 10px;font-size:var(--text-support)}
  .dinner-restaurant-body .dinner-photo{display:block;max-width:100%;max-height:160px;width:auto;border-radius:8px;margin-bottom:8px}
  .dinner-restaurant-body p{margin:5px 0}
+ .dinner-restaurant-body>a{display:inline-flex;align-items:center;min-height:var(--action-size-dense)}
  .dinner-voters .trip-participants{margin-inline-start:0}
  .dinner-restaurant-body .dinner-voters:empty{display:none}
  .dinner-vote-actions{position:absolute;top:6px;right:0;margin:0}

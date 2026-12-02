@@ -542,7 +542,7 @@ function checkAirlinePassengerStandard() {
   assert.deepEqual(calls,combinations.map(person=>person.id));
   assert.match(html,/\.flight-missing\{[^}]*border:1px dotted[^}]*border-radius:999px/,'Missing values retain the dotted capsule');
   assert.match(html,/\.flight-passenger \.action\[data-missing\]\{[^}]*border:1px dotted/,'Missing tickets retain the dotted button outline');
-  assert.match(html,/\.flight-passengers\{[^}]*grid-template-columns:minmax\(0,1fr\) max-content max-content max-content/,'Names can wrap while seat, cabin and ticket columns stay aligned');
+  assert.match(html,/\.flight-passengers\{[^}]*grid-template-columns:minmax\(0,1fr\) max-content fit-content\(24%\) fit-content\(28%\)/,'Names can wrap while seat, cabin and ticket columns stay aligned');
   assert.match(html,/\.flight-passengers \.flight-party\{[^}]*grid-template-columns:subgrid/,'Booking groups share the same passenger column widths');
   assert.match(html,/\.flight-passengers \.flight-passenger\{[^}]*grid-template-columns:subgrid/,'Passenger rows inherit the flight-wide columns');
   console.log('All-airline passenger standard passed in day and Bookings views, both languages, with missing and mixed classes.');

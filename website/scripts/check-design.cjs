@@ -207,6 +207,9 @@ function auditSource(html) {
   binding('.flight-passenger .action', 'justify-self', 'stretch');
   binding('.booking-secondary>summary', 'min-height', 'var(--action-size-dense)');
   binding('.guide-photo-sources a', 'min-height', 'var(--action-size-dense)');
+  binding('.journey-map-references>summary', 'min-height', 'var(--action-size-dense)');
+  binding('.agent-suggestion>summary', 'min-height', 'var(--action-size-dense)');
+  binding('.dinner-restaurant-body>a', 'min-height', 'var(--action-size-dense)');
   binding('button', 'min-height', 'var(--action-size-nav)');
   binding('.flight-card .flight-party', 'margin', '0 var(--card-action-inset) 8px');
   binding('.flight-passengers', 'margin', '0 var(--card-action-inset) 8px');
