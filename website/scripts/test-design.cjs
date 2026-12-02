@@ -37,7 +37,11 @@ for (const [changed, id] of [
   [appended('.new-component{text-transform:uppercase}'), 'sentence-case'],
   [appended('button:focus{outline:none}'), 'focus'],
   [appended('body{overflow-x:hidden}'), 'page-overflow'],
-  [appended('@media(max-width:400px){.flight-seat-actions{padding:0}}'), 'component-binding'],
+  [appended('@media(max-width:400px){button.flight-seat{padding:0}}'), 'component-binding'],
+  [appended('button.flight-seat{gap:0}'), 'component-binding'],
+  [appended('button.flight-seat{min-height:var(--action-size-nav)}'), 'component-binding'],
+  [appended('button.flight-seat{font-size:var(--text-label)}'), 'component-binding'],
+  [appended('.flight-passengers{margin:0}'), 'component-binding'],
   [html.replace('prefers-reduced-motion:reduce', 'prefers-reduced-motion:no-preference'), 'reduced-motion'],
   [html.replace('initial-scale=1', 'initial-scale=1,user-scalable=no'), 'zoom'],
   [html.replace('initial-scale=1', 'initial-scale=1,maximum-scale=1.5'), 'zoom'],
@@ -65,7 +69,7 @@ function renderAudit({ controls = [], text = [], actions = [], cards = [], subgr
   root.scrollWidth = scrollWidth; root.lang = 'en'; root.dataset = { theme: 'light' };
   for (const node of [...controls, ...text]) if (!node.parentElement) node.parentElement = root;
   const document = { documentElement: root, activeElement: focus, elementFromPoint: () => top, querySelector: () => null,
-    getElementById: () => null, querySelectorAll: selector => selector.startsWith('a[href]') ? controls : selector === '.flight-seat-actions .action' ? actions : selector === '.flight-card' ? cards : text };
+    getElementById: () => null, querySelectorAll: selector => selector.startsWith('a[href]') ? controls : selector === 'button.flight-seat' ? actions : selector === '.flight-card' ? cards : text };
   const ctx = vm.createContext({ window: { innerWidth: width, innerHeight: 800 }, document, getComputedStyle: node => node.style, CSS: { supports: () => subgrid } });
   return JSON.parse(JSON.stringify(vm.runInContext('(' + auditRenderedUI.toString() + ')()', ctx)));
 }
@@ -94,13 +98,18 @@ clipped.scrollWidth = 200;
 assert.ok(renderAudit({ text: [clipped] }).failures.some(item => item.code === 'text-clipping'));
 const action = element('button', { text: 'Example seats', style: { paddingLeft: '0px' } });
 assert.ok(renderAudit({ controls: [action], actions: [action] }).failures.some(item => item.code === 'compact-action-spacing'));
-const card = element('details', { box: { left: 10 } });
-const insetAction = element('button', { text: 'Example seats', box: { left: 23 } });
+const card = element('details', { box: { left: 10, width: 300 } });
+const insetAction = element('button', { text: 'Example seat', box: { left: 90 } });
 insetAction.closest = selector => selector === '.flight-card' ? card : null;
-assert.deepEqual(renderAudit({ controls: [insetAction], actions: [insetAction] }).failures, []);
+assert.deepEqual(renderAudit({ controls: [insetAction], actions: [insetAction] }).failures, [], 'Seat-column buttons need not align to the card left inset');
 const flushAction = element('button', { text: 'Example seats', box: { left: 11 } });
 flushAction.closest = insetAction.closest;
-assert.ok(renderAudit({ controls: [flushAction], actions: [flushAction] }).failures.some(item => item.code === 'card-action-inset'));
+assert.ok(renderAudit({ controls: [flushAction], actions: [flushAction] }).failures.some(item => item.code === 'card-control-inset'));
+const overflowAction = element('button', { text: 'Example seat', box: { left: 285 } });
+overflowAction.closest = insetAction.closest;
+assert.ok(renderAudit({ controls: [overflowAction], actions: [overflowAction] }).failures.some(item => item.code === 'card-control-inset'));
+const shortSeat = element('button', { text: 'Example seat', box: { height: 24 } });
+assert.ok(renderAudit({ controls: [shortSeat], actions: [shortSeat] }).failures.some(item => item.code === 'compact-seat-target'));
 const rows = [0, 1].map(() => {
   const row = element('div');
   row.children = [0, 80, 150, 220].map(left => element('span', { box: { left } }));

@@ -55,15 +55,18 @@ function auditRenderedUI() {
   });
   // The spacing exception above is a geometric screen, not an accessibility certification.
   // An inline exception applies only to links in prose, not compact action buttons.
-  [...document.querySelectorAll('.flight-seat-actions .action')].filter(visible).forEach((button, index) => {
+  [...document.querySelectorAll('button.flight-seat')].filter(element => visible(element) && inScope(element)).forEach((button, index) => {
     const style = getComputedStyle(button), outer = button.closest('.flight-card');
     const vertical = [style.paddingTop, style.paddingBottom].map(parseFloat);
     const horizontal = [style.paddingLeft, style.paddingRight].map(parseFloat);
     const gap = parseFloat(style.columnGap || style.gap);
     if (vertical.some(value => value < 4 || value > 8) || horizontal.some(value => value < 8 || value > 12) || !Number.isFinite(gap) || gap < 4 || gap > 8) add(failures, 'compact-action-spacing', button, index);
+    if (rect(button).height < 28 || rect(button).width < 24) add(failures, 'compact-seat-target', button, index);
     if (outer) {
-      const inset = rect(button).left - rect(outer).left - parseFloat(getComputedStyle(outer).borderLeftWidth || 0);
-      if (inset < 8 || inset > 16) add(failures, 'card-action-inset', button, index, { inset });
+      const cardBox = rect(outer), buttonBox = rect(button), outerStyle = getComputedStyle(outer);
+      const leftInset = buttonBox.left - cardBox.left - parseFloat(outerStyle.borderLeftWidth || 0);
+      const rightInset = cardBox.right - buttonBox.right - parseFloat(outerStyle.borderRightWidth || 0);
+      if (leftInset < 8 || rightInset < 8) add(failures, 'card-control-inset', button, index, { leftInset, rightInset });
     }
   });
   [...document.querySelectorAll('.flight-card')].filter(visible).forEach((card, index) => {

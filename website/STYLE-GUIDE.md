@@ -84,6 +84,10 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
   receive the same treatment; check the narrow layout before release.
 
 - All current and future trips follow the [enforced flight widget standard](../docs/flight-widget-standard.md); supply new trip data through the existing shared component instead of creating a separate passenger layout.
+  When a verified seat layout exists, each assigned seat is a compact bordered
+  button in its passenger row opening the same flight popup. Omit the separate
+  Our seats action and extra action row. Unknown layouts and missing seats keep
+  noninteractive text/indicators; use shared typography, padding and focus rules.
 
 - Trip-menu participant portraits follow each trip's date/code as a compact, source-ordered stack of 24px circles, overlapping by 6px with a 2px rim matching the row background. Keep the trip link as the touch/keyboard target; portraits are not separate tiny buttons. Missing photos render empty outlined circles, without invented faces or initials. Use accessible bilingual names and a compact extra-person count after four portraits. Keep the current-trip tick immediately after the portrait stack using the normal row gap; never add an auto margin or expanding spacer there. Keep the popup compact (280px maximum, capped to the viewport) and preserve 44px trip-row targets. Trip code/date metadata uses a smaller 0.68rem regular weight so the trip name and portraits remain primary. Keep the entire row usable on a narrow screen; truncate only a long trip name. When the menu content width is 280px or less, compact the date from `Dec '26` to `Dec26`; retain the fuller date at wider widths and an accessible month/year label in both cases. Apply the same date format to archived trips. Membership, order and image keys come from Sheets, never booking-name inference or hardcoded trip branches. Images stay in GitHub; preserve the original app picture when preparing portrait crops.
 

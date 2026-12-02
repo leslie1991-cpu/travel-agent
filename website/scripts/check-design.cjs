@@ -198,10 +198,11 @@ function auditSource(html) {
   binding('.attraction-guide .guide-section>summary', 'font-weight', 'var(--weight-medium)');
   binding('.attraction-guide .guide-section-body p', 'font-size', 'var(--text-main)');
   binding('.attraction-guide .guide-section-body p', 'line-height', 'var(--leading-body)');
-  binding('.flight-seat-actions', 'padding', 'var(--card-action-space-before) var(--card-action-inset) var(--card-action-space-after)');
-  binding('.flight-seat-actions .action', 'padding', 'var(--compact-action-pad-block) var(--compact-action-pad-inline)');
-  binding('.flight-seat-actions .action', 'gap', 'var(--compact-action-gap)');
-  binding('.flight-seat-actions .action', 'min-height', 'var(--action-size-compact)');
+  binding('button.flight-seat', 'padding', 'var(--compact-action-pad-block) var(--compact-action-pad-inline)');
+  binding('button.flight-seat', 'gap', 'var(--compact-action-gap)');
+  binding('button.flight-seat', 'min-height', 'var(--action-size-dense)');
+  binding('button.flight-seat', 'font-size', 'var(--text-support)');
+  binding('button.flight-seat', 'font-weight', 'var(--weight-label)');
   binding('.flight-passenger .action', 'min-height', 'var(--action-size-dense)');
   binding('button', 'min-height', 'var(--action-size-nav)');
   binding('.flight-card .flight-party', 'margin', '0 var(--card-action-inset) 8px');

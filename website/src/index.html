@@ -358,8 +358,8 @@
  .flight-passenger{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin:3px 0;font-size:var(--text-support)}
  .flight-seat,.flight-cabin{display:inline-flex;align-items:center;gap:3px;color:var(--muted);white-space:nowrap}
  :root{--compact-action-pad-block:6px;--compact-action-pad-inline:10px;--compact-action-gap:6px;--card-action-inset:12px;--card-action-space-before:8px;--card-action-space-after:10px;--action-size-compact:32px;--action-size-dense:28px;--action-size-nav:44px;--focus-color:var(--ink);--focus-width:2px;--focus-offset:3px}
- .flight-seat-actions{padding:var(--card-action-space-before) var(--card-action-inset) var(--card-action-space-after)}
- .flight-seat-actions .action{min-height:var(--action-size-compact);padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);gap:var(--compact-action-gap);font-size:var(--text-label);font-weight:var(--weight-label);line-height:var(--leading-compact)}
+ button.flight-seat{min-height:var(--action-size-dense);padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);gap:var(--compact-action-gap);font-size:var(--text-support);font-weight:var(--weight-label);line-height:var(--leading-compact);border:1px solid var(--border);border-radius:7px;background:var(--card)}
+ button.flight-seat:hover{border-color:var(--primary);color:var(--ink)}
  .flight-seats-dialog{width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--border);border-radius:18px;background:var(--paper);color:var(--ink);overflow:auto;box-shadow:0 20px 80px #0003}
  .flight-seats-dialog::backdrop{background:#0006;backdrop-filter:blur(3px)}
  .seat-popup-content{padding:clamp(16px,4vw,28px)}
@@ -851,13 +851,16 @@ function flightCabin(value){
  return '';
 }
 // All airlines and both booking views use this passenger row. Source metadata stays untouched.
-function flightPassenger(person){
+function flightPassenger(person,{flightIndex}={}){
  const cabin=flightCabin(person.cabin);
  const missing='<span class="flight-missing">'+local('Missing','缺失')+'</span>';
  const seat=String(person.seat??'').trim();
+ const seatContent=lineIcon('seat')+(seat?esc(seat.replace(/^(\d+)\s*([A-Z])$/i,'$1 $2')):missing);
+ const seatControl=seat&&Number.isSafeInteger(flightIndex)&&flightIndex>=0?
+  '<button type="button" class="flight-seat" data-seat-flight="'+flightIndex+'" aria-haspopup="dialog" aria-label="'+esc(local('View seat map · Seat ','查看座位图 · 座位 ')+seat)+'">'+seatContent+'</button>':
+  '<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+(seat||local('missing','缺失')))+'">'+seatContent+'</span>';
  return '<div class="flight-passenger"><strong>'+travellerIdentity(person.id,bilingual(person.en,person.zh),person.portrait)+'</strong>'+
-  '<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+(seat||local('missing','缺失')))+'">'+
-   lineIcon('seat')+(seat?esc(seat.replace(/^(\d+)\s*([A-Z])$/i,'$1 $2')):missing)+'</span>'+
+  seatControl+
   '<span class="flight-cabin" aria-label="'+esc(local('Cabin ','舱位 ')+(cabin||local('missing','缺失')))+'">'+lineIcon('cabin')+(cabin?esc(cabin):missing)+'</span>'+
   (person.ticket?documentLink(local('E-ticket','电子机票'),person.ticket):
    '<button type="button" class="action" data-missing="true" disabled aria-label="'+local('E-ticket missing','电子机票缺失')+'">'+local('E-ticket','电子机票')+'</button>')+'</div>';
@@ -920,6 +923,7 @@ function openFlightSeats(index){
 function flightCards(date,number,extra=''){
  const flights=tripData.sections.bookings?.flights??[];
  return flights.filter(flight=>(!date||flight.date===date)&&(!number||flight.number===number)).map(flight=>{
+  const flightIndex=flightSeatLayout(flight)?flights.indexOf(flight):undefined;
   const parties=new Map();
   for(const passenger of (flight.travellers??[]).filter(person=>[person.en,person.zh,person.seat,person.bookingCode,person.ticket].some(Boolean))){
    const key=passenger.bookingCode?.trim().toUpperCase()||'';
@@ -930,12 +934,11 @@ function flightCards(date,number,extra=''){
   return '<details class="travel-doc flight-card"><summary class="compact-row"><span>'+
    '<span class="flight-heading">'+flightHeading(flight)+'</span>'+
    '<span class="flight-time">'+flightTime(flight)+'</span></span></summary>'+
-   (flightSeatLayout(flight)?'<div class="flight-seat-actions"><button type="button" class="action compact-row" data-seat-flight="'+flights.indexOf(flight)+'">'+lineIcon('seat')+local('Our seats','我们的座位')+'</button></div>':'')+
    '<div class="flight-passengers">'+[...parties].map(([reference,passengers])=>{
     return '<div class="flight-party"><p>'+
     (reference?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+reference)+'">'+esc(reference)+'</strong>':
      local('Booking reference not on file','尚未收录预订编号'))+'</p>'+
-    passengers.map(flightPassenger).join('')+'</div>';
+    passengers.map(person=>flightPassenger(person,{flightIndex})).join('')+'</div>';
    }).join('')+'</div>'+extra+'</details>';
  }).join('');
 }

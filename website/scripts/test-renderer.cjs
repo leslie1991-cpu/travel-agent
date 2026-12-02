@@ -1585,6 +1585,58 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  }
 }
 
+// A verified passenger seat is the popup action; it must not add a separate row.
+{
+ const travellers=['12A','12B','12C','12D'].map((seat,index)=>({en:'Traveller '+index,zh:'旅客'+index,seat,cabin:'Economy',bookingCode:index<2?'PARTY-A':'PARTY-B',ticket:'https://example.org/ticket-'+index}));
+ travellers.push({en:'Pending traveller',zh:'待定旅客',bookingCode:'PARTY-B'});
+ const flight={number:'XY202',date:'2099-01-02',time:'09:00',route:'A → B',routeZh:'甲 → 乙',aircraftLayout:{seatGroups:[['A','B'],['C','D']]},travellers};
+ const flights=[{...flight,number:'XY101',date:'2099-01-01',travellers:[]},flight];
+ const tripData={sections:{bookings:{flights}}},before=JSON.stringify(tripData);
+ const ctx=renderer(['flightCards','flightHeading','flightTime','flightPassenger','flightCabin','formatTimes','lineIcon','externalUrl','documentLink'],{tripData,panel:{addEventListener(){}}});
+ for(const language of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=language;
+  for(const args of [[],[flight.date],[flight.date,flight.number]]){
+   const card=ctx.flightCards(...args);
+   assert.doesNotMatch(card,/flight-seat-actions|Our seats|我们的座位/,'The seat popup never adds a standalone action');
+   const rows=[...card.matchAll(/<div class="flight-passenger">([\s\S]*?)<\/div>/g)].map(match=>match[1]);
+   assert.equal(rows.length,travellers.length);
+   assert.equal((card.match(/data-seat-flight="1"/g)??[]).length,4,'All assigned passengers target the original source flight index');
+   rows.forEach((row,index)=>{
+    assert.deepEqual([...row.matchAll(/class="(flight-seat|flight-cabin|action)"/g)].map(match=>match[1]),['flight-seat','flight-cabin','action'],'Inline action retains the existing passenger grid columns');
+    const original=ctx.flightPassenger(travellers[index]);
+    assert.equal(row.slice(row.indexOf('<span class="flight-cabin"')),original.slice(original.indexOf('<span class="flight-cabin"')).replace(/<\/div>$/,''),'Cabin and ticket rendering stays unchanged');
+    if(index<4){
+     const button=row.match(/<button\b[^>]*class="flight-seat"[^>]*>([\s\S]*?)<\/button>/);
+     assert.ok(button,'Recorded seat is a native button');
+     assert.match(button[0],/type="button"/);assert.match(button[0],/data-seat-flight="1"/);assert.match(button[0],/aria-haspopup="dialog"/);
+     assert.match(button[0],/aria-label="[^"]+"/);assert.doesNotMatch(button[0],/role="img"|disabled|tabindex="-1"/,'Native button supports keyboard focus and activation');
+     assert.ok(button[1].includes(ctx.lineIcon('seat')));assert.ok(button[1].includes(travellers[index].seat.replace(/^(\d+)([A-Z])$/,'$1 $2')));
+    }else{
+     assert.match(row,/<span class="flight-seat"/);assert.doesNotMatch(row,/data-seat-flight/);assert.match(row,/class="flight-missing"/,'Missing seat retains its dotted noninteractive indicator');
+    }
+   });
+  }
+  const saved=JSON.stringify(flight);
+  for(const changes of [{scope:'pre-trip'},{aircraftLayout:undefined},{aircraftLayout:{seatGroups:[['A','A']]}},{travellers:[{en:'Missing seat',zh:'缺失座位'}]}]){
+   Object.assign(flight,changes);const card=ctx.flightCards(flight.date,flight.number);
+   assert.doesNotMatch(card,/data-seat-flight|<button[^>]*class="flight-seat"/,'Unverified, unknown and pre-trip seats do not open a diagram');
+   assert.match(card,/<span class="flight-seat"/);
+   for(const key of Object.keys(flight))delete flight[key];Object.assign(flight,JSON.parse(saved));
+  }
+ }
+ assert.equal(JSON.stringify(tripData),before,'Seat actions preserve all source records');
+ const handlers=[],opened=[];
+ ctx.panel={addEventListener(type,handler){if(type==='click')handlers.push(handler);}};
+ ctx.openFlightSeats=index=>opened.push(index);
+ const listenerStart=script.indexOf("panel.addEventListener('click',async event=>{\n const seatButton=");
+ assert.ok(listenerStart>=0,'Seat action uses the shared delegated click handler');
+ vm.runInContext(script.slice(listenerStart,script.indexOf('\nfunction flightCabin(',listenerStart)),ctx);
+ assert.equal(handlers.length,1);
+ for(let index=0;index<4;index++)handlers[0]({target:{closest(selector){assert.equal(selector,'[data-seat-flight]');return {dataset:{seatFlight:'1'}};}}});
+ assert.deepEqual(opened,[1,1,1,1],'Clicks on every passenger seat route to the same flight popup');
+ console.log('Inline seat buttons passed: original source index, grouped passengers, native accessible actions, delegated routing, unchanged columns and unknown/pre-trip hiding in both languages and views.');
+}
+
 // Snapshot age is elapsed time from the displayed snapshot, never a fresh Sheets read.
 {
  const target={textContent:'',hidden:false},stamp='2099-01-01T00:00:00Z',start=Date.parse(stamp);
