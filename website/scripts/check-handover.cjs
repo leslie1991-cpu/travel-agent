@@ -111,7 +111,7 @@ function fileReader(indexPath,indexDigest){
  }
  return id=>{
   const item=entries.get(id);if(!item)throw Error('Missing evidence');
-  const file=fs.realpathSync(path.join(root,item.file));if(path.dirname(file)!==root||fs.statSync(file).size>1000000)throw Error('Invalid evidence path or size');
+  const file=fs.realpathSync(path.join(root,item.file));if(path.dirname(file)!==root||fs.statSync(file).size>64*1024*1024)throw Error('Invalid evidence path or size');
   const data=fs.readFileSync(file);if(sha(data)!==item.sha256)throw Error('Evidence digest mismatch');return JSON.parse(data);
  };
 }

@@ -84,7 +84,7 @@ Required checks are `dependencies`, `regression`, `ci`,
 The index is exact `{v:1,items:[{id,file,sha256},...]}`. Files are JSON reports
 beside the index, named without directory separators. Duplicate identities,
 path traversal, symlink escapes, unreadable files, changed bytes and oversized
-reports fail. The index itself must match the packet's `indexDigest`. Never
+artifacts over 64 MiB fail. The index itself must match the packet's `indexDigest`. Never
 commit this index or raw source evidence to GitHub. A local file's readability
 is not proof that Work Chat can read it.
 
