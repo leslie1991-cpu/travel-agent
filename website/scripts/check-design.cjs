@@ -204,6 +204,9 @@ function auditSource(html) {
   binding('button.flight-seat', 'font-size', 'var(--text-support)');
   binding('button.flight-seat', 'font-weight', 'var(--weight-label)');
   binding('.flight-passenger .action', 'min-height', 'var(--action-size-dense)');
+  binding('.flight-passenger .action', 'justify-self', 'stretch');
+  binding('.booking-secondary>summary', 'min-height', 'var(--action-size-dense)');
+  binding('.guide-photo-sources a', 'min-height', 'var(--action-size-dense)');
   binding('button', 'min-height', 'var(--action-size-nav)');
   binding('.flight-card .flight-party', 'margin', '0 var(--card-action-inset) 8px');
   binding('.flight-passengers', 'margin', '0 var(--card-action-inset) 8px');

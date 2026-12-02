@@ -68,7 +68,7 @@
  .overview-weather[hidden]{display:none}
  .overview-meta{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:var(--text-label)}
  .line-icon{width:17px;height:17px;flex:none;vertical-align:middle}.tab-icon .line-icon{width:21px;height:21px}
- .bottom-nav button{font-weight:var(--weight-medium)}.overview-row .row-copy .weather-summary{font-size:var(--text-micro);opacity:.85}
+ .bottom-nav button{font-weight:var(--weight-medium)}.overview-row .row-copy .weather-summary{font-size:var(--text-micro);opacity:.9}
  .booking-intro{position:relative;isolation:isolate;padding-top:12px;min-height:69px}.booking-intro h2{margin:2px 0 9px}.booking-art{position:absolute;right:0;top:0;width:36%;height:74px;object-fit:contain;z-index:-1}
  .booking-action summary{display:grid;grid-template-columns:22px 1fr 14px;gap:8px;align-items:center;list-style:none}.booking-action summary::-webkit-details-marker{display:none}.booking-action summary:after{content:"›";font-size:var(--icon-control)}.booking-action[open] summary:after{content:"⌄"}.booking-action summary small{display:block;font-weight:var(--weight-normal);letter-spacing:0;text-transform:none;color:inherit;margin-top:2px}
   .transfer-timeline{--transfer-rail-gap:17px;--transfer-card-inset:9px;margin:11px 0 0 10px;padding-inline-start:var(--transfer-rail-gap);border-inline-start:1px solid var(--border)}
@@ -151,7 +151,7 @@
  .guide-photo figcaption>strong{display:block;font-weight:var(--weight-medium);overflow-wrap:anywhere}
  .attraction-guide .guide-section-body .guide-photo figcaption p{margin:5px 0 0;font-size:var(--text-support);font-weight:var(--weight-normal);line-height:var(--leading-body);overflow-wrap:anywhere}
  .attraction-guide .guide-section-body .guide-photo figcaption .closure-warning{font-weight:var(--weight-medium)}
- .guide-photo-sources{display:block;margin-top:5px;font-size:var(--text-label)}.guide-photo-sources a{color:var(--muted);overflow-wrap:anywhere}
+ .guide-photo-sources{display:block;margin-top:5px;font-size:var(--text-label)}.guide-photo-sources a{display:inline-flex;align-items:center;min-height:var(--action-size-dense);color:var(--muted);overflow-wrap:anywhere}
  @container(min-width:420px){.guide-photo-grid.is-three{grid-template-columns:repeat(3,minmax(0,1fr))}}
  .attraction-guide .guide-section-body .highlight-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:0 0 8px}
  .attraction-guide .guide-section-body .highlight-card.text-only{padding:8px 0;border-block-end:1px solid var(--border)}
@@ -453,7 +453,7 @@
   .flight-passengers .flight-passenger{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;gap:2px 8px}
   .flight-passenger>strong{min-width:0;overflow-wrap:anywhere}
   .flight-passenger .flight-cabin{white-space:normal;min-width:0}
-  .flight-passenger .action{justify-self:end}
+  .flight-passenger .action{justify-self:stretch;margin-inline-start:0}
  }
  .address-line{display:flex;align-items:center;gap:.25rem;margin:0;line-height:var(--leading-heading);position:relative}
  .address-text{min-width:0}
@@ -550,7 +550,7 @@
 .booking-record-state{font-size:var(--text-label);color:var(--muted);margin:6px 0}
 .booking-document-missing{font-size:var(--text-label);color:var(--muted)}
 .booking-secondary{padding:10px 0;margin:0;border:0;border-bottom:1px solid var(--border);background:transparent;border-radius:0}
-.booking-secondary>summary{font-weight:var(--weight-label);font-size:var(--text-support)}
+.booking-secondary>summary{display:list-item;min-height:var(--action-size-dense);font-weight:var(--weight-label);font-size:var(--text-support)}
 .booking-secondary .finance-card{margin-top:10px}
 .booking-empty{font-size:var(--text-support);color:var(--muted);padding:8px 3px;margin:0}
 @media(max-width:380px){.booking-record-body{padding-inline-start:12px}.booking-fold>summary{gap:7px}.booking-attention-count{max-width:38%}}
