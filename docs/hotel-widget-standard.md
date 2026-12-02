@@ -7,11 +7,16 @@ not change Sheets, source records, public export permissions or release gates.
 The user's requested reference has:
 
 - The shortened hotel name and total night count in the heading.
-- The recorded Prepaid label, followed by a middle dot and a space, then the
-  four existing amenity icons: `Prepaid · [icons]`. Use one separator only.
+- Keep payment labels out of every heading. The hotel name/night count is
+  followed by one middle dot and the four amenity icons. Pending and not-booked
+  warnings remain visible in headings.
 - No Confirmed label and no separate stay-date range.
 - One booking-cost line in the shared font family, retaining the dynamically
-  calculated per-person nightly amount and original currency.
+  calculated per-person nightly amount and original currency. Append the recorded
+  payment label on that same line, for example
+  `SGD$2,000.00 ($250.00/pp/night) · Prepaid`. Use the bilingual label and one middle
+  dot. When no cost exists, show only the recorded payment label in the body;
+  never invent an amount or a missing-price placeholder.
 - Both English and local-language addresses, with their copy controls. Shorten
   display/copy text to the useful city, street number and building; omit
   redundant province, postal code and floor where the destination can be
@@ -31,4 +36,4 @@ Keep all omitted fields in their authoritative source. Never infer payment,
 amenity availability, times or prices. The reference page uses the actual shared accommodation renderer. Keep pending
 and not-booked states visible; omit only redundant confirmation labels.
 
-Local review: http://127.0.0.1:8080/hotel-standard/
+Local review: use `/hotel-standard/` on the current private preview server.

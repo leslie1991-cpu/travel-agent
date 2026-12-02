@@ -269,7 +269,7 @@
  .stay-widget{border-radius:14px}
  .stay-widget>summary{font-size:var(--text-stop);color:var(--ink)}
  .stay-widget .stay-timing{font-size:var(--text-label);white-space:nowrap;overflow-x:auto}
- .stay-cost{font-variant-numeric:tabular-nums;font-size:var(--text-support);white-space:nowrap;overflow-x:auto}
+ .stay-cost{font-variant-numeric:tabular-nums;font-size:var(--text-support);white-space:normal}
  .stay-widget .doc-actions .action{min-height:28px;padding:3px 7px;font-size:var(--text-label)}
  .stay-widget>summary::before{content:'';flex:none;border-block:4px solid transparent;border-inline-start:5px solid currentColor}
  .stay-widget[open]>summary::before{transform:rotate(90deg)}
@@ -296,6 +296,7 @@
  .accommodation-card>summary{cursor:pointer;min-height:44px}
  .stay-widget[open]>summary{min-height:32px}
  .stay-widget .stay-cost{margin:2px 0 6px}
+.stay-cost .stay-payment{display:inline-block;white-space:nowrap}
  .accommodation-card>summary small{display:block;margin-top:2px;text-transform:none;letter-spacing:normal;color:var(--muted)}
  .finance-card{padding:16px;margin:10px 0 14px}
  .finance-card h3{margin:0 0 12px;color:var(--ink);font-size:1.125rem}
@@ -615,7 +616,8 @@ function hotelBookingDetails(hotel){
 }
 function hotelCard(hotel){
  const linked=Object.entries(tripData.sections.stays??{}).find(([,stay])=>stay.bookingHotel);
- const stay=linked?{name:linked[0],...linked[1]}:
+ const day=linked&&trip.find(day=>day.lodging?.split(/ — | · /,1)[0]===linked[0]);
+ const stay=day?stayFor(day):linked?{name:linked[0],...linked[1]}:
   {name:hotel.name,nameZh:hotel.nameZh,address:[hotel.address,hotel.addressZh].filter(Boolean),bookingHotel:true};
  return accommodationWidget(stay,lineIcon('bed')+esc(stayName(stay))+stayAmenities(stay.amenities),{context:'standalone'});
 }
@@ -746,7 +748,7 @@ function accommodationCards(){
    const checkOut=new Date(Date.parse(last.date)+86400000);
    const nights=Math.round((checkOut-new Date(first.date))/86400000);
    const nightLabel=nights+local(nights===1?' night':' nights','晚');
-   const status=stayDisplayLabel(first.lodging.split(/ — | · /).slice(1).filter(label=>label.trim().toUpperCase()!=='CONFIRMED').map(label=>{
+   const status=stayDisplayLabel(first.lodging.split(/ — | · /).slice(1).filter(label=>!/^(?:CONFIRMED|PREPAID|PAY AT PROPERTY|PAY AT CHECKOUT|POST[ -]?PAID)$/i.test(label.trim())).map(label=>{
     const labels={PREPAID:'已预付',SHORTLISTED:'候选','NOT BOOKED':'尚未预订',PENDING:'待确认','PAY AT PROPERTY':'到店付款','PAY AT CHECKOUT':'退房时付款'};
     return local(label,labels[label.trim().toUpperCase()]??label);
    }).join(' · '));
@@ -978,12 +980,7 @@ function bookingRequirementDetails(item,record){
 function bookingStayCard(record,extra){
  const {first,last}=record.period,stay=stayFor(first);
  const nights=Math.round((Date.parse(last.date)-Date.parse(first.date))/86400000)+1;
- const state=record.state==='booked'?'':bookingStateLabel(record.state);
- const labels=first.lodging.split(/ — | · /).slice(1).map(label=>{
-  const values={PREPAID:['Prepaid','已预付'],'PAY AT PROPERTY':['Pay at hotel','到店付款'],'PAY AT CHECKOUT':['Pay at checkout','退房时付款'],'POST PAID':['Pay at hotel','到店付款']};
-  return values[label.trim().toUpperCase()]?text(values[label.trim().toUpperCase()]):'';
- }).filter(Boolean);
- const status=state||labels.join(' · ');
+ const status=record.state==='booked'?'':bookingStateLabel(record.state);
  const summary=lineIcon('bed')+'<span><strong>'+esc(stayName(stay))+' ('+nights+local(nights===1?' night':' nights','晚')+')</strong>'+
   (status?' <span class="stay-status"><span class="stay-separator" aria-hidden="true">·</span> '+esc(status)+'</span>':'')+' '+stayAmenities(stay.amenities)+'</span>';
  return accommodationWidget(stay,summary,{context:'bookings',extra});
@@ -1213,7 +1210,10 @@ function mapsButton(label,url,mode){
 function stayFor(day){
  const lodging=trip.find(entry=>entry.date===day.date)?.lodging??day.lodging;
  const name=lodging?.split(/ — | · /,1)[0];
- return {name,...tripData.sections.stays?.[name]};
+ const payment=/\bPREPAID\b/i.test(lodging??'')?local('Prepaid','已预付')
+  :/PAY AT CHECKOUT/i.test(lodging??'')?local('Pay at checkout','退房时付款')
+  :/PAY AT PROPERTY|POST[ -]?PAID/i.test(lodging??'')?local('Pay at hotel','到店付款'):'';
+ return {name,...tripData.sections.stays?.[name],paymentLabel:payment};
 }
 function stayDisplayLabel(value){
  // Format only known booking labels; retain official names, references and source records.
@@ -1227,8 +1227,8 @@ function stayDisplayLabel(value){
 function stayName(stay){
  return stayDisplayLabel(text(stay.displayName)??bilingual(stay.name,stay.nameZh||stay.lodgingZh?.split(/ — | · /,1)[0]));
 }
-function stayCost(cost){
- if(!cost)return '';
+function stayCost(cost,payment=''){
+ if(!cost)return payment?'<p class="stay-payment">'+esc(payment)+'</p>':'';
  const {currency,totalMinor,travellers,nights}=cost;
  if(!Intl.supportedValuesOf('currency').includes(currency)||!Number.isSafeInteger(totalMinor)||totalMinor<0||
   !Number.isSafeInteger(travellers)||travellers<1||!Number.isSafeInteger(nights)||nights<1)return '';
@@ -1237,7 +1237,7 @@ function stayCost(cost){
  const number=value=>new Intl.NumberFormat(local('en-SG','zh-CN'),{minimumFractionDigits:digits,maximumFractionDigits:digits}).format(value);
  const symbol=new Intl.NumberFormat('en',{style:'currency',currency,currencyDisplay:'narrowSymbol'}).formatToParts(0).find(part=>part.type==='currency').value;
  const prefix=currency+(symbol===currency?' ':symbol);
- return '<p class="stay-cost">'+esc(prefix+number(amount)+' ('+symbol+number(amount/travellers/nights)+local('/pp/night)','/人/晚)'))+'</p>';
+ return '<p class="stay-cost">'+esc(prefix+number(amount)+' ('+symbol+number(amount/travellers/nights)+local('/pp/night)','/人/晚)'))+(payment?' <span class="stay-payment">· '+esc(payment)+'</span>':'')+'</p>';
 }
 function compactStayAddress(address){
  const original=String(address??'').trim();
@@ -1257,14 +1257,14 @@ function compactStayAddress(address){
  }
  return original;
 }
-function stayDetails({name,nameZh,address,bookingHotel,cost}){
+function stayDetails({name,nameZh,address,bookingHotel,cost,paymentLabel}){
  const hotel=bookingHotel&&tripData.sections.bookings?.hotel;
  const voucher=hotel?.voucher;
  const sourceAddresses=[...new Set([...(address??[]),...(!address?.length&&hotel?[hotel.address,hotel.addressZh]:[])].filter(Boolean))];
  const addresses=sourceAddresses.map(compactStayAddress);
  const destination=usesAmap()?(sourceAddresses[1]||sourceAddresses[0]||nameZh||name):
   sourceAddresses.length?name+' '+sourceAddresses[0]:name;
- return stayCost(cost)+addresses.map(copyableAddress).join('')+
+ return stayCost(cost,paymentLabel)+addresses.map(copyableAddress).join('')+
   '<div class="doc-actions">'+mapsButton(local('Find stay','查找住宿'),mapsDirections(destination))+
   documentLink(local('Open check-in voucher','打开入住凭证'),voucher)+'</div>'+
   (hotel?hotelBookingDetails(hotel):'');
@@ -1442,10 +1442,10 @@ function overnightLabel(index,{showAmenities=false,overview=false}={}){
    '</span><span class="stay-count">'+count+'</span></span>';
  }
 
- const payment=/PREPAID/i.test(booking)?local('Prepaid','已预付')
-  :/PAY AT CHECKOUT|PAY AT PROPERTY|POST[ -]?PAID/i.test(booking)?local('Pay at hotel','到店付款')
-  :/SHORTLISTED/i.test(booking)?local('Shortlisted','候选'):'';
- const status='('+number+'/'+total+local('','晚')+')'+(payment?' <span class="stay-payment"><span class="stay-separator" aria-hidden="true">·</span> '+payment+'</span>':'');
+ const pending=/SHORTLISTED/i.test(booking)?local('Shortlisted','候选')
+  :/NOT BOOKED/i.test(booking)?local('Not booked','尚未预订')
+  :/PENDING|TBC/i.test(booking)?local('To confirm','待确认'):'';
+ const status='('+number+'/'+total+local('','晚')+')'+(pending?' <span class="stay-status"><span class="stay-separator" aria-hidden="true">·</span> '+pending+'</span>':'');
  if(showAmenities&&stay.amenities)return '<span class="night-label has-amenities"><span class="stay-name" title="'+esc(name)+'">'+
   esc(name)+'</span><span>'+status+'</span>'+stayAmenities(stay.amenities)+'</span>';
  return '<span class="night-label">'+lineIcon('bed')+'<span class="stay-name" title="'+esc(name)+'">'+

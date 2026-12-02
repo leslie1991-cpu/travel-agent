@@ -309,8 +309,8 @@ function checkHotelWidgetStandard() {
   const tripData = { sections: { stays: { 'Example Hotel': stay }, bookings: { hotel } } };
   const before = JSON.stringify(tripData);
   const ctx = renderer(['stayFor', 'stayName', 'stayDisplayLabel', 'stayCost', 'stayDetails', 'compactStayAddress', 'stayWidget', 'accommodationWidget', 'stayAmenities', 'overnightLabel',
-    'accommodationCards', 'hotelCard', 'hotelBookingDetails', 'copyableAddress', 'documentLink', 'externalUrl', 'lineIcon', 'formatTimes',
-    'usesAmap', 'amapUrl', 'mapSearch', 'mapsDirections', 'mapsButton'], { trip: [day], tripData });
+    'accommodationCards', 'bookingStayCard', 'hotelCard', 'hotelBookingDetails', 'copyableAddress', 'documentLink', 'externalUrl', 'lineIcon', 'formatTimes',
+    'usesAmap', 'amapUrl', 'mapSearch', 'mapsDirections', 'mapsButton'], { trip: [day], tripData, bookingStateLabel:state=>state==='arrange'?'Not booked':'' });
   for (const language of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = language;
     ctx.tripData.sections.weather={Example:['Example City','示例市',1,2]};
@@ -326,10 +326,12 @@ function checkHotelWidgetStandard() {
       const widget = ctx.accommodationWidget(currentStay, '<strong>Example Hotel</strong>', { context });
       const summaryEnd = widget.indexOf('</summary>');
       assert.match(widget, /^<details class="[^"]*stay-widget[^\"]*"><summary class="compact-row">/);
-      assert.doesNotMatch(widget.slice(0, summaryEnd), /stay-cost|address-line|doc-actions/, 'Summary never expands into costs, addresses or buttons');
+      assert.doesNotMatch(widget.slice(0, summaryEnd), /Prepaid|已预付|stay-cost|address-line|doc-actions/, 'Summary never expands into costs, addresses or buttons');
       assert.doesNotMatch(widget, /<details[^>]*\bopen/);
       assert.equal((widget.match(/class="stay-cost"/g) ?? []).length, 1, 'Exactly one cost line in every context');
       assert.ok(widget.indexOf('class="stay-cost"') > summaryEnd);
+      assert.match(widget,language==='en'?/\/pp\/night\) <span class="stay-payment">· Prepaid/:/\/人\/晚\) <span class="stay-payment">· 已预付/);
+      assert.equal((widget.match(language==='en'?/Prepaid/g:/已预付/g)??[]).length,1,'Payment appears exactly once');
       assert.ok(widget.indexOf('class="stay-cost"') < widget.indexOf('class="address-line"'));
       assert.equal((widget.match(/class="address-line"/g) ?? []).length, 2, 'Both copyable addresses are retained');
       assert.equal((widget.match(/class="action external-route compact-row"/g) ?? []).length, 1, 'One compact map action');
@@ -348,6 +350,12 @@ function checkHotelWidgetStandard() {
     assert.doesNotMatch(output, /tel:/);
     assert.doesNotMatch(output, /voucher|undefined/);
     const bookings = ctx.accommodationCards();
+    const modern=ctx.bookingStayCard({period:{first:day,last:day},state:'booked'},'');
+    for(const card of [output,bookings,modern,ctx.hotelCard(hotel)]){
+      assert.doesNotMatch(card.slice(0,card.indexOf('</summary>')), /Prepaid|已预付/,'Every hotel headline is payment-free');
+      assert.match(card,language==='en'?/class="stay-payment">· Prepaid/:/class="stay-payment">· 已预付/);
+    }
+    assert.match(ctx.bookingStayCard({period:{first:day,last:day},state:'arrange'},'').split('</summary>')[0],/Not booked/,'Unsettled booking warning stays visible');
     assert.equal((bookings.match(/class="stay-cost"/g) ?? []).length, 1);
     assert.match(bookings, /stay-amenities/);
     assert.doesNotMatch(bookings, /Confirmed|已确认|Jan|2099|1月/, 'Hotel card omits confirmed label and repeated date range');
@@ -366,6 +374,10 @@ function checkHotelWidgetStandard() {
     assert.equal(JSON.stringify(details),originalDetails,'Compact presentation preserves booking terms and source fields');
 
     assert.equal(ctx.stayCost(), '', 'Missing cost is never invented');
+    const withoutCost=ctx.accommodationWidget({...currentStay,cost:undefined},'Example Hotel');
+    assert.doesNotMatch(withoutCost,/stay-cost|SGD|N\/A|TBC|\$0/);
+    assert.ok(withoutCost.includes(language==='en'?'Prepaid':'已预付'),'Recorded payment remains without an invented cost');
+    assert.match(ctx.stayCost(stay.cost,language==='en'?'Pay at hotel':'到店付款'),language==='en'?/· Pay at hotel/:/· 到店付款/);
     assert.equal(ctx.stayCost({ ...stay.cost, travellers: 0 }), '');
     for (const [cost, expected] of [
       [{ currency: 'SGD', totalMinor: 123457, travellers: 4, nights: 3 }, 'SGD$1,234.57 ($102.88'],
@@ -399,6 +411,16 @@ function checkHotelWidgetStandard() {
     assert.match(markup, /1 night/);
     assert.equal(JSON.stringify(day), original, 'Presentation never rewrites the source state');
   }
+  for(const [source,label] of [['PAY AT PROPERTY','Pay at hotel'],['PAY AT CHECKOUT','Pay at checkout'],['POST-PAID','Pay at hotel']]){
+    day.lodging='Example Hotel — '+source;
+    for(const markup of [ctx.stayWidget(day,ctx.overnightLabel(0,{showAmenities:true})),ctx.accommodationCards(),ctx.hotelCard(hotel)]){
+      assert.doesNotMatch(markup.slice(0,markup.indexOf('</summary>')),/Pay at hotel|Pay at checkout/);
+      assert.ok(markup.includes('· '+label),'Other recorded payment states follow the same cost-line rule');
+    }
+  }
+  day.lodging='Example Hotel — PREPAID';
+  assert.match(html,/\.stay-cost\{[^}]*white-space:normal/,'Longer cost/payment lines wrap naturally instead of scrolling');
+  assert.match(html,/\.stay-cost \.stay-payment\{[^}]*white-space:nowrap/,'Payment label stays together when it wraps');
   assert.equal(ctx.stayName({ displayName: 'JI Hotel · TBC' }), 'JI Hotel · To confirm');
   stay.displayName=['Example Hotel · TBC','示例酒店 · 待确认'];
   for(const language of ['en','zh-Hans']){
