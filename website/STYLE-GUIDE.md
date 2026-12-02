@@ -49,7 +49,7 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 ## Layout and media
 
 - Pair structured traveller names with the shared compact portrait-and-name component wherever a source participant ID is available. Use a 20px circular portrait, a 6px gap, inherited typography and natural name wrapping; no new line solely for the portrait. Portraits are decorative beside the readable name. Missing images retain blank rings. Preserve booking-source names and never match identities by fuzzy or translated name guesses.
-- Use [the shared user profile](../docs/user-profile-standard.md) immediately left of the hamburger. Guest has a small dotted empty circle and label; selected travellers use the existing source portrait or blank fallback. Keep restrained padding and 44px targets, shared typography, bilingual accessible names and visible focus. The dropdown contains the prepared travellers and Guest. Do not repeat identity pickers inside quizzes or dinner cards. Appearance is an icon-and-label menu row immediately after About.
+- Use [the shared user profile](../docs/user-profile-standard.md) immediately left of the hamburger. Guest has a small dotted circle with a muted head-and-shoulders silhouette and label; selected travellers use the existing source portrait or blank fallback. Keep restrained padding and 44px targets, shared typography, bilingual accessible names and visible focus. The dropdown contains the prepared travellers and Guest. Do not repeat identity pickers inside quizzes or dinner cards. Appearance is an icon-and-label menu row immediately after About.
 
 - Language is a presentation choice: keep the same cards, optional content,
   icons, clock values, artwork and actions, and retain the selected day, view

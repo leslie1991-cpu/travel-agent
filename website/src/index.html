@@ -624,7 +624,8 @@
  .dinner-vote-button:disabled{cursor:default;opacity:.65}
 
 #user-profile summary{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;font-size:var(--text-label);font-weight:var(--weight-medium);cursor:pointer}
-.profile-guest{display:inline-block;flex:none;width:24px;height:24px;border:1px dotted var(--muted);border-radius:50%}
+.profile-guest{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border:1px dotted var(--muted);border-radius:50%;color:var(--muted)}
+.profile-guest .line-icon{width:18px;height:18px}
 #user-profile .trip-participants{display:inline-flex}
 #user-profile .trip-avatar{margin:0}
 #user-profile .popup{width:180px;min-width:0;max-width:calc(100vw - 80px);right:0}
@@ -642,7 +643,7 @@
 .traveller-portrait .trip-participants{margin:0}
 .traveller-portrait .trip-avatar{inline-size:20px;block-size:20px;border-width:1px}
 .traveller-name{min-width:0;overflow-wrap:anywhere}
-</style></head><body data-trip="__TRIP_SLUG__"><main><header class="masthead"><div class="masthead-brand"><img src="/leslie-emily.jpeg" width="27" height="27" alt=""><span class="brand">Emilie Travel</span></div><div class="utilities"><button id="language" aria-label="Change language">EN | 中文</button><button id="reload-page" type="button" aria-label="Reload page"></button><details id="user-profile"><summary aria-label="Choose profile"><span class="profile-guest" aria-hidden="true"></span><span>Guest</span></summary><div class="popup"></div></details><details id="trip-menu"><summary aria-label="Menu">☰</summary><div class="popup"><strong id="switch-label">Present/Future Trips</strong>
+</style></head><body data-trip="__TRIP_SLUG__"><main><header class="masthead"><div class="masthead-brand"><img src="/leslie-emily.jpeg" width="27" height="27" alt=""><span class="brand">Emilie Travel</span></div><div class="utilities"><button id="language" aria-label="Change language">EN | 中文</button><button id="reload-page" type="button" aria-label="Reload page"></button><details id="user-profile"><summary aria-label="Choose profile"><span class="profile-guest" aria-hidden="true"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor" stroke="none"/><path d="M4 21v-2a8 8 0 0 1 16 0v2Z" fill="currentColor" stroke="none"/></svg></span><span>Guest</span></summary><div class="popup"></div></details><details id="trip-menu"><summary aria-label="Menu">☰</summary><div class="popup"><strong id="switch-label">Present/Future Trips</strong>
 <!--TRIP_LINKS-->
 <strong id="past-label">Past Trips</strong>
 <p id="past-status" role="status" hidden></p><button id="about-menu" type="button" data-view="about">About</button><button id="appearance" type="button" aria-label="Switch to dark mode"></button></div></details></div></header><div id="trip-range" hidden></div><h1 id="trip-title" hidden></h1><div id="day-heading" hidden></div><nav aria-label="Itinerary navigation" id="day-nav" hidden><div id="day-controls"></div></nav><section id="itinerary-fallback"><!--FALLBACK--></section><aside id="today" hidden></aside><article id="itinerary"></article></main><nav class="bottom-nav" aria-label="Views" hidden><button data-view="overview">Overview</button><button data-view="day">Day</button><button data-view="bookings">Bookings</button></nav><script id="trip-data" type="application/json"><!--TRIP_DATA--></script>
@@ -682,6 +683,7 @@ function dayDate(day){
 }
 function lineIcon(name, modifier=''){
  const paths={
+  profile:'<circle cx="12" cy="8" r="4" fill="currentColor" stroke="none"/><path d="M4 21v-2a8 8 0 0 1 16 0v2Z" fill="currentColor" stroke="none"/>',
   upvote:'<path d="m6 11 6-6 6 6M12 5v14"/>',
   edit:'<path d="m14 5 5 5M4 20l5-1L21 7a2.1 2.1 0 0 0-5-5L4 14v6Z"/>',
   close:'<path d="m6 6 12 12M18 6 6 18"/>',
@@ -2970,7 +2972,7 @@ function userProfile(){
  return profileParticipants().some(person=>person.id===id)?id:'';
 }
 function profileAvatar(person){
- return person?participantStrip([person],tripData.images,''):'<span class="profile-guest" aria-hidden="true"></span>';
+ return person?participantStrip([person],tripData.images,''):'<span class="profile-guest" aria-hidden="true">'+lineIcon('profile')+'</span>';
 }
 function travellerIdentity(id,name){
  const person=profileParticipants().find(person=>person.id===id),label=esc(text(name));

@@ -13,7 +13,7 @@ function runtime(store=new Map(),blocked=false){
 }
 const store=new Map([['emilie-quiz-player:example','beta'],['travel-dinner-player:example','gamma']]),a=runtime(store),before=JSON.stringify(a.ctx.fixture),dinner=a.ctx.fixture.sections.route[date].dinner;
 assert.equal(a.ctx.userProfile(),'','Independent legacy identities cannot choose a shared person silently');assert.equal(a.ctx.quizPlayer(),'device');assert.equal(a.ctx.dinnerVoteContext(dinner,date).player,'');
-assert.match(a.summary.innerHTML,/profile-guest/);assert.match(a.summary.innerHTML,/Guest/);assert.equal((a.popup.innerHTML.match(/data-user-profile=/g)||[]).length,5,'Four prepared people plus Guest');
+assert.match(a.summary.innerHTML,/profile-guest/);assert.match(a.ctx.profileAvatar(null),/<svg[^]*?<circle cx="12" cy="8" r="4"/,'Guest has a decorative head-and-shoulders silhouette');assert.match(a.summary.innerHTML,/Guest/);assert.equal((a.popup.innerHTML.match(/data-user-profile=/g)||[]).length,5,'Four prepared people plus Guest');
 assert.match(a.popup.innerHTML,/Alex &lt;A&gt;/);assert.match(a.popup.innerHTML,/\/images\/example\/profile.webp/);assert.match(a.popup.innerHTML,/trip-avatar is-empty/);
 const guest=a.ctx.quizState();a.ctx.quizAction('answer',{index:0,answer:1});assert.equal(guest.index,1);
 a.profile.listeners.click({target:{closest:()=>({dataset:{userProfile:'alpha'}})}});

@@ -1,7 +1,7 @@
 # Shared traveller profile
 
 The header's profile control sits immediately left of the hamburger. A new
-browser starts as Guest / 访客: a dotted empty circle and a compact label.
+browser starts as Guest / 访客: a dotted circle containing a quiet head-and-shoulders silhouette and a compact label.
 Opening it offers Guest and the current trip's prepared `overview.participants`
 in source order. Reuse their bilingual names, IDs, image keys and existing
 portrait fallback. Never infer people from bookings or hardcode a four-name list.
