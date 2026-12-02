@@ -152,6 +152,26 @@ const blocked={getItem(){throw Error('Blocked')},setItem(){throw Error('Quota or
 browser=freshRuntime(themed,blocked);assert.match(browser.quizDialogMarkup(),/Storage unavailable/);browser.quizAction('version','theme-0');browser.quizAction('select',0);browser.quizAction('submit');assert.equal(browser.quizState().index,1,'Storage errors retain a working in-memory quiz');
 browser.quizAction('choose');assert.match(browser.quizDialogMarkup(),/this visit only/);assert.match(browser.quizDialogMarkup(),/Continue/);
 stored.clear();browser=freshRuntime();browser.quizAction('version','theme-0');assert.equal(browser.quizState().complete,false,'Clearing browser data clears progress');
+// Complete the first and third themes, then reopen with only browser storage retained.
+const profileRecords=new Map(),profileStorage={getItem:key=>profileRecords.get(key)??null,setItem:(key,value)=>profileRecords.set(key,String(value)),removeItem:key=>profileRecords.delete(key)};
+let reopened=freshRuntime(themed,profileStorage);reopened.quizAction('player','alpha');
+for(const id of ['theme-0','theme-2']){
+ reopened.quizAction('version',id);
+ for(const question of reopened.currentQuiz().questions){reopened.quizAction('select',question.answer);reopened.quizAction('submit');}
+}
+reopened=freshRuntime(themed,profileStorage);
+assert.equal(reopened.quizPlayer(),'alpha');
+for(const language of ['en','zh-Hans']){
+ reopened.document.documentElement.lang=language;
+ const chooser=reopened.quizDialogMarkup();
+ assert.equal((chooser.match(/class="quiz-theme-card is-complete"/g)||[]).length,2,'Reopening restores exactly two completed themes');
+ for(const id of ['theme-0','theme-2'])assert.match(chooser,new RegExp('class="quiz-theme-card is-complete" data-quiz-open="'+id+'"'));
+ assert.match(chooser,/class="quiz-theme-card" data-quiz-open="theme-1"/,'Untaken second theme remains incomplete');
+}
+reopened.quizAction('player','beta');assert.doesNotMatch(reopened.quizDialogMarkup(),/is-complete/,'Another player sees none of the first player’s completions');
+reopened=freshRuntime(themed,profileStorage);assert.equal(reopened.quizPlayer(),'beta','Reopening remembers the most recently selected player');
+reopened.quizAction('player','alpha');assert.equal((reopened.quizDialogMarkup().match(/class="quiz-theme-card is-complete"/g)||[]).length,2,'Switching back restores both completed themes');
+console.log('Two-theme profile scenario passed: first and third themes remain done after reopening; second stays untaken; player switching preserves separate records in both languages.');
 console.log('Theme chooser and local progress passed: five source-authored reference sets, no count caption, chooser-first launch, done status, reload resume, best/latest scores, player/theme/trip isolation, stale/corrupt storage and quota/permission fallback. No account or device sync.');
 console.log('Ten-version collection passed: named Sheets rows, 100 unique bilingual questions, strict references/unknown fields, additive migration, version/order preservation, isolated scoring/retake/resume, all-version language parity and stale-version reset.');
 console.log('Trip quizzes passed: strict 10×4 bilingual schema/references, safe public export, preserved questions, final-only feedback, immediate progression, locked scoring, all-correct/all-wrong results, session resume, trip isolation, source refresh, retake and escaped accessible markup. Browser keyboard/geometry remains separate.');
