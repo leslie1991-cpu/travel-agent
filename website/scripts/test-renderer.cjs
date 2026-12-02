@@ -1246,7 +1246,9 @@ function checkParticipantStrip() {
   ctx.participantImageFallback({target:image});assert.deepEqual(classes,['is-empty']);assert.equal(image.removed,true);
   assert.equal(JSON.stringify({people,images}),before);
   assert.match(html,/\.trip-avatar\+\.trip-avatar\{margin-inline-start:-6px/);
-  assert.match(html,/width:min\(310px,calc\(100vw - 30px\)\)/);
+  assert.match(html,/width:min\(280px,calc\(100vw - 30px\)\)/);
+  assert.match(html,/#trip-menu a\[aria-current=page\]:after\{[^}]*margin-inline-start:0;flex:none/,'The active tick stays beside the participant stack');
+  assert.doesNotMatch(html,/#trip-menu a\[aria-current=page\]:after\{[^}]*margin(?:-left|-inline-start)?:auto/,'No expanding spacer between portraits and the active tick');
   assert.match(sourceForFunction('init'),/participantStrip\(data\.trips\[entry\.key\]/);
   console.log('Participant strips use source-ordered portraits/blank circles, bilingual accessible names, extra-person counts, missing-image fallback and immutable data. Browser geometry remains separate.');
 }
