@@ -80,6 +80,9 @@ function inventory(data) {
     if (sections.overview?.attractionPhotos !== undefined) {
       add(trip, 'photo-policy', { attractionPhotos: sections.overview.attractionPhotos }, { id: 'attraction-photos' });
     }
+    if (sections.overview?.flightPortraits !== undefined) {
+      add(trip, 'flight-portrait-policy', { flightPortraits: sections.overview.flightPortraits }, { id: 'flight-portraits' });
+    }
     if (sections.overview?.dailyTopics !== undefined) {
       add(trip, 'topic-policy', { dailyTopics: sections.overview.dailyTopics }, { id: 'daily-topics' });
     }

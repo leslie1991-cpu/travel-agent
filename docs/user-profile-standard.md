@@ -39,7 +39,7 @@ a selected portrait has an accessible bilingual profile name.
 storage fallback, menu structure, source immutability and event behavior using
 synthetic data. Real mobile/desktop rendering, touch, keyboard focus and
 bilingual/light-dark visual checks remain release gates. This UI needs no
-Sheets changes, introduces no new trip schema and never writes source data.
+Sheets changes for profile selection and never writes source data from the UI.
 External Travel Agent plugin synchronization remains pending until verified.
 
 ## Portraits beside names
@@ -52,10 +52,33 @@ a separate portrait row, initials or a repeated accessible name. Portraits are
 decorative when adjacent to text. Missing/broken photos retain a blank circle,
 including inside modals.
 
-Resolve only an exact current `overview.participants[].id`; unknown/unlinked
-records keep their original plain name. Do not infer a portrait from booking
+Resolve an exact current `overview.participants[].id`, or an explicit prepared
+flight traveller `portrait` image key. Booking-specific IDs may differ from the
+profile IDs; prepare their portrait links in Sheets rather than renaming people
+or adding hidden aliases in code. An explicit valid portrait key also works for
+an otherwise unknown booking ID. Unknown records without either source link
+keep their original plain name. Do not infer a portrait from booking
 names, translated labels or free prose. Flight names remain exactly the
 prepared booking display names, even when the participant profile name differs.
 Profile selection, scoring, bookings and stored source data remain unchanged.
 The profile chooser already pairs its source portrait and name; voter stacks
 stay compact instead of reintroducing their removed visible name list.
+
+Enforce source-linked portraits across flight rows, assigned-seat popups,
+profile/menu avatars, quiz results/leaderboards and dinner voter stacks using
+the shared identity and portrait components. Regressions cover all four
+prepared source portraits, both exact-ID and explicit-key booking links,
+unknown IDs without links, bilingual booking-name preservation and source
+immutability. Rendering cannot repair missing source links by guessing a person.
+
+Trips with a participant roster enable `overview.flightPortraits: "required"`
+in Website Data. Each flight passenger must then match an exact roster ID or
+supply an explicit resolvable `portrait` key. Keep booking IDs and names intact.
+An exact linked participant with no prepared image remains valid and shows the
+existing blank circle; do not invent a photo. A future non-roster traveller needs
+an explicit source portrait link or a prepared roster entry, never a name match.
+
+The release checker requires this policy for every trip with participants.
+Historical baselines without the policy remain readable for comparison;
+removing an enabled policy is an unapproved preservation change. Synthetic
+schema/export/preservation tests enforce those migration and identity boundaries.

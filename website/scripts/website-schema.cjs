@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants attractionPhotos quiz scheduleEditor dinnerVoting',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting',
   'overview.dinnerVoting': 'endpoint',
   'overview.scheduleEditor': 'endpoint',
   'overview.quiz': 'id title questions versionIds themes sync',
@@ -350,6 +350,7 @@ function sectionKeys(sections, trip, options) {
       if (name === 'overview' && value.timelineTiming !== undefined) assert.equal(value.timelineTiming, 'planned', 'Unsupported timeline timing policy');
       if (name === 'overview' && value.dailyTopics !== undefined) assert.equal(value.dailyTopics, 'required', 'Unsupported daily topic policy');
       if (name === 'overview' && value.attractionPhotos !== undefined) assert.equal(value.attractionPhotos, 'required', 'Unsupported attraction photo policy');
+      if (name === 'overview' && value.flightPortraits !== undefined) assert.equal(value.flightPortraits, 'required', 'Unsupported flight portrait policy');
       if (name === 'overview' && value.scheduleEditor !== undefined) {
         assert.ok(value.scheduleEditor && typeof value.scheduleEditor === 'object' && !Array.isArray(value.scheduleEditor), 'Expected schedule editor configuration: '+trip);
         assert.match(value.scheduleEditor.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed owner schedule editor endpoint: '+trip);
@@ -624,14 +625,25 @@ function dailyTopics(trip, label) {
 }
 module.exports.dailyTopics = dailyTopics;
 
-function participantImages(trip, label) {
-  for (const person of trip.sections.overview?.participants ?? []) {
+function participantImages(trip, label, { release = false } = {}) {
+  const participants = trip.sections.overview?.participants ?? [];
+  const required = trip.sections.overview?.flightPortraits === 'required';
+  if (release && participants.length) assert.ok(required,
+    'Release requires the flight portrait policy: ' + label + '/overview.flightPortraits');
+  const participantIds = new Set(participants.map(person => person.id));
+  for (const person of participants) {
     if (person.image !== undefined) assert.ok(Object.hasOwn(trip.images ?? {}, person.image), 'Unknown participant image key: ' + label + '/' + person.id);
   }
   for (const [flightIndex, flight] of (trip.sections.bookings?.flights ?? []).entries()) {
-    for (const [personIndex, person] of (flight.travellers ?? []).entries()) if (person.portrait !== undefined) {
-      assert.ok(Object.hasOwn(trip.images ?? {}, person.portrait), 'Unknown flight portrait image key: ' +
-        label + '/bookings.flights[' + flightIndex + '].travellers[' + personIndex + '].portrait');
+    for (const [personIndex, person] of (flight.travellers ?? []).entries()) {
+      const at = label + '/bookings.flights[' + flightIndex + '].travellers[' + personIndex + ']';
+      if (person.portrait !== undefined) {
+        assert.ok(Object.hasOwn(trip.images ?? {}, person.portrait), 'Unknown flight portrait image key: ' + at + '.portrait');
+      }
+      // Stable IDs or a prepared explicit image key link identities; names never do.
+      // A matching participant without a photo intentionally keeps its blank ring.
+      if (required && participants.length) assert.ok(participantIds.has(person.id) || person.portrait !== undefined,
+        'Unlinked flight traveller: ' + at + ' requires an exact overview participant ID or explicit portrait image key');
     }
   }
 }

@@ -75,7 +75,7 @@ for (const { key, href, flag } of data.registry) {
   schema.timelineTiming(data.trips[key], key);
   schema.bilingualTitles(data.trips[key], key);
   schema.dailyTopics(data.trips[key], key);
-  schema.participantImages(data.trips[key], key);
+  schema.participantImages(data.trips[key], key, { release });
   schema.attractionPhotos(data.trips[key], key);
   schema.bookingRecords(data.trips[key], key, { release });
   const overview = sections.overview;

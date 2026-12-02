@@ -436,6 +436,10 @@ uppercase seat letters). These public presentation fields do not authorize
 additional personal information or grant PDF access. Follow the
 [flight document workflow](../docs/flight-widget-standard.md#e-ticket-document-workflow-and-completeness-review)
 for corrected PDFs, shared booking documents and missing/access reviews.
+For trips with a participant roster, set `overview.flightPortraits: "required"`.
+Every flight traveller must resolve by exact participant ID or an explicit
+portrait key, including pre/post-trip flights. Release checks require the policy;
+preservation blocks removing it while allowing older baselines to be compared.
 Unexpected fields fail schema validation, even when they
 would be inside an omitted document. Keep cards collapsed by default and use synthetic passenger details,
 references and ticket URLs in GitHub, tests and screenshots.

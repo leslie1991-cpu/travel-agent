@@ -3,13 +3,13 @@ const html=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),scri
 const pair=(en,zh)=>[en,zh],date='2099-01-01';
 const fixture={images:{portrait:{path:'/images/example/profile.webp'}},days:[{date}],sections:{overview:{participants:['alpha','beta','gamma','delta'].map((id,i)=>({id,name:pair(i===0?'Alex <A>':'Person '+i,'旅伴'+i),...(i===0?{image:'portrait'}:{})})),quiz:{id:'example-quiz',title:pair('Quiz','测验'),questions:Array.from({length:10},(_,i)=>({id:'q'+i,prompt:pair('Question '+i,'问题'+i),options:[0,1,2,3].map(n=>pair('Option '+n,'选项'+n)),answer:0,explanation:pair('Context','背景'),source:{section:'overview',path:'/places'}}))}},route:{[date]:{dinner:{groups:[[pair('Food','美食'),[{name:'Restaurant A',source:'https://example.org/a'}]]]}}}}};
 function node(){return {innerHTML:'',open:false,attributes:{},listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},setAttribute(k,v){this.attributes[k]=v;},focus(){this.focused=true;},querySelector:()=>null,querySelectorAll:()=>[],classList:{add(){},toggle(){}}};}
-function runtime(store=new Map(),blocked=false){
+function runtime(store=new Map(),blocked=false,sourceFixture=fixture){
  const nodes=new Map(),element=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},summary=node(),popup=node(),profile=element('user-profile');
  profile.querySelector=selector=>selector==='summary'?summary:selector==='.popup'?popup:null;profile.contains=target=>target===profile||target===summary;
  const document={documentElement:{lang:'en',dataset:{}},listeners:{},getElementById:element,querySelector:()=>null,querySelectorAll:()=>[],addEventListener(type,fn){this.listeners[type]=fn;}};
  const ctx=vm.createContext({document,URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:false})},localStorage:{getItem:k=>{if(blocked)throw Error('Denied');return store.get(k)??null;},setItem:(k,v)=>{if(blocked)throw Error('Denied');store.set(k,v);},removeItem:k=>store.delete(k)}});
- vm.runInContext(script,ctx);ctx.fixture=structuredClone(fixture);vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",ctx);ctx.initUserProfile();
- return {ctx,store,document,summary,popup,profile,menu:element('trip-menu'),appearance:element('appearance')};
+ vm.runInContext(script,ctx);ctx.fixture=structuredClone(sourceFixture);vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",ctx);ctx.initUserProfile();
+ return {ctx,store,document,summary,popup,profile,panel:element('itinerary'),menu:element('trip-menu'),appearance:element('appearance')};
 }
 const store=new Map([['emilie-quiz-player:example','beta'],['travel-dinner-player:example','gamma']]),a=runtime(store),before=JSON.stringify(a.ctx.fixture),dinner=a.ctx.fixture.sections.route[date].dinner;
 assert.equal(a.ctx.userProfile(),'','Independent legacy identities cannot choose a shared person silently');assert.equal(a.ctx.quizPlayer(),'device');assert.equal(a.ctx.dinnerVoteContext(dinner,date).player,'');
@@ -44,10 +44,49 @@ const alpha=a.ctx.quizState();assert.equal(alpha.index,0);a.ctx.quizAction('answ
   const seats=a.ctx.flightSeatContent({date,number:'ZZ123',route:'A to B',routeZh:'甲至乙',aircraftLayout:{seatGroups:[['A','B'],['C','D']]},travellers:[passenger]});assert.match(seats,/traveller-identity/);assert.match(seats,/profile.webp/);
   const explicit=a.ctx.flightPassenger({...passenger,id:'different-booking-id',portrait:'portrait'});assert.match(explicit,/profile.webp/,'An explicit prepared portrait does not depend on a profile ID match');
  }
+ // Four prepared portraits must survive booking-specific IDs without name inference.
+ const completeFixture=structuredClone(fixture);
+ completeFixture.sections.overview.participants.forEach((person,index)=>{
+  person.image='prepared-'+index;completeFixture.images[person.image]={path:'/images/example/person-'+index+'.webp'};
+ });
+ const passengers=completeFixture.sections.overview.participants.map((person,index)=>({
+  id:index<2?person.id:'booking-person-'+index,en:'Passport person '+index,zh:'证件旅客 '+index,
+  seat:'12'+String.fromCharCode(65+index),cabin:'Economy',...(index>=2?{portrait:person.image}:{})
+ }));
+ completeFixture.sections.bookings={flights:[{date,number:'ZZ456',route:'Example to Sample',routeZh:'示例至样本',time:'09:00',
+  aircraftLayout:{seatGroups:[['A','B','C'],['D','E','F']]},travellers:passengers}]};
+ const four=runtime(new Map(),false,completeFixture),fourBefore=JSON.stringify(four.ctx.fixture);
+ const fourDinner=four.ctx.fixture.sections.route[date].dinner,fourChoice=four.ctx.dinnerVoteContext(fourDinner,date).choices[0];
+ for(const person of four.ctx.fixture.sections.overview.participants){
+  four.ctx.setUserProfile(person.id);while(!four.ctx.quizState().complete)four.ctx.quizAction('answer',{index:four.ctx.quizState().index,answer:0});
+  await four.ctx.castDinnerVote(fourDinner,date,fourChoice);
+ }
+ const voters=node();voters.dataset={dinnerVoters:fourChoice};const status=node(),fourBallot=node();fourBallot.querySelector=()=>status;
+ four.panel.querySelector=selector=>selector.startsWith('[data-dinner-ballot=')?fourBallot:null;
+ four.panel.querySelectorAll=selector=>selector==='[data-dinner-voters]'?[voters]:[];
+ for(const lang of ['en','zh-Hans']){
+  four.document.documentElement.lang=lang;
+  const flight=four.ctx.fixture.sections.bookings.flights[0],cards=four.ctx.flightCards(),seats=four.ctx.flightSeatContent(flight),board=four.ctx.quizLeaderboardMarkup();
+  four.ctx.renderUserProfile();four.ctx.mountDinnerVotes(fourDinner,date);
+  const menuStrip=four.ctx.participantStrip(four.ctx.profileParticipants(),four.ctx.fixture.images);
+  for(const [index,person] of four.ctx.fixture.sections.overview.participants.entries()){
+   const imagePath=four.ctx.fixture.images[person.image].path;
+   for(const [view,markup] of Object.entries({cards,seats,board,chooser:four.popup.innerHTML,menuStrip,voters:voters.innerHTML})){
+    assert.equal(markup.split(imagePath).length-1,1,'Prepared portrait appears once in '+view+' for source participant '+index);
+   }
+   assert.ok(cards.includes(lang==='en'?passengers[index].en:passengers[index].zh),'Flight cards preserve booking display names');
+   assert.ok(seats.includes(lang==='en'?passengers[index].en:passengers[index].zh),'Seat popups preserve booking display names');
+   four.ctx.setUserProfile(person.id);assert.match(four.summary.innerHTML,new RegExp('person-'+index+'\\.webp'));
+   assert.ok(four.ctx.quizMarkup().includes(imagePath),'Results use the currently selected prepared identity');
+  }
+  const unlinked=four.ctx.flightPassenger({id:'not-linked',en:'Alex <A>',zh:'旅伴0',seat:'14A'});
+  assert.doesNotMatch(unlinked,/traveller-portrait|person-0.webp/,'Matching booking names never invent a portrait link');
+ }
+ assert.equal(JSON.stringify(four.ctx.fixture),fourBefore,'Shared portrait rendering never changes source IDs, names, keys, bookings or quiz content');
  a.ctx.setUserProfile('alpha');while(!a.ctx.quizState().complete)a.ctx.quizAction('answer',{index:a.ctx.quizState().index,answer:0});
  const board=a.ctx.quizLeaderboardMarkup(),results=a.ctx.quizMarkup();assert.match(board,/<th scope="row"><span class="traveller-identity">/);assert.match(board,/profile.webp/);assert.match(results,/quiz-caption[^]*?traveller-identity/);
  assert.match(html,/dialog\.addEventListener\('error',participantImageFallback,true\)/,'Portrait fallbacks are wired inside modals too');
  assert.equal(JSON.stringify(a.ctx.fixture),before,'Selection never modifies source trip data');
  assert.doesNotMatch(html,/data-quiz-player|data-dinner-player/);assert.equal((html.match(/id="appearance"/g)||[]).length,1);assert.match(html,/<details id="user-profile">[\s\S]*?<\/details><details id="trip-menu">/);assert.match(html,/id="about-menu"[^>]*>About<\/button><button id="appearance"/);assert.match(html,/\.profile-guest\{[^}]*border:1px dotted/);
- console.log('Shared user profile passed: Guest/four source travellers, portraits/fallbacks, remembered identity, isolated quiz/vote ownership, legacy identity safety, pending votes, blocked storage, bilingual theme menu, dropdown keyboard/outside behavior and unchanged source. Browser geometry remains unverified.');
+ console.log('Shared user profile passed: Guest/four source travellers, four prepared portraits across exact-ID/explicit-key flight rows, seat popups, menus, quiz results/leaderboards and dinner voters; no name inference, source immutability, remembered identity, isolated quiz/vote ownership, legacy identity safety, pending votes, blocked storage, bilingual theme menu and dropdown keyboard/outside behavior. Browser geometry remains unverified.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

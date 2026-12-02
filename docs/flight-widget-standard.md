@@ -86,6 +86,11 @@ passenger `portrait` is a prepared image key, never an arbitrary URL. The source
 and export validators reject unexpected fields, malformed groups, contradictory
 assignments and unresolved portraits. Existing public-flight authorization still
 controls passenger names, assigned seats, booking references and e-ticket links.
+Trips with a participant roster require `overview.flightPortraits: "required"`
+before release. Resolve each passenger through an exact roster ID or an explicit
+portrait key; do not guess by display name or rename booking identities. This
+also covers connecting/pre-trip flights and passenger rows without a seat map.
+Historical baselines remain readable, and preservation blocks policy removal.
 
 Flight `aircraft`, `departureAirport`, `arrivalAirport`,
 `departureTerminalName`, `arrivalTerminalName`, `durationMinutes` and
