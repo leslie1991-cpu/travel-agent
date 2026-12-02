@@ -392,7 +392,7 @@
  .atlas-country-context{fill:color-mix(in srgb,var(--muted) 7%,var(--paper));stroke:var(--border);stroke-width:.75;vector-effect:non-scaling-stroke;pointer-events:none}
  .atlas-country-land{fill:color-mix(in srgb,var(--primary) 9%,var(--paper));stroke:var(--primary);stroke-width:2;vector-effect:non-scaling-stroke}
  .atlas-division-border{fill:none;stroke:var(--muted);stroke-width:.65;stroke-dasharray:3 2;vector-effect:non-scaling-stroke;pointer-events:none}
- .atlas-division-label{position:absolute;transform:translate(-50%,-50%);font-size:var(--text-micro);color:var(--muted);max-width:20%;text-align:center;line-height:var(--leading-label);pointer-events:none}
+ .atlas-division-label{position:absolute;transform:translate(-50%,-50%);font-size:var(--text-micro);color:var(--muted);white-space:nowrap;text-align:center;line-height:var(--leading-label);pointer-events:none}
  .atlas-place-dot{fill:var(--primary);stroke:var(--paper);stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
  .atlas-place-active{fill:none;stroke:var(--primary);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none}
  .atlas-visit-area{fill:var(--primary);fill-opacity:.25;stroke:var(--primary);stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
@@ -1318,8 +1318,8 @@ function atlasCountryMarkup(data,code,selected=0,allAreas=false){
  const neighbours=data.countries.filter(other=>other.code!==code&&other.bounds[0]<=x+width&&other.bounds[2]>=x&&other.bounds[1]<=y+height&&other.bounds[3]>=y);
  const context=neighbours.map(other=>'<path class="atlas-country-context" aria-hidden="true" data-context-country="'+other.code+'" d="'+other.path+'"/>').join('');
  const divisions=(country.divisions??[]).filter(d=>d.bounds[0]<=x+width&&d.bounds[2]>=x&&d.bounds[1]<=y+height&&d.bounds[3]>=y);
- const borders=divisions.map(d=>'<path class="atlas-division-border" aria-hidden="true" d="'+d.path+'"/>').join('');
- const divisionLabels=divisions.filter(d=>d.bounds[0]>=x&&d.bounds[2]<=x+width&&d.bounds[1]>=y&&d.bounds[3]<=y+height).sort((a,b)=>(b.bounds[2]-b.bounds[0])*(b.bounds[3]-b.bounds[1])-(a.bounds[2]-a.bounds[0])*(a.bounds[3]-a.bounds[1])).slice(0,10).map(d=>'<span class="atlas-division-label" hidden aria-hidden="true" data-region-width="'+(d.bounds[2]-d.bounds[0])/width+'" data-region-height="'+(d.bounds[3]-d.bounds[1])/height+'" style="left:'+((d.bounds[0]+d.bounds[2])/2-x)/width*100+'%;top:'+((d.bounds[1]+d.bounds[3])/2-y)/height*100+'%">'+esc(text(d.name))+'</span>').join('');
+ const borders=divisions.map((d,index)=>'<path class="atlas-division-border" data-region-id="'+index+'" aria-hidden="true" d="'+d.path+'"/>').join('');
+ const divisionLabels=divisions.filter(d=>d.bounds[0]>=x&&d.bounds[2]<=x+width&&d.bounds[1]>=y&&d.bounds[3]<=y+height).sort((a,b)=>(b.bounds[2]-b.bounds[0])*(b.bounds[3]-b.bounds[1])-(a.bounds[2]-a.bounds[0])*(a.bounds[3]-a.bounds[1])).slice(0,10).map(d=>'<span class="atlas-division-label" hidden aria-hidden="true" data-region-width="'+(d.bounds[2]-d.bounds[0])/width+'" data-region-height="'+(d.bounds[3]-d.bounds[1])/height+'" data-region-id="'+divisions.indexOf(d)+'" style="left:'+((d.bounds[0]+d.bounds[2])/2-x)/width*100+'%;top:'+((d.bounds[1]+d.bounds[3])/2-y)/height*100+'%">'+esc(text(d.name))+'</span>').join('');
  const scale=Math.max(width/800,height/500),radius=5*scale;
  const current=places[selected]??places[0];
  const placeLabels=places.map((place,index)=>({place,index})).filter(({place})=>place.point[0]>=x&&place.point[0]<=x+width&&place.point[1]>=y&&place.point[1]<=y+height).sort((a,b)=>Number(b.place===current)-Number(a.place===current)||(a.place.labelPriority??9)-(b.place.labelPriority??9)||a.index-b.index).map(({place,index})=>'<span class="atlas-place-label" hidden data-atlas-label="'+index+'" data-selected="'+(place===current)+'" data-x="'+(place.point[0]-x)/width+'" data-y="'+(place.point[1]-y)/height+'">'+esc(place.name)+'</span>').join('');
@@ -1348,6 +1348,25 @@ function atlasPlaceLabelLayout(entries,width,height){
  }
  return placed;
 }
+// A label's padded rectangle must lie wholly inside its own sourced polygon.
+// Check holes/concavities too, rather than only the region's bounding box.
+function atlasRegionLabelFits(path,box){
+ const rings=[...path.matchAll(/M([^M]+)Z/g)].map(match=>{const n=match[1].match(/-?\d+(?:\.\d+)?/g)?.map(Number)??[];return Array.from({length:n.length/2},(_,i)=>[n[i*2],n[i*2+1]]);});
+ if(!rings.length||rings.some(ring=>ring.length<3))return false;
+ const inside=(x,y)=>{let hit=false;for(const ring of rings)for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [a,b]=ring[i],[c,d]=ring[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)hit=!hit;}return hit;};
+ const left=box.x,right=box.x+box.width,top=box.y,bottom=box.y+box.height;
+ if(![[left,top],[right,top],[left,bottom],[right,bottom]].every(([x,y])=>inside(x,y)))return false;
+ // Liang–Barsky clipping detects any boundary crossing or enclosed hole.
+ for(const ring of rings)for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const [x,y]=ring[j],[endX,endY]=ring[i],dx=endX-x,dy=endY-y;
+  let low=0,high=1,crosses=true;
+  for(const [p,q]of [[-dx,x-left],[dx,right-x],[-dy,y-top],[dy,bottom-y]]){
+   if(p===0){if(q<0){crosses=false;break;}}else{const t=q/p;if(p<0)low=Math.max(low,t);else high=Math.min(high,t);if(low>high){crosses=false;break;}}
+  }
+  if(crosses)return false;
+ }
+ return true;
+}
 function atlasLayoutPlaceLabels(root){
  const map=root.querySelector('.atlas-country-map-wrap');if(!map?.querySelectorAll)return;
  const width=map.clientWidth,height=map.clientHeight;if(!width||!height)return;
@@ -1361,13 +1380,17 @@ function atlasLayoutPlaceLabels(root){
  for(const box of placed){const label=labels[box.index];label.style.left=box.x+'px';label.style.top=box.y+'px';label.hidden=false;}
  // Larger-region names get first choice; tiny territories and crowded names
  // yield instead of shrinking text or covering visited-place labels/dots.
- const frame=map.getBoundingClientRect(),divisionBoxes=[];
+ const frame=map.getBoundingClientRect(),divisionBoxes=[],svg=map.querySelector?.('.atlas-country-map');
+ const view=svg?.getAttribute('viewBox').split(/\s+/).map(Number),screen=svg?.getBoundingClientRect();
+ const scale=view&&screen?Math.min(screen.width/view[2],screen.height/view[3]):0;
  for(const label of map.querySelectorAll('.atlas-division-label')){
   label.hidden=false;const rect=label.getBoundingClientRect(),box={x:rect.left-frame.left,y:rect.top-frame.top,width:rect.width,height:rect.height};
   const intersects=other=>box.x<other.x+other.width+3&&box.x+box.width+3>other.x&&box.y<other.y+other.height+3&&box.y+box.height+3>other.y;
   const fitsRegion=rect.width<=Number(label.dataset.regionWidth)*width*.9&&rect.height<=Number(label.dataset.regionHeight)*height*.9;
+  const border=map.querySelector?.('.atlas-division-border[data-region-id="'+label.dataset.regionId+'"]');
+  const fitsBoundary=scale>0&&border&&atlasRegionLabelFits(border.getAttribute('d'),{x:view[0]+(rect.left-screen.left-(screen.width-view[2]*scale)/2-3)/scale,y:view[1]+(rect.top-screen.top-(screen.height-view[3]*scale)/2-3)/scale,width:(rect.width+6)/scale,height:(rect.height+6)/scale});
   const fitsFrame=box.x>=6&&box.y>=6&&box.x+box.width<=width-6&&box.y+box.height<=height-6;
-  label.hidden=!fitsRegion||!fitsFrame||placed.some(intersects)||divisionBoxes.some(intersects)||entries.some(e=>intersects({x:e.x-5,y:e.y-5,width:10,height:10}));
+  label.hidden=!fitsRegion||!fitsBoundary||!fitsFrame||placed.some(intersects)||divisionBoxes.some(intersects)||entries.some(e=>intersects({x:e.x-5,y:e.y-5,width:10,height:10}));
   if(!label.hidden)divisionBoxes.push(box);
  }
 }

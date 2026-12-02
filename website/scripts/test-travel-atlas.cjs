@@ -471,7 +471,9 @@ assert.notEqual(labelNodes[0].style.left,oldLeft,'Reflow uses the current viewpo
 // visited dot. Tiny territory names yield instead of spilling across states.
 const divisionMap={clientWidth:320,clientHeight:200,getBoundingClientRect:()=>({left:0,top:0})};
 const visitedNode={dataset:{x:'.25',y:'.4',selected:'true'},offsetWidth:65,offsetHeight:24,hidden:true,style:{}};
-const regionNode=(x,y,w,h,regionWidth=.5,regionHeight=.3)=>({hidden:true,dataset:{regionWidth:String(regionWidth),regionHeight:String(regionHeight)},getBoundingClientRect(){return {left:x/320*divisionMap.clientWidth-w/2,top:y/200*divisionMap.clientHeight-h/2,width:w,height:h};}});
+const regionPaths=new Map();
+const regionNode=(x,y,w,h,regionWidth=.5,regionHeight=.3)=>{const id=String(regionPaths.size),left=x-regionWidth*160,right=x+regionWidth*160,top=y-regionHeight*100,bottom=y+regionHeight*100;regionPaths.set(id,'M'+left+','+top+'L'+right+','+top+'L'+right+','+bottom+'L'+left+','+bottom+'Z');return {hidden:true,dataset:{regionId:id,regionWidth:String(regionWidth),regionHeight:String(regionHeight)},getBoundingClientRect(){return {left:x/320*divisionMap.clientWidth-w/2,top:y/200*divisionMap.clientHeight-h/2,width:w,height:h};}};};
+divisionMap.querySelector=selector=>selector==='.atlas-country-map'?{getAttribute:()=> '0 0 320 200',getBoundingClientRect:()=>({left:0,top:0,width:divisionMap.clientWidth,height:divisionMap.clientHeight})}:{getAttribute:()=>regionPaths.get(selector.match(/data-region-id="([^"]+)"/)?.[1])??''};
 const majorRegion=regionNode(200,120,100,20),overlappingRegion=regionNode(205,123,100,20),tinyTerritory=regionNode(290,175,140,20,.02,.02),edgeRegion=regionNode(5,175,80,20),dotConflict=regionNode(80,80,90,20);
 const regionNodes=[majorRegion,overlappingRegion,tinyTerritory,edgeRegion,dotConflict];
 divisionMap.querySelectorAll=selector=>selector==='[data-atlas-label]'?[visitedNode]:selector==='.atlas-division-label'?regionNodes:[];
@@ -484,6 +486,20 @@ for(const [width,height] of [[320,200],[800,500]]){
  assert.equal(edgeRegion.hidden,true,'Region names remain inside the map frame');
  assert.equal(dotConflict.hidden,true,'Region names yield to visited dots and place labels');
 }
+// Bounding-box size alone does not establish that a name fits the state.
+const regionRectangle='M0,0L100,0L100,100L0,100Z';
+assert.equal(context.atlasRegionLabelFits(regionRectangle,{x:10,y:10,width:80,height:20}),true);
+assert.equal(context.atlasRegionLabelFits(regionRectangle,{x:70,y:10,width:40,height:20}),false,'Text cannot cross the region boundary');
+assert.equal(context.atlasRegionLabelFits('M0,0L100,0L0,100Z',{x:60,y:60,width:20,height:20}),false,'A large bounding box does not make a narrow state big enough');
+assert.equal(context.atlasRegionLabelFits(regionRectangle+'M40,40L60,40L60,60L40,60Z',{x:20,y:20,width:60,height:60}),false,'An interior hole cannot sit under the label');
+assert.equal(context.atlasRegionLabelFits('M0,0L100,0L100,100L60,100L60,40L40,40L40,100L0,100Z',{x:20,y:60,width:60,height:20}),false,'All four corners inside is insufficient when a concavity crosses the label');
+assert.equal(context.atlasRegionLabelFits(regionRectangle+'M200,0L300,0L300,100L200,100Z',{x:110,y:20,width:60,height:20}),false,'Labels cannot occupy gaps between islands');
+assert.equal(context.atlasRegionLabelFits('',{x:10,y:10,width:20,height:20}),false);
+const boundaryConflict=regionNode(200,120,100,20);regionPaths.set(boundaryConflict.dataset.regionId,'M0,0L320,0L0,200Z');
+divisionMap.querySelectorAll=selector=>selector==='.atlas-division-label'?[boundaryConflict]:[];
+context.atlasLayoutPlaceLabels({querySelector:()=>divisionMap});
+assert.equal(boundaryConflict.hidden,true,'Actual DOM layout hides a name outside the sourced polygon despite a large bounding box');
+assert.match(template,/\.atlas-division-label\{[^}]*white-space:nowrap/,'State names stay at readable type size on one line');
 // A region label can return when a larger view provides enough geographic room.
 const responsiveRegion=regionNode(240,150,70,20,.15,.1);
 divisionMap.querySelectorAll=selector=>selector==='[data-atlas-label]'?[]:selector==='.atlas-division-label'?[responsiveRegion]:[];

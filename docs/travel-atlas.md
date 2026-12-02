@@ -311,3 +311,9 @@ Keep the overview artwork URLs and explore.json on the same explicit asset
 revision when replacing map geometry. This refreshes cached curved artwork and
 its hit layer together. Both language/theme previews and Full size use that
 revision; do not mix projections between the image and clickable overlay.
+
+Show a state/province name only when its complete, unwrapped label plus a small
+inset fits inside its actual sourced boundary, not merely its bounding box.
+Hide labels that cross coasts, concavities, holes or gaps between islands; never
+shrink or wrap them to force a fit. Keep all borders and visited-place controls.
+Reconsider labels after resizing or changing the map frame.

@@ -216,3 +216,9 @@ a visible line of names. Use the existing Sheets participant/image references,
 blank circles for missing or broken images, and bilingual accessible voter names
 and hover names. Include only acknowledged/local votes, never pending shared
 selections. Do not add profile data or change vote identities.
+
+Show a state/province name only when its complete, unwrapped label plus a small
+inset fits inside its actual sourced boundary, not merely its bounding box.
+Hide labels that cross coasts, concavities, holes or gaps between islands; never
+shrink or wrap them to force a fit. Keep all borders and visited-place controls.
+Reconsider labels after resizing or changing the map frame.
