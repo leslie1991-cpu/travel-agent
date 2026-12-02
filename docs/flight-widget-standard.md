@@ -7,9 +7,9 @@ Use the shared `flightCards` and `flightPassenger` renderer in
 Each passenger row keeps this order:
 
 1. Passenger name.
-2. Seat icon and recorded seat. With a verified flight layout, make this a compact
-   native button opening that flight's shared seat popup. Without a layout keep
-   it plain text; a missing seat retains the icon and dotted Missing / 缺失 capsule.
+2. Seat icon and recorded seat. Always make a recorded seat a compact
+   native button opening that flight's shared seating popup. A missing seat
+   retains the icon and dotted Missing / 缺失 capsule.
 3. A distinct cabin icon and the short recorded cabin label, or the icon
    followed by the same dotted Missing / 缺失 capsule. Never infer a cabin from
    an unrecognized code or status.
@@ -44,15 +44,20 @@ Local inspection: http://127.0.0.1:8080/flight-standard/
 
 ## Seat popup from passenger rows
 
-Each recorded seat in a flight with a verified prepared layout is a compact
-button. Every passenger's seat button opens the same flight popup, including
+Every recorded seat is a compact button, including flights without a verified
+layout. Missing layout data must never change the passenger-row design or
+remove the seating interaction. Every passenger's seat button opens the same
+flight popup, including
 passengers in different booking groups. Do not add a separate Our seats action
-or another action row. Pre-trip cards have no seat diagram or seat-map buttons.
+or another action row. Pre-trip cards have no seat diagram; recorded seats can
+still open the assignment summary.
 Keep buttons in the existing seat column, with a quiet solid border, shared
 6px/10px inner-padding, 6px icon gap and the dense 28px minimum target height.
 Use the shared support typography and visible keyboard focus; expose
-`aria-haspopup="dialog"` and a bilingual seat/map accessible name. Missing seats
-and flights with unknown layouts remain noninteractive. Never imply a popup is
+`aria-haspopup="dialog"` and a bilingual seating accessible name. Missing seats
+remain noninteractive. Unknown layouts keep the same seat buttons and open the
+recorded assignment summary with a concise bilingual diagram-unavailable notice.
+Never imply a popup is
 available with an inert button or open a diagram for a different filtered flight.
 Use the shared `flightSeatContent` and `openFlightSeats` functions in both day
 and Bookings views. Group recorded assignments by numeric seat row, with a
@@ -66,7 +71,9 @@ leave other seats neutral, without implying availability. Explicit portrait keys
 may differ from profile IDs and must resolve through the image mapping rather
 than a name match. Preserve passenger rows, references and ticket links.
 
-If the layout or assignments are unknown, hide the diagram and render plain seats.
+If the layout is unknown, hide the diagram and show only recorded assignments
+in the same popup. Do not draw aisles or neutral seats. If all assignments are
+missing, keep the existing dotted Missing indicators and show no seat buttons.
 Never infer aisle, window or physical adjacency, seat availability, aircraft type
 or cabin layout from seat letters, flight number, or example artwork. Do not
 hardcode aircraft, passengers or seat assignments in the application.
