@@ -48,6 +48,44 @@ assert.throws(() => validate(highlight), /Missing attraction photo/, 'An expande
 assert.equal(primaryPhoto({ photo: 'actual', guide: { gallery: [{ image: 'artwork' }] }, images: ['other'] }), 'actual');
 assert.equal(primaryPhoto({ guide: { gallery: [{ image: 'garden' }] } }), 'garden');
 assert.equal(primaryPhoto({ images: ['garden'] }), 'garden');
+// Explicit artwork typing governs primary selection even without artwork words in alt text.
+const illustrated = structuredClone(missing), illustratedTrip = illustrated.trips.example;
+illustratedTrip.images.drawing = { path: '/images/example/drawing.webp', alt: ['Earlier garden view', '旧时花园景观'] };
+illustratedTrip.images['drawing-alias'] = { ...illustratedTrip.images.drawing };
+const illustratedStop = illustratedTrip.sections.route[date].stops[0];
+illustratedStop.guide = { gallery: [
+  { image: 'drawing', kind: 'illustration', label: ['Earlier view', '旧景观'] },
+  { image: 'garden', label: ['Garden photograph', '花园照片'] }
+] };
+assert.equal(primaryPhoto(illustratedStop, illustratedTrip.images), 'garden');
+assert.equal(validate(illustrated)[0].key, 'garden');
+assert.equal(primaryPhoto({ ...illustratedStop, images: ['drawing', 'garden'], guide: { gallery: [illustratedStop.guide.gallery[0]] } }, illustratedTrip.images), 'garden');
+for (const key of ['drawing', 'drawing-alias']) {
+  illustratedStop.photo = key;
+  assert.equal(primaryPhoto(illustratedStop, illustratedTrip.images), undefined);
+  assert.throws(() => validate(illustrated), /Artwork cannot fulfil/);
+}
+delete illustratedStop.photo;
+illustratedStop.guide.gallery.pop();
+assert.equal(primaryPhoto(illustratedStop, illustratedTrip.images), undefined);
+assert.throws(() => validate(illustrated), /Missing attraction photo/);
+// Reading-gallery preparation cannot promote an ordinary meal into a photo card.
+const food = structuredClone(missing), foodTrip = food.trips.example;
+foodTrip.days[0].stops[0].type = 'Food';
+const foodStop = foodTrip.sections.route[date].stops[0];
+foodStop.type = ['Food', '餐饮'];
+foodStop.guide = { gallery: [1, 2, 3].map(i => ({ image: 'meal' + i, label: ['Dish reference ' + i, '菜肴参考 ' + i] })) };
+for (let i = 1; i <= 3; i++) foodTrip.images['meal' + i] = { path: '/images/example/meal' + i + '.webp', alt: ['Dish ' + i, '菜肴 ' + i] };
+const foodBefore = JSON.stringify(food);
+assert.equal(primaryPhoto(foodStop, foodTrip.images), undefined);
+assert.equal(validate(food).length, 0);
+assert.equal(foodStop.guide.gallery.length, 3);
+assert.equal(JSON.stringify(food), foodBefore);
+for (const configured of [{ photoRequired: true }, { photo: 'meal2' }, { images: ['meal2'] }]) {
+  const candidate = { ...foodStop, ...configured };
+  assert.ok(primaryPhoto(candidate, foodTrip.images), 'Prepared/required food photos remain enabled');
+}
+assert.equal(primaryPhoto({ ...foodStop, type: ['Food market attraction', '美食景点'] }, foodTrip.images), 'meal1', 'A major attraction is not an ordinary meal');
 for (const key of ['missing', '', null]) {
   const data = fixture(); data.trips.example.sections.route[date].stops[0].photo = key;
   assert.throws(() => validate(data), /photo|image key/i);

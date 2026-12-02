@@ -23,7 +23,7 @@ function privateFields(data, { includePublicFlightDetails = false } = {}) {
       const flightPerson = /^dataset\.trips\.[^.]+\.sections\.bookings\.flights\[\d+\]\.travellers\[\d+\]$/.test(location);
       // This opt-in exempts exactly the public flight fields. Other fields still recurse.
       if (includePublicFlightDetails && flightPerson) {
-        if (!['id', 'en', 'zh', 'seat', 'bookingCode', 'ticket', 'cabin', 'baggage', 'status'].includes(key) ||
+        if (!['id', 'en', 'zh', 'seat', 'bookingCode', 'ticket', 'cabin', 'baggage', 'status', 'portrait'].includes(key) ||
             (entry !== null && typeof entry === 'object')) fields.add(path);
         if (typeof entry === 'string' && ['en', 'zh', 'seat', 'bookingCode', 'ticket'].includes(key)) continue;
       }

@@ -369,6 +369,13 @@
  .seat-popup-close{min-width:32px;min-height:32px;padding:0;font-size:var(--icon-control);line-height:1;background:transparent;border:0;flex:none}
  .seat-popup-caption{margin:16px 0}.seat-row{padding:0;margin:18px 0 0}.seat-row h3{font-size:var(--text-support);margin:0 0 10px;color:var(--muted);font-weight:var(--weight-label)}
  .seat-grid{display:grid;grid-template-columns:repeat(var(--seat-count),minmax(0,1fr));gap:clamp(8px,3vw,22px)}
+ .seat-layout{display:flex;align-items:flex-start;gap:clamp(4px,1vw,12px)}
+ .seat-group{display:grid;grid-template-columns:repeat(var(--seat-count),minmax(0,1fr));gap:clamp(4px,1vw,12px);flex:var(--seat-count) 1 0;min-width:0}
+ .seat-aisle{align-self:stretch;display:flex;align-items:center;color:var(--muted);font-size:var(--text-label)}
+ .seat-layout .seat-shape{padding:22px 2px 6px;border-radius:10px}
+ .seat-layout .seat-shape>strong{font-size:var(--text-support)}
+ .seat-person.is-unassigned .seat-shape{border-color:var(--border);background:var(--card);color:var(--muted)}
+ .seat-person.is-unassigned .seat-headrest{background:var(--border)}
  .seat-person{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;text-align:center}
  .seat-shape{width:100%;max-width:128px;aspect-ratio:4/5;position:relative;display:grid;place-items:center;padding:30px 4px 8px;border:2px solid var(--primary);border-radius:20px;background:color-mix(in srgb,var(--primary) 10%,var(--paper))}
  .seat-headrest{position:absolute;top:12px;left:15%;width:70%;height:14%;border-radius:8px;background:color-mix(in srgb,var(--primary) 40%,var(--paper))}
@@ -848,39 +855,54 @@ function flightPassenger(person){
  const cabin=flightCabin(person.cabin);
  const missing='<span class="flight-missing">'+local('Missing','缺失')+'</span>';
  const seat=String(person.seat??'').trim();
- return '<div class="flight-passenger"><strong>'+travellerIdentity(person.id,bilingual(person.en,person.zh))+'</strong>'+
+ return '<div class="flight-passenger"><strong>'+travellerIdentity(person.id,bilingual(person.en,person.zh),person.portrait)+'</strong>'+
   '<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+(seat||local('missing','缺失')))+'">'+
    lineIcon('seat')+(seat?esc(seat.replace(/^(\d+)\s*([A-Z])$/i,'$1 $2')):missing)+'</span>'+
   '<span class="flight-cabin" aria-label="'+esc(local('Cabin ','舱位 ')+(cabin||local('missing','缺失')))+'">'+lineIcon('cabin')+(cabin?esc(cabin):missing)+'</span>'+
   (person.ticket?documentLink(local('E-ticket','电子机票'),person.ticket):
    '<button type="button" class="action" data-missing="true" disabled aria-label="'+local('E-ticket missing','电子机票缺失')+'">'+local('E-ticket','电子机票')+'</button>')+'</div>';
 }
-function flightSeatContent(flight){
- const people=(flight.travellers??[]).filter(person=>[person.en,person.zh,person.seat,person.cabin].some(Boolean));
- const rows=new Map();
- for(const person of people){
+function flightSeatLayout(flight){
+ if(!flight||flight.scope==='pre-trip')return null;
+ if(!flight.aircraftLayout||Object.keys(flight.aircraftLayout).length!==1||!Object.hasOwn(flight.aircraftLayout,'seatGroups'))return null;
+ const groups=flight.aircraftLayout?.seatGroups;
+ if(!Array.isArray(groups)||!groups.length||groups.some(group=>!Array.isArray(group)||!group.length))return null;
+ const letters=groups.flat();
+ if(letters.some(letter=>typeof letter!=='string'||!/^[A-Z]$/.test(letter))||new Set(letters).size!==letters.length)return null;
+ const rows=new Map(),assigned=new Set();
+ for(const person of flight.travellers??[]){
   const seat=String(person.seat??'').replace(/\s+/g,'').toUpperCase();
-  const row=seat.match(/^(\d+)[A-Z]$/)?.[1]??null;
-  if(!rows.has(row))rows.set(row,[]);
-  rows.get(row).push({person,seat});
+  if(!seat)continue;
+  const match=seat.match(/^([1-9]\d{0,2})([A-Z])$/);
+  if(!match||!letters.includes(match[2])||assigned.has(seat))return null;
+  assigned.add(seat);
+  if(!rows.has(match[1]))rows.set(match[1],new Map());
+  rows.get(match[1]).set(match[2],person);
  }
+ return rows.size?{groups,rows:[...rows].sort(([a],[b])=>Number(a)-Number(b))}:null;
+}
+function flightSeatContent(flight){
+ const layout=flightSeatLayout(flight);
+ if(!layout)return '';
+ const people=(flight.travellers??[]).filter(person=>[person.en,person.zh,person.seat,person.cabin].some(Boolean));
  const cabins=people.map(person=>flightCabin(person.cabin));
  const cabin=cabins.length&&cabins.every(value=>value&&value===cabins[0])?cabins[0]:'';
  const date=new Intl.DateTimeFormat(local('en-GB','zh-CN'),{dateStyle:'long',timeZone:'UTC'}).format(new Date(flight.date));
  return '<div class="seat-popup-content"><header class="seat-popup-header"><div><h2 id="flight-seats-title">'+esc(flight.number)+(cabin?' · '+esc(cabin):'')+
   '</h2><p>'+esc(date)+' · '+esc(bilingual(flight.route,flight.routeZh))+'</p></div><button type="button" class="seat-popup-close" data-close-seats aria-label="'+local('Close seat overview','关闭座位概览')+'">×</button></header>'+
-  '<p class="seat-popup-caption">'+local('Assigned seats by row · aisle positions unverified','按已分配排号分组 · 过道位置未核实')+'</p>'+
-  [...rows].sort(([a],[b])=>a===null?1:b===null?-1:Number(a)-Number(b)).map(([row,entries])=>{
-   entries.sort((a,b)=>a.seat.localeCompare(b.seat,undefined,{numeric:true}));
-   return '<section class="seat-row"><h3>'+esc(row?local('Row ','第 ')+row+local('',' 排'):local('Seats pending','座位待确认'))+'</h3><div class="seat-grid" style="--seat-count:'+Math.min(entries.length,4)+'">'+entries.map(({person,seat})=>
-    '<div class="seat-person"><div class="seat-shape'+(seat?'':' is-missing')+'"><span class="seat-headrest" aria-hidden="true"></span><strong>'+(seat?esc(seat):'<span class="flight-missing">'+local('Missing','缺失')+'</span>')+'</strong></div><strong class="seat-person-name">'+travellerIdentity(person.id,bilingual(person.en,person.zh))+'</strong>'+
-    (cabin?'':'<span class="seat-person-cabin">'+esc(flightCabin(person.cabin)||local('Cabin missing','舱位缺失'))+'</span>')+'</div>'
-   ).join('')+'</div></section>';
-  }).join('')+(people.length?'':'<p>'+local('No passenger seats recorded','尚未记录旅客座位')+'</p>')+'</div>';
+  '<p class="seat-popup-caption">'+local('Assigned seats','已分配座位')+'</p>'+
+  layout.rows.map(([row,occupants])=>'<section class="seat-row"><h3>'+esc(local('Row ','第 ')+row+local('',' 排'))+'</h3><div class="seat-layout">'+layout.groups.map(group=>
+   '<div class="seat-group" style="--seat-count:'+group.length+'">'+group.map(letter=>{
+    const person=occupants.get(letter),seat=row+letter;
+    return '<div class="seat-person'+(person?' is-assigned':' is-unassigned')+'" data-seat="'+esc(seat)+'" data-assigned="'+Boolean(person)+'">'+
+     '<div class="seat-shape" role="img" aria-label="'+esc(local('Seat ','座位 ')+seat+(!person?local(' · no assignment recorded',' · 未记录分配'):''))+'"><span class="seat-headrest" aria-hidden="true"></span><strong>'+esc(seat)+'</strong></div>'+
+     (person?'<strong class="seat-person-name">'+travellerIdentity(person.id,bilingual(person.en,person.zh),person.portrait)+'</strong>'+(cabin?'':'<span class="seat-person-cabin">'+esc(flightCabin(person.cabin)||local('Cabin missing','舱位缺失'))+'</span>'):'')+'</div>';
+   }).join('')+'</div>'
+  ).join('<span class="seat-aisle">'+local('Aisle','过道')+'</span>')+'</div></section>').join('')+'</div>';
 }
 function openFlightSeats(index){
  const flight=tripData.sections.bookings?.flights?.[index];
- if(!flight)return;
+ if(!flightSeatLayout(flight))return;
  const previous=document.activeElement;
  const dialog=document.createElement('dialog');
  dialog.addEventListener('error',participantImageFallback,true);
@@ -908,7 +930,7 @@ function flightCards(date,number,extra=''){
   return '<details class="travel-doc flight-card"><summary class="compact-row"><span>'+
    '<span class="flight-heading">'+flightHeading(flight)+'</span>'+
    '<span class="flight-time">'+flightTime(flight)+'</span></span></summary>'+
-   '<div class="flight-seat-actions"><button type="button" class="action compact-row" data-seat-flight="'+flights.indexOf(flight)+'">'+lineIcon('seat')+local('Our seats','我们的座位')+'</button></div>'+
+   (flightSeatLayout(flight)?'<div class="flight-seat-actions"><button type="button" class="action compact-row" data-seat-flight="'+flights.indexOf(flight)+'">'+lineIcon('seat')+local('Our seats','我们的座位')+'</button></div>':'')+
    '<div class="flight-passengers">'+[...parties].map(([reference,passengers])=>{
     return '<div class="flight-party"><p>'+
     (reference?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+reference)+'">'+esc(reference)+'</strong>':
@@ -2680,7 +2702,7 @@ function highlightCards(highlights,{heading=true}={}){
    readableParagraph(item.description)+readableParagraph(item.why)+'</article>';
  }).join('')+'</div>';
 }
-function guideHighlights(guide){
+function guideHighlights(guide,{primaryPhotoPath}={}){
  const groups=new Map(),missing=[];
  const add=key=>{
   const asset=tripData.images[key],identity=asset.path;
@@ -2692,20 +2714,26 @@ function guideHighlights(guide){
   else missing.push(item);
  }
  for(const item of guide.gallery??[])if(item?.kind!=='illustration'&&item?.image&&Object.hasOwn(tripData.images,item.image))add(item.image).gallery.push(item);
- const photos=[...groups.values()].map(group=>{
+ const photoGroups=[...groups.values()].filter(group=>tripData.images[group.key].path!==primaryPhotoPath);
+ const contextGroups=[...groups.values()].filter(group=>tripData.images[group.key].path===primaryPhotoPath);
+ const renderGroup=(group,photograph)=>{
   const labels=new Set(),caption=[];
   const label=value=>{const content=String(text(value)??'');if(!content||labels.has(content))return '';labels.add(content);return '<strong>'+esc(content)+'</strong>';};
   for(const item of group.highlights)caption.push(label(item.label)+
    (item.availability==='closed'?'<p class="closure-warning">'+local('Closed · check visitor information','已关闭 · 请查看参观信息')+'</p>':'')+
    readableParagraph(item.description)+readableParagraph(item.why));
   for(const item of group.gallery)caption.push(label(item.label??tripData.images[item.image].alt));
-  const sources=[...new Set(group.gallery.map(item=>externalUrl(item.source)).filter(url=>url!=='#'))];
+  const sources=[...new Set([...group.highlights,...group.gallery].map(item=>externalUrl(item.source)).filter(url=>url!=='#'))];
+  const reference=caption.join('')+
+   (sources.length?'<span class="guide-photo-sources">'+sources.map((url,index)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+local('Photo source','照片来源')+(sources.length>1?' '+(index+1):'')+'</a>').join(' · ')+'</span>':'');
+  if(!photograph)return '<article class="highlight-card text-only">'+reference+'</article>';
   const picture=image(group.key),linked=sources.length?'<a href="'+esc(sources[0])+'" target="_blank" rel="noopener">'+picture+'</a>':picture;
-  return '<figure class="guide-photo">'+linked+'<figcaption>'+caption.join('')+
-   (sources.length?'<span class="guide-photo-sources">'+sources.map((url,index)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+local('Photo source','照片来源')+(sources.length>1?' '+(index+1):'')+'</a>').join(' · ')+'</span>':'')+'</figcaption></figure>';
- }).join('');
- const grid=photos?'<div class="guide-photo-grid '+(groups.size===1?'is-single':groups.size===3?'is-three':'is-pair')+'" data-photo-count="'+groups.size+'">'+photos+'</div>':'';
- return grid+highlightCards(missing,{heading:false})+guideList(local('Photo spots','拍照地点'),guide.photoSpots);
+  return '<figure class="guide-photo">'+linked+'<figcaption>'+reference+'</figcaption></figure>';
+ };
+ const photos=photoGroups.map(group=>renderGroup(group,true)).join('');
+ const grid=photos?'<div class="guide-photo-grid '+(photoGroups.length===1?'is-single':photoGroups.length===3?'is-three':'is-pair')+'" data-photo-count="'+photoGroups.length+'">'+photos+'</div>':'';
+ const context=contextGroups.length?'<div class="highlight-grid">'+contextGroups.map(group=>renderGroup(group,false)).join('')+'</div>':'';
+ return grid+context+highlightCards(missing,{heading:false})+guideList(local('Photo spots','拍照地点'),guide.photoSpots);
 }
 function guideAlternative(alternative){
  if(!alternative)return '';
@@ -2716,10 +2744,10 @@ function guideAlternative(alternative){
 function guideSection(label,body){
  return body?'<details class="guide-section"><summary>'+esc(label)+'</summary><div class="guide-section-body">'+body+'</div></details>':'';
 }
-function attractionGuide(guide){
+function attractionGuide(guide,photoOptions={}){
  if(!guide)return '';
  const story=readableParagraph(guide.aboutExtended)+guideList(local('Fun facts','趣味知识'),guide.facts)+guideGallery((guide.gallery??[]).filter(item=>item.kind==='illustration'));
- const highlights=guideHighlights(guide);
+ const highlights=guideHighlights(guide,photoOptions);
  const food=guideShops(guide.shops)+guideRestaurants(guide.restaurants);
  const tips=Array.isArray(guide.tips?.[0])?guideList(local('Tips','游览建议'),guide.tips):
   guide.tips?'<h4>'+local('Tips','游览建议')+'</h4>'+readableParagraph(guide.tips):'';
@@ -2745,7 +2773,16 @@ function bookedHotelForStop(stop,date,source=canonicalStop(stop,date)){
  return [hotel.name,hotel.nameZh].map(normalize).some(name=>name&&titles.includes(name))?hotel:null;
 }
 function stopPhoto(stop){
- return stop.photo??stop.guide?.gallery?.find(item=>item.image)?.image??stop.images?.[0];
+ const artwork=(stop.guide?.gallery??[]).filter(item=>item.kind==='illustration');
+ const artKeys=new Set(artwork.map(item=>item.image));
+ const artPaths=new Set(artwork.map(item=>tripData.images?.[item.image]?.path).filter(Boolean));
+ const photographic=key=>key&&!artKeys.has(key)&&!artPaths.has(tripData.images?.[key]?.path);
+ if(stop.photo!==undefined)return photographic(stop.photo)?stop.photo:undefined;
+ const types=[stop.type,stop.typeZh].flat().join(' ').toLowerCase();
+ const foodOnly=/\bfood\b|餐饮|餐飲|用餐/.test(types)&&
+  !/attraction|sightseeing|\bvisit\b|shopping|景点|景點|观光|觀光|购物|購物/.test(types);
+ if(foodOnly&&!stop.photoRequired&&!stop.images?.length)return undefined;
+ return stop.guide?.gallery?.find(item=>item.kind!=='illustration'&&photographic(item.image))?.image??stop.images?.find(photographic);
 }
 function attractionPhotoGuide(stop){
  const guide=stop.guide,primaryPath=tripData.images?.[stopPhoto(stop)]?.path;
@@ -2777,7 +2814,8 @@ function routeStop(stop,index,day){
  const description=attraction&&!flight&&!hotel&&!journeyCoversTransfer?text(guide?.about):undefined;
  const displayGuide=attraction&&!flight&&!hotel&&!journeyCoversTransfer?attractionPhotoGuide(stop):guide;
  const note=String(text(stop.note)??'').trim()===String(text(guide?.about)??'').trim()?'':stop.note;
- const body=readableParagraph(note)+warnings+(flight?'':walkingDetails(stop.walking))+attractionGuide(description?{...displayGuide,about:undefined}:displayGuide)+
+ const photoOptions={primaryPhotoPath:!flight&&!hotel&&!journeyCoversTransfer?tripData.images?.[photo]?.path:undefined};
+ const body=readableParagraph(note)+warnings+(flight?'':walkingDetails(stop.walking))+attractionGuide(description?{...displayGuide,about:undefined}:displayGuide,photoOptions)+
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
@@ -3034,8 +3072,9 @@ function userProfile(){
 function profileAvatar(person){
  return person?participantStrip([person],tripData.images,''):'<span class="profile-guest" aria-hidden="true">'+lineIcon('profile')+'</span>';
 }
-function travellerIdentity(id,name){
- const person=profileParticipants().find(person=>person.id===id),label=esc(text(name));
+function travellerIdentity(id,name,portrait){
+ const prepared=profileParticipants().find(person=>person.id===id),label=esc(text(name));
+ const person=typeof portrait==='string'&&Object.hasOwn(tripData.images??{},portrait)?{...prepared,id,name,image:portrait}:prepared;
  if(!person)return label;
  return '<span class="traveller-identity"><span class="traveller-portrait" aria-hidden="true">'+profileAvatar(person)+'</span><span class="traveller-name">'+label+'</span></span>';
 }

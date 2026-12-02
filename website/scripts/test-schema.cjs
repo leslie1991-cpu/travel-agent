@@ -291,3 +291,40 @@ assert.throws(() => schema.sectionKeys({ arrival: { [date]: { regionGuide } },
   route: { '2099-01-02': { regionGuide } } }, 'fixture'), /once per trip/);
 assert.throws(() => schema.sectionKeys({ route: { [date]: { cityGuide, regionGuide: cityGuide } } }, 'fixture'), /once per trip/);
 console.log('City guides require bilingual, sourced content, reject unexpected fields and appear only once per trip.');
+
+// Verified aircraft layouts and explicit portraits are public prepared fields.
+{
+  const layout = { seatGroups: [['A', 'B'], ['C', 'D']] };
+  const sections = { bookings: { flights: [{ aircraftLayout: layout, travellers: [
+    { id: 'unmatched-profile-id', seat: '12 A', portrait: 'example-portrait' }, { seat: '12D' }
+  ] }] } };
+  const original = clone(sections);
+  schema.sectionKeys(sections, 'synthetic', { source: true });
+  schema.sectionKeys(sections, 'synthetic');
+  schema.participantImages({ sections, images: { 'example-portrait': {} } }, 'synthetic');
+  assert.deepEqual(sections, original, 'Layout and portrait validation never rewrites source');
+  assert.throws(() => schema.participantImages({ sections, images: {} }, 'synthetic'), /Unknown flight portrait image key/);
+  for (const invalid of [null, [], 'AB/CD', {}, { seatGroups: [] }, { seatGroups: [['A'], []] },
+    { seatGroups: ['AB', 'CD'] }, { seatGroups: [['A', 'A']] }, { seatGroups: [['A'], ['A']] },
+    { seatGroups: [['a']] }, { seatGroups: [['AA']] }, { seatGroups: [[1]] },
+    { seatGroups: [['A']], source: 'https://example.org/guess' }]) {
+    const candidate = clone(sections); candidate.bookings.flights[0].aircraftLayout = invalid;
+    assert.throws(() => schema.sectionKeys(candidate, 'synthetic'));
+  }
+  for (const invalid of [null, {}, 'https://example.org/person.jpg', '', '../portrait']) {
+    const candidate = clone(sections); candidate.bookings.flights[0].travellers[0].portrait = invalid;
+    assert.throws(() => schema.sectionKeys(candidate, 'synthetic'), /portrait/);
+  }
+  for (const invalid of ['12Z', '0A', 'seat 12A', 12, {}]) {
+    const candidate = clone(sections); candidate.bookings.flights[0].travellers[0].seat = invalid;
+    assert.throws(() => schema.sectionKeys(candidate, 'synthetic'), /assigned seat|Assigned seat/);
+  }
+  const duplicate = clone(sections); duplicate.bookings.flights[0].travellers[1].seat = '12a';
+  assert.throws(() => schema.sectionKeys(duplicate, 'synthetic'), /Duplicate assigned seat/);
+  const missing = clone(sections); missing.bookings.flights[0].travellers.forEach(person => delete person.seat);
+  schema.sectionKeys(missing, 'synthetic');
+  delete missing.bookings.flights[0].aircraftLayout; schema.sectionKeys(missing, 'synthetic');
+  const unknown = clone(sections); unknown.bookings.flights[0].travellers[0].portraitUrl = 'https://example.org/private';
+  assert.throws(() => schema.sectionKeys(unknown, 'synthetic'), /Unsupported Website Data field/);
+}
+console.log('Verified strict prepared seat groups, assigned-seat consistency, portrait references and immutable source.');

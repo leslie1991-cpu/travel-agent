@@ -177,3 +177,71 @@ assert.equal(restricted.trips.example.sections.bookings.documents.length, 1);
 assert.doesNotMatch(JSON.stringify(restricted), /confirmationEmail|synthetic-only|private-metadata|PRIVATE-RECEIPT|PRIVATE-CHANGE/);
 assert.throws(() => checkPrivacy(restricted, { includePublicFlightDetails: true }), /restricted Sites access/);
 console.log('Export policy passed: strict source/public schemas, narrow privacy projection, immutable source and strict preservation.');
+
+// Full corrected-booking metadata stays source-only while the verified layout,
+// explicit portrait and four authorized passenger fields survive JSON and HTML.
+{
+  const expanded = structuredClone(source), trip = expanded.trips.example;
+  trip.images = { portrait: { path: '/images/example/portrait.webp', alt: ['Example portrait', '示例头像'] } };
+  const flight = trip.sections.bookings.flights[0], person = flight.travellers[0];
+  Object.assign(flight, { aircraft: 'private-metadata-aircraft', departureAirport: 'private-metadata-departure-airport',
+    arrivalAirport: 'private-metadata-arrival-airport', departureTerminalName: 'private-metadata-departure-terminal',
+    arrivalTerminalName: 'private-metadata-arrival-terminal', durationMinutes: 300, connectionMinutes: 120,
+    aircraftLayout: { seatGroups: [['A', 'B'], ['C', 'D']] } });
+  person.portrait = 'portrait';
+  Object.assign(trip.sections.bookings.paymentReceipts[0], { receipt: 'https://drive.google.com/file/d/synthetic-receipt/view',
+    bookingDate: '2098-12-01', balanceDue: 0, fare: 'private-metadata-fare-summary', seatFees: 12.34 });
+  const frozen = structuredClone(expanded), projected = projectExport(expanded);
+  assert.deepEqual(expanded, frozen);
+  const publicTrip = projected.trips.example, publicFlight = publicTrip.sections.bookings.flights[0];
+  assert.deepEqual(publicFlight.aircraftLayout, flight.aircraftLayout);
+  assert.equal(publicFlight.travellers[0].portrait, 'portrait');
+  for (const field of ['en', 'zh', 'seat', 'bookingCode', 'ticket']) assert.equal(publicFlight.travellers[0][field], person[field]);
+  checkPrivacy(projected, { includePublicFlightDetails: true });
+  assert.throws(() => checkPrivacy(projected), /restricted Sites access/);
+  const { renderPages } = require('./import-website-data.cjs'), fs = require('node:fs'), path = require('node:path');
+  projected.registry[0].href = 'example'; publicTrip.sections.route = {}; publicTrip.sections.arrival = {};
+  const template = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
+  const html = [...renderPages(projected, template).values()].join('\n'), json = JSON.stringify(projected);
+  for (const output of [html, json]) {
+    assert.doesNotMatch(output, /private-metadata|synthetic-only@example|synthetic-receipt|"paymentReceipts"|"confirmationEmail"/);
+    assert.doesNotMatch(output, /"(?:aircraft|departureAirport|arrivalAirport|departureTerminalName|arrivalTerminalName|durationMinutes|connectionMinutes)":/);
+    for (const field of ['en', 'zh', 'seat', 'bookingCode', 'ticket']) assert.ok(output.includes(person[field]));
+    assert.ok(output.includes('"seatGroups"')); assert.ok(output.includes('"portrait":"portrait"'));
+  }
+  const metadataFields = ['aircraft', 'departureAirport', 'arrivalAirport', 'departureTerminalName', 'arrivalTerminalName', 'durationMinutes', 'connectionMinutes'];
+  for (const field of metadataFields) {
+    schema.sectionKeys({ bookings: { flights: [{ [field]: flight[field] }] } }, 'synthetic', { source: true });
+    assert.throws(() => schema.sectionKeys({ bookings: { flights: [{ [field]: flight[field] }] } }, 'synthetic'), /Unsupported Website Data field/);
+    const removed = structuredClone(expanded); delete removed.trips.example.sections.bookings.flights[0][field];
+    assert.throws(() => enforcePreservation(compareItineraries(expanded, removed)), /Unapproved itinerary/);
+  }
+  for (const change of [
+    d => d.trips.example.sections.bookings.flights[0].aircraft = {},
+    d => d.trips.example.sections.bookings.flights[0].departureAirport = [],
+    d => d.trips.example.sections.bookings.flights[0].arrivalAirport = false,
+    d => d.trips.example.sections.bookings.flights[0].departureTerminalName = 1,
+    d => d.trips.example.sections.bookings.flights[0].arrivalTerminalName = null,
+    d => d.trips.example.sections.bookings.flights[0].durationMinutes = 0,
+    d => d.trips.example.sections.bookings.flights[0].durationMinutes = 1.5,
+    d => d.trips.example.sections.bookings.flights[0].connectionMinutes = -1,
+    d => d.trips.example.sections.bookings.flights[0].connectionMinutes = Infinity,
+    d => d.trips.example.sections.bookings.flights[0].unexpectedAircraftInfo = {},
+    d => d.trips.example.sections.bookings.paymentReceipts[0].receipt = 'http://example.org/private',
+    d => d.trips.example.sections.bookings.paymentReceipts[0].receipt = { url: 'https://example.org/private' },
+    d => d.trips.example.sections.bookings.paymentReceipts[0].bookingDate = '2098-02-30',
+    d => d.trips.example.sections.bookings.paymentReceipts[0].balanceDue = '0',
+    d => d.trips.example.sections.bookings.paymentReceipts[0].fare = {},
+    d => d.trips.example.sections.bookings.paymentReceipts[0].seatFees = NaN,
+    d => d.trips.example.sections.bookings.paymentReceipts[0].unexpectedReceiptInfo = {},
+    d => d.trips.example.sections.bookings.paymentReceipts[2].receipt = 'https://example.org/wrong-variant',
+    d => d.trips.example.sections.bookings.flights[0].travellers[0].portrait = 'unresolved'
+  ]) {
+    const invalid = structuredClone(expanded); change(invalid); assert.throws(() => projectExport(invalid));
+  }
+  for (const field of ['receipt', 'bookingDate', 'balanceDue', 'fare', 'seatFees']) {
+    const removed = structuredClone(expanded); delete removed.trips.example.sections.bookings.paymentReceipts[0][field];
+    assert.throws(() => enforcePreservation(compareItineraries(expanded, removed)), /Unapproved itinerary/);
+  }
+}
+console.log('Verified all additional flight/receipt metadata stays source-only in JSON and HTML; authorized flight fields, portraits and verified layouts remain public.');

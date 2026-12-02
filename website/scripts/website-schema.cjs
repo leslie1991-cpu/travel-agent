@@ -31,8 +31,9 @@ const shapes = {
   'bookingChecklist.items[].record': 'kind date number stay',
   'bookingChecklist.items[].documents[]': 'name url status',
   'bookings.hotel': 'address addressZh breakfast breakfastZh cancellation cancellationZh checkIn checkInZh checkOut checkOutZh dates name nameZh phone phoneHref voucher',
-  'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope',
-  'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh',
+  'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope aircraftLayout',
+  'bookings.flights[].aircraftLayout': 'seatGroups',
+  'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh portrait',
   arrival: 'cityGuide regionGuide topicGuides journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
   route: 'cityGuide regionGuide topicGuides journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
@@ -285,6 +286,25 @@ function guide(value, label, checkImage, warnings) {
 
 function sectionKeys(sections, trip, options) {
   quizVersions(sections, trip);
+  for (const [index, flight] of (sections.bookings?.flights ?? []).entries()) {
+    const at = trip + '/bookings.flights[' + index + ']';
+    if (flight.aircraftLayout !== undefined) {
+      flightLayout(flight.aircraftLayout, at + '.aircraftLayout');
+      const letters = new Set(flight.aircraftLayout.seatGroups.flat()), assigned = new Set();
+      for (const [personIndex, person] of (flight.travellers ?? []).entries()) {
+        if (person.seat === undefined || person.seat === null || person.seat === '') continue;
+        const seat = typeof person.seat === 'string' ? person.seat.replace(/\s+/g, '').toUpperCase() : '';
+        assert.match(seat, /^[1-9]\d{0,2}[A-Z]$/, 'Invalid assigned seat: ' + at + '.travellers[' + personIndex + '].seat');
+        assert.ok(letters.has(seat.at(-1)), 'Assigned seat outside prepared layout: ' + at + '.travellers[' + personIndex + '].seat');
+        assert.ok(!assigned.has(seat), 'Duplicate assigned seat: ' + at + '.travellers[' + personIndex + '].seat');
+        assigned.add(seat);
+      }
+    }
+    for (const [personIndex, person] of (flight.travellers ?? []).entries()) if (person.portrait !== undefined) {
+      assert.ok(typeof person.portrait === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(person.portrait),
+        'Expected portrait image key: ' + at + '.travellers[' + personIndex + '].portrait');
+    }
+  }
   const cities = new Set();
   const topicNames = [new Set(), new Set()];
   for (const [name, value] of Object.entries(sections)) {
@@ -608,8 +628,32 @@ function participantImages(trip, label) {
   for (const person of trip.sections.overview?.participants ?? []) {
     if (person.image !== undefined) assert.ok(Object.hasOwn(trip.images ?? {}, person.image), 'Unknown participant image key: ' + label + '/' + person.id);
   }
+  for (const [flightIndex, flight] of (trip.sections.bookings?.flights ?? []).entries()) {
+    for (const [personIndex, person] of (flight.travellers ?? []).entries()) if (person.portrait !== undefined) {
+      assert.ok(Object.hasOwn(trip.images ?? {}, person.portrait), 'Unknown flight portrait image key: ' +
+        label + '/bookings.flights[' + flightIndex + '].travellers[' + personIndex + '].portrait');
+    }
+  }
 }
 module.exports.participantImages = participantImages;
+
+// Prepared seat groups explicitly define adjacency; never derive them from seat letters.
+function flightLayout(value, label) {
+  assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'Expected aircraft layout: ' + label);
+  assert.deepEqual(Object.keys(value), ['seatGroups'], 'Unexpected/incomplete aircraft layout fields: ' + label);
+  const groups = value.seatGroups;
+  assert.ok(Array.isArray(groups) && groups.length > 0, 'Expected nonempty seat groups: ' + label);
+  const seen = new Set();
+  for (const [groupIndex, group] of groups.entries()) {
+    assert.ok(Array.isArray(group) && group.length > 0, 'Expected nonempty seat group: ' + label + '.seatGroups[' + groupIndex + ']');
+    for (const letter of group) {
+      assert.ok(typeof letter === 'string' && /^[A-Z]$/.test(letter), 'Expected seat letter: ' + label + '.seatGroups[' + groupIndex + ']');
+      assert.ok(!seen.has(letter), 'Duplicate layout seat letter: ' + label + '.seatGroups[' + groupIndex + ']');
+      seen.add(letter);
+    }
+  }
+}
+module.exports.flightLayout = flightLayout;
 
 module.exports.attractionPhotos = require('./attraction-photos.cjs').attractionPhotos;
 

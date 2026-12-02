@@ -29,6 +29,8 @@ function tripRows(start) {
   const section = (name, value) => [...Array(11).fill(''), name, JSON.stringify(value)];
   const illustration = Array(24).fill('');
   illustration.push('example-art', '/images/jp3/uji-osaka-banner.webp', 'Sample watercolor', '示例水彩画');
+  const gallery = ['example-art', 'example-photo-two', 'example-photo-three'].map((image, index) =>
+    ({ image, label: ['Synthetic gallery subject ' + (index + 1), '测试图库主题 ' + (index + 1)] }));
   const flight = {
     date: date(start), label: '1 January 2099', number: 'SQ622', departureTerminal: '2',
     route: 'Singapore → Osaka Kansai', routeZh: '新加坡 → 大阪关西', time: '14:25–21:25',
@@ -39,8 +41,10 @@ function tripRows(start) {
   };
   return [headers, day(0), day(1), illustration,
     [...Array(24).fill(''), 'example-photo', '/images/jp3/temple-1.webp', 'Synthetic photo fixture', '测试照片'],
+    [...Array(24).fill(''), 'example-photo-two', '/images/jp3/kobe-1.webp', 'Second synthetic photo fixture', '第二张测试照片'],
+    [...Array(24).fill(''), 'example-photo-three', '/images/jp3/kobe-2.webp', 'Third synthetic photo fixture', '第三张测试照片'],
     section('overview', { mapProvider: start === 0 ? 'google' : 'amap', attractionPhotos: 'required' }),
-    section('route ' + date(start), { stops: [{ sourceOrder: 1, photo: 'example-photo' }] }),
+    section('route ' + date(start), { stops: [{ sourceOrder: 1, photo: 'example-photo', guide: { gallery } }] }),
     section('stays', { 'Example Hotel': { nameZh: '示例酒店',
       amenities: { breakfast: true, dryer: null, gym: false, laundry: true },
       cost: { currency: start === 0 ? 'SGD' : 'JPY', totalMinor: 123457, travellers: 4, nights: 2 } } }),
@@ -100,6 +104,7 @@ function tripRows(start) {
           to: ['Example Garden', '示例花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'],
           map: start === 0 ? 'https://www.google.com/maps/' : 'https://uri.amap.com/search?keyword=example' }] }],
       stops: [{ sourceOrder: 1, photo: 'example-photo', estimatedSteps: 11000, guide: { about: ['An example guide', '示例指南'],
+        gallery,
         sources: [{ url: 'https://example.org/source', label: ['Official source', '官方资料'] }],
         highlights: [{ label: ['Rooftop phoenix replica', '屋顶凤凰复制品'], image: 'example-art',
           description: ['Synthetic photo fixture only', '仅为测试图片'] },
@@ -245,6 +250,20 @@ async function main() {
         assert.match(diagnostic, /Source design contracts failed/);
         assert.deepEqual(files.map(file => fs.readFileSync(path.join(app, 'dist', file), 'utf8')), outputBefore,
           'A design failure must retain the last good generated files');
+      } finally { fs.writeFileSync(sourceFile, validSource); }
+      try {
+        const photoGroups = 'const photoGroups=[...groups.values()].filter(group=>tripData.images[group.key].path!==primaryPhotoPath);';
+        assert.ok(validSource.includes(photoGroups), 'Gallery mutation must exercise the current renderer');
+        fs.writeFileSync(sourceFile, validSource.replace(photoGroups, photoGroups.replace(';', '.slice(1);')));
+        const incompleteGallery = spawnSync(process.execPath, [path.join(app, 'scripts/prepare-release.cjs'), first, second,
+          '--baseline', baselineFile, '--include-public-flight-details'], { encoding: 'utf8' });
+        assert.equal(incompleteGallery.status, 1, 'A dropped rendered gallery photo must block release promotion');
+        const diagnostic = fs.readFileSync(path.join(app, '.private/itinerary-history/last-release-error.txt'), 'utf8');
+        assert.match(diagnostic, /Photo grid loses or duplicates an asset/);
+        assert.doesNotMatch(diagnostic, /Synthetic gallery subject|Example Traveller|TEST01|synthetic-ticket|private-metadata/,
+          'The photo release gate must report counts without private source content');
+        assert.deepEqual(files.map(file => fs.readFileSync(path.join(app, 'dist', file), 'utf8')), outputBefore,
+          'An incomplete rendered gallery must retain the last good generated files');
       } finally { fs.writeFileSync(sourceFile, validSource); }
       for (const [change, errorPattern] of [
         [bookings => { delete bookings.hotel.voucher; }, /Unapproved itinerary/],

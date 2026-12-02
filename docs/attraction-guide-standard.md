@@ -48,6 +48,16 @@ means photo). Retain earlier illustrations, their bilingual captions and source
 links in the closed Story & context section. They never count toward A/B photo
 coverage. Unknown kinds and unexpected gallery fields remain validation errors.
 This distinction must be prepared in Sheets, never inferred from a caption.
+It also applies to collapsed-card photography: neither the typed illustration
+nor an asset-path alias can serve as the primary photo, including through an
+explicit `photo` key. The renderer and coverage checker use the same selection
+rules and reject known artwork rather than inferring its kind from alt text.
+
+Preparing a reading gallery for a plain Food card must not add a new thumbnail.
+Keep its gallery photographs inside the disclosure unless the source explicitly
+provides `photo`, a nonempty `images` list or `photoRequired: true`. Preserve
+existing/required food photography and major food-market attraction coverage.
+This presentation rule never removes gallery entries or reduces the A/B count.
 
 Source photographs must match the actual place or clearly labelled dish reference.
 Check the picture itself as well as its catalogue metadata: search results can
@@ -72,6 +82,12 @@ into this same disclosure, using their prepared bilingual image alt text as
 captions and retaining source links. Exclude the summary thumbnail and exact
 asset aliases already in highlights/gallery. Do not leave an uncaptioned strip
 at the bottom of the card or edit source arrays to achieve this presentation.
+The exclusion also applies when the summary asset is explicitly listed in a
+highlight or gallery. Keep its captions, descriptions, reasons, closure warnings
+and source links as readable text beside the remaining grid. Count only the
+distinct photographs rendered inside the grid for A/B coverage; a card with
+only two remaining photos stays incomplete until a distinct verified photo is
+prepared. A guide without a rendered summary thumbnail retains its photographs.
 
 Group exact asset-path aliases into one picture, preserving all distinct
 captions, descriptions, closure warnings and gallery source links. Compare
@@ -110,6 +126,11 @@ nonzero if any record lacks exactly three or four distinct linked photos.
 It also flags any source attraction omitted from the effective route overlays;
 those omissions cannot make the review appear complete. Include this strict
 audit in the attraction release review and report a nonzero result as unresolved.
+`check-trips.cjs --release` runs this same rendered-card audit automatically and
+blocks promotion for incomplete A/B grids or omitted source attractions. A
+renderer that loses or duplicates a prepared grid photo also fails the gate.
+Release diagnostics contain counts and structural errors, not source prose or
+booking values; the transactional release wrapper retains the last good output.
 The review page can filter by trip, switch language/theme and open photo panels.
 It contains rendered attraction snippets, never the complete booking/finance
 dataset. Keep actual-trip reports and HTML out of GitHub and serve on loopback.

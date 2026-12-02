@@ -132,3 +132,13 @@ illustrative and do not document a chosen vendor’s serving.
 | cn4/siguo-soup-gallery.webp | Newbamboo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Siguotang1.jpg) |
 | cn4/beef-soup-gallery.webp | SoHome Jacaranda Lilau | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Source](https://commons.wikimedia.org/wiki/File:Beef_thick_soup.jpg) |
 | cn4/five-spice-rolls-gallery.webp | Choo Yut Shing from Singapore, Singapore | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [Source](https://commons.wikimedia.org/wiki/File:Ngoh_Hiang_(52705597159).jpg) |
+
+## Additional distinct gallery views
+
+| Asset | Author | Licence | Original photograph |
+| --- | --- | --- | --- |
+| jp3/hoshokan-exterior-gallery.webp | Hyppolyte de Saint-Rambert | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [Source](https://commons.wikimedia.org/wiki/File:By%C5%8Dd%C5%8D-in_(UJI,_Kyoto)_hdsr_Hoshokan_S5_5.jpg) |
+| jp3/sanmachi-streets-gallery.webp | 663highland | [CC BY 2.5](https://creativecommons.org/licenses/by/2.5) | [Source](https://commons.wikimedia.org/wiki/File:Sanmachi_Takayama02ds3872.jpg) |
+| jp3/ogimachi-panorama-gallery.webp | Bernard Gagnon | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Source](https://commons.wikimedia.org/wiki/File:Ogimachi_Village-02.jpg) |
+| jp3/hisaya-park-gallery.webp | Hgyhh | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Hisayaodori_park_and_Nagoya_TV_tower.jpg) |
+| jp3/noritake-brick-courtyard-gallery.webp | Asturio Cantabrio | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Noritake_Garden_red_brick_plant_ac_(1).jpg) |

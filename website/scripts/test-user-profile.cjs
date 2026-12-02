@@ -41,7 +41,8 @@ const alpha=a.ctx.quizState();assert.equal(alpha.index,0);a.ctx.quizAction('answ
   assert.equal(a.ctx.travellerIdentity('unlinked',['Alex <A>','旅伴0']),lang==='en'?'Alex &lt;A&gt;':'旅伴0','Never infer portrait identity from a matching name');
   const passenger={id:'alpha',en:'Passport Name',zh:'证件姓名',seat:'12A',cabin:'Business'};
   const row=a.ctx.flightPassenger(passenger);assert.match(row,/traveller-identity/);assert.ok(row.includes(lang==='en'?'Passport Name':'证件姓名'),'Keep the flight source name rather than replacing it with the profile name');assert.match(row,/12 A/);
-  const seats=a.ctx.flightSeatContent({date,number:'ZZ123',route:'A to B',routeZh:'甲至乙',travellers:[passenger]});assert.match(seats,/traveller-identity/);assert.match(seats,/profile.webp/);
+  const seats=a.ctx.flightSeatContent({date,number:'ZZ123',route:'A to B',routeZh:'甲至乙',aircraftLayout:{seatGroups:[['A','B'],['C','D']]},travellers:[passenger]});assert.match(seats,/traveller-identity/);assert.match(seats,/profile.webp/);
+  const explicit=a.ctx.flightPassenger({...passenger,id:'different-booking-id',portrait:'portrait'});assert.match(explicit,/profile.webp/,'An explicit prepared portrait does not depend on a profile ID match');
  }
  a.ctx.setUserProfile('alpha');while(!a.ctx.quizState().complete)a.ctx.quizAction('answer',{index:a.ctx.quizState().index,answer:0});
  const board=a.ctx.quizLeaderboardMarkup(),results=a.ctx.quizMarkup();assert.match(board,/<th scope="row"><span class="traveller-identity">/);assert.match(board,/profile.webp/);assert.match(results,/quiz-caption[^]*?traveller-identity/);

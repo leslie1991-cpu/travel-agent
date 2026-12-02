@@ -3,8 +3,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // Keep this selection order identical to stopPhoto() in the shared renderer.
-function primaryPhoto(stop) {
-  return stop.photo ?? stop.guide?.gallery?.find(item => item.image)?.image ?? stop.images?.[0];
+function primaryPhoto(stop, images = {}) {
+  const artwork = (stop.guide?.gallery ?? []).filter(item => item.kind === 'illustration');
+  const artKeys = new Set(artwork.map(item => item.image));
+  const artPaths = new Set(artwork.map(item => images[item.image]?.path).filter(Boolean));
+  const photographic = key => key && !artKeys.has(key) && !artPaths.has(images[key]?.path);
+  if (stop.photo !== undefined) return photographic(stop.photo) ? stop.photo : undefined;
+  const types = [stop.type, stop.typeZh].flat().join(' ').toLowerCase();
+  const foodOnly = /\bfood\b|餐饮|餐飲|用餐/.test(types) &&
+    !/attraction|sightseeing|\bvisit\b|shopping|景点|景點|观光|觀光|购物|購物/.test(types);
+  if (foodOnly && !stop.photoRequired && !stop.images?.length) return undefined;
+  return stop.guide?.gallery?.find(item => item.kind !== 'illustration' && photographic(item.image))?.image ??
+    stop.images?.find(photographic);
 }
 const attraction = type => /attraction|sightseeing|\bvisit\b|shopping|景点|景點|观光|觀光|购物|購物/.test(
   (Array.isArray(type) ? type.join(' ') : String(type ?? '')).toLowerCase());
@@ -24,9 +34,10 @@ function attractionPhotos(trip, label) {
       if (stop.photoRequired !== undefined) assert.equal(stop.photoRequired, true, 'photoRequired can only add coverage: ' + location);
       if (stop.photo !== undefined) assert.match(stop.photo, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Expected photo image key: ' + location);
       const isAttraction = attraction(source?.type) || attraction(stop.type) || stop.photoRequired === true;
-      const key = primaryPhoto(stop);
+      const key = primaryPhoto(stop, trip.images);
       if (!required && stop.photo === undefined && !stop.photoRequired) continue;
       if (!isAttraction && stop.photo === undefined) continue;
+      if (stop.photo !== undefined) assert.ok(key, 'Artwork cannot fulfil attraction photography: ' + location);
       assert.ok(key, 'Missing attraction photo: ' + location);
       const asset = trip.images?.[key];
       assert.ok(asset, 'Unknown attraction photo key: ' + location);

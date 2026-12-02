@@ -40,13 +40,8 @@ function auditAttractionWidgets(data, template) {
         context.reviewStop = stop; context.reviewDay = day; context.reviewIndex = index;
         const guide = vm.runInContext('attractionPhotoGuide(reviewStop)', context);
         const keys = [...(guide?.highlights ?? []), ...(guide?.gallery ?? []).filter(item => item.kind !== 'illustration')].map(item => item.image).filter(key => trip.images[key]);
-        const photoCount = new Set(keys.map(key => trip.images[key].path)).size;
-        const layout = photoCount === 3 ? 'A' : photoCount === 4 ? 'B' : null;
-        const issues = [];
-        if (!layout) issues.push(photoCount < 3 ? 'needs-verified-photos' : 'extra-photos-preserved');
-        if (!stop.guide?.about) issues.push('missing-short-description');
-        if (!stop.guide?.aboutExtended && !stop.guide?.facts?.length) issues.push('missing-story');
         const cards = {};
+        let photoCount;
         context.reviewOverlay = overlay; context.reviewFallback = !overlays.length;
         for (const language of ['en', 'zh-Hans']) {
           document.documentElement.lang = language;
@@ -54,11 +49,21 @@ function auditAttractionWidgets(data, template) {
           const start = markup.lastIndexOf('<div class="stop timed-stop">');
           assert.ok(start >= 0 || markup.includes('class="journey-group"'), 'Guide did not use a shared timeline or journey card: ' + slug + '/' + day.date + '/' + index);
           const card = start >= 0 ? markup.slice(start) : markup;
+          const summary = card.match(/<summary\b[^>]*>([\s\S]*?)<\/summary>/)?.[1] ?? '';
+          const primaryPaths = new Set([...summary.matchAll(/<img\b[^>]*src="([^"]+)"/g)].map(match => match[1]));
+          const expectedPaths = new Set(keys.map(key => trip.images[key].path).filter(assetPath => !primaryPaths.has(assetPath)));
+          if (photoCount === undefined) photoCount = expectedPaths.size;
+          else assert.equal(photoCount, expectedPaths.size, 'Languages must share photo-grid coverage');
           assert.doesNotMatch(card, /class="photo-strip"|<details[^>]*\sopen(?:\s|>)/, 'Attraction uses a legacy strip or expanded default');
           assert.equal((card.match(/class="guide-photo"/g) ?? []).length, photoCount, 'Photo grid loses or duplicates an asset');
           if (photoCount) assert.match(card, new RegExp('guide-photo-grid ' + (photoCount === 1 ? 'is-single' : photoCount === 3 ? 'is-three' : 'is-pair')));
           cards[language] = card;
         }
+        const layout = photoCount === 3 ? 'A' : photoCount === 4 ? 'B' : null;
+        const issues = [];
+        if (!layout) issues.push(photoCount < 3 ? 'needs-verified-photos' : 'extra-photos-preserved');
+        if (!stop.guide?.about) issues.push('missing-short-description');
+        if (!stop.guide?.aboutExtended && !stop.guide?.facts?.length) issues.push('missing-story');
         const id = slug + '-' + day.date + '-' + index;
         records.push({ id, trip: slug, date: day.date, dayNumber: day.dayNumber, stopIndex: index, sourceOrder: stop.sourceOrder,
           title: Array.isArray(stop.title) ? stop.title : [stop.title, stop.titleZh ?? stop.title],

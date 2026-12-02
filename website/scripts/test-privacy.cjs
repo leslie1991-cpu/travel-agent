@@ -57,3 +57,16 @@ safeNotes.trips.sample.sections.bookingChecklist.items[0].notes = ['Free cancell
 assert.equal(privateFields(safeNotes).length, 0, 'Useful hotel conditions are preserved without payment details');
 assert.equal(paymentNotes.trips.sample.days[0].stops[0].note, 'Paid by gift card; adjacent rooms requested.', 'Privacy checks never rewrite source notes');
 console.log('Hotel gift-card/reward payment details in raw notes and checklist translations block public release with safe field-path diagnostics.');
+
+// Prepared image keys share the already-authorized public flight presentation;
+// neither nested objects nor new private fields gain an exemption.
+{
+  const portraitFlight = structuredClone(flightExport);
+  portraitFlight.trips.sample.sections.bookings.flights[0].travellers[0].portrait = 'example-portrait';
+  assert.equal(checkPrivacy(portraitFlight, publicFlightOption).privateFieldCount, 0);
+  for (const invalid of [{ image: 'private' }, ['private'], 'https://drive.google.com/file/d/private-portrait/view']) {
+    const candidate = structuredClone(portraitFlight);
+    candidate.trips.sample.sections.bookings.flights[0].travellers[0].portrait = invalid;
+    assert.throws(() => checkPrivacy(candidate, publicFlightOption), /restricted Sites access/);
+  }
+}

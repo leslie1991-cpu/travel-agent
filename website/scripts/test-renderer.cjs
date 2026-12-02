@@ -35,7 +35,7 @@ function renderer(functions, additions = {}, language = 'en') {
   });
   context.dinnerVoteStates=new Map();
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['travellerIdentity','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['flightSeatLayout','travellerIdentity','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -549,13 +549,13 @@ function checkAirlinePassengerStandard() {
 }
 
 function checkFlightSeatPopup() {
- const flight={number:'ZZ404',date:'2199-03-05',route:'Origin → Destination',routeZh:'起点 → 终点',travellers:[
-  {en:'Example A',zh:'示例甲',seat:'17K',cabin:'Business'},
+ const flight={number:'ZZ404',date:'2199-03-05',route:'Origin → Destination',routeZh:'起点 → 终点',aircraftLayout:{seatGroups:[['A','B','C'],['D','E','F']]},travellers:[
+  {id:'unmatched-id',portrait:'prepared-face',en:'Example A',zh:'示例甲',seat:'17D',cabin:'Business'},
   {en:'Example B',zh:'示例乙',seat:'17A',cabin:'Business'},
   {en:'Example C',zh:'示例丙',seat:'18D',cabin:'Economy'},
   {en:'Example <D>',zh:'示例<丁>'}
  ]};
- const tripData={sections:{bookings:{flights:[flight]}}},before=JSON.stringify(tripData);
+ const tripData={images:{'prepared-face':{path:'/images/example/portrait.webp',alt:['Prepared portrait','已准备头像']}},sections:{overview:{participants:[]},bookings:{flights:[flight]}}},before=JSON.stringify(tripData);
  const dialogs=[];let focusCount=0;
  const doc={documentElement:{lang:'en'},activeElement:{focus(){focusCount++;}},body:{append(dialog){dialogs.push(dialog);}},createElement(tag){
   assert.equal(tag,'dialog');const events={},closeButton={};
@@ -568,13 +568,17 @@ function checkFlightSeatPopup() {
  for(const language of ['en','zh-Hans']){
   doc.documentElement.lang=language;
   const content=ctx.flightSeatContent(flight);
-  assert.ok(content.indexOf('17A')<content.indexOf('17K'),'Assigned seats are sorted within their recorded row');
-  assert.ok(content.indexOf('17K')<content.indexOf('18D'),'Separate row numbers remain distinct');
-  assert.equal((content.match(/class="seat-person"/g)??[]).length,4);
-  assert.equal((content.match(/class="seat-shape is-missing"/g)??[]).length,1);
-  assert.ok(content.includes(language==='en'?'Example &lt;D&gt;':'示例&lt;丁&gt;'));
-  assert.doesNotMatch(content,/Boeing|Airbus|1-2-1|AISLE|过道<|bookingCode|href=/,'Do not invent aircraft, aisles, booking details or ticket actions');
-  assert.ok(content.includes(language==='en'?'aisle positions unverified':'过道位置未核实'));
+  assert.ok(content.indexOf('data-seat="17A"')<content.indexOf('data-seat="17D"'),'Source groups determine seat order');
+  assert.ok(content.indexOf('data-seat="17F"')<content.indexOf('data-seat="18A"'),'Only assigned row numbers are expanded');
+  assert.equal((content.match(/class="seat-person is-assigned"/g)??[]).length,3);
+  assert.equal((content.match(/class="seat-person is-unassigned"/g)??[]).length,9);
+  assert.equal((content.match(/class="seat-aisle"/g)??[]).length,2,'Each recorded row has its supplied aisle');
+  assert.ok(content.includes('/images/example/portrait.webp'),'Explicit portrait survives unmatched participant ID');
+  const reordered=ctx.flightSeatContent({...flight,aircraftLayout:{seatGroups:[['F','D','E'],['C','A','B']]}});
+  const positions=['17F','17D','17E','17C','17A','17B'].map(seat=>reordered.indexOf('data-seat="'+seat+'"'));
+  assert.ok(positions.every((position,index)=>position>=0&&(!index||position>positions[index-1])),'Preserve exact group and letter order; never alphabetically infer a layout');
+  assert.doesNotMatch(content,/Boeing|Airbus|1-2-1|bookingCode|href=|aisle positions unverified|Available|空座/,'No inferred aircraft, availability, booking or ticket data');
+  assert.ok(content.includes(language==='en'?'Aisle':'过道'));
   ctx.openFlightSeats(0);let dialog=dialogs.at(-1);
   assert.equal(dialog.open,true);assert.equal(dialog.attributes['aria-labelledby'],'flight-seats-title');
   dialog.closeButton.click();assert.equal(dialog.removed,true);assert.equal(dialog.open,false);
@@ -585,11 +589,15 @@ function checkFlightSeatPopup() {
  const previousCount=dialogs.length;ctx.openFlightSeats(999);assert.equal(dialogs.length,previousCount);
  assert.equal(focusCount,4,'Closing returns focus to the trigger');
  assert.equal(JSON.stringify(tripData),before,'Seat popup never changes source assignments');
- const pending=ctx.flightSeatContent({...flight,travellers:[{en:'Example',cabin:'Business'}]});
- assert.match(pending,/is-missing/);assert.doesNotMatch(pending,/17[A-Z]|18[A-Z]/);
+ const pending=ctx.flightSeatContent({...flight,travellers:[{en:'Example',cabin:'Business'}]});assert.equal(pending,'');
+ for(const invalid of [{...flight,aircraftLayout:undefined},{...flight,scope:'pre-trip'},{...flight,aircraftLayout:{seatGroups:[['A'],['A']]}},{...flight,aircraftLayout:{...flight.aircraftLayout,unexpected:true}},{...flight,travellers:[{seat:'17D'},{seat:'17D'}]},{...flight,travellers:[{seat:'17K'}]}]){
+  assert.equal(ctx.flightSeatContent(invalid),'');
+  tripData.sections.bookings.flights.push(invalid);ctx.openFlightSeats(tripData.sections.bookings.flights.length-1);assert.equal(dialogs.length,previousCount);
+ }
+ tripData.sections.bookings.flights.splice(1);assert.equal(JSON.stringify(tripData),before);
  // Shared spacing now has token bounds and component bindings in check-design.cjs;
  // test-design.cjs proves both cramped and oversized regressions fail those contracts.
- console.log('Seat popup preserves actual row assignments, missing seats, bilingual escaping, modal dismissal/focus and immutable source; no invented aircraft or aisles.');
+ console.log('Verified seat groups retain source order, assigned and neutral seats, explicit portraits, bilingual modal behavior and source immutability; unknown/pre-trip diagrams stay hidden.');
 }
 
 function checkFlightFinanceAndJourneys() {
@@ -1405,7 +1413,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
    assert.equal(JSON.stringify(guide),before);
   }
   const mixed={aboutExtended:['Story remains','保留故事'],visitorInfo:{notes:['Visit remains','保留参观信息']},highlights:[
-   {image:'image1',label:['Original <object>','原件 <展品>'],description:['Fine <details>','细致 <说明>'],why:['Unique reason','独特理由'],availability:'closed'},
+   {image:'image1',label:['Original <object>','原件 <展品>'],description:['Fine <details>','细致 <说明>'],why:['Unique reason','独特理由'],availability:'closed',source:'https://example.org/highlight-source'},
    {image:'unavailable',label:['Unpictured object','尚无照片的展品'],description:['Unpictured description','无照片说明']}],
    gallery:[{image:'alias',label:['Alternate caption','另一说明'],source:'https://example.org/photo-source'},{image:'image2',label:['Second caption','第二说明'],source:'javascript:alert(1)'},{image:'missing',label:['Missing gallery','缺失图库']}],photoSpots:[['Courtyard viewpoint','庭院机位']]};
   const frozen=JSON.stringify(mixed),out=ctx.attractionGuide(mixed);
@@ -1415,6 +1423,14 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.match(out,/https:\/\/example.org\/photo-source/);assert.doesNotMatch(out,/javascript:|<object>|<details[^>]* open|photo-strip|Photo pending/);
   for(const field of [mixed.aboutExtended,mixed.visitorInfo.notes,mixed.highlights[0].label,mixed.highlights[0].description,mixed.highlights[0].why,mixed.highlights[1].label,mixed.highlights[1].description,mixed.gallery[0].label,mixed.gallery[1].label,...mixed.photoSpots])assert.ok(out.includes(field[lang==='en'?0:1].replaceAll('<','&lt;').replaceAll('>','&gt;')));
   assert.equal(JSON.stringify(mixed),frozen);
+  const withoutPrimary=ctx.attractionGuide(mixed,{primaryPhotoPath:images.image1.path});
+  assert.equal((withoutPrimary.match(/class="guide-photo"/g)??[]).length,1,'An explicitly referenced primary asset and its alias do not repeat in the grid');
+  assert.doesNotMatch(withoutPrimary,/photo1.webp/);
+  assert.equal((withoutPrimary.match(/class="highlight-card text-only"/g)??[]).length,2,'Primary-photo context and unpictured highlights remain readable');
+  for(const field of [mixed.aboutExtended,mixed.visitorInfo.notes,mixed.highlights[0].label,mixed.highlights[0].description,mixed.highlights[0].why,mixed.gallery[0].label,...mixed.photoSpots])assert.ok(withoutPrimary.includes(field[lang==='en'?0:1].replaceAll('<','&lt;').replaceAll('>','&gt;')),'Excluding a repeated primary photo preserves its reading content');
+  assert.match(withoutPrimary,/https:\/\/example.org\/highlight-source/);assert.match(withoutPrimary,/https:\/\/example.org\/photo-source/);
+  assert.match(withoutPrimary,lang==='en'?/Closed · check visitor information/:/已关闭 · 请查看参观信息/);
+  assert.equal(JSON.stringify(mixed),frozen,'Primary exclusion never mutates source highlights or gallery entries');
   const missing=ctx.guideHighlights({highlights:[{label:['Pending subject','待补主题']}]});assert.doesNotMatch(missing,/guide-photo-grid|<img |Photo pending/);assert.match(missing,/highlight-card text-only/);
   const illustrated={aboutExtended:['Archive context','历史背景'],gallery:[{image:'image4',kind:'illustration',label:['Earlier illustration','原有插画'],source:'https://example.org/art'},...[1,2,3].map(i=>({image:'image'+i,label:['Photo '+i,'照片 '+i]}))]};
   const saved=JSON.stringify(illustrated),illustratedMarkup=ctx.attractionGuide(illustrated);
@@ -1434,7 +1450,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
 
 // Primary photography stays visible before expansion in either language.
 {
- const tripData={sections:{route:{}},schedules:{},images:{actual:{path:'/images/example/photo.webp',alt:['Garden pond','花园池塘']},alias:{path:'/images/example/photo.webp',alt:['Same pond','同一池塘']},art:{path:'/images/example/art.webp',alt:['Illustration','插画']}}};
+ const tripData={sections:{route:{}},schedules:{},images:{actual:{path:'/images/example/photo.webp',alt:['Garden pond','花园池塘']},alias:{path:'/images/example/photo.webp',alt:['Same pond','同一池塘']},art:{path:'/images/example/art.webp',alt:['Illustration','插画']},photo2:{path:'/images/example/second.webp',alt:['Second view','第二景观']},photo3:{path:'/images/example/third.webp',alt:['Third view','第三景观']}}};
  const ctx=renderer(['routeStop','image','timedStop','timelineMarker','timelineIcon','activityIcon','lineIcon','formatTimes','readableParagraph'],{
   tripData,journeyGroups:()=>'',routeLeg:()=>'',walkingDetails:()=>'',attractionGuide:guide=>ctx.readableParagraph(guide?.about)+ctx.readableParagraph(guide?.aboutExtended)+(guide?.gallery??[]).map(item=>ctx.image(item.image)).join(''),bookedFlightForStop:()=>null,bookedHotelForStop:()=>null
  });
@@ -1469,6 +1485,21 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.match(optional.split('</summary>')[0],/stop-description/,'Optional attractions share the same template');
   const noTextNoPhoto=ctx.routeStop({...stop,photo:undefined,guide:undefined},0,{date:'2099-01-01',stops:[]});
   assert.doesNotMatch(noTextNoPhoto,/stop-description|undefined/,'Cards without a prepared description never invent one');
+  const food={...stop,type:['Food','餐饮'],photo:undefined,guide:{about:['A meal guide.','用餐指南。'],gallery:['actual','photo2','photo3'].map(image=>({image,label:tripData.images[image].alt}))}};
+  const foodBefore=JSON.stringify(food),foodMarkup=ctx.routeStop(food,0,{date:'2099-01-01',stops:[]});
+  assert.doesNotMatch(foodMarkup.split('</summary>')[0],/<img /,'A gallery alone cannot add a plain food thumbnail');
+  assert.equal((foodMarkup.match(/<img /g)??[]).length,3,'All three meal-gallery images remain inside the disclosure');
+  assert.equal(JSON.stringify(food),foodBefore);
+  for(const prepared of [{photoRequired:true},{photo:'actual'},{images:['actual']}]){
+   const configured=ctx.routeStop({...food,...prepared},0,{date:'2099-01-01',stops:[]});
+   assert.match(configured.split('</summary>')[0],/<img /,'Prepared/required food photos stay visible');
+  }
+  const typedArt={...stop,photo:undefined,guide:{gallery:[{image:'actual',kind:'illustration',label:['Earlier view','旧景观']},{image:'photo2',label:['Photograph','照片']}]}};
+  assert.equal(ctx.stopPhoto(typedArt),'photo2','Typed artwork cannot become the fallback thumbnail');
+  assert.equal(ctx.stopPhoto({...typedArt,photo:'actual'}),undefined,'Explicit known artwork is not a primary photo');
+  assert.equal(ctx.stopPhoto({...typedArt,photo:'alias'}),undefined,'An alias cannot disguise typed artwork');
+  const {primaryPhoto}=require('./attraction-photos.cjs');
+  for(const candidate of [food,{...food,photoRequired:true},{...food,photo:'actual'},{...food,images:['actual']},typedArt,{...typedArt,photo:'alias'}])assert.equal(ctx.stopPhoto(candidate),primaryPhoto(candidate,tripData.images),'Renderer and coverage checker share primary rules');
   const unsafe=ctx.routeStop({...stop,guide:{about:['<script>alert(1)</script>','<b>文字</b>']}},0,{date:'2099-01-01',stops:[]});
   assert.doesNotMatch(unsafe,/<script>|<b>文字/,'Description is escaped plain text');
  }
@@ -1490,12 +1521,37 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  const date='2099-01-01',day={date,dayNumber:1,stops:[]};
  const card=(name,extra={})=>({title:[name,'示例 '+name],type:['Attraction','景点'],time:['10:00','10:00'],guide:{about:['A short introduction.','简短介绍。'],facts:[['A fact.','一条知识。']]},...extra});
  const data={registry:[{key:'example',timezone:'Asia/Singapore'}],trips:{example:{days:[day],schedules:{},images,sections:{route:{[date]:{stops:[
-  card('Three',{guide:{about:['Introduction','简介'],gallery:[1,2,3].map(i=>({image:'photo'+i,label:images['photo'+i].alt}))}}),
+  card('Three',{photo:'photo0',guide:{about:['Introduction','简介'],gallery:[1,2,3].map(i=>({image:'photo'+i,label:images['photo'+i].alt}))}}),
   card('Four',{photo:'photo0',images:[0,1,2,3,4].map(i=>'photo'+i),optional:true}),card('Missing')
  ]}},bookings:{secret:'PRIVATE_BOOKING_SENTINEL'},finances:{secret:'PRIVATE_FINANCE_SENTINEL'}}}}};
  const original=JSON.stringify(data),audit=auditAttractionWidgets(data,html);
  assert.deepEqual([audit.summary.total,audit.summary.layoutA,audit.summary.layoutB,audit.summary.incomplete],[3,1,1,1]);
  assert.equal(JSON.stringify(data),original);assert.equal(audit.records[2].layout,null,'Missing source photos cannot masquerade as A/B');
+ const fallbackPrimary=structuredClone(data);delete fallbackPrimary.trips.example.sections.route[date].stops[0].photo;
+ const fallbackBefore=JSON.stringify(fallbackPrimary),fallbackPrimaryAudit=auditAttractionWidgets(fallbackPrimary,html);
+ assert.equal(fallbackPrimaryAudit.records[0].photoCount,2,'A fallback gallery thumbnail is excluded from grid coverage just like an explicit primary');
+ assert.equal(fallbackPrimaryAudit.records[0].layout,null);assert.ok(fallbackPrimaryAudit.records[0].issues.includes('needs-verified-photos'));
+ assert.equal(fallbackPrimaryAudit.summary.incomplete,2,'Three source gallery records cannot pass A/B by counting the summary thumbnail');
+ for(const language of ['en','zh-Hans']){
+  const rendered=fallbackPrimaryAudit.records[0].cards[language];
+  assert.equal((rendered.match(/subject-1.webp/g)??[]).length,1);
+  for(const entry of fallbackPrimary.trips.example.sections.route[date].stops[0].guide.gallery)assert.ok(rendered.includes(entry.label[language==='en'?0:1]),'Fallback exclusion retains every prepared caption');
+ }
+ assert.equal(JSON.stringify(fallbackPrimary),fallbackBefore);
+ const repeatsPrimary=structuredClone(data),repeated=repeatsPrimary.trips.example.sections.route[date].stops[0];
+ repeated.photo='alias';repeated.guide.highlights=[{image:'photo1',label:['Primary context','首图背景'],description:['Retained description','保留说明'],why:['Retained reason','保留理由'],availability:'closed',source:'https://example.org/primary-source'}];
+ repeated.guide.gallery[0].source='https://example.org/gallery-source';
+ const repeatedBefore=JSON.stringify(repeatsPrimary),repeatedAudit=auditAttractionWidgets(repeatsPrimary,html);
+ assert.equal(repeatedAudit.records[0].photoCount,2,'Strict audit counts grid photos after actual summary-thumbnail asset aliases are excluded');
+ assert.equal(repeatedAudit.records[0].layout,null);assert.ok(repeatedAudit.records[0].issues.includes('needs-verified-photos'));
+ for(const language of ['en','zh-Hans']){
+  const rendered=repeatedAudit.records[0].cards[language];
+  assert.equal((rendered.match(/subject-1.webp/g)??[]).length,1,'The primary image appears only in the summary');
+  for(const field of [repeated.guide.highlights[0].label,repeated.guide.highlights[0].description,repeated.guide.highlights[0].why,repeated.guide.gallery[0].label])assert.ok(rendered.includes(field[language==='en'?0:1]));
+  assert.match(rendered,/https:\/\/example.org\/primary-source/);assert.match(rendered,/https:\/\/example.org\/gallery-source/);
+  assert.match(rendered,language==='en'?/Closed · check visitor information/:/已关闭 · 请查看参观信息/);
+ }
+ assert.equal(JSON.stringify(repeatsPrimary),repeatedBefore);
  const withArt=structuredClone(data);withArt.trips.example.sections.route[date].stops[2].guide.gallery=[{image:'photo1',kind:'illustration',label:['Old drawing','旧插画']}];
  const artAudit=auditAttractionWidgets(withArt,html);assert.equal(artAudit.records[2].photoCount,0,'Illustration cannot fill a missing-photo slot');
  assert.equal(artAudit.records[2].layout,null);assert.match(artAudit.records[2].cards.en,/Old drawing/);
@@ -1514,7 +1570,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
 
 // The grouped tab selects one flight by source identity, including same-date services.
 {
- const flights=['XY101','XY102'].map((number,index)=>({number,date:'2099-01-01',time:'09:00',route:'A → B',routeZh:'甲 → 乙',travellers:[{en:'Example '+index,zh:'示例'+index,bookingCode:'TEST'+index}]}));
+ const flights=['XY101','XY102'].map((number,index)=>({number,date:'2099-01-01',time:'09:00',route:'A → B',routeZh:'甲 → 乙',aircraftLayout:{seatGroups:[['A','B'],['C','D']]},travellers:[{en:'Example '+index,zh:'示例'+index,bookingCode:'TEST'+index,seat:'12A'}]}));
  const ctx=renderer(['flightCards','flightHeading','flightTime','flightPassenger','flightCabin','formatTimes','lineIcon','externalUrl'],{tripData:{sections:{bookings:{flights}}},panel:{addEventListener(){}},documentLink:()=>''});
  for(const lang of ['en','zh-Hans']){
   ctx.document.documentElement.lang=lang;
@@ -1523,6 +1579,9 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.match(card,/XY102/);assert.doesNotMatch(card,/XY101|TEST0/);assert.match(card,/TEST1/);
   assert.match(card,/data-seat-flight="1"/,'Seat popup retains the original flight index');
   assert.match(card,/data-booking-requirement="test"/);assert.match(card,/flight-missing/);assert.match(card,/data-missing="true" disabled/);
+  const saved=JSON.stringify(flights[1]);for(const extra of [{scope:'pre-trip'},{aircraftLayout:undefined},{travellers:[{en:'Example',seat:undefined}]}]){
+   Object.assign(flights[1],extra);const hidden=ctx.flightCards('2099-01-01','XY102');assert.doesNotMatch(hidden,/data-seat-flight/);assert.match(hidden,/flight-card/);for(const key of Object.keys(flights[1]))delete flights[1][key];Object.assign(flights[1],JSON.parse(saved));
+  }
  }
 }
 

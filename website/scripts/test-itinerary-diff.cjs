@@ -164,8 +164,12 @@ function snapshot(itinerary = rows()) {
       ...itinerary,
       [...Array(11).fill(''), 'overview', JSON.stringify({ attractionPhotos: 'required' })],
       ...['2099-01-01', '2099-01-02'].map(date => [...Array(11).fill(''), 'route ' + date,
-        JSON.stringify({ stops: [{ sourceOrder: 1, photo: 'garden' }] })]),
-      [...Array(24).fill(''), 'garden', '/images/example/garden.png', 'Synthetic garden', '测试花园']
+        JSON.stringify({ stops: [{ sourceOrder: 1, photo: 'garden', guide: {
+          gallery: [1, 2, 3].map(index => ({ image: 'gallery-' + index, label: ['Synthetic view ' + index, '测试景观 ' + index] }))
+        } }] })]),
+      [...Array(24).fill(''), 'garden', '/images/example/garden.png', 'Synthetic garden', '测试花园'],
+      ...[1, 2, 3].map(index => [...Array(24).fill(''), 'gallery-' + index,
+        '/images/example/gallery-' + index + '.png', 'Synthetic view ' + index, '测试景观 ' + index])
     ] };
 }
 
@@ -203,6 +207,8 @@ function testImportAndRelease() {
     fs.mkdirSync(path.join(app, 'dist/images/example'), { recursive: true });
     fs.writeFileSync(path.join(app, 'dist/images/example/garden.png'), Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9RkAAAAASUVORK5CYII=', 'base64'));
+    for (const index of [1, 2, 3]) fs.copyFileSync(path.join(app, 'dist/images/example/garden.png'),
+      path.join(app, 'dist/images/example/gallery-' + index + '.png'));
     function release(fixture, flags = []) {
       const first = path.join(scratch, 'first.json'), second = path.join(scratch, 'second.json');
       fs.writeFileSync(first, JSON.stringify({ ...fixture, retrievedAt: new Date(Date.now() - 1000).toISOString() }));

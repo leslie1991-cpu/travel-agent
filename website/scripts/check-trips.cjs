@@ -343,6 +343,14 @@ for (const { key, href, flag } of data.registry) {
   renderer = pageScript;
 }
 const flowReview = require('./audit-itinerary-flow.cjs').auditItineraryFlow(data);
+if (release) {
+  const attractionReview = require('./audit-attraction-widgets.cjs').auditAttractionWidgets(data, template);
+  assert.equal(attractionReview.summary.incomplete, 0,
+    'Release requires attraction photo layouts A/B; incomplete cards: ' + attractionReview.summary.incomplete);
+  assert.equal(attractionReview.summary.unrenderedSourceAttractions, 0,
+    'Release requires every source attraction in the rendered route; omitted cards: ' + attractionReview.summary.unrenderedSourceAttractions);
+  console.log('Attraction release review: ' + attractionReview.summary.total + ' cards passed rendered A/B photo coverage and source inclusion.');
+}
 const bilingual = require('./audit-bilingual.cjs').auditBilingual(data, template);
 assert.equal(bilingual.findings.length, 0, 'Bilingual structural mismatch: ' + JSON.stringify(bilingual.findings));
 console.log('Bilingual source-render parity: ' + bilingual.checks + ' view/theme toggle round trips passed; browser layout and semantic review remain separate.');

@@ -43,23 +43,61 @@ Local inspection: http://127.0.0.1:8080/flight-standard/
 
 ## Our seats popup
 
-Each populated flight card offers one compact Our seats / 我们的座位 action.
+Each flight with a verified prepared layout and recorded assignments offers one
+compact Our seats / 我们的座位 action. Pre-trip cards have no seat diagram.
 Inset its action row 12px to align with the booking content, with at least 8px
 above and below. Use the shared 6px/10px inner-padding and 6px icon-gap tokens,
 with at least 32px button height. Never place its border against the card edge.
 Use the shared `flightSeatContent` and `openFlightSeats` functions in both day
 and Bookings views. Group recorded assignments by numeric seat row, with a
-seat-shaped card, recorded seat label and passenger name. Show missing seats
-without inventing assignments, and preserve the normal passenger rows.
+seat-shaped card, recorded seat label and passenger name. Keep missing-seat
+indicators in the normal passenger rows; never invent positions in the diagram.
 
-The popup is a schematic grouping, not an aircraft seat map. Never infer aisle,
-window or physical adjacency, seat availability, aircraft type or cabin layout
-from seat letters, flight number, or example artwork. An authoritative layout
-requires separately verified prepared data and schema support. Do not hardcode
-aircraft, passengers or seat assignments in the application.
+Use the verified `aircraftLayout.seatGroups` in Sheets to draw the seat groups and
+aisles, preserving source order. Show only rows containing recorded assignments.
+Highlight assigned seats using the passenger's explicit `portrait` image key;
+leave other seats neutral, without implying availability. Explicit portrait keys
+may differ from profile IDs and must resolve through the image mapping rather
+than a name match. Preserve passenger rows, references and ticket links.
+
+If the layout or assignments are unknown, hide the diagram and its action.
+Never infer aisle, window or physical adjacency, seat availability, aircraft type
+or cabin layout from seat letters, flight number, or example artwork. Do not
+hardcode aircraft, passengers or seat assignments in the application.
 
 Use a native modal dialog with a labelled heading, close control, Escape and
 backdrop dismissal, and focus restored to the trigger. Keep the page behind the
 modal inert, support both languages and themes, and fit the dialog to phone
 widths with a scrollable height. Run the popup regressions before release;
 actual browser layout and keyboard checks remain separate.
+
+## Source and public schema boundaries
+
+`aircraftLayout` is an optional public object containing only `seatGroups`, a
+nonempty array of nonempty arrays of unique uppercase seat letters. Assigned
+seats must belong to those groups and cannot be assigned twice. The optional
+passenger `portrait` is a prepared image key, never an arbitrary URL. The source
+and export validators reject unexpected fields, malformed groups, contradictory
+assignments and unresolved portraits. Existing public-flight authorization still
+controls passenger names, assigned seats, booking references and e-ticket links.
+
+Flight `aircraft`, `departureAirport`, `arrivalAirport`,
+`departureTerminalName`, `arrivalTerminalName`, `durationMinutes` and
+`connectionMinutes` remain source-only metadata, alongside the existing source
+fields. Keep them in Sheets and omit them from public JSON and generated HTML;
+render the approved heading from existing public route/time fields.
+
+The entire `bookings.paymentReceipts` collection stays source-only. Ordinary
+receipt records additionally support optional HTTPS `receipt`, ISO `bookingDate`,
+finite numeric `balanceDue` and `seatFees`, and string `fare`. Keep existing
+required fields and mileage variants unchanged. These are private source records,
+never a parallel finance dashboard or permission to publish receipt documents.
+
+Normal Chat prepares corrected airline PDFs in restricted Drive, updates the
+existing flight traveller ticket links and source booking/checklist records in
+Sheets, then rereads them. Codex renders those prepared records; it does not read
+Gmail or change Drive permissions. A corrected PDF updates the same booking
+record, not another payment. Actual expenditure remains exclusively the existing
+Sheets finance query. Preserve supersession evidence privately and never commit
+emails, attachments, receipts or raw Sheet snapshots. Shared Website Schema and
+external-plugin documentation synchronisation must be verified separately.
