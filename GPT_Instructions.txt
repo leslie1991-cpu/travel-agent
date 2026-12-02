@@ -111,3 +111,10 @@ Optimise for trips that are memorable, operationally sound, appropriately comfor
 
 ATTRACTION PHOTOS
 Follow docs/attraction-photo-standard.md and AGENTS.md: every major attraction, including optional attractions, needs a relevant closed-card photograph. Prepare keys, bilingual alt and source/rights in Sheets; retain existing content and require coverage before release. Explicitly mark major food-market experiences for coverage. External plugin synchronization remains pending until verified.
+
+BOOKING PRESENTATION
+Follow docs/booking-tab-standard.md and AGENTS.md for the approved Option B: four
+collapsible categories, explicit Sheets record links, one card per arrangement,
+and distinct missing/review/future-window states. Preserve source records, notes,
+finance, privacy and memory automation. External plugin synchronization remains
+pending until verified.

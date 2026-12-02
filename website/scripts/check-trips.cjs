@@ -77,6 +77,7 @@ for (const { key, href, flag } of data.registry) {
   schema.dailyTopics(data.trips[key], key);
   schema.participantImages(data.trips[key], key);
   schema.attractionPhotos(data.trips[key], key);
+  schema.bookingRecords(data.trips[key], key, { release });
   const overview = sections.overview;
   if (overview?.mapProvider !== undefined) {
     assert.ok(['google', 'amap'].includes(overview.mapProvider), 'Unexpected map provider: ' + key);

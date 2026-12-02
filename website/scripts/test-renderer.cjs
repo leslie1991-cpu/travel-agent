@@ -1337,3 +1337,17 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  }
  assert.equal(JSON.stringify({tripData,stop}),original);
 }
+
+// The grouped tab selects one flight by source identity, including same-date services.
+{
+ const flights=['XY101','XY102'].map((number,index)=>({number,date:'2099-01-01',time:'09:00',route:'A → B',routeZh:'甲 → 乙',travellers:[{en:'Example '+index,zh:'示例'+index,bookingCode:'TEST'+index}]}));
+ const ctx=renderer(['flightCards','flightHeading','flightTime','flightPassenger','flightCabin','formatTimes','lineIcon','externalUrl'],{tripData:{sections:{bookings:{flights}}},panel:{addEventListener(){}},documentLink:()=>''});
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  const card=ctx.flightCards('2099-01-01','XY102','<p data-booking-requirement="test">Unique condition</p>');
+  assert.equal((card.match(/class="travel-doc flight-card"/g)??[]).length,1);
+  assert.match(card,/XY102/);assert.doesNotMatch(card,/XY101|TEST0/);assert.match(card,/TEST1/);
+  assert.match(card,/data-seat-flight="1"/,'Seat popup retains the original flight index');
+  assert.match(card,/data-booking-requirement="test"/);assert.match(card,/flight-missing/);assert.match(card,/data-missing="true" disabled/);
+ }
+}

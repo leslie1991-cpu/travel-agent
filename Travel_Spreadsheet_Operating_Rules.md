@@ -83,3 +83,12 @@ the source of truth. Do not claim external plugin synchronization until verified
 ## Attraction photo source contract
 
 Follow [the attraction photo standard](docs/attraction-photo-standard.md). Website Data holds primary `photo` keys, `photoRequired: true` for major experiences not typed as attractions, bilingual alt and credit/source; files remain in site storage. Keep the overview photo policy enabled, preserve existing gallery/illustration keys and all itinerary items, reread writes, and report unresolved subject/rights gaps rather than substituting an unrelated photo.
+
+## Booking record links
+
+Follow [the booking tab standard](docs/booking-tab-standard.md). Preserve existing
+checklist IDs/order/content and link flight/hotel requirements to exact source
+records with `record`; enable `recordLinks: "required"`. Dates and stable flight
+number/stay key must match. Do not fuzzy-join by translated names/date alone or
+invent confirmations from prices/payment/missing PDFs. Reread every source write;
+keep actual spending, hotel planning costs and document privacy separate.

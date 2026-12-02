@@ -1,12 +1,9 @@
-# Booking tab proposal — design review
+# Booking tab research and approved design
 
-The Booking tab should answer two questions quickly: **what arrangements do we
-have, and what still needs arranging?** Recommend four visible sections with
-compact jump links: Flights, Accommodation, Transport, Activities & dining.
-Keep each arrangement in one place, ordered chronologically within its section.
-Keep the approved flight and hotel components. Move Trip spending and other
-publicly authorised travel documents below the four sections as quieter disclosures.
-This is a proposal and synthetic prototype, not an approved production redesign.
+Leslie approved **Option B — collapsible sections** on 2 December 2026 for both
+trips. The production implementation follows [the booking tab standard](booking-tab-standard.md).
+The research and original alternatives below remain as the design rationale;
+the synthetic mockups are reference material, not the current trip data.
 
 ## Current problems and source review
 
@@ -204,4 +201,4 @@ hardcoding a second itinerary or converting source notes into invented bookings.
   Jump targets are not obscured by sticky controls; native disclosures work by
   keyboard. No all-caps emphasis or oversized call-to-action grid.
 - Node 24, schema, privacy, preservation and rendered browser checks pass before
-  any release. Production selection/implementation remains pending user review.
+  any release. Option B is approved; production release remains subject to the standard checks.

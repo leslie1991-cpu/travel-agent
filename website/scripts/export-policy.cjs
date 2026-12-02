@@ -12,6 +12,7 @@ function projectExport(source, { restrictedAudience = false } = {}) {
     schema.dailyTopics(trip, slug);
     schema.participantImages(trip, slug);
     schema.attractionPhotos(trip, slug);
+    schema.bookingRecords(trip, slug);
   }
   const data = structuredClone(source);
   for (const [slug, trip] of Object.entries(data.trips)) {

@@ -237,6 +237,7 @@ function importTrip(rows, key) {
   schema.dailyTopics(imported, key);
   schema.participantImages(imported, key);
   schema.attractionPhotos(imported, key);
+  schema.bookingRecords(imported, key);
   return imported;
 }
 

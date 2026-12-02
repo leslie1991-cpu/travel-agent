@@ -440,6 +440,41 @@
  .trip-avatar.is-empty::after{content:'';position:absolute;inset:0;border:1px solid #92998e;border-radius:50%}
  .trip-avatar.is-more{align-items:center;justify-content:center;font-size:var(--text-micro);color:#52645a}
  #trip-menu a[aria-current=page] .trip-participants{--avatar-rim:#e4e9d9}
+/* Approved Option B: one shared booking layout for every trip. */
+.booking-attention{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:12px 0;padding:8px 0;border-block:1px solid var(--border);font-size:var(--text-label);color:var(--muted)}
+.booking-attention .action{font:inherit;white-space:nowrap}
+.booking-fold{margin:9px 0;padding:0;background:transparent;border-radius:12px}
+.booking-fold>summary{display:flex;align-items:center;gap:9px;list-style:none;padding:12px;min-height:54px;font-weight:500}
+.booking-fold>summary::-webkit-details-marker,.booking-reservation>summary::-webkit-details-marker{display:none}
+.booking-fold>summary>.line-icon{width:19px;height:19px;flex:none;color:var(--muted)}
+.booking-category-name{flex:1;min-width:0;font-size:var(--text-stop)}
+.booking-category-name small{display:block;font-size:var(--text-label);font-weight:400;margin-top:2px;color:var(--muted)}
+.booking-attention-count{max-width:42%;font-size:var(--text-label);font-weight:400;color:var(--muted);text-align:end;overflow-wrap:break-word}
+.booking-chevron{width:6px;height:6px;flex:none;border-inline-end:1.5px solid var(--muted);border-block-end:1.5px solid var(--muted);transform:rotate(45deg);margin-inline:3px}
+.booking-fold[open]>summary>.booking-chevron,.booking-reservation[open]>summary>.booking-chevron{transform:rotate(225deg)}
+.booking-category-body{padding:0 9px 5px}
+.booking-record{margin:7px 0}
+.booking-record>.flight-card,.booking-record>.flight-summary,.booking-record>.stay-widget{margin:0}
+.booking-record.is-unresolved>details,.booking-record.is-unresolved>article{border:1.5px dotted var(--muted);background:transparent}
+.booking-reservation{padding:0;margin:0;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.booking-reservation>summary{display:flex;gap:9px;align-items:center;padding:10px 12px;list-style:none;min-height:54px}
+.booking-reservation>summary>.line-icon{width:19px;height:19px;flex:none;align-self:flex-start;margin-top:3px;color:var(--muted)}
+.booking-record-copy{flex:1;min-width:0}
+.booking-record-copy strong{display:block;font-size:var(--text-stop);font-weight:600;line-height:1.3}
+.booking-record-copy small{display:block;margin-top:3px;font-size:var(--text-label);font-weight:400;color:var(--muted)}
+.booking-record-body{padding:0 12px 10px 40px;font-size:var(--text-support)}
+.booking-requirement-notes{padding:0;font-size:var(--text-support)}
+.flight-card>.booking-requirement-notes,.stay-widget>.booking-requirement-notes{margin:8px 0 0;padding:8px 0 0;border-top:1px solid var(--border)}
+.booking-requirement-notes p{margin:6px 0;font-size:inherit}
+.booking-requirement-notes h4{font-size:inherit;margin:8px 0 4px}
+.booking-record-state{font-size:var(--text-label);color:var(--muted);margin:6px 0}
+.booking-document-missing{font-size:var(--text-label);color:var(--muted)}
+.booking-secondary{padding:10px 0;margin:0;border:0;border-bottom:1px solid var(--border);background:transparent;border-radius:0}
+.booking-secondary>summary{font-weight:500;font-size:var(--text-support)}
+.booking-secondary .finance-card{margin-top:10px}
+.booking-empty{font-size:var(--text-support);color:var(--muted);padding:8px 3px;margin:0}
+@media(max-width:380px){.booking-record-body{padding-inline-start:12px}.booking-fold>summary{gap:7px}.booking-attention-count{max-width:38%}}
+
 </style></head><body data-trip="__TRIP_SLUG__"><main><header class="masthead"><div class="masthead-brand"><img src="/leslie-emily.jpeg" width="27" height="27" alt=""><span class="brand">Emilie Travel</span></div><div class="utilities"><button id="language" aria-label="Change language">EN | 中文</button><button id="reload-page" type="button" aria-label="Reload page"></button><button id="appearance" type="button" aria-label="Switch to dark mode">☾</button><details id="trip-menu"><summary aria-label="Menu">☰</summary><div class="popup"><strong id="switch-label">Present/Future Trips</strong>
 <!--TRIP_LINKS-->
 <strong id="past-label">Past Trips</strong>
@@ -467,6 +502,7 @@ function theme(value){
  button.setAttribute('aria-label',dark?local('Switch to light mode','切换至浅色模式'):local('Switch to dark mode','切换至深色模式'));
 }
 function selectView(next){
+ if(view==='bookings'&&next!=='bookings')captureBookingState();
  view=next;
  document.querySelectorAll('[data-view]').forEach(button=>button.toggleAttribute('data-active',button.dataset.view===view));
  document.querySelectorAll('[data-view]').forEach(button=>{if(button.dataset.view===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
@@ -671,16 +707,16 @@ function openFlightSeats(index){
  dialog.addEventListener('close',()=>{dialog.remove();previous?.focus();},{once:true});
  document.body.append(dialog);dialog.showModal();
 }
-function flightCards(date){
+function flightCards(date,number,extra=''){
  const flights=tripData.sections.bookings?.flights??[];
- return flights.filter(flight=>!date||flight.date===date).map(flight=>{
+ return flights.filter(flight=>(!date||flight.date===date)&&(!number||flight.number===number)).map(flight=>{
   const parties=new Map();
   for(const passenger of (flight.travellers??[]).filter(person=>[person.en,person.zh,person.seat,person.bookingCode,person.ticket].some(Boolean))){
    const key=passenger.bookingCode?.trim().toUpperCase()||'';
    if(!parties.has(key))parties.set(key,[]);
    parties.get(key).push(passenger);
   }
-  if(!parties.size)return '<article class="travel-doc flight-summary"><span class="flight-heading">'+flightHeading(flight)+'</span><span class="flight-time">'+flightTime(flight)+'</span></article>';
+  if(!parties.size)return '<article class="travel-doc flight-summary"><span class="flight-heading">'+flightHeading(flight)+'</span><span class="flight-time">'+flightTime(flight)+'</span>'+extra+'</article>';
   return '<details class="travel-doc flight-card"><summary class="compact-row"><span>'+
    '<span class="flight-heading">'+flightHeading(flight)+'</span>'+
    '<span class="flight-time">'+flightTime(flight)+'</span></span></summary>'+
@@ -690,7 +726,7 @@ function flightCards(date){
     (reference?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+reference)+'">'+esc(reference)+'</strong>':
      local('Booking reference not on file','尚未收录预订编号'))+'</p>'+
     passengers.map(flightPassenger).join('')+'</div>';
-   }).join('')+'</div></details>';
+   }).join('')+'</div>'+extra+'</details>';
  }).join('');
 }
 function accommodationCards(){
@@ -719,10 +755,10 @@ function accommodationCards(){
     ' '+stayAmenities(stay.amenities)+'</span>',{context:'bookings'});
   }).join('')+'</section>';
 }
-function travelDocuments(){
+function travelDocuments(showHeading=true){
  const documents=tripData.sections.bookings?.documents??[];
  if(!documents.length)return '';
- return '<section class="booking-section"><h3>'+local('Travel documents','旅行文件')+'</h3>'+documents.map(doc=>
+ return '<section class="booking-section">'+(showHeading?'<h3>'+local('Travel documents','旅行文件')+'</h3>':'')+documents.map(doc=>
   '<article class="travel-doc"><strong>'+esc(text(doc.name))+'</strong>'+
   (doc.status==='missing'||!doc.url?'<p>'+local('Document missing · provide the original.','缺少文件，请提供原件。')+'</p>':
    '<div class="doc-actions">'+documentLink(local('Open document','打开文件'),doc.url)+'</div>')+'</article>').join('')+'</section>';
@@ -840,20 +876,177 @@ function planningItems(date){
    '<li><strong>'+esc(text(item.name))+'</strong> · '+(item.status==='selected_pending_planning'?local('Selected · Planning pending','已选择 · 待安排行程'):item.status==='deferred'?local('Deferred','暂缓'):local('Decision required','需要决定'))+
    (item.proposedDate?'<p>'+esc(item.proposedDate)+'</p>':'')+readableParagraph(item.reason)+sourceLinks(item.sources)+'</li>').join('')+'</ul></section>';
 }
-function bookings(){
+const bookingViewStates=new Map();
+function bookingCategory(value){
+ const key=String(value??'').toLowerCase();
+ if(/^flights?$/.test(key))return 'flights';
+ if(/^(?:hotels?|stays?|accom.*)$/.test(key))return 'accommodation';
+ if(/^(?:trains?|rail|bus(?:es)?|ferr(?:y|ies)|transport)$/.test(key))return 'transport';
+ if(/^(?:attractions?|activities|activity|restaurants?|dining)$/.test(key))return 'activities';
+ return 'other';
+}
+function bookingStayPeriods(data=tripData){
+ const periods=[];
+ for(const day of data.days){
+  if(!day.lodging)continue;
+  const name=day.lodging.split(/ — | · /,1)[0],prior=periods.at(-1);
+  if(prior&&prior.name===name&&Date.parse(day.date)-Date.parse(prior.last.date)===86400000)prior.last=day;
+  else periods.push({name,first:day,last:day});
+ }
+ return periods;
+}
+function bookingRecordState(items,kind,today){
+ const active=items.filter(item=>item.status!=='cancelled');
+ const states=active.map(item=>{
+  if(['confirmed','confirmed_paid','confirmed_unpaid'].includes(item.status))return {state:'booked',attention:null};
+  if(item.status==='waiting_window')return item.bookingOpens&&item.bookingOpens>today?{state:'waiting',attention:null}:{state:'availability',attention:'review'};
+  if(['on_site','onsite','optional'].includes(item.status))return {state:item.status==='optional'?'optional':'onsite',attention:null};
+  if(item.status==='partial')return {state:'partial',attention:'arrange'};
+  if(item.status==='pending_confirmation')return {state:'confirmation',attention:'review'};
+  if(item.status==='reservation_check')return {state:'reservation',attention:'review'};
+  if(['decision_required','decision_pending'].includes(item.status))return {state:'decision',attention:'review'};
+  if(item.bookingRequired===true||item.bookingRequired!==false&&['flight','hotel'].includes(kind)&&item.status==='pending')return {state:'not_booked',attention:'arrange'};
+  return {state:'unknown',attention:'review'};
+ });
+ if(!states.length)return {state:'unknown',attention:'review'};
+ if(states.some(s=>s.state==='booked')&&states.some(s=>s.state==='not_booked'))return {state:'partial',attention:'arrange'};
+ const rank=s=>s.attention==='arrange'?0:s.attention==='review'?1:s.state==='waiting'?2:3;
+ return states.sort((a,b)=>rank(a)-rank(b))[0];
+}
+function bookingModel(data=tripData,today=localDate){
+ const records=[],other=[],history=[],findings=[];
+ const byId=new Map(),items=data.sections.bookingChecklist?.items??[];
+ for(const [index,flight]of (data.sections.bookings?.flights??[]).entries()){
+  const record={id:'flight:'+flight.date+':'+flight.number,kind:'flight',category:'flights',date:flight.date,index,flight,items:[]};
+  if(byId.has(record.id))findings.push({kind:'ambiguous-flight',id:record.id});
+  else {records.push(record);byId.set(record.id,record);}
+ }
+ for(const period of bookingStayPeriods(data)){
+  const record={id:'stay:'+period.first.date+':'+period.name,kind:'hotel',category:'accommodation',date:period.first.date,period,items:[]};
+  records.push(record);byId.set(record.id,record);
+ }
+ for(const day of data.days.slice(0,-1)){
+  const redEye=data.sections.itineraryRules?.dayZero;
+  if(day.lodging||redEye?.longHaulRedEye&&redEye.date===day.date)continue;
+  records.push({id:'overnight-gap:'+day.date,kind:'coverage',category:'accommodation',date:day.date,items:[]});
+  findings.push({kind:'overnight-source-gap',date:day.date});
+ }
+ for(const item of items){
+  if(item.status==='cancelled'){history.push(item);continue;}
+  const link=item.record;
+  const target=link?byId.get((link.kind==='flight'?'flight:':'stay:')+link.date+':'+(link.kind==='flight'?link.number:link.stay)):null;
+  if(target){target.items.push(item);continue;}
+  const category=bookingCategory(item.category),record={id:'requirement:'+item.id,kind:'requirement',category,date:item.date??'',items:[item]};
+  if(link||['flights','accommodation'].includes(category)){
+   findings.push({kind:link?'unresolved-link':'missing-link',id:item.id});record.linkGap=true;
+  }
+  (category==='other'?other:records).push(record);
+ }
+ for(const record of [...records,...other]){
+  Object.assign(record,bookingRecordState(record.items,record.kind,today));
+  if(record.linkGap){record.state='link';record.attention='review';}
+ }
+ const departure=record=>{const m=record.flight?.time?.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?/i);if(!m)return null;let hour=Number(m[1]);if(m[3])hour=hour%12+(m[3].toLowerCase()==='pm'?12:0);return hour*60+Number(m[2]);};
+ records.sort((a,b)=>a.date.localeCompare(b.date)||(departure(a)!==null&&departure(b)!==null?departure(a)-departure(b):0));
+ return {records,other,history,findings};
+}
+function bookingStateLabel(state){
+ const labels={booked:['Booked','已预订'],waiting:['Not on sale yet','尚未开售'],availability:['Check availability','查询余票'],not_booked:['Not booked','尚未预订'],partial:['Partially confirmed','部分确认'],confirmation:['Awaiting confirmation','等待确认'],reservation:['Check reservation','查询预约安排'],decision:['Decision needed','需要决定'],optional:['Optional','可选'],onsite:['On-site purchase','现场购买'],unknown:['Check status','核实状态'],link:['Check record link','核实记录关联']};
+ return text(labels[state]??labels.unknown);
+}
+function bookingDate(value){
+ return value?new Intl.DateTimeFormat(local('en-GB','zh-CN'),{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value)):'';
+}
+function bookingRequirementDetails(item,record){
+ const config=tripData.sections.bookingChecklist??{},linked=record.kind!=='requirement';
+ const time=item.releaseTime?[formatTimes(item.releaseTime),item.releaseTimeZone].filter(Boolean).join(' '):'';
+ const singapore=item.releaseTimeSingapore?' ('+formatTimes(item.releaseTimeSingapore)+local(' Singapore time',' 新加坡时间')+')':'';
+ const opening=item.bookingOpens?'<p>'+local(config.windowDatesAreEstimates?'Expected opening':'Booking opens',config.windowDatesAreEstimates?'预计开售':'开售时间')+' · '+esc([bookingDate(item.bookingOpens),time].filter(Boolean).join(' · ')+singapore)+'</p>':'';
+ const count=item.passengerCount??item.travellers;
+ const people=Number.isInteger(count)&&(!linked||record.kind==='flight'&&count!==(record.flight.travellers??[]).length)?'<p>'+count+local(' travellers','位旅客')+'</p>':'';
+ const deadline=item.deadline?'<p>'+local('Deadline','截止日期')+' · '+esc(bookingDate(item.deadline))+'</p>':'';
+ const reference=item.confirmationReference&&(!linked||record.kind==='flight'&&!(record.flight.travellers??[]).some(p=>p.bookingCode===item.confirmationReference))?'<p>'+local('Reference','编号')+' · '+esc(item.confirmationReference)+'</p>':'';
+ const paymentDue=item.paymentDue?readableParagraph(item.paymentDue):'';
+ const payment=item.paymentStatus&&(!linked||['partial','unpaid'].includes(item.paymentStatus))?'<p>'+local('Payment','付款')+' · '+esc(text({paid:['Paid','已付款'],unpaid:['Unpaid','未付款'],partial:['Part paid','部分付款'],unknown:['Check status','核实状态'],not_required:['Not required','无需付款']}[item.paymentStatus]??['Check status','核实状态']))+'</p>':'';
+ const existing=new Set((record.flight?.travellers??[]).map(p=>p.ticket).filter(Boolean));
+ const documents=(item.documents??[]).filter(doc=>!existing.has(doc.url)).map(doc=>doc.status==='missing'||!doc.url?'<span class="booking-document-missing">'+esc(text(doc.name))+' · '+local('Missing','缺失')+'</span>':documentLink(text(doc.name),doc.url)).join('');
+ const actions=documentLink(local('Booking site','预订网站'),item.bookingUrl)+documentLink(local('Release rules','开售规则'),item.releaseSource)+documentLink(local('Release time','开售时间'),item.releaseTimeLookup)+documents;
+ return '<div class="booking-requirement-notes" data-booking-requirement="'+esc(item.id)+'">'+
+  (record.items.length>1?'<h4>'+esc(text(item.name))+'</h4>':'')+
+  people+opening+deadline+reference+payment+paymentDue+readableParagraph(item.notes)+(actions?'<div class="doc-actions">'+actions+'</div>':'')+guideRestaurants(item.restaurantOptions)+'</div>';
+}
+function bookingStayCard(record,extra){
+ const {first,last}=record.period,stay=stayFor(first);
+ const nights=Math.round((Date.parse(last.date)-Date.parse(first.date))/86400000)+1;
+ const state=record.state==='booked'?'':bookingStateLabel(record.state);
+ const labels=first.lodging.split(/ — | · /).slice(1).map(label=>{
+  const values={PREPAID:['Prepaid','已预付'],'PAY AT PROPERTY':['Pay at hotel','到店付款'],'PAY AT CHECKOUT':['Pay at checkout','退房时付款'],'POST PAID':['Pay at hotel','到店付款']};
+  return values[label.trim().toUpperCase()]?text(values[label.trim().toUpperCase()]):'';
+ }).filter(Boolean);
+ const status=state||labels.join(' · ');
+ const summary=lineIcon('bed')+'<span><strong>'+esc(stayName(stay))+' ('+nights+local(nights===1?' night':' nights','晚')+')</strong>'+
+  (status?' <span class="stay-status"><span class="stay-separator" aria-hidden="true">·</span> '+esc(status)+'</span>':'')+' '+stayAmenities(stay.amenities)+'</span>';
+ return accommodationWidget(stay,summary,{context:'bookings',extra});
+}
+function bookingRecordCard(record){
+ const extra=record.items.map(item=>bookingRequirementDetails(item,record)).join('');
+ let content='';
+ if(record.kind==='flight')content=flightCards(record.date,record.flight.number,extra+(record.attention?'<p class="booking-record-state">'+esc(bookingStateLabel(record.state))+'</p>':''));
+ else if(record.kind==='hotel')content=bookingStayCard(record,extra);
+ else if(record.kind==='coverage')content='<details class="booking-reservation"><summary class="compact-row">'+lineIcon('bed')+'<span class="booking-record-copy"><strong>'+local('Overnight arrangement','过夜安排')+'</strong><small>'+esc(bookingDate(record.date))+' · '+local('Check status','核实状态')+'</small></span><span class="booking-chevron" aria-hidden="true"></span></summary><div class="booking-record-body"><p>'+local('Stay or overnight travel not recorded for this date.','此日期尚未记录住宿或夜间交通安排。')+'</p></div></details>';
+ else {
+  const item=record.items[0],icon=record.category==='transport'?/bus/.test(item.category)?'bus':/ferr/.test(item.category)?'boat':'train':/dining|restaurant/.test(item.category)?'food':record.category==='accommodation'?'bed':record.category==='flights'?'flight':'attraction';
+  const date=bookingDate(record.date);
+  content='<details class="booking-reservation"><summary class="compact-row">'+lineIcon(icon)+'<span class="booking-record-copy"><strong>'+esc(text(item.name))+'</strong><small>'+esc([date,bookingStateLabel(record.state)].filter(Boolean).join(' · '))+'</small></span><span class="booking-chevron" aria-hidden="true"></span></summary><div class="booking-record-body">'+extra+'</div></details>';
+ }
+ const unresolved=record.state!=='booked'&&!['optional','onsite'].includes(record.state);
+ return '<div class="booking-record'+(unresolved?' is-unresolved':'')+'" data-booking-record="'+esc(record.id)+'">'+content+'</div>';
+}
+function bookingUi(){
+ const key=activeTrip.key;
+ if(!bookingViewStates.has(key))bookingViewStates.set(key,{onlyAttention:false,initialized:false,openCategories:new Set(),details:new Map()});
+ return bookingViewStates.get(key);
+}
+function captureBookingState(){
+ if(view!=='bookings')return;
+ const ui=bookingUi();
+ panel.querySelectorAll('[data-booking-category]').forEach(node=>{if(node.open)ui.openCategories.add(node.dataset.bookingCategory);else ui.openCategories.delete(node.dataset.bookingCategory);});
+ panel.querySelectorAll('[data-booking-record]').forEach(node=>node.querySelectorAll('details').forEach((detail,index)=>ui.details.set(node.dataset.bookingRecord+'/'+index,detail.open)));
+ panel.querySelectorAll('[data-booking-secondary]').forEach(node=>ui.details.set('secondary/'+node.dataset.bookingSecondary,node.open));
+}
+function bookingSectionsMarkup(model,ui){
+ const sections=[{key:'flights',icon:'flight',name:['Flights','航班']},{key:'accommodation',icon:'bed',name:['Accommodation','住宿']},{key:'transport',icon:'train',name:['Transport','交通']},{key:'activities',icon:'attraction',name:['Activities & dining','活动与餐饮']}];
+ if(!ui.initialized){for(const section of sections)if(model.records.some(r=>r.category===section.key&&r.attention))ui.openCategories.add(section.key);ui.initialized=true;}
+ const counts=records=>({arrange:records.filter(r=>r.attention==='arrange').length,review:records.filter(r=>r.attention==='review').length,waiting:records.filter(r=>r.state==='waiting').length});
+ const summary=records=>{const n=counts(records);return [n.arrange?n.arrange+local(' to arrange','项待安排'):'',n.review?n.review+local(' to review','项待核实'):'',n.waiting?n.waiting+local(' not on sale yet','项尚未开售'):''].filter(Boolean).join(' · ');};
+ const all=[...model.records,...model.other],attention=all.some(r=>r.attention);
+ const filter='<div class="booking-attention"><button type="button" class="action compact-row" data-booking-attention aria-pressed="'+ui.onlyAttention+'">'+lineIcon('check')+(ui.onlyAttention?local('Show all bookings','显示全部预订'):local('Needs attention','待处理'))+'</button><span>'+esc(summary(all)||local('No outstanding arrangements','暂无待处理安排'))+'</span></div>';
+ const body=sections.map(section=>{
+  const records=model.records.filter(r=>r.category===section.key),visible=records.filter(r=>!ui.onlyAttention||r.attention);
+  return '<details class="booking-fold" data-booking-category="'+section.key+'"'+(ui.openCategories.has(section.key)?' open':'')+'><summary class="compact-row">'+lineIcon(section.icon)+'<span class="booking-category-name">'+esc(text(section.name))+'<small>'+records.length+local(records.length===1?' item':' items','项安排')+'</small></span><span class="booking-attention-count">'+esc(summary(records))+'</span><span class="booking-chevron" aria-hidden="true"></span></summary><div class="booking-category-body">'+(visible.length?visible.map(bookingRecordCard).join(''):'<p class="booking-empty">'+(ui.onlyAttention?local('Nothing to review here.','此分类暂无待处理事项。'):local('No arrangements recorded.','尚未记录安排。'))+'</p>')+'</div></details>';
+ }).join('');
+ const secondary=(id,title,content,open=false)=>content?'<details class="booking-secondary" data-booking-secondary="'+id+'"'+(open?' open':'')+'><summary>'+title+'</summary>'+content+'</details>':'';
+ const other=model.other.filter(r=>!ui.onlyAttention||r.attention).map(bookingRecordCard).join('');
+ const history=model.history.map(item=>'<div><strong>'+esc(text(item.name))+'</strong><p>'+local('Cancelled','已取消')+'</p>'+bookingRequirementDetails(item,{kind:'requirement',items:[item]})+'</div>').join('');
+ return filter+(ui.onlyAttention&&!attention?'<p class="booking-empty">'+local('Nothing needs attention.','暂无待处理事项。')+'</p>':'')+body+
+  secondary('other',local('Other arrangements','其他安排')+(summary(model.other)?' · '+esc(summary(model.other)):''),other,model.other.some(r=>r.attention))+secondary('documents',local('Travel documents','旅行文件'),travelDocuments(false))+
+  secondary('spending',local('Trip spending','旅行支出'),bookingFinances())+secondary('planning',local('Itinerary planning','行程安排'),planningItems())+secondary('history',local('Past booking records','过往预订记录'),history);
+}
+function restoreBookingState(){
+ const ui=bookingUi();
+ panel.querySelectorAll('[data-booking-record]').forEach(node=>node.querySelectorAll('details').forEach((detail,index)=>{const key=node.dataset.bookingRecord+'/'+index;if(ui.details.has(key))detail.open=ui.details.get(key);}));
+ panel.querySelectorAll('[data-booking-secondary]').forEach(node=>{const key='secondary/'+node.dataset.bookingSecondary;if(ui.details.has(key))node.open=ui.details.get(key);});
+}
+
+function bookings(resetScroll=true){
+ captureBookingState();
  document.getElementById('trip-menu').open=false;
  selectView('bookings');
  if(map){map.remove();map=null;}
  todayPanel.hidden=true;dateNav.hidden=true;dayHeading.hidden=true;
- const transport=trip.flatMap(day=>day.stops.filter(stop=>/transit/i.test(stop.type)&&/pending|not booked/i.test(stop.note)).map(stop=>day.label+' · '+(translatedDay(day).stops[day.stops.indexOf(stop)]?.title??stop.title)));
- const action=(icon,title,blurb,items)=>'<details class="booking-action"><summary class="compact-row">'+lineIcon(icon)+'<span>'+title+'<small>'+blurb+'</small></span></summary>'+(items.length?'<ul>'+items.map(value=>'<li>'+esc(value)+'</li>').join('')+'</ul>':'')+'</details>';
- panel.innerHTML='<section><div class="booking-intro"><div class="trip-kicker">'+local('Bookings','预订')+'</div><h2 class="view-title">'+local('Bookings','预订')+'</h2><img class="booking-art" src="/booking-vignette.png" alt=""></div>'+
- flightCards()+bookingFinances()+bookingChecklist()+planningItems()+
- (transport.length?action('day',local('Transport notes to review','待核对交通安排'),
-  local('Unconfirmed itinerary notes; the checklist identifies which reservations are required.','以下为尚未确认的行程备注；是否必须预订请查看上方清单。'),transport):'')+
-   accommodationCards()+travelDocuments()+'</section>';
-
- window.scrollTo(0,0);
+ panel.innerHTML='<section class="bookings-view"><div class="booking-intro"><h2 class="view-title">'+local('Bookings','预订')+'</h2><img class="booking-art" src="/booking-vignette.png" alt=""></div>'+bookingSectionsMarkup(bookingModel(),bookingUi())+'</section>';
+ restoreBookingState();
+ if(resetScroll)window.scrollTo(0,0);
 }
 function formatTimes(value){
  // Prose can contain raw booking states as well as times; format for display only.
@@ -1077,10 +1270,10 @@ function stayDetails({name,nameZh,address,bookingHotel,cost}){
   (hotel?hotelBookingDetails(hotel):'');
 }
 // The only accommodation disclosure template: day endpoints, Bookings and standalone cards.
-function accommodationWidget(stay,headline,{context='day'}={}){
+function accommodationWidget(stay,headline,{context='day',extra=''}={}){
  const classes={day:'day-overnight stay-widget',bookings:'booking-group accommodation-card stay-widget',standalone:'travel-doc stay-widget hotel-booking'};
  return '<details class="'+classes[context]+'"><summary class="compact-row">'+headline+
-  '</summary>'+stayDetails(stay)+'</details>';
+  '</summary>'+stayDetails(stay)+extra+'</details>';
 }
 function stayWidget(day,headline){
  return accommodationWidget(stayFor(day),headline);
@@ -1910,6 +2103,7 @@ function show(day){
  if(mapConfig)showMap(mapConfig,current.date);
 }
 panel.addEventListener('click',event=>{
+ if(event.target.closest('[data-booking-attention]')){captureBookingState();const ui=bookingUi();ui.onlyAttention=!ui.onlyAttention;bookings(false);panel.querySelector('[data-booking-attention]')?.focus();}
  const button=event.target.closest('[data-place-guide]');if(button)togglePlaceGuide(button);
 });
 panel.addEventListener('error',event=>{
@@ -1924,7 +2118,7 @@ panel.addEventListener('error',event=>{
 },true);
 function changeLanguage(){
  document.documentElement.lang=local('zh-Hans','en');savePreference('travel-language',document.documentElement.lang);
- labels();if(view==='day')show(selectedDay);else if(view==='bookings')bookings();else if(view==='about')about();else overview();
+ labels();if(view==='day')show(selectedDay);else if(view==='bookings')bookings(false);else if(view==='about')about();else overview();
 }
 function tripMenuDate(date){
  const month=new Intl.DateTimeFormat('en',{month:'short',timeZone:'UTC'}).format(new Date(date.slice(0,7)+'-01'));

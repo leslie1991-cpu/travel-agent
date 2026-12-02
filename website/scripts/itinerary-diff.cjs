@@ -70,6 +70,9 @@ function inventory(data) {
     if (sections.overview?.timelineTiming !== undefined) {
       add(trip, 'timing-policy', { timelineTiming: sections.overview.timelineTiming }, { id: 'timeline-timing' });
     }
+    if (sections.bookingChecklist?.recordLinks !== undefined) {
+      add(trip, 'booking-link-policy', { recordLinks: sections.bookingChecklist.recordLinks }, { id: 'booking-record-links' });
+    }
     for (const [name, stay] of Object.entries(sections.stays ?? {})) {
       add(trip, 'accommodation', stay, { name, alias: normalize(name) });
     }

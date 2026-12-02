@@ -584,3 +584,15 @@ Use `globe` for geography topics (cities, regions, islands and geographic featur
 ### Required attraction photos
 
 Follow [the attraction photo standard](../docs/attraction-photo-standard.md). Enable `overview.attractionPhotos: "required"` in every trip. Set a stop’s `photo` to its primary stored image key and `photoRequired: true` for major experiences classified as Food. Y:AB stores image mappings and bilingual alt; AE:AF stores attribution/source. Import/export validate coverage; release checks require the policy and stored raster files. Existing gallery/images fallback stays supported. Expanded-only highlights do not fulfil collapsed-card coverage.
+
+### Booking sections and source links
+
+All trips use [Option B](../docs/booking-tab-standard.md): Flights, Accommodation,
+Transport, and Activities & dining in native category disclosures. Set
+`bookingChecklist.recordLinks: "required"`; active flight/hotel checklist items
+have a `record` object linking `{kind:"flight",date,number}` or
+`{kind:"stay",date,stay}` to existing data. Dates must agree; stay dates are the
+first overnight in the consecutive period. Source links merge presentation, not
+records. Unknown/ambiguous links block validation; an absent policy blocks release
+when active flight/hotel requirements exist. Keep cancelled history and all notes.
+See the standard for status/count/filter semantics and review routes.

@@ -98,3 +98,11 @@ disclosures, date navigation and Hourly controls.
 - Topic icons come from the guide’s optional `icon` key in Sheets and the shared line-icon set. Use the shared fork-and-spoon food icon for food knowledge; tea/café topics retain their cup icon. Use symbols relevant to the subject (for example globe for geography (cities, regions, islands, rivers, bays and straits), flight for airports, cup for tea/cafés, music for organs and pottery for ceramics). Keep the approved 12px icon box, stroke, colour, button geometry and responsive labels; use no emoji, provider logos or per-trip renderer branches. Legacy records without an icon retain the book fallback. Icons are decorative; source names and accessible labels carry the meaning in both languages.
 
 Every major attraction card, including optional attractions, uses the shared Uji photo treatment. Follow [the attraction photo standard](../docs/attraction-photo-standard.md); retain compact summary geometry and preserve existing gallery content. Photo subject/licence review and rendered browser QA remain required.
+
+## Booking categories
+
+Use [the approved Option B standard](../docs/booking-tab-standard.md) for all
+trips. Keep four native category disclosures, counts visible when closed, balanced
+12px summary insets, shared flight/hotel components and restrained dotted missing
+states. Do not duplicate cards in a full checklist. Preserve native focus and
+user-controlled disclosure/filter state across language/theme changes.
