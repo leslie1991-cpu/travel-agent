@@ -384,8 +384,8 @@
  [data-theme=dark] .travel-atlas-heading .atlas-dark{display:inline-flex}
  .atlas-caption{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:9px 0 0;font-size:var(--text-label);color:var(--muted)}
  .atlas-key{display:inline-flex;align-items:center;gap:6px}
- .atlas-key::before{content:'';width:9px;height:9px;border-radius:50%;background:#54745e}
- [data-theme=dark] .atlas-key::before{background:#9bae91}
+ .atlas-key::before{content:'';width:9px;height:9px;border-radius:50%;background:#9a5f45}
+ [data-theme=dark] .atlas-key::before{background:#d3a17b}
  .atlas-caption a{color:inherit;text-underline-offset:3px}
  @supports(grid-template-columns:subgrid){
   .flight-passengers{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content max-content;column-gap:8px;margin:0 var(--card-action-inset) 8px}
@@ -1156,12 +1156,12 @@ function travelAtlas(){
  const language=local('en','zh');
  const asset=dark=>'/images/travel-history/world-visited-'+language+(dark?'-dark':'')+'.svg';
  const label=local('Open full-size travel map','打开完整旅行地图');
- const alt=local('World map highlighting countries and regions from my completed travels.','世界地图，标出去过的国家及地区。');
+ const alt=local('World map marking individual places from my completed travels. Regional entries use reference points.','世界地图，逐一标出去过的地方；区域条目使用参考点。');
  const openLink=dark=>'<a class="action atlas-open '+(dark?'atlas-dark':'atlas-light')+'" href="'+asset(dark)+'" target="_blank" rel="noopener" aria-label="'+label+'">'+local('Full size','查看大图')+' <span aria-hidden="true">↗</span></a>';
  return '<section class="travel-atlas" aria-labelledby="travel-atlas-title"><div class="travel-atlas-heading"><h3 id="travel-atlas-title">'+local('Where I’ve been','去过的地方')+'</h3>'+openLink(false)+openLink(true)+'</div>'+
   [false,true].map(dark=>'<a class="atlas-art '+(dark?'atlas-dark':'atlas-light')+'" href="'+asset(dark)+'" target="_blank" rel="noopener" aria-label="'+label+'"><img src="'+asset(dark)+'" width="1600" height="940" loading="lazy" alt="'+alt+'"></a>').join('')+
   '<div class="atlas-stats" aria-label="'+local('Travel totals','旅行足迹统计')+'"></div>'+
-  '<p class="atlas-caption"><span class="atlas-key">'+local('Countries & regions visited','去过的国家及地区')+'</span><a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener">'+local('Map: Natural Earth','地图：Natural Earth')+'</a></p></section>';
+  '<p class="atlas-caption"><span class="atlas-key">'+local('Places visited','去过的地方')+'</span><a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener">'+local('Map: Natural Earth','地图：Natural Earth')+'</a><a href="https://www.geonames.org/" target="_blank" rel="noopener">'+local('Places: GeoNames','地点：GeoNames')+'</a><a href="https://www.wikidata.org/wiki/Wikidata:Licensing" target="_blank" rel="noopener">Wikidata</a></p></section>';
 }
 async function renderAtlasStats(){
  const target=panel.querySelector('.atlas-stats');

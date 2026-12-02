@@ -7,22 +7,31 @@ Planned trips and wishlist entries must never be added automatically.
 
 ## Design and geography
 
-The original vintage-atlas treatment uses warm parchment, subtle vector paper
-grain, muted sage/taupe visited countries, fine boundaries and a quiet compass
-rose. Dark artwork uses warm charcoal with parchment ink. Cartographic labels
-inside the artwork use serif type; application UI retains the system sans stack.
-Country labels use Natural Earth's label points, with collision suppression;
-small pin accents identify selected visited countries/regions, **not exact city
-locations**. Shading and the accessible inventory retain every supplied visit,
-even where a pin or label is omitted to avoid clutter. No geocoding is inferred.
-This is an original interpretation of the supplied vintage-map reference, without
-copying its branding, emblem or proprietary map artwork. English and Chinese assets
-share identical geography and counts. Website headings, links and the language
-and theme controls remain live HTML. A compact full-size link opens the vector
-artwork; individual country titles include the supplied places. The About view
-crops the poster's miniature counters and renders the same totals as readable
-HTML at phone widths. A tiny generated `summary.json` accompanies the artwork;
-it contains only three derived counts and is not an editable travel-data source.
+The vintage-atlas treatment uses warm parchment, subtle vector paper grain,
+neutral land, fine boundaries and a quiet compass rose. Dark artwork uses warm
+charcoal with parchment ink. Cartographic labels inside the artwork use serif
+type; application UI retains the system sans stack. Countries are never shaded
+as visited. Each deduplicated completed place gets a dot at its individually
+sourced coordinate, regardless of country-label availability or label collisions.
+No country-label point may stand in for a place. Nearby dots may overlap at world
+scale; the full-size vector remains zoomable and its accessible inventory retains
+all places. Do not shift dots away from their locations to make them appear separate.
+
+City/town coordinates represent the locality, not a particular visited building.
+Regional entries such as Alaska, Bali, Penang and Santorini use explicitly labelled
+regional reference points. Landmarks use their own coordinates. The private
+normalization input records the coordinate source and place type for every row;
+missing/invalid/unsourced coordinates and conflicting duplicates block generation.
+The generated SVG records each marker's place, country grouping, coordinate source
+and type. GeoNames coordinates are attributed under CC BY 4.0; Wikidata coordinates
+are CC0. Country geography remains Natural Earth public domain.
+
+This is original artwork, without copying proprietary branding or artwork. English
+and Chinese assets share identical place points, geography and counts. Website
+headings, links and language/theme controls remain live HTML. A compact full-size
+link opens the vector artwork. The About view crops the poster's miniature counters
+and renders the same totals as readable HTML at phone widths. The generated
+`summary.json` contains only three derived counts, not an editable travel source.
 
 Research references:
 
@@ -42,9 +51,8 @@ The pinned geography is Natural Earth **5.1.2**, **1:50m Admin 0 countries**:
 
 SHA-256: `3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb`.
 The generator projects the real polygons and simplifies them in display pixels.
-Separate territories are shaded only when listed explicitly or represented by
-the supplied country/region entry; visiting a mainland does not mark every
-overseas territory visited. Geography follows Natural Earth's cartographic units;
+Place markers never imply that an entire mainland or its overseas territories
+were visited. Country boundaries are context only. Geography follows Natural Earth's cartographic units;
 the count follows the supplied country/region grouping and is not a claim about
 sovereignty. Places include regions such as Alaska, not only cities.
 
@@ -56,27 +64,36 @@ list is the source for this edition. Do not create another editable history stor
 or change trip data to produce the artwork. Normalize obvious spelling mistakes
 in a private working input; do not silently substitute ambiguous places.
 
-With a private TSV containing `City` and `Country` headers:
+With a private TSV containing `City`, `Country`, `Latitude`, `Longitude`,
+`Coordinate source` and `Place type` headers. Coordinates must be reviewed against
+GeoNames or Wikidata; record their stable HTTPS record URL in Coordinate source.
+Place type is `locality`, `region` or `landmark`. Do not substitute a nearby town
+or guess ambiguous locations. Coordinate enrichment is a private build input,
+not another editable trip/history database:
 
 ```sh
 node website/scripts/create-travel-atlas.cjs \
-  /private/completed-visits.tsv /private/countries.geojson \
+  /private/completed-visits-geolocated.tsv /private/countries.geojson \
   website/dist/images/travel-history
 node website/scripts/test-website.cjs
 ```
 
 The generator is offline, dependency-free and deterministic. It rejects unknown
 countries and incomplete rows, skips numeric spreadsheet-summary rows, and counts
-repeat city/country pairs once. It does not geocode or guess city positions.
+repeat city/country pairs once. It never geocodes at runtime or guesses missing positions.
 For this edition it excluded one stray numeric row and one repeat Frankfurt row:
 **169 places, 53 countries/regions, six continents**. No future JP3/CN4 destination
 was inferred as visited. Place labels are retained in the supplied language;
-Chinese artwork localizes map labels and counters.
+Chinese artwork localizes map labels and counters; supplied place names remain intact.
+Every language/theme asset must contain exactly 169 unique place markers for this
+edition. Synthetic tests enforce marker coverage, coordinate movement within a
+country, missing/invalid coordinate rejection, duplicate conflicts and the absence
+of country-level visit shading. Future editions use the current source count.
 
 Commit only the four approved SVG assets and their generated count summary,
 generator, synthetic tests and app/docs
 changes. The SVG's country titles and accessibility description intentionally
-contain the authorized travel history; no booking data is used. SVGs contain no
+contain the authorized travel history and public coordinate provenance; no booking data is used. SVGs contain no
 scripts, external resources or tracking. No tile server, paid map service, image
 generation credential or new runtime dependency is required.
 

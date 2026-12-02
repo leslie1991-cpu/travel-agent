@@ -21,7 +21,11 @@ function parseVisits(tsv, geography) {
   const rows = tsv.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
   const header = rows.shift().split('\t').map(value => value.trim().toLowerCase());
   const cityIndex = header.indexOf('city'), countryIndex = header.indexOf('country');
+  const latitudeIndex = header.indexOf('latitude'), longitudeIndex = header.indexOf('longitude');
+  const sourceIndex = header.indexOf('coordinate source'), kindIndex = header.indexOf('place type');
   assert.ok(cityIndex >= 0 && countryIndex >= 0, 'List needs City and Country columns');
+  assert.ok(latitudeIndex >= 0 && longitudeIndex >= 0 && sourceIndex >= 0 && kindIndex >= 0,
+    'Place markers need Latitude, Longitude, Coordinate source and Place type columns');
   const places = new Map();
   let skippedNumeric = 0, duplicates = 0;
   for (let index = 0; index < rows.length; index++) {
@@ -33,9 +37,20 @@ function parseVisits(tsv, geography) {
     if (/^[\d.]+$/.test(city) && /^[\d.]+$/.test(country)) { skippedNumeric++; continue; }
     const code = lookup.get(country.toLowerCase());
     assert.ok(code, 'Unrecognized country at source row ' + (index + 2));
+    const latitudeText = row[latitudeIndex]?.trim(), longitudeText = row[longitudeIndex]?.trim();
+    const latitude = Number(latitudeText), longitude = Number(longitudeText);
+    assert.ok(latitudeText && longitudeText && Number.isFinite(latitude) && Math.abs(latitude) <= 90 &&
+      Number.isFinite(longitude) && Math.abs(longitude) <= 180, 'Missing or invalid place coordinate at source row ' + (index + 2));
+    const source = row[sourceIndex]?.trim(), kind = row[kindIndex]?.trim();
+    assert.ok(/^https:\/\/(?:www\.geonames\.org\/[0-9]+\/?|www\.wikidata\.org\/wiki\/Q[0-9]+)$/.test(source),
+      'Missing or invalid coordinate source at source row ' + (index + 2));
+    assert.ok(['locality', 'region', 'landmark'].includes(kind), 'Invalid place type at source row ' + (index + 2));
     const identity = code + '/' + city.toLocaleLowerCase('en');
-    if (places.has(identity)) duplicates++;
-    else places.set(identity, { city, code });
+    if (places.has(identity)) {
+      assert.deepEqual(places.get(identity), { city: places.get(identity).city, code, latitude, longitude, source, kind },
+        'Conflicting duplicate place coordinate at source row ' + (index + 2));
+      duplicates++;
+    } else places.set(identity, { city, code, latitude, longitude, source, kind });
   }
   assert.ok(places.size, 'Completed-travel list is empty');
   const countries = new Map();
@@ -55,7 +70,7 @@ function parseVisits(tsv, geography) {
       regions.get(regionCode).push(city);
     }
   }
-  return { countries, regions, placeCount: places.size, skippedNumeric, duplicates };
+  return { countries, regions, places: [...places.values()], placeCount: places.size, skippedNumeric, duplicates };
 }
 
 // Equal Earth, spherical form. Preserves area, not shape, distance or angles.
@@ -124,10 +139,10 @@ function renderAtlas(geography, visits, { language = 'en', dark = false } = {}) 
   const shapes = features.map(feature => {
     const visited = visits.regions.get(feature.properties.ADM0_A3);
     const title = countryName(feature) + (visited ? ' · ' + visited.join(', ') : '');
-    return '<path data-country="' + xml(feature.properties.ADM0_A3) + '" class="' + (visited ? 'visited' : 'unvisited') + '"' + (visited ? ' fill="' + palette.shades[[...feature.properties.ADM0_A3].reduce((sum, c) => sum + c.charCodeAt(0), 0) % palette.shades.length] + '"' : '') + ' d="' + featurePath(feature) + '"><title>' + xml(title) + '</title></path>';
+    return '<path data-country="' + xml(feature.properties.ADM0_A3) + '" class="land" d="' + featurePath(feature) + '"><title>' + xml(title) + '</title></path>';
   }).join('');
-  // Country label points come only from Natural Earth. These are not city pins.
-  // Large countries get labels first; a collision pass keeps the small atlas quiet.
+  // Country labels are context only. Every visit gets its own sourced point;
+  // never use country label coordinates as a substitute for a place location.
   const occupied = [];
   let labels = '', pins = '';
   const candidates = features.filter(feature => Number.isFinite(feature.properties.LABEL_X) &&
@@ -135,10 +150,10 @@ function renderAtlas(geography, visits, { language = 'en', dark = false } = {}) 
     (b.properties.LABELRANK ?? 9) - (a.properties.LABELRANK ?? 9));
   candidates.reverse();
   for (const feature of candidates) {
-    const p = feature.properties, visited = visits.regions.has(p.ADM0_A3);
+    const p = feature.properties;
     const [x, y] = point([p.LABEL_X, p.LABEL_Y]);
     const rank = p.LABELRANK ?? 9;
-    if (rank > 3 && !visited) continue;
+    if (rank > 2) continue;
     const name = zh ? countryName(feature) : p.NAME || p.NAME_EN || p.ADMIN, size = rank <= 2 ? 15 : 12;
     const width = (zh ? name.length * size : name.length * size * 0.53) + 12;
     const box = { x: x - width / 2, y: y - 11, width, height: 25 };
@@ -146,17 +161,24 @@ function renderAtlas(geography, visits, { language = 'en', dark = false } = {}) 
       box.y < other.y + other.height && box.y + box.height > other.y)) continue;
     occupied.push(box);
     labels += '<text x="' + x.toFixed(1) + '" y="' + (y + 3).toFixed(1) + '" font-size="' + size + '">' + xml(name) + '</text>';
-    if (visited) {
-      pins += '<g class="country-pin" data-region="' + xml(p.ADM0_A3) + '"><title>' + xml(name + ' · ' + local('Visited country or region; not a city coordinate', '到访国家或地区，非城市坐标')) + '</title><path d="M' + x.toFixed(1) + ',' + (y - 13).toFixed(1) + 'l2,-8" stroke="' + palette.ink + '" stroke-width="1"/><circle cx="' + (x + 2).toFixed(1) + '" cy="' + (y - 23).toFixed(1) + '" r="3.5" fill="url(#pin)" stroke="' + palette.accent + '" stroke-width="0.8"/></g>';
-    }
+  }
+  assert.equal(visits.places.length, visits.placeCount, 'Every completed place needs a marker');
+  for (const place of visits.places) {
+    const [x, y] = point([place.longitude, place.latitude]);
+    const description = place.city + ' · ' + (place.kind === 'region' ? local('Regional reference point', '区域参考点') :
+      place.kind === 'landmark' ? local('Landmark location', '地标位置') : local('Locality reference point', '城市或城镇参考点'));
+    pins += '<g class="place-pin" data-place="' + xml(place.city) + '" data-region="' + xml(place.code) +
+      '" data-coordinate-source="' + xml(place.source) + '" data-place-type="' + place.kind + '"><title>' + xml(description) +
+      '</title><circle cx="' + x.toFixed(2) + '" cy="' + y.toFixed(2) + '" r="2.6" fill="' + palette.accent +
+      '" stroke="' + palette.paper + '" stroke-width="0.75"/></g>';
   }
   const compass = '<g class="compass" transform="translate(210 625)" stroke="' + palette.muted + '" stroke-width="0.8"><circle r="36" fill="none" opacity="0.5"/><circle r="28" fill="none" opacity="0.4"/><path d="M0 -46L8 0L0 46L-8 0Z" fill="' + palette.paper + '"/><path d="M-46 0L0 -8L46 0L0 8Z" fill="' + palette.paper + '"/><path d="M0 -46L0 0L8 0Z M46 0L0 0L0 8Z M0 46L0 0L-8 0Z M-46 0L0 0L0 -8Z" fill="' + palette.muted + '"/><circle r="3" fill="' + palette.accent + '"/><text y="-55" text-anchor="middle" stroke="none" fill="' + palette.muted + '" font-size="14">' + local('N', '北') + '</text></g>';
   const stats = [[visits.countries.size, local('countries & regions', '个国家及地区')],
     [visits.placeCount, local('places visited', '处足迹')], [continents.size, local('continents', '大洲')]];
   return '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="940" viewBox="0 0 1600 940" role="img" aria-labelledby="atlas-title atlas-desc" lang="' + (zh ? 'zh-Hans' : 'en') + '">' +
     '<title id="atlas-title">' + local('Places I have been', '去过的地方') + '</title><desc id="atlas-desc">' + xml(inventory) + '</desc>' +
-    '<metadata>Original Emilie Travel artwork. Natural Earth 5.1.2, 1:50m Admin 0 countries, public domain. Equal Earth projection. Completed visits supplied by the owner; no planned trips included.</metadata>' +
-    '<style>text{font-family:Georgia,"Times New Roman","Noto Serif CJK SC",serif}.unvisited{fill:' + palette.land + '}path.visited:hover{fill:' + palette.accent + '}</style>' +
+    '<metadata>Original Emilie Travel artwork. Natural Earth 5.1.2, 1:50m Admin 0 countries, public domain. Place coordinates: GeoNames, CC BY 4.0, and Wikidata, CC0. Equal Earth projection. Completed visits supplied by the owner; no planned trips included. Points identify localities, landmarks or regional reference points, not exact visited buildings.</metadata>' +
+    '<style>text{font-family:Georgia,"Times New Roman","Noto Serif CJK SC",serif}.land{fill:' + palette.land + '}</style>' +
     '<defs><radialGradient id="pin" cx="30%" cy="25%"><stop stop-color="' + palette.paper + '"/><stop offset="0.45" stop-color="' + palette.accent + '"/><stop offset="1" stop-color="' + palette.ink + '"/></radialGradient><pattern id="grain" width="7" height="11" patternUnits="userSpaceOnUse"><path d="M1 2h1M5 8h1" stroke="' + palette.muted + '" stroke-width="0.6" opacity="0.12"/></pattern><radialGradient id="paper"><stop stop-color="' + palette.ocean + '"/><stop offset="1" stop-color="' + palette.paper + '"/></radialGradient><clipPath id="world-clip"><rect x="30" y="45" width="1540" height="695" rx="18"/></clipPath></defs>' +
     '<rect width="1600" height="940" fill="' + palette.paper + '"/><rect x="30" y="45" width="1540" height="695" rx="18" fill="url(#paper)"/>' +
     '<g clip-path="url(#world-clip)"><g fill="none" stroke="' + palette.grid + '" stroke-width="0.6" opacity="0.35">' + graticule + '</g>' +
