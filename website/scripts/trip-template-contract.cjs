@@ -7,7 +7,7 @@ const extensions={
  'Meal exceptions':['Event ID','Reason','原因','Evidence status','Source URL'],
  'Schedule days':['Day ID','Start','End','Start place','End place'],
  'Schedule policy':['Setting','Value'],
- 'Schedule followers':['Event ID','Follows','Offset minutes'],
+ 'Schedule followers':['Event ID','Follows','Gap minutes'],
  'Flight services':['Flight ID','Check-in URL'],
  Participants:profileHeaders.Participants,
  'Place coordinates':['Place ID','Latitude','Longitude','Status','Source URL'],

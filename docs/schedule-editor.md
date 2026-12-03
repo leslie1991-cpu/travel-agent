@@ -18,7 +18,7 @@ this editor's scope.
 
 ## Latest target and local interaction review
 
-Meal timing follows [the canonical daily meal rule](itinerary-flow-review.md#daily-lunch-and-dinner): every day retains lunch and dinner, normally sit-down. Lunch defaults to 90 minutes; proposals must flag a shorter allowance and its constraint, or a longer 2–3-hour suggestion and its available gap, with travel/access buffers intact. A quick/takeaway lunch is a rare exception for an unavoidable short break. Unbooked dinner should move later by default when needed. The target is a coordinated proposal for rest, activities, meals and the return/hotel-arrival times, applied together with Undo, bounded by genuine fixed commitments and verified service/route constraints. The local fixture now allows same-day unbooked dinner shifts and moves the return journey and hotel arrival together. It retains lunch as a fixed prototype anchor; broader coordinated rest/activity/meal proposals and direct Sheets saving are not active yet.
+Meal timing follows [the canonical daily meal rule](itinerary-flow-review.md#daily-lunch-and-dinner): every day retains lunch and dinner, normally sit-down. Both default to 90 minutes; users may shorten or lengthen either without special exception evidence or an arbitrary 45-minute minimum. Shorter durations receive nonblocking guidance beside the input. Genuine prepared bookings, service windows, travel buffers and hotel/airport endpoints still constrain changes. Dinner return follows the meal's end plus the source-owned gap, so changing its duration updates return timing together, with Undo. The normalized dummy supports this in local rehearsal; direct Google saving remains inactive.
 
 Leslie wants genuine constrained scheduling from either Sheets or the app,
 editing the same authoritative records. A request queue alone does not meet
@@ -319,7 +319,7 @@ Three readable source tabs complement the existing Availability and Travel links
 | Meal exceptions (optional source) | Event ID, Reason, 原因, Evidence status, Source URL |
 | Schedule days | Day ID, Start, End, Start place, End place |
 | Schedule policy | Setting, Value: Evidence, Verified at, Valid until |
-| Schedule followers | Event ID, Follows, Offset minutes |
+| Schedule followers | Event ID, Follows, Gap minutes |
 
 The dummy's Evidence value is explicitly `synthetic-demo`; availability and route
 rows are `synthetic`. The preparation timestamp is not a claim of researched
@@ -346,4 +346,4 @@ these tests. The inline preview transport is not an authenticated production
 transport. Activation, host integration, both editor accounts/denied account,
 actual save/retry/readback, refresh and two-browser checks remain acceptance gates.
 
-A 90-minute lunch is the default, not an unconditional minimum. The dummy explicitly prepares a bilingual fictional short-break exception for 45–89 minutes and shows it beside the duration field. Sub-45-minute meals, omitted meals, unknown exceptions and real fixed conflicts remain blocked. The source Plan stays at 90 minutes until an edit is applied; this does not invent a real-trip booking constraint.
+Lunch and dinner both default to 90 minutes and may be shortened or lengthened without special exception evidence or a blanket 45-minute floor. Shorter meals receive nonblocking guidance. Positive whole-minute durations, actual source windows, travel, fixed commitments and daily meals/endpoints remain checked. Schedule followers store a gap after the meal ends, so duration changes also move the return. Source Plan defaults remain unchanged until an edit is applied.

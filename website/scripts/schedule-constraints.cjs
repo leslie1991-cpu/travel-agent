@@ -25,7 +25,6 @@ function validate(rules){
     if(stop.parallelGroup!==undefined)id(stop.parallelGroup);
     assert.ok(['flexible','fixed','transfer','lunch','dinner'].includes(stop.kind),'Unknown scheduling kind');
     assert.ok(Array.isArray(stop.mealException)&&[0,2].includes(stop.mealException.length)&&stop.mealException.every(text=>typeof text==='string'&&text.trim()),'Expected bilingual meal exception or empty array');
-    if(stop.kind==='lunch'&&stop.minimumMinutes<90)assert.equal(stop.mealException.length,2,'Short lunch needs an explicit sourced exception');
     assert.ok(Array.isArray(stop.windows)&&stop.windows.length>0&&stop.windows.length<=100,'Missing availability windows');
     for(const window of stop.windows){exact(window,['date','start','end']);date(window.date);const day=rules.days.find(day=>day.date===window.date);assert.ok(day&&day.city===stop.city,'Availability outside verified city stay');assert.ok(clock(window.end)>clock(window.start),'Invalid availability interval');}
   }
@@ -50,8 +49,8 @@ function validatePlan(plan,rules,now=Date.now()){
     const start=clock(stop.start),end=start+stop.minutes;
     assert.ok(stop.minutes>=constraint.minimumMinutes&&end<1440,'Visit duration below minimum or crosses midnight');
     assert.ok(constraint.windows.some(window=>window.date===stop.date&&clock(window.start)<=start&&clock(window.end)>=end),'Visit outside verified availability');
-    if(constraint.kind==='lunch'&&stop.minutes<90)warnings.push({id:stop.id,code:'short_lunch',reason:constraint.mealException});
-    if(constraint.kind==='lunch'&&stop.minutes>=120)warnings.push({id:stop.id,code:'relaxed_lunch',minutes:stop.minutes});
+    if(['lunch','dinner'].includes(constraint.kind)&&stop.minutes<90)warnings.push({id:stop.id,code:'short_'+constraint.kind,reason:constraint.mealException});
+    if(['lunch','dinner'].includes(constraint.kind)&&stop.minutes>=120)warnings.push({id:stop.id,code:'relaxed_'+constraint.kind,minutes:stop.minutes});
   }
   for(const day of rules.days){
     const all=plan.filter(stop=>stop.date===day.date&&!stop.skipped),groups=[...new Set(plan.filter(stop=>stop.date===day.date).map(stop=>rules.stops.find(rule=>rule.id===stop.id).parallelGroup).filter(Boolean))];

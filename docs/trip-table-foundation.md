@@ -175,6 +175,6 @@ separate authenticated editor bundle now supports the normalized Plan source;
 activation requires the documented identity/protection/write/readback gates.
 Do not migrate or publish the dummy as a consequence of a successful rehearsal.
 
-Meal exceptions!A1:E5 was added and reread for all four fictional lunches. Availability retains a 90-minute initial Plan allowance but now permits 45–89 minutes with a bilingual synthetic short-break explanation; values below 45 remain invalid. This corrects the overly rigid demo minimum without changing any Plan times or real-trip constraints. Shared Website Schema!A74:C77 documents scheduling/migration boundaries.
+The corrected meal rule keeps lunch and dinner at 90 minutes initially but allows user-selected shorter or longer durations. Availability uses a positive technical minimum, with no 45-minute floor or mandatory exception evidence. Meal exceptions retains optional source context only. Schedule followers stores the gap after dinner ends; changing duration moves the return accordingly. Shared Website Schema!A74:C77 documents scheduling/migration boundaries. Real-trip constraints and Plan values remain unchanged.
 
 Two final independent evaluated reads of all 35 dummy tabs and the shared profile directory matched. Current schema, public privacy and source-preservation checks passed against the pre-scheduling capture, retaining all 37 events and 60 questions. Plan values stayed exactly unchanged. The source evidence is private; this is not Google-service activation or browser QA.

@@ -44,3 +44,13 @@ Users, and one release-handover contract including the machine-checked packet.
 Current references are updated; removed documents remain available in Git history.
 Link checks now validate local section anchors as well as file existence. Distinct
 component/service contracts and generated memory mirrors remain separate.
+
+Meal-duration correction (3 December 2026): lunch and dinner each default to 90
+minutes; users may shorten or lengthen either. The normalized dummy removes
+the arbitrary 45-minute floor and mandatory exception prerequisite. Shorter
+meals show nonblocking guidance; actual fixed/window/travel conflicts still
+block. Dinner returns follow meal end plus the source-owned gap. Source Plan
+values are unchanged. Scoped dummy Availability D/E meal rows 5,9,16,21,31,34,37,40,
+Schedule followers!A1:C4 and Meal exceptions!A1:E5 were updated and reread;
+shared Website Schema!C70 and C74 document the correction. Local preview only;
+Google save/automatic refresh and external plugin synchronization remain pending.

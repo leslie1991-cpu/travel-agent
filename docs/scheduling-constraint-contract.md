@@ -43,7 +43,10 @@ bound by `sourceId`. `kind` is `flexible`, `fixed`, `transfer`, `lunch` or `dinn
 `minimumMinutes` is a positive integer. `windows` contains exact
 `{date,start,end}` availability intervals inside that stop's verified city stay.
 `mealException` is an empty array, or a meaningful English/Chinese pair for a
-sourced meal exception. A lunch minimum under 90 minutes requires that pair.
+sourced meal context. It is optional at every meal duration. Both meals default
+to 90 minutes but users may change either; do not impose an arbitrary 45-minute
+floor or require exception evidence. Prepared minima must reflect genuine
+constraints, not the planning default.
 
 Links use nonnegative integer minutes, including access/wait buffers established
 by the source preparation. They are not inferred from map-search URLs. A move or

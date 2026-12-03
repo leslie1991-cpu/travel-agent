@@ -41,10 +41,11 @@ assert.throws(()=>prepare(plan,noRoute,{...request([{id:'visit-0',kind:'skip'}])
 const anotherCity=clone(rules);anotherCity.days[1].city='other-city';assert.throws(()=>validate(anotherCity),/city stay/);
 const noDinner=plan.filter(stop=>stop.id!=='dinner-0');assert.throws(()=>validatePlan(noDinner,rules,now),/retained/);
 const expired=clone(rules);expired.validUntil='2026-01-02T00:00:00Z';assert.throws(()=>validatePlan(plan,expired,now),/expired/);
-const short=clone(rules);short.stops.find(stop=>stop.id==='lunch-0').minimumMinutes=45;assert.throws(()=>validate(short),/Short lunch/);
-short.stops.find(stop=>stop.id==='lunch-0').mealException=['Timed train after lunch','午餐后有固定列车'];
-const shortPlan=clone(plan);shortPlan.find(stop=>stop.id==='lunch-0').minutes=45;
-assert.equal(validatePlan(shortPlan,short,now)[0].code,'short_lunch');
+const short=clone(rules);for(const meal of ['lunch','dinner'])short.stops.find(stop=>stop.id===meal+'-0').minimumMinutes=1;
+validate(short);
+for(const meal of ['lunch','dinner'])for(const minutes of [15,30,45,60,120,180]){const changed=clone(plan);changed.find(stop=>stop.id===meal+'-0').minutes=minutes;const warnings=validatePlan(changed,short,now);assert.ok(warnings.some(w=>w.code===(minutes<90?'short_':'relaxed_')+meal));}
+for(const minutes of [0,-1,1.5]){const changed=clone(plan);changed[1].minutes=minutes;assert.throws(()=>validatePlan(changed,short,now));}
+const belowSourceMinimum=clone(plan);belowSourceMinimum[1].minutes=60;assert.throws(()=>validatePlan(belowSourceMinimum,rules,now),'Genuine prepared minima remain enforced');
 for(const mutate of [r=>r.unexpected=true,r=>r.days[0].extra=true,r=>r.links[0].minutes=-1,r=>r.stops[0].minimumMinutes=0,r=>r.sources=['http://example.org/']]){const bad=clone(rules);mutate(bad);assert.throws(()=>validate(bad));}
 const source={trips:{example:{days:[],images:{},sections:{itineraryRules:{scheduling:rules}}}}};
 const without=clone(source);delete without.trips.example.sections.itineraryRules.scheduling;assert.throws(()=>enforcePreservation(compareItineraries(source,without)),/Unapproved/);

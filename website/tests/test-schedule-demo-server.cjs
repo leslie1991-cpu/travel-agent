@@ -10,10 +10,10 @@ const {dummy}=require('../scripts/trip-workbook-dummy.cjs'),users=require('../sc
   const origin='http://127.0.0.1:'+app.server.address().port,endpoint=origin+'/__schedule';
   const page=await(await fetch(origin+'/demo/')).text();assert.match(page,/schedule-preview-config/);assert.match(page,/preview only, not saved to Sheets/);assert.match(page,/function timedStop/);
   const initial=await(await fetch(endpoint+'/model')).json();assert.equal(initial.mode,'local-rehearsal');assert.equal(initial.model.plan.length,37);
-  const request={v:1,trip:'demo',attempt:'http-synthetic-attempt-0001',before:initial.model.sourceRevision,action:{kind:'apply',operations:[{id:'event-1-6-all',kind:'time',date:'2099-04-01',start:'19:00',minutes:90}]}};
+  const request={v:1,trip:'demo',attempt:'http-synthetic-attempt-0001',before:initial.model.sourceRevision,action:{kind:'apply',operations:[{id:'event-1-6-all',kind:'time',date:'2099-04-01',start:'19:00',minutes:60}]}};
   const post=(payload,token=app.token)=>fetch(endpoint+'/apply',{method:'POST',headers:{'Content-Type':'application/json','X-Schedule-Preview':token,Origin:origin},body:JSON.stringify(payload)});
   assert.equal((await post(request,'wrong-token')).status,409,'Cross-origin/untrusted writes rejected');
-  let r=await post(request);assert.equal(r.status,200);const saved=await r.json();assert.equal(saved.model.plan.find(p=>p.id==='event-1-7-all').start,'20:45');
+  let r=await post(request);assert.equal(r.status,200);const saved=await r.json();assert.equal(saved.model.plan.find(p=>p.id==='event-1-7-all').start,'20:15');
   assert.equal((await post(request)).status,200,'Exact retry succeeds once');assert.equal(app.response().model.history.length,1);
   assert.equal((await post({...request,attempt:'http-synthetic-stale-0001'})).status,409,'Stale source rejected');
   const undo={v:1,trip:'demo',attempt:'http-synthetic-undo-00001',before:saved.model.sourceRevision,action:{kind:'undo',transaction:request.attempt}};

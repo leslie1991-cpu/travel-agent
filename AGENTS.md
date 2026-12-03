@@ -75,9 +75,12 @@ endpoints and fixed transport; a selected profile is never edit permission.
 Follow [low-friction travel changes](docs/low-friction-operations.md): proceed with routine authorized changes, preserve reversible scheduling/skip history, and ask only about meaningful unresolved conflicts or new destructive changes. Existing user approval persists; a fresh digest requires an exact scoped evidence review and correctly bound approval, not automatic repeat permission. Keep current schema/privacy strict, handle historical compatibility separately, and establish baseline provenance. The document records the approved two-editor immediate-save and automatic-data-refresh target; optional implementation does not establish Google activation or production readiness.
 
 Every day must account for lunch and dinner, normally both sit-down meals.
-Lunch defaults to a 90-minute planning allowance; flag shorter allowances
-(for example 45 minutes) with the fixed constraint, or suggest a labelled
-2–3-hour relaxed lunch when the next activity leaves room after travel buffers.
+Lunch and dinner each default to a 90-minute planning allowance. Users may
+shorten or lengthen either meal; 90 minutes is not a minimum. Shorter meals get
+nonblocking guidance, with no arbitrary 45-minute floor or mandatory exception
+evidence. Only genuine prepared booking, service, travel or endpoint constraints
+may block a conflicting change. Suggest a labelled 2–3-hour relaxed meal when
+the next activity leaves room after travel buffers.
 A genuinely unavoidable packed day or short tour break may use an explicit
 quick/takeaway lunch as a rare exception, with a feasible opportunity
 to obtain and eat it; never silently omit the meal. Preserve both meals through

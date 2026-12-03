@@ -15,9 +15,9 @@ const context=vm.createContext({console,Intl,Date,URL,JSON,Map,Set,PropertiesSer
 const generated=path.resolve(__dirname,'../itinerary-editor/generated');
 for(const file of ['Schedule.gs','TableSchedule.gs','Code.gs'])vm.runInContext(fs.readFileSync(path.join(generated,file),'utf8'),context);
 const first=context.getImmediateEditor('demo');assert.equal(first.plan.length,37);assert.equal(first.evidence,'synthetic-demo');assert.equal(first.history.length,0);
-const request={v:1,trip:'demo',attempt:'google-synthetic-attempt-0001',before:first.sourceRevision,action:{kind:'apply',operations:[{id:'event-1-6-all',kind:'time',date:'2099-04-01',start:'19:00',minutes:90}]}};
+const request={v:1,trip:'demo',attempt:'google-synthetic-attempt-0001',before:first.sourceRevision,action:{kind:'apply',operations:[{id:'event-1-6-all',kind:'time',date:'2099-04-01',start:'19:00',minutes:60}]}};
 const ack=context.saveImmediateEditor(request);assert.equal(ack.status,'committed');assert.equal(writes.length,1);assert.ok(writes[0].some(r=>r.updateCells.range.sheetId===1));assert.ok(writes[0].some(r=>r.updateCells.range.sheetId===2),'Source and journal marker share one atomic batch');
-assert.equal(e.tabs.Plan.find(r=>r[12]==='event-1-7-all')[1],'20:45');context.saveImmediateEditor(request);assert.equal(writes.length,1,'Retry never writes twice');
+assert.equal(e.tabs.Plan.find(r=>r[12]==='event-1-7-all')[1],'20:15');context.saveImmediateEditor(request);assert.equal(writes.length,1,'Retry never writes twice');
 identity='denied@example.invalid';assert.throws(()=>context.saveImmediateEditor(request),/authorized editor/);identity='editor@example.invalid';
 protectedSource=false;assert.throws(()=>context.getImmediateEditor('demo'),/coordinator protection/);protectedSource=true;
 enabled=false;assert.throws(()=>context.getImmediateEditor('demo'),/not activated/);enabled=true;

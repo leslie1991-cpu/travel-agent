@@ -11,7 +11,7 @@ const headers={
  'Meal exceptions':['Event ID','Reason','原因','Evidence status','Source URL'],
  'Schedule days':['Day ID','Start','End','Start place','End place'],
  'Schedule policy':['Setting','Value'],
- 'Schedule followers':['Event ID','Follows','Offset minutes'],
+ 'Schedule followers':['Event ID','Follows','Gap minutes'],
 };
 function encode(envelope){
  const context=clone(envelope);delete context.retrievedAt;delete context.tabs.Plan;
@@ -44,11 +44,11 @@ function model(rows,now=Date.now()){
   return {date:d.Date,city:d['City ID'],start,end,startPoint:'start-'+id,endPoint:'end-'+id,from,to};
  });
  assert.equal(days.length,byDay.size,'Every day needs endpoints');
- const followers=e.tabs['Schedule followers'].slice(1).map(([id,parent,offset])=>{
+ const followers=e.tabs['Schedule followers'].slice(1).map(([id,parent,gap])=>{
   const child=byEvent.get(id),anchor=byEvent.get(parent);assert.ok(child?.Kind==='hotel_return'&&anchor?.Kind==='dinner'&&child.Party==='all'&&anchor.Party==='all','Only same-day dinner return followers supported');
   assert.ok(child['Day ID']===anchor['Day ID'],'Follower leaves meal day');
-  const n=Number(offset);assert.ok(Number.isSafeInteger(n)&&n>=anchor.minutes&&n<1440,'Invalid return offset');
-  assert.equal(clock(child.start)-clock(anchor.start),n,'Dinner return timing disagrees');return {id,parent,offset:n};
+  const n=Number(gap);assert.ok(Number.isSafeInteger(n)&&n>=0&&n<1440,'Invalid return gap');
+  assert.equal(clock(child.start)-clock(anchor.start)-anchor.minutes,n,'Dinner return timing disagrees');return {id,parent,gap:n};
  });
  assert.equal(new Set(followers.map(f=>f.id)).size,followers.length,'Duplicate follower');
  const availability=e.tabs.Availability.slice(1),sources=new Set(),exceptions=new Map();
@@ -89,7 +89,7 @@ function factory(now=Date.now(),{publicFlightDetails=true}={}){
    if(!rule.canEdit&&!a.followers.some(f=>f.id===s.id))assert.deepEqual(next,s,'Fixed arrangement changed');
    if(rule.sourceKind!=='attraction'){assert.equal(next.date,s.date,'Meals/rest remain on their day');assert.equal(next.skipped,s.skipped,'Only attractions skip');}
   }
-  for(const f of b.followers){const child=b.plan.find(p=>p.id===f.id),parent=b.plan.find(p=>p.id===f.parent);assert.equal(clock(child.start)-clock(parent.start),f.offset,'Return must follow dinner');}
+  for(const f of b.followers){const child=b.plan.find(p=>p.id===f.id),parent=b.plan.find(p=>p.id===f.parent);assert.equal(clock(child.start)-clock(parent.start)-parent.minutes,f.gap,'Return must follow dinner');}
   return b;
  };
  return {
@@ -99,7 +99,7 @@ function factory(now=Date.now(),{publicFlightDetails=true}={}){
    for(const op of operations){const rule=v.stops.find(s=>s.id===op.id),prior=v.plan.find(s=>s.id===op.id);assert.ok(rule?.canEdit,'Fixed booking, transfer or split-party stop is read-only');
     if(op.kind!=='time')assert.equal(rule.sourceKind,'attraction','Only attractions skip/restore');
     else if(rule.sourceKind!=='attraction')assert.equal(op.date,prior.date,'Meals/rest remain on their day');
-    if(op.kind==='time')for(const f of v.followers.filter(f=>f.parent===op.id)){const p=v.plan.find(s=>s.id===f.id);const n=clock(op.start)+f.offset;assert.ok(n<1440,'Return crosses midnight');expanded.push({id:f.id,kind:'time',date:p.date,start:time(n),minutes:p.minutes});}
+    if(op.kind==='time')for(const f of v.followers.filter(f=>f.parent===op.id)){const p=v.plan.find(s=>s.id===f.id);const n=clock(op.start)+op.minutes+f.gap;assert.ok(n<1440,'Return crosses midnight');expanded.push({id:f.id,kind:'time',date:p.date,start:time(n),minutes:p.minutes});}
    }
    const result=kernel.prepare(v.plan,v.rules,{v:1,before:digest({plan:v.plan,rules:v.rules}),operations:expanded},now),next=clone(rows),dayIds=new Map(v.input.model.tables.Days.map(d=>[d.Date,d['Day ID']]));
    for(const p of result.plan){const r=next.findIndex(row=>row[12]===p.id),s=v.input.model.events.find(s=>s['Event ID']===p.id);next[r][0]=dayIds.get(p.date);if(!s['Flight ID']){next[r][1]=p.start;next[r][2]=String(p.minutes);}if(p.skipped!==['skipped','deferred'].includes(s.State))next[r][6]=p.skipped?'skipped':(v.e.tabs.Availability.some(w=>w[0]===p.id&&w[9]?.includes('Optional'))?'optional':'scheduled');}
