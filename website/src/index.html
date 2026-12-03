@@ -713,12 +713,10 @@
 .route-sketch{margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
 .route-sketch h3{margin:0 0 8px;font-size:var(--text-section);font-weight:var(--weight-heading)}
 .route-sketch p{margin:8px 0 0;font-size:var(--text-label);color:var(--muted)}
-.overview-route-map{height:clamp(260px,45vw,380px);background:#d8e5e8;border-radius:8px;z-index:0}
+.overview-route-map{height:clamp(195px,33.75vw,285px);background:#d8e5e8;border-radius:8px;z-index:0}
 :root .overview-route-map .leaflet-tile-pane{filter:none}
 .overview-map-pin{display:grid;place-items:center;border:2px solid var(--card);border-radius:50%;background:var(--card);color:var(--ink);box-shadow:0 1px 5px #172e2440;font-size:var(--text-label);font-weight:var(--weight-heading)}
 .overview-map-pin.is-base{background:var(--primary);color:#fff}
-.route-sketch-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.route-sketch-list button{display:inline-flex;gap:6px;align-items:center;min-height:32px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--card);font-size:var(--text-label);text-align:left}
 .masthead .utilities button,.masthead .utilities summary{box-sizing:border-box}
 .masthead{flex-wrap:wrap}
 .masthead .utilities{margin-left:auto}
@@ -2484,8 +2482,8 @@ function openTripQuiz(){
 
 function overviewRouteMap(){
  const config=tripData.sections.overview?.routeMap;if(!config?.points.length)return '';
- const label=(p,i)=>String(i+1)+' · '+text(p.name)+(p.nights?' · '+p.nights+local(p.nights===1?' night':' nights','晚'):'');
- return '<section class="route-sketch"><h3>'+local('Trip route','行程路线')+'</h3><div id="overview-route-map" class="overview-route-map" role="region" aria-label="'+local('North-up trip map','北向上的行程地图')+'"></div><p id="overview-map-status" role="status">'+local('Loading map…','正在载入地图…')+'</p><div class="route-sketch-list">'+config.points.map((p,i)=>'<button type="button" data-route-date="'+esc(p.dates[0])+'">'+esc(label(p,i))+'</button>').join('')+'</div><p>'+local('North ↑ · Straight connectors show the plan, not navigation.','北 ↑ · 直线仅表示行程安排，不用于导航。')+(config.points.some(p=>p.status==='synthetic')?local(' Fictional locations.',' 位置为虚构示例。'):'')+'</p></section>';
+ const description=local('North-up trip map. Straight connectors show the plan, not navigation.','北向上的行程地图。直线仅表示行程安排，不用于导航。')+(config.points.some(p=>p.status==='synthetic')?local(' Fictional locations.',' 位置为虚构示例。'):'');
+ return '<section class="route-sketch"><h3>'+local('Trip route','行程路线')+'</h3><div id="overview-route-map" class="overview-route-map" role="region" aria-label="'+esc(description)+'"></div><p id="overview-map-status" role="status">'+local('Loading map…','正在载入地图…')+'</p></section>';
 }
 function mountOverviewRouteMap(attempt=0){
  const config=tripData.sections.overview?.routeMap;if(!config?.points.length)return;
@@ -2493,7 +2491,7 @@ function mountOverviewRouteMap(attempt=0){
  const status=document.getElementById('overview-map-status');
  if(!window.L){
   if(attempt<20)setTimeout(()=>mountOverviewRouteMap(attempt+1),250);
-  else if(status)status.textContent=local('Map unavailable · use the places below.','地图暂时无法载入 · 可使用下方地点按钮。');
+  else if(status)status.textContent=local('Map unavailable · view the day-by-day itinerary.','地图暂时无法载入 · 请查看每日行程。');
   return;
  }
  if(map)return;
@@ -2503,7 +2501,7 @@ function mountOverviewRouteMap(attempt=0){
   map=L.map(target,{scrollWheelZoom:false,zoomControl:true});
   let failed=false;
   const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:19});
-  tiles.on('tileerror',()=>{failed=true;if(status){status.hidden=false;status.textContent=local('Some map tiles could not load · place buttons remain available.','部分地图图块无法载入 · 下方地点按钮仍可使用。');}});
+  tiles.on('tileerror',()=>{failed=true;if(status){status.hidden=false;status.textContent=local('Some map tiles could not load · view the day-by-day itinerary.','部分地图图块无法载入 · 请查看每日行程。');}});
   tiles.on('load',()=>{if(status&&!failed)status.hidden=true;});tiles.addTo(map);
   const places=new Map(config.points.map(p=>[p.id,p]));
   for(const link of config.links){const a=places.get(link.from),b=places.get(link.to);L.polyline([[a.latitude,a.longitude],[b.latitude,b.longitude]],{color:'#214636',weight:2,opacity:.7,...(!link.verified?{dashArray:'5 5'}:{})}).addTo(map);}
@@ -2513,7 +2511,7 @@ function mountOverviewRouteMap(attempt=0){
     .addTo(map).bindTooltip(esc(title)).on('click',()=>{const index=trip.findIndex(day=>day.date===p.dates[0]);if(index>=0)show(index);});
   });
   map.fitBounds(config.points.map(p=>[p.latitude,p.longitude]),{padding:[32,32],maxZoom:13});
- }catch(error){if(map){map.remove();map=null;}if(status)status.textContent=local('Map unavailable · use the places below.','地图暂时无法载入 · 可使用下方地点按钮。');}
+ }catch(error){if(map){map.remove();map=null;}if(status)status.textContent=local('Map unavailable · view the day-by-day itinerary.','地图暂时无法载入 · 请查看每日行程。');}
 }
 function overview(){
  selectView('overview');
@@ -2555,7 +2553,6 @@ function overview(){
 
  mountOverviewRouteMap();
  const overviewWeather=todayPanel.querySelector('.overview-weather');
- todayPanel.querySelectorAll('[data-route-date]').forEach(button=>button.addEventListener('click',()=>{const index=trip.findIndex(day=>day.date===button.dataset.routeDate);if(index>=0)show(index);}));
  todayPanel.querySelectorAll('button[data-index]').forEach(button=>{
   const index=Number(button.dataset.index),day=trip[index];
   button.addEventListener('click',()=>show(index));

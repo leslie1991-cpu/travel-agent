@@ -52,7 +52,7 @@ vm.runInContext(html.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\
 ui.fixture=result.data;vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'demo',timezone:'Asia/Singapore'};",ui);
 for(const language of ['en','zh-Hans']){
  ui.document.documentElement.lang=language;
- const markup=ui.overviewRouteMap();assert.match(markup,/data-route-date="2099-04-01"/);assert.match(markup,/overview-route-map/);
+ const markup=ui.overviewRouteMap();assert.doesNotMatch(markup,/route-sketch-list|data-route-date/);assert.match(markup,/overview-route-map/);
  assert.ok(markup.includes(language==='en'?'Fictional locations.':'位置为虚构示例。'));
  assert.doesNotMatch(markup,/NaN|Infinity|undefined/);
  assert.doesNotMatch(markup,/route-sketch-plane|<svg viewBox="0 0 600 300"/);
@@ -89,7 +89,7 @@ assert.equal(mapCalls.markers.length,4);assert.deepEqual(copy(mapCalls.bounds),r
 assert.match(mapCalls.url,/^https:\/\/tile\.openstreetmap\.org\//);assert.match(mapCalls.attribution,/OpenStreetMap/);
 assert.ok(mapCalls.lines.every(line=>line.options.dashArray==='5 5'));assert.equal(mapCalls.fit.maxZoom,13);
 mapCalls.markers[0].click();assert.equal(mapCalls.clicked,0);mapCalls.tiles.load();assert.equal(mapStatus.hidden,true);
-mapCalls.tiles.tileerror();assert.equal(mapStatus.hidden,false);assert.match(mapStatus.textContent,/place buttons|地点按钮/);
+mapCalls.tiles.tileerror();assert.equal(mapStatus.hidden,false);assert.match(mapStatus.textContent,/day-by-day|每日行程/);
 ui.window.L=null;ui.mountOverviewRouteMap(20);assert.match(mapStatus.textContent,/unavailable|无法载入/);
 assert.ok(!JSON.stringify(result.source.tables.Plan).includes('formula'),'Derived display formulas do not become authoritative source');
 assert.equal(result.source.tables.People,undefined);

@@ -45,3 +45,9 @@ Component contracts and shared style tokens supply the implementation details.
 - Leslie's instruction: "this chian day need all the timing elevemtns ... edit for all days ... enforce ... review a template". Follow [the complete day timeline standard](day-timeline-standard.md). For a fully prepared trip, enable its Sheets `overview.timelineTiming: "planned"` policy and keep it enabled for future days/cards. Record activity start/duration, every journey start, lunch, dinner and final overnight hotel arrival. Keep booked flight times fixed, uncertain services/locations pending and optional branches optional. Preserve every original record; do not invent confirmed reservations. The local `/day-standard/` review must use the shared application, not a separate mockup. Tests enforce timing completeness, chronology, strict fields, export and preservation; browser QA remains a separate gate.
 
 Every recorded flight seat uses the same compact clickable seat control in both day and Bookings views, regardless of airline or layout availability. A verified layout opens the diagram; otherwise the same popup lists recorded assignments with a bilingual diagram-unavailable notice. Never infer a layout or turn known seats into plain text because layout metadata is missing. Missing seats retain the dotted Missing indicator. Follow flight-widget-standard.md.
+
+- Keep the overview trip-route map compact: omit the duplicate stop-button list
+  and explanatory footer beneath it. Retain interactive markers, zoom controls,
+  required map attribution and accessible route context. Its responsive height
+  is 25% shorter than the previous 260–380px range (now 195–285px); do not crop
+  away route points to achieve the reduction.
