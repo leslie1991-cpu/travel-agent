@@ -3,7 +3,7 @@
  const config=JSON.parse(document.getElementById('schedule-preview-config').textContent);
  const tr=(en,zh)=>document.documentElement.lang==='zh-Hans'?zh:en;
  let model=null,busy=false,origin=null,editing=null,pending=null,editorEpoch=0;
- const dialog=document.createElement('dialog');dialog.className='schedule-dialog';dialog.setAttribute('aria-labelledby','schedule-dialog-heading');document.body.append(dialog);
+ const dialog=document.createElement('dialog');dialog.className='schedule-dialog schedule-move-dialog';dialog.setAttribute('aria-labelledby','schedule-dialog-heading');dialog.setAttribute('aria-describedby','schedule-dialog-note');document.body.append(dialog);
  const request=async(path,body)=>{const r=await fetch(config.endpoint+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-Schedule-Preview':config.token}:{},body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(20000)});const v=await r.json();if(!r.ok)throw Error(v.error||'Schedule unavailable');return v;};
  const status=value=>{const n=dialog.querySelector('.schedule-save-status');if(n)n.textContent=value;};
  const icon=name=>lineIcon(name);
@@ -23,8 +23,8 @@
  function close(){if(busy||pending)return;editorEpoch++;dialog.close();origin?.isConnected&&origin.focus();}
  function open(id,card,action='time'){
   if(busy||!model)return;origin=card.contains(document.activeElement)?document.activeElement:card.querySelector('.schedule-card-tools button');editing=id;pending=null;const epoch=++editorEpoch,stop=model.stops.find(s=>s.id===id),plan=model.plan.find(s=>s.id===id);
-  dialog.replaceChildren();const h=document.createElement('h2');h.id='schedule-dialog-heading';h.textContent=stop.title[document.documentElement.lang==='zh-Hans'?1:0];dialog.append(h);
-  const note=document.createElement('p');note.className='schedule-context';note.textContent=tr('Local preview · Not saved to Sheets','本地预览 · 不保存至表格');dialog.append(note);
+  dialog.replaceChildren();const h=document.createElement('h2');h.id='schedule-dialog-heading';h.textContent=(action==='time'?(stop.sourceKind==='attraction'?tr('Move ','移动 '):tr('Change time · ','调整时间 · ')):'')+stop.title[document.documentElement.lang==='zh-Hans'?1:0];dialog.append(h);
+  const note=document.createElement('p');note.id='schedule-dialog-note';note.className='schedule-context';note.textContent=stop.sourceKind==='attraction'?tr('Move earlier or later using slots that pass the preview city, opening-window, rest and connecting-journey checks. Flights, booked trains and essential transfers stay fixed. Dinner can move separately.','可提前或推迟至通过预览城市停留、开放窗口、休息及衔接路程检查的时段。航班、已预订列车及必要接送保持不变，晚餐时间可单独调整。'):tr('Change the time on this day. Keep travel and fixed commitments intact; linked return timing moves with dinner.','调整当天时间，保留交通和固定安排；晚餐的关联返程时间会一并调整。');note.hidden=action!=='time';dialog.append(note);
   const fields=document.createElement('div');fields.className='schedule-fields';let minutesInput,startInput,customField,timeSelect,dayChoices,choiceNote,chosenDate=plan.date,available=null,checking=false,choiceSerial=0,debounce;
   const dateLabel=date=>{const index=trip.findIndex(d=>d.date===date);return tr('Day '+(index+1),'第'+(index+1)+'天')+' · '+new Intl.DateTimeFormat(document.documentElement.lang==='zh-Hans'?'zh-SG':'en-SG',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));};
   const startValue=()=>timeSelect?.value==='custom'?startInput.value:timeSelect?.value;
@@ -41,7 +41,7 @@
   function renderDays(){
    if(!dayChoices)return;dayChoices.replaceChildren();const legend=document.createElement('legend');legend.textContent=tr('Choose a day','选择日期');dayChoices.append(legend);
    if(!available.dates.some(d=>d.date===chosenDate&&d.times.length))chosenDate=available.dates.find(d=>d.times.length)?.date??plan.date;
-   for(const day of available.dates){const label=document.createElement('label');label.className='schedule-day-choice';const radio=document.createElement('input');radio.type='radio';radio.name='schedule-target-day';radio.value=day.date;radio.disabled=!day.times.length;radio.checked=day.date===chosenDate;const copy=document.createElement('span'),title=document.createElement('strong'),hint=document.createElement('small');title.textContent=dateLabel(day.date)+(day.date===plan.date?tr(' · Current',' · 当前'):'');hint.textContent=day.times.length?formatTimes(day.times[0])+'–'+formatTimes(day.times.at(-1)):day.blocked==='city'?tr('Outside this city stay','不在此城市停留日期内'):day.blocked==='duration'?tr('Too short for this activity','短于此活动所需时间'):tr('Doesn’t fit around the current plan','与当前行程时间冲突');copy.append(title,hint);label.append(radio,copy);radio.addEventListener('change',()=>{chosenDate=day.date;renderTimes();});dayChoices.append(label);}
+   for(const day of available.dates){const label=document.createElement('label');label.className='schedule-day-choice';const radio=document.createElement('input');radio.type='radio';radio.name='schedule-target-day';radio.value=day.date;radio.disabled=!day.times.length;radio.checked=day.date===chosenDate;const copy=document.createElement('span'),title=document.createElement('strong'),hint=document.createElement('small');title.textContent=dateLabel(day.date)+(day.date===plan.date?tr(' · Current',' · 当前'):'');hint.textContent=day.times.length?tr('Available preview slots','可用预览时段'):day.blocked==='city'?tr('Outside this city stay','不在此城市停留日期内'):day.blocked==='duration'?tr('Too short for this activity','短于此活动所需时间'):tr('Doesn’t fit around the current plan','与当前行程时间冲突');copy.append(title,hint);label.append(radio,copy);radio.addEventListener('change',()=>{chosenDate=day.date;renderTimes();});dayChoices.append(label);}
   }
   async function refreshChoices(){
    const serial=++choiceSerial;checking=true;available=null;timeSelect.disabled=true;refreshApply();choiceNote.textContent=tr('Checking available times…','正在检查可用时段…');
@@ -73,9 +73,9 @@
    finally{busy=false;refreshApply();cancel.disabled=false;}
   };
   const cancel=document.createElement('button');cancel.type='button';cancel.textContent=tr('Cancel','取消');cancel.onclick=close;actions.append(apply,cancel);
-  const save=document.createElement('button');save.type='button';save.textContent=tr('Save to Sheets','保存至表格');save.disabled=true;save.title=tr('Google editor deployment and account checks are pending','Google 编辑器部署与账号验证待完成');actions.append(save);
-  if(model.history.length){const undo=document.createElement('button');undo.type='button';undo.textContent=tr('Undo last preview change','撤销上次预览修改');undo.onclick=async()=>{if(busy)return;busy=true;try{accept(await request('/apply',{v:1,trip:model.trip,attempt:crypto.randomUUID(),before:model.sourceRevision,action:{kind:'undo',transaction:model.history.at(-1).id}}));busy=false;editorEpoch++;dialog.close();}catch(e){status(e.message);}finally{busy=false;}};actions.append(undo);}
-  dialog.append(actions);dialog.showModal();refreshApply();if(action==='time')refreshChoices();
+  const footer=document.createElement('div');footer.className='schedule-preview-meta';const scope=document.createElement('span');scope.textContent=tr('Local preview · Not saved to Sheets','本地预览 · 不保存至表格');footer.append(scope);
+  if(model.history.length){const undo=document.createElement('button');undo.type='button';undo.textContent=tr('Undo last preview change','撤销上次预览修改');undo.onclick=async()=>{if(busy||pending)return;busy=true;try{accept(await request('/apply',{v:1,trip:model.trip,attempt:crypto.randomUUID(),before:model.sourceRevision,action:{kind:'undo',transaction:model.history.at(-1).id}}));busy=false;editorEpoch++;dialog.close();}catch(e){status(e.message);}finally{busy=false;}};footer.append(undo);}
+  dialog.append(actions,footer);dialog.showModal();refreshApply();if(action==='time')refreshChoices();
  }
  dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
  new MutationObserver(()=>decorate()).observe(panel,{childList:true,subtree:true});

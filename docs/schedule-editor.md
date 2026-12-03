@@ -364,3 +364,11 @@ checks the same full daily meal/travel/endpoint rules as Apply. Empty, stale or
 failed responses do not enable Apply. A late response cannot replace a newer
 selection or reopened editor. Apply still rechecks the complete source and writes
 only to the temporary local rehearsal. This does not activate Google saving.
+
+The user selected the actual earlier `/schedule-playground/` popup as the visual
+baseline: 460px maximum width, 16px radius, restrained shadow/blurred backdrop,
+Move/Change time heading, explanatory note, plain day radio rows inside a rounded
+fieldset and compact Apply/Cancel actions. Keep the duration field and checked
+minute entry, but do not replace this baseline with tinted day tiles or inactive
+save actions. Local-only scope and Undo sit in the quiet popup footer. Changes to
+this design apply to the normalized demo's shared editor, not another mockup.
