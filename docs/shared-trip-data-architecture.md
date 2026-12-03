@@ -11,7 +11,7 @@ registry. Inspect existing tables and preserve their records before any migratio
 
 | Table | Authoritative data |
 | --- | --- |
-| Trip Registry | Stable trip ID/code, bilingual display names, route, workbook reference, supported source-format version and explicit visibility/cancellation overrides |
+| Trip Registry | One main table for every past/current/upcoming trip: stable identity, bilingual names, workbook/page references, generated date/status summaries and retained historical month/planner fields |
 | Users | Stable user ID, bilingual display name and portrait asset reference |
 | Profile media | Shared portrait asset URL, bilingual alt text, credit and source; image files remain in GitHub/site assets |
 | App settings | Site-wide content/settings, such as branding and home-airport identity, where the setting genuinely applies across trips |
@@ -20,9 +20,13 @@ registry. Inspect existing tables and preserve their records before any migratio
 
 Derive trip date ranges and upcoming/current/past classification from canonical
 trip dates using the defined trip timezone. Any Registry summary of those dates
-is generated/cache metadata, not another editable date source. Existing Past
-Trips records must survive migration; do not automatically delete or rewrite
-them to introduce this classification.
+is generated/cache metadata, not another editable date source. Move every
+existing Past Trips record into this same table without losing its identity,
+month or planner reference. Retire the second editable tab only after exact
+migration and reader cutover are verified. Existing menu groups may remain
+filtered views; they are not separate source tables. Keep website availability
+separate from travel status, and never invent exact dates from an old month.
+See [the unified Registry contract](registry-trips.md).
 
 Users is a display-profile directory. The private Google-account allowlist and
 permission enforcement remain server-owned configuration, separate from public

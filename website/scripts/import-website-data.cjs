@@ -502,4 +502,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { loadSheets, importArguments, importTrip, readRegistry, renderPages, sourceDigest, writeGeneratedFiles };
+module.exports = { loadSheets, importArguments, importTrip, readRegistry, readArchive, renderPages, sourceDigest, writeGeneratedFiles };

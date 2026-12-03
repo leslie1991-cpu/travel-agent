@@ -177,6 +177,15 @@ authorized build. Keep restricted-access review paused and external plugin sync 
 
 ## Current integration source preparation
 
+Leslie requests one main Registry trip table, combining present/future and past
+trip records with a generated Status column. Keep Past, Current and Upcoming
+derived from canonical trip dates in the trip timezone; an unprepared date range
+is Unknown, never guessed from a month. Preserve historical month/planner fields
+and distinguish website availability from travel status. After exact source
+migration and reader cutover are verified, retire the second editable Past Trips
+tab; runtime filtered lists may remain derived views. Do not drop old trip rows
+or switch production readers merely to hide the current Registry access blocker.
+
 Leslie's instruction: "move users to Registry level". The existing shared
 Registry workbook owns the canonical Users directory and shared portrait
 references/metadata. Per-trip Participants contains only stable user references,
