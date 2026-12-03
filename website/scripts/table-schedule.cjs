@@ -79,6 +79,27 @@ function model(rows,now=Date.now()){
  kernel.validatePlan(plan,rules,now);
  return {input,e,rules,plan,stops,followers};
 }
+// Read-only choices use the same whole-plan checks as Apply; no transaction/history write.
+function choices(rows,id,minutes,now=Date.now()){
+ const v=model(rows,now),rule=v.stops.find(s=>s.id===id),original=v.plan.find(p=>p.id===id);
+ assert.ok(rule?.canEdit,'Fixed arrangement is read-only');
+ assert.ok(Number.isSafeInteger(minutes)&&minutes>0&&minutes<1440,'Enter a positive whole-minute duration');
+ const dates=v.rules.days.filter(d=>rule.sourceKind==='attraction'||d.date===original.date).map(day=>{
+  const windows=rule.windows.filter(w=>w.date===day.date),times=[];
+  if(!windows.length)return {date:day.date,times,blocked:'city'};
+  if(minutes<rule.minimumMinutes)return {date:day.date,times,blocked:'duration'};
+  const plan=clone(v.plan),stop=plan.find(p=>p.id===id);Object.assign(stop,{date:day.date,minutes,skipped:false});
+  for(let n=0;n<1440;n++){
+   if(!windows.some(w=>clock(w.start)<=n&&n+minutes<=clock(w.end)))continue;
+   stop.start=time(n);let fits=true;
+   for(const f of v.followers.filter(f=>f.parent===id)){const child=plan.find(p=>p.id===f.id),start=n+minutes+f.gap;if(start>=1440){fits=false;break;}child.start=time(start);}
+   if(!fits)continue;
+   try{kernel.validatePlan(plan,v.rules,now);times.push(stop.start);}catch(error){if(error.code!=='ERR_ASSERTION')throw error;}
+  }
+  return {date:day.date,times,blocked:times.length?null:'conflict'};
+ });
+ return {v:1,trip:v.e.trip,id,minutes,sourceRevision:digest(rows),dates};
+}
 function factory(now=Date.now(),{publicFlightDetails=true}={}){
  const full=rows=>require('./table-feed.cjs').read(decode(rows),{publicFlightDetails});
  const validate=(before,after)=>{
@@ -109,4 +130,4 @@ function factory(now=Date.now(),{publicFlightDetails=true}={}){
   },validate,validateUndo:validate,
  };
 }
-module.exports={headers,encode,decode,model,factory,run:tx.run,cancel:tx.cancel,validRecord:tx.validRecord,digest};
+module.exports={headers,encode,decode,model,choices,factory,run:tx.run,cancel:tx.cancel,validRecord:tx.validRecord,digest};

@@ -39,6 +39,15 @@ assert.throws(()=>api.factory(now+8*86400000).describe(rows),/expired/);
 const immutable=structuredClone(rows);immutable[1][7]='replacement content';assert.throws(()=>adapter.validate(rows,immutable),/Immutable/);
 const sourceChange=fixture();sourceChange.tabs.Places[1][0]='Updated place';assert.notEqual(api.digest(api.encode(sourceChange)),api.digest(rows),'Source edits invalidate the complete schedule revision');
 assert.equal(JSON.stringify(e),base,'Preparation does not mutate its source');
+const choiceRows=JSON.stringify(rows),suggestions=api.choices(rows,'event-1-5-all',60,now);
+assert.equal(suggestions.sourceRevision,api.digest(rows));assert.equal(suggestions.dates.length,4);
+assert.ok(suggestions.dates.filter(d=>d.blocked==='city').length===2,'Days outside the city stay remain visible with a reason');
+for(const day of suggestions.dates.filter(d=>d.times.length))for(const start of [day.times[0],day.times.at(-1)]){if(start===describe.plan.find(p=>p.id==='event-1-5-all').start&&day.date==='2099-04-01')continue;apply(rows,[operation('event-1-5-all',day.date,start,60)]);}
+assert.ok(suggestions.dates.every(d=>!d.times.includes('03:00')),'Impossible clock times are never offered');
+assert.equal(JSON.stringify(rows),choiceRows,'Reading available choices cannot change source or history');
+assert.throws(()=>api.choices(rows,'event-1-1-all',60,now),/read-only/);
+assert.throws(()=>api.choices(rows,'event-1-5-all',0,now),/positive/);
+
 // Reuse the same durable coordinator semantics as the Google service.
 const state={rows:structuredClone(rows),history:[],commits:0};const storage={guard(){},read:()=>structuredClone(state.rows),history:()=>structuredClone(state.history),prepare:r=>state.history.push(structuredClone(r)),abort:r=>{state.history.find(v=>v.id===r.id).state='aborted';},assertLiteral(){},commit:r=>{state.rows=patch(state.rows,r.writes);state.history.find(v=>v.id===r.id).state='committed';state.commits++;}};
 const request={v:1,trip:'demo',attempt:'demo-rehearsal-attempt-1',before:api.digest(rows),action:{kind:'apply',operations:[operation('event-1-6-all','2099-04-01','19:00',60)]}};

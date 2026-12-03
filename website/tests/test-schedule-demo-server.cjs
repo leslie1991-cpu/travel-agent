@@ -13,6 +13,12 @@ const {dummy}=require('../scripts/trip-workbook-dummy.cjs'),users=require('../sc
   const request={v:1,trip:'demo',attempt:'http-synthetic-attempt-0001',before:initial.model.sourceRevision,action:{kind:'apply',operations:[{id:'event-1-6-all',kind:'time',date:'2099-04-01',start:'19:00',minutes:60}]}};
   const post=(payload,token=app.token)=>fetch(endpoint+'/apply',{method:'POST',headers:{'Content-Type':'application/json','X-Schedule-Preview':token,Origin:origin},body:JSON.stringify(payload)});
   assert.equal((await post(request,'wrong-token')).status,409,'Cross-origin/untrusted writes rejected');
+  const choiceRequest={trip:'demo',id:'event-1-6-all',minutes:1,before:initial.model.sourceRevision};
+  const choiceResponse=await fetch(endpoint+'/choices',{method:'POST',headers:{'Content-Type':'application/json','X-Schedule-Preview':app.token,Origin:origin},body:JSON.stringify(choiceRequest)});
+  assert.equal(choiceResponse.status,200);const choices=await choiceResponse.json();assert.equal(choices.minutes,1);assert.equal(choices.dates.length,1);assert.ok(choices.dates[0].times.includes('18:00'));
+  assert.equal(app.response().model.sourceRevision,initial.model.sourceRevision);assert.equal(app.response().model.history.length,0,'Reading choices is not a save');
+  const staleChoices=await fetch(endpoint+'/choices',{method:'POST',headers:{'Content-Type':'application/json','X-Schedule-Preview':app.token,Origin:origin},body:JSON.stringify({...choiceRequest,before:'0'.repeat(64)})});assert.equal(staleChoices.status,409);
+
   let r=await post(request);assert.equal(r.status,200);const saved=await r.json();assert.equal(saved.model.plan.find(p=>p.id==='event-1-7-all').start,'20:15');
   assert.equal((await post(request)).status,200,'Exact retry succeeds once');assert.equal(app.response().model.history.length,1);
   assert.equal((await post({...request,attempt:'http-synthetic-stale-0001'})).status,409,'Stale source rejected');

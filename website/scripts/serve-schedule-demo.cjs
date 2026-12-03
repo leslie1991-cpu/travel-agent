@@ -2,7 +2,7 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const assert=require('node:assert/strict'),schedule=require('./table-schedule.cjs'),{compile,build}=require('./preview-trip-workbook.cjs');
 function create(envelope,{port=8082,directory=path.resolve(__dirname,'../.private/dummy-preview/site')}={}){
- let rows=schedule.encode(envelope),records=[];const token=crypto.randomBytes(24).toString('hex'),adapter=schedule.factory();
+ let rows=schedule.encode(envelope),records=[];const token=crypto.randomBytes(24).toString('hex'),adapter=schedule.factory(),choiceCache=new Map();
  adapter.describe(rows);build(envelope.tabs,directory,{retrievedAt:envelope.retrievedAt,sharedProfiles:envelope.sharedProfiles,schedulePreview:{endpoint:'/__schedule',token}});
  const storage={guard(){},read:()=>structuredClone(rows),history:()=>structuredClone(records),prepare:r=>records.push(structuredClone(r)),abort:r=>{records.find(v=>v.id===r.id).state='aborted';},assertLiteral(writes){for(const w of writes)assert.ok([0,1,2,6,9].includes(w.column)&&w.row>0&&w.row<rows.length-1,'Only narrow Plan cells');},commit:r=>{rows=require('./schedule-transactions.cjs').patch(rows,r.writes);records.find(v=>v.id===r.id).state='committed';}};
  const response=()=>{const e=schedule.decode(rows),model=adapter.describe(rows),undone=new Set(records.filter(r=>r.state==='committed'&&r.undoOf).map(r=>r.undoOf));model.history=records.filter(r=>r.state==='committed'&&!r.undoOf&&!undone.has(r.id)).map(r=>({id:r.id,createdAt:r.createdAt}));return {mode:'local-rehearsal',model,data:compile(e.tabs,{retrievedAt:envelope.retrievedAt,sharedProfiles:e.sharedProfiles}).data.trips.demo};};
@@ -14,10 +14,15 @@ function create(envelope,{port=8082,directory=path.resolve(__dirname,'../.privat
    const url=new URL(req.url,'http://'+host);
    if(url.pathname.startsWith('/__schedule')){
     if(req.method==='GET'&&url.pathname==='/__schedule/model')return json(200,response());
-    if(req.method!=='POST'||url.pathname!=='/__schedule/apply')return json(404,{error:'Unknown scheduling action'});
+    if(req.method!=='POST'||!['/__schedule/apply','/__schedule/choices'].includes(url.pathname))return json(404,{error:'Unknown scheduling action'});
     assert.equal(req.headers.origin,'http://'+host,'Same-origin rehearsal required');assert.equal(req.headers['x-schedule-preview'],token,'Preview request token required');assert.ok(req.headers['content-type']?.startsWith('application/json'),'Expected JSON');
     let text='';for await(const chunk of req){text+=chunk;assert.ok(text.length<=16000,'Request too large');}
-    const command=JSON.parse(text);assert.equal(command.trip,'demo');schedule.run(storage,adapter,command,'local-rehearsal');return json(200,response());
+    const command=JSON.parse(text);assert.equal(command.trip,'demo');
+    if(url.pathname==='/__schedule/choices'){
+     assert.deepEqual(Object.keys(command).sort(),['before','id','minutes','trip']);assert.equal(command.before,schedule.digest(rows),'Source changed; reload before editing');
+     const key=JSON.stringify(command);if(!choiceCache.has(key)||choiceCache.get(key).until<Date.now()){const value=schedule.choices(rows,command.id,command.minutes);if(choiceCache.size>=8)choiceCache.clear();choiceCache.set(key,{value,until:Date.now()+30000});}return json(200,choiceCache.get(key).value);
+    }
+    schedule.run(storage,adapter,command,'local-rehearsal');return json(200,response());
    }
    if(req.method!=='GET'&&req.method!=='HEAD')return json(405,{error:'Read only'});
    const decoded=decodeURIComponent(url.pathname),file=path.resolve(directory,'.'+decoded+(decoded.endsWith('/')?'index.html':''));assert.ok(file.startsWith(directory+path.sep),'Invalid path');

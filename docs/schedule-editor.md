@@ -351,3 +351,16 @@ transport. Activation, host integration, both editor accounts/denied account,
 actual save/retry/readback, refresh and two-browser checks remain acceptance gates.
 
 Lunch and dinner both default to 90 minutes and may be shortened or lengthened without special exception evidence or a blanket 45-minute floor. Shorter meals receive nonblocking guidance. Positive whole-minute durations, actual source windows, travel, fixed commitments and daily meals/endpoints remain checked. Schedule followers store a gap after the meal ends, so duration changes also move the return. Source Plan defaults remain unchanged until an edit is applied.
+
+### Restored day-and-time chooser
+
+The normalized dummy reuses the earlier playground interaction: labelled day
+radio rows with current-day context, unavailable-day reasons and a dropdown of
+checked start times. Exact minute entry remains available through Another time;
+it is accepted only when it belongs to the checked set. Duration remains editable,
+including one minute for lunch/dinner. Changing duration refreshes the choices.
+The choices endpoint is read-only, loopback-only and source-revision bound; it
+checks the same full daily meal/travel/endpoint rules as Apply. Empty, stale or
+failed responses do not enable Apply. A late response cannot replace a newer
+selection or reopened editor. Apply still rechecks the complete source and writes
+only to the temporary local rehearsal. This does not activate Google saving.
