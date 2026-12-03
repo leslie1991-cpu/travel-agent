@@ -13,6 +13,15 @@ The prototype is excluded from production readers. Full field mapping, productio
 reader/writer support, lossless cutover and Google activation remain development
 work; the prototype does not complete them or alter existing trip content.
 
+The next development increment adds a strict 672-declaration ownership catalog
+and value-free full-source inventory, plus reversible readable flight-table
+bindings. Both saved trip sources and complete new live reads passed; all
+flights/passengers, private metadata, seat groups and unrelated fields round-tripped
+without loss. A tested connector decoder assembles every page, avoiding partial
+JSON reads. This is development staging with one full live read per trip, not
+paired release evidence or the final production reader. No new Sheet cells were
+changed. See [the contract and binding details](workbook-redesign.md#complete-field-inventory-and-flight-binding-trial).
+
 | Requested work | Implemented / prepared | Still required |
 | --- | --- | --- |
 | Quiz sync | Exact persisted v2 ACKs, durable offline replay; existing deployment endpoint written/read back in both M2 cells | Upgrade the Google service before this frontend; real save/read-back from two browsers; publication |

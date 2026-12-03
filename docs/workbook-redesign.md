@@ -83,6 +83,72 @@ meals, invalid costs and overlapping prototype schedules. Missing passenger data
 is retained rather than filled with placeholder strings. This reader is not
 registered as a production source format and always reports cutover=false.
 
+## Complete field inventory and flight binding trial
+
+`workbook-contract.cjs` checks a reviewed, versioned catalog of all 672 current
+schema declarations: raw columns, configuration roots, public fields and recognized
+source-only metadata. Schema drift fails until the catalog is reviewed. The
+inventory validates the whole source and its public projection first, then assigns
+every populated cell and JSON node an owner. Container, empty-array and null nodes
+are counted too. It records cell addresses, ordinal dictionary paths, types and
+roles, without copying leaf values or dictionary labels. Private metadata retains
+a source-only owner; finance output retains its finance-query role.
+
+The catalog's 46 logical record groups are **not 46 proposed visible tabs**.
+Related entities can share focused support tables. This catalog defines ownership,
+not final human-facing columns, entity identities or a production migration.
+Distinct display overrides remain separate until their meanings are reviewed;
+similar text alone does not authorize merging records or deleting notes.
+
+Audits against the previously evaluated private trip sources found:
+
+| Trip | Populated cells | Source nodes | Source-only nodes | Distinct display overrides |
+| --- | ---: | ---: | ---: | ---: |
+| JP3 | 1,189 | 11,667 | 8 | 20 |
+| CN4 | 1,041 | 9,647 | 124 | 2 |
+
+The initial saved-source checks were repeated against complete live reads on
+3 December and produced the same counts. JP3 returned 16 connector pages and
+CN4 returned 15; all pages were assembled before validation. Each trip had one
+complete read, **not paired release evidence**. Reports and captures remain
+ignored/private. Source values and real table contents are not committed.
+Neither audit changes Sheets or activates a new reader.
+
+`connector-sheet-pages.cjs` assembles the connector's raw JSON fragments, which
+can split in the middle of a quoted cell. It rejects incomplete, duplicate,
+mixed-total and malformed captures and retains smart-chip metadata. It matched
+both actual complete reads. Complete pagination alone is not an atomic source
+snapshot: independent fresh reads and formula evidence are still needed for
+release/migration. Parse errors never echo private cell text.
+
+`workbook-flights.cjs` adds the first concrete, reversible column-binding trial.
+It separates ordinary Flights, Flight Groups, Passengers and Aircraft Seats from
+source-only Flight Metadata, Passenger Metadata and Passenger Add-ons. Booking
+references have one editable owner in Flight Groups; passengers link to that
+group. Explicit ordering preserves interleaved booking groups and verified seat
+adjacency without interpreting names or inferring an aircraft layout. Binding
+metadata retains the distinction between absent, null and empty source values.
+Sorting physical rows does not change the explicit source order.
+
+Both saved trips and the new live reads round-tripped exactly at the source-value level: three flights
+and ten passenger rows each, with six JP3 booking groups and five CN4 groups.
+CN4's six prepared seat letters and six add-on entries were retained. Receipts
+and every unrelated source cell stayed intact. Synthetic tests also exercise new
+seat/cabin/ticket values, privacy projection, formatted Google numeric strings,
+stale-source rejection, altered bindings, missing/duplicate rows and invalid
+references. Every supported current flight field must have an explicit column or
+child relation; schema additions fail rather than disappear.
+
+The flight trial takes the unchanged baseline separately and returns candidate
+source rows for validation; it performs no Google writes and is not accepted as
+a production source format. Its generated migration IDs are not booking evidence
+or inferred participant identities. It retains the current display date/time
+fields verbatim; a future timezone-aware booking contract still needs verified
+departure/arrival data. Do not confuse this trial with the final production
+reader, scheduling writer, source cutover or service activation. Fresh evaluated
+reads, formula evidence and normal preservation checks remain required before
+any real migration.
+
 ## Work required for the full integration
 
 1. **Complete the data contract.** Map every current field, including distinct
