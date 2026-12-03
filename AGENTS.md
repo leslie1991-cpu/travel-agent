@@ -184,6 +184,10 @@ not establish direct-save readiness or cross-device sync. Keep runtime services,
 source-format cutover, source evidence, Google verification and publication as
 separate gates. The lossless [source migration preflight](docs/source-workbook-migration.md)
 is staging-only; do not introduce a second live editable trip source.
+Leslie explicitly permits additional tabs for the source redesign. Use focused
+tabs where helpful, keeping one authoritative owner per field. The linked
+Website Days/Website Stops review tabs are navigation views, not editable-source
+cutover or website sync activation.
 Canonical instruction packages must be generated from the reviewed Git commit
 with hashes; external plugin synchronization stays pending until read-back and
 behavioral verification, preserving memory automation.

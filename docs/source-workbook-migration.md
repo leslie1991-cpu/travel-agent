@@ -4,6 +4,33 @@ Google Sheets remains the only editable trip source. The existing evaluated
 finance query remains the only actual-expenditure source. No live source format
 has changed. `Website Guide` is an index into existing records, not a trip copy.
 
+Leslie explicitly permits additional tabs for this redesign. Use focused tabs
+where they improve editing and navigation; there is no one-tab requirement.
+Do not create competing editable copies of the same fields.
+
+## Linked review tabs
+
+`source-review-tabs.cjs` defines `Website Days` and `Website Stops`, with one
+live formula at A5 and frozen bilingual headings at row 4. These are navigation
+views over the existing Website Data grid, not new sources consumed by the app.
+The last column identifies the original source row. Edits still belong there.
+The stop view explicitly covers source rows, not all rendered cards: retained
+journey meals, split cards and timing overlays remain in their original JSON.
+Website Guide locates those records. Booking configuration records stay in their
+original cells; the finance query is neither copied nor modified. Source notes
+remain inside the same workbook and keep the normal export privacy checks.
+
+Creating these tabs does not complete editable-source migration or activate
+website/Sheets scheduling. The source-version cutover requirements below remain.
+
+Verified on 3 December in both existing workbooks: entered cells are
+`Website Days!A1:A2`, `A4:J4`, `A5` and `Website Stops!A1:A2`, `A4:L4`, `A5`.
+The A5 formulas returned 11 JP3 day rows, eight CN4 day rows and 30 source-stop
+rows per trip. Every row has its original source-row reference; all headers
+matched and no formula errors were returned. No Website Data, booking, finance
+or shared Schema cells changed in this step. This is connector read-back, not
+rendered browser QA or a fresh application release validation.
+
 The ownership audit maps imported paths to source cells and identifies base-row
 versus display-overlay precedence. Distinct text is not automatically redundant:
 preserve it for review. Images remain files in Git/site storage referenced by

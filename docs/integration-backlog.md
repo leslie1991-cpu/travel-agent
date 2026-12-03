@@ -7,7 +7,7 @@ live-site content. Restricted-access review stays paused.
 | Requested work | Implemented / prepared | Still required |
 | --- | --- | --- |
 | Quiz sync | Exact persisted v2 ACKs, durable offline replay; existing deployment endpoint written/read back in both M2 cells | Upgrade the Google service before this frontend; real save/read-back from two browsers; publication |
-| Website Data audit/design | Field ownership and display-precedence audit; verified Website Guide index | Final human-friendly table/edit UX and conflict review |
+| Website Data audit/design | Field ownership/display-precedence audit; Website Guide index; live linked Website Days/Website Stops review tabs in both workbooks | Final editable tables, single-authority cutover and conflict review; review tabs are not new editable sources |
 | Safe migration | Typed-table compiler and stale-source/formula/per-cell/semantic/public preservation preflight | Compatible live readers/writers, single-authority switch, maintenance cutover and rollback verification |
 | Automatic refresh | Read-only validated feed and last-good private state; browser polling/backoff | Registry access, Google deployment/baseline setup, actual host-origin checks and Sheet endpoint |
 | Itinerary editing | Two-editor Google allowlist, constraint kernel, normalized same-day/flexible adapters, atomic history/retry/Undo; 60 stable IDs and explicit display-card bindings prepared | Same-day structured meals/dinner/split timings and prepared parallel branches now supported; remaining arrival/movable-transfer and structured cross-day integration; verified constraints/routes and Google activation |
@@ -26,6 +26,13 @@ live-site content. Restricted-access review stays paused.
   derived `Website Guide!A1:C40`.
 - CN4: `Website Data!M7:M14` (explicit display-card bindings);
   derived `Website Guide!A1:C37`.
+- Both workbooks now also have linked `Website Days` and `Website Stops` tabs.
+  Entered cells: Days `A1:A2`, `A4:J4`, `A5`; Stops `A1:A2`, `A4:L4`, `A5`.
+  Read-back returned all 19 days and 60 source-stop rows, matching headings and
+  unique original source-row references, with no formula errors. The formulas
+  update from Website Data automatically; edit that source until cutover.
+  These views do not enumerate every split card or journey meal; Website Guide
+  locates those configurations. No original source cells changed in this step.
 - Every write was reread and verified. Source preparation schema/privacy/preservation
   passed with zero removals or destructive changes. Finance formulas remain unchanged.
 - Shared Website Schema: **no cells changed**; workbook access still returns notFound.
