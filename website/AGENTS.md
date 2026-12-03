@@ -6,6 +6,7 @@ boundaries. The Node suite and release checker enforce source design contracts;
 actual browser geometry, bilingual layout and visual review remain required.
 
 - For every new site feature, put trip-specific content and settings in the trip's Google Sheet under `Website Data`. Use the Trip Registry for trip registration and site-wide trip metadata. Keep the shared renderer generic.
+- The authorized [workbook redesign](../docs/workbook-redesign.md) is the target for subsequent integration. Current production still reads Website Data; Prototype-prefixed tabs are excluded. Change the production source format only through the documented single-authority reader/writer cutover and preservation gates.
 - Keep image files in site storage. Put their paths and bilingual alt text in `Website Data`.
 - Keep the [shared Website Schema](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=786202617) and automated schema current when adding a feature. Run `node scripts/prepare-release.cjs` as the publish packaging preflight, using direct Google Sheets access or two fresh independent connector reads as documented in README.md.
 

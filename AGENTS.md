@@ -177,6 +177,14 @@ authorized build. Keep restricted-access review paused and external plugin sync 
 
 ## Current integration source preparation
 
+Leslie has asked to settle the Sheet architecture before further legacy-layout
+integration. Follow [the workbook redesign](docs/workbook-redesign.md): populated
+synthetic prototype first, then one authoritative table contract, compatible
+readers/writers and lossless migration. Prototype-prefixed tabs are outside live
+imports and are not a new live trip source. Do not treat the prototype's simplified
+columns as complete support or migrate away unmapped content. Keep image/artwork
+files in GitHub/site assets and their content references/metadata in Sheets.
+
 Both trip Sheets now contain stable stop IDs and explicit display-card source
 bindings, plus the existing quiz endpoint. See [the integration backlog](docs/integration-backlog.md)
 for exact verified cells and remaining work. IDs and endpoint configuration do

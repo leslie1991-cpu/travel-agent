@@ -4,6 +4,15 @@ Work continues in draft PR #11. No merge, Google deployment or Sites publication
 has occurred. v74 is the user-reported live version; this session has not verified
 live-site content. Restricted-access review stays paused.
 
+Current priority: Leslie authorized settling the Sheet model before further
+legacy-layout integration. The [populated workbook prototype](workbook-redesign.md)
+is now available in JP3 under Prototype-prefixed tabs: four fictional days,
+25 timeline events, linked bookings/content/media, editable dropdowns and generated
+summary/checks. A real synthetic cell edit refreshed Summary and was restored.
+The prototype is excluded from production readers. Full field mapping, production
+reader/writer support, lossless cutover and Google activation remain development
+work; the prototype does not complete them or alter existing trip content.
+
 | Requested work | Implemented / prepared | Still required |
 | --- | --- | --- |
 | Quiz sync | Exact persisted v2 ACKs, durable offline replay; existing deployment endpoint written/read back in both M2 cells | Upgrade the Google service before this frontend; real save/read-back from two browsers; publication |

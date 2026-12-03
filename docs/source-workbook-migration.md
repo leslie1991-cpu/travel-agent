@@ -8,6 +8,11 @@ Leslie explicitly permits additional tabs for this redesign. Use focused tabs
 where they improve editing and navigation; there is no one-tab requirement.
 Do not create competing editable copies of the same fields.
 
+The [populated human-editing prototype](workbook-redesign.md) is the next design
+baseline. Its normal event/entity columns replace the proposed technical field-row
+interface for everyday editing. The lossless typed-row compiler below remains
+migration machinery, not the final authoring experience or a live source switch.
+
 ## Linked review tabs
 
 `source-review-tabs.cjs` defines `Website Days` and `Website Stops`, with one
