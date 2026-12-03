@@ -92,3 +92,68 @@ always report cutover=false. Current production does not consume this workbook.
 Full current-trip field bindings, production readers/writers, preserved formulas,
 private metadata, verified constraints, one-authority migration and Google/browser
 activation remain required. Keep PR #11 draft; no merge, deployment or publication.
+
+## Rich dummy-data population — 3 December 2026
+
+Leslie requested fuller dummy data in the same isolated workbook. The fictional
+Harbor City trip now contains 37 events over the same four days, including a
+hotel change, parents/couple branches, both daily meals, retained skipped/optional
+activities and airport endpoints. All original synthetic record identities remain.
+
+Three flights include a separate regional-to-main-airport pre-trip connection without adding Day 0. Ten
+passenger assignments link to ten example documents; two seats, one cabin and two
+ticket links remain deliberately missing. Two stays demonstrate SGD 640 over two
+nights and JPY 48,000 over one night, both for four travellers, without currency
+conversion. Three reservation examples demonstrate unbooked, confirmed and pending
+arrangements; Booking view generates eight arrangements.
+
+Seven reading entries include six fictional topic guides. Six quiz themes contain
+ten bilingual questions each, with distinct options and guide references. The
+original workbook-editing question is retained as one architecture example. Four
+banner references, four fictional portrait references and six gallery associations
+use illustrative example-domain URLs; no real images, rights or downloadable
+booking evidence are claimed. Availability and travel links remain unverified.
+Finance retains its existing-query explanation; Sync log remains empty, with no
+fabricated success events. No real trip, finance or website data was changed.
+
+All 25 tabs were checked for newer edits before writing and reread afterwards.
+The source tables reconstructed exactly the expected typed dummy model. No
+formula errors were found. Checks returned 37 events, one required booking
+outstanding, two missing seats, one missing cabin, two missing tickets, six photo
+references and zero verified windows/links. Existing Start navigation links were
+preserved. Quiz Questions A1's explanatory note was updated for six full themes.
+
+Current populated ranges (same demonstration workbook only):
+
+| Tab | Written range |
+| --- | --- |
+| Start | A1:B20 |
+| Daily view | A1:J2 |
+| Plan | A1:M38 |
+| Days | A1:H5 |
+| Booking view | A1:F9 |
+| Places | A1:I13 |
+| Flights | A1:G4 |
+| Flight Groups | A1:C4 |
+| Passengers | A1:F11 |
+| Stays | A1:N3 |
+| Reservations | A1:I4 |
+| Reading | A1:H8 |
+| Media | A1:F15 |
+| Photos | A1:E7 |
+| People | A1:D5 |
+| Groups | A1:B5 |
+| Dinner Choices | A1:H6 |
+| Quiz Questions | A1:P61 |
+| Documents | A1:D11 |
+| Availability | A1:J5 |
+| Travel links | A1:G6 |
+| Trip setup | A1:C10 |
+| Checks | A1:C11 |
+| Finance | A1:B5 |
+| Sync log | A1:E1 |
+
+The repeatable synthetic content is in website/scripts/trip-workbook-dummy.cjs.
+Use trip-workbook-demo.operations(name, rows, workbook.descriptions[name]) when
+recreating it so rich-example header notes are retained. This remains a design
+example, not production integration or a new live source.

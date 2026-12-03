@@ -50,9 +50,9 @@ const descriptions={
   'Sync log':'Reserved service-owned history, with no invented successful sync events. Not connected.',
 };
 const order=['Start','Daily view','Plan','Days','Booking view','Places','Flights','Flight Groups','Passengers','Stays','Reservations','Reading','Media','Photos','People','Groups','Dinner Choices','Quiz Questions','Documents','Availability','Travel links','Trip setup','Checks','Finance','Sync log'];
-function demo(){
-  const source=prototype.prototype(),tabs={};
-  source.tables.Places.push(['airport-cafe','Terminal Cafe','航站楼餐厅','restaurant','example-city','','','','unknown']);
+function demo(input){
+  const source=input?structuredClone(input):prototype.prototype(),tabs={};
+  if(!source.tables.Places.some(row=>row[0]==='airport-cafe'))source.tables.Places.push(['airport-cafe','Terminal Cafe','航站楼餐厅','restaurant','example-city','','','','unknown']);
   source.tables.Plan.find(row=>row[0]==='event-4-4-all')[4]='airport-cafe';
   prototype.read(source);
   for(const [name,{source:from,fields}]of Object.entries(layouts)){
@@ -78,7 +78,7 @@ function demo(){
   tabs['Booking view']=[['Category','Arrangement','When','Status','Next step','Source record']];
   tabs.Flights.slice(1).forEach((row,i)=>{const r=i+2;tabs['Booking view'].push(['Flight',formula(`=Flights!A${r}&" · "&${lookup('Flights!B'+r,'Places','Place ID','Name')}&" → "&${lookup('Flights!C'+r,'Places','Place ID','Name')}`),formula(`=LEFT(Flights!D${r},10)&" "&MID(Flights!D${r},12,5)`),formula(`=Flights!F${r}`),'See Passengers for seats and tickets',formula(`=Flights!G${r}`)]);});
   tabs.Stays.slice(1).forEach((row,i)=>{const r=i+2;tabs['Booking view'].push(['Stay',formula(`=Stays!A${r}`),formula(`=Stays!B${r}&" → "&Stays!C${r}`),'','See Stays for booking cost; Finance is separate',formula(`=Stays!N${r}`)]);});
-  tabs.Reservations.slice(1).forEach((row,i)=>{const r=i+2;tabs['Booking view'].push(['Activity',formula('='+lookup('Reservations!B'+r,'Places','Place ID','Name')),formula('='+lookup('Reservations!C'+r,'Days','Day ID','Date')),formula(`=Reservations!D${r}`),formula(`=IF(AND(Reservations!E${r}="yes",Reservations!D${r}="not_booked"),"Booking required","Review source record")`),formula(`=Reservations!I${r}`)]);});
+  tabs.Reservations.slice(1).forEach((row,i)=>{const r=i+2;tabs['Booking view'].push([formula(`=PROPER(Reservations!A${r})`),formula('='+lookup('Reservations!B'+r,'Places','Place ID','Name')),formula('='+lookup('Reservations!C'+r,'Days','Day ID','Date')),formula(`=Reservations!D${r}`),formula(`=IF(AND(Reservations!E${r}="yes",Reservations!D${r}="not_booked"),"Booking required","Review source record")`),formula(`=Reservations!I${r}`)]);});
   tabs.Groups=[['Group','Participant ID'],['couple','person-a'],['couple','person-b'],['parents','person-c'],['parents','person-d']];
   tabs.Availability=[['Event ID','Date','Opens','Last start','Minimum minutes','Movable','Evidence status','Source URL','Checked','Note'],['event-2-2-all','2099-04-02','09:00','16:00',60,'yes','unverified','https://example.org/synthetic-not-evidence','','Fictional demonstration; not scheduling permission.']];
   tabs['Travel links']=[['From place','To place','Day','Minutes','Mode','Evidence status','Source URL'],['example-hotel','example-museum','day-2',15,'walk','unverified','https://example.org/synthetic-not-evidence']];
@@ -136,12 +136,12 @@ function read(tabs){
   }
   return prototype.read(original);
 }
-function operations(name,rows){
+function operations(name,rows,description=descriptions[name]){
   assert.ok(order.includes(name),'Unknown demonstration tab');const count=rows[0].length;
   const editable=Object.hasOwn(layouts,name)||['Groups','Availability','Travel links','Trip setup'].includes(name);
   const result=[
     {type:'update_cells',sheet_title:name,start_row:0,start_col:0,rows:rows.map(row=>row.map(value=>value&&typeof value==='object'?value:{value})),fields:'userEnteredValue'},
-    {type:'update_cells',sheet_title:name,start_row:0,start_col:0,rows:[[{note:descriptions[name]}]],fields:'note'},
+    {type:'update_cells',sheet_title:name,start_row:0,start_col:0,rows:[[{note:description}]],fields:'note'},
     {type:'format_cells',sheet_title:name,start_row:0,end_row:Math.max(120,rows.length+5),start_col:0,end_col:count,font_family:'Arial',font_size:10,wrap_strategy:'WRAP',vertical_alignment:'TOP',foreground_color:'#263B35',background_color:'#FFFFFF'},
     {type:'format_cells',sheet_title:name,start_row:0,end_row:1,start_col:0,end_col:count,bold:true,font_size:11,foreground_color:'#FFFFFF',background_color:editable?'#365D50':'#58677B'},
     {type:'freeze',sheet_title:name,frozen_row_count:1,frozen_column_count:1},
