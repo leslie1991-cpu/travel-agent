@@ -23,10 +23,11 @@ function qFingerprint(quiz) {
 function qCatalog(trip) {
   const trips = qTrips();
   if (!qId(trip) || !Object.prototype.hasOwnProperty.call(trips, trip)) qFail('unknown_trip');
-  const book = SpreadsheetApp.openById(trips[trip]), tab = book.getSheetByName('Website Data');
-  if (!tab) qFail('source_unavailable');
-  const keys = tab.getRange(1, 12, tab.getLastRow(), 1).getValues().map(row => row[0]);
+  const book = SpreadsheetApp.openById(trips[trip]), normalized=typeof tableCatalog_==='function'?tableCatalog_(trip,book):null, tab = normalized?null:book.getSheetByName('Website Data');
+  if (!normalized&&!tab) qFail('source_unavailable');
+  const keys = normalized?['overview',...Object.keys(normalized.sections.quiz??{}).map(id=>'quiz '+id)]:tab.getRange(1, 12, tab.getLastRow(), 1).getValues().map(row => row[0]);
   function config(key) {
+    if(normalized){if(key==='overview')return normalized.sections.overview;const quiz=normalized.sections.quiz[key.slice(5)];if(!quiz)qFail('invalid_source');return quiz;}
     const matches = keys.map((value, index) => value === key ? index + 1 : 0).filter(Boolean);
     if (matches.length !== 1) qFail('invalid_source');
     return JSON.parse(tab.getRange(matches[0], 13).getValue());

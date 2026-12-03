@@ -56,6 +56,15 @@ The production importer/services still require their coordinated cutover.
 
 ## Actual shared directory created; reader cutover pending
 
+Later on 3 December, the dummy's four fictional profiles were moved into this
+same directory without changing the four original real profiles. The current
+tables cover Users!A1:D9 and Profile media!A1:F9: eight records, four real and
+four explicitly labelled fictional. The dummy's Participants!A1:C5 references
+the fictional IDs; portrait records were removed from its trip Media after
+shared read-back. People remains hidden solely for existing human display
+formulas. The new dummy reader joins Registry; production readers and that
+human cache's automatic derivation remain pending. See [the foundation](trip-table-foundation.md).
+
 On 3 December 2026, Users!A1:D5 and Profile media!A1:F5 were populated in the
 existing Registry and read back exactly. The four stable IDs and bilingual names
 match both current trip sources. The first four portrait metadata columns match

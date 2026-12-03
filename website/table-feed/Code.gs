@@ -1,0 +1,43 @@
+// Isolated table-format feed. Publishes public data only; never writes Sheets.
+function tableFeedFile_(trip){
+ const props=PropertiesService.getScriptProperties(),files=JSON.parse(props.getProperty('TABLE_FEED_FILES')||'{}');
+ if(!files[trip])throw Error('not_ready');
+ const file=DriveApp.getFileById(files[trip]);if(file.getSharingAccess()!==DriveApp.Access.PRIVATE)throw Error('state_not_private');
+ return file;
+}
+function doGet(event){
+ let reply;
+ try{
+  const p=event?.parameter;
+  if(!p||Object.keys(p).some(k=>!['v','trip','revision'].includes(k))||p.v!=='1'||p.revision!==undefined&&!/^[a-f0-9]{64}$/.test(p.revision)||!tableConfig_(p.trip))throw Error('invalid_request');
+  const lock=LockService.getScriptLock();if(!lock.tryLock(1000))throw Error('busy');
+  try{
+   const file=tableFeedFile_(p.trip),old=JSON.parse(file.getBlob().getDataAsString());
+   TableFeed.response(old,p.trip);
+   TableFeed.validateSourceState(old);
+   const age=Date.now()-Date.parse(old.checkedAt);
+   if(Number.isFinite(age)&&age>=0&&age<60000&&old.publicFlightDetails===tablePolicy_())return ContentService.createTextOutput(JSON.stringify(TableFeed.response(old,p.trip,p.revision))).setMimeType(ContentService.MimeType.JSON);
+   const first=tableRead_(p.trip),second=tableRead_(p.trip);
+   const candidate=TableFeed.prepare(first,second,old,{publicFlightDetails:tablePolicy_()});
+   const next=TableFeed.state(candidate,old);reply=TableFeed.response(next,p.trip,p.revision);
+   file.setContent(JSON.stringify(next));
+   if(file.getBlob().getDataAsString()!==JSON.stringify(next))throw Error('state_write_not_verified');
+  }finally{lock.releaseLock();}
+ }catch(error){const safe=['invalid_request','not_ready','state_not_private','source_changed','busy','state_write_not_verified'];reply={v:1,ok:false,error:safe.includes(error.message)?error.message:'validation_blocked'};}
+ return ContentService.createTextOutput(JSON.stringify(reply)).setMimeType(ContentService.MimeType.JSON);
+}
+// Operator-only bootstrap. The file must be a separately reviewed table baseline.
+function setupTableFeed_(trip,baselineFileId,folderId){
+ if(!tableConfig_(trip))throw Error('not_configured');
+ const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('busy');
+ try{
+  const props=PropertiesService.getScriptProperties(),files=JSON.parse(props.getProperty('TABLE_FEED_FILES')||'{}');if(files[trip])throw Error('Already initialized; never reset history');
+  const baseline=DriveApp.getFileById(baselineFileId),folder=DriveApp.getFolderById(folderId);
+  if(baseline.getSharingAccess()!==DriveApp.Access.PRIVATE||folder.getSharingAccess()!==DriveApp.Access.PRIVATE)throw Error('state_not_private');
+  const next=TableFeed.state(TableFeed.prepare(tableRead_(trip),tableRead_(trip),JSON.parse(baseline.getBlob().getDataAsString()),{publicFlightDetails:tablePolicy_()}));
+  TableFeed.response(next,trip);
+  const file=folder.createFile('table-feed-'+trip+'.json',JSON.stringify(next),MimeType.PLAIN_TEXT);
+  if(file.getSharingAccess()!==DriveApp.Access.PRIVATE)throw Error('state_not_private');
+  files[trip]=file.getId();props.setProperty('TABLE_FEED_FILES',JSON.stringify(files));
+ }finally{lock.releaseLock();}
+}

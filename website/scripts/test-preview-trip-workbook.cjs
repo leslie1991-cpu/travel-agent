@@ -40,7 +40,7 @@ for(const language of ['en','zh-Hans']) {
  document.documentElement.lang=language;
  ctx.overview();assert.match(get('today').innerHTML,/data-launch-quiz/);
  const markup=trip.days.map(day=>ctx.routePanel(trip.sections.route[day.date],ctx.translatedDay(day))).join('');
- assert.match(markup,/skipped-stop/);assert.match(markup,/meal-choices/);assert.match(markup,/hotel-endpoint/);
+ assert.match(markup,/skipped-stop/);assert.match(markup,/dinner-option-list/);assert.match(markup,/hotel-endpoint/);
  assert.match(markup,/20:00|19:45/);
  assert.match(ctx.flightCards('2099-04-01'),/data-seat-flight/);
  ctx.bookings(false);assert.match(get('itinerary').innerHTML,/accommodation-card/);

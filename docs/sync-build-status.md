@@ -1,5 +1,13 @@
 # Integration build status
 
+> Latest dummy foundation: 28 normalized tabs and a Registry profile join passed
+> paired live reads, strict public projection and full-table preservation.
+> Five fictional route points and a scoped profile popup are in the refreshed
+> local preview. See [exact changes and remaining gates](trip-table-foundation.md)
+> and [Google activation package](table-feed-activation.md). Google deployment,
+> browser verification and both real-trip migrations remain pending. The latest
+> shared Schema additions are A61:C65; older access failures below are history.
+
 > Registry update, 3 December 2026: actual Trips, Users and Profile media tables are now populated and verified. The old trip tables are hidden derived compatibility views. See [trip migration](registry-trips.md) and [profile cutover boundary](registry-users.md). Registry access is resolved; runtime services and production profile integration remain separate.
 > Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
 
@@ -22,8 +30,8 @@ publication has occurred. The verified source preparation below is now applied. 
 
 No service is marked activated by unit tests. The existing quiz endpoint was inserted in both Sheets; dinner/editor/feed endpoints
 remain absent. Endpoint presence alone is not verified cross-device synchronization. No raw source, scores, documents or credentials are
-committed. Shared Website Schema documentation could not be updated because its
-workbook returns `notFound`; exact changed documentation cells: **none**.
+committed. At the initial audit, the Schema call failed and no documentation
+cells were changed. Access is now resolved; see the later verified changes above.
 
 Build/test from the repository root with Node 24:
 
@@ -79,7 +87,8 @@ Explicit display-card bindings were also written/read back in JP3
 `Website Data!M8:M17` and CN4 `Website Data!M7:M14`, preserving split parts
 and all original content. The derived `Website Guide` index is verified at JP3 `A1:C40` and CN4 `A1:C37`.
 It maps editable source locations; it contains no second editable trip database.
-The shared Registry/Schema still returns `notFound`; no shared Schema cells changed.
+At that earlier preparation step the Registry/Schema call failed; the later
+successful Registry work and Schema A61:C65 supersede that access report.
 
 New implemented packages:
 

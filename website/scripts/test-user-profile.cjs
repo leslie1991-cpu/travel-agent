@@ -85,6 +85,15 @@ const alpha=a.ctx.quizState();assert.equal(alpha.index,0);a.ctx.quizAction('answ
  assert.equal(JSON.stringify(four.ctx.fixture),fourBefore,'Shared portrait rendering never changes source IDs, names, keys, bookings or quiz content');
  a.ctx.setUserProfile('alpha');while(!a.ctx.quizState().complete)a.ctx.quizAction('answer',{index:a.ctx.quizState().index,answer:0});
  const board=a.ctx.quizLeaderboardMarkup(),results=a.ctx.quizMarkup();assert.match(board,/<th scope="row"><span class="traveller-identity">/);assert.match(board,/profile.webp/);assert.match(results,/quiz-caption[^]*?traveller-identity/);
+ for(const lang of ['en','zh-Hans']){
+  a.document.documentElement.lang=lang;
+  const countBefore=a.store.size,panel=a.ctx.profileSummary(a.ctx.profileParticipants()[0]);
+  assert.match(panel,/profile-summary/);assert.match(panel,/10\/10/);
+  assert.ok(panel.includes(lang==='en'?'Completed in this browser: 1/1':'此浏览器已完成：1/1'));
+  assert.ok(panel.includes(lang==='en'?'cross-trip scores are not connected':'跨行程成绩尚未连接'));
+  assert.equal(a.store.size,countBefore,'Reading the profile never submits an attempt or writes counters');
+  assert.equal(a.ctx.profileSummary(null),'','Guest has no invented personal statistics');
+ }
  assert.match(html,/dialog\.addEventListener\('error',participantImageFallback,true\)/,'Portrait fallbacks are wired inside modals too');
  assert.equal(JSON.stringify(a.ctx.fixture),before,'Selection never modifies source trip data');
  assert.doesNotMatch(html,/data-quiz-player|data-dinner-player/);assert.equal((html.match(/id="appearance"/g)||[]).length,1);assert.match(html,/<details id="user-profile">[\s\S]*?<\/details><details id="trip-menu">/);assert.match(html,/id="about-menu"[^>]*>About<\/button><button id="appearance"/);assert.match(html,/\.profile-guest\{[^}]*border:1px dotted/);

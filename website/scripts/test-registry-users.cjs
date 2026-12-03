@@ -17,7 +17,7 @@ shared.Users[1][1]='Shared display update';shared.Users[1][2]='共享名称更�
 for(const trip of [first,second]){
  const result=compile(trip,{...time,sharedProfiles:shared});
  assert.equal(result.data.trips.demo.sections.overview.participants[0].name[0],'Shared display update');
- assert.equal(result.report.profileSource,'registry-joined-staging');
+ assert.equal(result.report.profileSource,'registry');
  assert.equal(result.report.productionReady,false);
 }
 shared.Users.push(['person-other','Unrelated user','其他用户','portrait-other']);

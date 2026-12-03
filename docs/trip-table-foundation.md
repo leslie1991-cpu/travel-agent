@@ -1,0 +1,103 @@
+# Trip table foundation and dummy integration
+
+The isolated dummy workbook is the first integration target. JP3 and CN4 remain
+on their existing `Website Data` reader. PR #11 remains draft. No Google service,
+real-trip cutover, merge or Sites publication is established by this work.
+
+## One owner per field
+
+`trip-tables-preview-1` is an explicit demo contract, not a production format.
+`trip-template-contract.cjs` publishes its machine-readable ownership table.
+The existing Plan, Days, Places, Flights, Flight Groups, Passengers, Stays,
+Reservations, Reading, Media, Photos, Groups, Dinner Choices, Quiz Questions,
+Documents, Availability, Travel links and Trip setup tables own their prepared
+fields. Human summary/booking/check tabs are views, never independent sources.
+
+Registry Users and Profile media own names and portraits. The dummy Participants
+contains only User ID, order and an explicit participation state. The website
+joins those records in memory; unrelated Registry profiles never enter its feed.
+The hidden dummy People tab is still a legacy display cache for existing Sheet
+formulas. It is ignored by the new website reader, but its human-facing formulas
+are not yet connected to Registry. Do not independently edit that cache or claim
+that this remaining display-view cutover has happened.
+
+Place coordinates owns latitude/longitude, evidence status and evidence URL.
+The dummy's coordinates are explicitly fictional; they are not travel research.
+Plan origins retains each stable Event ID's original Day ID. Reordering or moving
+an event must not rewrite its original reference. It does not enable scheduling.
+
+Trip setup accepts optional `Data feed endpoint`, `Quiz results endpoint` and
+`Dinner votes endpoint` settings, each containing an actually verified deployment
+URL. Absent/blank settings leave the corresponding service disabled. Unknown
+settings fail. Never insert a placeholder URL or reuse a quiz endpoint for dinner
+or content. Editor configuration is deliberately not exposed by this contract.
+
+## Shared compilation and rendering
+
+`compile-trip-workbook.cjs` is pure: preview packaging and Google adapters use the
+same schema/export/compiler. Stays derive costs using currency precision and
+render prepared check-in/check-out clocks. Room counts remain source-only.
+Prepared dinner choices use the existing shared ballot with stable Choice IDs;
+renaming a restaurant does not change vote identity. The dinner event stays in
+source accounting without a duplicate timeline card.
+
+The overview route sketch derives active places, dates and hotel nights from
+Plan, Places, coordinates and Stays. Links use prepared Travel links; straight
+connectors are explicitly schematic, unverified links dashed. Skipped/deferred
+visits do not count as active visits. Numbered controls and readable place
+buttons open a prepared day, rather than overlaying crowded long labels. The
+current sketch has no geographic basemap or transport-mode legend; it is a
+first preview for review, not the completed reference-map design. It never
+scrapes Google tiles or claims verified navigation.
+
+Clicking a selected profile opens a larger portrait and a current-trip quiz
+summary before the existing profile choices. Scores explicitly distinguish this
+browser from acknowledged shared results. Attendance and cross-trip statistics
+remain unavailable, rather than invented. Guest gets no personal counters.
+This still grants no authentication or scheduling permission.
+
+## Verified Sheet changes on 3 December 2026
+
+Existing Registry: `10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M`.
+Dummy: `1pdTdGp4cdbzhH67KXUbftrlMc6hicQmrEswirOH86sU`.
+
+| Workbook | Range/change | Verification |
+| --- | --- | --- |
+| Registry | Users!A1:D9; Profile media!A1:F9 | Four original real profiles preserved, four fictional demo profiles/portraits added; exact read-back |
+| Registry | Users/Profile media A6:A9 notes | Explicit fictional-demo labels |
+| Registry | Website Schema!A61:C65 | New preview, stay-clock, dinner-identity, route-sketch and origin rules; reread exactly; A1:C59 preserved (C60 is the volatile diagnostic clock) |
+| Dummy | Participants!A1:C5 | Reference-only roster, exact read-back |
+| Dummy | Media!A1:F15 | Shared portraits moved to Registry; trip media retained, unused cells cleared |
+| Dummy | People tab hidden; A1 note | Retained legacy Sheet display cache, ignored by new reader |
+| Dummy | Trip setup!B7:C7 | Explicit preview source version and boundary |
+| Dummy | Place coordinates!A1:E6 | Five synthetic locations, header note, frozen header and readable widths; exact values read back |
+| Dummy | Plan origins!A1:B38 | All 37 Event IDs and their original days; verified against a fresh unchanged Plan read |
+
+Two later independent complete reads of all 28 dummy tabs and the Registry profile
+directory matched in authoritative/public revisions. The comparison against the
+retained pre-extension private source passed with all 37 events, 3 flights,
+10 passenger rows, 2 stays, 7 articles, 60 questions and 2 ballots retained.
+Schema and public privacy checks passed. This is dummy-source evidence, not
+real-trip release evidence, a live Google endpoint or browser QA.
+
+The refreshed local snapshot is http://127.0.0.1:8082/demo/ . It deliberately
+states that live sync is absent. Refreshing that static page alone does not read
+Sheets. The new service package is described in [activation](table-feed-activation.md).
+
+## Remaining gates in order
+
+1. Resolve the Registry-derived human roster view without an editable duplicate.
+2. Activate the dummy feed and separate results adapters using real Google
+   deployment and identities; verify acknowledged writes and a genuine Sheet
+   edit reaching two browser sessions, including failure/recovery.
+3. Review the route sketch/profile panel on phone/desktop, both languages and
+   themes, keyboard and enlarged text. This session's browser policy is blocked;
+   VM markup checks are not visual evidence.
+4. Finish all real-trip column mappings (private metadata, optional/deferred
+   plans, rich guides, journeys, galleries, booking names and finance query),
+   configurable groups/timezones and scheduling coordination. No omission is
+   an acceptable migration strategy.
+5. Trial-migrate one real trip using fresh evaluated paired reads, complete
+   private/public parity, reviewed baseline and rollback; then the second.
+
+Keep restricted-access review paused and external plugin synchronization pending.

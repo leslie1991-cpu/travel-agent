@@ -10,10 +10,12 @@ The target is [one shared app workbook plus one workbook per trip](shared-trip-d
 Extend the existing Registry for cross-trip metadata and shared display profiles;
 trip rosters reference those people by stable ID. Keep booking evidence, trip
 content, finance queries and narrow service results in their trip workbooks.
-The standalone dummy People table remains the retained source until the
-Registry-owned Users migration is verified. A shared-profile preview join and
-lossless staging adapter are now tested; see [Registry users](registry-users.md).
-This does not establish a completed Sheet or production source cutover.
+The dummy now references Registry-owned Users through Participants; the profile
+move was written and read back. Its hidden People tab remains a legacy cache
+for human Sheet formulas, ignored by the new website reader. See the current
+[foundation and exact changes](trip-table-foundation.md) and
+[Registry users](registry-users.md). Production trip readers and Google runtime
+activation have not switched.
 
 ## Prototype available for inspection
 

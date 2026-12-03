@@ -4,9 +4,11 @@
 
 Leslie requested that clicking a profile picture open a popup with a larger
 portrait, personal stats, a quiz scoreboard and trips attended. This is the
-proposed design direction for the shared-source redesign, not implemented/live
-behavior. The existing chooser and state-isolation rules below stay in force
-until the replacement is implemented and verified.
+design direction for the shared-source redesign. PR #11 now implements a first
+slice: a larger portrait/name and explicitly scoped current-trip quiz scores
+above the existing profile choices. Attendance, cross-trip statistics and an
+integrated leaderboard remain unfinished. Rendered browser verification and
+publication are pending. The existing identity/state-isolation rules remain.
 
 For a selected person, open one compact, keyboard-accessible panel: larger shared
 portrait and readable name; a restrained quiz summary; completed/upcoming trip

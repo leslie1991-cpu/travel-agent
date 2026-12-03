@@ -657,6 +657,25 @@
 #user-profile .profile-option[aria-pressed="true"]{background:var(--paper)}
 #user-profile .profile-option>.line-icon{margin-left:auto;flex:none}
 #user-profile .profile-name{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#user-profile .popup:has(.profile-summary){width:280px;max-height:70vh;overflow-y:auto}
+.profile-summary{padding:12px;border-bottom:1px solid var(--border)}
+.profile-summary header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.profile-summary header .trip-avatar{width:48px;height:48px}
+.profile-summary header .trip-avatar img{width:100%;height:100%}
+.profile-summary h2{margin:0;font-size:var(--text-section);font-weight:var(--weight-heading)}
+.profile-summary p{margin:4px 0;font-size:var(--text-support);line-height:var(--leading-label)}
+.profile-summary ul{padding-left:18px;margin:8px 0;font-size:var(--text-support)}
+.profile-summary .profile-scope{color:var(--muted);font-size:var(--text-label)}
+.route-sketch{margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.route-sketch h3{margin:0 0 8px;font-size:var(--text-section);font-weight:var(--weight-heading)}
+.route-sketch p{margin:8px 0 0;font-size:var(--text-label);color:var(--muted)}
+.route-sketch-plane{position:relative;aspect-ratio:2/1;background:var(--paper);border-radius:8px}
+.route-sketch-plane svg{width:100%;height:100%;display:block;color:var(--muted)}
+.route-sketch-plane line{stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}
+.route-sketch-plane button{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;min-width:32px;min-height:32px;border:1px solid var(--primary);border-radius:50%;background:var(--card);color:var(--ink);font-size:var(--text-label);font-weight:var(--weight-medium)}
+.route-sketch-plane button.is-base{background:var(--primary);color:var(--card)}
+.route-sketch-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.route-sketch-list button{display:inline-flex;gap:6px;align-items:center;min-height:32px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--card);font-size:var(--text-label);text-align:left}
 .masthead .utilities button,.masthead .utilities summary{box-sizing:border-box}
 .masthead{flex-wrap:wrap}
 .masthead .utilities{margin-left:auto}
@@ -1866,7 +1885,7 @@ function compactStayAddress(address){
  }
  return original;
 }
-function stayDetails({name,nameZh,address,bookingHotel,cost,paymentLabel}){
+function stayDetails({name,nameZh,address,bookingHotel,cost,paymentLabel,checkIn,checkOut}){
  const hotel=bookingHotel&&tripData.sections.bookings?.hotel;
  const voucher=hotel?.voucher;
  const sourceAddresses=[...new Set([...(address??[]),...(!address?.length&&hotel?[hotel.address,hotel.addressZh]:[])].filter(Boolean))];
@@ -1876,7 +1895,7 @@ function stayDetails({name,nameZh,address,bookingHotel,cost,paymentLabel}){
  return stayCost(cost,paymentLabel)+addresses.map(copyableAddress).join('')+
   '<div class="doc-actions">'+mapsButton(local('Find stay','查找住宿'),mapsDirections(destination))+
   documentLink(local('Open check-in voucher','打开入住凭证'),voucher)+'</div>'+
-  (hotel?hotelBookingDetails(hotel):'');
+  (hotel?hotelBookingDetails(hotel):(checkIn||checkOut)?hotelBookingDetails({checkIn,checkOut}):'');
 }
 // The only accommodation disclosure template: day endpoints, Bookings and standalone cards.
 function accommodationWidget(stay,headline,{context='day',extra=''}={}){
@@ -2324,6 +2343,21 @@ function openTripQuiz(){
  document.body.append(dialog);dialog.showModal();renderQuizDialog(dialog,true);quizSyncRefresh();
 }
 
+function overviewRouteMap(){
+ const map=tripData.sections.overview?.routeMap;if(!map?.points.length)return '';
+ const points=map.points.map(p=>({...p,x:p.longitude,y:-Math.asinh(Math.tan(p.latitude*Math.PI/180))*180/Math.PI}));
+ // Fit a north-up Mercator sketch with isotropic scale; connectors are straight
+ // overview links, never road/ferry geometry or turn-by-turn navigation.
+ const xs=points.map(p=>p.x),ys=points.map(p=>p.y),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
+ const scale=Math.min(520/Math.max(.01,Math.max(...xs)-Math.min(...xs)),220/Math.max(.01,Math.max(...ys)-Math.min(...ys)));
+ for(const p of points){p.x=300+(p.x-cx)*scale;p.y=150+(p.y-cy)*scale;}
+ const byId=new Map(points.map(p=>[p.id,p]));
+ const label=(p,i)=>String(i+1)+' · '+text(p.name)+(p.nights?' · '+p.nights+local(p.nights===1?' night':' nights','晚'):'');
+ const action=(p,i,inside)=>'<button type="button" data-route-date="'+esc(p.dates[0])+'"'+(inside?' class="'+(p.nights?'is-base':'')+'" style="left:'+p.x/6+'%;top:'+p.y/3+'%" aria-label="'+esc(label(p,i))+'" title="'+esc(label(p,i))+'"':'')+'>'+(inside?String(i+1):esc(label(p,i)))+'</button>';
+ return '<section class="route-sketch"><h3>'+local('Trip route','行程路线')+'</h3><div class="route-sketch-plane"><svg viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true">'+map.links.map(link=>{
+  const a=byId.get(link.from),b=byId.get(link.to);return '<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'"'+(!link.verified?' stroke-dasharray="5 5"':'')+'/>';
+ }).join('')+'</svg>'+points.map((p,i)=>action(p,i,true)).join('')+'</div><div class="route-sketch-list">'+points.map((p,i)=>action(p,i,false)).join('')+'</div><p>'+local('North ↑ · Straight connectors show the plan, not navigation.','北 ↑ · 直线仅表示行程安排，不用于导航。')+(points.some(p=>p.status==='synthetic')?local(' Fictional locations.',' 位置为虚构示例。'):'')+'</p></section>';
+}
 function overview(){
  selectView('overview');
  if(map){map.remove();map=null;}
@@ -2350,7 +2384,7 @@ function overview(){
  todayPanel.innerHTML='<div class="trip-intro'+(metadata.compactArtwork?' compact-artwork':'')+(metadata.illustratedHeader?' illustrated-header':'')+'"><div class="trip-intro-copy">'+heading+
   '<p class="overview-meta">'+lineIcon('day')+esc(range)+' ('+length+')</p><p class="overview-meta">'+lineIcon('pin')+esc(places)+'</p>'+
   '<p class="overview-meta overview-weather"'+(weatherRange?'':' hidden')+' title="'+local('9 am–9 pm · Forecast where available; historical averages otherwise','09:00–21:00 · 优先使用预报，否则使用历年同期平均')+'">'+lineIcon('thermometer')+'<span>'+esc(weatherRange)+'</span></p>'+quizLaunch()+'</div>'+
-  image(metadata.image,'trip-art',false)+'</div>'+trip.map((entry,i)=>{
+  image(metadata.image,'trip-art',false)+'</div>'+overviewRouteMap()+trip.map((entry,i)=>{
   const day=translatedDay(entry);
   let [weekday,number,month]=day.label.split(' ');
   if(document.documentElement.lang==='zh-Hans'){
@@ -2363,6 +2397,7 @@ function overview(){
  }).join('');
 
  const overviewWeather=todayPanel.querySelector('.overview-weather');
+ todayPanel.querySelectorAll('[data-route-date]').forEach(button=>button.addEventListener('click',()=>{const index=trip.findIndex(day=>day.date===button.dataset.routeDate);if(index>=0)show(index);}));
  todayPanel.querySelectorAll('button[data-index]').forEach(button=>{
   const index=Number(button.dataset.index),day=trip[index];
   button.addEventListener('click',()=>show(index));
@@ -2434,7 +2469,7 @@ function simpleDay(day){
 }
 const dinnerVoteStates=new Map();
 function dinnerHash(value){const input=JSON.stringify(value);let a=2166136261,b=5381;for(let i=0;i<input.length;i++){const c=input.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return input.length+':'+(a>>>0).toString(36)+':'+(b>>>0).toString(36);}
-function dinnerChoice(place){return 'option-'+dinnerHash([place.name,place.source]).replaceAll(':','-');}
+function dinnerChoice(place){return place.id??'option-'+dinnerHash([place.name,place.source]).replaceAll(':','-');}
 function dinnerSelections(value){return Array.isArray(value)?value:value===null||value===undefined?[]:[value];}
 function dinnerVoteContext(dinner,date){
  const players=tripData.sections.overview?.participants??[];
@@ -2467,7 +2502,7 @@ function dinnerDesired(context,player=context.player){
 }
 function dinnerCanVote(c){return Boolean(c.player)&&!['source_changed','invalid_reply','request_conflict'].includes(c.state.error)&&(!c.endpoint||c.state.loaded||c.state.pending?.player===c.player||Object.keys(c.state.intents[c.player]??{}).length>0);}
 function dinnerVoteLabel(context,choice){const count=Object.values(context.state.records).filter(row=>dinnerSelections(row.choice).includes(choice)).length;return context.state.loaded?String(count):'—';}
-function dinnerVoteButton(dinner,date,place){const c=dinnerVoteContext(dinner,date);if(!c)return '';const choice=dinnerChoice(place),label=(dinnerDesired(c).includes(choice)?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+place.name;return '<div class="dinner-vote-actions"><button type="button" class="dinner-vote-button" data-dinner-choice="'+esc(choice)+'" data-dinner-date="'+esc(date)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-pressed="'+(dinnerDesired(c).includes(choice))+'"'+(!dinnerCanVote(c)?' disabled':'')+'>'+lineIcon('upvote')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span></button></div>';}
+function dinnerVoteButton(dinner,date,place){const c=dinnerVoteContext(dinner,date);if(!c)return '';const choice=dinnerChoice(place),label=(dinnerDesired(c).includes(choice)?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+text(place.name);return '<div class="dinner-vote-actions"><button type="button" class="dinner-vote-button" data-dinner-choice="'+esc(choice)+'" data-dinner-date="'+esc(date)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-pressed="'+(dinnerDesired(c).includes(choice))+'"'+(!dinnerCanVote(c)?' disabled':'')+'>'+lineIcon('upvote')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span></button></div>';}
 function dinnerVotingHeader(dinner,date){const c=dinnerVoteContext(dinner,date);if(!c)return '';return '<div class="dinner-voting" data-dinner-ballot="'+esc(date)+'">'+(c.endpoint?'<div class="dinner-voting-controls"><button type="button" data-dinner-refresh>'+local('Refresh votes','刷新投票')+'</button></div>':'')+'<p class="dinner-vote-status" role="status" aria-live="polite"></p></div>';}
 function dinnerReply(reply,c,request){
  const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(key=>keys.includes(key));
@@ -2538,7 +2573,7 @@ function mountDinnerVotes(dinner,date){
  else if(state.loaded)status+=' · '+cast+'/'+c.players.length+local(' voted','人已投票');
  status+=c.player?local(' · Choose any you like',' · 可多选'):local(' · Choose your profile above to vote',' · 在顶部选择个人资料后投票');
  root.querySelector('.dinner-vote-status').textContent=status;
- panel.querySelectorAll('[data-dinner-choice][data-dinner-date="'+date+'"]').forEach(button=>{const choice=button.dataset.dinnerChoice,selected=dinnerDesired(c);button.disabled=!dinnerCanVote(c);button.setAttribute('aria-pressed',String(dinnerSelections(selected).includes(choice)));const place=dinner.groups.flatMap(([,places])=>places).find(place=>dinnerChoice(place)===choice),label=(dinnerSelections(selected).includes(choice)?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+(place?.name??'');button.setAttribute('aria-label',label);button.title=label;button.innerHTML=lineIcon('upvote')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span>';});
+ panel.querySelectorAll('[data-dinner-choice][data-dinner-date="'+date+'"]').forEach(button=>{const choice=button.dataset.dinnerChoice,selected=dinnerDesired(c);button.disabled=!dinnerCanVote(c);button.setAttribute('aria-pressed',String(dinnerSelections(selected).includes(choice)));const place=dinner.groups.flatMap(([,places])=>places).find(place=>dinnerChoice(place)===choice),label=(dinnerSelections(selected).includes(choice)?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+(text(place?.name)??'');button.setAttribute('aria-label',label);button.title=label;button.innerHTML=lineIcon('upvote')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span>';});
  panel.querySelectorAll('[data-dinner-voters]').forEach(node=>{node.innerHTML=state.loaded?participantStrip(c.players.filter(person=>dinnerSelections(state.records[person.id]?.choice).includes(node.dataset.dinnerVoters)),tripData.images,local('Voted: ','已投票：')):'';});
  const list=panel.querySelector('[data-dinner-list="'+date+'"]');
  if(list?.insertBefore){
@@ -2567,8 +2602,8 @@ function dinnerOptions(dinner,date){
  if(!dinner)return '';
  const body='<p>'+esc(text(dinner.intro))+'</p>'+dinnerVotingHeader(dinner,date)+'<div class="dinner-option-list" data-dinner-list="'+esc(date??'')+'">'+dinnerRankedOptions(dinner,date).map(row=>{
   const cuisine=row.cuisines.map(text).join(' · '),place=row.place;
-  const details=row.variants.map(variant=>image(variant.image,'dinner-photo')+'<p>'+(variant.rating?'Google '+esc(variant.rating)+' / 5 · ':local('Google rating unverified · ','Google 评分未核实 · '))+esc(text(variant.dish))+'</p><p>'+esc(text(variant.queue))+'</p><a href="'+esc(mapsDirections([variant.name,dinner.city].filter(Boolean).join(', '),point(dinner.from)[2],'walking'))+'" target="_blank" rel="noopener">'+esc(text(dinner.directionLabel))+'</a> · <a href="'+esc(externalUrl(variant.source))+'" target="_blank" rel="noopener">'+local('Details','详情')+'</a>').join('');
-  return '<div class="dinner-option" data-dinner-row="'+esc(row.choice)+'"><details class="dinner-restaurant" data-dinner-restaurant="'+esc(row.choice)+'"><summary title="'+esc(place.name+' · '+cuisine)+'"><span class="dinner-option-name">'+esc(place.name)+'</span><span class="dinner-cuisine">'+esc(cuisine)+'</span><span class="dinner-option-chevron" aria-hidden="true">›</span></summary><div class="dinner-restaurant-body">'+details+'<p class="dinner-voters" data-dinner-voters="'+esc(row.choice)+'"></p></div></details>'+dinnerVoteButton(dinner,date,place)+'</div>';
+  const details=row.variants.map(variant=>image(variant.image,'dinner-photo')+'<p>'+(variant.rating?'Google '+esc(variant.rating)+' / 5 · ':local('Google rating unverified · ','Google 评分未核实 · '))+esc(text(variant.dish))+'</p><p>'+esc(text(variant.queue))+'</p><a href="'+esc(mapsDirections([text(variant.name),dinner.city].filter(Boolean).join(', '),dinner.origin?text(dinner.origin):point(dinner.from)[2],'walking'))+'" target="_blank" rel="noopener">'+esc(text(dinner.directionLabel))+'</a> · <a href="'+esc(externalUrl(variant.source))+'" target="_blank" rel="noopener">'+local('Details','详情')+'</a>').join('');
+  return '<div class="dinner-option" data-dinner-row="'+esc(row.choice)+'"><details class="dinner-restaurant" data-dinner-restaurant="'+esc(row.choice)+'"><summary title="'+esc(text(place.name)+' · '+cuisine)+'"><span class="dinner-option-name">'+esc(text(place.name))+'</span><span class="dinner-cuisine">'+esc(cuisine)+'</span><span class="dinner-option-chevron" aria-hidden="true">›</span></summary><div class="dinner-restaurant-body">'+details+'<p class="dinner-voters" data-dinner-voters="'+esc(row.choice)+'"></p></div></details>'+dinnerVoteButton(dinner,date,place)+'</div>';
  }).join('')+'</div>';
  return timedStop(local('Choose dinner','选择晚餐'),dinner.suggestedStart??local('Dinner','晚餐'),body,
   {type:'Food',timingLabel:dinner.suggestedStart?local('Suggested dinner','建议晚餐时间'):undefined}).replace('<details class="timed-stop-card">','<details class="timed-stop-card" data-dinner-disclosure="'+esc(date??'')+'">');
@@ -3233,13 +3268,33 @@ function travellerIdentity(id,name,portrait){
  if(!person)return label;
  return '<span class="traveller-identity"><span class="traveller-portrait" aria-hidden="true">'+profileAvatar(person)+'</span><span class="traveller-name">'+label+'</span></span>';
 }
+function profileSummary(person){
+ if(!person)return '';
+ const versions=quizVersions(),context=quizSyncContext(),shared=context&&quizSyncBox(context).loaded;
+ const results=versions.map(quiz=>{
+  const state=quizState(quiz,person.id),remote=quizSharedResult(quiz,person.id);
+  // Keep browser progress and acknowledged shared results distinct. A profile
+  // label is self-identification; this panel grants no permissions.
+  return {quiz,localBest:state.best,sharedBest:remote?.best??null};
+ });
+ const done=results.filter(r=>r.localBest!==null).length;
+ const scores=results.filter(r=>r.localBest!==null||r.sharedBest!==null).map(r=>'<li>'+esc(text(r.quiz.title))+' · '+
+  (r.localBest!==null?esc(local('This browser: ','此浏览器：')+r.localBest+'/10'):'')+
+  (r.localBest!==null&&r.sharedBest!==null?' · ':'')+
+  (r.sharedBest!==null?esc(local('Shared: ','共享：')+r.sharedBest+'/10'):'')+'</li>').join('');
+ return '<section class="profile-summary"><header>'+profileAvatar(person)+'<h2>'+esc(text(person.name))+'</h2></header>'+
+  '<p>'+esc(local('Current trip · ','当前行程 · ')+text(tripData.sections.overview?.title??[activeTrip.name,activeTrip.nameZh]))+'</p>'+
+  (versions.length?'<p>'+esc(local('Completed in this browser: ','此浏览器已完成：')+done+'/'+versions.length)+'</p>'+(scores?'<ul>'+scores+'</ul>':'')+
+   '<p class="profile-scope">'+esc(shared?local('Shared scores shown where available.','已显示可用的共享成绩。'):context?local('Shared scores have not been loaded.','共享成绩尚未载入。'):local('Quiz progress is local to this browser.','测验进度仅保存在此浏览器。'))+'</p>':'')+
+  '<p class="profile-scope">'+local('Trip attendance and cross-trip scores are not connected yet.','旅行出席记录与跨行程成绩尚未连接。')+'</p></section>';
+}
 function renderUserProfile(){
  const root=document.getElementById('user-profile'),summary=root?.querySelector?.('summary'),popup=root?.querySelector?.('.popup');
  if(!summary||!popup)return;
  const selected=userProfile(),people=profileParticipants(),person=people.find(person=>person.id===selected),name=person?text(person.name):local('Guest','访客');
  summary.innerHTML=profileAvatar(person)+(!person?'<span>'+esc(name)+'</span>':'');
  summary.setAttribute('aria-label',local('Profile: ','个人资料：')+name);summary.title=local('Choose profile','选择个人资料')+' · '+name;
- popup.innerHTML=[{id:'',name:["Guest","访客"]},...people].map(person=>'<button type="button" class="profile-option" data-user-profile="'+esc(person.id)+'" aria-pressed="'+(person.id===selected)+'">'+profileAvatar(person.id?person:null)+'<span class="profile-name">'+esc(text(person.name))+'</span>'+(person.id===selected?lineIcon('check'):'')+'</button>').join('');
+ popup.innerHTML=profileSummary(person)+[{id:'',name:["Guest","访客"]},...people].map(person=>'<button type="button" class="profile-option" data-user-profile="'+esc(person.id)+'" aria-pressed="'+(person.id===selected)+'">'+profileAvatar(person.id?person:null)+'<span class="profile-name">'+esc(text(person.name))+'</span>'+(person.id===selected?lineIcon('check'):'')+'</button>').join('');
 }
 function setUserProfile(id){
  if(id!==''&&!profileParticipants().some(person=>person.id===id))return;
@@ -3254,7 +3309,7 @@ function initUserProfile(){
  renderUserProfile();
  root.addEventListener('error',participantImageFallback,true);
  root.addEventListener('click',event=>{const button=event.target.closest('[data-user-profile]');if(!button)return;setUserProfile(button.dataset.userProfile);root.querySelector('summary').focus();});
- root.addEventListener('toggle',()=>{if(root.open)menu.open=false;});
+ root.addEventListener('toggle',()=>{if(root.open){renderUserProfile();menu.open=false;}});
  menu.addEventListener('toggle',()=>{if(menu.open)root.open=false;});
  document.addEventListener('click',event=>{if(!root.contains(event.target))root.open=false;});
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&root.open){root.open=false;root.querySelector('summary').focus();}});

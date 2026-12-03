@@ -2,7 +2,10 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed routeMap',
+  'overview.routeMap': 'points links',
+  'overview.routeMap.points[]': 'id name latitude longitude status kind nights dates',
+  'overview.routeMap.links[]': 'from to date mode verified',
   'overview.dinnerVoting': 'endpoint',
   'overview.dataFeed': 'endpoint',
   'overview.scheduleEditor': 'endpoint',
@@ -17,7 +20,7 @@ const shapes = {
   'quiz.*.questions[].source': 'section path label',
   'overview.participants[]': 'id name image',
   'overview.artwork': 'subject place season source',
-  'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost',
+  'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost checkIn checkOut',
   'stays.*.cost': 'currency totalMinor travellers nights',
   'stays.*.amenities': 'breakfast dryer gym laundry elevator',
   weatherHistory: 'source referenceSeasons hoursByDate',
@@ -41,9 +44,9 @@ const shapes = {
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
   'route.walkingPlan.schedule[]': 'time activity',
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
-  'route.dinner': 'city directionLabel from groups intro suggestedStart id timing',
+  'route.dinner': 'city directionLabel from origin groups intro suggestedStart id timing',
   'route.dinner.timing': 'start minutes',
-  'route.dinner.groups[][][]': 'dish image name queue rating source',
+  'route.dinner.groups[][][]': 'id dish image name queue rating source',
   'route.stops[]': 'scheduleState choices estimatedSteps estimatedStepsMethod guide images photo photoRequired leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate timing meal',
   'route.stops[].walkingEstimate': 'distanceKm movingMinutes method',
   'route.stops[].walking': 'steps distanceKm minutes measurement kind start end entrance exit terrain stairs uphill accessibility taxiAlternative transitAlternative rest maps source difficulty',
@@ -351,6 +354,9 @@ function sectionKeys(sections, trip, options) {
           pair(config.overviewTitle, label + '.overviewTitle');
         }
         if (config.dinner?.suggestedStart !== undefined) clock(config.dinner.suggestedStart, label + '.dinner.suggestedStart');
+        if(config.dinner?.origin!==undefined)pair(config.dinner.origin,label+'.dinner.origin');
+        const dinnerChoiceIds=new Set();
+        for(const [,places]of config.dinner?.groups??[])for(const place of places)if(place.id!==undefined){assert.match(place.id,/^[a-z][a-z0-9-]{0,79}$/,'Expected stable restaurant choice ID');assert.ok(!dinnerChoiceIds.has(place.id),'Duplicate restaurant choice ID');dinnerChoiceIds.add(place.id);}
         if(config.dinner&&(config.dinner.id!==undefined||config.dinner.timing!==undefined)){
           assert.match(config.dinner.id??'',/^[a-z][a-z0-9-]{0,79}$/,'Expected stable dinner ID: '+label);
           timing(config.dinner.timing,label+'.dinner.timing');
@@ -394,6 +400,18 @@ function sectionKeys(sections, trip, options) {
       if (name === 'overview' && value.dailyTopics !== undefined) assert.equal(value.dailyTopics, 'required', 'Unsupported daily topic policy');
       if (name === 'overview' && value.attractionPhotos !== undefined) assert.equal(value.attractionPhotos, 'required', 'Unsupported attraction photo policy');
       if (name === 'overview' && value.flightPortraits !== undefined) assert.equal(value.flightPortraits, 'required', 'Unsupported flight portrait policy');
+      if(name==='overview'&&value.routeMap!==undefined){
+        const map=value.routeMap,ids=new Set();
+        assert.ok(map&&Array.isArray(map.points)&&map.points.length>0&&map.points.length<=100&&Array.isArray(map.links)&&map.links.length<=500,'Invalid overview route map');
+        for(const p of map.points){
+          assert.match(p.id??'',/^[a-z][a-z0-9-]{0,79}$/);assert.ok(!ids.has(p.id),'Duplicate overview place');ids.add(p.id);pair(p.name,'Overview map name');
+          assert.ok(Number.isFinite(p.latitude)&&Math.abs(p.latitude)<=85&&Number.isFinite(p.longitude)&&Math.abs(p.longitude)<=180,'Invalid overview coordinates');
+          assert.ok(['synthetic','verified'].includes(p.status)&&['hotel','attraction','airport'].includes(p.kind),'Invalid overview place status');
+          assert.ok(Number.isSafeInteger(p.nights)&&p.nights>=0&&(p.kind==='hotel'||p.nights===0),'Invalid overview nights');
+          assert.ok(Array.isArray(p.dates)&&p.dates.length>0&&new Set(p.dates).size===p.dates.length,'Invalid overview dates');p.dates.forEach(d=>date(d,'Overview map date'));
+        }
+        for(const link of map.links){assert.ok(ids.has(link.from)&&ids.has(link.to)&&link.from!==link.to,'Invalid overview link');date(link.date,'Overview link date');assert.ok(typeof link.mode==='string'&&link.mode.length>0&&link.mode.length<=40&&typeof link.verified==='boolean','Invalid overview link mode');}
+      }
       if (name === 'overview' && value.scheduleEditor !== undefined) {
         assert.ok(value.scheduleEditor && typeof value.scheduleEditor === 'object' && !Array.isArray(value.scheduleEditor), 'Expected schedule editor configuration: '+trip);
         assert.match(value.scheduleEditor.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed owner schedule editor endpoint: '+trip);
@@ -418,6 +436,7 @@ function sectionKeys(sections, trip, options) {
         }
       }
       if (name === 'stays') for (const [stay, details] of Object.entries(value)) {
+        for(const key of ['checkIn','checkOut'])if(details[key]!==undefined)clock(details[key],trip+'/stays/'+stay+'.'+key);
         if (details.cost === undefined) continue;
         const cost = details.cost, label = trip + '/stays/' + stay + '.cost';
         assert.ok(cost && typeof cost === 'object' && !Array.isArray(cost), 'Expected hotel cost object: ' + label);

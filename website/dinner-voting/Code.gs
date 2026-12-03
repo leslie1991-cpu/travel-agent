@@ -5,7 +5,7 @@ function dFail(code){throw Error(code);}
 function dObject(value,fields){if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!fields.includes(key)))dFail('invalid_request');}
 function dId(value){return typeof value==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(value);}
 function dHash(value){const input=JSON.stringify(value);let a=2166136261,b=5381;for(let i=0;i<input.length;i++){const c=input.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return input.length+':'+(a>>>0).toString(36)+':'+(b>>>0).toString(36);}
-function dChoices(dinner){return [...new Set(dinner.groups.flatMap(([,places])=>places.map(place=>'option-'+dHash([place.name,place.source]).replaceAll(':','-'))))];}
+function dChoices(dinner){return [...new Set(dinner.groups.flatMap(([,places])=>places.map(place=>place.id||'option-'+dHash([place.name,place.source]).replaceAll(':','-'))))];}
 // Legacy single-choice cells remain readable; new ballots store a bounded JSON array.
 function dSelections(value){
  if(value===''||value===null)return [];
@@ -22,16 +22,16 @@ function dTrips(){
 }
 function dCatalog(trip){
  const trips=dTrips();if(!dId(trip)||!Object.prototype.hasOwnProperty.call(trips,trip))dFail('unknown_trip');
- const book=SpreadsheetApp.openById(trips[trip]),tab=book.getSheetByName('Website Data');if(!tab)dFail('source_unavailable');
- const keys=tab.getRange(1,12,tab.getLastRow(),1).getValues().map(row=>row[0]);
- function config(key){const matches=keys.flatMap((value,i)=>value===key?[i+1]:[]);if(matches.length!==1)dFail('invalid_source');return JSON.parse(tab.getRange(matches[0],13).getValue());}
+ const book=SpreadsheetApp.openById(trips[trip]),normalized=typeof tableCatalog_==='function'?tableCatalog_(trip,book):null,tab=normalized?null:book.getSheetByName('Website Data');if(!normalized&&!tab)dFail('source_unavailable');
+ const keys=normalized?['overview',...Object.keys(normalized.sections.route).map(date=>'route '+date)]:tab.getRange(1,12,tab.getLastRow(),1).getValues().map(row=>row[0]);
+ function config(key){if(normalized){if(key==='overview')return normalized.sections.overview;const route=normalized.sections.route[key.slice(6)];if(!route)dFail('invalid_source');return route;}const matches=keys.flatMap((value,i)=>value===key?[i+1]:[]);if(matches.length!==1)dFail('invalid_source');return JSON.parse(tab.getRange(matches[0],13).getValue());}
  const overview=config('overview'),players=(overview.participants||[]).map(person=>person.id);
  if(!players.length||players.some(player=>!dId(player)||player==='device')||new Set(players).size!==players.length)dFail('invalid_source');
  const catalog=[];
  for(const key of keys.filter(key=>typeof key==='string'&&key.startsWith('route '))){
   const date=key.slice(6);if(!/^\d{4}-\d\d-\d\d$/.test(date))dFail('invalid_source');
   const dinner=config(key).dinner;if(!dinner)continue;
-  if(!Array.isArray(dinner.groups)||dinner.groups.some(group=>!Array.isArray(group)||!Array.isArray(group[1])||group[1].some(place=>typeof place.name!=='string'||!place.name.trim()||typeof place.source!=='string'||!/^https:\/\//.test(place.source))))dFail('invalid_source');
+  if(!Array.isArray(dinner.groups)||dinner.groups.some(group=>!Array.isArray(group)||!Array.isArray(group[1])||group[1].some(place=>!(typeof place.name==='string'&&place.name.trim()||Array.isArray(place.name)&&place.name.length===2&&place.name.every(value=>typeof value==='string'&&value.trim()))||typeof place.source!=='string'||!/^https:\/\//.test(place.source))))dFail('invalid_source');
   const options=dChoices(dinner);if(!options.length||options.length>100||new Set(options).size!==options.length)dFail('invalid_source');
   catalog.push({date,options,fingerprint:dHash(options.slice().sort())});
  }

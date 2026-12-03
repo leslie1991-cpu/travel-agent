@@ -198,6 +198,16 @@ authorized build. Keep restricted-access review paused and external plugin sync 
 
 ## Current integration source preparation
 
+The dummy foundation is now `trip-tables-preview-1`; follow
+[its actual source/activation boundaries](docs/trip-table-foundation.md).
+Registry contains four real and four explicitly fictional demo profiles.
+The dummy's reference-only Participants and portrait migration are written and
+verified; its hidden People table is still a legacy human-display cache, never
+an editable profile authority. The dummy table feed/results adapters and first
+route/profile UI are implemented, not deployed or browser-verified. JP3/CN4
+retain the existing production source. Do not advance real migrations before
+the dummy activation, full mapping/parity and preservation gates pass.
+
 Leslie requests one main Registry trip table, combining present/future and past
 trip records with a generated Status column. Keep Past, Current and Upcoming
 derived from canonical trip dates in the trip timezone; an unprepared date range

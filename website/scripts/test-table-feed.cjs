@@ -1,0 +1,147 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),crypto=require('node:crypto');
+const {execFileSync}=require('node:child_process');
+const copy=value=>JSON.parse(JSON.stringify(value));
+const {dummy}=require('./trip-workbook-dummy.cjs'),users=require('./registry-users.cjs'),contract=require('./trip-template-contract.cjs'),feed=require('./table-feed.cjs');
+const staged=users.stage(dummy().tabs),tabs=staged.tabs,shared=staged.shared;
+tabs['Trip setup'].find(row=>row[0]==='Source format')[1]=contract.version;
+tabs['Place coordinates']=[contract.extensions['Place coordinates'],
+ ['example-hotel','1.30','103.80','synthetic','https://example.org/fictional-coordinates'],
+ ['garden-hotel','1.29','103.83','synthetic','https://example.org/fictional-coordinates'],
+ ['example-museum','1.32','103.82','synthetic','https://example.org/fictional-coordinates'],
+ ['example-park','1.34','103.84','synthetic','https://example.org/fictional-coordinates']];
+tabs['Plan origins']=[contract.extensions['Plan origins'],...tabs.Plan.slice(1).map(row=>[row[12],row[0]])];
+const options={publicFlightDetails:true,now:Date.parse('2026-12-03T10:00:02Z')};
+const envelope=(t=tabs,s=shared,time='2026-12-03T10:00:00Z')=>({v:1,trip:'demo',tabs:t,sharedProfiles:s,retrievedAt:time});
+const first=envelope(),second=envelope(tabs,shared,'2026-12-03T10:00:01Z'),frozen=JSON.stringify(first),baseline=feed.read(first,options);
+const result=feed.prepare(first,second,baseline,options);
+assert.equal(JSON.stringify(first),frozen);assert.equal(result.report.events,37);
+assert.equal(result.data.sections.overview.participants.length,4);
+assert.equal(Object.values(result.data.sections.route).filter(r=>r.dinner).length,2);
+assert.deepEqual(result.data.sections.route['2099-04-02'].dinner.groups.flatMap(([,p])=>p.map(p=>p.id)),['choice-cafe','choice-grill','choice-dumplings']);
+assert.equal(Object.values(result.data.sections.stays)[0].checkIn,'14:00');
+const routeMap=result.data.sections.overview.routeMap;
+assert.equal(routeMap.points.length,4);assert.equal(routeMap.points.find(p=>p.id==='example-hotel').nights,2);
+assert.ok(routeMap.points.find(p=>p.id==='example-park').dates.every(d=>d!=='2099-04-02'),'Skipped visit is not an active map visit');
+assert.ok(routeMap.links.every(link=>!link.verified),'Synthetic route evidence is never promoted');
+assert.equal(result.data.sections.route['2099-04-02'].stops.find(s=>s.sourceId==='event-2-4-all').scheduleState.originDate,'2099-04-02');
+const html=fs.readFileSync(path.resolve(__dirname,'../src/index.html'),'utf8');
+const node=()=>({hidden:false,innerHTML:'',querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}});
+const ui=vm.createContext({document:{documentElement:{lang:'en',dataset:{}},getElementById:node,querySelector:node,querySelectorAll:()=>[]},window:{matchMedia:()=>({matches:false})},Intl,Date,URL,Map,AbortSignal,setTimeout,clearTimeout});
+vm.runInContext(html.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n'),ui);
+ui.fixture=result.data;vm.runInContext('tripData=fixture;',ui);
+for(const language of ['en','zh-Hans']){
+ ui.document.documentElement.lang=language;
+ const markup=ui.overviewRouteMap();assert.match(markup,/data-route-date="2099-04-01"/);assert.match(markup,/is-base/);
+ assert.ok(markup.includes(language==='en'?'Fictional locations.':'位置为虚构示例。'));
+ assert.doesNotMatch(markup,/NaN|Infinity|undefined/);
+ assert.match(markup,/stroke-dasharray="5 5"/);
+}
+assert.ok(!JSON.stringify(result.source.tables.Plan).includes('formula'),'Derived display formulas do not become authoritative source');
+assert.equal(result.source.tables.People,undefined);
+const changed=copy(tabs);changed.Plan.find(row=>row[12]==='event-2-1-all')[1]='08:45';
+const changedShared=copy(shared);changedShared.Users[1][1]='Shared display edit';
+const candidate=feed.prepare(envelope(changed,changedShared),envelope(changed,changedShared,second.retrievedAt),baseline,options);
+assert.notEqual(candidate.revision,result.revision);assert.equal(candidate.data.sections.overview.participants[0].name[0],'Shared display edit');
+assert.equal(candidate.data.sections.route['2099-04-02'].stops.find(s=>s.sourceId==='event-2-1-all').timing.start,'08:45');
+const configured=copy(tabs),endpoint='https://script.google.com/macros/s/synthetic-deployment-1234567890/exec';
+for(const key of ['Data feed endpoint','Quiz results endpoint','Dinner votes endpoint'])configured['Trip setup'].push([key,endpoint,'Synthetic protocol test only']);
+const enabled=feed.read(envelope(configured),options).data.sections.overview;
+assert.equal(enabled.dataFeed.endpoint,endpoint);assert.equal(enabled.quiz.sync.endpoint,endpoint);assert.equal(enabled.dinnerVoting.endpoint,endpoint);
+const renamed=copy(tabs);renamed.Places.find(row=>row[8]==='example-cafe')[0]='Edited restaurant';
+const dinner=feed.read(envelope(renamed),options).data.sections.route['2099-04-02'].dinner;
+assert.equal(dinner.groups[0][1][0].id,'choice-cafe','Display-name changes retain explicit choice identity');
+for(const mutate of [
+ e=>e.tabs.Unknown=[['Unexpected']],e=>e.tabs.Plan[0].push('Extra'),e=>e.tabs.Plan.push(e.tabs.Plan[1]),
+ e=>e.tabs.Participants[1][0]='unresolved-user',e=>e.tabs['Trip setup'].find(r=>r[0]==='Source format')[1]='future-format',
+ e=>e.sharedProfiles.Users[0].push('Credentials'),e=>e.tabs.Stays[1][8]='-1',
+ e=>e.tabs['Trip setup'].push(['Unreviewed setting','Ignored content','']),
+ e=>e.tabs['Place coordinates'][1][1]='NaN',
+]){const bad=copy(first);mutate(bad);assert.throws(()=>feed.read(bad,options));}
+assert.throws(()=>feed.read(first),'Flight disclosure requires an explicit service policy');
+assert.throws(()=>feed.prepare(first,second,null,options));
+assert.throws(()=>feed.prepare(first,first,baseline,options));
+assert.throws(()=>feed.prepare(first,second,baseline,{...options,now:options.now+3600000}));
+assert.throws(()=>feed.prepare(first,envelope(changed,shared,second.retrievedAt),baseline,options));
+const lost=copy(tabs);lost.Plan=lost.Plan.filter(row=>row[12]!=='event-1-5-all');lost['Plan origins']=lost['Plan origins'].filter(row=>row[0]!=='event-1-5-all');
+assert.throws(()=>feed.prepare(envelope(lost),envelope(lost,shared,second.retrievedAt),baseline,options),/record removed/);
+const privateLoss=copy(result.source);privateLoss.tables.Documents.pop();assert.throws(()=>feed.preserve(result.source,privateLoss));
+const stateTime=new Date().toISOString(),value=feed.state(result,undefined,stateTime);
+const response=feed.response(value,'demo');assert.equal(response.source,undefined);assert.equal(response.data.sections.finances,undefined);
+assert.equal(feed.response(value,'demo',value.revision).unchanged,true);
+assert.equal(feed.state(result,value,new Date().toISOString()).changedAt,value.changedAt);
+const tampered=copy(value);tampered.data.days[0].title='Tampered';assert.throws(()=>feed.response(tampered,'demo'));
+
+// Run the actual Google-target bundle and narrow result handlers with fake I/O.
+// These are protocol regressions, not a deployment or real browser pass.
+execFileSync(process.execPath,[path.resolve(__dirname,'../table-feed/build.cjs')],{stdio:'pipe'});
+const generated=path.resolve(__dirname,'../table-feed/generated');
+const utilities={DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()]};
+const writes=[];
+class Tab{
+ constructor(name,rows){this.name=name;this.rows=copy(rows);}
+ getLastRow(){return this.rows.length;}getLastColumn(){return Math.max(0,...this.rows.map(r=>r.length));}
+ getRange(r,c,n=1,m=1){const tab=this;return {
+  getValues(){return Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>tab.rows[r+i-1]?.[c+j-1]??''));},
+  getDisplayValues(){return this.getValues().map(row=>row.map(v=>typeof v==='number'?String(v):v));},
+  getValue(){return this.getValues()[0][0];},
+  setNumberFormat(){return this;},
+  setValues(values){assert.ok(['Quiz Results','Dinner Votes'].includes(tab.name),'Never write itinerary/profile/finance tables');writes.push(tab.name);for(let i=0;i<n;i++){tab.rows[r+i-1]??=[];for(let j=0;j<m;j++)tab.rows[r+i-1][c+j-1]=values[i][j];}return this;}
+ };}
+}
+const bookId='synthetic-trip-workbook-id-12345',registryId='synthetic-registry-workbook-id-12345';
+const tripTabs=new Map(Object.entries(tabs).map(([k,v])=>[k,new Tab(k,v)])),registryTabs=new Map(Object.entries(shared).map(([k,v])=>[k,new Tab(k,v)]));
+const book={getId:()=>bookId,getSheetByName:n=>tripTabs.get(n),getSheets:()=>[...tripTabs.keys()].map(n=>({getName:()=>n}))},registry={getId:()=>registryId,getSheetByName:n=>registryTabs.get(n)};
+const props={TABLE_TRIPS:JSON.stringify({demo:{workbook:bookId,registry:registryId}}),TABLE_PUBLIC_FLIGHT_DETAILS:'true',QUIZ_TRIPS:JSON.stringify({demo:bookId}),DINNER_TRIPS:JSON.stringify({demo:bookId})};
+let ticks=0;class Clock extends Date{static now(){return Date.now()+ticks++;}constructor(...args){super(...(args.length?args:[Clock.now()]));}}
+const context=vm.createContext({Intl,Date:Clock,Utilities:utilities,SpreadsheetApp:{openById:id=>{assert.ok([bookId,registryId].includes(id));return id===bookId?book:registry;},flush(){}},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]??null})},LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},ContentService:{MimeType:{JSON:'json'},createTextOutput:text=>({text,setMimeType(){return this;}})}});
+let batchReads=0;context.Sheets={Spreadsheets:{Values:{batchGet:(id,{ranges})=>{batchReads++;assert.ok([bookId,registryId].includes(id));return {valueRanges:ranges.map(range=>{const name=range.match(/^'([^']+)'!A1:AF5001$/)?.[1],tab=(id===bookId?tripTabs:registryTabs).get(name);assert.ok(tab,'Read only fixed contract ranges');return{values:copy(tab.rows).map(row=>row.map(v=>typeof v==='number'?String(v):v))};})};}}}};
+vm.runInContext(fs.readFileSync(path.join(generated,'Validators.gs'),'utf8'),context);
+vm.runInContext(fs.readFileSync(path.join(generated,'TableSources.gs'),'utf8'),context);
+const compiled=copy(context.tableCatalog_('demo',book));assert.equal(compiled.days.flatMap(d=>d.stops).length,37);
+assert.equal(batchReads,4,'Two complete reads use four value batches, not one RPC per tab');
+assert.equal(compiled.sections.overview.participants.length,4);
+assert.equal(context.tableConfig_('unregistered'),null);
+props.TABLE_TRIPS=JSON.stringify({china:{workbook:bookId,registry:registryId}});assert.throws(()=>context.tableConfig_('china'),'Preview contracts cannot enable real trips');props.TABLE_TRIPS=JSON.stringify({demo:{workbook:bookId,registry:registryId}});
+// Quiz: write, exact ACK, retry, source-bound result; no edits to other tabs.
+vm.runInContext(fs.readFileSync(path.join(generated,'quiz/Code.gs'),'utf8'),context);
+const quizHeaders=['Trip ID','Player ID','Quiz ID','Fingerprint','Attempt ID','Revision','Answered','Complete','Score','Updated at','Payload hash'];
+tripTabs.set('Quiz Results',new Tab('Quiz Results',[quizHeaders]));
+const decode=r=>JSON.parse(r.text),getQuiz=()=>decode(context.doGet({parameter:{v:'2',trip:'demo'}}));
+const catalog=getQuiz();assert.equal(catalog.ok,true);assert.equal(catalog.catalog.length,6);
+const q=catalog.catalog[0],body={v:2,trip:'demo',player:'person-a',quiz:q.id,fingerprint:q.fingerprint,attempt:'synthetic-attempt-123456',revision:1,answers:[0,...Array(9).fill(null)],submitted:1};
+const saved=decode(context.doPost({postData:{contents:JSON.stringify(body)}}));assert.equal(saved.ok,true);assert.equal(saved.ack.attempt,body.attempt);assert.equal(writes.length,1);
+assert.equal(decode(context.doPost({postData:{contents:JSON.stringify(body)}})).ok,true);assert.equal(writes.length,1);
+// Dinner: separate handler, stable choices, multiple preferences, exact read-back.
+vm.runInContext(fs.readFileSync(path.join(generated,'dinner/Code.gs'),'utf8'),context);
+const dinnerHeaders=['Trip ID','Dinner date','Fingerprint','Player ID','Choice ID','Revision','Request ID','Payload hash','Updated at'];tripTabs.set('Dinner Votes',new Tab('Dinner Votes',[dinnerHeaders]));
+const dinnerCatalog=decode(context.doGet({parameter:{v:'2',trip:'demo'}}));assert.equal(dinnerCatalog.ok,true);assert.equal(dinnerCatalog.catalog.length,2);
+const ballot=dinnerCatalog.catalog[0];assert.ok(ballot.options.includes('choice-cafe'));
+const vote={v:2,trip:'demo',date:ballot.date,fingerprint:ballot.fingerprint,player:'person-b',choice:ballot.options.slice(0,2),before:0,request:'synthetic-vote-request-123456'};
+const voted=decode(context.doPost({postData:{contents:JSON.stringify(vote)}}));assert.equal(voted.ok,true);assert.equal(voted.votes[0].choice.length,2);assert.deepEqual(writes,['Quiz Results','Dinner Votes']);
+assert.equal(decode(context.doPost({postData:{contents:JSON.stringify(vote)}})).ok,true);assert.equal(writes.length,2);
+assert.deepEqual(copy(contract.ownership()).services,{'Quiz Results':'quiz-only','Dinner Votes':'preferences-only','Schedule History':'authenticated-coordinator-only'});
+// Feed cache and failure paths run the actual handler. A rejected source must
+// leave the previous private state byte-for-byte intact, never write Sheets,
+// and never return raw source or an apparently successful fresh result.
+vm.runInContext(fs.readFileSync(path.join(generated,'Code.gs'),'utf8'),context);
+let stored=JSON.stringify(feed.state(result,undefined,new Date(Date.now()-120000).toISOString())),stateWrites=0;
+props.TABLE_FEED_FILES=JSON.stringify({demo:'private-state-file'});
+context.DriveApp={Access:{PRIVATE:'private'},getFileById:id=>{assert.equal(id,'private-state-file');return {
+ getSharingAccess:()=> 'private',getBlob:()=>({getDataAsString:()=>stored}),
+ setContent:s=>{stateWrites++;stored=s;}
+};}};
+const getFeed=()=>decode(context.doGet({parameter:{v:'1',trip:'demo'}}));
+assert.equal(getFeed().ok,true);assert.equal(stateWrites,1);
+const good=stored,readsBeforeCache=batchReads;
+assert.equal(getFeed().ok,true);assert.equal(batchReads,readsBeforeCache);assert.equal(stored,good,'Cached timestamp is never restamped');
+// Expire only checkedAt to exercise the source refresh path.
+const expire=()=>{const s=JSON.parse(stored);s.checkedAt=new Date(Date.now()-120000).toISOString();s.changedAt=s.checkedAt;stored=JSON.stringify(s);};
+expire();const lastGood=stored,plan=tripTabs.get('Plan'),kept=copy(plan.rows);
+plan.rows=plan.rows.filter(row=>row[12]!=='event-1-5-all');
+const failed=getFeed();assert.equal(failed.ok,false);assert.equal(failed.error,'validation_blocked');
+assert.equal(stored,lastGood);assert.equal(stateWrites,1);assert.ok(!JSON.stringify(failed).includes('tables'));
+plan.rows=kept;assert.equal(getFeed().ok,true);assert.equal(stateWrites,2,'Recovery accepts a repaired valid source');
+expire();const corrupt=JSON.parse(stored);corrupt.source.tables.Documents.pop();stored=JSON.stringify(corrupt);const corruptBytes=stored;
+assert.equal(getFeed().ok,false);assert.equal(stored,corruptBytes);assert.equal(stateWrites,2,'Tampered private source history fails closed');
+assert.deepEqual(writes,['Quiz Results','Dinner Votes'],'Feed never writes a Sheet');
+console.log('Table connector: strict ownership/version, Registry join, paired freshness, public projection, retained source records, stable restaurant IDs, unchanged state, generated Google runtime and separate idempotent quiz/dinner writes passed. Google deployment/browser activation remain unverified.');
