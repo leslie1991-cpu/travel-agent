@@ -8,6 +8,13 @@ Do not maintain a second editable machine copy or introduce per-trip code.
 
 ## Prototype available for inspection
 
+Leslie subsequently provided a blank workbook. The new
+[blank-canvas demonstration](blank-trip-workbook-demo.md) is the main design-review
+target: five leading workflow tabs, focused supporting tables, derived names and
+views, and verified reversible edit examples. It is a synthetic independent demo,
+not a registered trip, migration or live website source. The earlier isolated
+JP3 prototype below remains unchanged as development evidence.
+
 The synthetic prototype is inside the existing JP3 workbook, under tabs prefixed
 `Prototype `. The connector supports adding tabs but not creating a blank
 workbook; no real trip was copied into a new file. Start at
