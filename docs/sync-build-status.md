@@ -1,12 +1,14 @@
 # Integration build status
 
-> Latest dummy foundation: 28 normalized tabs and a Registry profile join passed
+> Latest dummy foundation: 29 normalized tabs and a Registry profile join passed
 > paired live reads, strict public projection and full-table preservation.
-> Five fictional route points and a scoped profile popup are in the refreshed
+> Five fictional route points, a scoped profile popup and four separate backup
+> attraction choices are in the refreshed
 > local preview. See [exact changes and remaining gates](trip-table-foundation.md)
 > and [Google activation package](table-feed-activation.md). Google deployment,
 > browser verification and both real-trip migrations remain pending. The latest
-> shared Schema additions are A61:C65; older access failures below are history.
+> shared Schema additions are A61:C67; older access failures below are history.
+> The backup pool leaves all 37 Plan events unchanged; selection/swapping stays disabled.
 
 > Registry update, 3 December 2026: actual Trips, Users and Profile media tables are now populated and verified. The old trip tables are hidden derived compatibility views. See [trip migration](registry-trips.md) and [profile cutover boundary](registry-users.md). Registry access is resolved; runtime services and production profile integration remain separate.
 > Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
