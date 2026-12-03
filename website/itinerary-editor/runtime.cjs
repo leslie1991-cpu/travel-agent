@@ -20,4 +20,4 @@ const crypto = { createHash: algorithm => {
     digest(format) { ok(format === 'hex', 'Expected hex digest'); return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
       content, Utilities.Charset.UTF_8).map(n => ((n + 256) % 256).toString(16).padStart(2,'0')).join(''); } };
 }, randomUUID: () => Utilities.getUuid() };
-module.exports = { assert, path, fs, crypto };
+module.exports = { assert, path, fs, crypto, util: {isDeepStrictEqual:same} };

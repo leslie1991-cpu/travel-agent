@@ -1,0 +1,107 @@
+# Entity-table source and cutover
+
+This contract covers the optional `normalized-entity-tables-v1` reader. It is
+implemented in PR #11; JP3 and CN4 production still use Website Data. A tab's
+existence never selects a source format. The explicit deployed configuration
+selects exactly one content authority per trip. Never silently fall back from a
+failed entity read to old JSON, and never maintain both copies independently.
+
+## Where edits belong
+
+Before cutover, Normal Chat continues using the existing Website Data contract.
+After a verified JP3 cutover, route prepared updates to the tables below in the
+same JP3 workbook. Prefix each trip tab with `Migration ` under the current
+configuration. Registry Users and Profile media remain shared across trips.
+Update this source-routing status in canonical instructions at cutover; do not
+tell upstream agents to switch early.
+
+| Information | Entity owner and columns |
+| --- | --- |
+| Dates, headings, summaries | Days: Date, Day number, City label, Summary, 标题, 概览 |
+| Base itinerary text | Plan: Name, 名称, Note, 备注; stable Event ID and Day ID |
+| Curated displayed activity text | Cards: Title, Title (中文), Note, Note (中文), Photo key; retain Source ID/part and parallel group |
+| Prepared numeric timing | Event Times: Start/Minutes; Card Timing: Start/Minutes; their separate source identities are not interchangeable |
+| Flights and airline check-in URL | Flights: Date, Number, Route, 路线, Time, Scope, Check-in URL |
+| Booking reference groups | Flight Groups: Group ID, Flight ID, Booking reference |
+| Seats, cabins, e-tickets and portraits | Passengers: Passenger row ID, Participant ID, Cabin, Seat, E-ticket URL, Portrait asset; preserve Flight ID/Group ID |
+| Verified aircraft rows | Aircraft Seats: Flight ID, Group order, Seat order, Letter |
+| Hotel names, amenities and booking cost | Stays: Hotel name, Display name/显示名称, Currency, Total minor units, Travellers, Nights, amenities |
+| Hotel addresses | Stay Addresses: Stay ID, Order, Address |
+| Booking checklist and links | Checklist Items: Item row ID, Category, bilingual names/notes, Status, Booking URL and prepared release/deadline fields; Checklist Documents for documents |
+| Meals and restaurant preferences | Food Meals, Food Timing, Food Groups and Food Options; preserve separate meal/group/option IDs |
+| Connections and hotel returns | Journeys, Journey Legs and Journey Meals; retain day/card anchors |
+| Attraction details and photos | Guides and their Gallery, Highlights, Visits, Restaurants, Notes and Sources tables |
+| City/topic articles | Reading, Article Notes and Article Sources |
+| Quizzes | Quiz Banks, Quiz Questions, Quiz Themes, Quiz Links and Quiz Settings; results remain in the separate Quiz Results service |
+| Artwork, maps and weather | Trip Context, Day Context and their explicit Artwork/Map/Weather/Climate tables |
+| Asset URLs, bilingual alt text, credit | Media; image files remain in GitHub/site storage |
+| Shared names and portraits | Registry Users and Profile media; trip Participants contains references/order/participation only |
+| Actual expenditure | Original evaluated Website Data!M20 finance query, read-only; never a copied editable total |
+
+Headers and executable mappings are the exact field reference. Do not guess
+relationships by name. Hidden auxiliary tabs simplify navigation; hiding is not
+privacy protection. Source-only metadata, receipt/payment details and private
+documents retain their export exclusions. Publish only the validated projection.
+
+The current source layout pins existing entity identities, ordering, joins and
+type/presence information. Supported value edits, including adding a previously
+missing optional seat or cost, pass through the strict family decoders. Adding
+entities, moving an event across days or changing structural relationships needs
+a reviewed layout/scheduling migration; raw ID edits are not a scheduling UI.
+Real JP3 scheduling availability and transport constraints are not certified by
+this content migration. The demo's editor does not write these JP3 tables.
+
+## Reader and service packages
+
+`workbook-normalized-reader.cjs` resolves every content leaf from current entity
+tables, the shared Registry and the separately evaluated original finance query.
+`Migration Source layout` contains structural metadata and unresolved markers,
+not cached trip prose, prices or document URLs. Its reviewed digest is pinned in
+configuration. Missing/extra tables, unknown fields, hidden fallback content,
+unresolved leaves and conflicting field owners fail validation.
+
+Build with Node 24:
+
+```sh
+node website/table-feed/build-entities.cjs
+```
+
+The ignored `website/table-feed/generated/entities/` directory contains the
+read-only feed and separate quiz, dinner and lunch packages. Keep their handlers,
+properties, fixed result tabs and histories isolated. Read-only source access
+never authorizes arbitrary trip/booking/finance writes. Catalog saves must retain
+fresh fingerprint/membership checks; a time-only scoring cache is insufficient.
+
+## Activation sequence
+
+1. Finish the private source/preservation review at the exact candidate commit.
+   Verify the publisher can actually access the evidence. Local Mac paths alone
+   do not establish access. Obtain a current complete formula inventory and
+   retain the original finance binding.
+2. Review `TABLE_TRIPS` with the explicit source format, existing workbook and
+   Registry IDs, manifest tab, table prefix, reviewed manifest digest and exact
+   finance cell. Keep production configuration unchanged until activation is
+   authorized. Preserve the original source and service histories for rollback.
+3. In the authorized Google environment deploy the generated handlers. Preserve
+   existing Quiz Results, Dinner Votes and Lunch Votes ownership. Initialize the
+   feed against its reviewed normalized full-source baseline using the existing
+   owner-only setup; never reset preservation state to bypass a rejection.
+4. Require independent fresh complete reads, current schema/privacy validation,
+   and full-source preservation. The feed additionally rejects populated source
+   content loss outside the original actual-finance query. Registry portrait
+   projection is separate from original trip media preservation. Failed reads
+   keep the last validated response.
+5. Verify real Google ACK/read-back, source-change race rejection and four-person
+   latency/quota behavior. Test a reversible Sheet-only edit reaching the actual
+   host, invalid-source last-good behavior and recovery. Do not equate generated
+   runtime simulations with deployed verification.
+6. Complete phone/desktop, English/Chinese, light/dark, keyboard and text-reflow
+   browser checks. Coordinate source routing, reader and result-service changes
+   together. Only then activate the new authority and retire legacy content
+   writes; retain Website Data!M20 and its query/formulas unchanged.
+7. Use the release-handover gate for authorized publication to the existing
+   Sites project. Never create a second site or claim active sync from a build.
+
+Apps Script deployment credentials and actual browser verification are external
+gates in the current development session. Source reads/writes work. Neither gate
+means the Sheets connector is unavailable. Plugin synchronization remains pending.

@@ -36,9 +36,15 @@ function prepare(rows,trip){
  return {version:1,scope:'base-plan-table-staging',trip,sourceRevision:digest(rows),bindings,tables};
 }
 function compile(stage,rows,trip){
+ assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since plan staging');
+ const baseline=prepare(rows,trip),patches=decodeTables(stage,baseline),next=require('./workbook-table-assembly.cjs').applyPatches(rows,patches);
+ inventory(next,trip,{includePublicFlightDetails:true});return next;
+}
+function decodeTables(stage,baseline){
+ const trip=baseline.trip;
  assert.deepEqual(Object.keys(stage).sort(),['version','scope','trip','sourceRevision','bindings','tables'].sort(),'Unexpected base-plan envelope');
- assert.equal(stage.version,1);assert.equal(stage.scope,'base-plan-table-staging');assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since base-plan staging');
- const baseline=prepare(rows,trip);assert.deepEqual(stage.bindings,baseline.bindings,'Base-plan bindings changed');assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unexpected base-plan tables');
+ assert.equal(stage.version,1);assert.equal(stage.scope,'base-plan-table-staging');assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,baseline.sourceRevision,'Source changed since base-plan staging');
+assert.deepEqual(stage.bindings,baseline.bindings,'Base-plan bindings changed');assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unexpected base-plan tables');
  const indexed={};
  for(const [name,header]of Object.entries(headers)){
   const table=stage.tables[name];assert.ok(Array.isArray(table)&&table.length<=10000,'Invalid base-plan table');assert.deepEqual(table[0],header,'Unexpected base-plan columns');
@@ -55,19 +61,21 @@ function compile(stage,rows,trip){
  for(const original of baseline.tables.Days.slice(1))assert.equal(indexed.Days.get(original[0]).Date,original[1],'Trip calendar edits require coordinated bindings');
  for(const original of baseline.tables.Plan.slice(1))assert.equal(String(indexed.Plan.get(original[0]).Order),String(original[2]),'Reordering requires the coordinated scheduling adapter');
  for(const original of baseline.tables.Plan.slice(1))assert.equal(indexed.Plan.get(original[0])['Declared source ID'],original[headers.Plan.indexOf('Declared source ID')],'Declared source identity requires coordinated reference remapping');
- const next=structuredClone(rows),used=new Set();
+ const patches=[],used=new Set();
  for(const cell of stage.bindings.cells){
   let value=indexed[cell.table].get(cell.id)[cell.field];
   if(cell.type==='number'){
    if(typeof value==='string'&&/^(?:0|[1-9]\d*)$/.test(value))value=Number(value);
    assert.ok(Number.isFinite(value),'Invalid numeric base-plan cell');
   }else assert.equal(typeof value,'string','Expected text base-plan cell');
-  next[cell.row][cell.column]=value;used.add(JSON.stringify([cell.table,cell.id,cell.field]));
+  patches.push({row:cell.row,column:cell.column,value});used.add(JSON.stringify([cell.table,cell.id,cell.field]));
  }
  for(const [name,map]of Object.entries(indexed))for(const [id,row]of map)for(const [field,value]of Object.entries(row)){
   if([headers[name][0],...(name==='Plan'?['Day ID']:[])].includes(field))continue;
   assert.ok(used.has(JSON.stringify([name,id,field]))||value==='','New values in originally absent grid fields require explicit bindings');
  }
- inventory(next,trip,{includePublicFlightDetails:true});return next;
+ return patches;
 }
-module.exports={prepare,compile,headers};
+function structure(stage){return require('./workbook-table-assembly.cjs').structure(stage,{"Days": ["Day ID", "Date"], "Plan": ["Event ID", "Order", "Declared source ID"]});}
+
+module.exports={prepare,compile,decodeTables,structure,headers};

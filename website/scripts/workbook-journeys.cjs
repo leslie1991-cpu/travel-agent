@@ -47,8 +47,14 @@ function prepare(rows,trip){
 function setScalars(target,row,map,fields){for(const [key,col]of Object.entries(map))if(row[col]!==''||Object.hasOwn(fields,key))target[key]=row[col]===''&&fields[key]==='null'?null:fields[key]==='number'?integer(row[col]):row[col];}
 function setPairs(target,row,map,fields){for(const [key,col]of Object.entries(map)){const pair=[row[col],row[col+' (中文)']];assert.ok(pair.every(v=>typeof v==='string'),'Expected bilingual journey text cells');if(pair.some(v=>v!=='')||Object.hasOwn(fields,key))target[key]=pair.every(v=>v==='')&&fields[key]==='null'?null:pair;}}
 function compile(stage,rows,trip){
- assert.deepEqual(Object.keys(stage).sort(),['version','scope','trip','sourceRevision','bindings','tables'].sort(),'Unexpected journey envelope');assert.equal(stage.version,1);assert.equal(stage.scope,'journey-table-staging');assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since journey staging');
- const baseline=prepare(rows,trip);assert.deepEqual(stage.bindings,baseline.bindings,'Journey bindings changed');assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unexpected journey tables');
+ assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since journeys staging');
+ const baseline=prepare(rows,trip),patches=decodeTables(stage,baseline),next=require('./workbook-table-assembly.cjs').applyPatches(rows,patches);
+ inventory(next,trip,{includePublicFlightDetails:true});return next;
+}
+function decodeTables(stage,baseline){
+ const trip=baseline.trip;
+ assert.deepEqual(Object.keys(stage).sort(),['version','scope','trip','sourceRevision','bindings','tables'].sort(),'Unexpected journey envelope');assert.equal(stage.version,1);assert.equal(stage.scope,'journey-table-staging');assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,baseline.sourceRevision,'Source changed since journey staging');
+assert.deepEqual(stage.bindings,baseline.bindings,'Journey bindings changed');assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unexpected journey tables');
  const data={},keys={Journeys:'groups','Journey Legs':'legs','Journey Meals':'meals','Journey Sources':'sources'};
  for(const [name,header]of Object.entries(headers)){
   const table=stage.tables[name];assert.ok(Array.isArray(table)&&table.length<=20000,'Invalid journey table');assert.deepEqual(table[0],header,'Unexpected journey columns');
@@ -58,7 +64,7 @@ function compile(stage,rows,trip){
   const originals=new Map(baseline.tables[name].slice(1).map(row=>[row[0],row]));
   const byParent=new Map();for(const row of data[name]){const b=stage.bindings[keys[name]][row[headers[name][0]]],id=row['Journey row ID'];assert.ok(id===b.parent&&Object.hasOwn(stage.bindings.groups,id),'Orphan/reassigned journey child');const original=originals.get(row[headers[name][0]]);assert.equal(row.Order,original[2],'Journey child reordering requires coordinated scheduling');if(name==='Journey Meals')for(const col of ['Meal key','Kind','Placement'])assert.equal(row[col],original[headers[name].indexOf(col)],'Meal anchor changes require coordinated scheduling');const list=byParent.get(id)??[];list.push(row);byParent.set(id,list);}children[name]=byParent;
  }
- const configs=new Map();
+ const patches=[];
  for(const row of data.Journeys){
   const id=row['Journey row ID'],b=stage.bindings.groups[id],original=baseline.tables.Journeys.find(r=>r[0]===id);
   assert.deepEqual([row.Date,row.Section,row.Order],[original[1],original[2],original[3]],'Journey reassignment requires coordinated scheduling');
@@ -76,8 +82,10 @@ function compile(stage,rows,trip){
     return obj;
    });
   }
-  let config=configs.get(b.row);if(!config){config=JSON.parse(rows[b.row][12]);configs.set(b.row,config);}config.journey[b.index]=group;
+  patches.push({row:b.row,path:['journey',b.index],value:group});
  }
- const next=structuredClone(rows);for(const [r,config]of configs)next[r][12]=JSON.stringify(config);inventory(next,trip,{includePublicFlightDetails:true});return next;
+ return patches;
 }
-module.exports={prepare,compile,headers,coverage};
+function structure(stage){return require('./workbook-table-assembly.cjs').structure(stage,{"Journeys": ["Journey row ID", "Date", "Section", "Order", "Journey key", "Placement", "Source order", "Parallel group"], "Journey Legs": ["Leg row ID", "Journey row ID", "Order"], "Journey Meals": ["Meal row ID", "Journey row ID", "Order", "Meal key", "Kind", "Placement"], "Journey Sources": ["Source row ID", "Journey row ID", "Order"]});}
+
+module.exports={prepare,compile,decodeTables,structure,headers,coverage};

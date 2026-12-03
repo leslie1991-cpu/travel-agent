@@ -78,11 +78,16 @@ function ordered(items, field) {
   const sorted=items.slice().sort((a,b)=>a[field]-b[field]);
   sorted.forEach((item,i)=>assert.equal(item[field],i+1,'Missing or duplicate order')); return sorted;
 }
-function compile(stage, rows, trip) {
+function compile(stage,rows,trip){
+ assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since flights staging');
+ const baseline=prepare(rows,trip),patches=decodeTables(stage,baseline),next=require('./workbook-table-assembly.cjs').applyPatches(rows,patches);
+ inventory(next,trip,{includePublicFlightDetails:true});return next;
+}
+function decodeTables(stage,baseline) {
+  const trip=baseline.trip;
   exact(stage,['version','scope','trip','sourceRevision','bindings','tables'],'flight staging envelope');
   assert.equal(stage.version,1); assert.equal(stage.scope,'flight-table-staging'); assert.equal(stage.trip,trip,'Wrong trip');
-  assert.equal(stage.sourceRevision,digest(rows),'Source changed since flight-table staging');
-  const baseline=prepare(rows,trip);
+  assert.equal(stage.sourceRevision,baseline.sourceRevision,'Source changed since flight-table staging');
   assert.deepEqual(stage.bindings,baseline.bindings,'Flight bindings were modified');
   exact(stage.tables,Object.keys(headers),'flight tables');
   const data={};
@@ -152,9 +157,8 @@ function compile(stage, rows, trip) {
   }
   // Catch passengers redirected to a nonexistent flight, not just those visited above.
   for(const p of people.values()) assert.equal(p['Flight ID'],stage.bindings.passengers[p['Passenger row ID']].flight,'Passenger linked to wrong flight');
-  const next=copy(rows),index=next.findIndex((row,i)=>i&&row[11]==='bookings'),bookings=JSON.parse(next[index][12]);
-  bookings.flights=nextFlights; next[index][12]=JSON.stringify(bookings);
-  inventory(next,trip,{includePublicFlightDetails:true});
-  return next;
+  return [{section:'bookings',path:['flights'],value:nextFlights}];
 }
-module.exports={prepare,compile,headers,coverage};
+function structure(stage){return require('./workbook-table-assembly.cjs').structure(stage,{});}
+
+module.exports={prepare,compile,decodeTables,structure,headers,coverage};

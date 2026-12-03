@@ -1,0 +1,759 @@
+{
+  "version": 1,
+  "trip": "JP3",
+  "productionSource": "Website Data",
+  "candidateFormat": "normalized-entity-tables-v1",
+  "completeReadBack": true,
+  "productionActivated": false,
+  "tables": [
+    {
+      "table": "Migration Days",
+      "range": "A1:J12",
+      "rows": 11,
+      "columns": 10,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Plan",
+      "range": "A1:L31",
+      "rows": 30,
+      "columns": 12,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Event Times",
+      "range": "A1:E8",
+      "rows": 7,
+      "columns": 5,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Cards",
+      "range": "A1:U30",
+      "rows": 29,
+      "columns": 21,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Card Timing",
+      "range": "A1:C1",
+      "rows": 0,
+      "columns": 3,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Card State",
+      "range": "A1:C1",
+      "rows": 0,
+      "columns": 3,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Card Walking",
+      "range": "A1:AF1",
+      "rows": 0,
+      "columns": 32,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Card Walk Estimate",
+      "range": "A1:D1",
+      "rows": 0,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Card Leg",
+      "range": "A1:H12",
+      "rows": 11,
+      "columns": 8,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Card Suggestions",
+      "range": "A1:C2",
+      "rows": 1,
+      "columns": 3,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Food Meals",
+      "range": "A1:N2",
+      "rows": 1,
+      "columns": 14,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Food Timing",
+      "range": "A1:C1",
+      "rows": 0,
+      "columns": 3,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Food Options",
+      "range": "A1:N10",
+      "rows": 9,
+      "columns": 14,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Card Images",
+      "range": "A1:D27",
+      "rows": 26,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Card Leg Icons",
+      "range": "A1:D13",
+      "rows": 12,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Card Leg Steps",
+      "range": "A1:E19",
+      "rows": 18,
+      "columns": 5,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Card Choices",
+      "range": "A1:I6",
+      "rows": 5,
+      "columns": 9,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Food Groups",
+      "range": "A1:E4",
+      "rows": 3,
+      "columns": 5,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Trip Context",
+      "range": "A1:P2",
+      "rows": 1,
+      "columns": 16,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Day Context",
+      "range": "A1:Q12",
+      "rows": 11,
+      "columns": 17,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Artwork",
+      "range": "A1:J13",
+      "rows": 12,
+      "columns": 10,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Map Context",
+      "range": "A1:I12",
+      "rows": 11,
+      "columns": 9,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Map Frame",
+      "range": "A1:D32",
+      "rows": 31,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Map Walk",
+      "range": "A1:D10",
+      "rows": 9,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Map Markers",
+      "range": "A1:F30",
+      "rows": 29,
+      "columns": 6,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Arrival Direction",
+      "range": "A1:H2",
+      "rows": 1,
+      "columns": 8,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Day Actions",
+      "range": "A1:H12",
+      "rows": 11,
+      "columns": 8,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Action Via",
+      "range": "A1:D4",
+      "rows": 3,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Arrival Legs",
+      "range": "A1:J4",
+      "rows": 3,
+      "columns": 10,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Arrival Fallback",
+      "range": "A1:E4",
+      "rows": 3,
+      "columns": 5,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Day Locations",
+      "range": "A1:F5",
+      "rows": 4,
+      "columns": 6,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Recommendations",
+      "range": "A1:J12",
+      "rows": 11,
+      "columns": 10,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Recommendation Sources",
+      "range": "A1:D3",
+      "rows": 2,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Points",
+      "range": "A1:H29",
+      "rows": 28,
+      "columns": 8,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Weather Places",
+      "range": "A1:H9",
+      "rows": 8,
+      "columns": 8,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Climate Context",
+      "range": "A1:E2",
+      "rows": 1,
+      "columns": 5,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Climate Seasons",
+      "range": "A1:D4",
+      "rows": 3,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Climate Hours",
+      "range": "A1:AB12",
+      "rows": 11,
+      "columns": 28,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Step Context",
+      "range": "A1:I2",
+      "rows": 1,
+      "columns": 9,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Step Days",
+      "range": "A1:F12",
+      "rows": 11,
+      "columns": 6,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Step Stops",
+      "range": "A1:H31",
+      "rows": 30,
+      "columns": 8,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Step Parallel Dates",
+      "range": "A1:D2",
+      "rows": 1,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Step Aggregation",
+      "range": "A1:I2",
+      "rows": 1,
+      "columns": 9,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Walking Context",
+      "range": "A1:L1",
+      "rows": 0,
+      "columns": 12,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Walking Optional Stops",
+      "range": "A1:D1",
+      "rows": 0,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Walking Schedule",
+      "range": "A1:F1",
+      "rows": 0,
+      "columns": 6,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Services",
+      "range": "A1:E1",
+      "rows": 0,
+      "columns": 5,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Route Map Points",
+      "range": "A1:K1",
+      "rows": 0,
+      "columns": 11,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Route Point Dates",
+      "range": "A1:D1",
+      "rows": 0,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Route Map Links",
+      "range": "A1:H1",
+      "rows": 0,
+      "columns": 8,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Backup Options",
+      "range": "A1:O1",
+      "rows": 0,
+      "columns": 15,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Backup Dates",
+      "range": "A1:D1",
+      "rows": 0,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Booking Hotel",
+      "range": "A1:Q1",
+      "rows": 0,
+      "columns": 17,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Hotel Private",
+      "range": "A1:F1",
+      "rows": 0,
+      "columns": 6,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Booking Documents",
+      "range": "A1:G1",
+      "rows": 0,
+      "columns": 7,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Booking Receipts",
+      "range": "A1:R1",
+      "rows": 0,
+      "columns": 18,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Checklist",
+      "range": "A1:E2",
+      "rows": 1,
+      "columns": 5,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Checklist Items",
+      "range": "A1:Z29",
+      "rows": 28,
+      "columns": 26,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Checklist Records",
+      "range": "A1:E7",
+      "rows": 6,
+      "columns": 5,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Checklist Documents",
+      "range": "A1:G1",
+      "rows": 0,
+      "columns": 7,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Checklist Restaurants",
+      "range": "A1:AB13",
+      "rows": 12,
+      "columns": 28,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Planning Items",
+      "range": "A1:J1",
+      "rows": 0,
+      "columns": 10,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Deferred Items",
+      "range": "A1:K1",
+      "rows": 0,
+      "columns": 11,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Hotel Requests",
+      "range": "A1:C1",
+      "rows": 0,
+      "columns": 3,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Receipt Payments",
+      "range": "A1:D1",
+      "rows": 0,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Receipt Inclusions",
+      "range": "A1:D1",
+      "rows": 0,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Checklist Categories",
+      "range": "A1:C8",
+      "rows": 7,
+      "columns": 3,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Checklist Rules",
+      "range": "A1:D8",
+      "rows": 7,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Planning Sources",
+      "range": "A1:D1",
+      "rows": 0,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Deferred Sources",
+      "range": "A1:D1",
+      "rows": 0,
+      "columns": 4,
+      "newTableThisStage": true
+    },
+    {
+      "table": "Migration Guides",
+      "range": "A1:N24",
+      "rows": 23,
+      "columns": 14,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Guide Sources",
+      "range": "A1:F56",
+      "rows": 55,
+      "columns": 6,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Guide Gallery",
+      "range": "A1:H67",
+      "rows": 66,
+      "columns": 8,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Guide Highlights",
+      "range": "A1:N65",
+      "rows": 64,
+      "columns": 14,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Highlight Assets",
+      "range": "A1:H4",
+      "rows": 3,
+      "columns": 8,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Guide Visits",
+      "range": "A1:T6",
+      "rows": 5,
+      "columns": 20,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Guide Booking",
+      "range": "A1:N1",
+      "rows": 0,
+      "columns": 14,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Guide Restaurants",
+      "range": "A1:AB13",
+      "rows": 12,
+      "columns": 28,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Guide Shops",
+      "range": "A1:H1",
+      "rows": 0,
+      "columns": 8,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Guide Alternatives",
+      "range": "A1:G2",
+      "rows": 1,
+      "columns": 7,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Guide Notes",
+      "range": "A1:F100",
+      "rows": 99,
+      "columns": 6,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Journeys",
+      "range": "A1:N37",
+      "rows": 36,
+      "columns": 14,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Journey Legs",
+      "range": "A1:N92",
+      "rows": 91,
+      "columns": 14,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Journey Meals",
+      "range": "A1:L1",
+      "rows": 0,
+      "columns": 12,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Journey Sources",
+      "range": "A1:D5",
+      "rows": 4,
+      "columns": 4,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Reading",
+      "range": "A1:S34",
+      "rows": 33,
+      "columns": 19,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Article Notes",
+      "range": "A1:E114",
+      "rows": 113,
+      "columns": 5,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Article Sources",
+      "range": "A1:F39",
+      "rows": 38,
+      "columns": 6,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Flights",
+      "range": "A1:K4",
+      "rows": 3,
+      "columns": 11,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Flight Groups",
+      "range": "A1:C7",
+      "rows": 6,
+      "columns": 3,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Passengers",
+      "range": "A1:M11",
+      "rows": 10,
+      "columns": 13,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Aircraft Seats",
+      "range": "A1:D1",
+      "rows": 0,
+      "columns": 4,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Flight Metadata",
+      "range": "A1:J4",
+      "rows": 3,
+      "columns": 10,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Passenger Metadata",
+      "range": "A1:F11",
+      "rows": 10,
+      "columns": 6,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Passenger Add-ons",
+      "range": "A1:C1",
+      "rows": 0,
+      "columns": 3,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Stays",
+      "range": "A1:S4",
+      "rows": 3,
+      "columns": 19,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Stay Addresses",
+      "range": "A1:C7",
+      "rows": 6,
+      "columns": 3,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Quiz Banks",
+      "range": "A1:E11",
+      "rows": 10,
+      "columns": 5,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Quiz Questions",
+      "range": "A1:T101",
+      "rows": 100,
+      "columns": 20,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Quiz Themes",
+      "range": "A1:G6",
+      "rows": 5,
+      "columns": 7,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Quiz Links",
+      "range": "A1:D60",
+      "rows": 59,
+      "columns": 4,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Quiz Settings",
+      "range": "A1:B2",
+      "rows": 1,
+      "columns": 2,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Media",
+      "range": "A1:F114",
+      "rows": 113,
+      "columns": 6,
+      "newTableThisStage": false
+    },
+    {
+      "table": "Migration Participants",
+      "range": "A1:C5",
+      "rows": 4,
+      "columns": 3,
+      "newTableThisStage": false
+    }
+  ],
+  "otherChangedRanges": [
+    {
+      "table": "Migration Source layout",
+      "range": "A1:B27"
+    },
+    {
+      "table": "Migration status",
+      "range": "A1:B27"
+    },
+    {
+      "table": "Migration gaps",
+      "range": "D2:F36"
+    }
+  ],
+  "unchanged": [
+    "Original Website Data and finance formulas",
+    "CN4",
+    "Registry",
+    "Dummy workbook",
+    "Live site"
+  ]
+}

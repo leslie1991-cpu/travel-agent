@@ -33,10 +33,16 @@ function integer(value){
 }
 function ordered(rows){const sorted=rows.slice().sort((a,b)=>a.Order-b.Order);sorted.forEach((r,i)=>assert.equal(r.Order,i+1,'Missing/duplicate stay or address order'));return sorted;}
 function compile(stage,rows,trip){
+ assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since stays staging');
+ const baseline=prepare(rows,trip),patches=decodeTables(stage,baseline),next=require('./workbook-table-assembly.cjs').applyPatches(rows,patches);
+ inventory(next,trip,{includePublicFlightDetails:true});return next;
+}
+function decodeTables(stage,baseline){
+ const trip=baseline.trip;
  exact(stage,['version','scope','trip','sourceRevision','bindings','tables'],'stay staging envelope');
  assert.equal(stage.version,1);assert.equal(stage.scope,'stay-table-staging');assert.equal(stage.trip,trip,'Wrong trip');
- assert.equal(stage.sourceRevision,digest(rows),'Source changed since stay-table staging');
- const baseline=prepare(rows,trip);assert.deepEqual(stage.bindings,baseline.bindings,'Stay bindings changed');exact(stage.tables,Object.keys(headers),'stay tables');
+ assert.equal(stage.sourceRevision,baseline.sourceRevision,'Source changed since stay-table staging');
+assert.deepEqual(stage.bindings,baseline.bindings,'Stay bindings changed');exact(stage.tables,Object.keys(headers),'stay tables');
  const data={};
  for(const [name,header]of Object.entries(headers)){
   const table=stage.tables[name];assert.ok(Array.isArray(table)&&table.length<=10000,'Invalid stay table');assert.deepEqual(table[0],header,'Unexpected stay columns');
@@ -72,7 +78,8 @@ function compile(stage,rows,trip){
   }
   result[name]=stay;
  }
- const next=structuredClone(rows),r=next.findIndex((row,i)=>i&&row[11]==='stays');next[r][12]=JSON.stringify(result);
- inventory(next,trip,{includePublicFlightDetails:true});return next;
+ return [{section:'stays',path:[],value:result}];
 }
-module.exports={prepare,compile,headers,coverage};
+function structure(stage){return require('./workbook-table-assembly.cjs').structure(stage,{"Stays": ["Stay ID", "Hotel name"]});}
+
+module.exports={prepare,compile,decodeTables,structure,headers,coverage};

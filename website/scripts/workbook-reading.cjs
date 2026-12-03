@@ -43,9 +43,15 @@ function prepare(rows,trip){
  return {version:1,scope:'reading-table-staging',trip,sourceRevision:digest(rows),bindings,tables};
 }
 function compile(stage,rows,trip){
+ assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since reading staging');
+ const baseline=prepare(rows,trip),patches=decodeTables(stage,baseline),next=require('./workbook-table-assembly.cjs').applyPatches(rows,patches);
+ inventory(next,trip,{includePublicFlightDetails:true});return next;
+}
+function decodeTables(stage,baseline){
+ const trip=baseline.trip;
  assert.deepEqual(Object.keys(stage).sort(),['version','scope','trip','sourceRevision','bindings','tables'].sort(),'Unexpected reading envelope');
- assert.equal(stage.version,1);assert.equal(stage.scope,'reading-table-staging');assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since reading staging');
- const baseline=prepare(rows,trip);assert.deepEqual(stage.bindings,baseline.bindings,'Article bindings changed');assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unexpected article tables');
+ assert.equal(stage.version,1);assert.equal(stage.scope,'reading-table-staging');assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,baseline.sourceRevision,'Source changed since reading staging');
+assert.deepEqual(stage.bindings,baseline.bindings,'Article bindings changed');assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unexpected article tables');
  const data={};for(const [name,header]of Object.entries(headers)){
   const table=stage.tables[name];assert.ok(Array.isArray(table)&&table.length<=20000,'Invalid article table');assert.deepEqual(table[0],header,'Unexpected article columns');
   data[name]=table.slice(1).map(row=>{assert.ok(Array.isArray(row)&&row.length<=header.length&&row.every(v=>typeof v==='string'||typeof v==='number'&&Number.isFinite(v)),'Invalid article cells');const out=Object.fromEntries(header.map((k,c)=>[k,row[c]??'']));out.Order=integer(out.Order);return out;});
@@ -56,7 +62,7 @@ function compile(stage,rows,trip){
  for(const row of data['Article Notes']){const id=row['Article row ID'];assert.ok(articles.has(id)&&['knownFor','facts'].includes(row.Section),'Orphan/unknown article note');const key=id+'\0'+row.Section,list=notes.get(key)??[];list.push(row);notes.set(key,list);}
  const sourceIds=new Set();for(const row of data['Article Sources']){const sid=row['Source row ID'],id=row['Article row ID'];assert.ok(!sourceIds.has(sid),'Duplicate article source identity');sourceIds.add(sid);assert.ok(articles.has(id)&&stage.bindings.sources[sid]?.parent===id,'Orphan/reassigned article source');const list=sources.get(id)??[];list.push(row);sources.set(id,list);}
  assert.deepEqual([...sourceIds].sort(),Object.keys(stage.bindings.sources).sort(),'Missing/unexpected article source identity');
- const configs=new Map(),locations=new Set();
+ const patches=[],locations=new Set();
  for(const [id,row]of articles){
   const b=stage.bindings.articles[id],original=baseline.tables.Reading.find(r=>r[0]===id);
   assert.deepEqual([row.Date,row.Kind,row.Order],[original[1],original[2],original[3]],'Article reassignment requires coordinated topic/reading references');
@@ -78,11 +84,11 @@ function compile(stage,rows,trip){
    if(r.URL!==''||Object.hasOwn(types,'url'))source.url=r.URL===''&&types.url==='null'?null:r.URL;
    const pair=[r.Label,r['来源说明']];if(pair.some(v=>v!=='')||Object.hasOwn(types,'label'))source.label=pair.every(v=>v==='')&&types.label==='null'?null:pair;return source;
   });
-  let config=configs.get(b.row);if(!config){config=JSON.parse(rows[b.row][12]);configs.set(b.row,config);}
   const location=b.row+'\0'+b.kind+'\0'+b.index;assert.ok(!locations.has(location),'Duplicate article location');locations.add(location);
-  if(b.kind==='topicGuides')config[b.kind][b.index]=article;else config[b.kind]=article;
+  patches.push({row:b.row,path:b.kind==='topicGuides'?[b.kind,b.index]:[b.kind],value:article});
  }
- const next=structuredClone(rows);for(const [r,config]of configs)next[r][12]=JSON.stringify(config);
- inventory(next,trip,{includePublicFlightDetails:true});return next;
+ return patches;
 }
-module.exports={prepare,compile,headers,coverage};
+function structure(stage){return require('./workbook-table-assembly.cjs').structure(stage,{"Reading": ["Article row ID", "Date", "Kind", "Order", "Article key"]});}
+
+module.exports={prepare,compile,decodeTables,structure,headers,coverage};

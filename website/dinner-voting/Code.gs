@@ -26,7 +26,7 @@ function dTrips(){
 }
 function dCatalog(trip){
  const trips=dTrips();if(!dId(trip)||!Object.prototype.hasOwnProperty.call(trips,trip))dFail('unknown_trip');
- const book=SpreadsheetApp.openById(trips[trip]),normalized=typeof tableCatalog_==='function'?tableCatalog_(trip,book):null,tab=normalized?null:book.getSheetByName('Website Data');if(!normalized&&!tab)dFail('source_unavailable');
+ const book=SpreadsheetApp.openById(trips[trip]),normalized=typeof tableCatalog_==='function'?tableCatalog_(trip,book,'food'):null,tab=normalized?null:book.getSheetByName('Website Data');if(!normalized&&!tab)dFail('source_unavailable');
  const keys=normalized?['overview',...Object.keys(normalized.sections.route).map(date=>'route '+date)]:tab.getRange(1,12,tab.getLastRow(),1).getValues().map(row=>row[0]);
  function config(key){if(normalized){if(key==='overview')return normalized.sections.overview;const route=normalized.sections.route[key.slice(6)];if(!route)dFail('invalid_source');return route;}const matches=keys.flatMap((value,i)=>value===key?[i+1]:[]);if(matches.length!==1)dFail('invalid_source');return JSON.parse(tab.getRange(matches[0],13).getValue());}
  const overview=config('overview'),players=(overview.participants||[]).map(person=>person.id);

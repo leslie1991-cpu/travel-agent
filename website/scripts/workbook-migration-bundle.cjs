@@ -6,10 +6,10 @@ const {digest,compareItineraries,enforcePreservation}=require('./itinerary-diff.
 const {importTrip}=require('./import-website-data.cjs');
 const {projectExport}=require('./export-policy.cjs');
 const {checkPrivacy}=require('./privacy-check.cjs');
-const converters={guides:require('./workbook-guides.cjs'),journeys:require('./workbook-journeys.cjs'),reading:require('./workbook-reading.cjs'),plan:require('./workbook-plan.cjs'),flights:require('./workbook-flights.cjs'),stays:require('./workbook-stays.cjs'),quizzes:require('./workbook-quizzes.cjs')};
+const converters={cards:require('./workbook-cards.cjs'),context:require('./workbook-context.cjs'),bookingRecords:require('./workbook-booking-records.cjs'),guides:require('./workbook-guides.cjs'),journeys:require('./workbook-journeys.cjs'),reading:require('./workbook-reading.cjs'),plan:require('./workbook-plan.cjs'),flights:require('./workbook-flights.cjs'),stays:require('./workbook-stays.cjs'),quizzes:require('./workbook-quizzes.cjs')};
 function names(rows){
  const configs=new Map(rows.slice(1).filter(r=>r[11]).map(r=>[r[11],JSON.parse(r[12])]));
- return ['plan',...([...configs].some(([k,v])=>/^route /.test(k)&&v.stops?.some(s=>s.guide))?['guides']:[]),...([...configs].some(([k,v])=>/^(arrival|route) /.test(k)&&v.journey?.length)?['journeys']:[]),...([...configs].some(([k,v])=>/^(arrival|route) /.test(k)&&(v.cityGuide||v.regionGuide||v.topicGuides?.length))?['reading']:[]),...(configs.get('bookings')?.flights?['flights']:[]),...(configs.has('stays')?['stays']:[]),...(configs.get('overview')?.quiz||[...configs.keys()].some(k=>k.startsWith('quiz '))?['quizzes']:[])];
+ return ['plan','cards','context','bookingRecords',...([...configs].some(([k,v])=>/^route /.test(k)&&v.stops?.some(s=>s.guide))?['guides']:[]),...([...configs].some(([k,v])=>/^(arrival|route) /.test(k)&&v.journey?.length)?['journeys']:[]),...([...configs].some(([k,v])=>/^(arrival|route) /.test(k)&&(v.cityGuide||v.regionGuide||v.topicGuides?.length))?['reading']:[]),...(configs.get('bookings')?.flights?['flights']:[]),...(configs.has('stays')?['stays']:[]),...(configs.get('overview')?.quiz||[...configs.keys()].some(k=>k.startsWith('quiz '))?['quizzes']:[])];
 }
 function prepare(rows,trip){return {version:1,scope:'family-table-migration',trip,sourceRevision:digest(rows),stages:Object.fromEntries(names(rows).map(name=>[name,converters[name].prepare(rows,trip)]))};}
 function mergeCandidates(rows,trip,candidates){

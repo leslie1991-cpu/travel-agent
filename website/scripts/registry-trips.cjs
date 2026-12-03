@@ -14,6 +14,13 @@ function status(record,now=Date.now()){
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:record.timezone}).format(new Date(now));
  return today<record.start?'Upcoming':today>record.end?'Past':'Current';
 }
+// Known derived UTC helpers are informational, never extra editable content.
+function canonicalRows(rows){
+ assert.ok(Array.isArray(rows)&&Array.isArray(rows[0]),'Invalid combined Registry rows');
+ const extension=rows[0].slice(headers.length);assert.ok(extension.length===0||extension.length===2&&extension[0]==='Start UTC'&&extension[1]==='End UTC exclusive','Unknown Registry extension');
+ assert.ok(rows.every(row=>Array.isArray(row)&&row.length<=headers.length+extension.length),'Unexpected Registry cells outside declared columns');
+ return rows.map(row=>row.slice(0,headers.length));
+}
 function read(rows,{now=Date.now()}={}){
  assert.ok(Array.isArray(rows)&&rows.length<=5001,'Invalid combined Trip Registry');assert.deepEqual(rows[0],headers,'Unexpected combined Trip Registry columns');
  const records=rows.slice(1).filter(row=>row.some(value=>value!==''&&value!=null)).map(row=>{
@@ -48,4 +55,4 @@ function stage(registry,pastTrips,{tripDates={},now=Date.now()}={}){
  assert.ok(isDeepStrictEqual(projected.registry,registry)&&isDeepStrictEqual(projected.pastTrips,pastTrips),'Combined Registry staging lost legacy values');
  return {rows,status:'staged-only',sheetWritten:false,records:parsed.length,unresolvedDateRanges:parsed.filter(r=>r.status==='Unknown').map(r=>r.key)};
 }
-module.exports={headers,read,status,stage,legacyRows};
+module.exports={headers,read,status,stage,legacyRows,canonicalRows};

@@ -104,3 +104,32 @@ both meals and verify isolated counts, portraits, outboxes and withdrawals.
 Missing lunch configuration leaves only lunch preferences browser-local. No
 endpoint has been inserted or deployed by the implementation step. See
 [detailed food poll rules](dinner-voting.md#lunch-uses-the-same-poll).
+
+## Optional normalized entity package
+
+`node website/table-feed/build-entities.cjs` builds a separate opt-in package
+under `generated/entities`; it does not change or deploy the original dummy
+package. Its private TABLE_TRIPS entry identifies the existing workbook and
+Registry, `sourceFormat=normalized-entity-tables-v1`, table prefix, reviewed
+manifest tab/digest and original finance cell binding. Configure only after the
+complete real-table read-back, preservation and coordinated activation gates;
+never substitute an unreviewed manifest digest to bypass a changed source layout.
+
+The full content feed reads all declared entity tables, the original evaluated
+finance query and the Registry, compares fresh independent reads, and rejects
+both semantic itinerary loss and populated source-leaf loss. It preserves the
+last good state on failure. No silent legacy-content fallback is available.
+
+Separate generated quiz, dinner and lunch projects include EntityCatalogs.gs.
+Their result catalogs read fresh bounded native display cells from only the
+relevant quiz/food tables, meal anchors, Participants, structural manifest and
+shared Registry. They do not read guides, trip Media, receipt records or the
+finance query. They retain paired-snapshot consistency and the existing fresh
+precommit question fingerprint/membership checks; there is no time-based scoring
+cache. Synthetic generated-handler tests show zero advanced Sheets calls in
+this scoped path and 40 quiz / 44 food native cell-range reads per new save.
+These are dependency/read counts, not proof of actual Google latency or quota
+capacity. Measure four-person concurrent use, native-service limits, locks,
+authorized write/read-back, CORS/CSP and browser behavior before activation.
+The full feed's API/quota behavior must be measured separately. Preserve the
+existing isolated fixed result tabs and never combine their handlers.

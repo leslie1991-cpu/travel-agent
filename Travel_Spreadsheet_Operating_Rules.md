@@ -134,3 +134,15 @@ Leslie clarified: editing means times and days of individual existing stops, wit
 Registry layout update (3 December 2026): use Trips as the single editable shared trip list. Trip Registry and Past Trips are hidden formula-only compatibility views; never edit their generated rows. Users and Profile media hold the prepared shared display directory. Preserve existing trip profile records until the coordinated production-reader cutover is verified; Registry profile edits do not yet propagate to the live site. Date summaries and verified UTC boundaries must be refreshed together from canonical trip dates. Do not infer historical exact dates or attendance. See the Trips and Users sections in docs/shared-trip-data-architecture.md. External plugin synchronization remains pending.
 
 Integration scope: queue-only is the default service mode, not a prohibition on the subsequently authorized immediate-save build. Optional immediate scheduling requires the reviewed contracts in docs/scheduling-transactions.md and docs/scheduling-flexible-source.md, verified source constraints, authenticated identities, coordinated writes and Google/browser activation checks. Quiz Results, Dinner Votes and Lunch Votes remain separate narrow result writers; see docs/instruction-authority.md#website-write-boundaries. Current status is in docs/current-status.md; historical notes do not establish activation.
+
+
+## Source format and migration routing
+
+Before a prepared trip update, resolve its active reader/writer source format.
+Production JP3/CN4 currently use Website Data. Migration-prefixed entity tabs are
+verified staging candidates; their existence does not activate them. Follow
+[entity source routing](docs/entity-table-source.md) for exact post-cutover columns
+and coordinated booking/checklist/result-service routing. Never edit both copies
+as independent authorities. Registry owns shared user profiles; per-trip tables
+contain participant references. Preserve the original evaluated finance query
+and formulas through every source change.

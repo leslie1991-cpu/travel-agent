@@ -66,15 +66,21 @@ function decode(row,map,fields){const obj={};for(const [key,{label,type}]of Obje
  else{assert.ok(type==='n'||typeof cells[0]==='string','Expected guide scalar text');obj[key]=type==='n'?number(cells[0]):cells[0];}
 }return obj;}
 function compile(stage,rows,trip){
- assert.deepEqual(Object.keys(stage).sort(),['version','scope','trip','sourceRevision','bindings','tables'].sort(),'Unexpected guide envelope');assert.equal(stage.version,1);assert.equal(stage.scope,'attraction-guide-table-staging');assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since attraction-guide staging');
- const baseline=prepare(rows,trip);assert.deepEqual(stage.bindings,baseline.bindings,'Guide bindings changed');assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unexpected guide tables');
+ assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since guides staging');
+ const baseline=prepare(rows,trip),patches=decodeTables(stage,baseline),next=require('./workbook-table-assembly.cjs').applyPatches(rows,patches);
+ inventory(next,trip,{includePublicFlightDetails:true});return next;
+}
+function decodeTables(stage,baseline){
+ const trip=baseline.trip;
+ assert.deepEqual(Object.keys(stage).sort(),['version','scope','trip','sourceRevision','bindings','tables'].sort(),'Unexpected guide envelope');assert.equal(stage.version,1);assert.equal(stage.scope,'attraction-guide-table-staging');assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,baseline.sourceRevision,'Source changed since attraction-guide staging');
+assert.deepEqual(stage.bindings,baseline.bindings,'Guide bindings changed');assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unexpected guide tables');
  const data={},indexed={};for(const [table,header]of Object.entries(headers)){
   const rows=stage.tables[table];assert.ok(Array.isArray(rows)&&rows.length<=20000,'Invalid guide table');assert.deepEqual(rows[0],header,'Unexpected guide columns');const ids=new Set();indexed[table]=new Map();
   data[table]=rows.slice(1).map(row=>{assert.ok(Array.isArray(row)&&row.length<=header.length&&row.every(v=>typeof v==='string'||typeof v==='number'&&Number.isFinite(v)),'Invalid guide cells');const out=Object.fromEntries(header.map((k,c)=>[k,row[c]??''])),id=rowKey(table,out)??out['Note row ID'];assert.ok(!ids.has(id),'Duplicate guide identity');ids.add(id);indexed[table].set(id,out);return out;});assert.deepEqual([...ids].sort(),Object.keys(stage.bindings[table]).sort(),'Missing/unexpected guide entity identity');
  }
  const originalByTable=Object.fromEntries(Object.entries(baseline.tables).map(([t,rs])=>[t,new Map(rs.slice(1).map(row=>[row[0],Object.fromEntries(headers[t].map((k,c)=>[k,row[c]??'']))]))]));
  for(const [table,rs]of Object.entries(data))for(const row of rs){const id=rowKey(table,row)??row['Note row ID'],original=originalByTable[table].get(id);for(const col of ['Guide row ID','Date','Card order','Section','Order'])if(Object.hasOwn(row,col))assert.equal(String(row[col]),String(original[col]),'Guide entity reassignment requires coordinated references');}
- const configs=new Map();for(const row of data.Guides){
+ const patches=[];for(const row of data.Guides){
   const id=row['Guide row ID'],b=stage.bindings.Guides[id],guide=decode(row,maps.Guides,b.fields);
   for(const field of notes){const list=data['Guide Notes'].filter(r=>r['Guide row ID']===id&&r.Section===field).sort((a,b)=>Number(a.Order)-Number(b.Order));if(list.length)guide[field]=field==='tips'&&b.fields.tips==='pair'?(assert.equal(list.length,1),[list[0].Text,list[0]['正文']]):list.map(r=>[r.Text,r['正文']]);else if(Object.hasOwn(b.fields,field))guide[field]=b.fields[field]==='null'?null:[];}
   for(const [table,field]of Object.entries(children)){
@@ -85,8 +91,10 @@ function compile(stage,rows,trip){
     if(binding.scalar){assert.ok(!Object.hasOwn(obj,'label'),'String source needs an explicit structured-source conversion');return obj.url;}return obj;});
    guide[field]=lists.has(table)?objects:objects[0];
   }
-  let config=configs.get(b.row);if(!config){config=JSON.parse(rows[b.row][12]);configs.set(b.row,config);}config.stops[b.index].guide=guide;
+  patches.push({row:b.row,path:['stops',b.index,'guide'],value:guide});
  }
- const next=structuredClone(rows);for(const [r,config]of configs)next[r][12]=JSON.stringify(config);inventory(next,trip,{includePublicFlightDetails:true});return next;
+ return patches;
 }
-module.exports={prepare,compile,headers,coverage};
+function structure(stage){const anchors=Object.fromEntries(Object.entries(headers).map(([t,h])=>[t,h.filter(k=>['Guide row ID','Date','Card order','Section','Order','Record row ID','Highlight row ID','Note row ID'].includes(k))]));return require('./workbook-table-assembly.cjs').structure(stage,anchors);}
+
+module.exports={prepare,compile,decodeTables,structure,headers,coverage};

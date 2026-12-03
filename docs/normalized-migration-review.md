@@ -281,3 +281,135 @@ captures. All 35 actual entity-table read-backs passed the reusable verifier;
 raw source reconstruction and shared-renderer HTML matched byte for byte, and
 status/gaps read-back matched exactly. No new GitHub CI result, visual browser
 verification, source activation, automatic refresh or publication is claimed.
+
+## Standalone integration implementation — 3 December 2026
+
+This section supersedes the earlier **implementation** gaps above; it does not
+supersede their dated Google read-back evidence or establish a production
+cutover. The ten explicit family mappings now cover Plan/days, flights, stays,
+quizzes, articles, journeys, attraction guides, display cards, map/artwork/climate
+context, and remaining booking/checklist/private records. Together with Media
+and Participants, the standalone contract has **104 logical content tables**.
+The additional 67 family tables have been written to the existing JP3 workbook.
+Complete paginated read-back of all 104 actual tables and Migration Source layout
+now matches every prepared literal cell. Compiling those actual cells succeeds.
+Migration status!A1:B27 and Migration gaps!D2:F36 were updated and reread exactly.
+The [value-free range audit](japan-entity-migration-ranges.json) records each
+table's exact range and distinguishes the 67 newly written tables from the
+earlier stage. No original source, finance, Registry, CN4 or dummy cells changed
+in this integration stage.
+
+`workbook-normalized-reader.cjs` assembles those tables without reading old
+Website Data content or a cached legacy dataset. Its structural manifest records
+schema, positions, types and required immutable identity/calendar/order anchors;
+mutable source leaves are unresolved markers rather than fallback prose, prices,
+document URLs or booking values. It rejects missing tables, unresolved leaves,
+unknown metadata, competing owners and mutable content hidden in the layout.
+`Migration Source layout` stores that manifest in ordered, bounded JSON chunks;
+it is assembly metadata, not another editable content database. Current trip
+content remains in readable entity columns.
+
+There is one explicit retained legacy-location input: JP3's original evaluated
+finance query at **Website Data!M20**. That original query and its formulas stay
+authoritative for actual expenditure. The standalone reader accepts its evaluated
+result as a separately linked input; it does not derive finance from hotel
+costs, receipt metadata or a copied total. Full workbook formula coverage and
+binding verification remain cutover gates.
+
+The shared Registry supplies Users and Profile media; the trip Participants
+table retains stable references, order and explicit attendance state. Compilation of the actual complete Google read-back reconstructs the exact
+full trip source across **7,998 source leaves**, including source-only metadata,
+optional/deferred records and all original media. The full-source digest is
+`7013e7a9519f4390d74c22f656d8c7ff0eca682a53e0721cb0a3039391364e36`. Registry display
+projection differs from the old trip-media metadata for four portraits. Those
+four changes are reported explicitly; original trip image records remain in the
+preservation source. Do not claim byte-for-byte public parity across that
+intentional shared-profile projection.
+
+`render-normalized-workbook.cjs` passes an explicit private normalized packet to
+the standalone reader and existing `renderPages` implementation. It writes only
+public HTML/JSON and a value-free digest audit below `website/.private/`, without
+network reads, a Website Data fallback, a new app/server or duplicated asset
+files. Synthetic regressions cover source edits reaching rendered content,
+private-field exclusion, immutable input packets and unsafe/incomplete-source
+rejection. The local JP3 packet rendered successfully. This is not visual
+browser verification or evidence that the live site refreshes from these tabs.
+
+The normalized entity-feed implementation uses an explicit source-format
+boundary and a reviewed manifest digest, joins the shared Registry, retains
+full-source preservation evidence, and compares independent fresh captures.
+The existing feed/source format remains supported separately; failed normalized
+reads must not silently fall back to legacy data. Source schema, public privacy
+and mailbox-link rejection remain enforced. Service deployment/configuration,
+automatic refresh, authenticated conflict-safe writes, coordinated reader/writer
+activation, browser QA and release/cutover checks are
+still pending. The existing Website Data and live site remain authoritative
+until those gates pass. No merge, publication or source switch is claimed here.
+
+
+A final complete Website Data read matched the original paired captures: no
+original content or finance values changed during staging. A further Registry
+read confirmed the shared profile inputs. The assembled actual normalized
+envelope passed the feed adapter, strict schema and public privacy checks. This
+was a single assembled normalized capture, not two fresh independent complete
+normalized reads and not a deployed feed. Its manifest digest is
+`e88e580b08fcd3c2ef20533d24293fa5dc4614ec0fe6ba7b905331e8606ba09e`.
+The public digest after the four Registry projections is
+`468f21856b389b7769d01322f1a47e41b7522ffd85e3f43dcf2ffa9b6d5420f3`.
+The private preview was regenerated from these actual tables through the existing
+renderer. Its local HTTP check is separate from visual browser QA.
+
+The existing Registry has two known UTC helper columns beyond its core contract.
+Both the feed and preview now accept that exact extension and reject unknown
+columns or extra populated cells. Runtime preservation also guards populated
+source leaves omitted by the older itinerary inventory, such as artwork and
+image attribution; actual-finance fluctuations and Registry-owned portrait
+projection remain separate. See [entity source routing](entity-table-source.md)
+for the single-authority activation and upstream edit handover.
+
+### Result catalogs and preservation completeness
+
+The entity-feed preservation gate now checks populated full-source leaf loss in
+addition to the semantic itinerary comparison. This covers original Media
+attribution and overview artwork/settings that the journey-focused inventory
+alone does not enumerate. The sole exclusion is the original finance-query
+section, whose evaluated expenditure can legitimately change independently.
+Registry portrait display projection is separate from this original-source
+comparison. An unreviewed loss rejects automatic refresh and retains the last
+good state; missing attribution must not be silently accepted as a zero-change
+itinerary comparison.
+
+Quiz and food result services use `workbook-result-catalog.cjs` with
+`EntityCatalogs.gs` rather than recompiling all 104 tables for every result
+save. Quiz dependencies are its five content tables plus Participants. Food
+uses its four meal/group/option/timing tables plus Cards, Card Timing and
+Participants, retaining the lunch-to-timeline identity and timing checks.
+Both read the reviewed manifest and fresh Registry Trips, Users and Profile
+media. Strict table schemas, identities, source-layout digest, question/answer/
+theme validation, fingerprints and membership guards remain in force. Quiz
+reading pointers are checked against reviewed source ownership/shape; validating
+the current referenced prose still belongs to the complete content-feed and
+release checks, not the result writer.
+
+Each catalog compares two fresh dependency snapshots; the existing quiz and
+food handlers obtain another fresh catalog before a new result write. There
+is no time-based scoring or membership cache. Bounded native SpreadsheetApp
+`getDisplayValues()` reads avoid advanced Sheets API quota consumption in this
+result path. Generated-handler regressions measured **40 quiz / 44 food native
+cell-range reads per new save**, with **zero advanced Sheets API calls**. They
+also cover a changed question fingerprint, membership loss before commit, a
+source change between snapshots, and isolated lunch versus dinner result tabs.
+Those counts exclude native metadata operations and are not Google latency,
+quota or four-person concurrency measurements. Actual Google/host/browser
+verification remains an activation gate; the complete content feed still uses
+its independent full-source validation and preservation path.
+
+
+Final local validation for this integration: all **64 Node 24 regression files**
+and existing release-render checks passed. An isolated `npm ci` reproduced the
+pinned dependency installation. Documentation/link and whitespace checks passed;
+both the existing and entity service packages built. The actual-table local
+preview returned HTTP 200 and all 109 local media paths were available. These
+are code/source/HTTP checks, not visual browser QA, real Google service saves,
+independent fresh normalized release reads or production activation. No merge or
+publication occurred.

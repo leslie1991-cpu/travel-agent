@@ -199,6 +199,10 @@ are evidence at a point in time, not permanent restrictions on an authorized bui
 Production JP3/CN4 still use Website Data. The dummy uses the normalized table
 contract; do not cut over real trips before mapping, parity, preservation and
 activation gates pass. Keep assets in GitHub and references/content in Sheets.
+The optional real-trip entity reader follows [entity source routing and cutover](docs/entity-table-source.md).
+Staged tab presence never changes write authority. At cutover update upstream
+booking/content instructions and result-service readers together; never dual-write
+legacy JSON and entity tables as independent sources.
 
 The shared Registry owns Trips, Users and Profile media. Per-trip Participants
 holds stable references, order and explicit participation; do not infer identity

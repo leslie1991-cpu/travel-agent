@@ -49,9 +49,15 @@ function prepare(rows,trip){
  return {version:1,scope:'quiz-table-staging',trip,sourceRevision:digest(rows),bindings,tables};
 }
 function compile(stage,rows,trip){
+ assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since quizzes staging');
+ const baseline=prepare(rows,trip),patches=decodeTables(stage,baseline),next=require('./workbook-table-assembly.cjs').applyPatches(rows,patches);
+ inventory(next,trip,{includePublicFlightDetails:true});return next;
+}
+function decodeTables(stage,baseline){
+ const trip=baseline.trip;
  assert.deepEqual(Object.keys(stage).sort(),['version','scope','trip','sourceRevision','bindings','tables'].sort(),'Unexpected quiz staging envelope');
- assert.equal(stage.version,1);assert.equal(stage.scope,'quiz-table-staging');assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since quiz staging');
- const baseline=prepare(rows,trip);assert.deepEqual(stage.bindings,baseline.bindings,'Quiz bindings changed');assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unknown quiz tables');
+ assert.equal(stage.version,1);assert.equal(stage.scope,'quiz-table-staging');assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,baseline.sourceRevision,'Source changed since quiz staging');
+assert.deepEqual(stage.bindings,baseline.bindings,'Quiz bindings changed');assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unknown quiz tables');
  const data={};for(const [name,header]of Object.entries(headers)){
   const table=stage.tables[name];assert.ok(Array.isArray(table)&&table.length<=10000,'Invalid quiz table');assert.deepEqual(table[0],header,'Unexpected quiz columns');
   data[name]=table.slice(1).map(row=>{assert.ok(Array.isArray(row)&&row.length<=header.length&&row.every(v=>typeof v==='string'||typeof v==='number'&&Number.isFinite(v)),'Invalid quiz cells');const out=Object.fromEntries(header.map((k,i)=>[k,row[i]??'']));for(const k of ['Order','Answer (0–3)'])if(Object.hasOwn(out,k))out[k]=integer(out[k]);return out;});
@@ -66,10 +72,10 @@ function compile(stage,rows,trip){
  const list=(kind,parent)=>ordered(links.get(kind+'\0'+parent)??[]).map(r=>r.Value);
  const settings=new Map();for(const row of data['Quiz Settings']){assert.equal(row.Setting,'Results endpoint','Unknown quiz setting');assert.ok(!settings.has(row.Setting),'Duplicate quiz setting');assert.equal(typeof row.Value,'string');settings.set(row.Setting,row.Value);}
  assert.ok(!settings.size||stage.bindings.overview,'Quiz settings require an overview quiz');
- const next=structuredClone(rows);
+ const patches=[];
  for(const [bid,bank]of banks){
   const binding=stage.bindings.banks[bid];assert.equal(bank['Source field'],binding.source,'Cannot redirect a quiz bank source');
-  const section=JSON.parse(rows[binding.row][12]),quiz=binding.source==='overview'?section.quiz:section;
+  const quiz={};
   quiz.id=bank['Quiz ID'];quiz.title=[bank.Title,bank['标题']];
   quiz.questions=ordered([...questions.values()].filter(q=>q['Bank ID']===bid)).map(row=>{
    const binding=stage.bindings.questions[bid+'\0'+row['Question ID']],q={id:row['Question ID'],prompt:[row.Question,row['题目']],options:['A','B','C','D'].map(k=>[row[k],row[k+' (中文)']]),answer:row['Answer (0–3)'],explanation:[row.Explanation,row['解释']]};
@@ -90,8 +96,10 @@ function compile(stage,rows,trip){
    if(settings.has('Results endpoint'))quiz.sync={endpoint:settings.get('Results endpoint')};
    else assert.ok(!present.includes('sync'),'Prepared quiz results endpoint cannot silently disappear');
   }
-  next[binding.row][12]=JSON.stringify(section);
+  patches.push({row:binding.row,path:binding.source==='overview'?['quiz']:[],value:quiz});
  }
- inventory(next,trip,{includePublicFlightDetails:true});return next;
+ return patches;
 }
-module.exports={prepare,compile,headers,coverage};
+function structure(stage){return require('./workbook-table-assembly.cjs').structure(stage,{});}
+
+module.exports={prepare,compile,decodeTables,structure,headers,coverage};

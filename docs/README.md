@@ -22,6 +22,7 @@ status notices everywhere.
 - [Workbook redesign before integration](workbook-redesign.md)
 - [Trip table foundation and dummy integration](trip-table-foundation.md)
 - [Staged source workbook migration](source-workbook-migration.md)
+- [Entity-table source, edit routing and cutover](entity-table-source.md)
 - [Google Sheets → Emilie Travel](sheets-website-workflow.md)
 - [Automatic trip-data feed](trip-data-feed.md)
 - [Dummy table connector activation package](table-feed-activation.md)
