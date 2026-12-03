@@ -52,3 +52,13 @@ Every recorded flight seat uses the same compact clickable seat control in both 
   without an outer card border, heading or padding. Its
   responsive height is 156–228px (a further 20% reduction from 195–285px); fit
   route points within the available space rather than cropping them away.
+
+- Leslie's instruction: “ban this sort of ranodm lines from happenign again”.
+  Do not append loose helper/status sentences or implementation/storage captions
+  below a card, row or button. Supporting information must belong to the relevant
+  control or a deliberately designed disclosure, with shared typography and
+  spacing. Use control tooltips/accessibility text for secondary mechanics such
+  as device-only check-in marks. Keep actionable errors attached to the affected
+  control and retain genuinely useful, unique itinerary exceptions. This is not
+  permission to hide failures or remove source data. Apply the shared rule across
+  trips, languages and views; cover known offenders with component regressions.

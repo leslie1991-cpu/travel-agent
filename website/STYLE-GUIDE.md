@@ -308,3 +308,8 @@ The aligned flight passenger controls use the scoped `--flight-action-pad-block`
 with compact-label type and the retained 28px minimum seat target. Other seat
 actions retain their existing compact spacing. The rendered audit checks all
 four fields for one-line alignment and overlap, plus shared column alignment.
+
+Do not append detached helper/status captions outside a component's information
+hierarchy. Follow the [canonical placement rule](../docs/website-design-rules.md):
+secondary mechanics belong to their control tooltip or intentional help disclosure;
+actionable errors stay visibly attached to the affected control.

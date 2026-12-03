@@ -399,7 +399,6 @@
  .flight-checkin-toggle .line-icon{width:14px;height:14px;flex:none}
  .flight-checkin:disabled,.flight-checkin-toggle:disabled{cursor:default;opacity:.65}
  .flight-actions .action{margin-inline-start:0}
- .flight-checkin-scope{margin:0 var(--card-action-inset) 8px;color:var(--muted);font-size:var(--text-label)}
 
  .travel-atlas{margin:22px 0 20px;padding:0}
  .travel-atlas-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
@@ -966,11 +965,6 @@ function flightCheckInButton(person,flightIndex){
  return '<span class="flight-checkin-control" data-checked="'+status.checked+'">'+flightCheckInLink(person,flightIndex,status)+
   '<button type="button" class="flight-checkin-toggle" data-flight-checkin="'+esc(key)+'" aria-pressed="'+status.checked+'" aria-label="'+esc(flightCheckInDescription(status)+' · '+name)+'" title="'+esc(flightCheckInDescription(status))+'"'+(!key?' disabled':'')+'>'+flightCheckInContent(status.checked)+'</button></span>';
 }
-function flightCheckInScope(index){
- const flight=tripData.sections.bookings?.flights?.[index];
- const temporary=flight?.travellers?.some(person=>!flightCheckInStatus(flightCheckInKey(person,index)).persisted);
- return temporary?local('Check-in marks · this visit only','值机标记 · 仅本次有效'):local('Check-in marks · this device','值机标记 · 仅此设备');
-}
 function refreshFlightCheckInButtons(key){
  for(const button of document.querySelectorAll('[data-flight-checkin]')){
   if(button.dataset.flightCheckin!==key)continue;
@@ -985,7 +979,6 @@ function refreshFlightCheckInButtons(key){
    button.setAttribute('aria-label',flightCheckInDescription(status)+' · '+(bilingual(record.person.en,record.person.zh)||local('Passenger','旅客')));
   }
  }
- for(const note of document.querySelectorAll('[data-checkin-scope]'))note.textContent=flightCheckInScope(Number(note.dataset.checkinScope));
 }
 function toggleFlightCheckIn(button){
  const key=button.dataset.flightCheckin;
@@ -1094,7 +1087,7 @@ function flightCards(date,number,extra=''){
     (reference?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+reference)+'">'+esc(reference)+'</strong>':
      local('Booking reference not on file','尚未收录预订编号'))+'</p>'+
     passengers.map(person=>flightPassenger(person,{flightIndex})).join('')+'</div>';
-   }).join('')+'</div><p class="flight-checkin-scope" data-checkin-scope="'+flightIndex+'">'+flightCheckInScope(flightIndex)+'</p>'+extra+'</details>';
+   }).join('')+'</div>'+extra+'</details>';
  }).join('');
 }
 function accommodationCards(){

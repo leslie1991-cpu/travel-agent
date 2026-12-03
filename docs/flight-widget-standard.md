@@ -186,11 +186,12 @@ Do not transfer marks between passengers, flights, dates or trips. Exact booking
 names are a fallback for a legacy record without a stable passenger ID; this is
 not a join to a profile. Source reordering and language/theme/view changes retain
 marks. Reopening the same browser restores them; other tabs on the same origin
-receive updates. Storage failure uses memory for this visit and labels it.
+receive updates. Storage failure uses memory for this visit and updates the toggle tooltip and accessible name.
 
-Show the compact scope note once inside each expanded flight: **Check-in marks ·
-this device** (or **this visit only** when persistence is unavailable). These
-marks do not write Sheets or sync to another device/person. Sheets remains the
+Do not append a storage/status caption beneath the passenger rows. Put device-only
+or visit-only persistence information in the relevant toggle tooltip and
+accessible name, updating it if storage fails. These marks do not write Sheets
+or sync to another device/person. Sheets remains the
 booking-data authority. Shared operational check-in state needs a separately
 reviewed source and narrow writer; existing quiz/voting/editor endpoints must not
 be repurposed. Only the prepared destination URL is Sheet-owned; the manual

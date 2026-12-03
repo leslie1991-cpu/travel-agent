@@ -19,10 +19,10 @@ function runtime(store = new Map(), { blocked = false, quota = false, source = f
   function node() { return { dataset: {}, innerHTML: '', disabled: false, attributes: {}, listeners: {},
     addEventListener(type, fn) { const before = this.listeners[type]; this.listeners[type] = before ? event => { before(event); fn(event); } : fn; },
     setAttribute(key, value) { this.attributes[key] = value; }, querySelectorAll() { return []; } }; }
-  const nodes = new Map(), controls = [], notes = [];
+  const nodes = new Map(), controls = [];
   const element = id => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id); };
   const document = { documentElement: { lang: 'en', dataset: {} }, getElementById: element,
-    addEventListener() {}, querySelectorAll: selector => selector === '[data-flight-checkin]' ? controls : selector === '[data-checkin-scope]' ? notes : [] };
+    addEventListener() {}, querySelectorAll: selector => selector === '[data-flight-checkin]' ? controls : [] };
   const ctx = vm.createContext({ document, URL, URLSearchParams, Intl, Date, AbortSignal, setTimeout, clearTimeout,
     window: { matchMedia: () => ({ matches: false }) },
     localStorage: { getItem(key) { if (blocked) throw Error('denied'); return store.get(key) ?? null; },
@@ -35,8 +35,7 @@ function runtime(store = new Map(), { blocked = false, quota = false, source = f
     const action={outerHTML:''};value.parentElement={dataset:{},querySelector:()=>action};
     controls.push(value); return value;
   }
-  const note = node(); note.dataset.checkinScope = '0'; notes.push(note);
-  return { ctx, store, button, controls, note, document, panel: element('itinerary') };
+  return { ctx, store, button, controls, document, panel: element('itinerary') };
 }
 const store = new Map(), a = runtime(store), original = JSON.stringify(a.ctx.fixture);
 const first = a.button(), twin = a.button(), otherPassenger = a.button(0, 1), otherFlight = a.button(1);
@@ -74,7 +73,8 @@ for (const options of [{ blocked: true }, { quota: true }]) {
   const fallback = runtime(new Map(), options), button = fallback.button(); fallback.ctx.toggleFlightCheckIn(button);
   assert.equal(fallback.ctx.flightCheckInStatus(button.dataset.flightCheckin).checked, true);
   assert.equal(fallback.ctx.flightCheckInStatus(button.dataset.flightCheckin).persisted, false);
-  assert.match(fallback.note.textContent, /this visit only/);
+  assert.match(button.title, /this visit only/);
+  assert.match(button.attributes['aria-label'], /this visit only/);
   fallback.ctx.toggleFlightCheckIn(button); assert.equal(button.attributes['aria-pressed'], 'false');
 }
 for (const bad of ['{', 'null', '{"v":1,"checked":"true"}', '{"v":1,"checked":true,"extra":1}']) {
@@ -89,6 +89,8 @@ for (const language of ['en', 'zh-Hans']) {
     assert.equal((cards.match(/aria-pressed="false"/g) ?? []).length, count);
     assert.equal((cards.match(/class="action"/g) ?? []).length, count, 'Every existing E-ticket slot survives');
     assert.match(cards, language === 'en' ? /Check in/ : /值机/);
+    assert.doesNotMatch(cards, /flight-checkin-scope|data-checkin-scope|Check-in marks|值机标记/, 'No detached storage caption beneath flight controls');
+    assert.match(cards, language === 'en' ? /title="[^"]*saved on this device/ : /title="[^"]*仅保存在此设备/, 'Storage scope stays attached to the relevant control');
     assert.match(cards, /class="flight-actions"/); assert.doesNotMatch(cards, /<details[^>]*\bopen\b/);
   }
   a.ctx.toggleFlightCheckIn(first);
