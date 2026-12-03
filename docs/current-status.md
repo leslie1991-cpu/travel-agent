@@ -28,7 +28,11 @@ baseline/approval provenance, publisher access and actual verification outcomes.
 
 Superseded plans and status reports are indexed in [history](history.md), with
 immutable full text in Git and short compatibility pointers at their old URLs.
-They are not independently maintained instructions. Regression cases now live in
+They are not independently maintained instructions. The former local
+`Trip_Registry.md` now points to the live shared Trips table; its stale August
+planning labels are preserved only in Git history. Legacy memory files remain
+active workflow inputs; only obvious test-marker entries were removed and their
+generated mirror was synchronized. Regression cases now live in
 `website/tests/`, with data-only reusable fixtures and automatic suite discovery;
 `website/scripts/test-website.cjs` remains the existing command. Approved artwork,
 private source evidence, application data and memory automation are retained.

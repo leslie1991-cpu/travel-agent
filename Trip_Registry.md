@@ -1,23 +1,14 @@
 # Trip Registry
 
-This is a navigation aid, not the sole source of truth. Always verify live bookings against email/Drive/current sheets.
+Use the live shared [Registry workbook](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit).
+Its `Trips` table owns registration and links to each authoritative trip workbook.
+Trip dates drive Past, Current and Upcoming status in the trip timezone; do not
+maintain a second trip list or cached status in this repository.
 
-## Phuket — Aug 2026
-Travellers: Leslie + Emily + in-laws/family.
-Known planning source: a Google Sheet used for Phuket planning.
-Status: upcoming / active planning.
-Use live Drive/email search to resolve the correct spreadsheet rather than relying only on this file.
+See [the Registry contract](docs/registry-trips.md) for columns and compatibility
+views, [source responsibilities](docs/instruction-authority.md) for booking-data
+ownership, and [current status](docs/current-status.md) for implementation limits.
+Codex reads prepared Sheets; Normal Chat reconciles booking evidence into them.
 
-## Toronto / Alaska / Vancouver / Seattle — Sep-Oct 2026
-Approx dates: Sep 12 – Oct 2, 2026.
-Primary travellers: Leslie + Emily for most leisure portion.
-Key destinations: New York transit, Toronto, Vancouver, Alaska cruise, Juneau, Skagway, Glacier Bay, Ketchikan, Vancouver, Whistler, Seattle.
-
-Primary planning spreadsheet: US3_Sep_26
-Spreadsheet ID: 1YPFLbBCC4eIlwPwaPda0D5B_KVW5bVHRLr_prK_uNiM
-Important tabs include Dashboard, Attractions, Finance and Emily wishlist.
-Historical email search anchor: AB-Travel/us3_sep_25.
-Important: always verify live booking status before treating this registry as authoritative.
-
-## Future Trips
-When a new trip begins, identify dates, travellers, primary Google Sheet and useful email search anchors.
+The superseded August navigation notes are [preserved in Git history](https://github.com/leslie1991-cpu/travel-agent/blob/b00ec77212d0334c52df13f6268a76db4d14c8ab/Trip_Registry.md).
+They contain old planning labels, not current travel or booking status.

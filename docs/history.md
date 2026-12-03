@@ -18,3 +18,4 @@ travel source data was deleted by this cleanup.
 | [Integration build status](sync-build-status.md) | [Preserved full text](https://github.com/leslie1991-cpu/travel-agent/blob/23bf041d5670ca9c4a26c79cf1a30298384cf268/docs/sync-build-status.md) |
 | [Integration backlog — 3 December 2026](integration-backlog.md) | [Preserved full text](https://github.com/leslie1991-cpu/travel-agent/blob/23bf041d5670ca9c4a26c79cf1a30298384cf268/docs/integration-backlog.md) |
 | [Integration implementation notes — historical snapshot](integration-state-notes.md) | [Preserved full text](https://github.com/leslie1991-cpu/travel-agent/blob/23bf041d5670ca9c4a26c79cf1a30298384cf268/docs/integration-state-notes.md) |
+| [Former local trip list](../Trip_Registry.md) | [August navigation notes](https://github.com/leslie1991-cpu/travel-agent/blob/b00ec77212d0334c52df13f6268a76db4d14c8ab/Trip_Registry.md) |
