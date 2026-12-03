@@ -48,6 +48,7 @@ Every recorded flight seat uses the same compact clickable seat control in both 
 
 - Keep the overview trip-route map compact: omit the duplicate stop-button list
   and explanatory footer beneath it. Retain interactive markers, zoom controls,
-  required map attribution and accessible route context. Its responsive height
-  is 25% shorter than the previous 260–380px range (now 195–285px); do not crop
-  away route points to achieve the reduction.
+  required map attribution and accessible route context. Render just the map,
+  without an outer card border, heading or padding. Its
+  responsive height is 156–228px (a further 20% reduction from 195–285px); fit
+  route points within the available space rather than cropping them away.

@@ -710,10 +710,9 @@
 .profile-summary p{margin:4px 0;font-size:var(--text-support);line-height:var(--leading-label)}
 .profile-summary ul{padding-left:18px;margin:8px 0;font-size:var(--text-support)}
 .profile-summary .profile-scope{color:var(--muted);font-size:var(--text-label)}
-.route-sketch{margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
-.route-sketch h3{margin:0 0 8px;font-size:var(--text-section);font-weight:var(--weight-heading)}
+.route-sketch{margin:12px 0;padding:0}
 .route-sketch p{margin:8px 0 0;font-size:var(--text-label);color:var(--muted)}
-.overview-route-map{height:clamp(195px,33.75vw,285px);background:#d8e5e8;border-radius:8px;z-index:0}
+.overview-route-map{height:clamp(156px,27vw,228px);background:#d8e5e8;border-radius:8px;z-index:0}
 :root .overview-route-map .leaflet-tile-pane{filter:none}
 .overview-map-pin{display:grid;place-items:center;border:2px solid var(--card);border-radius:50%;background:var(--card);color:var(--ink);box-shadow:0 1px 5px #172e2440;font-size:var(--text-label);font-weight:var(--weight-heading)}
 .overview-map-pin.is-base{background:var(--primary);color:#fff}
@@ -2483,7 +2482,7 @@ function openTripQuiz(){
 function overviewRouteMap(){
  const config=tripData.sections.overview?.routeMap;if(!config?.points.length)return '';
  const description=local('North-up trip map. Straight connectors show the plan, not navigation.','北向上的行程地图。直线仅表示行程安排，不用于导航。')+(config.points.some(p=>p.status==='synthetic')?local(' Fictional locations.',' 位置为虚构示例。'):'');
- return '<section class="route-sketch"><h3>'+local('Trip route','行程路线')+'</h3><div id="overview-route-map" class="overview-route-map" role="region" aria-label="'+esc(description)+'"></div><p id="overview-map-status" role="status">'+local('Loading map…','正在载入地图…')+'</p></section>';
+ return '<section class="route-sketch" aria-label="'+local('Trip route','行程路线')+'"><div id="overview-route-map" class="overview-route-map" role="region" aria-label="'+esc(description)+'"></div><p id="overview-map-status" role="status">'+local('Loading map…','正在载入地图…')+'</p></section>';
 }
 function mountOverviewRouteMap(attempt=0){
  const config=tripData.sections.overview?.routeMap;if(!config?.points.length)return;
