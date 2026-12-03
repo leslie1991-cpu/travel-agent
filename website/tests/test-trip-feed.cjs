@@ -17,7 +17,9 @@ assert.throws(()=>prepare(rows,'example',baseline,false),'Public flight details 
 assert.throws(()=>prepare(rows,'example',null,true));
 const updated=copy(rows);updated.find(row=>/^2099-/.test(row[0]))[9]+=' Added unique operational detail.';
 const changed=prepare(updated,'example',baseline,true);assert.notEqual(changed.revision,candidate.revision);
-const state={v:1,trip:'example',source:candidate.source,data:candidate.data,revision:candidate.revision,checkedAt:new Date().toISOString(),changedAt:new Date().toISOString(),publicFlightDetails:true};
+const stateTime=new Date().toISOString();
+const state={v:1,trip:'example',source:candidate.source,data:candidate.data,revision:candidate.revision,checkedAt:stateTime,changedAt:stateTime,publicFlightDetails:true};
+assert.throws(()=>response({...state,changedAt:new Date(Date.parse(stateTime)+1).toISOString()},'example'),/timestamp order/,'A later change timestamp still fails strict production validation');
 assert.deepEqual(response(state,'example',state.revision).unchanged,true);
 assert.equal(response(state,'example',state.revision).data,undefined);
 const publicReply=response(state,'example');assert.ok(publicReply.data);assert.equal(publicReply.source,undefined);
