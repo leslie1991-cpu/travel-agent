@@ -60,10 +60,20 @@ Schedule followers!A1:C4 and Meal exceptions!A1:E5 were updated and reread;
 shared Website Schema!C70 and C74 document the correction. Local preview only;
 Google save/automatic refresh and external plugin synchronization remain pending.
 
-Feed checkpoint (4 December 2026): sequential GETs to the user-supplied stable
-Apps Script `/exec` URL returned `ok:false,error:validation_blocked` for both
-Japan and China. Earlier `not_ready` responses are superseded. The public
-handler intentionally hides the underlying validation detail; successful
-initialization/refresh is not established. Owner execution diagnostics are
-required before endpoint activation. No failing endpoint was inserted into
-trip settings and no production publication occurred.
+Feed checkpoint (4 December 2026, 07:20 SGT): both deployed feed URLs now
+return `ok:true`. This supersedes earlier `not_ready` / `validation_blocked`
+checks. Japan's owner diagnostic isolated the failure to its current source
+read. Actual reads found Finance export!B2 and Website Data!M20 returning #REF!
+because Finance Summary was absent from workbook metadata and direct reads.
+Restored the original Finance Summary from the saved complete formula inventory:
+D1, F1, Q1, U1, B2 and B3. The query/formulas and label match that inventory exactly;
+no transactions were recreated or booking totals substituted. Reapplied the
+unchanged Finance export!B2 and Website Data!M20 formulas to refresh references;
+both formula read-backs are exact and both evaluated exports agree with the
+saved actual-expenditure data. The restored finance query evaluates successfully.
+No itinerary, booking or source-layout fields changed. Feed schema/privacy/
+preservation gates accepted both trips against existing private state, without
+baseline resets. Sheet-owned website endpoint configuration, actual host refresh,
+result-service cutover and browser QA remain separate and unverified. No Sites
+publication occurred. Automatic-registration trigger installation is still
+unverified; successful initialization alone does not establish that trigger.
