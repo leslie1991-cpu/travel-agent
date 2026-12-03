@@ -259,3 +259,17 @@ cutover or website sync activation.
 Canonical instruction packages must be generated from the reviewed Git commit
 with hashes; external plugin synchronization stays pending until read-back and
 behavioral verification, preserving memory automation.
+
+
+## Lunch and dinner preferences
+
+Use the same compact ranked Food choices component for prepared lunch and dinner
+polls. Preserve meal times/allowances (normally 90 minutes for lunch), the retained
+meal stop and its useful content. Votes allow multiple independent preferences;
+they do not select a final restaurant, book it or edit the itinerary. Keep lunch
+and dinner identities, fingerprints, DOM state, storage, retries and shared result
+writers isolated even for identical dates/restaurants/people. Names/options remain
+Sheet-owned; never invent real-trip candidates. Follow docs/dinner-voting.md for
+the optional Lunch Choices source, lunchVoting configuration and fixed Lunch Votes
+writer. Existing Dinner Votes headers, history and default service are preserved.
+Actual Google/browser activation remains separate from synthetic tests.

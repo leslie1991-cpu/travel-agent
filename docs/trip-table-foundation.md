@@ -123,3 +123,20 @@ Sheets. The new service package is described in [activation](table-feed-activati
    private/public parity, reviewed baseline and rollback; then the second.
 
 Keep restricted-access review paused and external plugin synchronization pending.
+
+
+## Lunch preference extension
+
+The optional Lunch Choices tab uses the same eight columns as Dinner Choices;
+column A is a Places lookup, while its stable event/place/choice references own
+data. The dummy adds three fictional choices to Day 2's existing 12:15–13:45 lunch.
+Plan, dinner choices and all 37 events remain retained. The compiler binds the
+shared Food choices poll to the original lunch stop, keeping its timeline position
+and additional content. Source/schema ranges: dummy Lunch Choices!A1:H4 and shared
+Website Schema!A68:C70. This is the 30th dummy tab.
+
+Lunch preferences are isolated from dinner votes, even for identical restaurants
+and people on the same date. Generated lunch/dinner projects reuse one codebase
+with fixed profile-specific writers; no new Google endpoint or website is activated.
+See the meal polling contract in dinner-voting.md. Current real trips stay on their
+existing reader until migration and browser/deployment gates pass.

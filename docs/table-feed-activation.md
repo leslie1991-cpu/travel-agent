@@ -87,3 +87,20 @@ Do not enable scheduling or migrate JP3/CN4 as part of this demo deployment.
 Actual deployment, public-host validation and real-trip migration remain separate
 from the passing synthetic Google-handler tests. Do not publish a dummy trip on
 the existing site without an explicit scope decision and the normal release gate.
+
+## Optional lunch preferences
+
+The build also prepares `generated/lunch` from the same food-vote source. Keep it
+in a separate project with private `MEAL_KIND=lunch`, `LUNCH_TRIPS` mapping and the
+same reviewed demo TABLE_TRIPS/source policy. Run `setupLunchVotes`; it creates or
+verifies only Lunch Votes. Its nine headers match Dinner Votes except Lunch date
+replaces Dinner date. Never repurpose/reset the existing dinner deployment/tab.
+
+After actual lunch write/read-back, two-browser, retry/conflict and host checks,
+add the verified URL as `Lunch votes endpoint` in dummy Trip setup. Do not reuse
+Dinner votes endpoint: the schema and meal-salted fingerprints reject cross-meal
+configuration/responses. Test identical restaurant/date/player choices across
+both meals and verify isolated counts, portraits, outboxes and withdrawals.
+Missing lunch configuration leaves only lunch preferences browser-local. No
+endpoint has been inserted or deployed by the implementation step. See
+[detailed food poll rules](dinner-voting.md#lunch-uses-the-same-poll).

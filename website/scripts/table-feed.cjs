@@ -12,7 +12,7 @@ function read(envelope,{publicFlightDetails=false}={}){
  assert.ok(Number.isFinite(Date.parse(envelope.retrievedAt)),'Invalid source read time');
  const input=contract.inspect(envelope.tabs,{sharedProfiles:envelope.sharedProfiles});
  assert.equal(input.base['Trip setup'].find(row=>row[0]==='Source format')?.[1],contract.version,'Unsupported table source version');
- const compiled=compile(input.base,{retrievedAt:envelope.retrievedAt,coordinates:input.coordinates,origins:input.origins,backupOptions:input.backupOptions});
+ const compiled=compile(input.base,{retrievedAt:envelope.retrievedAt,coordinates:input.coordinates,origins:input.origins,backupOptions:input.backupOptions,lunchChoices:input.lunchChoices});
  compiled.report.profileSource=input.profileSource;
  if(input.profileSource==='registry')compiled.report.limitations[0]='Registry profile join active for the dummy; production readers and human Sheet roster views remain separate';
  const trip=compiled.data.trips.demo;

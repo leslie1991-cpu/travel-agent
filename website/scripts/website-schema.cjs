@@ -2,12 +2,13 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed routeMap backupOptions',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed routeMap backupOptions lunchVoting',
   'overview.backupOptions[]': 'id placeId name city dates minutes setting note evidence source',
   'overview.routeMap': 'points links',
   'overview.routeMap.points[]': 'id name latitude longitude status kind nights dates',
   'overview.routeMap.links[]': 'from to date mode verified',
   'overview.dinnerVoting': 'endpoint',
+  'overview.lunchVoting': 'endpoint',
   'overview.dataFeed': 'endpoint',
   'overview.scheduleEditor': 'endpoint',
   'overview.quiz': 'id title questions versionIds themes archivedThemes sync',
@@ -41,10 +42,13 @@ const shapes = {
   'bookings.flights[].aircraftLayout': 'seatGroups',
   'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh portrait',
   arrival: 'cityGuide regionGuide topicGuides journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
-  route: 'scheduleAdjusted cityGuide regionGuide topicGuides journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
+  route: 'scheduleAdjusted cityGuide regionGuide topicGuides journey actions agentRecommendation dinner lunch illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
   'route.walkingPlan.schedule[]': 'time activity',
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
+  'route.lunch': 'meal city directionLabel from origin groups intro suggestedStart id timing',
+  'route.lunch.timing': 'start minutes',
+  'route.lunch.groups[][][]': 'id dish image name queue rating source',
   'route.dinner': 'city directionLabel from origin groups intro suggestedStart id timing',
   'route.dinner.timing': 'start minutes',
   'route.dinner.groups[][][]': 'id dish image name queue rating source',
@@ -363,6 +367,20 @@ function sectionKeys(sections, trip, options) {
           timing(config.dinner.timing,label+'.dinner.timing');
           assert.equal(config.dinner.suggestedStart,config.dinner.timing.start,'Dinner clocks conflict: '+label);
         }
+        if(config.lunch!==undefined){
+          const lunch=config.lunch;
+          assert.equal(lunch.meal,'lunch','Lunch poll needs its meal identity: '+label);
+          assert.match(lunch.id??'',/^[a-z][a-z0-9-]{0,79}$/,'Expected stable lunch ID');
+          timing(lunch.timing,label+'.lunch.timing');assert.equal(lunch.suggestedStart,lunch.timing.start,'Lunch clocks conflict');
+          pair(lunch.origin,label+'.lunch.origin');pair(lunch.intro,label+'.lunch.intro');pair(lunch.directionLabel,label+'.lunch.directionLabel');
+          const bound=(config.stops??[]).filter(stop=>stop.sourceId===lunch.id);
+          assert.equal(bound.length,1,'Lunch poll must bind one retained timeline stop');assert.equal(bound[0].meal,'lunch','Lunch poll cannot replace another activity');
+          assert.deepEqual(bound[0].timing,lunch.timing,'Lunch poll and stop clocks differ');
+          assert.ok(Array.isArray(lunch.groups)&&lunch.groups.length>0,'Lunch options are missing');const ids=new Set();
+          for(const group of lunch.groups){assert.ok(Array.isArray(group)&&group.length===2&&Array.isArray(group[1])&&group[1].length>0,'Invalid lunch cuisine group');pair(group[0],'Lunch cuisine');
+            for(const choice of group[1]){assert.match(choice.id??'',/^[a-z][a-z0-9-]{0,79}$/);assert.ok(!ids.has(choice.id),'Duplicate lunch choice');ids.add(choice.id);pair(choice.name,'Lunch restaurant');for(const field of ['dish','queue'])assert.ok(Array.isArray(choice[field])&&choice[field].length===2&&choice[field].every(value=>typeof value==='string'),'Invalid bilingual lunch detail');url(choice.source,'Lunch source');}
+          }
+        }
         for (const group of config.journey ?? []) {
           if (group.suggestedArrival === undefined) continue;
           assert.equal(group.placement, 'end', 'Suggested arrival belongs to an end journey: ' + label);
@@ -436,11 +454,13 @@ function sectionKeys(sections, trip, options) {
         assert.ok(value.dataFeed&&typeof value.dataFeed==='object'&&!Array.isArray(value.dataFeed),'Expected data feed configuration: '+trip);
         assert.match(value.dataFeed.endpoint??'',/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed read-only data feed endpoint: '+trip);
       }
-      if(name==='overview'&&value.dinnerVoting!==undefined){
-        assert.ok(value.dinnerVoting&&typeof value.dinnerVoting==='object'&&!Array.isArray(value.dinnerVoting),'Expected dinner voting configuration: '+trip);
-        assert.match(value.dinnerVoting.endpoint??'',/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed dinner voting endpoint: '+trip);
+      for(const kind of ['lunch','dinner'])if(name==='overview'&&value[kind+'Voting']!==undefined){
+        const policy=value[kind+'Voting'];
+        assert.ok(policy&&typeof policy==='object'&&!Array.isArray(policy),'Expected dinner voting configuration: '+trip);
+        assert.match(policy.endpoint??'',/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed dinner voting endpoint: '+trip);
         assert.ok(value.participants?.length>0&&value.participants.every(person=>typeof person.id==='string'&&person.id.length<=80&&person.id!=='device'),'Dinner voting requires prepared participant IDs: '+trip);
       }
+      if(name==='overview'&&value.lunchVoting&&value.dinnerVoting)assert.notEqual(value.lunchVoting.endpoint,value.dinnerVoting.endpoint,'Lunch and dinner require separate narrow vote services');
       if (name === 'overview' && value.participants !== undefined) {
         assert.ok(Array.isArray(value.participants), 'Expected participants array: ' + trip + '/overview.participants');
         const ids = new Set();

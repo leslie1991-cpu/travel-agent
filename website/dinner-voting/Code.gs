@@ -14,8 +14,12 @@ function dSelections(value){
  return [value];
 }
 function dValidSelections(value,options){return Array.isArray(value)&&value.length<=options.length&&new Set(value).size===value.length&&value.every(id=>options.includes(id));}
+function dMeal(){const meal=PropertiesService.getScriptProperties().getProperty('MEAL_KIND')||'dinner';if(!['lunch','dinner'].includes(meal))dFail('not_configured');return meal;}
+function dVoteTable(){return dMeal()==='lunch'?'Lunch Votes':DINNER_TAB;}
+function dHeaders(){return dMeal()==='lunch'?DINNER_HEADERS.map(value=>value==='Dinner date'?'Lunch date':value):DINNER_HEADERS;}
+function dFingerprint(options){return dHash(dMeal()==='lunch'?['lunch',options.slice().sort()]:options.slice().sort());}
 function dTrips(){
- const trips=JSON.parse(PropertiesService.getScriptProperties().getProperty('DINNER_TRIPS')||'{}');
+ const trips=JSON.parse(PropertiesService.getScriptProperties().getProperty(dMeal()==='lunch'?'LUNCH_TRIPS':'DINNER_TRIPS')||'{}');
  if(!trips||Array.isArray(trips)||!Object.keys(trips).length)dFail('not_configured');
  for(const [trip,book]of Object.entries(trips))if(!dId(trip)||typeof book!=='string'||!/^[A-Za-z0-9_-]{20,100}$/.test(book))dFail('not_configured');
  return trips;
@@ -30,14 +34,14 @@ function dCatalog(trip){
  const catalog=[];
  for(const key of keys.filter(key=>typeof key==='string'&&key.startsWith('route '))){
   const date=key.slice(6);if(!/^\d{4}-\d\d-\d\d$/.test(date))dFail('invalid_source');
-  const dinner=config(key).dinner;if(!dinner)continue;
+  const dinner=config(key)[dMeal()];if(!dinner)continue;if(dMeal()==='lunch'&&dinner.meal!=='lunch')dFail('invalid_source');
   if(!Array.isArray(dinner.groups)||dinner.groups.some(group=>!Array.isArray(group)||!Array.isArray(group[1])||group[1].some(place=>!(typeof place.name==='string'&&place.name.trim()||Array.isArray(place.name)&&place.name.length===2&&place.name.every(value=>typeof value==='string'&&value.trim()))||typeof place.source!=='string'||!/^https:\/\//.test(place.source))))dFail('invalid_source');
-  const options=dChoices(dinner);if(!options.length||options.length>100||new Set(options).size!==options.length)dFail('invalid_source');
-  catalog.push({date,options,fingerprint:dHash(options.slice().sort())});
+  const options=dChoices(dinner);if(!options.length||options.length>100||options.some(id=>!dId(id))||new Set(options).size!==options.length)dFail('invalid_source');
+  catalog.push({date,options,fingerprint:dFingerprint(options)});
  }
  return {book,players,catalog};
 }
-function dTab(book){const tab=book.getSheetByName(DINNER_TAB);if(!tab||JSON.stringify(tab.getRange(1,1,1,9).getValues()[0])!==JSON.stringify(DINNER_HEADERS)||tab.getLastColumn()>9)dFail('votes_not_ready');if(tab.getLastRow()>2001)dFail('votes_full');return tab;}
+function dTab(book){const tab=book.getSheetByName(dVoteTable());if(!tab||JSON.stringify(tab.getRange(1,1,1,9).getValues()[0])!==JSON.stringify(dHeaders())||tab.getLastColumn()>9)dFail('votes_not_ready');if(tab.getLastRow()>2001)dFail('votes_full');return tab;}
 function dRows(tab){return tab.getLastRow()>1?tab.getRange(2,1,tab.getLastRow()-1,9).getValues():[];}
 function dResult(trip,catalog,rows,ack){
  const votes=[],seen=new Set();
@@ -79,4 +83,7 @@ function dOutput(fn){
 }
 function doGet(event){return dOutput(()=>{const params=event?.parameter;dObject(params,['v','trip']);if(params.v!=='2')dFail('invalid_request');const catalog=dCatalog(params.trip);return dResult(params.trip,catalog,dRows(dTab(catalog.book)));});}
 function doPost(event){return dOutput(()=>{if(typeof event?.postData?.contents!=='string'||event.postData.contents.length>8192)dFail('invalid_request');const lock=LockService.getScriptLock();if(!lock.tryLock(5000))dFail('busy');try{return dSave(JSON.parse(event.postData.contents));}finally{lock.releaseLock();}});}
-function setupDinnerVotes(){for(const workbook of Object.values(dTrips())){const book=SpreadsheetApp.openById(workbook);if(!book.getSheetByName(DINNER_TAB))book.insertSheet(DINNER_TAB).getRange(1,1,1,9).setValues([DINNER_HEADERS]);dTab(book);}}
+function setupFoodVotes(){for(const workbook of Object.values(dTrips())){const book=SpreadsheetApp.openById(workbook);if(!book.getSheetByName(dVoteTable()))book.insertSheet(dVoteTable()).getRange(1,1,1,9).setValues([dHeaders()]);dTab(book);}}
+
+function setupDinnerVotes(){if(dMeal()!=='dinner')dFail('not_configured');setupFoodVotes();}
+function setupLunchVotes(){if(dMeal()!=='lunch')dFail('not_configured');setupFoodVotes();}

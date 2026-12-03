@@ -8,8 +8,10 @@ const extensions={
  'Place coordinates':['Place ID','Latitude','Longitude','Status','Source URL'],
  'Plan origins':['Event ID','Original day'],
  'Backup options':['Option ID','Place ID','From day','Until day','Minutes','Setting','Note','备注','Evidence status','Source URL'],
+ 'Lunch Choices':['Restaurant','Cuisine','菜系','Note','备注','Event ID','Place ID','Choice ID'],
 };
 const identities={Plan:[12],Days:[7],Places:[8],Flights:[6],'Flight Groups':[2],Passengers:[4,5],Stays:[13],Reservations:[8],Reading:[7],Media:[0],Photos:[0,2],People:[3],Groups:[0,1],'Dinner Choices':[7],'Quiz Questions':[0],Documents:[0],Availability:[0,1],'Travel links':[0,1,2],'Trip setup':[0],Participants:[0],'Place coordinates':[0],'Plan origins':[0],'Backup options':[0]};
+identities['Lunch Choices']=[7];
 const sourceTables=Object.keys(identities);
 const derivedTables=order.filter(name=>!sourceTables.includes(name));
 const identity=(name,row)=>JSON.stringify(identities[name].map(c=>String(row[c]??'')));
@@ -19,7 +21,7 @@ function rows(table,name,header){
  assert.deepEqual(table[0],header,'Unexpected columns: '+name);
  return table.slice(1).filter(row=>row.some(v=>v!==''&&v!=null)).map(row=>{
   assert.ok(Array.isArray(row)&&row.length<=header.length&&row.every((v,c)=>v==null||['string','number','boolean'].includes(typeof v)||
-   (layouts[name]?.fields[c]?.[1]===null||name==='Plan'&&c===1&&row[11])&&v&&Object.keys(v).join()==='formula'&&typeof v.formula==='string'&&v.formula.startsWith('=')),'Invalid row: '+name);
+   (layouts[name]?.fields[c]?.[1]===null||name==='Lunch Choices'&&c===0||name==='Plan'&&c===1&&row[11])&&v&&Object.keys(v).join()==='formula'&&typeof v.formula==='string'&&v.formula.startsWith('=')),'Invalid row: '+name);
   return header.map((_,i)=>row[i]??'');
  });
 }
@@ -35,7 +37,7 @@ function inspect(tabs,{sharedProfiles}={}){
   const header=extensions[name]??expected[name][0],body=rows(tabs[name],name,header),seen=new Set();
   for(const row of body){const key=identity(name,row);assert.ok(!seen.has(key),'Duplicate source identity: '+name);seen.add(key);}
   // Looked-up names and fixed-flight clocks are views, not editable owners.
-  const owned=body.map(row=>row.map((value,c)=>layouts[name]?.fields[c]?.[1]===null||name==='Plan'&&c===1&&row[11]?'':value));
+  const owned=body.map(row=>row.map((value,c)=>layouts[name]?.fields[c]?.[1]===null||name==='Lunch Choices'&&c===0||name==='Plan'&&c===1&&row[11]?'':value));
   source[name]=[header,...owned.map(trim)];tables[name]=body;
  }
  const base=Object.fromEntries(order.filter(n=>n!=='People'||!shared).map(n=>[n,tabs[n]]));
@@ -74,11 +76,20 @@ function inspect(tabs,{sharedProfiles}={}){
   const city=byPlace.get(p['City ID']);assert.ok(city?.Kind==='city','Missing backup city');
   backupOptions.push({id,placeId:place,name:[p.Name,p['名称']],city:[city.Name,city['名称']],dates:candidates.map(d=>d.Date),minutes,setting,note:[en,zh],evidence,source});
  }
- return {version,source,base,model,members,coordinates,origins,backupOptions,profileSource:shared?'registry':'legacy-trip',sharedProfiles:shared?sharedProfiles:undefined};
+ const lunchChoices=(tables['Lunch Choices']??[]).map(row=>Object.fromEntries(extensions['Lunch Choices'].map((key,i)=>[key,row[i]])));
+ for(const choice of lunchChoices){
+  const event=events.get(choice['Event ID']),place=byPlace.get(choice['Place ID']);
+  assert.ok(event?.Kind==='lunch'&&event.Party==='all'&&event.State==='scheduled','Lunch choice needs a scheduled whole-group lunch event');
+  assert.ok(place?.Kind==='restaurant'&&place['City ID']===byDay.get(event['Day ID'])['City ID'],'Lunch restaurant must be in the event city');
+  assert.match(choice['Choice ID']??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid lunch choice ID');
+  assert.ok(['Cuisine','菜系'].every(key=>typeof choice[key]==='string'&&choice[key].trim()),'Missing bilingual lunch cuisine');
+  assert.ok(['Note','备注'].every(key=>typeof choice[key]==='string'),'Invalid lunch notes');
+ }
+ return {version,source,base,model,members,coordinates,origins,backupOptions,lunchChoices,profileSource:shared?'registry':'legacy-trip',sharedProfiles:shared?sharedProfiles:undefined};
 }
 function ownership(){
  return {version,tables:Object.fromEntries([...order,...Object.keys(extensions)].map(name=>[name,{role:name==='People'?'legacy-profile-or-derived-cache':sourceTables.includes(name)?'authoritative':'derived-or-documentation',keyColumns:identities[name]??[],columns:extensions[name]??demo().tabs[name][0]}])),
-  services:{'Quiz Results':'quiz-only','Dinner Votes':'preferences-only','Schedule History':'authenticated-coordinator-only'},
+  services:{'Quiz Results':'quiz-only','Dinner Votes':'preferences-only','Lunch Votes':'lunch-preferences-only','Schedule History':'authenticated-coordinator-only'},
   migration:'Full real-trip field bindings, exact private/public parity and Google/browser checks are required before cutover.'};
 }
 module.exports={version,extensions,identities,identity,sourceTables,derivedTables,inspect,ownership,trim};

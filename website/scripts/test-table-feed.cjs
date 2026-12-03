@@ -4,6 +4,7 @@ const copy=value=>JSON.parse(JSON.stringify(value));
 const {dummy}=require('./trip-workbook-dummy.cjs'),users=require('./registry-users.cjs'),contract=require('./trip-template-contract.cjs'),feed=require('./table-feed.cjs');
 const staged=users.stage(dummy().tabs),tabs=staged.tabs,shared=staged.shared;
 require('./trip-workbook-backups.cjs').addBackups(tabs);
+tabs['Lunch Choices']=[contract.extensions['Lunch Choices'],['','Local','本地菜','Noodles','面食','event-2-3-all','example-cafe','choice-cafe'],['','Grill','烧烤','Grilled dishes','烧烤菜品','event-2-3-all','example-grill','choice-grill']];
 tabs['Trip setup'].find(row=>row[0]==='Source format')[1]=contract.version;
 tabs['Place coordinates']=[contract.extensions['Place coordinates'],
  ['example-hotel','1.30','103.80','synthetic','https://example.org/fictional-coordinates'],
@@ -17,6 +18,13 @@ const first=envelope(),second=envelope(tabs,shared,'2026-12-03T10:00:01Z'),froze
 const result=feed.prepare(first,second,baseline,options);
 assert.equal(JSON.stringify(first),frozen);assert.equal(result.report.events,37);
 assert.equal(result.data.sections.overview.participants.length,4);
+const lunch=result.data.sections.route['2099-04-02'].lunch;assert.equal(lunch.meal,'lunch');assert.deepEqual(lunch.timing,{start:'12:15',minutes:90});assert.equal(result.data.sections.route['2099-04-02'].stops.filter(s=>s.sourceId===lunch.id).length,1);
+assert.equal(result.report.lunchChoices,2);
+for(const mutate of [
+ s=>s.lunch.meal='dinner',s=>s.lunch.id='missing',s=>s.lunch.timing.minutes=30,
+ s=>s.lunch.groups[0][1][0].extra=true,s=>s.stops=s.stops.filter(stop=>stop.meal!=='lunch'),
+]){const sections=copy(result.data.sections);mutate(sections.route['2099-04-02']);assert.throws(()=>require('./website-schema.cjs').sectionKeys(sections,'demo'));}
+
 assert.equal(Object.values(result.data.sections.route).filter(r=>r.dinner).length,2);
 assert.deepEqual(result.data.sections.route['2099-04-02'].dinner.groups.flatMap(([,p])=>p.map(p=>p.id)),['choice-cafe','choice-grill','choice-dumplings']);
 assert.equal(Object.values(result.data.sections.stays)[0].checkIn,'14:00');
@@ -37,9 +45,9 @@ for(const mutate of [
 assert.equal(result.data.sections.route['2099-04-02'].stops.find(s=>s.sourceId==='event-2-4-all').scheduleState.originDate,'2099-04-02');
 const html=fs.readFileSync(path.resolve(__dirname,'../src/index.html'),'utf8');
 const node=()=>({hidden:false,innerHTML:'',querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}});
-const ui=vm.createContext({document:{documentElement:{lang:'en',dataset:{}},getElementById:node,querySelector:node,querySelectorAll:()=>[]},window:{matchMedia:()=>({matches:false})},Intl,Date,URL,Map,AbortSignal,setTimeout,clearTimeout});
+const ui=vm.createContext({document:{documentElement:{lang:'en',dataset:{}},getElementById:node,querySelector:node,querySelectorAll:()=>[]},window:{matchMedia:()=>({matches:false})},Intl,Date,URL,URLSearchParams,Map,AbortSignal,setTimeout,clearTimeout});
 vm.runInContext(html.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n'),ui);
-ui.fixture=result.data;vm.runInContext('tripData=fixture;',ui);
+ui.fixture=result.data;vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'demo',timezone:'Asia/Singapore'};",ui);
 for(const language of ['en','zh-Hans']){
  ui.document.documentElement.lang=language;
  const markup=ui.overviewRouteMap();assert.match(markup,/data-route-date="2099-04-01"/);assert.match(markup,/overview-route-map/);
@@ -55,6 +63,14 @@ for(const language of ['en','zh-Hans']){
 const mixed=copy(result.data);mixed.sections.overview.backupOptions[1].evidence='unverified';ui.fixture=mixed;vm.runInContext('tripData=fixture;',ui);
 assert.match(ui.backupOptionsPanel('2099-04-01'),/虚构/,'Mixed pools still label fictional options');
 ui.fixture=result.data;vm.runInContext('tripData=fixture;',ui);
+
+for(const language of ['en','zh-Hans']){
+ ui.document.documentElement.lang=language;
+ const day=result.data.days.find(d=>d.date==='2099-04-02'),route=result.data.sections.route[day.date],index=route.stops.findIndex(s=>s.sourceId===lunch.id);
+ const stop=copy(route.stops[index]);stop.guide={about:['Unique meal context','独特用餐背景'],sources:[{url:'https://example.org/meal-context',label:['Meal context','用餐背景']}]};
+ const markup=ui.routeStop(stop,index,day);assert.ok(markup.includes(language==='en'?'Unique meal context':'独特用餐背景'));
+ assert.equal((markup.match(/data-dinner-disclosure=/g)||[]).length,1);assert.match(markup,/lunch:2099-04-02/);assert.match(markup,/12:15/);assert.match(markup,language==='en'?/1h 30m/:/1小时30分钟/);
+}
 // Exercise the map adapter with synthetic Leaflet I/O, not a browser capture.
 const mapCalls={markers:[],lines:[],tiles:{},clicked:null},mapTarget=node(),mapStatus=node();
 ui.document.getElementById=id=>id==='overview-route-map'?mapTarget:mapStatus;
@@ -93,6 +109,10 @@ for(const mutate of [
  e=>e.sharedProfiles.Users[0].push('Credentials'),e=>e.tabs.Stays[1][8]='-1',
  e=>e.tabs['Trip setup'].push(['Unreviewed setting','Ignored content','']),
  e=>e.tabs['Place coordinates'][1][1]='NaN',
+ e=>e.tabs['Lunch Choices'][1][5]='event-2-5-all',
+ e=>e.tabs['Lunch Choices'][1][6]='missing-restaurant',
+ e=>e.tabs['Lunch Choices'][1][7]='=bad',
+ e=>e.tabs['Lunch Choices'].push(e.tabs['Lunch Choices'][1]),
  e=>e.tabs['Backup options'][0].push('Unknown'),
  e=>e.tabs['Backup options'][1][4]='0',
  e=>e.tabs['Backup options'][1][4]='1.5',
@@ -140,7 +160,7 @@ class Tab{
   getDisplayValues(){return this.getValues().map(row=>row.map(v=>typeof v==='number'?String(v):v));},
   getValue(){return this.getValues()[0][0];},
   setNumberFormat(){return this;},
-  setValues(values){assert.ok(['Quiz Results','Dinner Votes'].includes(tab.name),'Never write itinerary/profile/finance tables');writes.push(tab.name);for(let i=0;i<n;i++){tab.rows[r+i-1]??=[];for(let j=0;j<m;j++)tab.rows[r+i-1][c+j-1]=values[i][j];}return this;}
+  setValues(values){assert.ok(['Quiz Results','Dinner Votes','Lunch Votes'].includes(tab.name),'Never write itinerary/profile/finance tables');writes.push(tab.name);for(let i=0;i<n;i++){tab.rows[r+i-1]??=[];for(let j=0;j<m;j++)tab.rows[r+i-1][c+j-1]=values[i][j];}return this;}
  };}
 }
 const bookId='synthetic-trip-workbook-id-12345',registryId='synthetic-registry-workbook-id-12345';
@@ -175,7 +195,7 @@ const ballot=dinnerCatalog.catalog[0];assert.ok(ballot.options.includes('choice-
 const vote={v:2,trip:'demo',date:ballot.date,fingerprint:ballot.fingerprint,player:'person-b',choice:ballot.options.slice(0,2),before:0,request:'synthetic-vote-request-123456'};
 const voted=decode(context.doPost({postData:{contents:JSON.stringify(vote)}}));assert.equal(voted.ok,true);assert.equal(voted.votes[0].choice.length,2);assert.deepEqual(writes,['Quiz Results','Dinner Votes']);
 assert.equal(decode(context.doPost({postData:{contents:JSON.stringify(vote)}})).ok,true);assert.equal(writes.length,2);
-assert.deepEqual(copy(contract.ownership()).services,{'Quiz Results':'quiz-only','Dinner Votes':'preferences-only','Schedule History':'authenticated-coordinator-only'});
+assert.deepEqual(copy(contract.ownership()).services,{'Quiz Results':'quiz-only','Dinner Votes':'preferences-only','Lunch Votes':'lunch-preferences-only','Schedule History':'authenticated-coordinator-only'});
 // Feed cache and failure paths run the actual handler. A rejected source must
 // leave the previous private state byte-for-byte intact, never write Sheets,
 // and never return raw source or an apparently successful fresh result.
@@ -200,4 +220,15 @@ plan.rows=kept;assert.equal(getFeed().ok,true);assert.equal(stateWrites,2,'Recov
 expire();const corrupt=JSON.parse(stored);corrupt.source.tables.Documents.pop();stored=JSON.stringify(corrupt);const corruptBytes=stored;
 assert.equal(getFeed().ok,false);assert.equal(stored,corruptBytes);assert.equal(stateWrites,2,'Tampered private source history fails closed');
 assert.deepEqual(writes,['Quiz Results','Dinner Votes'],'Feed never writes a Sheet');
+
+props.MEAL_KIND='lunch';props.LUNCH_TRIPS=JSON.stringify({demo:bookId});
+tripTabs.set('Lunch Votes',new Tab('Lunch Votes',[dinnerHeaders.map(h=>h==='Dinner date'?'Lunch date':h)]));
+const lunchContext=vm.createContext({Intl,Date:Clock,Utilities:utilities,SpreadsheetApp:context.SpreadsheetApp,Sheets:context.Sheets,PropertiesService:context.PropertiesService,LockService:context.LockService,ContentService:context.ContentService});
+for(const file of ['Validators.gs','TableSources.gs','lunch/Code.gs'])vm.runInContext(fs.readFileSync(path.join(generated,file),'utf8'),lunchContext);
+const lunchCatalog=decode(lunchContext.doGet({parameter:{v:'2',trip:'demo'}}));assert.equal(lunchCatalog.ok,true);assert.equal(lunchCatalog.catalog.length,1);
+const lunchBallot=lunchCatalog.catalog[0];assert.notEqual(lunchBallot.fingerprint,ballot.fingerprint);
+const lunchVote={...vote,fingerprint:lunchBallot.fingerprint,choice:lunchBallot.options.slice(0,2),request:'synthetic-lunch-request-123456'};
+assert.equal(decode(lunchContext.doPost({postData:{contents:JSON.stringify(lunchVote)}})).ok,true);
+assert.equal(decode(lunchContext.doPost({postData:{contents:JSON.stringify(lunchVote)}})).ok,true);
+assert.deepEqual(writes,['Quiz Results','Dinner Votes','Lunch Votes']);
 console.log('Table connector: strict ownership/version, Registry join, paired freshness, public projection, retained source records, stable restaurant IDs, unchanged state, generated Google runtime and separate idempotent quiz/dinner writes passed. Google deployment/browser activation remain unverified.');

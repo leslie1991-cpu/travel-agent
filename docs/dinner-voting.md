@@ -1,4 +1,4 @@
-# Dinner option voting
+# Food-choice voting
 
 Use the existing prepared `route.<date>.dinner.groups` restaurant choices and
 `overview.participants` in Website Data. Never hardcode an Osaka date or infer a
@@ -168,3 +168,46 @@ and retries pending work; source changes never reassign old choices.
 Synthetic tests cover rapid taps during POST, multiple offline withdrawals and a
 competing phone's unrelated selection. This does not authenticate participants
 or prove the Google service has been deployed.
+
+
+## Lunch uses the same poll
+
+Lunch and dinner share the ranked **Food choices / 美食选择** component, profile
+selection, multiple preferences, independent withdrawal, voter portraits and
+acknowledged ranking. A vote is a preference, never a restaurant booking or a
+final selection. Keep each meal's existing allowance; lunch normally retains
+90 minutes. A poll must not add a duplicate meal widget.
+
+For the normalized dummy, optional `Lunch Choices!A:H` has the same columns as
+Dinner Choices. Restaurant in column A is a derived Places lookup; Event ID,
+Place ID and Choice ID own identity. Rows must bind a scheduled whole-group lunch
+and a restaurant in its city. Names/notes/options come from Sheets. The compiler
+creates `route.<date>.lunch` with `meal: "lunch"`, ID, timing, suggestedStart,
+origin, city, intro, directionLabel and groups. Exactly one retained lunch stop
+must share its ID and timing. Render the poll in that stop's position while
+retaining its guides, photos, practical notes and journey anchors. Dinner's
+existing source path and table stay intact. No JP3/CN4 lunch source was invented.
+
+Lunch browser state and DOM controls use separate meal identity even when the
+trip, date, people and restaurants match dinner. Lunch fingerprints include a
+fixed lunch domain; dinner's existing fingerprints/storage keys remain exact.
+Keep votes, retries and disclosures isolated between meals and across languages.
+Prepared stable Choice IDs and legacy hashed IDs are both supported.
+
+Optional `overview.lunchVoting.endpoint` points to a separate narrow deployment
+of the **same** `website/dinner-voting/Code.gs`, or generated `table-feed/generated/lunch`
+package for table-format sources. Set private `MEAL_KIND=lunch` and `LUNCH_TRIPS`
+(the same trip-ID-to-workbook shape as DINNER_TRIPS), then run `setupLunchVotes`.
+This profile writes only **Lunch Votes**, with the same nine columns as Dinner
+Votes except the second header is **Lunch date**. Its catalog reads route.lunch.
+Never rename/reset Dinner Votes or reuse its endpoint. An absent MEAL_KIND keeps
+the existing dinner behavior; unsupported profiles fail. The lunch setup refuses
+to run under a dinner profile. Meal-salted fingerprints reject an endpoint serving
+the other meal even if all restaurant IDs match.
+
+Deploy and test that isolated service before inserting its verified URL: real
+Google write/read-back, two browser stores, reload/offline retry, conflict and
+withdrawal checks, CORS/CSP, privacy, mobile/desktop and bilingual/light/dark QA.
+Without that configuration lunch preferences remain browser-local, with the
+existing blocked-storage fallback. Synthetic tests do not establish deployment.
+The generated packages share source code, not result tables or write scopes.

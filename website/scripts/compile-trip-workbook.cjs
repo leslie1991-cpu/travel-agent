@@ -7,13 +7,13 @@ const pair = (row, en, zh) => [row[en], row[zh]];
 const types = {flight:['Flight','航班'],transfer:['Transfer','接送'],rest:['Rest','休息'],attraction:['Visit','参观'],lunch:['Food','用餐'],dinner:['Food','用餐'],hotel_return:['Stay','住宿'],check_out:['Stay','住宿']};
 const themeLabels = {customs:['Culture and customs','文化与习俗'],architecture:['Architecture','建筑'],history:['History','历史'],geography:['Geography','地理'],food:['Food','美食'],attractions:['Attractions','景点']};
 const clockEnd = (start, minutes) => { const n=Number(start.slice(0,2))*60+Number(start.slice(3))+minutes; return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'); };
-function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOptions=[]} = {}) {
+function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOptions=[],lunchChoices=[]} = {}) {
   const membership=sharedProfiles?require('./registry-users.cjs').join(tabs,sharedProfiles):null;
   if(membership)tabs=membership.tabs;
   const model=read(tabs), t=model.tables;
   const settings=new Map();
   for(const row of tabs['Trip setup'].slice(1)) {assert.ok(!settings.has(row[0]),'Duplicate trip setting');settings.set(row[0],row[1]);}
-  const settingNames=new Set(['Trip code','Trip name','Trip name (中文)','Home airport','Default timezone','Languages','Source format','Images','Pre-trip connection','Quiz themes','Data feed endpoint','Quiz results endpoint','Dinner votes endpoint']);
+  const settingNames=new Set(['Trip code','Trip name','Trip name (中文)','Home airport','Default timezone','Languages','Source format','Images','Pre-trip connection','Quiz themes','Data feed endpoint','Quiz results endpoint','Dinner votes endpoint','Lunch votes endpoint']);
   for(const key of settings.keys())assert.ok(settingNames.has(key),'Unknown trip setting');
   const code=settings.get('Trip code'), name=settings.get('Trip name'), nameZh=settings.get('Trip name (中文)'), timezone=settings.get('Default timezone');
   assert.ok(code && name && nameZh && timezone,'Missing bilingual trip setup');
@@ -32,7 +32,7 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOpt
   for(const event of model.events)assert.ok(groups.has(event.Party),'Unprepared event party');
   const trip={days:[],sections:{overview:{title:[name,nameZh],mapProvider:'google',flightPortraits:'required',participants:t.Participants.map(p=>({id:p['Participant ID'],name:pair(p,'Name','姓名'),...(p['Portrait asset']?{image:p['Portrait asset']}:{})}))},route:{},arrival:{},stays:{},bookings:{flights:[]}},images:{},schedules:{}};
   if(backupOptions.length)trip.sections.overview.backupOptions=backupOptions;
-  for(const [setting,key]of [['Data feed endpoint','dataFeed'],['Dinner votes endpoint','dinnerVoting']])if(settings.get(setting))trip.sections.overview[key]={endpoint:settings.get(setting)};
+  for(const [setting,key]of [['Data feed endpoint','dataFeed'],['Dinner votes endpoint','dinnerVoting'],['Lunch votes endpoint','lunchVoting']])if(settings.get(setting))trip.sections.overview[key]={endpoint:settings.get(setting)};
   for(const media of t.Media)trip.images[media['Asset ID']]={path:media.URL,alt:pair(media,'Alt','替代文字'),credit:media.Credit,source:media['Source URL']};
   const costByStay=new Map(model.costs.map(c=>[c.stayId,c.cost]));
   for(const stay of t.Stays) {
@@ -89,17 +89,18 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOpt
         route.journey??=[];route.journey.push({id:e['Event ID'],placement:'end',title:[from.Name+' → '+p.Name,from['名称']+' → '+p['名称']],suggestedStart:e.start,suggestedArrival:clockEnd(e.start,e.minutes),...(e.Note&&e['备注']?{note:pair(e,'Note','备注')}:{}),legs:[{from:pair(from,'Name','名称'),to:pair(p,'Name','名称'),mode:['Travel','交通'],duration:[e.minutes+' min',e.minutes+' 分钟'],map:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.Name)}]});
         eventLocations.set(e['Event ID'],{date:d.Date,journey:e['Event ID']});continue;
       }
-      const choices=t['Dinner Choices'].filter(c=>c['Event ID']===e['Event ID']);
+      const choices=(e.Kind==='lunch'?lunchChoices:t['Dinner Choices']).filter(c=>c['Event ID']===e['Event ID']);
       if(choices.length){
-        assert.ok(e.Kind==='dinner'&&e.Party==='all'&&!route.dinner,'Only one prepared shared dinner ballot per day');
+        assert.ok(['lunch','dinner'].includes(e.Kind)&&e.Party==='all'&&!route[e.Kind],'Only one shared ballot per meal per day');
         const categories=new Map();
         for(const choice of choices){
           const place=places.get(choice['Place ID']),key=JSON.stringify(pair(choice,'Cuisine','菜系'));
           if(!categories.has(key))categories.set(key,[pair(choice,'Cuisine','菜系'),[]]);
           categories.get(key)[1].push({id:choice['Choice ID'],name:pair(place,'Name','名称'),dish:pair(choice,'Note','备注'),queue:['',''],source:place['Map URL']||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place.Name)});
         }
-        route.dinner={id:e['Event ID'],timing:{start:e.start,minutes:e.minutes},suggestedStart:e.start,origin:pair(p,'Name','名称'),city:places.get(d['City ID']).Name,intro:pair(e,'Note','备注'),directionLabel:['Find restaurant','查找餐厅'],groups:[...categories.values()]};
-        eventLocations.set(e['Event ID'],{date:d.Date,dinner:e['Event ID']});continue;
+        const origin=e.Kind==='lunch'?places.get(events[events.indexOf(e)-1]?.['Place ID']):p;assert.ok(origin,'Meal poll needs a prepared preceding location');
+        route[e.Kind]={...(e.Kind==='lunch'?{meal:'lunch'}:{}),id:e['Event ID'],timing:{start:e.start,minutes:e.minutes},suggestedStart:e.start,origin:pair(origin,'Name','名称'),city:places.get(d['City ID']).Name,intro:pair(e,'Note','备注'),directionLabel:['Find restaurant','查找餐厅'],groups:[...categories.values()]};
+        if(e.Kind==='dinner'){eventLocations.set(e['Event ID'],{date:d.Date,dinner:e['Event ID']});continue;}
       }
       const placeArticles=t.Reading.filter(a=>a['Place ID']===e['Place ID']);
       const articles=placeArticles.filter(a=>!articleLocations.has(a['Article ID']));
@@ -157,7 +158,7 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOpt
   const output=projectExport(data);checkPrivacy(output,{includePublicFlightDetails:true});
   assert.equal(eventLocations.size,model.events.length,'Lost event during preview compilation');
   assert.equal(articleLocations.size,t.Reading.length,'Lost reading during preview compilation');
-  const report={previewOnly:true,productionReady:false,events:eventLocations.size,flights:t.Flights.length,passengers:t.Passengers.length,stays:t.Stays.length,reservations:t.Reservations.length,articles:articleLocations.size,questions:t['Quiz Questions'].length,themes:banks.size,media:t.Media.length,photos:t.Photos.length,dinnerChoices:t['Dinner Choices'].length,limitations:['No shared Registry/People join yet','No live refresh or write-back service','Availability and travel links are unverified, so scheduling stays disabled','Placeholder document URLs are not real tickets','City-wide reading currently uses the arrival context disclosure','Dinner ballots use the shared component; shared saving still needs Google activation','Stay clocks and costs render; room counts remain source-only','Illustrations demonstrate galleries; no verified attraction photography','No actual expenditure source configured','Browser QA remains outstanding']};
+  const report={previewOnly:true,productionReady:false,events:eventLocations.size,flights:t.Flights.length,passengers:t.Passengers.length,stays:t.Stays.length,reservations:t.Reservations.length,articles:articleLocations.size,questions:t['Quiz Questions'].length,themes:banks.size,media:t.Media.length,photos:t.Photos.length,dinnerChoices:t['Dinner Choices'].length,lunchChoices:lunchChoices.length,limitations:['No shared Registry/People join yet','No live refresh or write-back service','Availability and travel links are unverified, so scheduling stays disabled','Placeholder document URLs are not real tickets','City-wide reading currently uses the arrival context disclosure','Dinner ballots use the shared component; shared saving still needs Google activation','Stay clocks and costs render; room counts remain source-only','Illustrations demonstrate galleries; no verified attraction photography','No actual expenditure source configured','Browser QA remains outstanding']};
   report.profileSource=membership?'registry-joined-staging':'legacy-trip-people';
   if(membership)report.limitations[0]='Shared user join tested; Registry Sheet write/read-back and production cutover remain pending';
   return {data:output,report,model,...(membership?{members:membership.members}:{})};

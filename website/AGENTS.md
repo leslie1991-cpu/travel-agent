@@ -37,6 +37,15 @@ workbooks. Keep quiz/owner-editor scopes unchanged. Preserve content, strict
 schema/privacy, source-set identity, acknowledged counts and conflict checks.
 Report Google activation and actual browser QA separately from synthetic tests.
 
+Prepared lunch polls reuse the shared Food choices component and retained lunch
+stop. Follow the lunch extension in ../docs/dinner-voting.md: optional
+overview.lunchVoting uses a separate fixed Lunch Votes writer/profile of the
+same service source. Keep dinner headers/history/default configuration intact;
+meal identity isolates browser state, DOM controls, fingerprints and retries.
+Votes remain preferences, never bookings or itinerary edits. Do not enable a
+service or populate real-trip alternatives without prepared source and actual
+deployment/browser verification.
+
 ## Optional coordinated same-day saves
 
 The latest authorized build adds a separate, disabled immediate mode described
