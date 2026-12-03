@@ -6,6 +6,12 @@ rules and image/artwork files. Sheet asset references select those hosted files.
 Human summaries and machine exports derive from the same authoritative tables.
 Do not maintain a second editable machine copy or introduce per-trip code.
 
+The target is [one shared app workbook plus one workbook per trip](shared-trip-data-architecture.md).
+Extend the existing Registry for cross-trip metadata and shared display profiles;
+trip rosters reference those people by stable ID. Keep booking evidence, trip
+content, finance queries and narrow service results in their trip workbooks.
+The standalone dummy People table is not an implemented shared-profile join.
+
 ## Prototype available for inspection
 
 Leslie subsequently provided a blank workbook. The new
