@@ -82,6 +82,12 @@ Use native keyboard-operable disclosures and buttons. Selecting the name/tick ro
 the chooser and restores summary focus. The separate portrait action opens the
 information dialog without changing the selected user. Escape closes it and restores focus;
 clicking outside closes it. Only one header disclosure should be open at once.
+The profile and hamburger share a native exclusive disclosure group. Close the
+peer synchronously on summary activation, with a toggle fallback for programmatic
+opening; do not rely solely on queued toggle events. Outside taps, Escape and
+switching Overview/Day/Bookings/About dismiss either menu, with summary focus
+restored on Escape. Keep this behavior in the shared header initialization,
+independent of which view is visible.
 Use restrained spacing, shared type/color tokens, 44px header/option targets,
 normal focus styles and both light/dark palettes. Hide the redundant decorative
 brand image on narrow phones to make room; retain the app name. Header reflow
