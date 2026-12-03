@@ -12,7 +12,8 @@ registry. Inspect existing tables and preserve their records before any migratio
 | Table | Authoritative data |
 | --- | --- |
 | Trip Registry | Stable trip ID/code, bilingual display names, route, workbook reference, supported source-format version and explicit visibility/cancellation overrides |
-| People | Stable person ID, bilingual display name and portrait asset reference |
+| Users | Stable user ID, bilingual display name and portrait asset reference |
+| Profile media | Shared portrait asset URL, bilingual alt text, credit and source; image files remain in GitHub/site assets |
 | App settings | Site-wide content/settings, such as branding and home-airport identity, where the setting genuinely applies across trips |
 | Travel history | User-supplied completed visits, person references and precise supplied geographic granularity; geography files remain assets |
 | Schema reference | Generated/reviewed documentation of the GitHub schema contract, not another independently editable schema definition |
@@ -23,7 +24,7 @@ is generated/cache metadata, not another editable date source. Existing Past
 Trips records must survive migration; do not automatically delete or rewrite
 them to introduce this classification.
 
-People is a display-profile directory. The private Google-account allowlist and
+Users is a display-profile directory. The private Google-account allowlist and
 permission enforcement remain server-owned configuration, separate from public
 profile export. A selected person, a name, a portrait or a client-supplied role
 never authenticates an editor. No credentials belong in the workbook/export.
@@ -53,7 +54,7 @@ these sources to show the larger portrait, personal quiz results, trips attended
 and upcoming trips. Record participation/attendance separately from scheduling:
 an old date and a roster entry alone do not establish that the person attended.
 Keep quiz scores and attendance counters derived; do not maintain copies in
-People. Local-only results must remain visibly distinct from acknowledged shared
+Users. Local-only results must remain visibly distinct from acknowledged shared
 results, and unprepared data is unknown rather than a fabricated zero.
 
 Trip-specific media remain here; shared portraits belong to the shared profile
@@ -64,7 +65,7 @@ or duplicate shared portrait references across editable rosters.
 ## Read, edit and migration contract
 
 The generic website loader reads the shared Registry, resolves the selected
-trip's source version/workbook, joins its participant references to People,
+trip's source version/workbook, joins its participant references to Users,
 validates all sources/references, then builds the shared renderer model. Human
 summaries and public JSON derive from those same records. Shared source changes
 must invalidate dependent output; unresolved or inconsistent references block
@@ -80,12 +81,17 @@ history, conflict checks and Undo. Independent raw owner grid edits are not made
 atomic by ScriptLock; maintenance coordination remains required. Master profile
 editing and trip scheduling are separate write scopes.
 
-The current dummy workbook is a standalone design demonstration. Its People
-table must become a reference-based trip roster when this shared design is
-implemented. Its local names are not evidence that the shared join is active.
+The current dummy workbook is a standalone design demonstration. Its legacy
+People table must become a reference-based Participants roster after the shared
+Users directory is written and verified. Its local names are not evidence that
+the shared source is active. `registry-users.cjs` now validates the shared tables,
+joins explicit membership for the preview, and stages a lossless profile move.
+The tests establish cross-trip propagation and exact public-output preservation;
+they do not establish a completed Google Sheets migration. See
+[the Registry users contract](registry-users.md).
 Do not register or publish it, migrate live trip data, or duplicate the Registry
-merely to demonstrate this architecture. First implement and test the shared
-join, full trip reader, source-field preservation and one-authority cutover.
+merely to demonstrate this architecture. Complete the full trip reader,
+source-field preservation and one-authority cutover.
 Then verify that fresh Sheet edits render through the existing app, with real
 Google/service and browser checks. Keep PR #11 draft and external plugin sync
 pending; this design decision authorizes no merge or publication.

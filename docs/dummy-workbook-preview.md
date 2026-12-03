@@ -65,8 +65,11 @@ the real attraction-photo rules. Document URLs remain clearly illustrative.
 The normalized workbook is not ready to replace production data yet. In
 particular:
 
-- The shared Registry/People join and per-trip membership cutover are unfinished.
-  The demo still reads its local People table.
+- The Registry-owned Users join is implemented and tested for preview inputs;
+  the actual Sheet migration and production membership cutover are unfinished.
+  The live dummy Sheet and current preview still use the retained local People
+  source until Registry access and shared write/read-back work. See
+  [Registry users](registry-users.md).
 - City-wide reading currently appears inside the arrival context disclosure.
   A dedicated, compact reading presentation needs further review.
 - Restaurant alternatives render as links; the normalized voting adapter is not

@@ -10,7 +10,10 @@ The target is [one shared app workbook plus one workbook per trip](shared-trip-d
 Extend the existing Registry for cross-trip metadata and shared display profiles;
 trip rosters reference those people by stable ID. Keep booking evidence, trip
 content, finance queries and narrow service results in their trip workbooks.
-The standalone dummy People table is not an implemented shared-profile join.
+The standalone dummy People table remains the retained source until the
+Registry-owned Users migration is verified. A shared-profile preview join and
+lossless staging adapter are now tested; see [Registry users](registry-users.md).
+This does not establish a completed Sheet or production source cutover.
 
 ## Prototype available for inspection
 

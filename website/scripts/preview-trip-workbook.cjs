@@ -10,7 +10,9 @@ const pair = (row, en, zh) => [row[en], row[zh]];
 const types = {flight:['Flight','航班'],transfer:['Transfer','接送'],rest:['Rest','休息'],attraction:['Visit','参观'],lunch:['Food','用餐'],dinner:['Food','用餐'],hotel_return:['Stay','住宿'],check_out:['Stay','住宿']};
 const themeLabels = {customs:['Culture and customs','文化与习俗'],architecture:['Architecture','建筑'],history:['History','历史'],geography:['Geography','地理'],food:['Food','美食'],attractions:['Attractions','景点']};
 const clockEnd = (start, minutes) => { const n=Number(start.slice(0,2))*60+Number(start.slice(3))+minutes; return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'); };
-function compile(tabs, {retrievedAt} = {}) {
+function compile(tabs, {retrievedAt,sharedProfiles} = {}) {
+  const membership=sharedProfiles?require('./registry-users.cjs').join(tabs,sharedProfiles):null;
+  if(membership)tabs=membership.tabs;
   const model=read(tabs), t=model.tables;
   const settings=new Map();
   for(const row of tabs['Trip setup'].slice(1)) {assert.ok(!settings.has(row[0]),'Duplicate trip setting');settings.set(row[0],row[1]);}
@@ -124,7 +126,9 @@ function compile(tabs, {retrievedAt} = {}) {
   assert.equal(eventLocations.size,model.events.length,'Lost event during preview compilation');
   assert.equal(articleLocations.size,t.Reading.length,'Lost reading during preview compilation');
   const report={previewOnly:true,productionReady:false,events:eventLocations.size,flights:t.Flights.length,passengers:t.Passengers.length,stays:t.Stays.length,reservations:t.Reservations.length,articles:articleLocations.size,questions:t['Quiz Questions'].length,themes:banks.size,media:t.Media.length,photos:t.Photos.length,dinnerChoices:t['Dinner Choices'].length,limitations:['No shared Registry/People join yet','No live refresh or write-back service','Availability and travel links are unverified, so scheduling stays disabled','Placeholder document URLs are not real tickets','City-wide reading currently uses the arrival context disclosure','Dinner options render as links; the normalized voting adapter is not connected','Stay check-in/out clocks and room counts need the normalized hotel adapter','Illustrations demonstrate galleries; no verified attraction photography','No actual expenditure source configured','Browser QA remains outstanding']};
-  return {data:output,report,model};
+  report.profileSource=membership?'registry-joined-staging':'legacy-trip-people';
+  if(membership)report.limitations[0]='Shared user join tested; Registry Sheet write/read-back and production cutover remain pending';
+  return {data:output,report,model,...(membership?{members:membership.members}:{})};
 }
 function build(tabs, outputDirectory, options) {
   const result=compile(tabs,options), target=path.resolve(outputDirectory), repo=path.resolve(__dirname,'../..');
@@ -143,7 +147,7 @@ function build(tabs, outputDirectory, options) {
   return result;
 }
 if(require.main===module) {
-  const [input,output,retrievedAt]=process.argv.slice(2);assert.ok(input&&output&&retrievedAt,'Usage: node preview-trip-workbook.cjs evaluated-tabs.json website/.private/dummy-preview/site ORIGINAL_CAPTURE_TIME_ISO');
-  console.log(JSON.stringify(build(JSON.parse(fs.readFileSync(input,'utf8')),output,{retrievedAt}).report,null,2));
+  const [input,output,retrievedAt,shared]=process.argv.slice(2);assert.ok(input&&output&&retrievedAt,'Usage: node preview-trip-workbook.cjs evaluated-tabs.json website/.private/dummy-preview/site ORIGINAL_CAPTURE_TIME_ISO [registry-profiles.json]');
+  console.log(JSON.stringify(build(JSON.parse(fs.readFileSync(input,'utf8')),output,{retrievedAt,...(shared?{sharedProfiles:JSON.parse(fs.readFileSync(shared,'utf8'))}:{})}).report,null,2));
 }
 module.exports={compile,build};

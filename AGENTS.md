@@ -177,6 +177,17 @@ authorized build. Keep restricted-access review paused and external plugin sync 
 
 ## Current integration source preparation
 
+Leslie's instruction: "move users to Registry level". The existing shared
+Registry workbook owns the canonical Users directory and shared portrait
+references/metadata. Per-trip Participants contains only stable user references,
+trip order and explicit participation status; readable names/photos are derived.
+Do not maintain editable profile copies in each trip, infer identities from
+names, infer attendance from dates or treat a selected profile as authentication.
+Preserve booking-specific evidence names and existing stable IDs. Write and
+verify the shared directory before removing the old trip-owned records; access
+failure is not permission to discard them. The tested preview join and staging
+adapter do not establish that the actual Sheet migration has occurred.
+
 Leslie has asked to settle the Sheet architecture before further legacy-layout
 integration. Follow [the workbook redesign](docs/workbook-redesign.md): populated
 synthetic prototype first, then one authoritative table contract, compatible

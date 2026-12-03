@@ -17,7 +17,7 @@ focus return, one-open-header-panel behavior, mobile reflow, both languages and
 themes. Use the shared typography/spacing roles and an accessible close control;
 avoid oversized stat cards, decorative empty space and all-caps labels.
 
-Names/portraits come from shared People. Trip lists join each trip's participant
+Names/portraits come from Registry-owned Users and Profile media. Trip lists join each trip's participant
 references and canonical dates. A past date plus a planned roster entry does not
 prove attendance: only source-confirmed participation may count as attended.
 Retain planned/cancelled/unconfirmed distinctions. Completed travel-history
@@ -25,7 +25,7 @@ places belong to the person explicitly linked in that source; do not attribute
 one person's visits to every profile.
 
 Quiz completion, best scores and ranking derive from validated per-trip/theme
-results, never editable counters in People. Identify the trip and result scope.
+results, never editable counters in Users. Identify the trip and result scope.
 Browser-local progress remains labelled as local, and missing shared records
 must not imply that someone never participated. Use acknowledged service results
 for shared comparisons; do not invent a cross-trip rank by summing incompatible
