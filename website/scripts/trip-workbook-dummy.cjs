@@ -153,7 +153,7 @@ function source(){
 function dummy(){
   const result=base.demo(source()),t=result.tabs;
   t['Trip setup'][2][1]='Harbor City · four fictional days';
-  t['Trip setup'].push(['Pre-trip connection','flight-connection','Source record only; does not create Day 0'],['Quiz themes','6 × 10 questions','Culture/customs, architecture, history, geography, food and attractions']);
+  t['Trip setup'].push(['Pre-trip connection','flight-connection','Source record only; does not create Day 0'],['Quiz themes','6 × 10 questions','Culture/customs, architecture, history, geography, food and attractions'],['Trip name (中文)','港湾城 · 四天虚构行程','Bilingual preview title; fictional demonstration only']);
   t.Availability.push(['event-1-5-all','2099-04-01','14:00','16:30',60,'yes','unverified','https://example.org/demo-evidence','','Fictional window; not a verified opening time.'],['event-2-4-all','2099-04-02','09:00','17:00',60,'yes','unverified','https://example.org/demo-evidence','','Retained skipped garden; do not delete it.'],['event-3-2-parents','2099-04-03','09:30','12:00',60,'yes','unverified','https://example.org/demo-evidence','','Parents branch only.']);
   t['Travel links'].push(['example-museum','example-cafe','day-2',30,'walk','unverified','https://example.org/demo-evidence'],['example-cafe','example-hotel','day-2',15,'walk','unverified','https://example.org/demo-evidence'],['example-hotel','garden-hotel','day-3',30,'taxi','unverified','https://example.org/demo-evidence'],['garden-hotel','arrival-airport','day-4',45,'taxi','unverified','https://example.org/demo-evidence']);
   t.Checks.find(r=>r[0]==='Photo references')[2]='Six illustrative references; no verified photographs';
