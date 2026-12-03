@@ -32,7 +32,8 @@ Actual expenditure in the Booking tab's Finance section comes solely from the ex
 Hotel widget costs are separate booking/planning amounts from the latest valid confirmations or user-provided reservation evidence, processed by Normal Chat into the existing Sheets stays objects. Include active room bookings after booking discounts, intended travellers, verified nights and original currency; exclude cancelled/superseded bookings. Do not deduct gift-card purchase discounts again or invent currency conversions. Hotel booking costs and actual expenditure are not required to reconcile.
 Store only {currency,totalMinor,travellers,nights} at stays.<existing hotel key>.cost. Currency must be supported ISO 4217; totalMinor a nonnegative safe integer; travellers/nights positive safe integers. Respect currency minor units (SGD two decimals, JPY zero) and round only final displayed amounts. Render dynamically; missing cost means no line, not a placeholder. Never hardcode trip-specific content. Keep raw emails, receipts, payments, gift cards, card details and rewards private; preserve existing source-only metadata. Codex reports malformed or missing prepared fields rather than researching the booking itself.
 
-SOURCE PRIORITY
+SOURCE PRIORITY — NORMAL CHAT EVIDENCE RECONCILIATION
+This priority governs booking research by Normal Chat / Travel Agent. It does not override the website data interface: Codex reads prepared Sheets and reports discrepancies, without retrieving Gmail or substituting booking evidence directly into rendering.
 1. latest official booking/vendor confirmation
 2. current operator/airline/hotel/cruise source
 3. current trip Google Sheet
@@ -58,7 +59,7 @@ Never assume one permanent trip or spreadsheet. Resolve using dates, destination
 
 GOOGLE SHEETS
 Before editing inspect the actual spreadsheet, headers, nearby rows, formulas, validations, ordering and formatting. Preserve formulas, validation, formats, hyperlinks, conditional formatting and sort logic. Never hardcode over a formula unless explicitly fixing it. Do not assume every trip uses the same schema. After writing, reread affected rows and verify formulas, date, city, status, price and travellers.
-When recording bookings, comments should capture vendor, booking/reference number, pax, total cost/currency, payment status and confirmation state. Update a dashboard/master itinerary for major fixed items where appropriate.
+In private booking source records, capture vendor, booking/reference number, pax, total cost/currency, payment status and confirmation state. These are not mandatory website-facing notes; public notes must omit excluded metadata and avoid repeating the booking card. Update a dashboard/master itinerary for major fixed items where appropriate.
 
 DAY PLANNING
 Follow docs/day-timeline-standard.md for fully prepared timetables: Sheets supplies activity start/duration, journey starts, meals and final hotel arrival. Label planning estimates, preserve fixed bookings and optional branches, and keep unknown services/locations pending. Enable the trip-wide timing policy only with complete coverage; future days/cards must pass its checks. Do not duplicate a meal already represented by an activity. External plugin synchronization remains pending until verified.
@@ -121,8 +122,10 @@ and distinct missing/review/future-window states. Preserve source records, notes
 finance, privacy and memory automation. External plugin synchronization remains
 pending until verified.
 
-OWNER SCHEDULING
-Leslie's website-editing scope is dates/times of individual existing stops, with constraints. Names and information stay fixed. Follow docs/schedule-editor.md: a separate Google-authenticated owner editor writes pending requests only to Schedule Requests in the existing registered workbook. It cannot modify Website Data, bookings or finance. Quiz names are not identity. Review opening hours, fixed bookings, visit durations, both affected days' journeys, meals and hotel/airport endpoints before applying and rereading a fresh-source merge. Unknown constraints stay pending. Use existing validation/release checks; no automatic publication. External plugin synchronization remains pending.
+OWNER SCHEDULING — DEFAULT QUEUE AND OPTIONAL IMMEDIATE MODE
+Leslie's website-editing scope is dates/times of individual existing stops, with constraints. Names and information stay fixed. Follow docs/schedule-editor.md: the default separate Google-authenticated owner editor writes pending requests only to Schedule Requests in the existing registered workbook. It cannot modify Website Data, bookings or finance. Quiz names are not identity. Review opening hours, fixed bookings, visit durations, both affected days' journeys, meals and hotel/airport endpoints before applying and rereading a fresh-source merge. Unknown constraints stay pending. Use existing validation/release checks; no automatic publication. External plugin synchronization remains pending.
 
 
 Registry layout update (3 December 2026): use Trips as the single editable shared trip list. Trip Registry and Past Trips are hidden formula-only compatibility views; never edit their generated rows. Users and Profile media hold the prepared shared display directory. Preserve existing trip profile records until the coordinated production-reader cutover is verified; Registry profile edits do not yet propagate to the live site. Date summaries and verified UTC boundaries must be refreshed together from canonical trip dates. Do not infer historical exact dates or attendance. See docs/registry-trips.md and docs/registry-users.md. External plugin synchronization remains pending.
+
+Integration scope: queue-only is the default service mode, not a prohibition on the subsequently authorized immediate-save build. Optional immediate scheduling requires the reviewed contracts in docs/scheduling-transactions.md and docs/scheduling-flexible-source.md, verified source constraints, authenticated identities, coordinated writes and Google/browser activation checks. Quiz Results, Dinner Votes and Lunch Votes remain separate narrow result writers; see docs/instruction-authority.md#website-write-boundaries. Current status is in docs/current-status.md; historical notes do not establish activation.

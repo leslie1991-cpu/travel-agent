@@ -5,7 +5,7 @@ interface; the existing finance query is the sole actual-expenditure source.
 Keep the website and Leslie Travel Agent separate. Do not create another
 application, database, receipt dashboard or independently evolving rule set.
 
-Read AGENTS.md first for conflict resolution, then GPT_Instructions.txt and
+Read AGENTS.md and docs/instruction-authority.md first for ownership and conflict resolution, then GPT_Instructions.txt and
 Travel_Spreadsheet_Operating_Rules.md for travel operations, and
 website/STYLE-GUIDE.md and website/README.md for application/data contracts.
 Preserve travel memories and their existing automation.
@@ -55,8 +55,10 @@ No plugin capabilities or memories were modified by this documentation change.
 `website/scripts/build-travel-rules.cjs` exports `build(repositoryRoot, exactSHA)`
 and `verify(package, repositoryRoot)`. It reads canonical files from the exact
 Git object, not an uncommitted working copy, and records SHA-256/byte counts.
-The package contains AGENTS.md, GPT_Instructions.txt,
-Travel_Spreadsheet_Operating_Rules.md, website/STYLE-GUIDE.md and this procedure.
+The package files are listed in docs/instruction-manifest.json at that same
+commit, including the permanent website design rules moved out of AGENTS.md.
+Historical commits without a manifest retain the original five-file package.
+Do not omit a newly extracted rule file from the manifest.
 Keep generated packages private or as derived release artifacts, not a second
 editable instruction set. Size is reported without truncation; the installed
 plugin's instruction/context limits remain unverified.

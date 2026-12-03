@@ -1,0 +1,31 @@
+# Current integration status
+
+This is the status entry point for the PR #11 development work, updated
+3 December 2026. It records implementation evidence, not a live deployment claim.
+Keep this summary current when new evidence supersedes an older blocker.
+
+| Area | Current boundary |
+| --- | --- |
+| Production | v74 is the user-reported release. This cleanup has not reverified the live site or published changes. |
+| Shared Registry | Trips, Users and Profile media were written/read back. Old Trip Registry and Past Trips remain hidden formula-only compatibility views. Metadata and named-tab reads work; an isolated tab-list failure is not a workbook access blocker. |
+| Production trip sources | JP3/CN4 retain Website Data. Stable stop IDs and display-card bindings are prepared; normalized migration/cutover is pending. |
+| Dummy foundation | 30 normalized tabs, 37 Plan events, four days, shared Registry profiles, four optional backup choices, and prepared lunch/dinner polls. See the foundation record for source evidence. |
+| Dummy preview | Shared rendering and synthetic regression checks are implemented. The local preview is snapshot-only. The latest lunch capture is one full live read, not paired release evidence; the earlier paired backup reads are historical. |
+| Runtime refresh | Read-only feed code exists. A deployed/configured/verified dummy feed and production cutover are pending. |
+| Quiz | Local progress and v2 acknowledged service code exist. Existing real-trip endpoints alone do not prove this branch's service upgrade or cross-device activation. |
+| Food choices | Shared lunch/dinner UI and isolated result writers exist. No dummy lunch endpoint is configured; Google activation/browser verification remain pending. |
+| Scheduling | Default queue plus disabled normalized immediate/flexible adapters exist. Real constraints/routes, remaining structured integration, Google identity/write/read-back and browser verification are required before activation. Backup selection/swapping remains disabled. |
+| Review and release | Browser QA remains pending under the session policy block. No full integration release packet is certified. Restricted-access review stays paused. |
+| Plugin | Dynamic GitHub retrieval and installed instruction synchronization remain unverified/pending. |
+
+See [foundation](trip-table-foundation.md), [Registry trips](registry-trips.md),
+[Registry profiles](registry-users.md), [activation](table-feed-activation.md)
+and [handover gate](handover-gate.md) for the exact contracts and evidence needed.
+Private local capture paths are not evidence access for Work Chat. A completed
+release handover needs an exact candidate SHA, fresh source checks, trusted
+baseline/approval provenance, publisher access and actual verification outcomes.
+
+The longer [build record](sync-build-status.md), [backlog](integration-backlog.md)
+and [former agent status notes](integration-state-notes.md) retain dated details.
+Read them as implementation history where they describe older access blockers,
+tab counts, prototype states or future work that has since been implemented.

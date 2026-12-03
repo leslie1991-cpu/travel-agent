@@ -1,5 +1,9 @@
 # Dummy workbook → existing app preview
 
+> Historical research / implementation record. Statements below describe their
+> recorded stage, not current activation or permanent restrictions. Start with
+> [current status](current-status.md) and the [documentation guide](README.md).
+
 This is a local rendering experiment, not the production reader/writer cutover.
 Use the isolated fictional workbook
 `1pdTdGp4cdbzhH67KXUbftrlMc6hicQmrEswirOH86sU`. Do not register it as a live

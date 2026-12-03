@@ -1,5 +1,9 @@
 # Historical morning handover — PR #11
 
+> Historical research / implementation record. Statements below describe their
+> recorded stage, not current activation or permanent restrictions. Start with
+> [current status](current-status.md) and the [documentation guide](README.md).
+
 PR: https://github.com/leslie1991-cpu/travel-agent/pull/11 (draft).
 Branch: `feat/low-friction-sync`, based on merged PR #10.
 

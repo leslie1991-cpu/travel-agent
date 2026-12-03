@@ -3,11 +3,21 @@ on:
   pull_request:
     paths:
       - 'website/**'
+      - 'docs/**'
+      - 'scripts/check-repository-docs.cjs'
+      - '*.md'
+      - 'GPT_Instructions.txt'
+      - 'memory/**'
       - '.github/workflows/website-ci.yml'
   push:
     branches: [main]
     paths:
       - 'website/**'
+      - 'docs/**'
+      - 'scripts/check-repository-docs.cjs'
+      - '*.md'
+      - 'GPT_Instructions.txt'
+      - 'memory/**'
       - '.github/workflows/website-ci.yml'
   workflow_dispatch:
 permissions:

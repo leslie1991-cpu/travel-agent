@@ -1,5 +1,9 @@
 # Blank-canvas trip workbook demonstration
 
+> Historical research / implementation record. Statements below describe their
+> recorded stage, not current activation or permanent restrictions. Start with
+> [current status](current-status.md) and the [documentation guide](README.md).
+
 The user supplied a blank workbook for a concrete trip-level design review.
 This is a fictional demonstration, not a new registered trip source. JP3, CN4,
 their original finance queries and the published website were not changed.

@@ -85,7 +85,7 @@ in dated rows. Preserve all existing stops and optional/deferred plans. The
 local sync command/watch mode uses fresh reads, private audit baselines and the
 existing export/privacy rules; it never writes Sheets or publishes the site.
 Work Chat owns authorized publication through the existing release workflow.
-# Bilingual website parity
+## Bilingual website parity
 
 English and Chinese must convey the same itinerary, optional plans and practical
 caveats. Use bilingual pairs for day/overview titles and visible guide research,
@@ -121,7 +121,9 @@ actual Apps Script deployment and successful cross-phone verification.
 
 ## Owner scheduling requests
 
-Leslie clarified: editing means times and days of individual existing stops, with constraints; names and information are fixed. Follow docs/schedule-editor.md. The separate Google-authenticated owner service writes only pending requests to Schedule Requests in the existing registered workbook. It does not write Website Data. Requests do not authorize removing visits, moving fixed bookings or guessing routes. Review opening hours, durations, reservations, predecessor/successor connections on both days, meals and hotel/airport endpoints before applying a fresh-source merge. Reread and validate actual source writes before marking a request applied. Keep requests/raw data out of GitHub and public trip exports. External plugin synchronization remains pending.
+Leslie clarified: editing means times and days of individual existing stops, with constraints; names and information are fixed. Follow docs/schedule-editor.md. The default separate Google-authenticated owner service writes only pending requests to Schedule Requests in the existing registered workbook. It does not write Website Data. Requests do not authorize removing visits, moving fixed bookings or guessing routes. Review opening hours, durations, reservations, predecessor/successor connections on both days, meals and hotel/airport endpoints before applying a fresh-source merge. Reread and validate actual source writes before marking a request applied. Keep requests/raw data out of GitHub and public trip exports. External plugin synchronization remains pending.
 
 
 Registry layout update (3 December 2026): use Trips as the single editable shared trip list. Trip Registry and Past Trips are hidden formula-only compatibility views; never edit their generated rows. Users and Profile media hold the prepared shared display directory. Preserve existing trip profile records until the coordinated production-reader cutover is verified; Registry profile edits do not yet propagate to the live site. Date summaries and verified UTC boundaries must be refreshed together from canonical trip dates. Do not infer historical exact dates or attendance. See docs/registry-trips.md and docs/registry-users.md. External plugin synchronization remains pending.
+
+Integration scope: queue-only is the default service mode, not a prohibition on the subsequently authorized immediate-save build. Optional immediate scheduling requires the reviewed contracts in docs/scheduling-transactions.md and docs/scheduling-flexible-source.md, verified source constraints, authenticated identities, coordinated writes and Google/browser activation checks. Quiz Results, Dinner Votes and Lunch Votes remain separate narrow result writers; see docs/instruction-authority.md#website-write-boundaries. Current status is in docs/current-status.md; historical notes do not establish activation.

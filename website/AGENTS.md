@@ -1,3 +1,4 @@
+<!-- Scope: website development; repository-wide rules remain in ../AGENTS.md. -->
 # Travel site data
 
 Follow [STYLE-GUIDE.md](STYLE-GUIDE.md) when changing the renderer or designing site components.
@@ -5,9 +6,9 @@ Read [design quality](../docs/design-quality.md) for the research and enforcemen
 boundaries. The Node suite and release checker enforce source design contracts;
 actual browser geometry, bilingual layout and visual review remain required.
 
-- For every new site feature, put trip-specific content and settings in the trip's Google Sheet under `Website Data`. Use the Trip Registry for trip registration and site-wide trip metadata. Keep the shared renderer generic.
+- For every new site feature, put trip-specific content and settings in the trip's authoritative Google Sheet format: production `Website Data`, or the reviewed normalized dummy table contract. Do not create competing editable sources. Use the Trip Registry for trip registration and site-wide trip metadata. Keep the shared renderer generic.
 - The authorized [workbook redesign](../docs/workbook-redesign.md) is the target for subsequent integration. Current production still reads Website Data; Prototype-prefixed tabs are excluded. Change the production source format only through the documented single-authority reader/writer cutover and preservation gates.
-- Keep image files in site storage. Put their paths and bilingual alt text in `Website Data`.
+- Keep image files in site storage. Put their paths and bilingual alt text in the authoritative trip source format.
 - Keep the [shared Website Schema](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=786202617) and automated schema current when adding a feature. Run `node scripts/prepare-release.cjs` as the publish packaging preflight, using direct Google Sheets access or two fresh independent connector reads as documented in README.md.
 
 ## Compact mobile rows
@@ -17,16 +18,17 @@ actual browser geometry, bilingual layout and visual review remain required.
 ## Optional shared quiz results
 
 Follow [quiz results sync](../docs/quiz-results-sync.md). Only the fixed Quiz Results
-tab is writable through the reviewed Apps Script service. Keep Website Data,
+tab is writable through the quiz Apps Script service. Other services retain their
+separate [write boundaries](../docs/instruction-authority.md#website-write-boundaries). Keep Website Data,
 bookings, finance and documents read-only from the browser. Optional
 overview.quiz.sync.endpoint is a real, verified deployment URL, never a token or
 a placeholder. Do not claim activation before actual Google deployment and
 CORS/CSP plus two-browser write/read-back tests. Keep local-only fallback and
 strict schema/privacy/preservation gates.
 
-## Owner scheduling requests
+## Default owner scheduling requests
 
-Follow [owner scheduling](../docs/schedule-editor.md). The authorized scope is individual stops' dates and times, with constraints; names and information remain read-only. A separate Google-authenticated owner service may write pending requests only to Schedule Requests in the existing registered workbook, never Website Data, bookings or finance. Strict source/request validation, fixed-flight locks, conflict checks and constraint review precede any actual source merge. Requests stay pending until opening hours, fixed bookings, journeys, meals and hotel/airport endpoints are reviewed and the source update reread and validated. Keep quiz sync separate. No automatic live publication.
+Follow [owner scheduling](../docs/schedule-editor.md). The authorized scope is individual stops' dates and times, with constraints; names and information remain read-only. The default separate Google-authenticated owner service may write pending requests only to Schedule Requests in the existing registered workbook, never Website Data, bookings or finance. Strict source/request validation, fixed-flight locks, conflict checks and constraint review precede any actual source merge. Requests stay pending until opening hours, fixed bookings, journeys, meals and hotel/airport endpoints are reviewed and the source update reread and validated. Keep quiz sync separate. No automatic live publication.
 
 ## Dinner voting
 

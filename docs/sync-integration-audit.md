@@ -1,5 +1,9 @@
 # Website–Sheets integration audit
 
+> Historical research / implementation record. Statements below describe their
+> recorded stage, not current activation or permanent restrictions. Start with
+> [current status](current-status.md) and the [documentation guide](README.md).
+
 > Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
 
 

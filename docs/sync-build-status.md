@@ -1,5 +1,9 @@
 # Integration build status
 
+> Historical research / implementation record. Statements below describe their
+> recorded stage, not current activation or permanent restrictions. Start with
+> [current status](current-status.md) and the [documentation guide](README.md).
+
 > Latest dummy foundation: 30 normalized tabs and a Registry profile join passed
 > paired live reads, strict public projection and full-table preservation.
 > Five fictional route points, a scoped profile popup and four separate backup
