@@ -322,3 +322,14 @@ or unknown cabins retain the neutral cabin icon and existing Missing indicator.
 Keep the shared 14px size, current color, compact labels and passenger-row columns
 identical across all trips and day/Bookings views; do not distinguish tiers only
 by color or infer the aircraft layout from these symbolic cabin icons.
+
+## Portrait sizing in menus
+
+Shared avatars use one square `--avatar-size` for both axes and their min/max
+bounds, with a fixed flex basis and circular crop. Use the same component for
+menu/profile/flight/voter portraits; adjust the size variable for each context.
+Full-width popup action rules must target direct row actions, never nested avatar
+buttons. Trip-menu portraits retain their compact spacing, circular rim and
+separate profile-inspection action. The design gate rejects the original broad
+popup width rule and loss of shared square bounds. Browser geometry still needs
+verification at phone/desktop widths, in both languages and themes.

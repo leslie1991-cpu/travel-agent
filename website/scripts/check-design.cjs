@@ -195,6 +195,11 @@ function auditSource(html) {
     const declarations = rules.filter(rule => rule.selectors.includes(selector)).flatMap(rule => rule.declarations).filter(item => item.property === property);
     if (!declarations.length || declarations.some(item => item.value !== expected)) fail('component-binding', selector + ' must use shared ' + property + ' = ' + expected);
   };
+  // Portraits are fixed square controls even inside full-width dropdown rows.
+  for (const property of ['inline-size','block-size','min-inline-size','max-inline-size','min-block-size','max-block-size']) binding('.trip-avatar', property, 'var(--avatar-size,24px)');
+  binding('.trip-avatar', 'aspect-ratio', '1');
+  binding('.trip-avatar', 'flex', '0 0 var(--avatar-size,24px)');
+  for (const rule of rules) if (rule.selectors.includes('.popup button') && rule.declarations.some(item => ['width','inline-size'].includes(item.property) && item.value === '100%')) fail('avatar-layout', 'Full-width popup actions must not target nested portrait buttons');
   binding('.attraction-guide .guide-section>summary', 'font-size', 'var(--text-main)');
   binding('.attraction-guide .guide-section>summary', 'font-weight', 'var(--weight-medium)');
   binding('.attraction-guide .guide-section-body p', 'font-size', 'var(--text-main)');
