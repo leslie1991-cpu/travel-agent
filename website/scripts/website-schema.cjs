@@ -38,7 +38,7 @@ const shapes = {
   'bookingChecklist.items[].record': 'kind date number stay',
   'bookingChecklist.items[].documents[]': 'name url status',
   'bookings.hotel': 'address addressZh breakfast breakfastZh cancellation cancellationZh checkIn checkInZh checkOut checkOutZh dates name nameZh phone phoneHref voucher',
-  'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope aircraftLayout',
+  'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope aircraftLayout checkInUrl',
   'bookings.flights[].aircraftLayout': 'seatGroups',
   'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh portrait',
   arrival: 'cityGuide regionGuide topicGuides journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
@@ -305,6 +305,11 @@ function sectionKeys(sections, trip, options) {
   quizVersions(sections, trip);
   for (const [index, flight] of (sections.bookings?.flights ?? []).entries()) {
     const at = trip + '/bookings.flights[' + index + ']';
+    if (flight.checkInUrl !== undefined) {
+      url(flight.checkInUrl, at + '.checkInUrl');
+      const target = new URL(flight.checkInUrl);
+      assert.ok(!target.username && !target.password, 'Check-in link must not contain credentials: ' + at);
+    }
     if (flight.aircraftLayout !== undefined) {
       flightLayout(flight.aircraftLayout, at + '.aircraftLayout');
       const letters = new Set(flight.aircraftLayout.seatGroups.flat()), assigned = new Set();

@@ -60,7 +60,9 @@ function auditRenderedUI() {
     const vertical = [style.paddingTop, style.paddingBottom].map(parseFloat);
     const horizontal = [style.paddingLeft, style.paddingRight].map(parseFloat);
     const gap = parseFloat(style.columnGap || style.gap);
-    if (vertical.some(value => value < 4 || value > 8) || horizontal.some(value => value < 8 || value > 12) || !Number.isFinite(gap) || gap < 4 || gap > 8) add(failures, 'compact-action-spacing', button, index);
+    const compact = !!button.closest('.flight-passenger');
+    const [blockMin, blockMax, inlineMin, inlineMax, gapMin, gapMax] = compact ? [2, 4, 5, 7, 3, 5] : [4, 8, 8, 12, 4, 8];
+    if (vertical.some(value => !Number.isFinite(value) || value < blockMin || value > blockMax) || horizontal.some(value => !Number.isFinite(value) || value < inlineMin || value > inlineMax) || !Number.isFinite(gap) || gap < gapMin || gap > gapMax) add(failures, 'compact-action-spacing', button, index);
     if (rect(button).height < 28 || rect(button).width < 24) add(failures, 'compact-seat-target', button, index);
     if (outer) {
       const cardBox = rect(outer), buttonBox = rect(button), outerStyle = getComputedStyle(outer);
@@ -71,9 +73,17 @@ function auditRenderedUI() {
   });
   [...document.querySelectorAll('.flight-card')].filter(visible).forEach((card, index) => {
     const rows = [...card.querySelectorAll('.flight-passenger')].filter(visible);
+    const selectors = ['.flight-seat', '.flight-cabin', '.flight-actions>.action', '.flight-checkin-control'];
+    const fields = rows.map(row => selectors.map(selector => row.querySelector(selector)).filter(Boolean));
+    fields.forEach((items, rowIndex) => {
+      if (items.length !== 4) { add(failures, 'passenger-fields-missing', card, index, { row: rowIndex }); return; }
+      const boxes = items.map(rect), centers = boxes.map(box => box.top + box.height / 2);
+      if (Math.max(...centers) - Math.min(...centers) > 2) add(failures, 'passenger-actions-one-line', card, index, { row: rowIndex });
+      if (boxes.some((box, column) => column && box.left < boxes[column - 1].right - 1)) add(failures, 'passenger-actions-overlap', card, index, { row: rowIndex });
+    });
     if (rows.length < 2 || !CSS.supports('grid-template-columns', 'subgrid')) return;
-    for (let column = 1; column < 4; column++) {
-      const positions = rows.map(row => row.children[column]?.getBoundingClientRect().left).filter(Number.isFinite);
+    for (let column = 0; column < selectors.length; column++) {
+      const positions = fields.map(items => items[column]?.getBoundingClientRect().left).filter(Number.isFinite);
       if (positions.length === rows.length && Math.max(...positions) - Math.min(...positions) > 2) add(failures, 'passenger-column-alignment', card, index, { column });
     }
   });

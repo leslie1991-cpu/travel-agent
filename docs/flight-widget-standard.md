@@ -6,34 +6,33 @@ Use the shared `flightCards` and `flightPassenger` renderer in
 
 Each passenger row keeps this order:
 
-1. Passenger name.
-2. Seat icon and recorded seat. Always make a recorded seat a compact
-   native button opening that flight's shared seating popup. A missing seat
-   retains the icon and dotted Missing / 缺失 capsule.
-3. A distinct cabin icon and the short recorded cabin label, or the icon
-   followed by the same dotted Missing / 缺失 capsule. Never infer a cabin from
-   an unrecognized code or status.
-4. A manual Check in / 值机 toggle for every passenger. Use a dotted outline
-   initially, a bold solid outline and tick when marked done, and allow undo.
-5. An E-ticket / 电子机票 action at the end. An existing authorized ticket URL
-   remains a normal working link. Without a ticket, show a disabled button with
-   a dotted outline and an accessible missing-ticket label; never create an
-   empty URL, fake link or placeholder PDF.
+1. Passenger name and prepared portrait.
+2. Seat icon and recorded seat, as the shared native seating-popup button;
+   missing seats retain their dotted indicator and accessible Missing label.
+3. Cabin icon and compact Eco/Biz/Prem label (Chinese keeps its short cabin
+   label), with the full recorded class in the accessible label. Never infer it.
+4. E-ticket / 电子机票: existing authorized link, or the disabled dotted action
+   when no ticket is prepared. Never invent a PDF or URL.
+5. Split Check in / 值机: the main link opens the prepared airline check-in page
+   before completion, then the passenger's recorded ticket PDF after completion
+   (inactive if absent). Its small adjacent tick button independently marks done
+   or undoes it. Opening either link never changes completion state.
 
-Keep the approved collapsible flight header, date/time line, reference grouping
-and compact passenger layout. Keep Check in and E-ticket together in the existing
-action column; wrap the action pair within that column on narrow screens rather
-than adding a fifth column or horizontal scrolling. Omit baggage, fare codes, confirmation status and
-the word Class. Do not add Seats not on file or another flight-wide missing-seat
-message: the per-passenger indicator already communicates the gap. Preserve
-source data and existing export/privacy rules; these display placeholders do
-not create or modify any Sheet fields.
+Seat, cabin, E-ticket and Check in occupy separate aligned columns on **one
+line**, across passengers and booking groups. Do not stack the two actions or
+place Check in before E-ticket. Use shared compact padding/type and the same
+component everywhere. On narrow cards the name/portrait occupies a line above
+those four fields; the controls stay together. Compact Missing indicators may
+show a dotted dash at narrow widths while retaining the full accessible Missing
+text and tooltip; source values stay absent. Do not shrink font sizes, clip names,
+truncate control labels or introduce horizontal scrolling to force a fit.
 
-Align the name, seat, cabin and E-ticket columns across every passenger and
-booking group in a flight. Use the shared flight-wide grid and nested subgrids
-where supported, with the existing wrapping row as a compatibility fallback.
-Let long names wrap within their column without shifting other passengers'
-seat or cabin positions. Keep the ticket action at the row's end.
+Keep the approved collapsed flight header, date/time line and reference grouping.
+Omit baggage, fare codes, confirmation status and the word Class. Full names,
+cabin values and metadata remain intact in source. No flight-wide missing-seat
+notice or duplicate booking widget is needed. Use the flight-wide grid and nested
+subgrids for consistent columns; the action wrapper contributes no extra layout
+column or wrapping flex group.
 
 `node website/scripts/test-website.cjs` runs the mechanical checks through
 `test-renderer.cjs`. They cover multiple synthetic carriers, both languages,
@@ -56,8 +55,8 @@ passengers in different booking groups. Do not add a separate Our seats action
 or another action row. Pre-trip cards have no seat diagram; recorded seats can
 still open the assignment summary.
 Keep buttons in the existing seat column, with a quiet solid border, shared
-6px/10px inner-padding, 6px icon gap and the dense 28px minimum target height.
-Use the shared support typography and visible keyboard focus; expose
+3px/6px passenger-row inner-padding, 4px icon gap and the dense 28px minimum target height.
+Use the shared compact-label typography and visible keyboard focus; expose
 `aria-haspopup="dialog"` and a bilingual seating accessible name. Missing seats
 remain noninteractive. Unknown layouts keep the same seat buttons and open the
 recorded assignment summary with a concise bilingual diagram-unavailable notice.
@@ -166,15 +165,18 @@ or PR update does not publish the website.
 
 The user explicitly selected **Mark done manually**. The shared flight passenger
 component gives every passenger, including pre-trip/connecting passengers and
-rows with missing seat/cabin/ticket fields, the same Check in toggle. This marks
+rows with missing seat/cabin/ticket fields, the same split Check in action. Its small adjacent tick button marks
 an airline check-in the user has already completed; it does not perform airline
-check-in or verify airline status. Tapping again undoes the mark.
+check-in or verify airline status. Tapping the tick again undoes the mark. The
+main link always performs navigation independently of that manual control.
 
-Use a native button with a passenger-specific accessible name and `aria-pressed`.
+Use a native link for an available destination and a disabled button when absent.
+Use a separate native tick button with a passenger-specific accessible name and
+`aria-pressed` for completion; never nest interactive elements.
 The pending outline is dotted; completion uses a bold solid outline and the
 shared tick icon. Reserve the same border width and tick slot in both states to avoid a jump.
-Use existing theme, type, spacing and dense-target tokens. Keep E-ticket as the
-final action and all existing seat/cabin/missing/document behavior intact.
+Use existing theme, type, spacing and dense-target tokens. Keep E-ticket immediately before
+Check in and all existing seat/cabin/missing/document behavior intact.
 
 This increment stores only a version and boolean in first-party localStorage,
 under a hashed exact trip/flight/date/booking-group/passenger identity. It does
@@ -191,7 +193,18 @@ this device** (or **this visit only** when persistence is unavailable). These
 marks do not write Sheets or sync to another device/person. Sheets remains the
 booking-data authority. Shared operational check-in state needs a separately
 reviewed source and narrow writer; existing quiz/voting/editor endpoints must not
-be repurposed. No new source fields or Sheet writes are introduced here.
+be repurposed. Only the prepared destination URL is Sheet-owned; the manual
+completion boolean remains browser-local.
+
+Flight `checkInUrl` is an optional public HTTPS URL without embedded credentials.
+The normalized table source uses optional **Flight services**, columns **Flight
+ID, Check-in URL**, keyed by an existing flight identity; blank means unavailable.
+Do not derive an airline URL from a flight-number prefix in renderer code. Before
+completion the main action uses only this prepared airline URL. After completion
+it uses only that passenger's existing authorized `ticket` link; if absent it is
+inactive. A ticket PDF is not asserted to be a boarding pass. Never substitute
+receipts, Gmail or invented PDFs, or change Drive sharing. Preserve E-ticket as
+an independent action immediately before Check in and preserve existing manual markers.
 
 `test-flight-checkin.cjs` exercises shipped rendering/click handlers, completion,
 undo, reload, same-origin tab updates, identity isolation, storage failures,

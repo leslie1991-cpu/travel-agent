@@ -36,7 +36,7 @@ function renderer(functions, additions = {}, language = 'en') {
   context.dinnerVoteStates=new Map();
   context.flightCheckInStates=new Map();
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','flightCheckInScope','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','flightCheckInScope','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -488,12 +488,13 @@ function checkAirlinePassengerStandard() {
           assert.ok(row.includes(ctx.lineIcon('seat') + person.seat.replace(/^(\d+)\s*([A-Z])$/i, '$1 $2') + '</button>'), 'Recorded seat has its icon, readable spacing and consistent button');
         }
         if (index % travellers.length < 3) {
-          const label = (language === 'en' ? ['Business', 'Economy', 'Premium Economy'] : ['商务舱', '经济舱', '豪华经济舱'])[index % travellers.length];
+          const label = (language === 'en' ? ['Biz', 'Eco', 'Prem'] : ['商务舱', '经济舱', '豪华经济舱'])[index % travellers.length];
           assert.ok(row.includes(ctx.lineIcon('cabin') + label + '</span>'), 'Each recorded class has its own icon and short label');
         }
         if (person.ticket) {
           assert.match(row, /href="https:\/\/example.org\/ticket\?a=1&amp;b=2"/);
-          assert.ok(row.endsWith((language === 'en' ? 'E-ticket' : '电子机票') + '</a></span>'), 'Ticket is the final action');
+          assert.ok(row.includes((language === 'en' ? 'E-ticket' : '电子机票') + '</a>'), 'Ticket remains a working action');
+          assert.ok(row.indexOf('class="action"')<row.indexOf('class="flight-checkin-control"'),'E-ticket precedes Check in');
         }
         assert.deepEqual(slots, expected, 'Name, seat, class, ticket slots remain present and ordered for every passenger');
         const missingFields=Number(!person.seat)+Number(index%travellers.length>=3);
@@ -503,7 +504,8 @@ function checkAirlinePassengerStandard() {
         if(!person.ticket){
           assert.match(row,/<button type="button" class="action" data-missing="true" disabled aria-label=/);
           assert.doesNotMatch(row, /href=/, 'Missing ticket is never a fake or empty link');
-          assert.ok(row.endsWith((language==='en'?'E-ticket':'电子机票')+'</button></span>'));
+          assert.ok(row.includes((language==='en'?'E-ticket':'电子机票')+'</button>'));
+          assert.ok(row.indexOf('class="action"')<row.indexOf('class="flight-checkin-control"'));
         }else assert.doesNotMatch(row,/data-missing="true"/);
 
       }
@@ -543,7 +545,7 @@ function checkAirlinePassengerStandard() {
   assert.deepEqual(calls,combinations.map(person=>person.id));
   assert.match(html,/\.flight-missing\{[^}]*border:1px dotted[^}]*border-radius:999px/,'Missing values retain the dotted capsule');
   assert.match(html,/\.flight-passenger \.action\[data-missing\]\{[^}]*border:1px dotted/,'Missing tickets retain the dotted button outline');
-  assert.match(html,/\.flight-passengers\{[^}]*grid-template-columns:minmax\(0,1fr\) max-content fit-content\(24%\) fit-content\(28%\)/,'Names can wrap while seat, cabin and ticket columns stay aligned');
+  assert.match(html,/\.flight-passengers\{[^}]*grid-template-columns:minmax\(0,1fr\) repeat\(4,max-content\)/,'Names can wrap while seat, cabin, ticket and Check in columns stay aligned');
   assert.match(html,/\.flight-passengers \.flight-party\{[^}]*grid-template-columns:subgrid/,'Booking groups share the same passenger column widths');
   assert.match(html,/\.flight-passengers \.flight-passenger\{[^}]*grid-template-columns:subgrid/,'Passenger rows inherit the flight-wide columns');
   console.log('All-airline passenger standard passed in day and Bookings views, both languages, with missing and mixed classes.');
@@ -646,7 +648,7 @@ function checkFlightFinanceAndJourneys() {
   for (const language of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = language;
     const output = ctx.flightCards();
-    assert.equal((output.match(language === 'en' ? />Economy<\/span>/g : />经济舱<\/span>/g) ?? []).length, 3, 'Cabin appears in each passenger row');
+    assert.equal((output.match(language === 'en' ? />Eco<\/span>/g : />经济舱<\/span>/g) ?? []).length, 3, 'Cabin appears in each passenger row');
     assert.equal((output.match(/class="flight-cabin"[^>]*><svg/g) ?? []).length, 3, 'Each cabin label has its own class icon');
     for (const reference of output.matchAll(/<div class="flight-party"><p>([\s\S]*?)<\/p>/g)) {
       assert.doesNotMatch(reference[1], /flight-cabin/, 'Booking reference line contains no shared class label');

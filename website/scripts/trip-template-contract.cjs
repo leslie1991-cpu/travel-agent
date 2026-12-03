@@ -4,6 +4,7 @@ const {order,layouts,demo}=require('./trip-workbook-demo.cjs');
 const {headers:profileHeaders}=require('./registry-users.cjs');
 const version='trip-tables-preview-1';
 const extensions={
+ 'Flight services':['Flight ID','Check-in URL'],
  Participants:profileHeaders.Participants,
  'Place coordinates':['Place ID','Latitude','Longitude','Status','Source URL'],
  'Plan origins':['Event ID','Original day'],
@@ -12,6 +13,7 @@ const extensions={
 };
 const identities={Plan:[12],Days:[7],Places:[8],Flights:[6],'Flight Groups':[2],Passengers:[4,5],Stays:[13],Reservations:[8],Reading:[7],Media:[0],Photos:[0,2],People:[3],Groups:[0,1],'Dinner Choices':[7],'Quiz Questions':[0],Documents:[0],Availability:[0,1],'Travel links':[0,1,2],'Trip setup':[0],Participants:[0],'Place coordinates':[0],'Plan origins':[0],'Backup options':[0]};
 identities['Lunch Choices']=[7];
+identities['Flight services']=[0];
 const sourceTables=Object.keys(identities);
 const derivedTables=order.filter(name=>!sourceTables.includes(name));
 const identity=(name,row)=>JSON.stringify(identities[name].map(c=>String(row[c]??'')));
@@ -76,6 +78,11 @@ function inspect(tabs,{sharedProfiles}={}){
   const city=byPlace.get(p['City ID']);assert.ok(city?.Kind==='city','Missing backup city');
   backupOptions.push({id,placeId:place,name:[p.Name,p['名称']],city:[city.Name,city['名称']],dates:candidates.map(d=>d.Date),minutes,setting,note:[en,zh],evidence,source});
  }
+ const flightServices=Object.fromEntries((tables['Flight services']??[]).map(([id,url])=>{
+  assert.ok(model.tables.Flights.some(f=>f['Flight ID']===id),'Unknown flight service identity');
+  if(url!==''){const parsed=new URL(url);assert.ok(parsed.protocol==='https:'&&!parsed.username&&!parsed.password,'Invalid airline check-in URL');}
+  return [id,url];
+ }));
  const lunchChoices=(tables['Lunch Choices']??[]).map(row=>Object.fromEntries(extensions['Lunch Choices'].map((key,i)=>[key,row[i]])));
  for(const choice of lunchChoices){
   const event=events.get(choice['Event ID']),place=byPlace.get(choice['Place ID']);
@@ -85,7 +92,7 @@ function inspect(tabs,{sharedProfiles}={}){
   assert.ok(['Cuisine','菜系'].every(key=>typeof choice[key]==='string'&&choice[key].trim()),'Missing bilingual lunch cuisine');
   assert.ok(['Note','备注'].every(key=>typeof choice[key]==='string'),'Invalid lunch notes');
  }
- return {version,source,base,model,members,coordinates,origins,backupOptions,lunchChoices,profileSource:shared?'registry':'legacy-trip',sharedProfiles:shared?sharedProfiles:undefined};
+ return {version,source,base,model,members,coordinates,origins,backupOptions,lunchChoices,flightServices,profileSource:shared?'registry':'legacy-trip',sharedProfiles:shared?sharedProfiles:undefined};
 }
 function ownership(){
  return {version,tables:Object.fromEntries([...order,...Object.keys(extensions)].map(name=>[name,{role:name==='People'?'legacy-profile-or-derived-cache':sourceTables.includes(name)?'authoritative':'derived-or-documentation',keyColumns:identities[name]??[],columns:extensions[name]??demo().tabs[name][0]}])),

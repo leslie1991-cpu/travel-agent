@@ -431,6 +431,12 @@ names (`en`/`zh`), assigned `seat`, `bookingCode` and e-ticket `ticket` under
 `trips.<slug>.sections.bookings.flights[].travellers[]`. It does not grant access
 to linked tickets. Cabin, baggage, status and stable traveller IDs remain
 supported metadata. The optional traveller `portrait` is a resolvable image key;
+`checkInUrl` is an optional prepared HTTPS airline check-in URL without embedded
+credentials. Normalized dummy workbooks use optional Flight services (Flight ID,
+Check-in URL). The shared action opens this page before manual completion and the
+passenger's recorded ticket PDF after completion, or remains inactive if absent.
+The adjacent tick toggles device-local completion independently; see the flight
+standard.
 `aircraftLayout` contains only prepared `seatGroups` (nonempty groups of unique
 uppercase seat letters). These public presentation fields do not authorize
 additional personal information or grant PDF access. Follow the

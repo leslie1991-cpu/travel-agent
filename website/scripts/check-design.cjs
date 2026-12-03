@@ -137,6 +137,7 @@ function auditSource(html) {
   };
   const bounds = {
     '--compact-action-pad-block': [4, 8], '--compact-action-pad-inline': [8, 12], '--compact-action-gap': [4, 8],
+    '--flight-action-pad-block': [2, 4], '--flight-action-pad-inline': [5, 7], '--flight-action-gap': [3, 5],
     '--card-action-inset': [8, 16], '--card-action-space-before': [6, 12], '--card-action-space-after': [6, 12],
     '--action-size-compact': [32, 36], '--action-size-dense': [24, 32], '--action-size-nav': [40, 48],
     '--focus-width': [2, 3], '--focus-offset': [2, 4]
@@ -203,6 +204,10 @@ function auditSource(html) {
   binding('button.flight-seat', 'min-height', 'var(--action-size-dense)');
   binding('button.flight-seat', 'font-size', 'var(--text-support)');
   binding('button.flight-seat', 'font-weight', 'var(--weight-label)');
+  binding('.flight-passenger button.flight-seat', 'padding', 'var(--flight-action-pad-block) var(--flight-action-pad-inline)');
+  binding('.flight-passenger button.flight-seat', 'gap', 'var(--flight-action-gap)');
+  binding('.flight-passenger button.flight-seat', 'font-size', 'var(--text-label)');
+  binding('.flight-actions', 'display', 'contents');
   binding('.flight-passenger .action', 'min-height', 'var(--action-size-dense)');
   binding('.flight-passenger .action', 'justify-self', 'stretch');
   binding('.booking-secondary>summary', 'min-height', 'var(--action-size-dense)');

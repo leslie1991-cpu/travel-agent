@@ -102,7 +102,7 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 
 - Trip-menu participant portraits follow each trip's date/code as a compact, source-ordered stack of 24px circles, overlapping by 6px with a 2px rim matching the row background. Keep the trip link as the touch/keyboard target; portraits are not separate tiny buttons. Missing photos render empty outlined circles, without invented faces or initials. Use accessible bilingual names and a compact extra-person count after four portraits. Keep the current-trip tick immediately after the portrait stack using the normal row gap; never add an auto margin or expanding spacer there. Keep the popup compact (280px maximum, capped to the viewport) and preserve 44px trip-row targets. Trip code/date metadata uses a smaller 0.68rem regular weight so the trip name and portraits remain primary. Keep the entire row usable on a narrow screen; truncate only a long trip name. When the menu content width is 280px or less, compact the date from `Dec '26` to `Dec26`; retain the fuller date at wider widths and an accessible month/year label in both cases. Apply the same date format to archived trips. Membership, order and image keys come from Sheets, never booking-name inference or hardcoded trip branches. Images stay in GitHub; preserve the original app picture when preparing portrait crops.
 
-- For every passenger, retain the seat icon, cabin icon and final E-ticket position even when data is absent. Show a compact dotted capsule labelled Missing / 缺失 beside a missing seat or cabin icon. Render an absent ticket as a disabled E-ticket button with a dotted outline and an accessible missing-ticket label, without a URL. Valid values and ticket links keep the normal style. Do not repeat a flight-wide missing-seat notice or invent missing data.
+- For every passenger, retain the seat icon, cabin icon and E-ticket-before-Check-in position even when data is absent. Show a compact dotted capsule labelled Missing / 缺失 beside a missing seat or cabin icon. Render an absent ticket as a disabled E-ticket button with a dotted outline and an accessible missing-ticket label, without a URL. Valid values and ticket links keep the normal style. Do not repeat a flight-wide missing-seat notice or invent missing data.
 
 - Controls with the same purpose must use the same wording, icon, typography, size and spacing across trips and views. Do not vary the visible label merely because the underlying provider differs. All hotel map actions use “Find stay” / “查找住宿”. Preserve accurate distinctions when actions differ, including required destination-search labels for unverified journey links. Implement shared controls through reusable components.
 - Exclude Singapore home/departure/return weather from every trip’s weather display and aggregate temperature range. Preserve destination-specific weather on arrival and departure days and keep the source data unchanged.
@@ -117,8 +117,8 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 - Follow the "no ai slop" rule in [AGENTS.md](../AGENTS.md#website-design). Itinerary notes supplement booking cards rather than repeating their fields; keep useful exceptions and connections concise in both languages.
 - Render Agent Recommendation as a short list of natural advice, following AGENTS.md; omit the fixed ahead/behind/looking-ahead headings. Existing structured Sheet fields may remain for compatibility. Do not invent filler to populate them.
 - Show one flight widget for a flight on a given day. When a timeline flight matches that day's booking widget, retain its unique notes and transport context without repeating its heading or timing in another card. Keep the timeline card when there is no matching booking widget.
-- The approved flight widget is the standard in both day and Bookings views: rounded collapsible card, bold flight number and route, secondary date/time line, small chevron and a light divider above each booking group. Show each reference once, then compact passenger rows with a seat icon and number and a small E-ticket button aligned at the end when available. Retain wrapping at narrow widths so names, seats and document controls remain usable. Do not repeat flight metadata in passenger rows or surrounding notes; preserve missing-value notices and source records.
-- Use this compact passenger row: name, seat icon, spaced seat number/letter (for example, 12 A), then a distinct cabin icon and short Business/Economy label, followed by the E-ticket action when available. Put class on every relevant passenger row, never beside the booking reference. Omit fare codes and the word Class, and never infer missing seats or classes. Keep baggage allowance and confirmation status hidden and preserve all metadata in the source records. Show names, recorded seat icons/numbers, booking references and E-ticket buttons; use the per-passenger dotted Missing / 缺失 indicators defined below. Never infer missing passenger details.
+- The approved flight widget is the standard in both day and Bookings views: rounded collapsible card, bold flight number and route, secondary date/time line, small chevron and a light divider above each booking group. Show each reference once, then compact passenger rows with a seat icon and number and a small E-ticket button followed by Check in. Keep seat, cabin and both actions on one aligned line; move the name/portrait above it on narrow cards. Do not repeat flight metadata in passenger rows or surrounding notes; preserve missing-value notices and source records.
+- Use this compact passenger row: name, seat icon, spaced seat number/letter (for example, 12 A), then a distinct cabin icon and short Biz/Eco label, followed by E-ticket then Check in. Retain the full cabin in the accessible label and source. Put class on every relevant passenger row, never beside the booking reference. Omit fare codes and the word Class, and never infer missing seats or classes. Keep baggage allowance and confirmation status hidden and preserve all metadata in the source records. Show names, recorded seat icons/numbers, booking references and E-ticket buttons; use the per-passenger dotted Missing / 缺失 indicators defined below. Never infer missing passenger details.
 - When a journey already explains a transfer, retain useful transfer notes without adding another card for the same trip. For hotel arrivals, show the journey and then check-in; avoid a separate luggage-drop journey that duplicates arrival at the hotel.
 - When a check-in stop matches the booked hotel and date, show its accommodation card once at that stop, with only incremental notes alongside it. Keep source booking records complete. Show daily walking totals once; do not repeat estimate-only walking accordions at every stop. Retain practical access, terrain, stairs and rest information.
 - Overview hotel metadata contains only the bed icon, shortened hotel name, current/total night count with a night label, and available destination temperature, all on one line. Omit payment, shortlist and confirmation/pending labels, including status suffixes embedded in display names. Keep hotel name, night count and temperature adjacent and left-aligned as one compact group; put any spare space after the temperature. Neither the name nor its containing hotel group may flex-grow and push the following field away. Reserve count and temperature space; truncate only the hotel name. Keep booking/payment states in the expanded hotel card and preserve source records. Scope block-layout rules to outer overview columns; never force every nested span into a block.
@@ -289,10 +289,22 @@ an authenticated, constraint-reviewed scheduling action is available.
 ## Flight check-in action
 
 Follow [the flight contract](../docs/flight-widget-standard.md#manual-check-in-marks).
-Keep Check in and E-ticket in one wrapping action group in the existing fourth
-passenger column. The native Check in toggle uses the shared label typography,
-dense target, restrained inner padding and theme colors. Its two-pixel dotted
-outline becomes a two-pixel solid ink outline plus the shared tick when complete;
-reserve the border width so the button does not jump. Show the device/visit scope
-once per expanded flight, never as repeated passenger-row advice. Keep the
-existing missing-seat/cabin/ticket behavior and E-ticket at the end.
+Use one aligned row for **seat → cabin → E-ticket → Check in**. Eco/Biz/Prem are
+passenger-row display labels only; full cabin names remain in source, accessible
+labels and the seat popup. Give each field a shared grid column; never stack or
+wrap the two actions within a final flex column. At narrow card widths put the
+portrait/name above the four controls. Narrow missing indicators may use a dotted
+dash with the full Missing text preserved accessibly and in the tooltip.
+
+The main Check in link and adjacent native completion button are siblings within
+one restrained outline. Use shared label typography, dense targets, inner padding
+and theme colors. The dotted outline becomes a bold solid outline plus tick when
+marked done. Reserve the same dimensions in both states. Link navigation never
+toggles the mark. A missing destination disables only the main action; the manual
+toggle remains usable. Keep device/visit scope once per expanded flight.
+
+The aligned flight passenger controls use the scoped `--flight-action-pad-block`
+(3px), `--flight-action-pad-inline` (6px) and `--flight-action-gap` (4px) tokens,
+with compact-label type and the retained 28px minimum seat target. Other seat
+actions retain their existing compact spacing. The rendered audit checks all
+four fields for one-line alignment and overlap, plus shared column alignment.

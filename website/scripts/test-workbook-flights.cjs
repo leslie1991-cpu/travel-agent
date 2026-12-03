@@ -7,7 +7,7 @@ const {compareItineraries,enforcePreservation}=require('./itinerary-diff.cjs');
 const clone=value=>structuredClone(value);
 const rows=fixture(),cell=rows.findIndex(row=>row[11]==='bookings'),bookings=JSON.parse(rows[cell][12]);
 bookings.flights=[{
-  date:'2030-04-01',departureTerminal:'T1',label:'Fictional outbound',number:'ZZ101',route:'AAA → BBB',routeZh:'甲 → 乙',time:'08:00–10:00',scope:'pre-trip',
+  date:'2030-04-01',departureTerminal:'T1',label:'Fictional outbound',number:'ZZ101',route:'AAA → BBB',routeZh:'甲 → 乙',time:'08:00–10:00',scope:'pre-trip',checkInUrl:'https://example.org/airline/check-in',
   aircraftLayout:{seatGroups:[['A','B','C'],['D','E','F']]},
   preTrip:true,status:'synthetic confirmed',aircraft:'Fictional plane',departureAirport:'AAA',arrivalAirport:'BBB',departureTerminalName:'Synthetic T1',arrivalTerminalName:'Synthetic T2',durationMinutes:120,connectionMinutes:0,
   travellers:[

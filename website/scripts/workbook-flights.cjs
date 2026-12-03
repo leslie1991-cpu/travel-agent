@@ -6,7 +6,7 @@ const {shapes} = require('./website-schema.cjs');
 const {sourceFields} = require('./source-metadata.cjs');
 const copy = value => structuredClone(value);
 const maps = {
-  Flights: {date:'Date', departureTerminal:'Departure terminal', label:'Label', number:'Number', route:'Route', routeZh:'路线', time:'Time', scope:'Scope'},
+  Flights: {date:'Date', departureTerminal:'Departure terminal', label:'Label', number:'Number', route:'Route', routeZh:'路线', time:'Time', scope:'Scope', checkInUrl:'Check-in URL'},
   Passengers: {id:'Participant ID', en:'Name', zh:'姓名', baggage:'Baggage', cabin:'Cabin', seat:'Seat', status:'Status', ticket:'E-ticket URL', portrait:'Portrait asset'},
   'Flight Metadata': {preTrip:'Pre-trip', status:'Status', aircraft:'Aircraft', departureAirport:'Departure airport', arrivalAirport:'Arrival airport', departureTerminalName:'Departure terminal name', arrivalTerminalName:'Arrival terminal name', durationMinutes:'Duration minutes', connectionMinutes:'Connection minutes'},
   'Passenger Metadata': {confirmationEmail:'Confirmation email', fareClass:'Fare code', cabinBaggage:'Cabin baggage', checkedBaggage:'Checked baggage', seatSelection:'Seat selection'},

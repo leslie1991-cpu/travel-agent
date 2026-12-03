@@ -4,6 +4,7 @@ const copy=value=>JSON.parse(JSON.stringify(value));
 const {dummy}=require('./trip-workbook-dummy.cjs'),users=require('./registry-users.cjs'),contract=require('./trip-template-contract.cjs'),feed=require('./table-feed.cjs');
 const staged=users.stage(dummy().tabs),tabs=staged.tabs,shared=staged.shared;
 require('./trip-workbook-backups.cjs').addBackups(tabs);
+tabs['Flight services']=[contract.extensions['Flight services'],['flight-out','https://example.org/check-in']];
 tabs['Lunch Choices']=[contract.extensions['Lunch Choices'],['','Local','本地菜','Noodles','面食','event-2-3-all','example-cafe','choice-cafe'],['','Grill','烧烤','Grilled dishes','烧烤菜品','event-2-3-all','example-grill','choice-grill']];
 tabs['Trip setup'].find(row=>row[0]==='Source format')[1]=contract.version;
 tabs['Place coordinates']=[contract.extensions['Place coordinates'],
@@ -16,6 +17,7 @@ const options={publicFlightDetails:true,now:Date.parse('2026-12-03T10:00:02Z')};
 const envelope=(t=tabs,s=shared,time='2026-12-03T10:00:00Z')=>({v:1,trip:'demo',tabs:t,sharedProfiles:s,retrievedAt:time});
 const first=envelope(),second=envelope(tabs,shared,'2026-12-03T10:00:01Z'),frozen=JSON.stringify(first),baseline=feed.read(first,options);
 const result=feed.prepare(first,second,baseline,options);
+assert.equal(result.data.sections.bookings.flights[0].checkInUrl,'https://example.org/check-in','Prepared flight services reach the validated public projection');
 assert.equal(JSON.stringify(first),frozen);assert.equal(result.report.events,37);
 assert.equal(result.data.sections.overview.participants.length,4);
 const lunch=result.data.sections.route['2099-04-02'].lunch;assert.equal(lunch.meal,'lunch');assert.deepEqual(lunch.timing,{start:'12:15',minutes:90});assert.equal(result.data.sections.route['2099-04-02'].stops.filter(s=>s.sourceId===lunch.id).length,1);
@@ -232,3 +234,13 @@ assert.equal(decode(lunchContext.doPost({postData:{contents:JSON.stringify(lunch
 assert.equal(decode(lunchContext.doPost({postData:{contents:JSON.stringify(lunchVote)}})).ok,true);
 assert.deepEqual(writes,['Quiz Results','Dinner Votes','Lunch Votes']);
 console.log('Table connector: strict ownership/version, Registry join, paired freshness, public projection, retained source records, stable restaurant IDs, unchanged state, generated Google runtime and separate idempotent quiz/dinner writes passed. Google deployment/browser activation remain unverified.');
+
+{
+ const serviceSource=structuredClone(tabs);
+ const model=require('./trip-template-contract.cjs').inspect(serviceSource,{sharedProfiles:shared});
+ assert.equal(model.flightServices['flight-out'],'https://example.org/check-in');
+ for(const bad of [['missing-flight','https://example.org/'],['flight-out','http://example.org/'],['flight-out','https://user:secret@example.org/']]){
+  const changed=structuredClone(serviceSource);changed['Flight services'][1]=bad;
+  assert.throws(()=>require('./trip-template-contract.cjs').inspect(changed,{sharedProfiles:shared}));
+ }
+}

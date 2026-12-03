@@ -21,6 +21,10 @@ function appended(rule) { return html.replace('</style>', rule + '</style>'); }
 for (const [changed, id] of [
   [html.replace('--compact-action-pad-block:6px', '--compact-action-pad-block:0px'), 'token-bounds'],
   [html.replace('--compact-action-pad-inline:10px', '--compact-action-pad-inline:30px'), 'token-bounds'],
+  [html.replace('--flight-action-pad-block:3px', '--flight-action-pad-block:0px'), 'token-bounds'],
+  [html.replace('--flight-action-pad-inline:6px', '--flight-action-pad-inline:20px'), 'token-bounds'],
+  [appended('.flight-passenger button.flight-seat{padding:0}'), 'component-binding'],
+  [appended('.flight-actions{display:flex}'), 'component-binding'],
   [html.replace('--card-action-inset:12px', '--card-action-inset:40px'), 'token-bounds'],
   [html.replace('--text-label:.8125rem', '--text-label:.5rem'), 'type-scale'],
   [html.replace('--text-main:1rem', '--text-main:1.25rem'), 'type-hierarchy'],
@@ -112,7 +116,8 @@ const shortSeat = element('button', { text: 'Example seat', box: { height: 24 } 
 assert.ok(renderAudit({ controls: [shortSeat], actions: [shortSeat] }).failures.some(item => item.code === 'compact-seat-target'));
 const rows = [0, 1].map(() => {
   const row = element('div');
-  row.children = [0, 80, 150, 220].map(left => element('span', { box: { left } }));
+  row.children = [0, 80, 150, 220, 290].map(left => element('span', { box: { left } }));
+  row.querySelector = selector => row.children[['.flight-seat', '.flight-cabin', '.flight-actions>.action', '.flight-checkin-control'].indexOf(selector) + 1];
   return row;
 });
 card.querySelectorAll = () => rows;
@@ -120,6 +125,15 @@ assert.deepEqual(renderAudit({ cards: [card], subgrid: true }).failures, []);
 rows[1].children[2] = element('span', { box: { left: 160 } });
 assert.ok(renderAudit({ cards: [card], subgrid: true }).failures.some(item => item.code === 'passenger-column-alignment'));
 assert.deepEqual(renderAudit({ cards: [card], subgrid: false }).failures, [], 'Fallback wrapping layout must not be judged as a subgrid');
+rows[1].children[4] = element('span', { box: { left: 290, top: 36 } });
+assert.ok(renderAudit({ cards: [card], subgrid: true }).failures.some(item => item.code === 'passenger-actions-one-line'), 'Stacked check-in must fail');
+rows[1].children[4] = element('span', { box: { left: 230 } });
+assert.ok(renderAudit({ cards: [card] }).failures.some(item => item.code === 'passenger-actions-overlap'));
+const compactSeat = element('button', { text: 'Seat', style: { paddingTop: '3px', paddingBottom: '3px', paddingLeft: '6px', paddingRight: '6px', columnGap: '4px' } });
+compactSeat.closest = selector => selector === '.flight-passenger' ? rows[0] : null;
+assert.deepEqual(renderAudit({ actions: [compactSeat] }).failures, []);
+compactSeat.style.paddingLeft = '0px';
+assert.ok(renderAudit({ actions: [compactSeat] }).failures.some(item => item.code === 'compact-action-spacing'));
 const focused = element('button', { text: 'Keyboard action', style: { outlineStyle: 'none' } });
 focused.matches = selector => selector === ':focus-visible';
 assert.ok(renderAudit({ controls: [focused], focus: focused }).failures.some(item => item.code === 'focus-indicator'));

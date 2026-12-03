@@ -9,12 +9,12 @@ Keep this summary current when new evidence supersedes an older blocker.
 | Production | v74 is the user-reported release. This cleanup has not reverified the live site or published changes. |
 | Shared Registry | Trips, Users and Profile media were written/read back. Old Trip Registry and Past Trips remain hidden formula-only compatibility views. Metadata and named-tab reads work; an isolated tab-list failure is not a workbook access blocker. |
 | Production trip sources | JP3/CN4 retain Website Data. Stable stop IDs and display-card bindings are prepared; normalized migration/cutover is pending. |
-| Dummy foundation | 30 normalized tabs, 37 Plan events, four days, shared Registry profiles, four optional backup choices, and prepared lunch/dinner polls. See the foundation record for source evidence. |
+| Dummy foundation | 31 normalized tabs, 37 Plan events, four days, shared Registry profiles, four optional backup choices, and prepared lunch/dinner polls. See the foundation record for source evidence. |
 | Dummy preview | Shared rendering and synthetic regression checks are implemented. The local preview is snapshot-only. The latest lunch capture is one full live read, not paired release evidence; the earlier paired backup reads are historical. |
 | Runtime refresh | Read-only feed code exists. A deployed/configured/verified dummy feed and production cutover are pending. |
 | Quiz | Local progress and v2 acknowledged service code exist. Existing real-trip endpoints alone do not prove this branch's service upgrade or cross-device activation. |
 | Food choices | Shared lunch/dinner UI and isolated result writers exist. No dummy lunch endpoint is configured; Google activation/browser verification remain pending. |
-| Flight check-in | Manual per-passenger marks are implemented in the shared template with device-local persistence and same-origin tab updates. No airline action or Sheets/cross-device sync; browser QA remains pending. |
+| Flight check-in | Split per-passenger control: Sheet-owned airline link before completion, prepared ticket PDF after completion or inactive if absent; adjacent manual tick with device-local persistence. Airline URLs were read back in both M5 cells; dummy Flight services and Schema A71:C73 are prepared. No automatic airline action or completion write-back; browser QA remains pending. |
 | Scheduling | Default queue plus disabled normalized immediate/flexible adapters exist. Real constraints/routes, remaining structured integration, Google identity/write/read-back and browser verification are required before activation. Backup selection/swapping remains disabled. |
 | Review and release | Browser QA remains pending under the session policy block. No full integration release packet is certified. Restricted-access review stays paused. |
 | Plugin | Dynamic GitHub retrieval and installed instruction synchronization remain unverified/pending. |

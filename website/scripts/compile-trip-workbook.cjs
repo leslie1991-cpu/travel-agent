@@ -7,7 +7,7 @@ const pair = (row, en, zh) => [row[en], row[zh]];
 const types = {flight:['Flight','航班'],transfer:['Transfer','接送'],rest:['Rest','休息'],attraction:['Visit','参观'],lunch:['Food','用餐'],dinner:['Food','用餐'],hotel_return:['Stay','住宿'],check_out:['Stay','住宿']};
 const themeLabels = {customs:['Culture and customs','文化与习俗'],architecture:['Architecture','建筑'],history:['History','历史'],geography:['Geography','地理'],food:['Food','美食'],attractions:['Attractions','景点']};
 const clockEnd = (start, minutes) => { const n=Number(start.slice(0,2))*60+Number(start.slice(3))+minutes; return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'); };
-function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOptions=[],lunchChoices=[]} = {}) {
+function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOptions=[],lunchChoices=[],flightServices={}} = {}) {
   const membership=sharedProfiles?require('./registry-users.cjs').join(tabs,sharedProfiles):null;
   if(membership)tabs=membership.tabs;
   const model=read(tabs), t=model.tables;
@@ -43,6 +43,7 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOpt
   for(const f of t.Flights) {
     const from=places.get(f['From place']), to=places.get(f['To place']);
     const record={date:f['Departure ISO'].slice(0,10),label:f['Departure ISO'].slice(0,10),number:f.Number,route:from.Name+' → '+to.Name,routeZh:from['名称']+' → '+to['名称'],time:f['Departure ISO'].slice(11,16)+'–'+f['Arrival ISO'].slice(11,16),travellers:[]};
+    if(flightServices[f['Flight ID']])record.checkInUrl=flightServices[f['Flight ID']];
     if(!model.events.some(e=>e['Flight ID']===f['Flight ID']))record.scope='pre-trip';
     for(const group of t['Flight Groups'].filter(g=>g['Flight ID']===f['Flight ID']))for(const p of t.Passengers.filter(p=>p['Group ID']===group['Group ID'])) {
       const person=people.get(p['Participant ID']), ticket=docs.get(p['Ticket document']);

@@ -328,3 +328,13 @@ console.log('City guides require bilingual, sourced content, reject unexpected f
   assert.throws(() => schema.sectionKeys(unknown, 'synthetic'), /Unsupported Website Data field/);
 }
 console.log('Verified strict prepared seat groups, assigned-seat consistency, portrait references and immutable source.');
+
+// Check-in destinations are prepared source URLs, not carrier-specific renderer guesses.
+{
+ const value=url=>({bookings:{flights:[{checkInUrl:url}]}});
+ schema.sectionKeys(value('https://example.org/check-in'),'synthetic');
+ schema.sectionKeys({bookings:{flights:[{}]}},'synthetic');
+ for(const invalid of ['',null,42,'http://example.org/','javascript:alert(1)','https://user:secret@example.org/'])
+  assert.throws(()=>schema.sectionKeys(value(invalid),'synthetic'));
+ assert.throws(()=>schema.sectionKeys({bookings:{flights:[{checkInURL:'https://example.org/'}]}},'synthetic'),/Unsupported/);
+}

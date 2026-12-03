@@ -140,3 +140,19 @@ and people on the same date. Generated lunch/dinner projects reuse one codebase
 with fixed profile-specific writers; no new Google endpoint or website is activated.
 See the meal polling contract in dinner-voting.md. Current real trips stay on their
 existing reader until migration and browser/deployment gates pass.
+
+## Flight services follow-up — 3 December 2026
+
+The dummy now has 31 tabs. Flight services!A1:B4 adds a stable Flight ID → Check-in
+URL source for all three fictional flights, with explicit example-domain demo
+links. Writes were reread and the shared compiler/feed validates references and
+HTTPS destinations. Flight data, Plan, bookings and finance are unchanged by this
+new optional table. Other preview tabs retain their previous capture timestamp;
+this narrow read-back is not a fresh paired full-workbook release read.
+
+JP3 and CN4 Website Data!M5 now include prepared official airline checkInUrl values
+on each existing flight; all other booking fields matched exactly on read-back.
+Website Schema!A71:C73 documents the URL, independent link/tick actions and local
+completion scope; A68:C70 was preserved. No PDF or Drive permission was changed.
+The link/compact-row implementation remains in draft PR #11, with Google runtime
+activation and rendered browser verification still separate.
