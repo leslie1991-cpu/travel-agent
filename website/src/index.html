@@ -657,8 +657,27 @@
 #user-profile .profile-option[aria-pressed="true"]{background:var(--paper)}
 #user-profile .profile-option>.line-icon{margin-left:auto;flex:none}
 #user-profile .profile-name{min-width:0;white-space:normal;overflow-wrap:anywhere}
-#user-profile .popup:has(.profile-summary){width:280px;max-height:70vh;overflow-y:auto}
-.profile-summary{padding:12px;border-bottom:1px solid var(--border)}
+.profile-summary{padding:0}
+.profile-dialog{width:min(420px,calc(100vw - 24px));max-height:85dvh;overflow-y:auto;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--ink)}
+.profile-dialog::backdrop{background:#0007}
+.profile-dialog .profile-summary header .trip-avatar{width:88px;height:88px}
+.profile-dialog-close{display:block;margin-left:auto;min-width:32px;min-height:32px;padding:0;background:transparent;border:0;font-size:var(--icon-control)}
+.profile-photo-action{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:24px;min-height:24px;padding:0;border:0;border-radius:50%;background:transparent;vertical-align:middle}
+.profile-photo-action .trip-participants{margin:0}
+#user-profile .profile-choice{display:flex;align-items:center;padding-left:10px;gap:0}
+#user-profile .profile-choice .profile-option{min-width:0;flex:1}
+#user-profile .profile-choice:has([aria-pressed=true]){background:var(--paper)}
+.trip-participants.is-interactive{gap:4px}
+.trip-participants.is-interactive .trip-avatar+.trip-avatar{margin-inline-start:0}
+.trip-participants.is-interactive .trip-avatar{min-width:24px;min-height:24px;padding:0}
+#trip-menu .trip-menu-row{display:flex;align-items:center;gap:2px}
+#trip-menu .trip-menu-row>a.trip-link{min-width:0;flex:1;padding-right:2px}
+#trip-menu .trip-menu-row:has([aria-current=page]){background:#e4e9d9;border-radius:7px}
+#trip-menu .trip-menu-row:has([aria-current=page]) .trip-participants{--avatar-rim:#e4e9d9}
+#trip-menu .trip-menu-row>a[aria-current=page]:after{content:none}
+#trip-menu .trip-menu-row:has([aria-current=page]):after{content:"✓";flex:none;color:#315843}
+#trip-menu .popup .trip-participants.is-interactive .trip-avatar{padding:0;min-height:24px;min-width:24px;border-radius:50%}
+
 .profile-summary header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .profile-summary header .trip-avatar{width:48px;height:48px}
 .profile-summary header .trip-avatar img{width:100%;height:100%}
@@ -669,11 +688,10 @@
 .route-sketch{margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
 .route-sketch h3{margin:0 0 8px;font-size:var(--text-section);font-weight:var(--weight-heading)}
 .route-sketch p{margin:8px 0 0;font-size:var(--text-label);color:var(--muted)}
-.route-sketch-plane{position:relative;aspect-ratio:2/1;background:var(--paper);border-radius:8px}
-.route-sketch-plane svg{width:100%;height:100%;display:block;color:var(--muted)}
-.route-sketch-plane line{stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}
-.route-sketch-plane button{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;min-width:32px;min-height:32px;border:1px solid var(--primary);border-radius:50%;background:var(--card);color:var(--ink);font-size:var(--text-label);font-weight:var(--weight-medium)}
-.route-sketch-plane button.is-base{background:var(--primary);color:var(--card)}
+.overview-route-map{height:clamp(260px,45vw,380px);background:#d8e5e8;border-radius:8px;z-index:0}
+:root .overview-route-map .leaflet-tile-pane{filter:none}
+.overview-map-pin{display:grid;place-items:center;border:2px solid var(--card);border-radius:50%;background:var(--card);color:var(--ink);box-shadow:0 1px 5px #172e2440;font-size:var(--text-label);font-weight:var(--weight-heading)}
+.overview-map-pin.is-base{background:var(--primary);color:#fff}
 .route-sketch-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .route-sketch-list button{display:inline-flex;gap:6px;align-items:center;min-height:32px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--card);font-size:var(--text-label);text-align:left}
 .masthead .utilities button,.masthead .utilities summary{box-sizing:border-box}
@@ -2344,19 +2362,37 @@ function openTripQuiz(){
 }
 
 function overviewRouteMap(){
- const map=tripData.sections.overview?.routeMap;if(!map?.points.length)return '';
- const points=map.points.map(p=>({...p,x:p.longitude,y:-Math.asinh(Math.tan(p.latitude*Math.PI/180))*180/Math.PI}));
- // Fit a north-up Mercator sketch with isotropic scale; connectors are straight
- // overview links, never road/ferry geometry or turn-by-turn navigation.
- const xs=points.map(p=>p.x),ys=points.map(p=>p.y),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
- const scale=Math.min(520/Math.max(.01,Math.max(...xs)-Math.min(...xs)),220/Math.max(.01,Math.max(...ys)-Math.min(...ys)));
- for(const p of points){p.x=300+(p.x-cx)*scale;p.y=150+(p.y-cy)*scale;}
- const byId=new Map(points.map(p=>[p.id,p]));
+ const config=tripData.sections.overview?.routeMap;if(!config?.points.length)return '';
  const label=(p,i)=>String(i+1)+' · '+text(p.name)+(p.nights?' · '+p.nights+local(p.nights===1?' night':' nights','晚'):'');
- const action=(p,i,inside)=>'<button type="button" data-route-date="'+esc(p.dates[0])+'"'+(inside?' class="'+(p.nights?'is-base':'')+'" style="left:'+p.x/6+'%;top:'+p.y/3+'%" aria-label="'+esc(label(p,i))+'" title="'+esc(label(p,i))+'"':'')+'>'+(inside?String(i+1):esc(label(p,i)))+'</button>';
- return '<section class="route-sketch"><h3>'+local('Trip route','行程路线')+'</h3><div class="route-sketch-plane"><svg viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true">'+map.links.map(link=>{
-  const a=byId.get(link.from),b=byId.get(link.to);return '<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'"'+(!link.verified?' stroke-dasharray="5 5"':'')+'/>';
- }).join('')+'</svg>'+points.map((p,i)=>action(p,i,true)).join('')+'</div><div class="route-sketch-list">'+points.map((p,i)=>action(p,i,false)).join('')+'</div><p>'+local('North ↑ · Straight connectors show the plan, not navigation.','北 ↑ · 直线仅表示行程安排，不用于导航。')+(points.some(p=>p.status==='synthetic')?local(' Fictional locations.',' 位置为虚构示例。'):'')+'</p></section>';
+ return '<section class="route-sketch"><h3>'+local('Trip route','行程路线')+'</h3><div id="overview-route-map" class="overview-route-map" role="region" aria-label="'+local('North-up trip map','北向上的行程地图')+'"></div><p id="overview-map-status" role="status">'+local('Loading map…','正在载入地图…')+'</p><div class="route-sketch-list">'+config.points.map((p,i)=>'<button type="button" data-route-date="'+esc(p.dates[0])+'">'+esc(label(p,i))+'</button>').join('')+'</div><p>'+local('North ↑ · Straight connectors show the plan, not navigation.','北 ↑ · 直线仅表示行程安排，不用于导航。')+(config.points.some(p=>p.status==='synthetic')?local(' Fictional locations.',' 位置为虚构示例。'):'')+'</p></section>';
+}
+function mountOverviewRouteMap(attempt=0){
+ const config=tripData.sections.overview?.routeMap;if(!config?.points.length)return;
+ const target=document.getElementById('overview-route-map');if(!target||todayPanel.hidden)return;
+ const status=document.getElementById('overview-map-status');
+ if(!window.L){
+  if(attempt<20)setTimeout(()=>mountOverviewRouteMap(attempt+1),250);
+  else if(status)status.textContent=local('Map unavailable · use the places below.','地图暂时无法载入 · 可使用下方地点按钮。');
+  return;
+ }
+ if(map)return;
+ try{
+  // Leaflet has no rotation: north remains at the top. Reuse the existing
+  // licensed tile provider; never scrape Google's undocumented tile URLs.
+  map=L.map(target,{scrollWheelZoom:false,zoomControl:true});
+  let failed=false;
+  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:19});
+  tiles.on('tileerror',()=>{failed=true;if(status){status.hidden=false;status.textContent=local('Some map tiles could not load · place buttons remain available.','部分地图图块无法载入 · 下方地点按钮仍可使用。');}});
+  tiles.on('load',()=>{if(status&&!failed)status.hidden=true;});tiles.addTo(map);
+  const places=new Map(config.points.map(p=>[p.id,p]));
+  for(const link of config.links){const a=places.get(link.from),b=places.get(link.to);L.polyline([[a.latitude,a.longitude],[b.latitude,b.longitude]],{color:'#214636',weight:2,opacity:.7,...(!link.verified?{dashArray:'5 5'}:{})}).addTo(map);}
+  config.points.forEach((p,i)=>{
+   const title=text(p.name)+(p.nights?' · '+p.nights+local(p.nights===1?' night':' nights','晚'):'');
+   L.marker([p.latitude,p.longitude],{title,keyboard:true,icon:L.divIcon({className:'overview-map-pin'+(p.nights?' is-base':''),html:String(i+1),iconSize:[32,32],iconAnchor:[16,16]})})
+    .addTo(map).bindTooltip(esc(title)).on('click',()=>{const index=trip.findIndex(day=>day.date===p.dates[0]);if(index>=0)show(index);});
+  });
+  map.fitBounds(config.points.map(p=>[p.latitude,p.longitude]),{padding:[32,32],maxZoom:13});
+ }catch(error){if(map){map.remove();map=null;}if(status)status.textContent=local('Map unavailable · use the places below.','地图暂时无法载入 · 可使用下方地点按钮。');}
 }
 function overview(){
  selectView('overview');
@@ -2396,6 +2432,7 @@ function overview(){
   return '<button class="overview-row" data-index="'+i+'"'+(now?' aria-current="date"':'')+'><span class="date-tile">'+esc(month)+'<b>'+esc(number)+'</b>'+esc(weekday)+'</span><span class="row-copy"><strong>'+esc(title)+(now?local(' · Today',' · 今天'):'')+'</strong><span class="day-summary" title="'+esc(formatTimes(day.summary))+'">'+esc(formatTimes(day.summary))+'</span><span class="overnight-meta">'+overnightLabel(i,{overview:true})+'<span class="weather-summary"></span></span></span><span class="row-chevron" aria-hidden="true">›</span></button>';
  }).join('');
 
+ mountOverviewRouteMap();
  const overviewWeather=todayPanel.querySelector('.overview-weather');
  todayPanel.querySelectorAll('[data-route-date]').forEach(button=>button.addEventListener('click',()=>{const index=trip.findIndex(day=>day.date===button.dataset.routeDate);if(index>=0)show(index);}));
  todayPanel.querySelectorAll('button[data-index]').forEach(button=>{
@@ -2574,7 +2611,7 @@ function mountDinnerVotes(dinner,date){
  status+=c.player?local(' · Choose any you like',' · 可多选'):local(' · Choose your profile above to vote',' · 在顶部选择个人资料后投票');
  root.querySelector('.dinner-vote-status').textContent=status;
  panel.querySelectorAll('[data-dinner-choice][data-dinner-date="'+date+'"]').forEach(button=>{const choice=button.dataset.dinnerChoice,selected=dinnerDesired(c);button.disabled=!dinnerCanVote(c);button.setAttribute('aria-pressed',String(dinnerSelections(selected).includes(choice)));const place=dinner.groups.flatMap(([,places])=>places).find(place=>dinnerChoice(place)===choice),label=(dinnerSelections(selected).includes(choice)?local('Withdraw vote for ','撤回投票：'):local('Vote for ','投票给 '))+(text(place?.name)??'');button.setAttribute('aria-label',label);button.title=label;button.innerHTML=lineIcon('upvote')+'<span>'+esc(dinnerVoteLabel(c,choice))+'</span>';});
- panel.querySelectorAll('[data-dinner-voters]').forEach(node=>{node.innerHTML=state.loaded?participantStrip(c.players.filter(person=>dinnerSelections(state.records[person.id]?.choice).includes(node.dataset.dinnerVoters)),tripData.images,local('Voted: ','已投票：')):'';});
+ panel.querySelectorAll('[data-dinner-voters]').forEach(node=>{node.innerHTML=state.loaded?participantStrip(c.players.filter(person=>dinnerSelections(state.records[person.id]?.choice).includes(node.dataset.dinnerVoters)),tripData.images,local('Voted: ','已投票：'),true):'';});
  const list=panel.querySelector('[data-dinner-list="'+date+'"]');
  if(list?.insertBefore){
   const focused=document.activeElement;
@@ -3239,13 +3276,13 @@ function tripMenuDate(date){
  const year=date.slice(2,4);
  return '<time datetime="'+esc(date.slice(0,7))+'" aria-label="'+esc(month+' '+date.slice(0,4))+'"><span class="trip-date-full" aria-hidden="true">'+esc(month+" '"+year)+'</span><span class="trip-date-compact" aria-hidden="true">'+esc(month+year)+'</span></time>';
 }
-function participantStrip(people,images,labelPrefix){
+function participantStrip(people,images,labelPrefix,interactive=false){
  if(!people?.length)return '';
  const label=(labelPrefix??local('Travellers: ','旅伴：'))+people.map(person=>text(person.name)).join(local(', ','、'));
- return '<span class="trip-participants" role="img" aria-label="'+esc(label)+'">'+people.slice(0,4).map((person,index)=>{
+ return '<span class="trip-participants'+(interactive?' is-interactive':'')+'" role="'+(interactive?'group':'img')+'" aria-label="'+esc(label)+'">'+people.slice(0,4).map((person,index)=>{
   const image=person.image&&images?.[person.image];
-  return '<span class="trip-avatar'+(!image?' is-empty':'')+'" style="--avatar-order:'+index+'" title="'+esc(text(person.name)+(!image?local(' · photo not added',' · 暂无照片'):''))+'">'+
-   (image?'<img src="'+esc(image.path)+'" width="24" height="24" alt="" loading="lazy" decoding="async">':'')+'</span>';
+  return '<'+(interactive?'button type="button" '+profileActionAttributes(person):'span')+' class="trip-avatar'+(!image?' is-empty':'')+'" style="--avatar-order:'+index+'" title="'+esc(text(person.name)+(!image?local(' · photo not added',' · 暂无照片'):''))+'">'+
+   (image?'<img src="'+esc(image.path)+'" width="24" height="24" alt="" loading="lazy" decoding="async">':'')+'</'+(interactive?'button':'span')+'>';
  }).join('')+(people.length>4?'<span class="trip-avatar is-more" style="--avatar-order:4">+'+(people.length-4)+'</span>':'')+'</span>';
 }
 function participantImageFallback(event){
@@ -3262,15 +3299,18 @@ function userProfile(){
 function profileAvatar(person){
  return person?participantStrip([person],tripData.images,''):'<span class="profile-guest" aria-hidden="true">'+lineIcon('profile')+'</span>';
 }
+function profileActionAttributes(person){
+ return 'data-view-profile="'+esc(person.id??'')+'" data-profile-name="'+esc(JSON.stringify(Array.isArray(person.name)?person.name:[person.name,person.name]))+'"'+(person.image?' data-profile-portrait="'+esc(person.image)+'"':'')+' aria-haspopup="dialog" aria-label="'+esc(local('View profile: ','查看个人资料：')+text(person.name))+'"';
+}
 function travellerIdentity(id,name,portrait){
  const prepared=profileParticipants().find(person=>person.id===id),label=esc(text(name));
  const person=typeof portrait==='string'&&Object.hasOwn(tripData.images??{},portrait)?{...prepared,id,name,image:portrait}:prepared;
  if(!person)return label;
- return '<span class="traveller-identity"><span class="traveller-portrait" aria-hidden="true">'+profileAvatar(person)+'</span><span class="traveller-name">'+label+'</span></span>';
+ return '<span class="traveller-identity"><button type="button" class="profile-photo-action traveller-portrait" '+profileActionAttributes(person)+'><span aria-hidden="true">'+profileAvatar(person)+'</span></button><span class="traveller-name">'+label+'</span></span>';
 }
-function profileSummary(person){
+function profileSummary(person,linked=true){
  if(!person)return '';
- const versions=quizVersions(),context=quizSyncContext(),shared=context&&quizSyncBox(context).loaded;
+ const versions=linked?quizVersions():[],context=linked?quizSyncContext():null,shared=context&&quizSyncBox(context).loaded;
  const results=versions.map(quiz=>{
   const state=quizState(quiz,person.id),remote=quizSharedResult(quiz,person.id);
   // Keep browser progress and acknowledged shared results distinct. A profile
@@ -3286,7 +3326,7 @@ function profileSummary(person){
   '<p>'+esc(local('Current trip · ','当前行程 · ')+text(tripData.sections.overview?.title??[activeTrip.name,activeTrip.nameZh]))+'</p>'+
   (versions.length?'<p>'+esc(local('Completed in this browser: ','此浏览器已完成：')+done+'/'+versions.length)+'</p>'+(scores?'<ul>'+scores+'</ul>':'')+
    '<p class="profile-scope">'+esc(shared?local('Shared scores shown where available.','已显示可用的共享成绩。'):context?local('Shared scores have not been loaded.','共享成绩尚未载入。'):local('Quiz progress is local to this browser.','测验进度仅保存在此浏览器。'))+'</p>':'')+
-  '<p class="profile-scope">'+local('Trip attendance and cross-trip scores are not connected yet.','旅行出席记录与跨行程成绩尚未连接。')+'</p></section>';
+  '</section>';
 }
 function renderUserProfile(){
  const root=document.getElementById('user-profile'),summary=root?.querySelector?.('summary'),popup=root?.querySelector?.('.popup');
@@ -3294,7 +3334,10 @@ function renderUserProfile(){
  const selected=userProfile(),people=profileParticipants(),person=people.find(person=>person.id===selected),name=person?text(person.name):local('Guest','访客');
  summary.innerHTML=profileAvatar(person)+(!person?'<span>'+esc(name)+'</span>':'');
  summary.setAttribute('aria-label',local('Profile: ','个人资料：')+name);summary.title=local('Choose profile','选择个人资料')+' · '+name;
- popup.innerHTML=profileSummary(person)+[{id:'',name:["Guest","访客"]},...people].map(person=>'<button type="button" class="profile-option" data-user-profile="'+esc(person.id)+'" aria-pressed="'+(person.id===selected)+'">'+profileAvatar(person.id?person:null)+'<span class="profile-name">'+esc(text(person.name))+'</span>'+(person.id===selected?lineIcon('check'):'')+'</button>').join('');
+ popup.innerHTML=[{id:'',name:["Guest","访客"]},...people].map(person=>{
+  const choice='<button type="button" class="profile-option" data-user-profile="'+esc(person.id)+'" aria-pressed="'+(person.id===selected)+'">'+(!person.id?profileAvatar(null):'')+'<span class="profile-name">'+esc(text(person.name))+'</span>'+(person.id===selected?lineIcon('check'):'')+'</button>';
+  return person.id?'<div class="profile-choice"><button type="button" class="profile-photo-action" '+profileActionAttributes(person)+'><span aria-hidden="true">'+profileAvatar(person)+'</span></button>'+choice+'</div>':choice;
+ }).join('');
 }
 function setUserProfile(id){
  if(id!==''&&!profileParticipants().some(person=>person.id===id))return;
@@ -3304,6 +3347,33 @@ function setUserProfile(id){
  if(trip)for(const day of trip){const dinner=tripData.sections.route?.[day.date]?.dinner;if(dinner)mountDinnerVotes(dinner,day.date);}
  const dialog=document.getElementById('trip-quiz-dialog');if(dialog?.open)renderQuizDialog(dialog);
 }
+function openTravellerProfile(button){
+ const id=button.dataset.viewProfile,prepared=profileParticipants().find(person=>person.id===id);
+ let person=prepared;
+ if(!person){
+  let name;try{name=JSON.parse(button.dataset.profileName);}catch{return;}
+  if(!Array.isArray(name)||name.length!==2||!name.every(value=>typeof value==='string'))return;
+  const image=button.dataset.profilePortrait;
+  person={id,name,...(image&&Object.hasOwn(tripData.images??{},image)?{image}:{})};
+ }
+ const root=document.getElementById('user-profile'),menu=document.getElementById('trip-menu');
+ const returnTo=root?.contains(button)?root.querySelector('summary'):menu?.contains(button)?menu.querySelector('summary'):button;
+ if(root)root.open=false;if(menu)menu.open=false;
+ const existing=document.getElementById('traveller-profile-dialog');if(existing)existing.close();
+ const dialog=document.createElement('dialog');dialog.id='traveller-profile-dialog';dialog.className='profile-dialog';dialog.setAttribute('aria-label',local('Profile: ','个人资料：')+text(person.name));
+ dialog.innerHTML='<button type="button" class="profile-dialog-close" data-close-profile aria-label="'+local('Close profile','关闭个人资料')+'">×</button>'+profileSummary(person,Boolean(prepared));
+ dialog.addEventListener('error',participantImageFallback,true);
+ dialog.addEventListener('click',event=>{
+  if(event.target.closest('[data-close-profile]')){dialog.close();return;}
+  if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();}
+ });
+ dialog.addEventListener('close',()=>{dialog.remove();if(returnTo?.isConnected)returnTo.focus();},{once:true});
+ document.body.append(dialog);dialog.showModal();dialog.querySelector('[data-close-profile]').focus();
+}
+function profileClick(event){
+ const button=event.target.closest?.('[data-view-profile]');if(!button)return;
+ event.preventDefault();openTravellerProfile(button);
+}
 function initUserProfile(){
  const root=document.getElementById('user-profile'),menu=document.getElementById('trip-menu');
  renderUserProfile();
@@ -3311,7 +3381,7 @@ function initUserProfile(){
  root.addEventListener('click',event=>{const button=event.target.closest('[data-user-profile]');if(!button)return;setUserProfile(button.dataset.userProfile);root.querySelector('summary').focus();});
  root.addEventListener('toggle',()=>{if(root.open){renderUserProfile();menu.open=false;}});
  menu.addEventListener('toggle',()=>{if(menu.open)root.open=false;});
- document.addEventListener('click',event=>{if(!root.contains(event.target))root.open=false;});
+ document.addEventListener('click',event=>{profileClick(event);if(!root.contains(event.target))root.open=false;});
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&root.open){root.open=false;root.querySelector('summary').focus();}});
 }
 function init(){
@@ -3354,7 +3424,7 @@ function init(){
   const tripLinks=orderedTrips.map(entry=>{
    const href=entry.href;
    const start=data.trips[entry.key].days[0].date;
-   return '<a href="'+href+'" class="trip-link" '+(entry.key===activeTrip.key?'aria-current="page"':'')+'><span aria-hidden="true">'+esc(entry.flag)+'</span><span class="trip-name" data-trip-name="'+esc(entry.key)+'"></span><span class="trip-code">#'+esc(entry.code)+' '+tripMenuDate(start)+'</span><span data-trip-participants="'+esc(entry.key)+'">'+participantStrip(data.trips[entry.key].sections.overview?.participants,data.trips[entry.key].images)+'</span></a>';
+   return '<div class="trip-menu-row"><a href="'+href+'" class="trip-link" '+(entry.key===activeTrip.key?'aria-current="page"':'')+'><span aria-hidden="true">'+esc(entry.flag)+'</span><span class="trip-name" data-trip-name="'+esc(entry.key)+'"></span><span class="trip-code">#'+esc(entry.code)+' '+tripMenuDate(start)+'</span></a><span data-trip-participants="'+esc(entry.key)+'">'+participantStrip(data.trips[entry.key].sections.overview?.participants,data.trips[entry.key].images,undefined,true)+'</span></div>';
   }).join('');
   popup.querySelector('#switch-label').insertAdjacentHTML('afterend',tripLinks);
   const labelTrips=()=>popup.querySelectorAll('[data-trip-name]').forEach(label=>{
@@ -3363,7 +3433,7 @@ function init(){
   });
   document.getElementById('language').addEventListener('click',labelTrips);
   const labelParticipants=()=>popup.querySelectorAll('[data-trip-participants]').forEach(host=>{
-   const record=data.trips[host.dataset.tripParticipants];host.innerHTML=participantStrip(record.sections.overview?.participants,record.images);
+   const record=data.trips[host.dataset.tripParticipants];host.innerHTML=participantStrip(record.sections.overview?.participants,record.images,undefined,true);
   });
   document.getElementById('language').addEventListener('click',labelParticipants);
   labelTrips();

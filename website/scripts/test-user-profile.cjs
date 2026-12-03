@@ -2,11 +2,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const html=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n');
 const pair=(en,zh)=>[en,zh],date='2099-01-01';
 const fixture={images:{portrait:{path:'/images/example/profile.webp'}},days:[{date}],sections:{overview:{participants:['alpha','beta','gamma','delta'].map((id,i)=>({id,name:pair(i===0?'Alex <A>':'Person '+i,'旅伴'+i),...(i===0?{image:'portrait'}:{})})),quiz:{id:'example-quiz',title:pair('Quiz','测验'),questions:Array.from({length:10},(_,i)=>({id:'q'+i,prompt:pair('Question '+i,'问题'+i),options:[0,1,2,3].map(n=>pair('Option '+n,'选项'+n)),answer:0,explanation:pair('Context','背景'),source:{section:'overview',path:'/places'}}))}},route:{[date]:{dinner:{groups:[[pair('Food','美食'),[{name:'Restaurant A',source:'https://example.org/a'}]]]}}}}};
-function node(){return {innerHTML:'',open:false,attributes:{},listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},setAttribute(k,v){this.attributes[k]=v;},focus(){this.focused=true;},querySelector:()=>null,querySelectorAll:()=>[],classList:{add(){},toggle(){}}};}
+function node(){return {innerHTML:'',open:false,isConnected:true,dataset:{},attributes:{},listeners:{},contains(target){return target===this;},addEventListener(type,fn){this.listeners[type]=fn;},setAttribute(k,v){this.attributes[k]=v;},focus(){this.focused=true;},querySelector:()=>null,querySelectorAll:()=>[],classList:{add(){},toggle(){}}};}
 function runtime(store=new Map(),blocked=false,sourceFixture=fixture){
  const nodes=new Map(),element=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},summary=node(),popup=node(),profile=element('user-profile');
  profile.querySelector=selector=>selector==='summary'?summary:selector==='.popup'?popup:null;profile.contains=target=>target===profile||target===summary;
- const document={documentElement:{lang:'en',dataset:{}},listeners:{},getElementById:element,querySelector:()=>null,querySelectorAll:()=>[],addEventListener(type,fn){this.listeners[type]=fn;}};
+ const document={documentElement:{lang:'en',dataset:{}},listeners:{},getElementById:id=>id==='traveller-profile-dialog'?nodes.get(id):element(id),querySelector:()=>null,querySelectorAll:()=>[],addEventListener(type,fn){this.listeners[type]=fn;},body:{append(dialog){nodes.set(dialog.id,dialog);}},createElement(tag){assert.equal(tag,'dialog');const dialog=node(),close=node();dialog.querySelector=()=>close;dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.listeners.close?.();};dialog.remove=()=>{nodes.delete(dialog.id);dialog.isConnected=false;};dialog.getBoundingClientRect=()=>({left:10,right:400,top:10,bottom:500});return dialog;}};
  const ctx=vm.createContext({document,URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:false})},localStorage:{getItem:k=>{if(blocked)throw Error('Denied');return store.get(k)??null;},setItem:(k,v)=>{if(blocked)throw Error('Denied');store.set(k,v);},removeItem:k=>store.delete(k)}});
  vm.runInContext(script,ctx);ctx.fixture=structuredClone(sourceFixture);vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",ctx);ctx.initUserProfile();
  return {ctx,store,document,summary,popup,profile,panel:element('itinerary'),menu:element('trip-menu'),appearance:element('appearance')};
@@ -83,6 +83,23 @@ const alpha=a.ctx.quizState();assert.equal(alpha.index,0);a.ctx.quizAction('answ
   assert.doesNotMatch(unlinked,/traveller-portrait|person-0.webp/,'Matching booking names never invent a portrait link');
  }
  assert.equal(JSON.stringify(four.ctx.fixture),fourBefore,'Shared portrait rendering never changes source IDs, names, keys, bookings or quiz content');
+ // Opening any prepared portrait inspects that person, never selects them.
+ a.ctx.setUserProfile('alpha');a.ctx.renderUserProfile();
+ assert.doesNotMatch(a.popup.innerHTML,/profile-summary|Completed in this browser/,'The header dropdown remains a chooser only');
+ assert.equal((a.popup.innerHTML.match(/data-view-profile=/g)||[]).length,4,'Each chooser portrait is a separate information action');
+ for(const lang of ['en','zh-Hans']){
+  a.document.documentElement.lang=lang;
+  const portrait=node();portrait.dataset={viewProfile:'beta'};
+  const identityBefore=JSON.stringify([...a.store]);a.ctx.openTravellerProfile(portrait);
+  let modal=a.document.getElementById('traveller-profile-dialog');assert.ok(modal.open);assert.match(modal.innerHTML,/profile-summary/);
+  assert.doesNotMatch(modal.innerHTML,/data-user-profile=/,'The details dialog has no account-switch controls');
+  assert.equal(a.ctx.userProfile(),'alpha');assert.equal(JSON.stringify([...a.store]),identityBefore,'Inspection does not alter identity, scores, votes or outboxes');
+  assert.ok(modal.querySelector().focused,'Focus starts on the close action');modal.close();assert.ok(portrait.focused,'Closing returns to the originating portrait');
+  a.profile.open=true;const contains=a.profile.contains;a.profile.contains=t=>t===portrait||contains(t);a.ctx.openTravellerProfile(portrait);
+  modal=a.document.getElementById('traveller-profile-dialog');assert.equal(a.profile.open,false,'Chooser closes before opening the dialog');a.summary.focused=false;modal.close();assert.ok(a.summary.focused,'A closed chooser returns focus to its summary');a.profile.contains=contains;
+  const guestData=node();guestData.dataset={viewProfile:'unlinked-booking',profileName:JSON.stringify(['Booking name','预订姓名']),profilePortrait:'portrait'};
+  a.ctx.openTravellerProfile(guestData);modal=a.document.getElementById('traveller-profile-dialog');assert.match(modal.innerHTML,/profile.webp/);assert.doesNotMatch(modal.innerHTML,/Completed in this browser|此浏览器已完成/,'An explicit booking photo never invents a shared profile or score identity');modal.close();
+ }
  a.ctx.setUserProfile('alpha');while(!a.ctx.quizState().complete)a.ctx.quizAction('answer',{index:a.ctx.quizState().index,answer:0});
  const board=a.ctx.quizLeaderboardMarkup(),results=a.ctx.quizMarkup();assert.match(board,/<th scope="row"><span class="traveller-identity">/);assert.match(board,/profile.webp/);assert.match(results,/quiz-caption[^]*?traveller-identity/);
  for(const lang of ['en','zh-Hans']){
@@ -90,7 +107,7 @@ const alpha=a.ctx.quizState();assert.equal(alpha.index,0);a.ctx.quizAction('answ
   const countBefore=a.store.size,panel=a.ctx.profileSummary(a.ctx.profileParticipants()[0]);
   assert.match(panel,/profile-summary/);assert.match(panel,/10\/10/);
   assert.ok(panel.includes(lang==='en'?'Completed in this browser: 1/1':'此浏览器已完成：1/1'));
-  assert.ok(panel.includes(lang==='en'?'cross-trip scores are not connected':'跨行程成绩尚未连接'));
+  assert.doesNotMatch(panel,/cross-trip scores are not connected|跨行程成绩尚未连接/,'Omit implementation-status prose from the profile');
   assert.equal(a.store.size,countBefore,'Reading the profile never submits an attempt or writes counters');
   assert.equal(a.ctx.profileSummary(null),'','Guest has no invented personal statistics');
  }

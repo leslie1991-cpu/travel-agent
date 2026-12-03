@@ -44,14 +44,17 @@ source accounting without a duplicate timeline card.
 The overview route sketch derives active places, dates and hotel nights from
 Plan, Places, coordinates and Stays. Links use prepared Travel links; straight
 connectors are explicitly schematic, unverified links dashed. Skipped/deferred
-visits do not count as active visits. Numbered controls and readable place
-buttons open a prepared day, rather than overlaying crowded long labels. The
-current sketch has no geographic basemap or transport-mode legend; it is a
-first preview for review, not the completed reference-map design. It never
-scrapes Google tiles or claims verified navigation.
+visits do not count as active visits. A conventional north-up street basemap uses the existing licensed OpenStreetMap
+tiles, with blue water, zoom controls and attribution. Numbered controls and
+readable place buttons open a prepared day rather than overlapping long labels.
+Map-load failures retain the place buttons. It does not rotate, scrape Google
+tiles or claim verified navigation. A transport-mode legend remains unfinished;
+the dummy coordinates remain explicitly fictional.
 
-Clicking a selected profile opens a larger portrait and a current-trip quiz
-summary before the existing profile choices. Scores explicitly distinguish this
+The top-bar profile opens only the account chooser. Name rows select an
+account; their separate portrait buttons close it and open a larger portrait
+and current-trip quiz summary in a details dialog. Portraits elsewhere open
+that dialog without switching accounts. Scores explicitly distinguish this
 browser from acknowledged shared results. Attendance and cross-trip statistics
 remain unavailable, rather than invented. Guest gets no personal counters.
 This still grants no authentication or scheduling permission.

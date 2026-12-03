@@ -1,23 +1,33 @@
 # Shared traveller profile
 
-## Target profile panel
+## Account chooser and profile details
 
-Leslie requested that clicking a profile picture open a popup with a larger
-portrait, personal stats, a quiz scoreboard and trips attended. This is the
-design direction for the shared-source redesign. PR #11 now implements a first
-slice: a larger portrait/name and explicitly scoped current-trip quiz scores
-above the existing profile choices. Attendance, cross-trip statistics and an
-integrated leaderboard remain unfinished. Rendered browser verification and
-publication are pending. The existing identity/state-isolation rules remain.
+Leslie's approved interaction separates identity selection from inspecting a
+person. Clicking the top-bar profile control opens only the compact original
+chooser: Guest and the prepared accounts. A name/tick row selects the active
+account and closes the chooser. The portrait beside a name is a separate button:
+it closes the chooser and opens that person's details dialog, without switching
+the active account. This requires the second click inside the chooser.
 
-For a selected person, open one compact, keyboard-accessible panel: larger shared
-portrait and readable name; a restrained quiz summary; completed/upcoming trip
-list; and the current trip's quiz leaderboard. Keep Switch person and Guest
-available without making the whole panel another identity picker. A Guest opens
-the chooser with no fabricated personal stats. Preserve Escape/outside-click,
-focus return, one-open-header-panel behavior, mobile reflow, both languages and
-themes. Use the shared typography/spacing roles and an accessible close control;
-avoid oversized stat cards, decorative empty space and all-caps labels.
+Portraits beside names in flights, seat popups, quiz rankings/results and dinner
+voters open the same details dialog directly. Trip-menu portrait actions are
+siblings of the navigation link, never buttons nested inside a link. Keep this
+inspection behavior independent of quizzes, votes, outboxes and editor identity.
+The detail dialog contains a larger portrait and the person's available source-
+linked information; it contains no identity chooser. Unknown booking IDs with an
+explicit source portrait may show that portrait/name but never borrow a roster
+person's quiz scores by guessing from a name or image.
+
+Use a native, labelled dialog with an accessible close action, Escape/backdrop
+close, and focus return. When launched from a dropdown, return focus to that
+closed dropdown's summary; otherwise return to the originating portrait. Guest
+has no invented personal profile. Keep shared type/spacing roles, both languages,
+themes and missing-photo fallback. The 88px portrait is an image size, not a new
+text role. Do not put implementation-status prose in the product's profile card.
+
+PR #11 implements this interaction and current-trip quiz summaries. Full trip
+attendance, cross-trip scores and an integrated leaderboard remain unfinished;
+omit unavailable statistics. Browser verification/publication remain pending.
 
 Names/portraits come from Registry-owned Users and Profile media. Trip lists join each trip's participant
 references and canonical dates. A past date plus a planned roster entry does not
@@ -44,7 +54,7 @@ does not authorize publishing or changing real attendance/results data.
 
 The header's profile control sits immediately left of the hamburger. A new
 browser starts as Guest / 访客: a dotted circle containing a quiet head-and-shoulders silhouette and a compact label.
-Opening it offers Guest and the current trip's prepared `overview.participants`
+Opening it offers only Guest and the current trip's prepared `overview.participants`
 in source order. Reuse their bilingual names, IDs, image keys and existing
 portrait fallback. Never infer people from bookings or hardcode a four-name list.
 A selected traveller uses their portrait circle; missing/broken portraits remain
@@ -68,8 +78,9 @@ scores, votes or pending requests to another person. Legacy separate feature
 identity preferences are ignored, without deleting their existing records.
 Shared results/vote services retain their existing scope and activation gates.
 
-Use native keyboard-operable disclosures and buttons. Selecting a profile closes
-the popup and restores summary focus. Escape closes it and restores focus;
+Use native keyboard-operable disclosures and buttons. Selecting the name/tick row closes
+the chooser and restores summary focus. The separate portrait action opens the
+information dialog without changing the selected user. Escape closes it and restores focus;
 clicking outside closes it. Only one header disclosure should be open at once.
 Use restrained spacing, shared type/color tokens, 44px header/option targets,
 normal focus styles and both light/dark palettes. Hide the redundant decorative

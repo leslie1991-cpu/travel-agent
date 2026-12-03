@@ -31,11 +31,29 @@ vm.runInContext(html.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\
 ui.fixture=result.data;vm.runInContext('tripData=fixture;',ui);
 for(const language of ['en','zh-Hans']){
  ui.document.documentElement.lang=language;
- const markup=ui.overviewRouteMap();assert.match(markup,/data-route-date="2099-04-01"/);assert.match(markup,/is-base/);
+ const markup=ui.overviewRouteMap();assert.match(markup,/data-route-date="2099-04-01"/);assert.match(markup,/overview-route-map/);
  assert.ok(markup.includes(language==='en'?'Fictional locations.':'位置为虚构示例。'));
  assert.doesNotMatch(markup,/NaN|Infinity|undefined/);
- assert.match(markup,/stroke-dasharray="5 5"/);
+ assert.doesNotMatch(markup,/route-sketch-plane|<svg viewBox="0 0 600 300"/);
 }
+// Exercise the map adapter with synthetic Leaflet I/O, not a browser capture.
+const mapCalls={markers:[],lines:[],tiles:{},clicked:null},mapTarget=node(),mapStatus=node();
+ui.document.getElementById=id=>id==='overview-route-map'?mapTarget:mapStatus;
+const leaflet={
+ map:(target,options)=>{assert.equal(target,mapTarget);assert.equal(options.scrollWheelZoom,false);assert.equal(options.zoomControl,true);return {fitBounds:(points,options)=>{mapCalls.bounds=points;mapCalls.fit=options;},remove(){}};},
+ tileLayer:(url,options)=>{mapCalls.url=url;mapCalls.attribution=options.attribution;const layer={on:(event,fn)=>{mapCalls.tiles[event]=fn;return layer;},addTo:()=>layer};return layer;},
+ polyline:(points,options)=>{mapCalls.lines.push({points,options});return {addTo(){}};},
+ divIcon:options=>options,
+ marker:(position,options)=>{const item={position,options},marker={addTo:()=>marker,bindTooltip:title=>{item.tooltip=title;return marker;},on:(_event,fn)=>{item.click=fn;return marker;}};mapCalls.markers.push(item);return marker;}
+};
+ui.L=leaflet;ui.window.L=leaflet;ui.show=index=>{mapCalls.clicked=index;};
+vm.runInContext('trip=fixture.days;map=null;',ui);ui.mountOverviewRouteMap();
+assert.equal(mapCalls.markers.length,4);assert.deepEqual(copy(mapCalls.bounds),routeMap.points.map(p=>[p.latitude,p.longitude]));
+assert.match(mapCalls.url,/^https:\/\/tile\.openstreetmap\.org\//);assert.match(mapCalls.attribution,/OpenStreetMap/);
+assert.ok(mapCalls.lines.every(line=>line.options.dashArray==='5 5'));assert.equal(mapCalls.fit.maxZoom,13);
+mapCalls.markers[0].click();assert.equal(mapCalls.clicked,0);mapCalls.tiles.load();assert.equal(mapStatus.hidden,true);
+mapCalls.tiles.tileerror();assert.equal(mapStatus.hidden,false);assert.match(mapStatus.textContent,/place buttons|地点按钮/);
+ui.window.L=null;ui.mountOverviewRouteMap(20);assert.match(mapStatus.textContent,/unavailable|无法载入/);
 assert.ok(!JSON.stringify(result.source.tables.Plan).includes('formula'),'Derived display formulas do not become authoritative source');
 assert.equal(result.source.tables.People,undefined);
 const changed=copy(tabs);changed.Plan.find(row=>row[12]==='event-2-1-all')[1]='08:45';
