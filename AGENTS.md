@@ -196,9 +196,13 @@ Dinner is a daily meal obligation, not a sightseeing stop to postpone to tomorro
 Use [current status](docs/current-status.md) for implementation/activation boundaries
 and [the documentation guide](docs/README.md) for supporting records. Status notes
 are evidence at a point in time, not permanent restrictions on an authorized build.
-Production JP3/CN4 still use Website Data. The dummy uses the normalized table
-contract; do not cut over real trips before mapping, parity, preservation and
-activation gates pass. Keep assets in GitHub and references/content in Sheets.
+JP3 development content uses the clean-name entity tables through the reviewed
+`website/scripts/sheet-source-routing.json`; CN4 and deployed legacy services
+still use Website Data. Never edit both JP3 copies independently. Do not edit
+quiz/food catalogs until deployed result readers share the new routing. JP3
+Website Data remains a frozen compatibility source until those readers switch;
+it is not yet safe to delete. The dummy uses its normalized table contract;
+production activation still requires the documented deployment/browser gates. Keep assets in GitHub and references/content in Sheets.
 The optional real-trip entity reader follows [entity source routing and cutover](docs/entity-table-source.md).
 Staged tab presence never changes write authority. At cutover update upstream
 booking/content instructions and result-service readers together; never dual-write

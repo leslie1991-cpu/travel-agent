@@ -1,0 +1,14 @@
+{
+  "japan": {
+    "sourceFormat": "normalized-entity-tables-v1",
+    "workbook": "1KDUMYhCdXH_TZcFh26K7lDmqotShaoU0DR3Kr9QCixo",
+    "registry": "10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M",
+    "manifestSheet": "Source layout",
+    "tablePrefix": "",
+    "manifestDigest": "0e083ba2d292c73fd99ae99a4e36869e1129b930b09d485583179ab69349fca9",
+    "finance": {
+      "sheet": "Finance export",
+      "cell": "B2"
+    }
+  }
+}

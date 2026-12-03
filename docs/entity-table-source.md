@@ -1,17 +1,21 @@
 # Entity-table source and cutover
 
 This contract covers the optional `normalized-entity-tables-v1` reader. It is
-implemented in PR #11; JP3 and CN4 production still use Website Data. A tab's
+implemented in PR #11. JP3’s development importer now uses its clean-name
+entity tables through `website/scripts/sheet-source-routing.json`. CN4 and the
+previously deployed production services still use Website Data. A tab's
 existence never selects a source format. The explicit deployed configuration
 selects exactly one content authority per trip. Never silently fall back from a
 failed entity read to old JSON, and never maintain both copies independently.
 
 ## Where edits belong
 
-Before cutover, Normal Chat continues using the existing Website Data contract.
-After a verified per-trip cutover, route prepared updates to the tables below in
-that trip's existing workbook. Prefix each trip tab with `Migration ` under the current
-configuration. Registry Users and Profile media remain shared across trips.
+For JP3 development content updates, use the clean-name tables below, with no
+`Migration ` prefix. Its exact two independent normalized read-backs preserve
+all source and public data. CN4 continues using Website Data. Production service
+cutover is separate: do not change quiz/food catalogs until their deployed
+readers use the same authority. JP3 Website Data is retained unchanged for those
+legacy readers, not a second editable content owner. Registry Users and Profile media remain shared across trips.
 Update this source-routing status in canonical instructions at cutover; do not
 tell upstream agents to switch early.
 
@@ -36,7 +40,7 @@ tell upstream agents to switch early.
 | Artwork, maps and weather | Trip Context, Day Context and their explicit Artwork/Map/Weather/Climate tables |
 | Asset URLs, bilingual alt text, credit | Media; image files remain in GitHub/site storage |
 | Shared names and portraits | Registry Users and Profile media; trip Participants contains references/order/participation only |
-| Actual expenditure | Existing finance export: JP3 Website Data!M20 is query-linked; CN4 Website Data!M17 is currently literal JSON and needs its existing Finance Summary binding verified before automatic refresh is claimed |
+| Actual expenditure | Existing finance export: JP3 Finance export!B2 contains the exact query-linked formula previously at Website Data!M20; the compatibility cell remains unchanged; CN4 Website Data!M17 is currently literal JSON and needs its existing Finance Summary binding verified before automatic refresh is claimed |
 
 Headers and executable mappings are the exact field reference. Do not guess
 relationships by name. Hidden auxiliary tabs simplify navigation; hiding is not
@@ -60,7 +64,7 @@ this content migration. The demo's editor does not write these JP3 tables.
 
 `workbook-normalized-reader.cjs` resolves every content leaf from current entity
 tables, the shared Registry and the separately evaluated original finance query.
-`Migration Source layout` contains structural metadata and unresolved markers,
+`Source layout` (JP3) or `Migration Source layout` (CN4) contains structural metadata and unresolved markers,
 not cached trip prose, prices or document URLs. Its reviewed digest is pinned in
 configuration. Missing/extra tables, unknown fields, hidden fallback content,
 unresolved leaves and conflicting field owners fail validation.
@@ -111,6 +115,20 @@ fresh fingerprint/membership checks; a time-only scoring cache is insufficient.
    leave superseded originals as another independently editable authority.
 7. Use the release-handover gate for authorized publication to the existing
    Sites project. Never create a second site or claim active sync from a build.
+
+The main importer/sync command selects JP3’s pinned entity routing by default;
+its normalized snapshot contains explicit tables, layout, profiles and evaluated
+finance, never an old-content cache. The Google packages support an empty prefix
+and a reviewed relocated finance cell. Neither implementation changes an already
+deployed Google service. JP3’s legacy Website Data cannot yet be deleted while
+those deployed readers remain unmodified. Five dependency-free legacy tabs were
+deleted: Website Data Template, Website Guide, Website Days, Website Stops and
+the redundant local Trip Registry. Financial source tabs, supplemental planning
+and Quiz Results remain intact.
+
+The 104-table physical layout is excessive for human editing. Further structural
+consolidation is paused for [the compact layout review](compact-trip-layout.md);
+shorter names are not claimed as tab consolidation.
 
 Apps Script deployment credentials and actual browser verification are external
 gates in the current development session. Source reads/writes work. Neither gate

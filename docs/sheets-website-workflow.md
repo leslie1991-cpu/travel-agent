@@ -43,7 +43,8 @@ is available in this command.
 Direct mode uses a local `GOOGLE_SHEETS_ACCESS_TOKEN` with read-only Sheets
 access. Keep it in the process environment, never command arguments, source,
 GitHub, browser code or chat messages. It must read the existing Registry,
-Past Trips and every registered Website Data tab. A ChatGPT connector's access
+Past Trips and each configured trip source. JP3 uses the reviewed clean-name
+entity routing plus Registry profiles and Finance export!B2; CN4 remains Website Data. A ChatGPT connector's access
 does not automatically provide credentials to a Node process.
 
 Alternatively, `--google-adc` obtains a current token from the official Google
@@ -63,7 +64,7 @@ node website/scripts/sync-sheets.cjs /private/read1.json /private/read2.json \
   --include-public-flight-details
 ```
 
-Each file contains `registry`, `pastTrips`, every registered slug's rows and a
+Each file contains `registry`, `pastTrips`, every registered slug’s source (JP3’s typed entity packet; legacy trips’ rows) and a
 real `retrievedAt` UTC timestamp. See website/README.md for ranges. Both reads
 must agree, be independent and be less than 15 minutes old. Do not reuse cached
 Registry rows or stamp old values with a new timestamp to satisfy freshness.

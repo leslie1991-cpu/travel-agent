@@ -65,3 +65,5 @@ status notices everywhere.
 The [instruction manifest](instruction-manifest.json) defines the core derived
 plugin package. The repository checker requires every top-level docs Markdown
 file to be reachable from this guide and validates local document links and memory mirrors.
+
+[Compact trip workbook proposal](compact-trip-layout.md) records the proposed domain-tab consolidation; the 104 physical tables have not yet been consolidated.

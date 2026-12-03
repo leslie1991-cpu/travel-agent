@@ -1,10 +1,10 @@
 # Emilie Travel
 
-The standalone [Trip Registry](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit) lists each trip and its own Google spreadsheet. See the shared [Website Schema](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=786202617) tab for supported fields and authoring examples. The importer renders the trip's `Website Data` tab through `src/index.html`. It generates the trip switcher, fallback itineraries, and pages in `dist/`. The first Registry row is the home page and each subsequent slug gets a route.
+The standalone [Trip Registry](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit) lists each trip and its own Google spreadsheet. See the shared [Website Schema](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=786202617) tab for supported fields and authoring examples. The importer uses the per-trip routing in `scripts/sheet-source-routing.json` through `src/index.html`: JP3 now reads the clean-name entity tables and separate Finance export; CN4 remains on Website Data. Deployed services still require their coordinated switch. It generates the trip switcher, fallback itineraries, and pages in `dist/`. The first Registry row is the home page and each subsequent slug gets a route.
 
 ## Add or edit a trip
 
-Copy `Website Data Template` from JP3 into a new spreadsheet and name it `Website Data`. Fill A:J with the itinerary, starting on Day 1. Each day begins with its overview and its stops are numbered in order. Add the spreadsheet ID to one row in the Registry. The overview, day, and bookings tabs use the same renderer for every trip. Add content in both languages. Keep trip data, map provider selections and archive entries in Sheets.
+For the legacy format, use the documented Website Data headers to create a `Website Data` tab. JP3’s obsolete Website Data Template was retired; do not refer users to that deleted tab. A compact domain-table successor is under design review. Fill A:J with the itinerary, starting on Day 1. Each day begins with its overview and its stops are numbered in order. Add the spreadsheet ID to one row in the Registry. The overview, day, and bookings tabs use the same renderer for every trip. Add content in both languages. Keep trip data, map provider selections and archive entries in Sheets.
 
 | Columns | Content |
 | --- | --- |
@@ -372,7 +372,7 @@ Run the release gate as the first packaging command. With Node.js 24, use a shor
 node scripts/prepare-release.cjs
 ```
 
-For a connected Google Drive workspace, perform two fresh reads of the Registry, Past Trips and each registered `Website Data` tab. Capture each independent set of rows as its own private JSON file. Use `registry` for `'Trip Registry'!A:G`, `pastTrips` for `'Past Trips'!A:G`, each trip slug for its `'Website Data'!A:AF`, and `retrievedAt` for its ISO timestamp. Pass the earlier snapshot first. Both reads must agree and be under 15 minutes old.
+For a connected Google Drive workspace, perform two fresh reads of the Registry, Past Trips and each registered `Website Data` tab. Capture each independent set of rows as its own private JSON file. Use `registry` for `'Trip Registry'!A:G`, `pastTrips` for `'Past Trips'!A:G`, each legacy trip slug for its `'Website Data'!A:AF`, JP3 for its typed packet (`sourceFormat`, `manifest`, `tables`, `sharedProfiles`, `linkedFinance`) from the reviewed routing, and `retrievedAt` for its ISO timestamp. Pass the earlier snapshot first. Both reads must agree and be under 15 minutes old.
 
 ```sh
 node scripts/prepare-release.cjs /path/to/read1.json /path/to/read2.json

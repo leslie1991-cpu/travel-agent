@@ -139,10 +139,17 @@ Integration scope: queue-only is the default service mode, not a prohibition on 
 ## Source format and migration routing
 
 Before a prepared trip update, resolve its active reader/writer source format.
-Production JP3/CN4 currently use Website Data. Migration-prefixed entity tabs are
+Deployed legacy JP3/CN4 services currently use Website Data. Migration-prefixed entity tabs are
 verified staging candidates; their existence does not activate them. Follow
 [entity source routing](docs/entity-table-source.md) for exact post-cutover columns
 and coordinated booking/checklist/result-service routing. Never edit both copies
 as independent authorities. Registry owns shared user profiles; per-trip tables
 contain participant references. Preserve the original evaluated finance query
 and formulas through every source change.
+
+JP3 source-routing update (3 December 2026): development content updates use the
+clean-name entity columns in docs/entity-table-source.md. Finance export!B2
+preserves the exact original query-linked formula. Do not edit retained JP3
+Website Data independently; it remains solely for deployed legacy dependencies.
+CN4 remains Website Data. Quiz/food catalog edits wait for matching deployed
+readers. The compact domain-tab design is a proposal, not completed consolidation.

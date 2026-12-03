@@ -465,3 +465,50 @@ finance binding; it was retained to avoid breaking those dependencies. Actual
 finance records and result histories are separate source records, not redundant
 copies of the public projection. No production switch, merge or publication
 occurred; external plugin synchronization remains pending.
+
+## Japan clean-name reader and retirement — 3 December 2026
+
+All 107 Migration-prefixed tabs were renamed without changing their sheet IDs:
+104 content tables plus Status, Data issues and Source layout. Five obsolete
+tabs were deleted after capturing their complete formulas/content privately and
+checking that no retained formula depended on them: Website Data Template,
+Website Guide, Website Days, Website Stops and the local Trip Registry. The
+local Registry matched the shared compatibility view exactly. The 18 Prototype
+tabs had already been deleted. Metadata now shows 115 sheets, no Migration
+prefix, and the existing Dashboard chart. Supplemental planner records, actual
+financial records/query and Quiz Results were retained.
+
+Finance export!A1:B2 contains a labelled export with the exact original M20
+formula at B2; both raw formula identity and evaluated parity were verified.
+Website Data!M20 remains unchanged. Source layout!B27 now points to Finance
+export!B2. Its reviewed manifest digest is
+`0e083ba2d292c73fd99ae99a4e36869e1129b930b09d485583179ab69349fca9`.
+Status!A1:B27 was rewritten and reread to describe the actual routing/deployment
+boundary. No itinerary content or finance category was changed.
+
+Two independent complete reads of all 104 clean-name tables, the complete
+structural layout, evaluated finance and current shared Registry matched.
+Compilation preserved both the previous full-source digest
+`7013e7a9519f4390d74c22f656d8c7ff0eca682a53e0721cb0a3039391364e36`
+and public digest
+`468f21856b389b7769d01322f1a47e41b7522ffd85e3f43dcf2ffa9b6d5420f3`.
+Private raw/formatted captures remain outside Git.
+
+The default Node importer/sync routes JP3 through its explicit pinned entity
+configuration, with fresh batched table reads, separately evaluated finance and
+no retired-content fallback. CN4 remains on Website Data. Normalized connector
+snapshots retain typed source packets rather than cached legacy rows. The
+Google entity packages support clean names and a separately reviewed relocated
+finance cell, but no deployed Google service was changed. Website Data remains
+necessary for those legacy services and cannot yet be deleted. Real-trip
+scheduling and live automatic refresh remain inactive.
+
+Leslie then rejected 104 physical tabs as excessive. Further structural changes
+are paused for the [compact domain-tab proposal](compact-trip-layout.md); no
+claim is made that renaming has consolidated the workbook.
+
+Final verification for the clean-name reader: all 65 Node 24 regression files
+and existing release-render checks passed. Both service packages built;
+documentation/link and whitespace checks passed. The refreshed actual-table
+Japan preview returned HTTP 200. Browser QA, deployed Google behavior and the
+full release handover remain unverified.

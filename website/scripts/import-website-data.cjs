@@ -65,8 +65,15 @@ function readArchive(rows, entries) {
 
 function sourceDigest(sheets) {
   const entries = readRegistry(sheets.registry);
-  const parts = [['registry', sheets.registry], ['pastTrips', sheets.pastTrips ?? []], ...entries.map(({ key }) => {
-    assert.ok(Array.isArray(sheets[key]) && sheets[key].length, 'Missing Website Data for ' + key);
+  const parts = [['registry', sheets.registry], ['pastTrips', sheets.pastTrips ?? []], ...entries.map(({ key, spreadsheet }) => {
+    const route=require('./sheet-source-routing.json')[key];
+    if(route){
+      const entity=require('./entity-sheet-source.cjs');entity.config(route,spreadsheet,registrySpreadsheet);
+      assert.equal(sheets[key]?.sourceFormat,route.sourceFormat,'Snapshot uses retired trip source: '+key);
+      assert.equal(require('./itinerary-diff.cjs').digest(sheets[key].manifest),route.manifestDigest,'Snapshot layout differs from reviewed routing');
+    }
+    if(sheets[key]?.sourceFormat==='normalized-entity-tables-v1') require('./entity-sheet-source.cjs').compile(sheets[key]);
+    else assert.ok(Array.isArray(sheets[key]) && sheets[key].length, 'Missing trip source for ' + key);
     return [key, sheets[key]];
   })];
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
@@ -80,13 +87,14 @@ function freshReadTime(value) {
   return timestamp;
 }
 
-async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetchImpl = fetch } = {}) {
+async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetchImpl = fetch,
+  sources = require('./sheet-source-routing.json') } = {}) {
   assert.ok(token, 'Set GOOGLE_SHEETS_ACCESS_TOKEN or pass a Sheets snapshot file');
 
-  async function getRows(spreadsheet, range, label) {
+  async function getRows(spreadsheet, range, label, render='UNFORMATTED_VALUE') {
     const endpoint = new URL('https://sheets.googleapis.com');
     endpoint.pathname = '/v4/spreadsheets/' + spreadsheet + '/values/' + encodeURIComponent(range);
-    endpoint.searchParams.set('valueRenderOption', 'UNFORMATTED_VALUE');
+    endpoint.searchParams.set('valueRenderOption', render);
     const response = await fetchImpl(endpoint, {
       headers: { Authorization: 'Bearer ' + token },
       signal: AbortSignal.timeout(30_000)
@@ -97,11 +105,24 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
     return values;
   }
 
+  async function getRanges(spreadsheet,ranges,render) {
+    const endpoint=new URL('https://sheets.googleapis.com');endpoint.pathname='/v4/spreadsheets/'+spreadsheet+'/values:batchGet';
+    ranges.forEach(range=>endpoint.searchParams.append('ranges',range));endpoint.searchParams.set('valueRenderOption',render);
+    const response=await fetchImpl(endpoint,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30_000)});
+    assert.ok(response.ok,'Cannot read entity source batch (HTTP '+response.status+')');const result=await response.json();
+    assert.equal(result.valueRanges?.length,ranges.length,'Incomplete entity source response');
+    return result.valueRanges.map(value=>{assert.ok(Array.isArray(value.values)&&value.values.length,'Missing entity source table');return value.values;});
+  }
+
   const [registry, pastTrips] = await Promise.all([
     getRows(registrySpreadsheet, "'Trip Registry'!A:G", 'Trip Registry'),
     getRows(registrySpreadsheet, "'Past Trips'!A:G", 'Past Trips')
   ]);
   const itineraries = await Promise.all(readRegistry(registry).map(async ({ key, spreadsheet }) => {
+    if(Object.hasOwn(sources,key)) {
+      const entity=require('./entity-sheet-source.cjs'),route=entity.config(sources[key],spreadsheet,registrySpreadsheet);
+      return [key,await entity.load(route,{getRows,getRanges,trip:key})];
+    }
     const rows = await getRows(spreadsheet, "'Website Data'!A:AF", key + ' Website Data');
     return [key, rows];
   }));
@@ -109,6 +130,7 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
 }
 
 function importTrip(rows, key) {
+  if(rows?.sourceFormat==='normalized-entity-tables-v1'){assert.equal(rows.manifest.trip,key,'Wrong entity source trip');return require('./entity-sheet-source.cjs').compile(rows).source;}
   if (rows && !Array.isArray(rows)) rows = require('./source-workbook.cjs').compile(rows);
   assert.deepEqual(rows[0].slice(0, 10), columns, 'Unexpected itinerary headers for ' + key);
   assert.deepEqual(rows[0].slice(11, 13), ['Website field', 'Configuration (JSON)'], 'Unexpected configuration headers for ' + key);
@@ -458,6 +480,12 @@ async function main() {
     enforcePreservation(report, approval);
     const exportOptions = { restrictedAudience: Boolean(options.audienceEvidence) };
     data = projectExport(sourceData, exportOptions);
+    // Shared portraits are display projections; retain original trip media in
+    // the full-source preservation audit rather than overwriting its evidence.
+    for(const {key} of registry) if(sheets[key]?.sourceFormat==='normalized-entity-tables-v1') {
+      const result=require('./entity-sheet-source.cjs').compile(sheets[key]);
+      for(const id of result.sharedAssetProjectionChanges)data.trips[key].images[id]=result.model.images[id];
+    }
     // Source preservation is authoritative, including its digest-bound approvals.
     // The release wrapper audits output against the identically projected baseline.
     if (confirmation) checkPrivacy(data, {
