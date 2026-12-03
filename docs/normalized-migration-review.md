@@ -54,3 +54,48 @@ has a reviewed column/entity mapping, full private/public parity passes, origina
 formula bindings remain intact, and the coordinated reader/writer, real Google
 read-back, automatic refresh, browser and release gates pass. Scheduling evidence
 must be prepared separately; fictional dummy constraints never apply to Japan.
+
+## Actual initial entity-table stage — 3 December 2026
+
+Following Leslie's instruction to proceed, five new tabs were created inside
+the existing JP3 workbook. No new workbook, trip registration or website was
+created. Two fresh complete Website Data captures matched before these writes.
+Every new tab was read back and compared with the exact prepared string cells.
+
+| New tab | Written range | Meaning |
+| --- | --- | --- |
+| Migration status | A1:B13 | Explicit incomplete status and source/cutover boundaries |
+| Migration Days | A1:H12 | Eleven original dates, bilingual headings/summaries and existing banner references |
+| Migration Media | A1:F114 | All 113 original asset references with bilingual alt text and attribution |
+| Migration Participants | A1:C5 | Four original Registry user IDs, order and unconfirmed attendance |
+| Migration gaps | A1:E36 | Exact source cells and outstanding mapping responsibilities |
+
+Open [Migration status](https://docs.google.com/spreadsheets/d/1KDUMYhCdXH_TZcFh26K7lDmqotShaoU0DR3Kr9QCixo/edit#gid=302507841).
+These are **read-only migration candidates**, not another editable trip source.
+The original Website Data, finance query/formulas, quizzes, bookings, itinerary
+records and synthetic Prototype tabs remain unchanged and authoritative under
+their existing scopes. Nothing reads these new tabs in production.
+
+`website/scripts/stage-trip-core.cjs` reproduces and verifies this deliberately
+incomplete first stage. Names and portrait references are not copied into the
+trip roster. Participation is unconfirmed because membership alone does not
+establish attendance. All original media remain: Registry portraits currently
+use immutable GitHub URLs and different attribution metadata, so their aliases
+must be independently verified before any trip media row is retired.
+
+The staged Days retain blank City IDs rather than interpreting hotel/POI map
+points as canonical city identities. Current flights supply display dates,
+routes and clocks, not structured from/to Place IDs or ISO instants. The three
+stay objects have no check-in/out clock fields. None of the 29 detailed route
+cards has a numeric timing object; the independent schedule source covers only
+two dates. Split-card and parallel-party identities must remain distinct.
+The reviewed template must retain these genuine unknowns and original display
+values; do not invent timestamps, city identities, hotel clocks or constraints.
+
+Full Plan, booking, journey, guide, map, quiz/private metadata and finance-binding
+mappings, complete normalized compilation/public parity, coordinated activation
+and browser/release checks remain unfinished. The five populated tabs therefore
+do **not** mean Japan has been fully migrated or that Sheet edits now refresh
+the live website. A generic column pivot was rejected and remains private: its
+mixed record shapes and hidden dictionary-name ownership did not satisfy the
+reviewed human-editable template. Do not publish it as another source format.

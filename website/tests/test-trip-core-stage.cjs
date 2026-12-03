@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict');
+const {tripRows}=require('./fixtures/site.cjs');
+const {stage,verify}=require('../scripts/stage-trip-core.cjs');
+const {importTrip}=require('../scripts/import-website-data.cjs');
+const rows=tripRows(0),overview=rows.find(r=>r[11]==='overview');
+const config=JSON.parse(overview[12]);config.participants=[{id:'example',name:['Example Traveller','示例旅客'],image:'example-art'}];overview[12]=JSON.stringify(config);
+const image=importTrip(rows,'example').images['example-art'];
+const shared={Users:[['User ID','Name','姓名','Portrait asset'],['example','Example Traveller','示例旅客','example-art']],
+ 'Profile media':[['Asset ID','URL','Alt','替代文字','Credit','Source URL'],['example-art',image.path,...image.alt,image.credit??'',image.source??'']]};
+const before=structuredClone(rows),p=stage(rows,'example',shared);
+assert.deepEqual(rows,before);assert.equal(p.complete,false);assert.equal(p.cutoverReady,false);
+assert.equal(p.counts.days,2);assert.equal(p.counts.registryProfiles,1);
+assert.equal(p.tabs['Migration Participants'][1][2],'unconfirmed','Do not infer attendance');
+assert.ok(p.tabs['Migration Days'].slice(1).every(r=>r[5]===''),'Unknown canonical city reference remains blank');
+assert.equal(p.tabs['Migration Media'].length,Object.keys(importTrip(rows,'example').images).length,'Only the proven shared portrait is omitted');
+assert.equal(p.tabs['Migration Participants'][0].length,3,'No copied names/portraits in trip roster');
+assert.ok(p.tabs['Migration gaps'].some(r=>r[3].includes('ISO instants')));
+assert.deepEqual(verify(p,rows,'example',shared),p);
+const altered=structuredClone(p);altered.complete=true;assert.throws(()=>verify(altered,rows,'example',shared),/changed/);
+const newer=structuredClone(rows);newer[1][9]+=' amended';assert.throws(()=>verify(p,newer,'example',shared),/changed/);
+const alias=structuredClone(shared);alias['Profile media'][1][1]='https://example.org/another-asset.webp';
+assert.equal(stage(rows,'example',alias).tabs['Migration Media'].length,p.tabs['Migration Media'].length+1,'Unverified asset aliases preserve original media');
+const wrong=structuredClone(shared);wrong.Users[1][1]='Another person';assert.throws(()=>stage(rows,'example',wrong),/mismatch/);
+console.log('Trip core staging passed: explicit incomplete status, unchanged source, exact core fields, Registry references, no inferred attendance/city identities, no unverified media loss, changed source/stage rejection.');
