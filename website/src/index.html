@@ -2956,9 +2956,9 @@ function renderCityGuide(guide,{inline=false,additional=[]}={}){
   guideList(local('Known for','特色'),guide.knownFor)+guideList(local('A few interesting facts','趣味小知识'),guide.facts)+
   sourceLinks(guide.sources)+additional.map(item=>renderCityGuide(item,{inline:true})).join('')+'</section>';
 }
-function renderPlaceGuides(config,{firstDay=false}={}){
+function renderPlaceGuides(config,{firstDay=false,lastDay=false}={}){
  const allGuides=[config?.cityGuide,config?.regionGuide,...(config?.topicGuides??[])].filter(Boolean);
- const quiz=firstDay?quizLaunch({compact:true}):'',guides=quiz?allGuides.slice(0,2):allGuides;
+ const quiz=firstDay||lastDay?quizLaunch({compact:true}):'',guides=quiz?allGuides.slice(0,2):allGuides;
  return guides.length||quiz?'<div class="place-guides"><div class="place-guide-actions" role="group" aria-label="'+local("Explore today’s topics",'了解今天的话题')+'">'+quiz+guides.map(guide=>
   '<button type="button" class="place-guide-trigger" id="place-guide-trigger-'+esc(guide.id)+'" data-place-guide data-topic-icon="'+esc(guide.icon??'book')+'" aria-controls="place-guide-panel-'+esc(guide.id)+'" aria-expanded="false" aria-label="'+esc((guide.shortName&&text(guide.shortName)!==text(guide.name)?text(guide.shortName)+' · ':'')+text(guide.name)+(guide.optional?local(' (optional visit)','（可选行程）'):''))+'">'+lineIcon(guide.icon??'book')+
   '<span data-topic-label data-full-label="'+esc(text(guide.name))+'" data-short-label="'+esc(text(guide.shortName??guide.name))+'">'+esc(text(guide.shortName??guide.name))+'</span></button>').join('')+
@@ -3387,7 +3387,7 @@ function show(day){
  if(arrival)panel.innerHTML=mapPanel(arrival.map)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival,entry)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current)+recommendation+cards;
  else panel.innerHTML=simpleDay(day)+cards+recommendation;
- panel.insertAdjacentHTML('afterbegin',renderPlaceGuides(header,{firstDay:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1)})+flightCards(current.date));
+ panel.insertAdjacentHTML('afterbegin',renderPlaceGuides(header,{firstDay:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),lastDay:day===trip.length-1})+flightCards(current.date));
  panel.insertAdjacentHTML('beforeend',backupOptionsPanel(current.date)+planningItems(current.date));
  fitPlaceGuideLabels(panel.querySelector('.place-guide-actions'));
  for(const meal of ['lunch','dinner'])if(route?.[meal]){mountDinnerVotes(route[meal],current.date);if(tripData.sections.overview?.[meal+'Voting'])syncDinnerVotes(route[meal],current.date);}

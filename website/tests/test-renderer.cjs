@@ -1046,6 +1046,8 @@ function checkCityGuide() {
     ctx.tripData.sections.overview={quiz:{id:'example-quiz'}};
     const firstDay=ctx.renderPlaceGuides(config,{firstDay:true});
     assert.equal((firstDay.match(/data-launch-quiz/g)??[]).length,1);
+    assert.equal(ctx.renderPlaceGuides(config,{lastDay:true}),firstDay,'Last day reuses the first-day quiz and two-reading row');
+    assert.equal(ctx.renderPlaceGuides(config,{firstDay:true,lastDay:true}),firstDay,'A one-day trip has only one quiz button');
     assert.equal((firstDay.match(/ data-place-guide /g)??[]).length,2,'First day has two reading buttons');
     assert.ok(firstDay.indexOf('data-launch-quiz')<firstDay.indexOf(' data-place-guide '),'Quiz is the first button');
     assert.doesNotMatch(firstDay,/class="quiz-launch"/,'First day has no separate quiz widget');
@@ -1055,6 +1057,7 @@ function checkCityGuide() {
     assert.equal((ctx.renderPlaceGuides(config).match(/ data-place-guide /g)??[]).length,3,'Later days keep three reading buttons');
     delete ctx.tripData.sections.overview.quiz;
     assert.equal((ctx.renderPlaceGuides(config,{firstDay:true}).match(/ data-place-guide /g)??[]).length,3,'Trips without a quiz retain every reading button');
+    assert.equal((ctx.renderPlaceGuides(config,{lastDay:true}).match(/ data-place-guide /g)??[]).length,3,'Last-day no-quiz fallback retains the full reading row');
     assert.match(markup,/aria-controls="place-guide-panel-example-craft"/);
     assert.match(markup,/aria-labelledby="place-guide-trigger-example-craft"/);
     assert.doesNotMatch(markup,/<details class="city-guide"/, 'Expanded native details must not resize a button in the shared row');
@@ -1071,6 +1074,7 @@ function checkCityGuide() {
   ctx.document.documentElement.lang='en';
   assert.match(ctx.renderPlaceGuides({cityGuide:{...guide,name:['City <script>','示例城市']}}),/City &lt;script&gt;/);
   assert.match(sourceForFunction('show'), /renderPlaceGuides\(header,\{firstDay:/);
+  assert.match(sourceForFunction('show'), /lastDay:day===trip\.length-1/,'The final itinerary day enables the shared quiz row');
   assert.match(sourceForFunction('show'), /fitPlaceGuideLabels\(panel\.querySelector/);
   assert.match(sourceForFunction('init'), /ResizeObserver/);
   checkFittingTopicLabels();
