@@ -1,8 +1,8 @@
 # One main trip table
 
 Leslie requested combining Trip Registry and Past Trips into one main table with
-a status column. Keep the existing shared workbook and the Trip Registry tab as
-the eventual single source. Separate menu sections and filtered Sheet views may
+a status column. Keep the existing shared workbook and the Trips tab as
+the single editable source. Separate menu sections and filtered Sheet views may
 still be derived from that table, without becoming separate editable owners.
 
 ## Human-facing layout
@@ -47,16 +47,26 @@ checks need one coordinated source-format switch. A staged reader is not an
 activated importer or automatic live refresh. Do not silently reduce the
 preservation baseline or drop old records to make the switch pass.
 
-On 3 December 2026, the tab-list operation returned `notFound`, but independent
-metadata/structure and named-tab reads of Trip Registry, Past Trips and Website
-Schema succeeded. The earlier workbook-wide access diagnosis was incorrect;
-see [connector diagnostics](connector-diagnostics.md). No rows have yet been
-combined in the actual Sheet and neither tab was removed. User authorization is
-recorded. Complete the source migration using the working named-tab operations:
-read both tables, stage every record, source current trip dates,
-verify exact preservation and write/read back the unified table before retiring
-the old editable archive and activating its reader. Retiring the duplicate tab
-is authorized as part of this verified consolidation; no repeat permission is
-needed for that routine step. Preserve rollback evidence privately.
+On 3 December 2026 the actual Registry was updated and reread:
+
+- Trips!A1:P6 contains all five original records. F2:G6 are generated status
+  and website-availability formulas. D:E are source date summaries; O:P hold
+  timezone-tool-verified UTC boundaries. Refresh those together when trip dates change.
+- Trip Registry!A2:G150 and Past Trips!A2:G100 are now formula-only projections
+  from Trips. Their evaluated content matches the original tables exactly.
+  Both compatibility tabs are hidden; the existing production reader is unchanged.
+- Website Schema!C4:C5 and A56:C60 document the contracts and UTC diagnostic
+  clock. Workbook timezone is UTC, with minute recalculation requested.
+- China becomes Past at 2027-01-02 local midnight, independent of publication.
+  Historical records retain month/planner provenance without invented dates.
+
+The connector does not accept the attempted tab-index property, so visible tab
+order was not changed. Trips is the main editable list; use its direct link:
+https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=1638779197
+
+`registry-sheet.cjs` validates the 16-column table, verified UTC boundaries and
+compatibility formulas. Private before/after captures establish exact preservation;
+they are intentionally excluded from Git. Shared users still require the separate
+production-reader cutover. These Sheet changes do not activate live website refresh.
 
 Keep PR #11 draft. This task authorizes no merge, deployment or publication.

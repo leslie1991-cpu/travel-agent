@@ -20,4 +20,15 @@ for(const edit of [r=>r.push(r[1]),r=>r[1][5]='soon',r=>r[1][6]='Past',r=>r[1][4
  const invalid=structuredClone(result.rows);edit(invalid);assert.throws(()=>read(invalid,options));
 }
 assert.equal(read([headers],options).length,0);
+const sheet=require('./registry-sheet.cjs');
+const evaluated=[sheet.headers,...result.rows.slice(1).map((r,i)=>[...r,...(i===0?['2099-01-01T16:00:00Z','2099-01-03T16:00:00Z']:['',''])])];
+assert.deepEqual(sheet.validate(evaluated,options),read(result.rows,options));
+for(const edit of [r=>r[1][14]='2099-01-02T00:00:00Z',r=>r[1][15]='2099-01-03T00:00:00Z',r=>r[2][14]='2099-01-01T00:00:00Z',r=>r[1].push('unknown')]){
+ const invalid=structuredClone(evaluated);edit(invalid);assert.throws(()=>sheet.validate(invalid,options));
+}
+assert.ok(sheet.formulas(2).status.includes('NOW()'));
+assert.ok(sheet.formulas(3).status.includes('N3="archive"'));
+assert.throws(()=>sheet.formulas(1));
+assert.ok(sheet.compatibility['Trip Registry'].includes('10,1,2,3,11,12,8'));
+assert.ok(sheet.compatibility['Past Trips'].includes('10,1,2,3,11,13,9'));
 console.log('Combined Registry: exact old-record preservation, one source table, distinct website availability, timezone boundaries, missing-date honesty, derived status refresh and strict identities passed. No live Sheet migration is claimed.');

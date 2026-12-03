@@ -54,30 +54,26 @@ Tests verify one shared-name edit reaching two trip inputs, exact unchanged
 public output, retained profile IDs and no export of unrelated directory users.
 The production importer/services still require their coordinated cutover.
 
-## Actual Sheet migration: pending implementation
+## Actual shared directory created; reader cutover pending
 
-For shared workbook `10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M`,
-the tab-list operation returns `notFound`, but metadata, structure and direct
-named-tab reads succeed. The earlier workbook-wide access diagnosis was too
-broad; see [connector diagnostics](connector-diagnostics.md). No shared
-Users/Profile media tabs have yet been written and no trip People records were
-removed. Do not describe the source migration as complete or as blocked on
-confirmed workbook-wide read permissions.
+On 3 December 2026, Users!A1:D5 and Profile media!A1:F5 were populated in the
+existing Registry and read back exactly. The four stable IDs and bilingual names
+match both current trip sources. The first four portrait metadata columns match
+across both trips. Immutable GitHub asset URLs returned HTTP success; existing
+attribution remains unchanged, with no invented photographer/licensing claim.
 
-Continue through the working targeted operations:
+Users: https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=353394751
 
-1. Read all existing Registry tabs and relevant trip source tables; preserve
-   existing Registry, Schema and Past Trips records.
-2. Reuse existing authoritative user records if present. Review differences by
-   stable ID; never overwrite a newer name/portrait or guess identity matches.
-3. Write shared Users and Profile media and reread every value.
-4. Validate every dependent trip's references, booking identities, media and
-   full-source/public preservation before switching the source owner.
-5. Replace the dummy trip People source with reference-only Participants and
-   derived roster formulas, retaining history outside competing editable sources.
-6. Test a fresh shared-profile edit through dependent output, plus browser QA.
+Profile media: https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=64972899
 
-The Registry write and verified read-back must precede source removal. Stage
-files/caches are private evidence, not another editable database. Keep real-trip
-migration, runtime service activation and publication as separate gates.
-No merge, deployment or publication is authorized by this change.
+The directory is prepared for shared ownership. Existing trip profile fields were
+retained until the production importer/services can join Registry users and derive
+trip display fields safely. Editing Users does not yet update published profiles.
+Do not maintain those copies independently or claim the application cutover is
+complete. Next: migrate trip membership to stable references, verify full-source
+and public parity, activate the coordinated reader, then retire local profile
+copies. No attendance was inferred, no authentication configuration changed and
+no trip workbook was edited in this Registry task.
+
+No merge, deployment or publication is authorized by this change. External
+Leslie Travel Agent plugin synchronization remains pending and unverified.
