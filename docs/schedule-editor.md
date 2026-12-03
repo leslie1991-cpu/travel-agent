@@ -66,11 +66,15 @@ prototype result establishes real route feasibility or Google activation.
 Browser QA is pending because the existing session browser block remains in
 force; synthetic controller tests and source design checks do not replace it.
 
-Editable attraction cards use two compact top-right icon buttons: pencil for
+Editable attraction cards use two compact icon buttons inside the top-right
+card border: pencil for
 changing day/time and × for skipping. A skipped card replaces × with Restore.
 Keep translated action/stop labels and tooltips. Buttons are siblings of the
-disclosure, never interactive controls nested in its summary. Reserve heading
-space for them, retain the photo/description and disclosure affordance, and
+disclosure, never interactive controls nested in its summary. Position both
+against the card-only frame, not the outer timeline wrapper or its time label.
+Use an 8px inset, 32px transparent circular targets and 16px glyphs; reserve
+heading space for the actual one/two controls. Keep focus rings inside the card,
+retain the photo/description and disclosure affordance, and
 avoid a redundant bottom action row. This remains a local interaction review.
 
 ## Current implementation and boundary

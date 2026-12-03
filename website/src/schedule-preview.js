@@ -10,10 +10,12 @@
  function button(label,glyph,action){const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML=icon(glyph);b.onclick=action;return b;}
  function decorate(){if(!model)return;for(const node of document.querySelectorAll('[data-event-id]')){
   const id=node.dataset.eventId,s=model.stops.find(s=>s.id===id);if(!s?.canEdit)continue;const signature=JSON.stringify([document.documentElement.lang,model.plan.find(p=>p.id===id)?.skipped]);if(node.dataset.scheduleSignature===signature&&node.querySelector('.schedule-card-tools'))continue;node.dataset.scheduleSignature=signature;node.querySelector('.schedule-card-tools')?.remove();
-  node.classList.add('schedule-editable');const controls=document.createElement('div');controls.className='schedule-card-tools';
+  let frame=node.querySelector(':scope > .schedule-widget-frame');
+  if(!frame){const card=node.querySelector(':scope > .timed-stop-card, :scope > .skipped-stop');if(!card)continue;frame=document.createElement('div');frame.className='schedule-widget-frame';card.before(frame);frame.append(card);}
+  node.classList.add('schedule-editable');frame.classList.toggle('has-skip-control',s.sourceKind==='attraction');const controls=document.createElement('div');controls.className='schedule-card-tools';
   controls.append(button(tr('Change day or time','调整日期或时间'),'edit',()=>open(id,node)));
   if(s.sourceKind==='attraction'){const skipped=model.plan.find(s=>s.id===id).skipped;controls.append(button(tr(skipped?'Restore for everyone':'Skip for everyone',skipped?'全组恢复':'全组跳过'),skipped?'reload':'close',()=>open(id,node,skipped?'restore':'skip')));}
-  node.append(controls);
+  frame.append(controls);
  }}
  function redraw(data){const date=trip[selectedDay]?.date;tripData=data;trip=data.days;selectedDay=Math.max(0,trip.findIndex(d=>d.date===date));if(view==='day')show(selectedDay);else if(view==='bookings')bookings(false);else if(view==='about')about();else overview();decorate();}
  function accept(value){if(value.mode!=='local-rehearsal'||value.model.trip!==activeTrip.key)throw Error('Unexpected scheduling response');model=value.model;if(value.data)redraw(value.data);else decorate();}

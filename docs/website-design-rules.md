@@ -71,3 +71,9 @@ or unknown cabins retain the neutral cabin icon and existing Missing indicator.
 Keep the shared 14px size, current color, compact labels and passenger-row columns
 identical across all trips and day/Bookings views; do not distinguish tiers only
 by color or infer the aircraft layout from these symbolic cabin icons.
+
+- Itinerary pencil and skip/restore controls belong inside the widget’s top-right
+  border with restrained padding. Anchor them to the card, never its timeline
+  wrapper/time label. Keep controls visible when collapsed, outside the summary
+  as sibling buttons, and reserve heading space so text and chevrons cannot
+  overlap them. Follow the dimensions in [the scheduling contract](schedule-editor.md).
