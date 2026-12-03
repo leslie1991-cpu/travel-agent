@@ -14,10 +14,19 @@ function check(root) {
   for (const file of files) assert.ok(exists(file), 'Missing instruction file: ' + file);
 
   const docs = fs.readdirSync(path.join(root, 'docs')).filter(file => file.endsWith('.md'));
-  const index = read('docs/README.md');
-  for (const file of docs) {
-    if (file !== 'README.md') assert.ok(index.includes('](' + file + ')'), 'Unindexed document: docs/' + file);
+  const reached = new Set();
+  function visit(file) {
+    if (reached.has(file)) return;
+    reached.add(file);
+    for (const match of read(file).matchAll(/\]\(([^)\s]+)\)/g)) {
+      const target = match[1].split('#')[0];
+      if (!target || /^[a-z][a-z\d+.-]*:/i.test(target)) continue;
+      const next = path.posix.normalize(path.posix.join(path.posix.dirname(file), target));
+      if (next.startsWith('docs/') && next.endsWith('.md') && exists(next)) visit(next);
+    }
   }
+  visit('docs/README.md');
+  for (const file of docs) assert.ok(reached.has('docs/' + file), 'Unindexed document: docs/' + file);
   const markdown = [...fs.readdirSync(root).filter(file => file.endsWith('.md')),
     ...docs.map(file => 'docs/' + file), 'website/README.md', 'website/STYLE-GUIDE.md', 'website/AGENTS.md'];
   let links = 0;
@@ -37,6 +46,14 @@ function check(root) {
     ['Leslie_Emily_Travel_Profile.md', 'memory/profile/README.md'],
     ['Travel_History_and_Experience_Memory.md', 'memory/history/README.md']
   ]) assert.ok(read(mirror) === read(source), 'Generated memory mirror drift: ' + mirror);
+  const scripts = path.join(root, 'website/scripts');
+  const testCases = fs.readdirSync(path.join(root, 'website/tests')).filter(file => /^test-.*\.cjs$/.test(file));
+  assert.ok(testCases.length, 'Missing regression tests');
+  for (const file of fs.readdirSync(scripts).filter(file => file.endsWith('.cjs'))) {
+    assert.ok(!file.startsWith('test-') || file === 'test-website.cjs', 'Regression case belongs in website/tests: ' + file);
+    assert.doesNotMatch(read('website/scripts/' + file), /require\(['"][^'"]*test-[^'"]*\.cjs['"]\)/,
+      'Tool imports a test case instead of a data-only fixture: ' + file);
+  }
   return { documents: markdown.length, links, instructionFiles: files.length };
 }
 

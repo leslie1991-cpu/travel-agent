@@ -115,7 +115,7 @@ rescheduling has not yet been implemented or activated in Sheets.
 
 ```sh
 node website/scripts/audit-itinerary-flow.cjs /private/path/imported-trips.json
-node website/scripts/test-itinerary-flow.cjs
+node website/tests/test-itinerary-flow.cjs
 node website/scripts/test-website.cjs
 ```
 

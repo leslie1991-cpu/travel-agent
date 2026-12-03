@@ -61,7 +61,7 @@ From the repository root, using Node 24:
 ```sh
 npm --prefix website/itinerary-editor ci --ignore-scripts --no-fund --no-audit
 node website/trip-feed/build.cjs
-node website/scripts/test-trip-feed.cjs
+node website/tests/test-trip-feed.cjs
 ```
 
 The bundle reuses the editor's pinned `core-js-pure` dependency and shared

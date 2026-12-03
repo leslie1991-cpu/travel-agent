@@ -4,8 +4,9 @@ Start at [the repository README](../README.md) and [instruction ownership](instr
 Permanent rules and feature contracts describe required behavior. Status pages
 and historical records describe evidence at a point in time; they do not grant
 activation, change the live source format or override later approved rules.
-Keep historical URLs stable for existing handovers; update current status when
-a blocker is resolved instead of appending competing status notices everywhere.
+Keep historical URLs stable through short pointers to immutable Git revisions.
+Update current status when a blocker is resolved instead of appending competing
+status notices everywhere.
 
 ## Instructions and current status
 
@@ -58,18 +59,10 @@ a blocker is resolved instead of appending competing status notices everywhere.
 - [Integration acceptance matrix](sync-acceptance-matrix.md)
 - [Emilie Travel development and release](website-migration.md)
 
-## Historical research, plans and implementation records
+## Historical records
 
-- [Booking tab research and approved design](booking-tab-proposal.md)
-- [Blank-canvas trip workbook demonstration](blank-trip-workbook-demo.md)
-- [Dummy workbook → existing app preview](dummy-workbook-preview.md)
-- [Website–Sheets integration audit](sync-integration-audit.md)
-- [Low-friction integration implementation plan](sync-implementation-plan.md)
-- [Historical morning handover — PR #11](overnight-sync-handover.md)
-- [Integration build status](sync-build-status.md)
-- [Integration backlog — 3 December 2026](integration-backlog.md)
-- [Integration implementation notes — historical snapshot](integration-state-notes.md)
+- [Superseded research, plans and handovers](history.md)
 
 The [instruction manifest](instruction-manifest.json) defines the core derived
 plugin package. The repository checker requires every top-level docs Markdown
-file to appear here and validates local document links and memory mirrors.
+file to be reachable from this guide and validates local document links and memory mirrors.

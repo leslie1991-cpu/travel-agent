@@ -1,39 +1,39 @@
 # Integration acceptance matrix
 
-Use with [the implementation plan](sync-implementation-plan.md). This is a test
-specification, not a list of completed features. Use synthetic fixtures and
+Use with the current [feature contracts](README.md) and
+[integration status](current-status.md). This is a test specification, not a list
+of completed features. Use synthetic fixtures and
 isolated test workbooks for destructive/failure cases. Any test against real
 trip workbooks must be bounded, authorized and preserve legitimate results.
 Never invent real participant scores to claim activation.
 
 Evidence classes: **S** = automated synthetic test; **G** = real Google service
 and exact read-back; **B** = rendered browser/device test; **R** = release check.
-An S pass cannot substitute for G or B. No G write tests or B tests were performed
-in the read-only audit. Existing coverage is summarized in
-[the audit](sync-integration-audit.md#tests-actually-run).
+An S pass cannot substitute for G or B. Record actual coverage at the candidate SHA in the release evidence packet.
+Earlier audit results are [historical records](history.md), not current gaps.
 
 ## Quiz and preferences
 
-| ID | Scenario | Required result | Evidence / current gap |
+| ID | Scenario | Required result | Required evidence |
 | --- | --- | --- | --- |
-| Q01 | Valid catalog reply, no matching saved attempt | Keep outbox; never show synced | S; confirmed current defect |
-| Q02 | ACK matches trip/player/theme/attempt/revision/hash | Clear only that payload after service read-back | S + G; new protocol needed |
+| Q01 | Valid catalog reply, no matching saved attempt | Keep outbox; never show synced | S |
+| Q02 | ACK matches trip/player/theme/attempt/revision/hash | Clear only that payload after service read-back | S + G |
 | Q03 | Revision n ACK arrives after n+1 is queued | Retain n+1 and send it | S |
 | Q04 | Timeout after service committed | Retry same ID; one logical result; correct ACK | S + G |
-| Q05 | Network offline, reload, reopen browser | Retain local answers and pending upload, retry on reconnection | Existing S partial; B required |
+| Q05 | Network offline, reload, reopen browser | Retain local answers and pending upload, retry on reconnection | S + B |
 | Q06 | GET succeeds while upload failed | Rankings may refresh; upload remains pending | S |
-| Q07 | Source question/fingerprint changes | Do not score old answers as new quiz; retain recoverable state | Existing S partial; migration tests needed |
-| Q08 | Selected participant changes mid-request | No answers/outbox assigned to new profile | Existing S; B |
+| Q07 | Source question/fingerprint changes | Do not score old answers as new quiz; retain recoverable state | S + G |
+| Q08 | Selected participant changes mid-request | No answers/outbox assigned to new profile | S + B |
 | Q09 | Storage disabled/full or private browsing cleared | Explain browser persistence limits; no false saved claim | S + B |
 | Q10 | Second phone opens same profile/theme | Shared aggregate score/progress; no claim of answer resume | S + G + B |
 | Q11 | Six themes, ten questions, four answers each | Source catalog and both languages match; old history retained | Source preparation + S + B |
-| D01 | Vote for restaurants in different cuisines | Multiple independent votes; no final selection | Existing S; G + B |
-| D02 | Rapid multiple taps while offline | Retain final per-choice intent across reload | S + B; frontend work needed |
-| D03 | Withdraw one vote | Remove only that person's selected choice | Existing S; G |
-| D04 | Same profile votes on two phones | Conflict recovery preserves unrelated newer votes | Existing rejection S; improved merge S + G + B |
-| D05 | Reply ACK belongs to another ballot/request | Keep local intent; show pending/failure | Existing matching-ACK S; B |
-| D06 | Choice removed/changed in fresh source | Reject stale choice safely, retain useful pending explanation | Existing S; G |
-| D07 | No prepared ballot or no endpoint | Honest local/unavailable state; no invented choices | Existing S; B |
+| D01 | Vote for restaurants in different cuisines | Multiple independent votes; no final selection | S + G + B |
+| D02 | Rapid multiple taps while offline | Retain final per-choice intent across reload | S + B |
+| D03 | Withdraw one vote | Remove only that person's selected choice | S + G |
+| D04 | Same profile votes on two phones | Conflict recovery preserves unrelated newer votes | S + G + B |
+| D05 | Reply ACK belongs to another ballot/request | Keep local intent; show pending/failure | S + B |
+| D06 | Choice removed/changed in fresh source | Reject stale choice safely, retain useful pending explanation | S + G |
+| D07 | No prepared ballot or no endpoint | Honest local/unavailable state; no invented choices | S + B |
 | D08 | Polling/focus sees another person's vote | Compact ranked rows and portraits update without duplicate labels | S + G + B |
 
 ## Feed and public privacy

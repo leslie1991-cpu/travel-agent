@@ -26,7 +26,9 @@ Private local capture paths are not evidence access for Work Chat. A completed
 release handover needs an exact candidate SHA, fresh source checks, trusted
 baseline/approval provenance, publisher access and actual verification outcomes.
 
-The longer [build record](sync-build-status.md), [backlog](integration-backlog.md)
-and [former agent status notes](integration-state-notes.md) retain dated details.
-Read them as implementation history where they describe older access blockers,
-tab counts, prototype states or future work that has since been implemented.
+Superseded plans and status reports are indexed in [history](history.md), with
+immutable full text in Git and short compatibility pointers at their old URLs.
+They are not independently maintained instructions. Regression cases now live in
+`website/tests/`, with data-only reusable fixtures and automatic suite discovery;
+`website/scripts/test-website.cjs` remains the existing command. Approved artwork,
+private source evidence, application data and memory automation are retained.

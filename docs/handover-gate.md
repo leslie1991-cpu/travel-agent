@@ -54,7 +54,7 @@ comparison, never a fabricated approval or automatic baseline reset.
 ## Packet v2
 
 The exact contract is implemented in the script and exercised with **synthetic**
-records in `website/scripts/test-handover.cjs`. The older proposed v1 manifest
+records in `website/tests/test-handover.cjs`. The older proposed v1 manifest
 is not accepted. Required root keys:
 
 | Key | Meaning |

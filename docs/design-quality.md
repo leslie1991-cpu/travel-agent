@@ -76,7 +76,7 @@ layouts remain valid when their purpose is clear.
 
 ```sh
 node website/scripts/check-design.cjs
-node website/scripts/test-design.cjs
+node website/tests/test-design.cjs
 node website/scripts/test-website.cjs
 ```
 

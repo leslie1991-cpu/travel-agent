@@ -52,7 +52,7 @@ Google write capability. The owner request service and public site are unchanged
 
 ```sh
 node website/scripts/preview-schedule-playground.cjs /private/preview/schedule-playground/index.html
-node website/scripts/test-schedule-playground.cjs
+node website/tests/test-schedule-playground.cjs
 ```
 
 Review the interaction before expanding the production source schema or

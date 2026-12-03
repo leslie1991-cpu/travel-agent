@@ -1,0 +1,50 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {dummy}=require('../scripts/trip-workbook-dummy.cjs'),{compile}=require('../scripts/preview-trip-workbook.cjs');
+const tabs=dummy().tabs, before=JSON.stringify(tabs), result=compile(tabs,{retrievedAt:'2026-12-03T00:00:00Z'}), trip=result.data.trips.demo;
+assert.equal(JSON.stringify(tabs),before,'Read-only adapter must not change source');
+assert.equal(result.report.events,37);assert.equal(trip.days.length,4);assert.equal(trip.days[0].dayNumber,1);
+assert.equal(trip.days.flatMap(d=>d.stops).length,37);
+assert.equal(trip.sections.bookings.flights.length,3);assert.equal(trip.sections.bookings.flights.flatMap(f=>f.travellers).length,10);
+assert.equal(trip.sections.bookings.flights.find(f=>f.number==='EX099').scope,'pre-trip');
+assert.equal(trip.sections.overview.quiz.themes.length,6);assert.equal([trip.sections.overview.quiz,...Object.values(trip.sections.quiz)].flatMap(q=>q.questions).length,60);
+assert.ok(trip.sections.route['2099-04-02'].stops.some(s=>s.scheduleState?.skipped));
+assert.deepEqual(Object.values(trip.sections.stays).map(s=>s.cost.totalMinor),[64000,48000]);
+assert.equal(trip.sections.bookings.flights.flatMap(f=>f.travellers).filter(p=>!p.seat).length,2);
+assert.equal(trip.sections.bookings.flights.flatMap(f=>f.travellers).filter(p=>!p.cabin).length,1);
+assert.equal(trip.sections.bookings.flights.flatMap(f=>f.travellers).filter(p=>!p.ticket).length,2);
+assert.ok(!trip.sections.finances,'Booking costs must not become expenditure');
+assert.ok(!trip.sections.overview.quiz.sync&&!trip.sections.overview.scheduleEditor&&!trip.sections.overview.dinnerVoting,'No fake sync or scheduling activation');
+assert.equal(trip.sections.bookingChecklist.items.filter(i=>i.status==='booking_required').length,1);
+const changed=structuredClone(tabs), plan=changed.Plan, row=plan.find(r=>r[12]==='event-2-1-all');
+row[1]='08:45';
+changed.Places.find(r=>r[8]==='example-hotel')[0]='Renamed demonstration hotel';
+const capture={retrievedAt:'2026-12-03T00:00:00Z'};
+assert.throws(()=>compile(tabs),/Invalid preview read timestamp/,'Cached builds cannot invent source freshness');
+const next=compile(changed,capture).data.trips.demo;
+assert.equal(next.sections.route['2099-04-02'].stops.find(s=>s.sourceId==='event-2-1-all').timing.start,'08:45');
+assert.ok(next.days[0].lodging.startsWith('Renamed demonstration hotel'));
+assert.ok(next.sections.stays['Renamed demonstration hotel']);
+const bad=structuredClone(tabs);bad.Passengers[1][3]='missing-document';assert.throws(()=>compile(bad,capture),/Unresolved Documents/);
+const receipt=structuredClone(tabs);receipt.Documents[1][1]='receipt';assert.throws(()=>compile(receipt,capture),/not a ticket/);
+const group=structuredClone(tabs);group.Groups.push(['parents','missing-person']);assert.throws(()=>compile(group,capture),/Unknown group/);
+// Execute shipped render functions against the compiled workbook, without a
+// browser/network. These markup checks do not establish visual layout quality.
+const element=()=>({innerHTML:'',hidden:false,open:false,dataset:{},addEventListener(){},querySelectorAll(){return []},querySelector(){return null},classList:{add(){},toggle(){},remove(){}},setAttribute(){},removeAttribute(){},toggleAttribute(){}});
+const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
+const document={documentElement:{lang:'en'},getElementById:get,querySelectorAll:()=>[],querySelector:()=>element()};
+const ctx=vm.createContext({document,URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:false}),scrollTo(){}},localStorage:{getItem:()=>null,setItem(){}},fetch:()=>Promise.reject(Error('Offline'))});
+const script=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8').match(/<script>\n([\s\S]*?)<\/script>/)[1];
+vm.runInContext(script.replace(/\ninit\(\);\s*$/,'\n'),ctx);
+ctx.input=result.data;vm.runInContext("tripData=input.trips.demo;trip=tripData.days;activeTrip=input.registry[0];localDate='2026-12-03';snapshotDate=input.updated;pastTrips=[];",ctx);
+for(const language of ['en','zh-Hans']) {
+ document.documentElement.lang=language;
+ ctx.overview();assert.match(get('today').innerHTML,/data-launch-quiz/);
+ const markup=trip.days.map(day=>ctx.routePanel(trip.sections.route[day.date],ctx.translatedDay(day))).join('');
+ assert.match(markup,/skipped-stop/);assert.match(markup,/dinner-option-list/);assert.match(markup,/hotel-endpoint/);
+ assert.match(markup,/20:00|19:45/);
+ assert.match(ctx.flightCards('2099-04-01'),/data-seat-flight/);
+ ctx.bookings(false);assert.match(get('itinerary').innerHTML,/accommodation-card/);
+ assert.match(get('itinerary').innerHTML,/640|48,000/);
+ assert.match(ctx.quizDialogMarkup(),/quiz-theme-card/);
+}
+console.log('Workbook preview: source edits propagate, 37 events/three flights/two costs/seven articles/six quiz themes retained, missing values/privacy checked, shipped day/overview/booking/quiz markup exercised in both languages. Browser QA is separate.');

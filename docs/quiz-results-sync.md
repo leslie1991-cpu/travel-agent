@@ -115,7 +115,7 @@ answers and the results tab. Do not clear shared rows as a rollback shortcut.
 
 ## Validation
 
-`node website/scripts/test-quiz-sync.cjs` uses synthetic Sheets and two independent
+`node website/tests/test-quiz-sync.cjs` uses synthetic Sheets and two independent
 browser stores. It executes the actual Apps Script and website functions, including
 server scoring, strict payload/endpoint checks, fixed-tab writes, locking/retries,
 revision conflicts, retakes, cross-browser progress/completion, invalid replies,

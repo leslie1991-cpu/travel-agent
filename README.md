@@ -25,6 +25,10 @@ npm --prefix website/itinerary-editor ci --ignore-scripts --no-fund --no-audit
 node website/scripts/test-website.cjs
 ```
 
+Individual regressions live in `website/tests/`; the suite discovers them
+automatically. Reusable synthetic data lives in `website/tests/fixtures/`.
+Application tooling lives in `website/scripts/` and never imports test cases.
+
 Documentation and instruction-package checks are part of that suite. A fast
 documentation-only check is `node scripts/check-repository-docs.cjs`.
 Tests do not establish Google deployment, browser QA or Sites publication.

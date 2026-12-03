@@ -1,0 +1,71 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const schema = require('../scripts/website-schema.cjs');
+const { snapshot } = require('./fixtures/site.cjs');
+const { importTrip, readRegistry } = require('../scripts/import-website-data.cjs');
+const { projectExport } = require('../scripts/export-policy.cjs');
+const { auditBilingual } = require('../scripts/audit-bilingual.cjs');
+
+const rows = snapshot();
+const registry = readRegistry(rows.registry);
+const source = { registry, pastTrips: [], updated: '2099-01-01', trips: Object.fromEntries(
+  registry.map(entry => [entry.key, importTrip(rows[entry.key], entry.key)])) };
+const trip = source.trips.example, day = trip.days[1];
+const config = trip.sections.route[day.date];
+config.overviewTitle = ['A custom arrival title', '自定义抵达标题'];
+// Translations need not repeat a booking identity. Source flight number still
+// selects the same card, and an unrelated flight must never match by date alone.
+day.stops[0].type = 'Flight'; day.stops[0].typeZh = '航班';
+day.stops[0].title = 'ZZ101 Example Airport to city'; day.stops[0].titleZh = '示例机场前往市区';
+trip.sections.bookings.flights[1].number = 'ZZ101';
+const template = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
+const data = projectExport(source);
+const original = JSON.stringify(data);
+const result = auditBilingual(data, template);
+assert.equal(result.findings.length, 0, JSON.stringify(result.findings));
+assert.equal(JSON.stringify(data), original, 'Bilingual audit must not mutate source');
+assert.equal(result.checks, 16, 'Both trips, all days, overview/bookings and both themes');
+
+// Mutation proof: returning translated stops instead of canonical source stops
+// recreates the duplicate flight that appeared only in Chinese.
+const broken = template.replace('function canonicalStop(stop,date){', 'function canonicalStop(stop,date){return stop;');
+assert.notEqual(broken, template);
+assert.ok(auditBilingual(data, broken).findings.some(item => item.trip === 'example' && item.view === day.date),
+  'Audit must catch language-dependent duplicate flight cards');
+assert.throws(() => auditBilingual(data, template.replace('const title=dayTitle(entry,true);', 'const title=day.title;')),
+  /Configured title absent/, 'Audit must catch the overview discarding configured title translations');
+const brokenTimes = template.replace("label=label.trim().split(/([–-])/).map(clock).join('');", '');
+assert.notEqual(brokenTimes, template);
+assert.ok(auditBilingual(data, brokenTimes).findings.length, 'Audit must catch 12/24-hour language-dependent time-pill structure');
+
+for (const field of ['title', 'overviewTitle']) {
+  const bad = structuredClone(source); bad.trips.example.sections.route[day.date][field] = 'English only';
+  assert.throws(() => projectExport(bad), /Add English and Chinese text/);
+}
+const cityOnly = structuredClone(trip);
+cityOnly.days[1].title = 'Example City';
+cityOnly.sections.weather['Example City'] = ['Example City', '示例城市', 35, 135];
+cityOnly.sections.route[day.date].title = ['Museum and garden', '示例城市'];
+assert.throws(() => schema.bilingualTitles(cityOnly, 'synthetic'), /city-only Chinese/);
+cityOnly.sections.route[day.date].title = ['Museum and garden', '博物馆与花园'];
+schema.bilingualTitles(cityOnly, 'synthetic');
+
+for (const field of ['researchStatus', 'verification']) {
+  const sections = { route: { [day.date]: { title: ['Museum', '博物馆'], stops: [{ guide: { [field]: 'Unverified details' } }] } } };
+  assert.throws(() => schema.sectionKeys(sections, 'synthetic'), /Add English and Chinese text/);
+  sections.route[day.date].stops[0].guide[field] = ['Unverified details', '细节尚未核实'];
+  schema.sectionKeys(sections, 'synthetic');
+}
+for (const field of ['visitorInfo', 'bookingInfo']) {
+  for (const key of ['notes', 'affected', 'bookingChannel', 'payment', 'admission', 'hours', 'status']) {
+    // Test only keys allowed in each strict object; unknown keys remain rejected.
+    const allowed = field === 'visitorInfo' ? ['notes', 'affected', 'payment', 'admission', 'hours', 'status'] : ['notes', 'bookingChannel', 'status'];
+    if (!allowed.includes(key)) continue;
+    const sections = { route: { [day.date]: { stops: [{ guide: { [field]: { [key]: 'English prose only' } } }] } } };
+    assert.throws(() => schema.sectionKeys(sections, 'synthetic'), /Add English and Chinese text/);
+    sections.route[day.date].stops[0].guide[field][key] = ['English prose', '中文内容'];
+    schema.sectionKeys(sections, 'synthetic');
+  }
+}
+console.log('Bilingual contracts passed: paired headings/caveats, city-fallback guard, canonical booking identity, structural parity and language-toggle state in both themes.');
