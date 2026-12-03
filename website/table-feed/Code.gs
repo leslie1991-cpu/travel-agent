@@ -39,5 +39,6 @@ function setupTableFeed_(trip,baselineFileId,folderId){
   const file=folder.createFile('table-feed-'+trip+'.json',JSON.stringify(next),MimeType.PLAIN_TEXT);
   if(file.getSharingAccess()!==DriveApp.Access.PRIVATE)throw Error('state_not_private');
   files[trip]=file.getId();props.setProperty('TABLE_FEED_FILES',JSON.stringify(files));
+  if(!props.getProperty('TABLE_FEED_FOLDER'))props.setProperty('TABLE_FEED_FOLDER',folderId);
  }finally{lock.releaseLock();}
 }

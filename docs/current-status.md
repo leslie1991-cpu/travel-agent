@@ -1,7 +1,7 @@
 # Current integration status
 
 This is the status entry point for the PR #11 development work, updated
-3 December 2026. It records implementation evidence, not a live deployment claim.
+4 December 2026. It records implementation evidence, not a live deployment claim.
 Keep this summary current when new evidence supersedes an older blocker.
 
 | Area | Current boundary |
@@ -11,6 +11,7 @@ Keep this summary current when new evidence supersedes an older blocker.
 | Trip source routing | JP3/CN4 development importer/sync selects the compact entity sections in 14 functional tabs by default; deployed legacy services still use Website Data. Both legacy content copies are retained unchanged for those service dependencies, not independently editable. No live Google/Sites source switch is claimed. |
 | Dummy foundation | 35 normalized tabs, 37 Plan events, four days, shared Registry profiles, four optional backup choices, and prepared lunch/dinner polls. See the foundation record for source evidence. |
 | Dummy preview | Shared rendering and synthetic regression checks are implemented. The local preview includes an explicitly unsaved itinerary rehearsal on the actual demo page; it is not a live Sheets connection. Two final independent reads of all 35 tabs and the shared profile directory matched and passed schema/privacy/preservation; this does not establish deployed sync or browser QA. |
+| Trip registration | Registry-driven entity-feed registration and an optional owner-installed 15-minute trigger are implemented/tested. It recovers shared setup, discovers prepared baseline files by slug and preserves existing state; no future per-trip IDs need pasting into code. Reviewed baseline preparation/upload remains separate. Actual Google install, trigger authorization and deployment are unverified. |
 | Runtime refresh | Existing read-only feed and explicit normalized entity-feed implementation exist. The normalized path requires a reviewed structural manifest, complete current entity tables, the original evaluated finance query and shared Registry; it has no silent Website Data/cache fallback. Actual Google service deployment/configuration, automatic refresh, browser verification and production cutover remain pending. |
 | Quiz | Local progress and v2 acknowledged service code exist. Existing real-trip endpoints alone do not prove this branch's service upgrade or cross-device activation. |
 | Food choices | Shared lunch/dinner UI and isolated result writers exist. No dummy lunch endpoint is configured; Google activation/browser verification remain pending. |
@@ -58,3 +59,11 @@ values are unchanged. Scoped dummy Availability D/E meal rows 5,9,16,21,31,34,37
 Schedule followers!A1:C4 and Meal exceptions!A1:E5 were updated and reread;
 shared Website Schema!C70 and C74 document the correction. Local preview only;
 Google save/automatic refresh and external plugin synchronization remain pending.
+
+Feed checkpoint (4 December 2026): sequential GETs to the user-supplied stable
+Apps Script `/exec` URL returned `ok:false,error:validation_blocked` for both
+Japan and China. Earlier `not_ready` responses are superseded. The public
+handler intentionally hides the underlying validation detail; successful
+initialization/refresh is not established. Owner execution diagnostics are
+required before endpoint activation. No failing endpoint was inserted into
+trip settings and no production publication occurred.

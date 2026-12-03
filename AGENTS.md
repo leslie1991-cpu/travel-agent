@@ -206,7 +206,7 @@ Website Data remains a frozen compatibility source until those readers switch;
 it is not yet safe to delete. The dummy uses its normalized table contract;
 production activation still requires the documented deployment/browser gates. Keep assets in GitHub and references/content in Sheets.
 The optional real-trip entity reader follows [entity source routing and cutover](docs/entity-table-source.md).
-Staged tab presence never changes write authority. At cutover update upstream
+Use its Registry-driven registration for prepared future trips; do not add per-trip Apps Script constants. Independently reviewed Restricted baselines remain required; registration never authorizes publication or resets preservation history. Staged tab presence never changes write authority. At cutover update upstream
 booking/content instructions and result-service readers together; never dual-write
 legacy JSON and entity tables as independent sources.
 Leslie's retirement instruction: "if original content is on migrtion tab = then

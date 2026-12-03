@@ -155,3 +155,44 @@ this check. See [the completed compact layout](compact-trip-layout.md).
 Apps Script deployment credentials and actual browser verification are external
 gates in the current development session. Source reads/writes work. Neither gate
 means the Sheets connector is unavailable. Plugin synchronization remains pending.
+
+## Registry-driven trip registration
+
+The entity-feed package includes owner-only `registerPreparedTrips()` and
+`installTripRegistration()`. After one installation, adding a prepared compact
+trip requires no per-trip code edits or pasted workbook/baseline file IDs:
+
+1. Prepare the trip workbook and its normal row in shared Registry `Trips`.
+   The Registry remains the single workbook mapping; use a stable trip slug.
+2. Complete the independent source/schema/privacy/preservation review. Place its
+   reviewed full-source baseline in the existing Restricted feed folder as
+   `<slug>-baseline.json`. Baseline preparation/upload is still a separate
+   operator/developer responsibility; the scanner never approves current source
+   against itself or uploads files automatically.
+3. The owner can run `registerPreparedTrips()` immediately. After running
+   `installTripRegistration()` once, a 15-minute owner trigger does this scan.
+   It discovers workbook IDs from Registry rows and baseline file IDs by name.
+
+For an existing initialized installation, Registry and private folder IDs are
+recovered from its saved configuration/state file parents. Initial installation
+still needs that shared context once; automatic discovery cannot create account
+access. Update the generated code and manifest, run `installTripRegistration()`
+and authorize the added `script.scriptapp` scope. Keep Sheets scope read-only;
+retain all existing properties, baselines, result histories and state files.
+Redeploy the existing web app as a new version to expose the updated code.
+
+Each new connection requires a matching reviewed manifest/workbook/source digest,
+two complete fresh validated reads, and a final Registry mapping check under the
+feed lock. Missing baselines report `awaiting_reviewed_baseline`; duplicate
+filenames, public files, invalid source or changed existing mappings block safely.
+Existing connections report `already_connected` and retain their state/history.
+A failed properties write can leave an unreferenced Restricted state file; it is
+not a new active connection and is not grounds to reset existing state.
+The trigger reports safe status codes, never booking/source contents. There is
+no public registration HTTP route. Execution quotas/latency still need actual
+Google verification; the 15-minute interval is a trigger request, not a deadline.
+
+Registration does not publish a trip, configure website endpoint fields, migrate
+quiz/food writers or enable itinerary editing. Those service and host checks
+remain separate. Generated-handler tests establish code behavior; they do not
+prove that an owner installed the trigger or deployed the new version.

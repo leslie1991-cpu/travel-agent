@@ -133,3 +133,17 @@ capacity. Measure four-person concurrent use, native-service limits, locks,
 authorized write/read-back, CORS/CSP and browser behavior before activation.
 The full feed's API/quota behavior must be measured separately. Preserve the
 existing isolated fixed result tabs and never combine their handlers.
+
+## Avoid per-trip IDs in future feed setup
+
+For compact real-trip sources, use the
+[Registry-driven registration procedure](entity-table-source.md#registry-driven-trip-registration).
+The generated entity package now also contains `Registration.gs`; keep it with
+the feed handler, validators and TableSources. Do not add it to quiz/food projects.
+Existing initialized installations recover the Registry and Restricted folder
+from saved state. A one-time `installTripRegistration()` run authorizes an owner
+trigger, after which prepared Registry trips are discovered every 15 minutes.
+Reviewed `<slug>-baseline.json` files must still be prepared separately and
+uploaded Restricted. No per-trip Apps Script constants or baseline IDs are
+needed. Preserve existing initialization/history and upgrade the existing web
+app deployment rather than creating another website.
