@@ -41,7 +41,9 @@ identity rules are defined once in the [Users contract](#registry-users).
 
 The [target profile popup](user-profile-standard.md#account-chooser-and-profile-details) joins
 these sources to show the larger portrait, personal quiz results, trips attended
-and upcoming trips. Record participation/attendance separately from scheduling:
+including upcoming roster memberships, as explicitly requested by Leslie. This
+display count does not certify completed travel. Record participation/attendance
+separately from scheduling:
 an old date and a roster entry alone do not establish that the person attended.
 Keep quiz scores and attendance counters derived; do not maintain copies in
 Users. Local-only results must remain visibly distinct from acknowledged shared

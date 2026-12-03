@@ -684,7 +684,7 @@
 .profile-summary{padding:0}
 .profile-dialog{width:min(420px,calc(100vw - 24px));max-height:85dvh;overflow-y:auto;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--ink)}
 .profile-dialog::backdrop{background:#0007}
-.profile-dialog .profile-summary header .trip-avatar{--avatar-size:88px}
+.profile-dialog .profile-summary header .trip-avatar{--avatar-size:112px}
 .profile-dialog-close{display:block;margin-left:auto;min-width:32px;min-height:32px;padding:0;background:transparent;border:0;font-size:var(--icon-control)}
 .profile-photo-action{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:24px;min-height:24px;padding:0;border:0;border-radius:50%;background:transparent;vertical-align:middle}
 .profile-photo-action .trip-participants{margin:0}
@@ -732,6 +732,7 @@
 <p id="past-status" role="status" hidden></p><button id="about-menu" type="button" data-view="about">About</button><button id="appearance" type="button" aria-label="Switch to dark mode"></button></div></details></div></header><div id="trip-range" hidden></div><h1 id="trip-title" hidden></h1><div id="day-heading" hidden></div><nav aria-label="Itinerary navigation" id="day-nav" hidden><div id="day-controls"></div></nav><section id="itinerary-fallback"><!--FALLBACK--></section><aside id="today" hidden></aside><article id="itinerary"></article></main><nav class="bottom-nav" aria-label="Views" hidden><button data-view="overview">Overview</button><button data-view="day">Day</button><button data-view="bookings">Bookings</button></nav><script id="trip-data" type="application/json"><!--TRIP_DATA--></script>
 <script>
 let tripData, activeTrip, trip, pastTrips, localDate, snapshotDate, snapshotVersion,sourceVerifiedAt;
+let profileTripDirectory={registry:[],trips:{}};
 const panel=document.getElementById('itinerary');
 const dateNav=document.getElementById('day-nav');
 const dayHeading=document.getElementById('day-heading');
@@ -3460,8 +3461,24 @@ function travellerIdentity(id,name,portrait){
  if(!person)return label;
  return '<span class="traveller-identity"><button type="button" class="profile-photo-action traveller-portrait" '+profileActionAttributes(person)+'><span aria-hidden="true">'+profileAvatar(person)+'</span></button><span class="traveller-name">'+label+'</span></span>';
 }
+function profileTrips(person){
+ if(!person?.id)return [];
+ const registry=[...profileTripDirectory.registry];
+ if(activeTrip&&!registry.some(entry=>entry.key===activeTrip.key))registry.push(activeTrip);
+ const seen=new Set();
+ return registry.flatMap(entry=>{
+  if(seen.has(entry.key))return [];
+  seen.add(entry.key);
+  // The active trip may have a newer validated feed than the embedded snapshot.
+  const source=entry.key===activeTrip?.key?tripData:profileTripDirectory.trips[entry.key];
+  if(!source?.sections.overview?.participants?.some(member=>member.id===person.id))return [];
+  const name=entry.name?[entry.name,entry.nameZh??entry.name]:source.sections.overview.title;
+  return name?[{key:entry.key,name}]:[];
+ });
+}
 function profileSummary(person,linked=true){
  if(!person)return '';
+ const memberships=linked?profileTrips(person):[];
  const versions=linked?quizVersions():[],context=linked?quizSyncContext():null,shared=context&&quizSyncBox(context).loaded;
  const results=versions.map(quiz=>{
   const state=quizState(quiz,person.id),remote=quizSharedResult(quiz,person.id);
@@ -3475,6 +3492,7 @@ function profileSummary(person,linked=true){
   (r.localBest!==null&&r.sharedBest!==null?' · ':'')+
   (r.sharedBest!==null?esc(local('Shared: ','共享：')+r.sharedBest+'/10'):'')+'</li>').join('');
  return '<section class="profile-summary"><header>'+profileAvatar(person)+'<h2>'+esc(text(person.name))+'</h2></header>'+
+  (memberships.length?'<p class="profile-trips">'+esc(local('Trips attended: ','参加行程：')+memberships.length+' · '+memberships.map(entry=>text(entry.name)).join(' · '))+'</p>':'')+
   '<p>'+esc(local('Current trip · ','当前行程 · ')+text(tripData.sections.overview?.title??[activeTrip.name,activeTrip.nameZh]))+'</p>'+
   (versions.length?'<p>'+esc(local('Completed in this browser: ','此浏览器已完成：')+done+'/'+versions.length)+'</p>'+(scores?'<ul>'+scores+'</ul>':'')+
    '<p class="profile-scope">'+esc(shared?local('Shared scores shown where available.','已显示可用的共享成绩。'):context?local('Shared scores have not been loaded.','共享成绩尚未载入。'):local('Quiz progress is local to this browser.','测验进度仅保存在此浏览器。'))+'</p>':'')+
@@ -3556,6 +3574,7 @@ function init(){
  window.addEventListener?.('storage',flightCheckInStorageChanged);
  try{
   const data=JSON.parse(document.getElementById('trip-data').textContent);
+  profileTripDirectory={registry:data.registry,trips:data.trips};
   pastTrips=data.pastTrips??[];
   const requested=new URLSearchParams(location.search).get('trip')||document.body.dataset.trip;
   activeTrip=data.registry.find(entry=>entry.key===requested)??data.registry[0];

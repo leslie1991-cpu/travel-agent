@@ -22,17 +22,22 @@ Use a native, labelled dialog with an accessible close action, Escape/backdrop
 close, and focus return. When launched from a dropdown, return focus to that
 closed dropdown's summary; otherwise return to the originating portrait. Guest
 has no invented personal profile. Keep shared type/spacing roles, both languages,
-themes and missing-photo fallback. The 88px portrait is an image size, not a new
+themes and missing-photo fallback. The 112px portrait is an image size, not a new
 text role. Do not put implementation-status prose in the product's profile card.
 
-PR #11 implements this interaction and current-trip quiz summaries. Full trip
-attendance, cross-trip scores and an integrated leaderboard remain unfinished;
-omit unavailable statistics. Browser verification/publication remain pending.
+PR #11 implements this interaction, current-trip quiz summaries and a source-
+roster trip count/list. Cross-trip scores and an integrated leaderboard remain
+unfinished; omit unavailable statistics. Browser verification/publication remain pending.
 
 Names/portraits come from Registry-owned Users and Profile media. Trip lists join each trip's participant
-references and canonical dates. A past date plus a planned roster entry does not
-prove attendance: only source-confirmed participation may count as attended.
-Retain planned/cancelled/unconfirmed distinctions. Completed travel-history
+references. Leslie explicitly chose to include upcoming trips in the displayed
+“Trips attended” count. Count distinct registered trips with that exact stable
+participant ID in the available public roster, including upcoming memberships;
+show their localized trip names. Use the newest active-trip feed when available.
+Never infer membership from names, portraits or archive entries without rosters.
+This display statistic does not certify completed travel or change the source
+planned/attended/unconfirmed participation distinctions. Unknown booking profiles
+without a roster identity get no borrowed trip statistics. Completed travel-history
 places belong to the person explicitly linked in that source; do not attribute
 one person's visits to every profile.
 

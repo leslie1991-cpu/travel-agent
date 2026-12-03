@@ -123,6 +123,32 @@ const alpha=a.ctx.quizState();assert.equal(alpha.index,0);a.ctx.quizAction('answ
   assert.equal(a.store.size,countBefore,'Reading the profile never submits an attempt or writes counters');
   assert.equal(a.ctx.profileSummary(null),'','Guest has no invented personal statistics');
  }
+ // Memberships include future trips, join exact IDs and never mutate source/state.
+ const directory={registry:[
+  {key:'example',name:'Current <trip>',nameZh:'当前行程'},
+  {key:'future',name:'Future trip',nameZh:'未来行程'},
+  {key:'past',name:'Past trip',nameZh:'以往行程'},
+  {key:'future',name:'Duplicate',nameZh:'重复'},
+  {key:'namesake',name:'Namesake',nameZh:'同名'},
+  {key:'archive',name:'Archive',nameZh:'档案'}
+ ],trips:{example:{sections:{overview:{participants:[]}}},
+  future:{days:[{date:'2099-12-01'}],sections:{overview:{participants:[{id:'alpha'}]}}},
+  past:{days:[{date:'2000-01-01'}],sections:{overview:{participants:[{id:'alpha'}]}}},
+  namesake:{sections:{overview:{participants:[{id:'unrelated',name:fixture.sections.overview.participants[0].name}]}}},
+  archive:{sections:{overview:{}}}}};
+ a.ctx.directory=structuredClone(directory);vm.runInContext('profileTripDirectory=directory;',a.ctx);
+ const directoryBefore=JSON.stringify(a.ctx.directory),storageBefore=JSON.stringify([...a.store]);
+ for(const lang of ['en','zh-Hans']){
+  a.document.documentElement.lang=lang;
+  const person=a.ctx.profileParticipants()[0],summary=a.ctx.profileSummary(person);
+  assert.equal(a.ctx.profileTrips(person).length,3,'Current fresh roster, prior and upcoming trips count once');
+  assert.ok(summary.includes(lang==='en'?'Trips attended: 3 · Current &lt;trip&gt; · Future trip · Past trip':'参加行程：3 · 当前行程 · 未来行程 · 以往行程'));
+  assert.doesNotMatch(summary,/Namesake|Archive|Duplicate|同名|档案|重复/);
+  assert.doesNotMatch(a.ctx.profileSummary(person,false),/profile-trips/,'Unlinked booking identity cannot borrow membership');
+ }
+ assert.equal(JSON.stringify(a.ctx.directory),directoryBefore);
+ assert.equal(JSON.stringify([...a.store]),storageBefore,'Trip stats do not modify scores, votes or identity');
+ assert.match(html,/\.profile-dialog \.profile-summary header \.trip-avatar\{--avatar-size:112px\}/,'Larger portrait is scoped to the details dialog');
  assert.match(html,/dialog\.addEventListener\('error',participantImageFallback,true\)/,'Portrait fallbacks are wired inside modals too');
  assert.equal(JSON.stringify(a.ctx.fixture),before,'Selection never modifies source trip data');
  assert.doesNotMatch(html,/data-quiz-player|data-dinner-player/);assert.equal((html.match(/id="appearance"/g)||[]).length,1);assert.match(html,/<details id="user-profile" name="masthead-menu">[\s\S]*?<\/details><details id="trip-menu" name="masthead-menu">/);assert.match(html,/id="about-menu"[^>]*>About<\/button><button id="appearance"/);assert.match(html,/\.profile-guest\{[^}]*border:1px dotted/);
