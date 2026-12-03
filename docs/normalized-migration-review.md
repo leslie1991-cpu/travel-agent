@@ -99,3 +99,131 @@ do **not** mean Japan has been fully migrated or that Sheet edits now refresh
 the live website. A generic column pivot was rejected and remains private: its
 mixed record shapes and hidden dictionary-name ownership did not satisfy the
 reviewed human-editable template. Do not publish it as another source format.
+
+## Reversible family mappings and actual read-back — 3 December 2026
+
+The next stage extends readable entity tables rather than the rejected generic
+field pivot. `workbook-plan.cjs`, `workbook-flights.cjs`, `workbook-stays.cjs` and
+`workbook-quizzes.cjs` have explicit schema/column mappings and stable staging
+identities. `workbook-migration-bundle.cjs` composes them against one source
+revision, rejects competing cell owners and verifies full private/public parity.
+Their strict converters retain absence, nulls, original display information,
+ordering and source-only metadata; they do not require invented ISO timestamps,
+hotel clocks or availability to transfer existing content. The stricter dummy
+scheduling contract is unchanged and does not activate for these real-trip rows.
+
+Two further complete live JP3 reads matched. The following tables were written
+and read back. Migration Days replaces the earlier eight-column draft with the
+complete base-day fields; banner ownership remains in the unchanged source
+artwork configuration. All other listed tabs are new.
+
+| Tab after Migration prefix | Written range | Records |
+| --- | --- | --- |
+| Days | A1:J12 | 11 |
+| Plan | A1:L31 | 30 |
+| Event Times | A1:E8 | 7 |
+| Flights | A1:K4 | 3 |
+| Flight Groups | A1:C7 | 6 |
+| Passengers | A1:M11 | 10 |
+| Aircraft Seats | A1:D1 | 0; no layout invented |
+| Flight Metadata | A1:J4 | 3 |
+| Passenger Metadata | A1:F11 | 10 |
+| Passenger Add-ons | A1:C1 | 0 |
+| Stays | A1:S4 | 3 |
+| Stay Addresses | A1:C7 | 6 |
+| Quiz Banks | A1:E11 | 10 |
+| Quiz Questions | A1:T101 | 100 |
+| Quiz Themes | A1:G6 | 5 existing themes |
+| Quiz Links | A1:D60 | 59 |
+| Quiz Settings | A1:B2 | 1 |
+
+Migration status!A1:B19 and Migration gaps!A1:F36 were also updated and reread.
+Main entity tables remain visible; auxiliary tables are hidden for navigation,
+which is a presentation choice, not a privacy boundary. Header rows are frozen.
+No existing itinerary, bookings, receipt records, formulas, result histories,
+Prototype tabs, Registry records or live website changed.
+
+Read-back caught Google coercing Event Times!D2 from `09:00` to `9:00`. A literal
+string-value correction was written and reread. The bundle's `literalOperations`
+now generates raw string cells rather than formula/USER_ENTERED interpretation.
+Every final staged cell matched the prepared values. Compiling the **actual
+Google read-back**, together with the still-authoritative legacy fields,
+reproduced the exact full-source and public digests with zero additions,
+removals, reschedules, modifications or deferrals.
+
+Flights retain original booking groups, seats/cabins, document URLs, portrait
+keys and private metadata without changing Drive permissions. Stay cost minor
+units and original currencies remain independent of the untouched finance query;
+missing clocks stay absent. Quiz tables preserve all banks, 100 questions,
+options, answers, explanations, reading references, active/archive metadata,
+version links and the existing results endpoint; they do not write quiz results.
+The source currently has five themes. No sixth theme or replacement questions
+were invented as part of migration.
+
+This remains **partial migration staging**. The bundle intentionally needs the
+original Sheet rows for families not yet converted; it is not the standalone
+normalized source reader. Rich card/split bindings, journeys, guides and their
+maps/media, remaining booking/checklist/private records, original finance
+binding and the Registry join still need their complete mappings. Coordinated
+writer/automatic refresh, real Google service activation, browser QA and release
+gates remain separate. Do not edit these candidates independently or claim that
+publishing this branch would finish the integration.
+
+
+## Article and journey entities — 3 December 2026
+
+Two additional complete live Website Data reads matched each other and the source
+used for the earlier 17-table read-back. No itinerary-content rewrite occurred.
+The explicit article and journey converters extend the bundle without flattening
+rich attraction cards or interpreting transfer prose as verified constraints.
+
+| New tab after Migration prefix | Written range | Records |
+| --- | --- | --- |
+| Reading | A1:S34 | 33 city, region and topic articles |
+| Article Notes | A1:E114 | 113 known-for/fact entries |
+| Article Sources | A1:F39 | 38 structured citations |
+| Journeys | A1:N37 | 36 original groups |
+| Journey Legs | A1:N92 | 91 ordered connections |
+| Journey Meals | A1:L1 | 0 nested meal objects; existing meal journeys retained |
+| Journey Sources | A1:D5 | 4 original source URLs |
+
+Migration status!A1:B21 and Migration gaps!A1:F36 were updated and read back.
+Reading and Journeys are visible main tables; supporting tables are hidden for
+navigation only. Frozen headers, consistent typography and literal string writes
+preserve clocks and source text. No existing source cells, formulas, result
+histories, workbook registrations, dummy data or Sites content changed.
+
+All 24 entity tables have actual Google read-back. The reusable bundle `readback`
+API assembles complete connector pages, checks exact prepared string cells,
+rejects missing/extra tables, chips or changed values, hydrates the real captures
+and reruns strict full-source/public/preservation checks. Compiling those actual
+cells plus the remaining legacy families reproduces original raw source rows,
+full-source and public digests exactly, with zero changes in every preservation
+category. It still depends on the authoritative Website Data for unmapped fields.
+
+`workbook-reading.cjs` retains all bilingual article prose, known-for/fact lists,
+original IDs, icons, optional flags and citation identities. It keeps articles
+separate from attraction guides. `workbook-journeys.cjs` retains all day/stop and
+parallel anchors, original clocks, bilingual legs, durations, map destinations,
+notes, sources and optional nested meals. Missing values remain absent; accepted
+nulls remain null. Logical child order and meal identity/kind/placement are locked
+until coordinated scheduling supports those mutations. The source has no nested
+journey meal objects; meal-related journeys remain as their original groups.
+
+Independent review found and corrected an object-array composition risk: a
+reordered family could redirect another family's positional edit. The bundle
+now recurses only through uniquely identified object arrays whose identities
+remain in the same order; other arrays are atomic owners and overlapping changes
+conflict. Regression tests cover reordered flights, independent nested edits,
+strict/stale identities, physical row sorting, accepted nulls and literal Google
+read-back. Review also tightened meal kind/placement and child-order anchors.
+
+All 56 Node 24 regression files plus the release-render checks passed locally;
+documentation/link checks also passed. Read-back mismatch diagnostics use only
+table/row locations and have a synthetic secret-redaction regression.
+These are code and source-data checks, not browser geometry or Google service
+activation. Browser QA remains unavailable under the existing session policy;
+no browser attempt, production-source switch, automatic refresh, merge or
+publication is implied. Rich attraction guides/cards, remaining maps/artwork/
+climate, checklist/documents/private records, finance formula binding, the Registry
+join and full standalone reader/writer remain the next implementation work.

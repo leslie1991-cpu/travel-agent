@@ -26,6 +26,13 @@ permission probes.
 ## Formula Preservation
 If nearby rows contain formulas, copy/adapt the formula pattern. Never replace calculated cells with values just because the visible output looks correct.
 
+For content-table migrations, write literal text through raw/string-value cells,
+not USER_ENTERED interpretation. Google may turn `09:00` into `9:00`, remove
+leading zeros from identifiers, or interpret formula-like prose. Keep actual
+formulas as explicit formulas under their existing owners; a literal writer must
+never replace the finance query. Compare the complete read-back, including clock
+padding and identifiers, and correct coercion before accepting the transfer.
+
 ## Example Known Pattern
 One historical Attractions tab uses:
 A City — formula
