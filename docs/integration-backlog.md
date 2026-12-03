@@ -10,7 +10,7 @@ live-site content. Restricted-access review stays paused.
 | Website Data audit/design | Field ownership and display-precedence audit; verified Website Guide index | Final human-friendly table/edit UX and conflict review |
 | Safe migration | Typed-table compiler and stale-source/formula/per-cell/semantic/public preservation preflight | Compatible live readers/writers, single-authority switch, maintenance cutover and rollback verification |
 | Automatic refresh | Read-only validated feed and last-good private state; browser polling/backoff | Registry access, Google deployment/baseline setup, actual host-origin checks and Sheet endpoint |
-| Itinerary editing | Two-editor Google allowlist, constraint kernel, normalized same-day/flexible adapters, atomic history/retry/Undo; 60 stable IDs and explicit display-card bindings prepared | Current split/parallel/arrival/separate dinner/journey-meal integration; source bindings/timings and verified constraints/routes; Google activation |
+| Itinerary editing | Two-editor Google allowlist, constraint kernel, normalized same-day/flexible adapters, atomic history/retry/Undo; 60 stable IDs and explicit display-card bindings prepared | Same-day structured meals/dinner/split timings and prepared parallel branches now supported; remaining arrival/movable-transfer and structured cross-day integration; verified constraints/routes and Google activation |
 | Dinner preferences | Multiple votes, per-choice durable intent/rebase; votes remain preferences | CN4 prepared choices; separate Google service, endpoint and real write/read-back |
 | Six quiz themes | Six active themes plus old-quiz archive, stable fingerprint/history/ACK regressions; real candidates staged privately | Compatible deployment followed by narrow source writes/read-back; browser verification |
 | Every day's flow | All 19 days reviewed structurally; private evidence queue | Resolve the 95 review observations against real meal/transport/hotel evidence; do not invent missing routes |
@@ -34,8 +34,10 @@ live-site content. Restricted-access review stays paused.
 
 ## Consolidated blockers
 
-Codex implementation still owns real-trip structural adapters and final source
-redesign/cutover. Missing city/availability/travel evidence blocks scheduling;
+Codex implementation still owns arrival/movable-transfer and structured
+cross-day adapters plus final source redesign/cutover. Same-day journey meals,
+prepared separate dinner choices, split timings and prepared parallel branches
+now have tested source adapters. Missing city/availability/travel evidence blocks scheduling;
 those constraints cannot be inferred from unverified prose. Google deployment,
 private baseline/Registry access, two real editor accounts and real browser tests
 are unverified. There is no local Apps Script deployment credential/tool available.

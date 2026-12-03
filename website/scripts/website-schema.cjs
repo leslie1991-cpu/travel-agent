@@ -41,7 +41,8 @@ const shapes = {
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
   'route.walkingPlan.schedule[]': 'time activity',
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
-  'route.dinner': 'city directionLabel from groups intro suggestedStart',
+  'route.dinner': 'city directionLabel from groups intro suggestedStart id timing',
+  'route.dinner.timing': 'start minutes',
   'route.dinner.groups[][][]': 'dish image name queue rating source',
   'route.stops[]': 'scheduleState choices estimatedSteps estimatedStepsMethod guide images photo photoRequired leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate timing meal',
   'route.stops[].walkingEstimate': 'distanceKm movingMinutes method',
@@ -72,7 +73,7 @@ for (const section of ['arrival', 'route']) {
   shapes[section + '.regionGuide.sources[]'] = shapes[section + '.cityGuide.sources[]'];
   shapes[section + '.topicGuides[]'] = shapes[section + '.cityGuide'];
   shapes[section + '.topicGuides[].sources[]'] = shapes[section + '.cityGuide.sources[]'];
-  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart suggestedArrival meals';
+  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart suggestedArrival meals parallelGroup';
   shapes[section + '.journey[].meals[]'] = 'id kind title note placement timing';
   shapes[section + '.journey[].meals[].timing'] = 'start minutes';
   shapes[section + '.journey[].legs[]'] = 'from to mode duration map note';
@@ -316,6 +317,7 @@ function sectionKeys(sections, trip, options) {
   if(options?.source&&sections.itineraryRules?.schedulingRoutes){
     require('./schedule-routes.cjs').validate(sections.itineraryRules.schedulingRoutes);
     const rules=sections.itineraryRules.scheduling;assert.ok(rules,'Prepared route alternatives need scheduling constraints');
+    assert.ok(!rules.stops.some(stop=>stop.parallelGroup!==undefined),'Flexible parallel routes need explicit integration: '+trip);
     const provider=sections.overview?.mapProvider??'google';
     for(const item of sections.itineraryRules.schedulingRoutes){
       assert.ok(rules.links.some(link=>link.date===item.date&&link.from===item.from&&link.to===item.to),'Prepared route lacks a verified travel allowance: '+trip);
@@ -349,12 +351,18 @@ function sectionKeys(sections, trip, options) {
           pair(config.overviewTitle, label + '.overviewTitle');
         }
         if (config.dinner?.suggestedStart !== undefined) clock(config.dinner.suggestedStart, label + '.dinner.suggestedStart');
+        if(config.dinner&&(config.dinner.id!==undefined||config.dinner.timing!==undefined)){
+          assert.match(config.dinner.id??'',/^[a-z][a-z0-9-]{0,79}$/,'Expected stable dinner ID: '+label);
+          timing(config.dinner.timing,label+'.dinner.timing');
+          assert.equal(config.dinner.suggestedStart,config.dinner.timing.start,'Dinner clocks conflict: '+label);
+        }
         for (const group of config.journey ?? []) {
           if (group.suggestedArrival === undefined) continue;
           assert.equal(group.placement, 'end', 'Suggested arrival belongs to an end journey: ' + label);
           clock(group.suggestedArrival, label + '.journey.suggestedArrival');
         }
         for (const [index, stop] of (config.stops ?? []).entries()) {
+          if(stop.parallelGroup!==undefined)assert.match(stop.parallelGroup,/^[a-z][a-z0-9-]{0,79}$/,'Expected stable parallel card group: '+label);
           if(stop.scheduleState!==undefined){date(stop.scheduleState.originDate,label+'.scheduleState.originDate');assert.equal(typeof stop.scheduleState.skipped,'boolean','Expected group skip state: '+label);assert.ok(stop.sourceId,'Scheduling state requires explicit source ID: '+label);timing(stop.timing,label+'.scheduleState.timing');if(stop.scheduleState.skipped)assert.ok(!stop.meal&&!/flight|food|meal|transit|transfer|航班|用餐|交通|接送/i.test([stop.type].flat().join(' ')),'Meals and fixed transport cannot be skipped: '+label);}
           if (stop.guide) guideBilingualText(stop.guide, label + '.stops[' + index + '].guide', historicalBaseline);
           if (stop.timing !== undefined) timing(stop.timing, label + '.stops[' + index + '].timing');
@@ -529,6 +537,7 @@ function journey(groups, label, sourceCount, provider = 'google') {
     if (group.placement === 'before') assert.ok(Number.isInteger(group.sourceOrder) && group.sourceOrder > 0 && group.sourceOrder <= sourceCount, 'Invalid journey source order: ' + where);
     else assert.equal(group.sourceOrder, undefined, 'Only before groups take sourceOrder: ' + where);
     pair(group.title, where + '.title');
+    if(group.parallelGroup!==undefined)assert.match(group.parallelGroup,/^[a-z][a-z0-9-]{0,79}$/,'Expected stable parallel journey group: '+where);
     if (group.suggestedStart !== undefined) assert.ok(typeof group.suggestedStart === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(group.suggestedStart), 'Expected suggested start HH:MM: ' + where + '.suggestedStart');
     if (group.suggestedArrival !== undefined) {
       assert.equal(group.placement, 'end', 'Suggested arrival belongs to an end journey: ' + where);
@@ -562,19 +571,22 @@ function timelineTiming(trip, label) {
   for (const [dayIndex, day] of trip.days.entries()) {
     const at = label + '/route ' + day.date, route = trip.sections.route[day.date];
     assert.ok(route?.stops?.length, 'Timed day needs route stops: ' + at);
-    const events = [], meals = new Set(), ids = new Set();
-    const add = (start, where, minutes = 0) => { clock(start, where); events.push([clockMinutes(start), where, minutes]); };
+    const events = [], meals = new Set(), mealPaths=[],ids = new Set();let activeLane=null;
+    const add = (start, where, minutes = 0) => { clock(start, where); events.push([clockMinutes(start), where, minutes,activeLane]); };
     const groups = placement => (route.journey ?? []).filter(g => g.placement === placement);
     const addMeal = meal => {
       assert.ok(!ids.has(meal.id), 'Duplicate meal ID: ' + at + '/' + meal.id); ids.add(meal.id);
-      timing(meal.timing, at + '/' + meal.id); meals.add(meal.kind); add(meal.timing.start, at + '/' + meal.id, meal.timing.minutes);
+      timing(meal.timing, at + '/' + meal.id); meals.add(meal.kind);mealPaths.push([meal.kind,activeLane]); add(meal.timing.start, at + '/' + meal.id, meal.timing.minutes);
     };
     const journeyIds = new Set();
     const addGroup = group => {
+      const previousLane=activeLane;activeLane=group.parallelGroup??activeLane;
       assert.ok(!journeyIds.has(group.id), 'Duplicate journey ID: ' + at); journeyIds.add(group.id);
       for (const meal of group.meals ?? []) if (meal.placement === 'before') addMeal(meal);
       add(group.suggestedStart, at + '/' + group.id + '.suggestedStart');
       for (const meal of group.meals ?? []) if (meal.placement === 'after') addMeal(meal);
+      if(group.placement==='end'&&group.suggestedArrival!==undefined)add(group.suggestedArrival,at+'/'+group.id+'.hotelArrival');
+      activeLane=previousLane;
     };
     groups('start').forEach(addGroup);
     for (const [index, stop] of route.stops.entries()) {
@@ -583,6 +595,11 @@ function timelineTiming(trip, label) {
       timing(stop.timing, where + '.timing');
       assert.ok(Number.isInteger(stop.sourceOrder) && stop.sourceOrder >= 1 && stop.sourceOrder <= day.stops.length, 'Unknown timing source: ' + where);
       const first = !route.stops.slice(0, index).some(s => s.sourceOrder === stop.sourceOrder);
+      activeLane=stop.parallelGroup??null;
+      if(!first){
+        assert.match(stop.sourcePart??'',/^[a-z][a-z0-9-]*$/,'Repeated timing source needs a stable split part: '+where);
+        assert.ok(!route.stops.slice(0,index).some(s=>s.sourceOrder===stop.sourceOrder&&s.sourcePart===stop.sourcePart),'Duplicate timing source part: '+where);
+      }
       if (first) groups('before').filter(g => g.sourceOrder === stop.sourceOrder).forEach(addGroup);
       const source = day.stops[stop.sourceOrder - 1];
       // Never silently hide a clock edit behind a second timing representation.
@@ -591,7 +608,7 @@ function timelineTiming(trip, label) {
         assert.equal(schedule[0], stop.timing.start, 'Schedule and activity timing conflict: ' + where);
         assert.equal(schedule[1], stop.timing.minutes, 'Schedule and activity duration conflict: ' + where);
       }
-      for (const [field, raw] of [['source.time', source.time], ['time', stop.time]]) {
+      for (const [field, raw] of [...(first?[['source.time', source.time]]:[]), ['time', stop.time]]) {
         const value = Array.isArray(raw) ? raw[0] : raw;
         const clock = typeof value === 'string' && value.match(/^(\d{2}:\d{2})(?:[–-](\d{2}:\d{2}))?$/);
         if (clock && !/flight|航班/i.test(String(source.type))) {
@@ -610,21 +627,28 @@ function timelineTiming(trip, label) {
         }
       }
       if (!hiddenTransfer) add(stop.timing.start, where, stop.timing.minutes);
-      if (stop.meal) meals.add(stop.meal);
+      if (stop.meal){meals.add(stop.meal);mealPaths.push([stop.meal,activeLane]);}
     }
+    activeLane=null;
     groups('dinner').forEach(addGroup);
-    if (route.dinner) { add(route.dinner.suggestedStart, at + '.dinner'); meals.add('dinner'); }
+    if (route.dinner) { add(route.dinner.suggestedStart, at + '.dinner',route.dinner.timing?.minutes??0); meals.add('dinner');mealPaths.push(['dinner',null]); }
     groups('end').forEach(addGroup);
     assert.ok(meals.has('lunch'), 'Missing planned lunch: ' + at);
     if (day.lodging) {
       assert.ok(meals.has('dinner'), 'Missing planned dinner: ' + at);
       const end = groups('end').at(-1);
       assert.ok(end, 'Missing hotel return: ' + at);
-      add(end.suggestedArrival, at + '.hotelArrival');
+      clock(end.suggestedArrival,at+'.hotelArrival');
     } else assert.equal(dayIndex, trip.days.length - 1, 'Only the departure day may omit the hotel endpoint: ' + at);
     assert.ok((route.journey ?? []).length, 'Missing start journey: ' + at);
     assert.equal(journeyIds.size, route.journey.length, 'Unrendered journey anchor: ' + at);
-    for (let i = 1; i < events.length; i++) assert.ok(events[i][0] >= events[i - 1][0] + events[i - 1][2], 'Timeline overlaps or is out of order: ' + events[i][1]);
+    const lanes=[...new Set(events.map(event=>event[3]).filter(Boolean))];
+    for(const lane of lanes.length?lanes:[null]){
+      for(const kind of day.lodging?['lunch','dinner']:['lunch'])assert.ok(mealPaths.some(([meal,group])=>meal===kind&&(!group||group===lane)),'Missing parallel-branch meal: '+at);
+      if(day.lodging){const end=groups('end').filter(g=>!g.parallelGroup||g.parallelGroup===lane).at(-1);assert.ok(end,'Missing parallel-branch hotel return: '+at);clock(end.suggestedArrival,at+'.branchHotelArrival');}
+      const path=events.filter(event=>!event[3]||event[3]===lane);
+      for(let i=1;i<path.length;i++)assert.ok(path[i][0]>=path[i-1][0]+path[i-1][2],'Timeline overlaps or is out of order: '+path[i][1]);
+    }
   }
 }
 module.exports.timing = timing;

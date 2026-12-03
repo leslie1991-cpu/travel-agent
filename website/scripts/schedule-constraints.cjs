@@ -19,8 +19,10 @@ function validate(rules){
   for(const name of ['days','stops','links'])assert.ok(Array.isArray(rules[name])&&rules[name].length>0&&rules[name].length<=2000,'Incomplete scheduling constraints');
   unique(rules.days,day=>day.date);unique(rules.stops,stop=>stop.id);unique(rules.links,link=>JSON.stringify([link.date,link.from,link.to]));
   for(const day of rules.days){exact(day,['date','city','start','end','startPoint','endPoint']);date(day.date);id(day.city);id(day.startPoint);id(day.endPoint);assert.ok(clock(day.end)>clock(day.start),'Invalid scheduling day bounds');}
+  assert.ok(rules.days.every(day=>!rules.stops.some(stop=>stop.id===day.startPoint||stop.id===day.endPoint)),'Scheduling endpoints must differ from stop IDs');
   for(const stop of rules.stops){
-    exact(stop,['id','city','kind','minimumMinutes','windows','mealException']);id(stop.id);id(stop.city);positive(stop.minimumMinutes);
+    exact(stop,['id','city','kind','minimumMinutes','windows','mealException',...(Object.hasOwn(stop,'parallelGroup')?['parallelGroup']:[])]);id(stop.id);id(stop.city);positive(stop.minimumMinutes);
+    if(stop.parallelGroup!==undefined)id(stop.parallelGroup);
     assert.ok(['flexible','fixed','transfer','lunch','dinner'].includes(stop.kind),'Unknown scheduling kind');
     assert.ok(Array.isArray(stop.mealException)&&[0,2].includes(stop.mealException.length)&&stop.mealException.every(text=>typeof text==='string'&&text.trim()),'Expected bilingual meal exception or empty array');
     if(stop.kind==='lunch'&&stop.minimumMinutes<90)assert.equal(stop.mealException.length,2,'Short lunch needs an explicit sourced exception');
@@ -52,7 +54,9 @@ function validatePlan(plan,rules,now=Date.now()){
     if(constraint.kind==='lunch'&&stop.minutes>=120)warnings.push({id:stop.id,code:'relaxed_lunch',minutes:stop.minutes});
   }
   for(const day of rules.days){
-    const active=plan.filter(stop=>stop.date===day.date&&!stop.skipped).sort((a,b)=>clock(a.start)-clock(b.start));
+    const all=plan.filter(stop=>stop.date===day.date&&!stop.skipped),groups=[...new Set(plan.filter(stop=>stop.date===day.date).map(stop=>rules.stops.find(rule=>rule.id===stop.id).parallelGroup).filter(Boolean))];
+    for(const group of groups.length?groups:[null]){
+    const active=all.filter(stop=>{const lane=rules.stops.find(rule=>rule.id===stop.id).parallelGroup;return !lane||lane===group;}).sort((a,b)=>clock(a.start)-clock(b.start));
     for(const meal of ['lunch','dinner'])assert.ok(active.some(stop=>rules.stops.find(item=>item.id===stop.id).kind===meal),'Missing daily '+meal);
     let from=day.startPoint,end=clock(day.start);
     for(const stop of active){
@@ -62,6 +66,7 @@ function validatePlan(plan,rules,now=Date.now()){
     }
     const last=rules.links.find(link=>link.date===day.date&&link.from===from&&link.to===day.endPoint);
     assert.ok(last,'Return to hotel or departure endpoint is unknown');assert.ok(end+last.minutes<=clock(day.end),'Return misses hotel or departure endpoint');
+    }
   }
   return warnings;
 }
@@ -93,7 +98,9 @@ function undo(plan,rules,history,now=Date.now()){
 function validateJourneys(value){
   assert.ok(Array.isArray(value)&&value.length>0&&value.length<=2000,'Expected bounded scheduling journey bindings');
   unique(value,item=>JSON.stringify([item.date,item.id]));
-  for(const item of value){exact(item,['date','id','from','to']);date(item.date);id(item.id);id(item.from);id(item.to);assert.notEqual(item.from,item.to,'Invalid journey edge');}
+  for(const item of value){exact(item,['date','id','from','to',...(Object.hasOwn(item,'through')?['through']:[])]);date(item.date);id(item.id);id(item.from);id(item.to);assert.notEqual(item.from,item.to,'Invalid journey edge');
+    if(item.through!==undefined){assert.ok(Array.isArray(item.through)&&item.through.length>0&&item.through.length<=20,'Expected bounded journey meal path');item.through.forEach(id);unique(item.through,x=>x);assert.ok(!item.through.includes(item.from)&&!item.through.includes(item.to),'Repeated journey path endpoint');}
+  }
   return value;
 }
 module.exports={validate,validatePlan,prepare,undo,validateJourneys};

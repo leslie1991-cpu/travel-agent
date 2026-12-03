@@ -12,27 +12,54 @@ disabled for current real trips pending source preparation and activation.
 
 Use the existing registered trip workbook and Website Data. No parallel travel
 database is introduced. Every dated stop needs an explicit unique K-column ID;
-every route stop needs that exact `sourceId` and one matching `sourceOrder`.
+every primary route stop needs that exact `sourceId` and one matching
+`sourceOrder`. Retained split cards additionally use their existing stable
+`sourcePart`; their scheduling identity is `<sourceId>-part-<sourcePart>`.
 A complete `overview.timelineTiming: "planned"` timeline and current strict
 `itineraryRules.scheduling` constraints are mandatory. See
 [scheduling constraints](scheduling-constraint-contract.md).
 
 The new optional, source-only `itineraryRules.schedulingJourneys` is an array
-of exact `{date,id,from,to}` bindings. `id` identifies an existing journey group;
+of exact `{date,id,from,to}` bindings with optional `through` meal IDs. `id` identifies an existing journey group;
 `from` and `to` are prepared stable stop/endpoint IDs. Dates, IDs and uniqueness
-are validated strictly; unknown fields fail. Every edge in the current day path
-must bind exactly one existing journey and a verified `scheduling.links` travel
-allowance. Existing bilingual leg content, maps, sources and unique notes remain
+are validated strictly; unknown fields fail. Every edge in the current day path needs a verified `scheduling.links` travel
+allowance. Each presented journey binds exactly one physical edge. An edge
+without a journey requires an explicit zero-minute same-location allowance;
+missing or nonzero unrepresented transport blocks the save. Never infer zero
+from a missing transport widget. Existing bilingual leg content, maps, sources and unique notes remain
 unchanged. This is a source-preparation contract, not inferred routing evidence.
 The bindings and constraints are excluded from public JSON/HTML/feed output and
 protected by full-source preservation.
 
-Normalized days have one bound start journey, one `before` journey per subsequent
-stop and one `end` journey. Journeys containing meals, separate dinner widgets,
-arrival-section journeys, parallel/optional route branches and split/unbound
-stops are deliberately unsupported by this first adapter. Preserve that content;
-do not delete it to make the gate pass. Those trips still need source structural integration; the flexible adapter has
-the same structural limits. Do not claim current-trip readiness.
+The same-day adapter now retains meals inside existing journey groups, including
+before/after placement, and treats their existing meal IDs and timings as real
+schedule records. Both daily meals remain on their dates and cannot skip.
+Meal/group placement must match the physical source path and verified edge
+bindings. This does not create new meal widgets or dated rows.
+
+Separate `route.dinner` choices are supported when source preparation supplies
+an explicit stable `id`, `timing: {start,minutes}` and matching `suggestedStart`.
+Both id and timing are required together; clocks must agree. These optional
+fields are public scheduling metadata; private constraints remain source-only.
+Restaurant choices, preference IDs and votes are unchanged by a time edit.
+The legacy dinner format remains renderable but is not directly editable until
+that preparation is present. No live dinner source fields were added by this build.
+
+Split cards retain one primary raw row and separate overlay clocks; the secondary
+card updates only its overlay and its own O:R alias. Its time never overwrites
+the primary card's G/AC values. Every split part needs an explicit constraint
+record and its own plain clock alias; duplicate/ambiguous parts fail. Existing
+source-order-only journey anchors cannot express transport between split parts:
+that edge needs an explicit verified same-location zero allowance, otherwise
+editing stays blocked until a separate transport integration is implemented.
+
+Optional cards retain their optional state without selecting an alternative.
+Embedded transfers may remain as immutable fixed/transfer records; moving an
+embedded transfer as flexible sightseeing is still blocked. Prepared parallel
+branches are checked separately with shared meal and endpoint deadlines; see below.
+Arrival-section-only days remain unsupported, as do cross-day moves/skips with
+these structured layouts. The separate flexible adapter still requires normalized
+source. Preserve unsupported records; do not flatten/delete them to enable editing.
 Existing clock aliases must be plain HH:MM or HH:MM–HH:MM in both languages.
 Do not discard curated operational timing text to satisfy this assumption.
 
@@ -140,3 +167,46 @@ Sheet edits, Undo, and real read-back. Verify phone/desktop, English/Chinese and
 light/dark in a browser before publication. VM tests verify code and contracts;
 they are not browser or Google deployment evidence. The existing browser policy
 block was not retried or bypassed during this build.
+
+
+## Prepared parallel branches in same-day mode
+
+A source stop's existing `parallelGroup` must match the optional exact
+`scheduling.stops[].parallelGroup`. Its availability, travel links and fixed
+commitments still need verified evidence. Before-stop journeys inherit their
+source card's branch; optional explicit `journey.parallelGroup` is required when
+a journey has no such unique anchor, including branch departures and separate
+inbound journeys to a shared meal. Journey meals inherit that same branch and
+must have matching constraints. Other stops/meals/journeys are shared.
+
+Each branch is checked as its own path with the shared records included. Both
+branches must fit lunch, dinner, travel and hotel/airport bounds; overlapping
+visits in different branches are valid. Missing branch meals, unknown travel,
+ambiguous shared journey edges or differing clocks for a shared journey block
+the complete transaction. A change to one branch leaves the other branch's
+source clocks/content unchanged. No participant identity or permission is inferred
+from a branch label. A fixed anchor cannot be changed by declaring it parallel.
+
+Public timeline validation checks chronology, meals and hotel returns per branch.
+This support does not enable cross-day parallel route generation: the flexible
+route-catalog path explicitly rejects parallel constraints. Actual source
+preparation, Google identity/write/read-back and browser verification remain gates.
+
+
+## Composite journeys containing a meal
+
+A final journey may include dinner before the final hotel arrival. Preserve that
+single continuous journey instead of adding a duplicate transport or meal widget.
+Its binding can declare `through: [<existing meal IDs in source order>]` between
+`from` and `to`. This optional source-only array must contain exactly the meals
+owned by that group, form a contiguous segment of the actual branch path and
+have verified numeric links on every segment. Empty, repeated, foreign or missing
+meal identities and overlapping journey coverage fail. Unknown fields still fail.
+
+The group departure uses the explicit link immediately after its before-meals
+and before its after-meals. Its final hotel arrival is after the last retained
+meal plus the verified return allowance. All segments, meals and endpoint bounds
+are checked together. Before-journey meals need explicit zero-minute same-location
+links unless separate transport is represented; those zeros are never invented.
+This contract supports the existing composite CN4 shape without changing Sheet
+records. Actual bindings/evidence still need source preparation and read-back.

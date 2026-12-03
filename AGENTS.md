@@ -164,7 +164,9 @@ atomic Sheet source/journal batches, exact retry recovery and compensating Undo;
 follow [the transaction contract](docs/scheduling-transactions.md). Both real
 trips lack the required source preparation. A normalized flexible source adapter and shared skip/move rendering now exist
 when verified replacement routes are prepared; see docs/scheduling-flexible-source.md.
-Real split/parallel, separate arrival/dinner and embedded transfer integration
+Same-day source support includes retained journey meals, prepared separate dinner
+choices, split-card clocks, prepared parallel branches and immutable embedded fixed
+transfers. Arrival layouts, movable embedded transfers and structured cross-day integration
 remain unfinished. Kernel/prototype or normalized fixture support does not
 establish real-trip readiness. Direct raw-grid writes are outside the coordinated writer path;
 Sheet protection does not exclude owners and ScriptLock is not a Sheet CAS.

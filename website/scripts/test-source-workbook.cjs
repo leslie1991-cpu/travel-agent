@@ -54,7 +54,7 @@ const altered=clone(packet);altered.workbook.tables.Stops.find(r=>r[2]==='Stop')
 const report=readiness(rows,'example');assert.ok(report.findings.some(f=>f.code==='feed-endpoint-missing'));assert.equal(report.stableStops,6);
 assert.ok(report.findings.every(f=>f.source.startsWith('Website Data!')));assert.ok(!JSON.stringify(report).includes('Unique preserved route note'));
 const structured=clone(rows),rr=structured.find(r=>String(r[11]).startsWith('route ')),route=JSON.parse(rr[12]);route.stops[0].parallelGroup='example';rr[12]=JSON.stringify(route);
-assert.ok(readiness(structured,'example').findings.some(f=>f.code==='structured-stop-source-integration'));
+assert.ok(readiness(structured,'example').findings.some(f=>f.code==='parallel-card-constraints-required'));
 const rules=require('./build-travel-rules.cjs'),path=require('node:path'),ruleRoot=path.resolve(__dirname,'../..');
 const ruleRevision=require('node:child_process').execFileSync('git',['rev-parse','HEAD'],{cwd:ruleRoot,encoding:'utf8'}).trim();
 const pkg=rules.build(ruleRoot,ruleRevision);assert.equal(rules.verify(pkg,ruleRoot),true);assert.equal(pkg.manifest.externalPluginSync,'pending-unverified');

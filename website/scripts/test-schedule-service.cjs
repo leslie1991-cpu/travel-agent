@@ -5,8 +5,8 @@ const {digest}=require('./itinerary-diff.cjs');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const directory=path.resolve(__dirname,'../itinerary-editor');
 execFileSync(process.execPath,[path.join(directory,'build.cjs')],{stdio:'pipe'});
-function harness(flexible=false){
- const state={source:flexible?require('./test-schedule-flex.cjs').fixture():fixture(),history:[['Transaction ID','Trip','Request hash','Created at','State','Record (JSON)']],active:'first@example.invalid',effective:'first@example.invalid',locked:false,batches:[],failure:'',formula:false};
+function harness(flexible=false,input){
+ const state={source:input??(flexible?require('./test-schedule-flex.cjs').fixture():fixture()),history:[['Transaction ID','Trip','Request hash','Created at','State','Record (JSON)']],active:'first@example.invalid',effective:'first@example.invalid',locked:false,batches:[],failure:'',formula:false};
  const props={EDITOR_EDITORS:'["first@example.invalid","second@example.invalid"]',EDITOR_TRIPS:'["example"]',EDITOR_PUBLIC_FLIGHT_DETAILS:'true',EDITOR_IMMEDIATE_ENABLED:'true',EDITOR_GRID_POLICY:'coordinator-only'};
  const protection={getDescription:()=> 'Emilie Travel coordinated scheduling',isWarningOnly:()=>false,canDomainEdit:()=>false,getUnprotectedRanges:()=>[],getEditors:()=>JSON.parse(props.EDITOR_EDITORS).map(email=>({getEmail:()=>email}))};
  const tab=name=>({getSheetId:()=>name==='Website Data'?1:2,getLastRow:()=>name==='Website Data'?state.source.length:state.history.length,getProtections:()=>[protection]});
@@ -67,6 +67,16 @@ for(const mutate of [h=>h.props.EDITOR_IMMEDIATE_ENABLED='false',h=>h.props.EDIT
  const h=harness(),req=request(h);h.state.failure='commit-before';assert.throws(()=>h.context.saveImmediateEditor(clone(req)));assert.equal(h.context.cancelImmediateEditor(clone(req)).status,'aborted');assert.equal(h.state.source.find(row=>row[10]==='stop-0-0')[6],'09:00');assert.equal(h.state.locked,false);
 }
 console.log('Actual Apps Script immediate-save service passed synthetic atomic batches, authenticated two-editor access, activation/protection gates, formula refusal, source/journal read-back, timeout recovery and narrow Undo. Google deployment remains unverified.');
+
+for(const sourceFixture of [require('./test-schedule-meals.cjs').fixture,require('./test-schedule-meals.cjs').separateDinnerFixture,require('./test-schedule-meals.cjs').splitFixture,require('./test-schedule-meals.cjs').compositeFixture,require('./test-schedule-parallel.cjs').fixture]){
+ const h=harness(false,sourceFixture()),before=clone(h.state.source),model=h.context.getImmediateEditor('example');
+ const req=request(h,'synthetic-meal-service-0001');req.action.operations=[{id:'stop-0-2',kind:'time',date:model.plan[0].date,start:'20:00',minutes:60}];
+ assert.equal(h.context.saveImmediateEditor(clone(req)).status,'committed');assert.equal(h.state.batches.length,1);
+ assert.equal(h.context.getImmediateEditor('example').plan.find(p=>p.id==='stop-0-2').start,'20:00');
+ assert.equal(h.context.saveImmediateEditor(clone(req)).status,'committed');assert.equal(h.state.batches.length,1);
+ h.state.active='second@example.invalid';h.state.effective=h.state.active;
+ assert.equal(h.context.saveImmediateEditor({v:1,trip:'example',attempt:'synthetic-meal-service-undo',before:digest(h.state.source),action:{kind:'undo',transaction:req.attempt}}).status,'committed');assert.deepEqual(h.state.source,before);
+}
 
 {
  const h=harness(true),model=h.context.getImmediateEditor('example');assert.equal(model.mode,'flexible');

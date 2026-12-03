@@ -9,7 +9,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {importTrip,renderPages}=require('./import-website-data.cjs');
 const clone=value=>JSON.parse(JSON.stringify(value));
 function fixture(){
- const rows=base(),dates=model(rows,'example',true).dates,bindings=[];
+ const rows=base().filter(row=>!String(row[11]).startsWith('arrival ')),dates=model(rows,'example',true).dates,bindings=[];
  for(const date of dates){
   const routeRow=rows.find(row=>row[11]==='route '+date),route=JSON.parse(routeRow[12]),items=rows.filter(row=>row[0]===date);
   route.journey=[];
@@ -47,6 +47,10 @@ if(require.main===module){
  const missing=clone(rows),config=missing.find(row=>row[11]==='itineraryRules'),rules=JSON.parse(config[12]);delete rules.schedulingJourneys;config[12]=JSON.stringify(rules);assert.throws(()=>adapter.describe(missing),/journey bindings/);assert.throws(()=>enforcePreservation(compareItineraries({trips:{example:importTrip(rows,'example')}},{trips:{example:importTrip(missing,'example')}})),/Unapproved/,'Source journey bindings are protected from removal');
  const unknown=clone(rows),cf=unknown.find(row=>row[11]==='itineraryRules'),ru=JSON.parse(cf[12]);ru.schedulingJourneys[0].unexpected=true;cf[12]=JSON.stringify(ru);assert.throws(()=>adapter.describe(unknown),/fields/);
  const fixed=clone(rows),fr=fixed.find(row=>row[11]==='itineraryRules'),f=JSON.parse(fr[12]);f.scheduling.stops[0].kind='fixed';fr[12]=JSON.stringify(f);assert.throws(()=>adapter.prepare(fixed,[{id:'stop-0-0',kind:'time',date,start:'09:30',minutes:60}]),/Fixed/);
+ // Arrival rendering takes precedence even without journey groups. Refuse a
+ // hidden route edit until the arrival layout itself has an explicit adapter.
+ const arrival=clone(rows);arrival.push([...Array(11).fill(''),'arrival '+date,'{}']);
+ assert.throws(()=>adapter.describe(arrival),/Arrival layouts/);
  console.log('Normalized source adapter passed: same-day linked clocks, both languages, schedule aliases, journey/return timing, exact immutable source preservation, strict/private bindings, fixed locks, unsupported route mutations blocked.');
 }
 module.exports={fixture};

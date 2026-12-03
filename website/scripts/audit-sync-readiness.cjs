@@ -18,16 +18,33 @@ function audit(rows,trip){
  for(const day of data.days){
   const route=data.sections.route?.[day.date],path='sections.route['+day.date+']',cell=find('route '+day.date);
   if(!route){add('route-source-integration-required',path,cell,'implementation');continue;}
-  if(route.dinner)add('separate-dinner-source-integration',path+'.dinner',cell,'implementation');
-  if(data.sections.arrival?.[day.date]?.journey?.length)add('arrival-source-integration','sections.arrival['+day.date+'].journey',find('arrival '+day.date),'implementation');
-  if(route.stops?.length!==day.stops.length)add('split-or-unbound-source-integration',path+'.stops',cell,'implementation');
+  if(route.dinner&&(!route.dinner.id||!route.dinner.timing))add('separate-dinner-preparation-required',path+'.dinner',cell);
+  if(route.dinner&&rules.schedulingRoutes)add('flexible-separate-dinner-source-integration',path+'.dinner',cell,'implementation');
+  if(data.sections.arrival?.[day.date])add('arrival-source-integration','sections.arrival['+day.date+']',find('arrival '+day.date),'implementation');
+  if(!day.stops.every((_,i)=>route.stops?.some(stop=>stop.sourceOrder===i+1)))add('unbound-source-integration',path+'.stops',cell,'implementation');
   for(const [i,stop]of (route.stops??[]).entries()){
    const p=path+'.stops['+i+']';
    if(!stop.sourceId)add('explicit-stop-binding-required',p+'.sourceId',cell);
-   for(const field of ['sourcePart','parallelGroup','leg'])if(stop[field]!==undefined)add('structured-stop-source-integration',p+'.'+field,cell,'implementation');
+   if(stop.parallelGroup!==undefined){
+    if(rules.schedulingRoutes)add('flexible-parallel-source-integration',p+'.parallelGroup',cell,'implementation');
+    else if(rules.scheduling?.stops.find(s=>s.id===stop.sourceId)?.parallelGroup!==stop.parallelGroup)add('parallel-card-constraints-required',p+'.parallelGroup',cell);
+   }
+   if(stop.sourcePart!==undefined){
+    const id=stop.sourceId+'-part-'+stop.sourcePart;
+    if(rules.schedulingRoutes)add('flexible-split-card-source-integration',p+'.sourcePart',cell,'implementation');
+    else if(!rules.scheduling?.stops.some(s=>s.id===id))add('split-card-constraints-required',p+'.sourcePart',cell);
+   }
+   if(stop.leg!==undefined){
+    const constraint=rules.scheduling?.stops.find(s=>s.id===stop.sourceId);
+    if(!constraint)add('embedded-transfer-fixed-constraints-required',p+'.leg',cell);
+    else if(!['fixed','transfer'].includes(constraint.kind))add('movable-embedded-transfer-integration',p+'.leg',cell,'implementation');
+   }
    if(!stop.timing)add('stop-timing-required',p+'.timing',cell);
   }
-  for(const [i,group]of (route.journey??[]).entries())if(group.meals?.length)add('journey-meal-source-integration',path+'.journey['+i+'].meals',cell,'implementation');
+  for(const [i,group]of (route.journey??[]).entries())if(group.meals?.length){
+   if(rules.schedulingRoutes)add('flexible-journey-meal-source-integration',path+'.journey['+i+'].meals',cell,'implementation');
+   else if(!rules.scheduling||!rules.schedulingJourneys)add('journey-meal-constraints-and-bindings-required',path+'.journey['+i+'].meals',cell);
+  }
  }
  return {v:1,trip,stableStops:ids.size,findings,counts:findings.reduce((counts,f)=>{counts[f.owner]=(counts[f.owner]??0)+1;return counts;},{}),
   scope:'Source prerequisites and known adapter gaps only. Endpoint presence does not prove deployment, authorization, verified constraints or live synchronization.'};

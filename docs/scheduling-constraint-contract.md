@@ -61,10 +61,10 @@ warnings. No meal, activity, booking or content is silently dropped to make room
 Requests contain a version, expected digest of the plan plus constraints and
 bounded exact operations. Invalid/unknown fields fail. Another edit invalidates
 the digest. Undo validates a recorded inverse against the current constraints
-and refuses to overwrite an intervening change. The future service must read
+and refuses to overwrite an intervening change. The service must read
 history itself; never accept a browser-supplied history record as trusted evidence.
 
-## Current data readiness
+## Historical data readiness — before 3 December
 
 Fresh configuration inspection found:
 
@@ -88,9 +88,10 @@ inventing them. Existing finance formulas and booking data are outside scope.
 The subsequent build implements the conservative same-day adapter, atomic
 source/history batches, preparation recovery, exact retry, compensating Undo and
 bilingual immediate-mode controls. The normalized flexible adapter now completes source-prepared cross-day/skip
-routing and shared rendering. Real split/parallel, separate arrival/dinner and
-embedded-transfer structures still need integration, and live activation is
-unverified. The broader checklist below remains applicable to
+routing and shared rendering. Same-day meals, separate dinner, split cards,
+prepared parallel branches and immutable embedded transfers are now supported.
+Arrival layouts, movable embedded transfers and structured cross-day moves/skips
+still need integration, and live activation is unverified. The broader checklist below remains applicable to
 those unsupported operations; see the transaction contract for precise scope.
 
 
@@ -113,3 +114,20 @@ These are explicit remaining code/data gates, not tasks silently delegated to
 Work Chat as “just publish”. Work Chat should activate only independently ready
 services and keep direct itinerary writes disabled until the implementation and
 source evidence pass.
+
+
+Current preparation: both trips now have verified stable IDs and display-card
+source bindings. No verified constraints, journey bindings or Google activation
+have been added. For same-day structured sources, scheduling IDs additionally
+include existing journey meal IDs, prepared route.dinner.id and deterministic
+`<sourceId>-part-<sourcePart>` split IDs. All require explicit corresponding
+constraint records and travel links. See scheduling-transactions.md for the exact
+current contract; the earlier missing-ID list is historical.
+
+
+Same-day parallel source preparation may add the exact optional
+`scheduling.stops[].parallelGroup`, matching the source card or its containing
+journey. Each path includes shared records and must retain both meals and the
+hotel/airport endpoint. Source journey groups can explicitly declare their lane
+where a before-stop anchor cannot determine it. No branch label grants edit
+permission. Flexible cross-day route generation still rejects parallel rules.

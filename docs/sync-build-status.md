@@ -12,7 +12,7 @@ publication has occurred. The verified source preparation below is now applied. 
 | Automatic data feed | Read-only Google service, shared strict validators, private full-source last-good state, public projection, browser polling/backoff/dialog deferral | Registry/Schema access, trusted private baseline transfer, real Google deployment, source endpoint and host/browser/quota verification |
 | Editor identity | Up to two private allowlisted independently authenticated Google accounts; every RPC checks identity; legacy single-owner property remains compatible | Set Leslie/Emily accounts privately; verify actual Google access. Default writes remain queue-only; optional immediate mode is disabled |
 | Scheduling kernel | Strict source-only constraint schema; meals/city/windows/travel/fixed locks; linked changes, retained group skips, identity-preserving day moves, conflict/Undo validation | Stable IDs are prepared; verified constraints are absent; conservative same-day adapter/history is built separately; source-prepared flexible adapter and shared skip/move rendering now exist; real-trip structural integration/activation remain blocked |
-| Same-day source transactions | Normalized adapter synchronizes bilingual source clocks, route timing, O:R schedules and explicitly bound journey/hotel-return clocks; one atomic source/committed-journal batch; exact retries, authenticated cancellation, read-back and narrow Undo; bilingual editor with durable per-account retry outbox | Disabled; both trips lack verified constraints and journey bindings; IDs are now prepared. Requires coordinated editing/protection, real Google two-account tests and browser QA. Does not implement skip/day moves or visit reordering |
+| Same-day source transactions | Synchronizes bilingual source clocks, route timing, O:R schedules and explicitly bound journey/hotel-return clocks, including retained journey meals, prepared separate dinner, split clocks, parallel branches and composite meal journeys; one atomic source/committed-journal batch; exact retries, authenticated cancellation, read-back and narrow Undo | Disabled; both trips lack verified constraints and journey bindings; IDs are prepared. Arrival layouts and movable embedded transfers remain code gaps. Requires coordinated editing/protection, real Google two-account tests and browser QA. Does not implement skip/day moves or visit reordering |
 | Flexible canonical source | Prepared route catalog, group skip/restore, both-direction moves, reorder, rebuilt journeys, retained original-day references, dotted disclosures and conditional Google editor controls; actual generated-service and client tests | Disabled. Requires normalized source plus verified replacement routes. Separate dinner/arrival, split/parallel and embedded transfer structures still need integration; see [contract](scheduling-flexible-source.md) |
 | Handover | Portable evidence contract and developer/publisher prompts | Private evidence transfer and deployment verification remain actual operator steps |
 
@@ -93,11 +93,39 @@ A/B cards or omitted source attractions, and 46 bilingual/theme cases with no
 structural parity findings. These are VM markup checks, not phone/desktop geometry.
 All 19 days have a private flow review queue (95 observations, not 95 confirmed errors).
 
-Remaining implementation includes real split/parallel/arrival/dinner/journey-meal
-scheduling integration, prepared source bindings/timing and verified city/availability/
-travel constraints. Missing endpoints require actual Google deployments. Registry
+Remaining implementation includes arrival/movable-transfer and structured cross-day
+scheduling integration. Same-day meals/dinner/split/parallel support is detailed below;
+prepared source bindings/timing and verified city/availability/travel constraints
+remain required. Missing endpoints require actual Google deployments. Registry
 access and genuine two-account/device/browser verification remain external gates.
 **PR #11 is not ready for the full integration handover.**
 
 See [source migration](source-workbook-migration.md) for exact boundaries and
 [the backlog report](integration-backlog.md) for consolidated status.
+
+
+## Structured same-day adapter follow-up
+
+Same-day transactions now support retained journey meals, prepared separate dinner
+choices and explicitly constrained split-card timings. Optional flags remain
+unchanged; embedded fixed transfers stay immutable. Tests cover linked activity/
+meal/return clocks, exact source aliases, physical journey-edge bindings, no duplicate
+meal rows, strict schema/privacy/preservation and actual generated Google service
+save/retry/two-editor Undo. See [the transaction contract](scheduling-transactions.md).
+This is code support, not Google activation or verified current-trip readiness.
+
+Prepared parallel branches now have per-branch constraint/travel/meal/endpoint
+checks, shared-clock consistency and generated-service regression coverage.
+Current source fields were not changed in this follow-up. Arrival-only layouts,
+movable embedded transfers and flexible cross-day integration
+for these structures remain code gaps. Real constraints, journey bindings,
+complete JP3 planned timing, Google deployments and browser verification remain
+required. No verified zero-minute allowance may be invented to activate split cards.
+
+
+Composite source journeys can explicitly bind `through` their existing meal IDs,
+including dinner before final hotel arrival. Numeric links, source ownership,
+contiguous path coverage and shared-branch clocks are validated. Current JP3/CN4
+prepared source passes strict schema/privacy revalidation with these changes;
+that is revalidation of earlier evaluated records, not fresh release evidence.
+No source cells were written in the structured-adapter follow-up.
