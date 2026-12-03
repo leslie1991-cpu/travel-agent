@@ -2306,7 +2306,11 @@ function quizStorageNote(){
  if(context){const box=quizSyncBox(context);return '<p class="quiz-storage-note"><span role="status">'+(box.status==='synced'?local('Shared results up to date','共享成绩已更新'):box.status==='offline'?local('Sync unavailable · local progress kept for retry','暂时无法同步 · 本地进度已保留，稍后重试'):box.status==='source_changed'?local('Quiz changed · refresh the website before syncing','测验已更新 · 请刷新网站后同步'):local('Syncing shared results…','正在同步共享成绩…'))+(!quizCanPersist()?local(' · progress lasts for this visit only',' · 进度仅在本次访问保留'):'')+'</span><button type="button" class="quiz-sync-refresh" data-quiz-action="sync">'+local('Refresh','刷新')+'</button></p>';}
  return '<p class="quiz-storage-note">'+(quizCanPersist()?local('Saved in this browser · no device sync','保存在此浏览器 · 不跨设备同步'):local('Storage unavailable · progress lasts for this visit only','无法使用浏览器存储 · 进度仅在本次访问保留'))+'</p>';
 }
-function quizLaunch(){return tripData.sections.overview?.quiz?'<div class="quiz-launch"><button type="button" class="action compact-row" data-launch-quiz data-quiz-id="'+esc(tripData.sections.overview.quiz.id)+'">'+lineIcon('quiz')+'<span>'+local('Launch quiz!','开始测验！')+'</span></button></div>':'';}
+function quizLaunch({compact=false}={}){
+ const quiz=tripData.sections.overview?.quiz;if(!quiz)return '';
+ const button='<button type="button" class="'+(compact?'place-guide-trigger':'action compact-row')+'" data-launch-quiz data-quiz-id="'+esc(quiz.id)+'">'+lineIcon('quiz')+'<span>'+local(compact?'Start quiz':'Launch quiz!',compact?'开始测验':'开始测验！')+'</span></button>';
+ return compact?button:'<div class="quiz-launch">'+button+'</div>';
+}
 function quizScore(quiz,state){return quiz.questions.reduce((score,question,index)=>score+(state.checked[index]&&state.answers[index]===question.answer?1:0),0);}
 const tripQuizSync=new Map(),tripQuizOutbox=new Map(),tripQuizSyncTimers=new Map(),tripQuizSyncJobs=new Map();
 function quizSyncContext(){
@@ -2942,22 +2946,23 @@ function dayRecommendation(day,plan){
  return advice?'<details class="agent-suggestion"><summary>'+local('Agent Recommendation','行程助手建议')+
   '</summary>'+advice+'</details>':'';
 }
-function renderCityGuide(guide){
+function renderCityGuide(guide,{inline=false,additional=[]}={}){
  if(!guide)return '';
- return '<section class="city-guide-body" id="place-guide-panel-'+esc(guide.id)+'" role="region" aria-labelledby="place-guide-trigger-'+esc(guide.id)+'" hidden>'+
-  '<h4>'+esc(text(guide.name))+(guide.optional?esc(local(' · optional visit',' · 可选行程')):'')+'</h4>'+readableParagraph(guide.overview)+
+ return '<section class="'+(inline?'city-guide-extra':'city-guide-body')+'" id="place-guide-panel-'+esc(guide.id)+'" role="region" aria-labelledby="place-guide-'+(inline?'title-':'trigger-')+esc(guide.id)+'"'+(inline?'':' hidden')+'>'+
+  '<h4 id="place-guide-title-'+esc(guide.id)+'">'+esc(text(guide.name))+(guide.optional?esc(local(' · optional visit',' · 可选行程')):'')+'</h4>'+readableParagraph(guide.overview)+
   '<h4>'+local('History','历史')+'</h4>'+readableParagraph(guide.history)+
   '<h4>'+local('Culture and character','文化与特色')+'</h4>'+readableParagraph(guide.culture)+
   '<h4>'+local('Why it matters','重要之处')+'</h4>'+readableParagraph(guide.significance)+
   guideList(local('Known for','特色'),guide.knownFor)+guideList(local('A few interesting facts','趣味小知识'),guide.facts)+
-  sourceLinks(guide.sources)+'</section>';
+  sourceLinks(guide.sources)+additional.map(item=>renderCityGuide(item,{inline:true})).join('')+'</section>';
 }
-function renderPlaceGuides(config){
- const guides=[config?.cityGuide,config?.regionGuide,...(config?.topicGuides??[])].filter(Boolean);
- return guides.length?'<div class="place-guides"><div class="place-guide-actions" role="group" aria-label="'+local("Explore today’s topics",'了解今天的话题')+'">'+guides.map(guide=>
+function renderPlaceGuides(config,{firstDay=false}={}){
+ const allGuides=[config?.cityGuide,config?.regionGuide,...(config?.topicGuides??[])].filter(Boolean);
+ const quiz=firstDay?quizLaunch({compact:true}):'',guides=quiz?allGuides.slice(0,2):allGuides;
+ return guides.length||quiz?'<div class="place-guides"><div class="place-guide-actions" role="group" aria-label="'+local("Explore today’s topics",'了解今天的话题')+'">'+quiz+guides.map(guide=>
   '<button type="button" class="place-guide-trigger" id="place-guide-trigger-'+esc(guide.id)+'" data-place-guide data-topic-icon="'+esc(guide.icon??'book')+'" aria-controls="place-guide-panel-'+esc(guide.id)+'" aria-expanded="false" aria-label="'+esc((guide.shortName&&text(guide.shortName)!==text(guide.name)?text(guide.shortName)+' · ':'')+text(guide.name)+(guide.optional?local(' (optional visit)','（可选行程）'):''))+'">'+lineIcon(guide.icon??'book')+
   '<span data-topic-label data-full-label="'+esc(text(guide.name))+'" data-short-label="'+esc(text(guide.shortName??guide.name))+'">'+esc(text(guide.shortName??guide.name))+'</span></button>').join('')+
-  '</div>'+guides.map(renderCityGuide).join('')+'</div>':'';
+  '</div>'+guides.map((guide,index)=>renderCityGuide(guide,{additional:quiz&&index===guides.length-1?allGuides.slice(2):[]})).join('')+'</div>':'';
 }
 function fitPlaceGuideLabels(row){
  if(!row?.clientWidth)return;
@@ -3382,7 +3387,7 @@ function show(day){
  if(arrival)panel.innerHTML=mapPanel(arrival.map)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival,entry)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current)+recommendation+cards;
  else panel.innerHTML=simpleDay(day)+cards+recommendation;
- panel.insertAdjacentHTML('afterbegin',(day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1)?quizLaunch():'')+renderPlaceGuides(header)+flightCards(current.date));
+ panel.insertAdjacentHTML('afterbegin',renderPlaceGuides(header,{firstDay:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1)})+flightCards(current.date));
  panel.insertAdjacentHTML('beforeend',backupOptionsPanel(current.date)+planningItems(current.date));
  fitPlaceGuideLabels(panel.querySelector('.place-guide-actions'));
  for(const meal of ['lunch','dinner'])if(route?.[meal]){mountDinnerVotes(route[meal],current.date);if(tripData.sections.overview?.[meal+'Voting'])syncDinnerVotes(route[meal],current.date);}

@@ -333,3 +333,13 @@ buttons. Trip-menu portraits retain their compact spacing, circular rim and
 separate profile-inspection action. The design gate rejects the original broad
 popup width rule and loss of shared square bounds. Browser geometry still needs
 verification at phone/desktop widths, in both languages and themes.
+
+## First-day reading and quiz row
+
+Day 1 uses the shared topic-button row: Start quiz, then two source reading
+buttons. The quiz uses the same size, typography and icon treatment, opening
+its existing theme chooser. Keep its Overview launcher unchanged. Keep later
+days' three reading buttons and preserve no-quiz fallbacks. Additional prepared
+first-day articles remain inside the second reading panel without extra top-row
+controls or lost source content. All controls precede the full-width reading
+panels, so opening one cannot push another button below the text.
