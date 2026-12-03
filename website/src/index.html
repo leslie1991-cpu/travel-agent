@@ -151,7 +151,6 @@
  .guide-photo figcaption>strong{display:block;font-weight:var(--weight-medium);overflow-wrap:anywhere}
  .attraction-guide .guide-section-body .guide-photo figcaption p{margin:5px 0 0;font-size:var(--text-support);font-weight:var(--weight-normal);line-height:var(--leading-body);overflow-wrap:anywhere}
  .attraction-guide .guide-section-body .guide-photo figcaption .closure-warning{font-weight:var(--weight-medium)}
- .guide-photo-sources{display:block;margin-top:5px;font-size:var(--text-label)}.guide-photo-sources a{display:inline-flex;align-items:center;min-height:var(--action-size-dense);color:var(--muted);overflow-wrap:anywhere}
  @container(min-width:420px){.guide-photo-grid.is-three{grid-template-columns:repeat(3,minmax(0,1fr))}}
  .attraction-guide .guide-section-body .highlight-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:0 0 8px}
  .attraction-guide .guide-section-body .highlight-card.text-only{padding:8px 0;border-block-end:1px solid var(--border)}
@@ -249,6 +248,7 @@
  #photo-credits summary{cursor:pointer;font-size:var(--text-micro);min-height:32px;align-content:center}
  #photo-credits ul{margin-block:4px;padding-inline-start:18px}
  #photo-credits li{margin-block:4px}
+ #photo-credits a{display:inline-flex;align-items:center;min-height:var(--action-size-dense);overflow-wrap:anywhere}
  .arrival-photo{margin:10px 0 0}
  .arrival-photo img{width:100%;max-height:220px;object-fit:cover;border-radius:12px}
  .routebar .action{flex:1 1 210px}
@@ -1877,19 +1877,38 @@ function scheduleEditorAction(){
  const url=new URL(endpoint);url.searchParams.set('trip',activeTrip.key);
  return '<div class="doc-actions"><a class="action compact-row" href="'+esc(url.href)+'" target="_blank" rel="noopener">'+lineIcon('clock')+local('Adjust schedule','调整时间与日期')+'</a></div>';
 }
+function photoCreditEntries(){
+ const entries=new Map();
+ const add=(asset,source,label)=>{
+  const href=externalUrl(source);if(!asset||href==='#')return;
+  const key=asset.path+'|'+href;
+  if(!entries.has(key))entries.set(key,{source:href,label:label??asset.alt,credits:[]});
+  const entry=entries.get(key);if(asset.credit&&!entry.credits.includes(asset.credit))entry.credits.push(asset.credit);
+ };
+ for(const asset of Object.values(tripData.images??{}))if(asset.source)add(asset,asset.source,asset.alt);
+ const visit=value=>{
+  if(!value||typeof value!=='object')return;
+  if(value.image&&value.source)add(tripData.images?.[value.image],value.source,value.label);
+  for(const child of Object.values(value))visit(child);
+ };
+ visit(tripData.sections);visit(tripData.days);
+ return [...entries.values()];
+}
 function renderPhotoCredits(){
- const credits=document.getElementById('photo-credits');
- const assets=Object.values(tripData.images).filter(asset=>asset.credit&&asset.source&&!/\bCC0\b/i.test(asset.credit));
- credits.hidden=!assets.length;
- credits.querySelector('ul').innerHTML=assets.map(asset=>{
-  const license=asset.credit.match(/\bCC (BY(?:-SA)?) (\d+\.\d+)\b/i);
-  const licenseUrl=license?'https://creativecommons.org/licenses/'+license[1].toLowerCase()+'/'+license[2]+'/':'';
-  const note=licenseUrl?esc(asset.credit).replace(license[0],'<a href="'+licenseUrl+
-   '" rel="license noopener" target="_blank">'+license[0]+'</a>'):esc(asset.credit);
-  return '<li><a href="'+esc(externalUrl(asset.source))+'" target="_blank" rel="noopener">'+
-   esc(text(asset.alt))+'</a> · '+note+'</li>';
+ const disclosure=document.getElementById('photo-credits'),entries=photoCreditEntries();
+ disclosure.hidden=!entries.length;
+ disclosure.querySelector('ul').innerHTML=entries.map(entry=>{
+  const notes=entry.credits.map(credit=>{
+   const license=credit.match(/\bCC (BY(?:-SA)?) (\d+\.\d+)\b/i);
+   const licenseUrl=license?'https://creativecommons.org/licenses/'+license[1].toLowerCase()+'/'+license[2]+'/':'';
+   return licenseUrl?esc(credit).replace(license[0],'<a href="'+licenseUrl+
+    '" rel="license noopener" target="_blank">'+license[0]+'</a>'):esc(credit);
+  });
+  return '<li><a href="'+esc(entry.source)+'" target="_blank" rel="noopener">'+
+   esc(text(entry.label))+'</a>'+(notes.length?' · '+notes.join(' · '):'')+'</li>';
  }).join('');
 }
+
 function image(key,className='',lazy=true){
  const item=tripData.images[key];
  if(!item)return '';
@@ -3059,8 +3078,7 @@ function guideHighlights(guide,{primaryPhotoPath}={}){
    readableParagraph(item.description)+readableParagraph(item.why));
   for(const item of group.gallery)caption.push(label(item.label??tripData.images[item.image].alt));
   const sources=[...new Set([...group.highlights,...group.gallery].map(item=>externalUrl(item.source)).filter(url=>url!=='#'))];
-  const reference=caption.join('')+
-   (sources.length?'<span class="guide-photo-sources">'+sources.map((url,index)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+local('Photo source','照片来源')+(sources.length>1?' '+(index+1):'')+'</a>').join(' · ')+'</span>':'');
+  const reference=caption.join('');
   if(!photograph)return '<article class="highlight-card text-only">'+reference+'</article>';
   const picture=image(group.key),linked=sources.length?'<a href="'+esc(sources[0])+'" target="_blank" rel="noopener">'+picture+'</a>':picture;
   return '<figure class="guide-photo">'+linked+'<figcaption>'+reference+'</figcaption></figure>';

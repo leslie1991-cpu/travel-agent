@@ -26,6 +26,7 @@ for (const [changed, id] of [
   [appended('.flight-passenger button.flight-seat{padding:0}'), 'component-binding'],
   [appended('.flight-actions{display:flex}'), 'component-binding'],
   [appended('.popup button{width:100%}'), 'avatar-layout'],
+  [appended('.guide-photo-sources{margin-top:5px}'), 'photo-credit-placement'],
   [appended('.popup button{inline-size:100%}'), 'avatar-layout'],
   [appended('.trip-avatar{max-inline-size:none}'), 'component-binding'],
   [appended('.trip-avatar{block-size:auto}'), 'component-binding'],

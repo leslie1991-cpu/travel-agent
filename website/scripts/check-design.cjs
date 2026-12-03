@@ -216,7 +216,8 @@ function auditSource(html) {
   binding('.flight-passenger .action', 'min-height', 'var(--action-size-dense)');
   binding('.flight-passenger .action', 'justify-self', 'stretch');
   binding('.booking-secondary>summary', 'min-height', 'var(--action-size-dense)');
-  binding('.guide-photo-sources a', 'min-height', 'var(--action-size-dense)');
+  binding('#photo-credits a', 'min-height', 'var(--action-size-dense)');
+  if (html.includes('guide-photo-sources')) fail('photo-credit-placement', 'Photo source rows belong only in the About credits disclosure');
   binding('.journey-map-references>summary', 'min-height', 'var(--action-size-dense)');
   binding('.agent-suggestion>summary', 'min-height', 'var(--action-size-dense)');
   binding('.dinner-restaurant-body>a', 'min-height', 'var(--action-size-dense)');

@@ -40,6 +40,23 @@ function renderer(functions, additions = {}, language = 'en') {
   return context;
 }
 
+// Photo metadata and gallery-only sources move to one closed About disclosure.
+{
+ const data={images:{photo:{path:'/images/example/photo.webp',alt:['Photo <one>','照片一'],source:'https://example.org/original',credit:'Creator A · CC BY-SA 4.0 · cropped'},alias:{path:'/images/example/photo.webp',alt:['Alias','别名'],source:'https://example.org/original',credit:'Creator B · CC BY 4.0'},free:{path:'/images/example/free.webp',alt:['Free photo','公共领域照片'],source:'https://example.org/free',credit:'CC0'},bad:{path:'/images/example/bad.webp',alt:['Unsafe','无效'],source:'javascript:alert(1)',credit:'Unsafe'}},sections:{route:{example:{stops:[{guide:{highlights:[{image:'photo',label:['Highlight','亮点'],source:'https://example.org/highlight'}],gallery:[{image:'alias',label:['Gallery','图库'],source:'https://example.org/gallery'},{image:'photo',source:'https://example.org/gallery'},{image:'photo',source:'javascript:alert(1)'}]}}]}}}};
+ const original=JSON.stringify(data);
+ for(const language of ['en','zh-Hans']){
+  const list={innerHTML:''},disclosure={hidden:true,querySelector:()=>list};
+  const ctx=renderer(['photoCreditEntries','renderPhotoCredits','externalUrl'],{tripData:data,document:{documentElement:{lang:language},getElementById:()=>disclosure}},language);
+  ctx.renderPhotoCredits();assert.equal(disclosure.hidden,false);
+  for(const source of ['original','free','highlight','gallery'])assert.equal(list.innerHTML.split('href="https://example.org/'+source+'"').length-1,1,'Photo source is retained once in About');
+  for(const value of ['Creator A','Creator B','cropped','CC0','https://creativecommons.org/licenses/by-sa/4.0/','https://creativecommons.org/licenses/by/4.0/'])assert.ok(list.innerHTML.includes(value),'Creator/license/modification metadata is preserved');
+  assert.doesNotMatch(list.innerHTML,/javascript:|<one>/);assert.equal(JSON.stringify(data),original);
+  ctx.tripData={images:{},sections:{}};ctx.renderPhotoCredits();assert.equal(disclosure.hidden,true);assert.equal(list.innerHTML,'');
+ }
+ assert.match(html,/<details id="photo-credits"><summary>/,'Credits stay collapsed by default');
+ console.log('Photo credits: caption rows removed; all image/gallery/highlight sources, creators, licenses and modification notes retained once in collapsed About disclosure, bilingual and immutable.');
+}
+
 function plain(value) {
   return value === null ? null : JSON.parse(JSON.stringify(value));
 }
@@ -1433,7 +1450,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.equal((out.match(/class="guide-photo"/g)??[]).length,2,'Same asset aliases share one photo while both caption records survive');
   assert.equal((out.match(/photo1.webp/g)??[]).length,1);assert.equal((out.match(/class="highlight-card text-only"/g)??[]).length,1);
   assert.ok(out.indexOf('guide-photo-grid')<out.indexOf('highlight-card text-only'),'Verified images precede preserved unpictured highlights');
-  assert.match(out,/https:\/\/example.org\/photo-source/);assert.doesNotMatch(out,/javascript:|<object>|<details[^>]* open|photo-strip|Photo pending/);
+  assert.doesNotMatch(out,/guide-photo-sources|Photo source|照片来源|javascript:|<object>|<details[^>]* open|photo-strip|Photo pending/);
   for(const field of [mixed.aboutExtended,mixed.visitorInfo.notes,mixed.highlights[0].label,mixed.highlights[0].description,mixed.highlights[0].why,mixed.highlights[1].label,mixed.highlights[1].description,mixed.gallery[0].label,mixed.gallery[1].label,...mixed.photoSpots])assert.ok(out.includes(field[lang==='en'?0:1].replaceAll('<','&lt;').replaceAll('>','&gt;')));
   assert.equal(JSON.stringify(mixed),frozen);
   const withoutPrimary=ctx.attractionGuide(mixed,{primaryPhotoPath:images.image1.path});
@@ -1441,7 +1458,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.doesNotMatch(withoutPrimary,/photo1.webp/);
   assert.equal((withoutPrimary.match(/class="highlight-card text-only"/g)??[]).length,2,'Primary-photo context and unpictured highlights remain readable');
   for(const field of [mixed.aboutExtended,mixed.visitorInfo.notes,mixed.highlights[0].label,mixed.highlights[0].description,mixed.highlights[0].why,mixed.gallery[0].label,...mixed.photoSpots])assert.ok(withoutPrimary.includes(field[lang==='en'?0:1].replaceAll('<','&lt;').replaceAll('>','&gt;')),'Excluding a repeated primary photo preserves its reading content');
-  assert.match(withoutPrimary,/https:\/\/example.org\/highlight-source/);assert.match(withoutPrimary,/https:\/\/example.org\/photo-source/);
+  assert.doesNotMatch(withoutPrimary,/guide-photo-sources|Photo source|照片来源/);
   assert.match(withoutPrimary,lang==='en'?/Closed · check visitor information/:/已关闭 · 请查看参观信息/);
   assert.equal(JSON.stringify(mixed),frozen,'Primary exclusion never mutates source highlights or gallery entries');
   const missing=ctx.guideHighlights({highlights:[{label:['Pending subject','待补主题']}]});assert.doesNotMatch(missing,/guide-photo-grid|<img |Photo pending/);assert.match(missing,/highlight-card text-only/);
@@ -1561,7 +1578,9 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   const rendered=repeatedAudit.records[0].cards[language];
   assert.equal((rendered.match(/subject-1.webp/g)??[]).length,1,'The primary image appears only in the summary');
   for(const field of [repeated.guide.highlights[0].label,repeated.guide.highlights[0].description,repeated.guide.highlights[0].why,repeated.guide.gallery[0].label])assert.ok(rendered.includes(field[language==='en'?0:1]));
-  assert.match(rendered,/https:\/\/example.org\/primary-source/);assert.match(rendered,/https:\/\/example.org\/gallery-source/);
+  assert.doesNotMatch(rendered,/guide-photo-sources|Photo source|照片来源/);
+  const credits=renderer(['photoCreditEntries','externalUrl'],{tripData:repeatsPrimary.trips.example},language).photoCreditEntries();
+  for(const source of ['https://example.org/primary-source','https://example.org/gallery-source'])assert.ok(credits.some(entry=>entry.source===source),'Removed inline sources remain available in About credits');
   assert.match(rendered,language==='en'?/Closed · check visitor information/:/已关闭 · 请查看参观信息/);
  }
  assert.equal(JSON.stringify(repeatsPrimary),repeatedBefore);
