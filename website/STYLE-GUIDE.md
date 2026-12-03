@@ -314,8 +314,9 @@ hierarchy. Follow the [canonical placement rule](../docs/website-design-rules.md
 secondary mechanics belong to their control tooltip or intentional help disclosure;
 actionable errors stay visibly attached to the affected control.
 
-Cabin icons use distinct shapes: upright Economy, wider Premium Economy,
-reclined Business, extended First and enclosed Suites. Choose from the recorded
+Cabin icons use distinct shapes: a basic angular upright seat for Economy,
+wider Premium Economy, a plush rounded lounge chair with broad arms for Business,
+extended First and enclosed Suites. Choose from the recorded
 cabin only, including equivalent Chinese labels and stripped fare codes. Missing
 or unknown cabins retain the neutral cabin icon and existing Missing indicator.
 Keep the shared 14px size, current color, compact labels and passenger-row columns
