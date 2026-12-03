@@ -85,6 +85,10 @@ Script syntax contract: ES2020 without BigInt literals. Numeric separators and
 logical assignment are rejected during builds; a Node parse alone is insufficient.
 Acorn is a pinned development-only parser, not part of the deployed runtime.
 This grammar guard does not certify Google runtime APIs, authorization or deployment.
+The entity feed uses Advanced Sheets Values API whole-sheet reads under
+`spreadsheets.readonly`; do not use SpreadsheetApp.openById in that read-only
+path, because Google requires the write-capable spreadsheet scope for that method.
+Result writers keep their separate native Sheets/write permissions.
 
 The ignored `website/table-feed/generated/entities/` directory contains the
 read-only feed and separate quiz, dinner and lunch packages. Keep their handlers,
