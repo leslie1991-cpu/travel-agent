@@ -80,6 +80,12 @@ Build with Node 24:
 node website/table-feed/build-entities.cjs
 ```
 
+The bundle builder also parses generated code against the conservative Apps
+Script syntax contract: ES2020 without BigInt literals. Numeric separators and
+logical assignment are rejected during builds; a Node parse alone is insufficient.
+Acorn is a pinned development-only parser, not part of the deployed runtime.
+This grammar guard does not certify Google runtime APIs, authorization or deployment.
+
 The ignored `website/table-feed/generated/entities/` directory contains the
 read-only feed and separate quiz, dinner and lunch packages. Keep their handlers,
 properties, fixed result tabs and histories isolated. Read-only source access

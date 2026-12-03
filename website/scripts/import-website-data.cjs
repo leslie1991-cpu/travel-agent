@@ -82,7 +82,7 @@ function sourceDigest(sheets) {
 function freshReadTime(value) {
   assert.match(value ?? '', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/, 'Expected an ISO UTC retrievedAt timestamp');
   const timestamp = Date.parse(value);
-  assert.ok(Number.isFinite(timestamp) && timestamp >= Date.now() - 15 * 60_000 && timestamp <= Date.now() + 60_000,
+  assert.ok(Number.isFinite(timestamp) && timestamp >= Date.now() - 15 * 60000 && timestamp <= Date.now() + 60000,
     'Sheets read is stale or has an invalid timestamp');
   return timestamp;
 }
@@ -97,7 +97,7 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
     endpoint.searchParams.set('valueRenderOption', render);
     const response = await fetchImpl(endpoint, {
       headers: { Authorization: 'Bearer ' + token },
-      signal: AbortSignal.timeout(30_000)
+      signal: AbortSignal.timeout(30000)
     });
     assert.ok(response.ok, 'Cannot read ' + label + ' from Google Sheets (HTTP ' + response.status + ')');
     const { values } = await response.json();
@@ -108,7 +108,7 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
   async function getRanges(spreadsheet,ranges,render) {
     const endpoint=new URL('https://sheets.googleapis.com');endpoint.pathname='/v4/spreadsheets/'+spreadsheet+'/values:batchGet';
     ranges.forEach(range=>endpoint.searchParams.append('ranges',range));endpoint.searchParams.set('valueRenderOption',render);
-    const response=await fetchImpl(endpoint,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30_000)});
+    const response=await fetchImpl(endpoint,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
     assert.ok(response.ok,'Cannot read entity source batch (HTTP '+response.status+')');const result=await response.json();
     assert.equal(result.valueRanges?.length,ranges.length,'Incomplete entity source response');
     return result.valueRanges.map(value=>{assert.ok(Array.isArray(value.values)&&value.values.length,'Missing entity source table');return value.values;});
@@ -170,7 +170,7 @@ function importTrip(rows, key) {
       const dailySection = section === 'arrival' || section === 'route';
       const quizSection = section === 'quiz';
       assert.ok(dailySection || quizSection ? sectionDate && !extra : sectionNames.has(section) && !sectionDate, 'Unknown configuration field: ' + field);
-      const target = dailySection ? sections[section] : quizSection ? (sections.quiz ??= Object.create(null)) : sections;
+      const target = dailySection ? sections[section] : quizSection ? (sections.quiz ?? (sections.quiz = Object.create(null))) : sections;
       const id = dailySection || quizSection ? sectionDate : section;
       assert.ok(!Object.hasOwn(target, id), 'Duplicate configuration field: ' + field);
       let value;
@@ -208,7 +208,7 @@ function importTrip(rows, key) {
       assert.match(start, /^(?:[01]\d|2[0-3]):[0-5]\d$/);
       const minutes = Number(duration);
       assert.ok(Number.isInteger(minutes) && minutes > 0, 'Invalid duration on ' + scheduleDate);
-      const stops = schedules[scheduleDate] ??= [];
+      const stops = schedules[scheduleDate] ?? (schedules[scheduleDate] = []);
       assert.equal(Number(scheduleOrder), stops.length + 1, 'Invalid schedule order on ' + scheduleDate);
       stops.push([start, minutes]);
     }
@@ -223,7 +223,7 @@ function importTrip(rows, key) {
     assert.ok(Number.isFinite(+timestamp) && timestamp.toISOString().slice(0, 10) === date, 'Invalid itinerary date ' + date);
     assert.ok(title && time && stop && type && note, 'Incomplete itinerary row on ' + date);
     if (days.at(-1)?.date !== date) {
-      assert.ok(!days.length || +timestamp - Date.parse(days.at(-1).date) === 86_400_000,
+      assert.ok(!days.length || +timestamp - Date.parse(days.at(-1).date) === 86400000,
         'Trip dates must be chronological and consecutive: ' + date);
       assert.equal(Number(dayNumber), days.length + firstDay, dayZero ? 'Declared red-eye itinerary must start at Day 0' : 'Day numbering must start at 1');
       if (!days.length && dayZero) assert.equal(date, dayZero.date, 'Day 0 declaration must match the first itinerary date');

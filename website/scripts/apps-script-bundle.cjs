@@ -57,6 +57,6 @@ const output = '// Generated from reviewed repository validators; do not edit.\n
   'if(!cache[name]){const module={exports:{}};cache[name]=module;modules[name](module,module.exports,require,"/website/scripts");}return cache[name].exports;}\n'+
   'return require("./'+entry+'.cjs");\n})();\n';
 
-return output;
+return require('./apps-script-syntax.cjs').check(output,globalName);
 }
 module.exports={bundle};

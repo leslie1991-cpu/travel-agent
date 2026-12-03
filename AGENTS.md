@@ -133,7 +133,9 @@ For touched services, the [quiz](docs/quiz-results-sync.md),
 Keep their fixed write tabs and meal-specific identities isolated. Browser
 content/bookings/finance remain read-only outside those narrow exceptions.
 Never populate real options or endpoints without prepared source and verified
-prerequisites. Keep local fallbacks honest; report deployment, CORS/CSP and real
+prerequisites. Build Apps Script packages through the shared syntax gate before handover; a
+Node syntax check alone does not establish Apps Script editor compatibility.
+Keep local fallbacks honest; report deployment, CORS/CSP and real
 acknowledged write/read-back/two-browser checks separately from synthetic tests.
 The owner queue remains the default until authenticated source/constraint,
 Google and browser gates pass. Check both editor identities per RPC; coordinate

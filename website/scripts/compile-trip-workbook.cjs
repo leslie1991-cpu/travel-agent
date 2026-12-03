@@ -80,14 +80,14 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOpt
       const originalDay=origins?.get(e['Event ID']);
       if(originalDay||e.State==='skipped')overlay.scheduleState={originDate:originalDay?t.Days.find(day=>day['Day ID']===originalDay).Date:d.Date,skipped:e.State==='skipped'};
       if(e.State==='deferred') {
-        trip.sections.planning??={items:[]};
+        trip.sections.planning=trip.sections.planning??{items:[]};
         trip.sections.planning.items.push({id:e['Event ID'],name:title,status:['Deferred','待安排'],reason:pair(e,'Note','备注').map(s=>s||'Deferred'),sourceId:e['Event ID'],proposedDate:d.Date});
         eventLocations.set(e['Event ID'],{section:'planning',id:e['Event ID']});continue;
       }
       if(e.Kind==='hotel_return') {
         const previous=events[events.indexOf(e)-1], from=places.get(previous?.['Place ID']);
         assert.ok(from,'Hotel return needs a preceding place');
-        route.journey??=[];route.journey.push({id:e['Event ID'],placement:'end',title:[from.Name+' → '+p.Name,from['名称']+' → '+p['名称']],suggestedStart:e.start,suggestedArrival:clockEnd(e.start,e.minutes),...(e.Note&&e['备注']?{note:pair(e,'Note','备注')}:{}),legs:[{from:pair(from,'Name','名称'),to:pair(p,'Name','名称'),mode:['Travel','交通'],duration:[e.minutes+' min',e.minutes+' 分钟'],map:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.Name)}]});
+        route.journey=route.journey??[];route.journey.push({id:e['Event ID'],placement:'end',title:[from.Name+' → '+p.Name,from['名称']+' → '+p['名称']],suggestedStart:e.start,suggestedArrival:clockEnd(e.start,e.minutes),...(e.Note&&e['备注']?{note:pair(e,'Note','备注')}:{}),legs:[{from:pair(from,'Name','名称'),to:pair(p,'Name','名称'),mode:['Travel','交通'],duration:[e.minutes+' min',e.minutes+' 分钟'],map:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.Name)}]});
         eventLocations.set(e['Event ID'],{date:d.Date,journey:e['Event ID']});continue;
       }
       const choices=(e.Kind==='lunch'?lunchChoices:t['Dinner Choices']).filter(c=>c['Event ID']===e['Event ID']);
@@ -110,7 +110,7 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOpt
         overlay.guide={aboutExtended:[articles.map(a=>a.Title+'\n\n'+a.Body).join('\n\n'),articles.map(a=>a['标题']+'\n\n'+a['正文']).join('\n\n')],sources:articles.map(a=>({url:a['Source URL'],label:pair(a,'Title','标题')}))};
         for(const a of articles)if(!articleLocations.has(a['Article ID']))articleLocations.set(a['Article ID'],{section:'route '+d.Date,path:'/stops/'+route.stops.length+'/guide/aboutExtended',label:pair(a,'Title','标题')});
       }
-      if(photos.length) { overlay.guide??={}; overlay.guide.gallery=photos.map(ph=>({image:ph['Asset ID'],label:pair(ph,'Caption','说明'),kind:'illustration'})); }
+      if(photos.length) { overlay.guide=overlay.guide??{}; overlay.guide.gallery=photos.map(ph=>({image:ph['Asset ID'],label:pair(ph,'Caption','说明'),kind:'illustration'})); }
       eventLocations.set(e['Event ID'],{date:d.Date,index:route.stops.length});route.stops.push(overlay);
     }
     trip.days.push(day);trip.sections.route[d.Date]=route;
@@ -120,7 +120,7 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOpt
   // context disclosure, preserving the whole article, not invented subheadings.
   const unattached=t.Reading.filter(a=>!articleLocations.has(a['Article ID']));
   if(unattached.length) {
-    const route=trip.sections.route[trip.days[0].date], stop=route.stops[0];stop.guide??={};
+    const route=trip.sections.route[trip.days[0].date], stop=route.stops[0];stop.guide=stop.guide??{};
     stop.guide.aboutExtended=[0,1].map(lang=>[stop.guide.aboutExtended?.[lang],...unattached.map(a=>a[lang?'标题':'Title']+'\n\n'+a[lang?'正文':'Body'])].filter(Boolean).join('\n\n'));
     stop.guide.sources=[...(stop.guide.sources??[]),...unattached.map(a=>({url:a['Source URL'],label:pair(a,'Title','标题')}))];
     for(const a of unattached)articleLocations.set(a['Article ID'],{section:'route '+trip.days[0].date,path:'/stops/0/guide/aboutExtended',label:pair(a,'Title','标题')});

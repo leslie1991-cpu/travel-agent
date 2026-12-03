@@ -37,7 +37,7 @@ function toMinor(amount, currency) {
   assert.ok(typeof amount === 'string' || typeof amount === 'number' && Number.isFinite(amount), 'Invalid booking amount');
   const match = String(amount).match(/^(0|[1-9]\d*)(?:\.(\d+))?$/);
   assert.ok(match && (match[2]?.length ?? 0) <= digits, 'Invalid booking amount precision');
-  const minor = BigInt(match[1]) * 10n ** BigInt(digits) + BigInt((match[2] ?? '').padEnd(digits, '0') || '0');
+  const minor = BigInt(match[1]) * BigInt(10) ** BigInt(digits) + BigInt((match[2] ?? '').padEnd(digits, '0') || '0');
   assert.ok(minor <= BigInt(Number.MAX_SAFE_INTEGER), 'Booking amount exceeds safe integer');
   return Number(minor);
 }
