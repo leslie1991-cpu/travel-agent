@@ -21,8 +21,6 @@ status notices everywhere.
 - [Shared app workbook and per-trip workbooks](shared-trip-data-architecture.md)
 - [Workbook redesign before integration](workbook-redesign.md)
 - [Trip table foundation and dummy integration](trip-table-foundation.md)
-- [One main trip table](registry-trips.md)
-- [Registry-owned users](registry-users.md)
 - [Staged source workbook migration](source-workbook-migration.md)
 - [Google Sheets → Emilie Travel](sheets-website-workflow.md)
 - [Automatic trip-data feed](trip-data-feed.md)
@@ -54,7 +52,6 @@ status notices everywhere.
 
 ## Validation and publication
 
-- [Integration handover readiness gate](handover-gate.md)
 - [Release handover contract](release-handover-contract.md)
 - [Integration acceptance matrix](sync-acceptance-matrix.md)
 - [Emilie Travel development and release](website-migration.md)

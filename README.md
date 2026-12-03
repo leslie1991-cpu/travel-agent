@@ -4,7 +4,8 @@ One set of permanent instructions, Google Sheets for travel data, and separate
 tools for planning, development and publication. This repository contains the
 existing Emilie Travel application and the Travel Agent's canonical instructions.
 
-- Start with [AGENTS.md](AGENTS.md) and [instruction ownership](docs/instruction-authority.md).
+- Start with the single root [AGENTS.md](AGENTS.md), which also covers website
+  work, and [instruction ownership](docs/instruction-authority.md).
 - Find feature contracts, architecture and historical records in the
   [documentation guide](docs/README.md).
 - Check [current integration status](docs/current-status.md) before interpreting

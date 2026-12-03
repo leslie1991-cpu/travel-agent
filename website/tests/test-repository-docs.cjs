@@ -20,12 +20,15 @@ try {
   for (const dir of ['docs', 'memory']) fs.cpSync(path.join(root, dir), path.join(temp, dir), { recursive: true });
   for (const file of ['README.md', 'AGENTS.md', 'GPT_Instructions.txt', 'Travel_Spreadsheet_Operating_Rules.md',
     'Leslie_Emily_Travel_Profile.md', 'Travel_History_and_Experience_Memory.md', 'Trip_Registry.md',
-    'website/README.md', 'website/STYLE-GUIDE.md', 'website/AGENTS.md']) write(file, fs.readFileSync(path.join(root, file), 'utf8'));
+    'website/README.md', 'website/STYLE-GUIDE.md']) write(file, fs.readFileSync(path.join(root, file), 'utf8'));
   // Navigation needs file existence, not application code or private captures.
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
   for (const file of tracked) if (!fs.existsSync(path.join(temp, file))) write(file, 'fixture');
   assert.ok(check(temp));
   rejectsMutation('AGENTS.md', '[Missing](docs/nonexistent.md)', /Broken local link/);
+  const agentRules = fs.readFileSync(path.join(temp, 'AGENTS.md'), 'utf8');
+  rejectsMutation('AGENTS.md', agentRules + '\n[Missing section](docs/shared-trip-data-architecture.md#missing-section)', /Broken local section/);
+  rejectsMutation('AGENTS.md', agentRules + '\n[Missing same-page section](#missing-section)', /Broken local section/);
   rejectsMutation('docs/README.md', '# Empty index\n', /Unindexed document/);
   rejectsMutation('memory/profile/README.md', '# Independently edited copy\n', /mirror drift/);
   write('website/scripts/test-unregistered.cjs', '// misplaced regression');

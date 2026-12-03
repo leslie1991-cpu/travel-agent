@@ -9,13 +9,14 @@ unresolved conflict, not an already authorized routine change.
 
 | Document | Owns |
 | --- | --- |
-| [AGENTS.md](../AGENTS.md) | Repository-wide roles, authorization, preservation and release requirements |
+| [AGENTS.md](../AGENTS.md) | Repository-wide and website roles, authorization, preservation and release requirements |
 | [GPT_Instructions.txt](../GPT_Instructions.txt) | Travel Agent commands and travel research/planning practices |
 | [Spreadsheet operating rules](../Travel_Spreadsheet_Operating_Rules.md) | Source inspection, formulas, write/read-back and source-data preparation |
 | [Website design rules](website-design-rules.md) | Approved presentation rules and exceptions, applied across all instances |
 | [STYLE-GUIDE.md](../website/STYLE-GUIDE.md) | Shared visual tokens and component styling |
-| [website/AGENTS.md](../website/AGENTS.md) | Website development scope and service boundaries |
 | [Documentation guide](README.md) | Feature contracts, architecture and historical references |
+| [Shared data ownership](shared-trip-data-architecture.md) | Shared Registry Trips/Users, trip boundaries and migration evidence |
+| [Release handover](release-handover-contract.md) | Developer/publisher process, packet v2 and evidence validation |
 | [Current status](current-status.md) | Reported implementation and activation boundaries; never permanent permission |
 
 Read repository-wide instructions first, then the relevant scoped contract.

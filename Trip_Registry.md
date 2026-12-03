@@ -5,7 +5,7 @@ Its `Trips` table owns registration and links to each authoritative trip workboo
 Trip dates drive Past, Current and Upcoming status in the trip timezone; do not
 maintain a second trip list or cached status in this repository.
 
-See [the Registry contract](docs/registry-trips.md) for columns and compatibility
+See [the Registry contract](docs/shared-trip-data-architecture.md#registry-trips) for columns and compatibility
 views, [source responsibilities](docs/instruction-authority.md) for booking-data
 ownership, and [current status](docs/current-status.md) for implementation limits.
 Codex reads prepared Sheets; Normal Chat reconciles booking evidence into them.

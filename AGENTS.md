@@ -53,7 +53,7 @@ promise that unknown source evidence or external access will resolve itself.
 
 Handover quality is a release requirement, not a wording exercise. Before
 calling the complete integration handover ready, use
-[the machine-checked handover gate](docs/handover-gate.md) with actual private
+[the machine-checked handover gate](docs/release-handover-contract.md#machine-checked-packet) with actual private
 evidence at the exact candidate SHA. Complete the requested scope, clean
 Node 24/dependency checks, historical compatibility audit, fresh evaluated-source
 schema/privacy/full-source preservation, baseline/approval provenance and
@@ -101,6 +101,42 @@ remain in [STYLE-GUIDE.md](website/STYLE-GUIDE.md); component contracts are inde
 in [the documentation guide](docs/README.md). Apply approved template changes to
 all instances; a new task does not require repeating an existing design approval.
 
+## Website development scope
+
+This root file is the single repository agent entry point, including `website/`.
+Before website work, read [STYLE-GUIDE.md](website/STYLE-GUIDE.md),
+[design quality](docs/design-quality.md) and the relevant component/service
+contract in the [documentation guide](docs/README.md). Source contracts and Node
+checks do not replace actual browser geometry, bilingual layout or visual review.
+
+Keep trip content/settings in authoritative Sheets: production `Website Data`
+or the reviewed normalized dummy contract. Keep the renderer generic, image
+files in site storage, and paths/bilingual alt text in Sheets. Follow the
+[workbook redesign](docs/workbook-redesign.md); Prototype-prefixed tabs stay
+excluded from production. Source-format changes require the documented
+single-authority reader/writer cutover and preservation gates.
+
+Keep the [shared Website Schema](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=786202617)
+and executable schema current. Run `node website/scripts/prepare-release.cjs`
+with direct live access or two fresh independent evaluated connector reads as
+documented in [website/README.md](website/README.md). Verify the compact overview
+hotel row at narrow phone widths for both trips; its only metadata are the bed
+icon, shortened name, night count and available destination temperature.
+
+For touched services, the [quiz](docs/quiz-results-sync.md),
+[food choices](docs/dinner-voting.md), [owner editor](docs/schedule-editor.md),
+[transaction](docs/scheduling-transactions.md) and
+[flexible adapter](docs/scheduling-flexible-source.md) contracts are mandatory.
+Keep their fixed write tabs and meal-specific identities isolated. Browser
+content/bookings/finance remain read-only outside those narrow exceptions.
+Never populate real options or endpoints without prepared source and verified
+prerequisites. Keep local fallbacks honest; report deployment, CORS/CSP and real
+acknowledged write/read-back/two-browser checks separately from synthetic tests.
+The owner queue remains the default until authenticated source/constraint,
+Google and browser gates pass. Check both editor identities per RPC; coordinate
+all app/Sheet edits, use maintenance mode for raw grid edits, and never reset
+history or accept browser-supplied inverses to activate unfinished adapters.
+
 ## Development and release
 
 Use [the Sheets → website workflow](docs/sheets-website-workflow.md) for source-only
@@ -128,22 +164,26 @@ Use the [versioned plugin synchronization procedure](docs/travel-rules-sync.md);
 
 ## Owner scheduling requests
 
-Latest target: genuine constrained scheduling of the same authoritative Sheets
-records from either the app or Sheets. Flexible sightseeing may be skipped
-(retained as a dotted, reversible card) or moved only within the verified city
-stay and availability/route windows. Flights, booked trains and essential
-arrival/departure transfers stay fixed; preserve meal and hotel endpoints.
-Moves work both ways: bring a later day's flexible stop into today when the
-same constraints pass, preserving one active visit and its original-day reference.
-Longer hotel rest must respect those constraints. Unknown constraints block
-application. The local-only synthetic schedule playground demonstrates the
-interaction; it does not write real itineraries or fulfill direct-save sync.
-The existing production service remains queue-only until reviewed constraint
-data, authenticated narrow writes, conflict handling and preservation checks
-are implemented and verified. See docs/schedule-editor.md.
+Editing covers dates/times of individual existing stops; names and information
+stay read-only. Flexible sightseeing may be skipped for the whole group (retained
+as a dotted, reversible card), reordered or moved in either direction within
+verified city-stay, availability and route windows. Keep one active visit and its
+original-day reference. Flights, booked trains and essential airport transfers
+stay fixed; protect lunch, dinner and hotel endpoints, including longer hotel
+rest. Unknown constraints block application.
 
-Leslie's latest website-editing scope is dates and times of individual existing stops, with constraints; names and information stay fixed. Follow [owner scheduling](docs/schedule-editor.md). The separate Google-authenticated owner service defaults to writing only pending schedule requests to the fixed Schedule Requests tab in an existing registered trip workbook. The default queue cannot write Website Data, bookings or finance. The separately reviewed, disabled immediate adapters are governed by docs/scheduling-transactions.md and docs/scheduling-flexible-source.md; do not enable them without verified prerequisites. Requests are not applied itineraries. Review opening hours, fixed bookings, visit durations, both affected days' transport, meals and hotel/airport endpoints before a fresh-source merge. Unknown constraints block application. Quiz names are not authentication. Report Google deployment and real write/read-back verification separately from code tests. Do not claim automatic day moves or live refresh from a request queue. External plugin synchronization remains pending.
-
+Follow the mandatory [owner scheduling contract](docs/schedule-editor.md).
+The default Google-authenticated service writes pending requests only to the
+fixed Schedule Requests tab in the registered workbook, never Website Data,
+bookings or finance. Requests are not applied changes. Review opening hours,
+fixed bookings, visit lengths, both affected days' transport, meals and hotel/
+airport endpoints before a fresh-source merge, reread and validation. Keep quiz
+sync separate and do not claim automatic day moves or live refresh from a queue.
+The local synthetic playground writes no real itinerary. Optional immediate and
+flexible adapters follow their linked contracts above and stay disabled until
+source/constraint, authenticated conflict-safe write, preservation, Google and
+browser prerequisites pass. Quiz/profile names never authenticate an editor;
+report actual deployment and read-back separately from code tests.
 
 Dinner is a daily meal obligation, not a sightseeing stop to postpone to tomorrow. “Dinner near hotel” may change time within its own day when verified constraints allow; never offer cross-day moves or skipping the meal. Use a time-only editor without a date chooser. Keep restaurant preference voting separate from meal scheduling and preserve the return journey and overnight hotel endpoint.
 

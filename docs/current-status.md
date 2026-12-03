@@ -19,9 +19,9 @@ Keep this summary current when new evidence supersedes an older blocker.
 | Review and release | Browser QA remains pending under the session policy block. No full integration release packet is certified. Restricted-access review stays paused. |
 | Plugin | Dynamic GitHub retrieval and installed instruction synchronization remain unverified/pending. |
 
-See [foundation](trip-table-foundation.md), [Registry trips](registry-trips.md),
-[Registry profiles](registry-users.md), [activation](table-feed-activation.md)
-and [handover gate](handover-gate.md) for the exact contracts and evidence needed.
+See [foundation](trip-table-foundation.md), [Registry trips](shared-trip-data-architecture.md#registry-trips),
+[Registry profiles](shared-trip-data-architecture.md#registry-users), [activation](table-feed-activation.md)
+and [handover gate](release-handover-contract.md#machine-checked-packet) for the exact contracts and evidence needed.
 Private local capture paths are not evidence access for Work Chat. A completed
 release handover needs an exact candidate SHA, fresh source checks, trusted
 baseline/approval provenance, publisher access and actual verification outcomes.
@@ -36,3 +36,10 @@ generated mirror was synchronized. Regression cases now live in
 `website/tests/`, with data-only reusable fixtures and automatic suite discovery;
 `website/scripts/test-website.cjs` remains the existing command. Approved artwork,
 private source evidence, application data and memory automation are retained.
+
+The three-pass documentation consolidation uses one root AGENTS.md for repository
+and website instructions, one shared-data contract including Registry Trips and
+Users, and one release-handover contract including the machine-checked packet.
+Current references are updated; removed documents remain available in Git history.
+Link checks now validate local section anchors as well as file existence. Distinct
+component/service contracts and generated memory mirrors remain separate.

@@ -14,7 +14,7 @@ The dummy now references Registry-owned Users through Participants; the profile
 move was written and read back. Its hidden People tab remains a legacy cache
 for human Sheet formulas, ignored by the new website reader. See the current
 [foundation and exact changes](trip-table-foundation.md) and
-[Registry users](registry-users.md). Production trip readers and Google runtime
+[Registry users](shared-trip-data-architecture.md#registry-users). Production trip readers and Google runtime
 activation have not switched.
 
 ## Prototype available for inspection
