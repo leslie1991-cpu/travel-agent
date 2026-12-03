@@ -285,3 +285,14 @@ by a compact bilingual source description. Use shared type/spacing tokens and
 quiet dashed framing; no empty controls, invented photos or separate large cards.
 Label fictional options. These choices remain outside the active timeline until
 an authenticated, constraint-reviewed scheduling action is available.
+
+## Flight check-in action
+
+Follow [the flight contract](../docs/flight-widget-standard.md#manual-check-in-marks).
+Keep Check in and E-ticket in one wrapping action group in the existing fourth
+passenger column. The native Check in toggle uses the shared label typography,
+dense target, restrained inner padding and theme colors. Its two-pixel dotted
+outline becomes a two-pixel solid ink outline plus the shared tick when complete;
+reserve the border width so the button does not jump. Show the device/visit scope
+once per expanded flight, never as repeated passenger-row advice. Keep the
+existing missing-seat/cabin/ticket behavior and E-ticket at the end.

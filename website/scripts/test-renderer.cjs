@@ -34,8 +34,9 @@ function renderer(functions, additions = {}, language = 'en') {
     ...additions
   });
   context.dinnerVoteStates=new Map();
+  context.flightCheckInStates=new Map();
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','flightCheckInScope','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -492,7 +493,7 @@ function checkAirlinePassengerStandard() {
         }
         if (person.ticket) {
           assert.match(row, /href="https:\/\/example.org\/ticket\?a=1&amp;b=2"/);
-          assert.ok(row.endsWith((language === 'en' ? 'E-ticket' : '电子机票') + '</a>'), 'Ticket is the final action');
+          assert.ok(row.endsWith((language === 'en' ? 'E-ticket' : '电子机票') + '</a></span>'), 'Ticket is the final action');
         }
         assert.deepEqual(slots, expected, 'Name, seat, class, ticket slots remain present and ordered for every passenger');
         const missingFields=Number(!person.seat)+Number(index%travellers.length>=3);
@@ -502,7 +503,7 @@ function checkAirlinePassengerStandard() {
         if(!person.ticket){
           assert.match(row,/<button type="button" class="action" data-missing="true" disabled aria-label=/);
           assert.doesNotMatch(row, /href=/, 'Missing ticket is never a fake or empty link');
-          assert.ok(row.endsWith((language==='en'?'E-ticket':'电子机票')+'</button>'));
+          assert.ok(row.endsWith((language==='en'?'E-ticket':'电子机票')+'</button></span>'));
         }else assert.doesNotMatch(row,/data-missing="true"/);
 
       }
@@ -1609,7 +1610,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
    assert.equal((card.match(/data-seat-flight="1"/g)??[]).length,4,'All assigned passengers target the original source flight index');
    rows.forEach((row,index)=>{
     assert.deepEqual([...row.matchAll(/class="(flight-seat|flight-cabin|action)"/g)].map(match=>match[1]),['flight-seat','flight-cabin','action'],'Inline action retains the existing passenger grid columns');
-    const original=ctx.flightPassenger(travellers[index]);
+    const original=ctx.flightPassenger(travellers[index],{flightIndex:1});
     assert.equal(row.slice(row.indexOf('<span class="flight-cabin"')),original.slice(original.indexOf('<span class="flight-cabin"')).replace(/<\/div>$/,''),'Cabin and ticket rendering stays unchanged');
     if(index<4){
      const button=row.match(/<button\b[^>]*class="flight-seat"[^>]*>([\s\S]*?)<\/button>/);

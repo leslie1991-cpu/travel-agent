@@ -14,6 +14,7 @@ Keep this summary current when new evidence supersedes an older blocker.
 | Runtime refresh | Read-only feed code exists. A deployed/configured/verified dummy feed and production cutover are pending. |
 | Quiz | Local progress and v2 acknowledged service code exist. Existing real-trip endpoints alone do not prove this branch's service upgrade or cross-device activation. |
 | Food choices | Shared lunch/dinner UI and isolated result writers exist. No dummy lunch endpoint is configured; Google activation/browser verification remain pending. |
+| Flight check-in | Manual per-passenger marks are implemented in the shared template with device-local persistence and same-origin tab updates. No airline action or Sheets/cross-device sync; browser QA remains pending. |
 | Scheduling | Default queue plus disabled normalized immediate/flexible adapters exist. Real constraints/routes, remaining structured integration, Google identity/write/read-back and browser verification are required before activation. Backup selection/swapping remains disabled. |
 | Review and release | Browser QA remains pending under the session policy block. No full integration release packet is certified. Restricted-access review stays paused. |
 | Plugin | Dynamic GitHub retrieval and installed instruction synchronization remain unverified/pending. |

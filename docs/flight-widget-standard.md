@@ -13,13 +13,17 @@ Each passenger row keeps this order:
 3. A distinct cabin icon and the short recorded cabin label, or the icon
    followed by the same dotted Missing / 缺失 capsule. Never infer a cabin from
    an unrecognized code or status.
-4. An E-ticket / 电子机票 action at the end. An existing authorized ticket URL
+4. A manual Check in / 值机 toggle for every passenger. Use a dotted outline
+   initially, a bold solid outline and tick when marked done, and allow undo.
+5. An E-ticket / 电子机票 action at the end. An existing authorized ticket URL
    remains a normal working link. Without a ticket, show a disabled button with
    a dotted outline and an accessible missing-ticket label; never create an
    empty URL, fake link or placeholder PDF.
 
 Keep the approved collapsible flight header, date/time line, reference grouping
-and compact passenger layout. Omit baggage, fare codes, confirmation status and
+and compact passenger layout. Keep Check in and E-ticket together in the existing
+action column; wrap the action pair within that column on narrow screens rather
+than adding a fifth column or horizontal scrolling. Omit baggage, fare codes, confirmation status and
 the word Class. Do not add Seats not on file or another flight-wide missing-seat
 message: the per-passenger indicator already communicates the gap. Preserve
 source data and existing export/privacy rules; these display placeholders do
@@ -157,3 +161,40 @@ Missing source fields retain the shared dotted UI; never put `Missing`, `TBC`
 or invented values in Sheets. Normal Chat resolves booking evidence gaps and
 updates Sheets. Codex rereads, validates and renders the result. A local refresh
 or PR update does not publish the website.
+
+## Manual check-in marks
+
+The user explicitly selected **Mark done manually**. The shared flight passenger
+component gives every passenger, including pre-trip/connecting passengers and
+rows with missing seat/cabin/ticket fields, the same Check in toggle. This marks
+an airline check-in the user has already completed; it does not perform airline
+check-in or verify airline status. Tapping again undoes the mark.
+
+Use a native button with a passenger-specific accessible name and `aria-pressed`.
+The pending outline is dotted; completion uses a bold solid outline and the
+shared tick icon. Reserve the same border width and tick slot in both states to avoid a jump.
+Use existing theme, type, spacing and dense-target tokens. Keep E-ticket as the
+final action and all existing seat/cabin/missing/document behavior intact.
+
+This increment stores only a version and boolean in first-party localStorage,
+under a hashed exact trip/flight/date/booking-group/passenger identity. It does
+not store names, references, tickets or source snapshots in the marker value.
+A selected profile is unrelated to the passenger marker and grants no permission.
+Do not transfer marks between passengers, flights, dates or trips. Exact booking
+names are a fallback for a legacy record without a stable passenger ID; this is
+not a join to a profile. Source reordering and language/theme/view changes retain
+marks. Reopening the same browser restores them; other tabs on the same origin
+receive updates. Storage failure uses memory for this visit and labels it.
+
+Show the compact scope note once inside each expanded flight: **Check-in marks ·
+this device** (or **this visit only** when persistence is unavailable). These
+marks do not write Sheets or sync to another device/person. Sheets remains the
+booking-data authority. Shared operational check-in state needs a separately
+reviewed source and narrow writer; existing quiz/voting/editor endpoints must not
+be repurposed. No new source fields or Sheet writes are introduced here.
+
+`test-flight-checkin.cjs` exercises shipped rendering/click handlers, completion,
+undo, reload, same-origin tab updates, identity isolation, storage failures,
+source immutability, both languages and all present/missing passenger-field
+combinations. The existing full suite runs it before release. Rendered phone/
+desktop, light/dark and keyboard review remain a separate gate.

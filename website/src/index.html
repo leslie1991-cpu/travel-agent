@@ -387,6 +387,15 @@
  .flight-passenger .action[data-missing]{border:1px dotted var(--muted);background:transparent;color:var(--muted);opacity:.75;cursor:default}
  .flight-seat .line-icon,.flight-cabin .line-icon{width:14px;height:14px;flex:none}
  .flight-passenger .action{margin:0;margin-inline-start:auto;min-height:var(--action-size-dense);padding:3px 7px;font-size:var(--text-label)}
+ .flight-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;margin-inline-start:auto;min-width:0}
+ .flight-checkin{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:var(--action-size-dense);padding:3px 7px;border:2px dotted var(--muted);border-radius:7px;background:transparent;color:var(--ink);font-size:var(--text-label);font-weight:var(--weight-label);line-height:var(--leading-compact);white-space:nowrap;cursor:pointer}
+ .flight-checkin[aria-pressed="true"]{border:2px solid var(--ink);font-weight:var(--weight-heading)}
+ .flight-checkin-tick{display:inline-flex;inline-size:14px;block-size:14px;flex:none}
+ .flight-checkin .line-icon{width:14px;height:14px;flex:none}
+ .flight-checkin:disabled{cursor:default;opacity:.65}
+ .flight-actions .action{margin-inline-start:0}
+ .flight-checkin-scope{margin:0 var(--card-action-inset) 8px;color:var(--muted);font-size:var(--text-label)}
+
  .travel-atlas{margin:22px 0 20px;padding:0}
  .travel-atlas-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
  .travel-atlas-heading h3{margin:0;font-size:var(--text-stop);font-weight:var(--weight-heading);letter-spacing:-.02em}
@@ -453,6 +462,7 @@
   .flight-passengers .flight-passenger{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;gap:2px 8px}
   .flight-passenger>strong{min-width:0;overflow-wrap:anywhere}
   .flight-passenger .flight-cabin{white-space:normal;min-width:0;overflow-wrap:anywhere}
+  .flight-passenger .flight-actions{justify-self:stretch;margin-inline-start:0}
   .flight-passenger .action{justify-self:stretch;margin-inline-start:0;min-width:0;white-space:normal;overflow-wrap:anywhere}
  }
  .address-line{display:flex;align-items:center;gap:.25rem;margin:0;line-height:var(--leading-heading);position:relative}
@@ -716,6 +726,7 @@ const dateNav=document.getElementById('day-nav');
 const dayHeading=document.getElementById('day-heading');
 const todayPanel=document.getElementById('today');
 const controls=document.getElementById('day-controls');
+const flightCheckInStates=new Map();
 
 let selectedDay=0,view='overview';
 const local=(en,zh)=>document.documentElement.lang==='zh-Hans'?zh:en;
@@ -895,6 +906,64 @@ function flightCabin(value){
  if(/^suites$/i.test(cabin))return local('Suites','套房');
  return '';
 }
+// A manual browser-local checklist, not an airline check-in or a Sheet write.
+function flightCheckInKey(person,flightIndex){
+ const flight=tripData.sections.bookings?.flights?.[flightIndex];
+ if(!flight?.date||!flight.number||![person.id,person.en,person.zh].some(Boolean))return '';
+ return 'emilie-flight-checkin:v1:'+dinnerHash([activeTrip?.key??'',flight.date,
+  flight.number.trim().toUpperCase(),person.bookingCode?.trim().toUpperCase()??'',person.id||[person.en??'',person.zh??'']]);
+}
+function flightCheckInStatus(key){
+ if(!key)return {checked:false,persisted:false};
+ if(flightCheckInStates.has(key))return flightCheckInStates.get(key);
+ let checked=false,persisted=true;
+ try{
+  const raw=localStorage.getItem(key);
+  if(raw){try{const saved=JSON.parse(raw);if(saved?.v===1&&typeof saved.checked==='boolean'&&Object.keys(saved).length===2)checked=saved.checked;}catch{}}
+ }catch{persisted=false;}
+ const status={checked,persisted};flightCheckInStates.set(key,status);return status;
+}
+function flightCheckInContent(checked){
+ return local('Check in','值机')+'<span class="flight-checkin-tick" aria-hidden="true">'+(checked?lineIcon('check'):'')+'</span>';
+}
+function flightCheckInDescription(status){
+ return (status.checked?local('Marked done on this device. Click to undo.','已在此设备标记完成，点击撤销。'):
+  local('Mark as done after airline check-in. Saved on this device only.','航空公司值机完成后标记。仅保存在此设备。'))+
+  (!status.persisted?local(' Storage unavailable; this visit only.',' 无法存储，仅本次有效。'):'');
+}
+function flightCheckInButton(person,flightIndex){
+ const key=flightCheckInKey(person,flightIndex),status=flightCheckInStatus(key);
+ const name=bilingual(person.en,person.zh)||local('Passenger','旅客');
+ return '<button type="button" class="flight-checkin" data-flight-checkin="'+esc(key)+'" aria-pressed="'+status.checked+'" aria-label="'+esc(local('Check in','值机')+' · '+name)+'" title="'+esc(flightCheckInDescription(status))+'"'+(!key?' disabled':'')+'>'+flightCheckInContent(status.checked)+'</button>';
+}
+function flightCheckInScope(index){
+ const flight=tripData.sections.bookings?.flights?.[index];
+ const temporary=flight?.travellers?.some(person=>!flightCheckInStatus(flightCheckInKey(person,index)).persisted);
+ return temporary?local('Check-in marks · this visit only','值机标记 · 仅本次有效'):local('Check-in marks · this device','值机标记 · 仅此设备');
+}
+function refreshFlightCheckInButtons(key){
+ for(const button of document.querySelectorAll('[data-flight-checkin]')){
+  if(button.dataset.flightCheckin!==key)continue;
+  const status=flightCheckInStatus(key);
+  button.setAttribute('aria-pressed',String(status.checked));
+  button.innerHTML=flightCheckInContent(status.checked);
+  button.title=flightCheckInDescription(status);
+ }
+ for(const note of document.querySelectorAll('[data-checkin-scope]'))note.textContent=flightCheckInScope(Number(note.dataset.checkinScope));
+}
+function toggleFlightCheckIn(button){
+ const key=button.dataset.flightCheckin;
+ if(button.disabled||!key||!tripData.sections.bookings?.flights?.some((flight,index)=>
+  flight.travellers?.some(person=>flightCheckInKey(person,index)===key)))return;
+ const status={checked:!flightCheckInStatus(key).checked,persisted:true};
+ try{localStorage.setItem(key,JSON.stringify({v:1,checked:status.checked}));}catch{status.persisted=false;}
+ flightCheckInStates.set(key,status);refreshFlightCheckInButtons(key);
+}
+function flightCheckInStorageChanged(event){
+ if(event.key!==null&&(typeof event.key!=='string'||!event.key.startsWith('emilie-flight-checkin:v1:')))return;
+ if(event.key===null){flightCheckInStates.clear();for(const button of document.querySelectorAll('[data-flight-checkin]'))refreshFlightCheckInButtons(button.dataset.flightCheckin);}
+ else{flightCheckInStates.delete(event.key);refreshFlightCheckInButtons(event.key);}
+}
 // All airlines and both booking views use this passenger row. Source metadata stays untouched.
 function flightPassenger(person,{flightIndex}={}){
  const cabin=flightCabin(person.cabin);
@@ -907,8 +976,8 @@ function flightPassenger(person,{flightIndex}={}){
  return '<div class="flight-passenger"><strong>'+travellerIdentity(person.id,bilingual(person.en,person.zh),person.portrait)+'</strong>'+
   seatControl+
   '<span class="flight-cabin" aria-label="'+esc(local('Cabin ','舱位 ')+(cabin||local('missing','缺失')))+'">'+lineIcon('cabin')+(cabin?esc(cabin):missing)+'</span>'+
-  (person.ticket?documentLink(local('E-ticket','电子机票'),person.ticket):
-   '<button type="button" class="action" data-missing="true" disabled aria-label="'+local('E-ticket missing','电子机票缺失')+'">'+local('E-ticket','电子机票')+'</button>')+'</div>';
+  '<span class="flight-actions">'+flightCheckInButton(person,flightIndex)+(person.ticket?documentLink(local('E-ticket','电子机票'),person.ticket):
+   '<button type="button" class="action" data-missing="true" disabled aria-label="'+local('E-ticket missing','电子机票缺失')+'">'+local('E-ticket','电子机票')+'</button>')+'</span></div>';
 }
 function flightSeatLayout(flight){
  if(!flight||flight.scope==='pre-trip')return null;
@@ -986,7 +1055,7 @@ function flightCards(date,number,extra=''){
     (reference?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+reference)+'">'+esc(reference)+'</strong>':
      local('Booking reference not on file','尚未收录预订编号'))+'</p>'+
     passengers.map(person=>flightPassenger(person,{flightIndex})).join('')+'</div>';
-   }).join('')+'</div>'+extra+'</details>';
+   }).join('')+'</div><p class="flight-checkin-scope" data-checkin-scope="'+flightIndex+'">'+flightCheckInScope(flightIndex)+'</p>'+extra+'</details>';
  }).join('');
 }
 function accommodationCards(){
@@ -3260,6 +3329,7 @@ function show(day){
 }
 todayPanel.addEventListener('click',event=>{if(event.target.closest('[data-launch-quiz]'))openTripQuiz();});
 panel.addEventListener('click',event=>{
+ const checkIn=event.target.closest('[data-flight-checkin]');if(checkIn){toggleFlightCheckIn(checkIn);return;}
  if(event.target.closest('[data-launch-quiz]'))openTripQuiz();
  const vote=event.target.closest('[data-dinner-choice]');if(vote){const key=vote.dataset.dinnerDate,meal=key.startsWith('lunch:')?'lunch':'dinner',date=key.replace(/^lunch:/,'');castDinnerVote(tripData.sections.route[date]?.[meal],date,vote.dataset.dinnerChoice);}
  if(event.target.closest('[data-dinner-refresh]')){const date=trip[selectedDay].date,meal=event.target.closest('[data-dinner-ballot]')?.dataset.dinnerBallot.startsWith('lunch:')?'lunch':'dinner';syncDinnerVotes(tripData.sections.route[date]?.[meal],date);}
@@ -3415,6 +3485,7 @@ function initUserProfile(){
  document.addEventListener('click',profileClick);
 }
 function init(){
+ window.addEventListener?.('storage',flightCheckInStorageChanged);
  try{
   const data=JSON.parse(document.getElementById('trip-data').textContent);
   pastTrips=data.pastTrips??[];
