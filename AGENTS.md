@@ -203,6 +203,11 @@ The optional real-trip entity reader follows [entity source routing and cutover]
 Staged tab presence never changes write authority. At cutover update upstream
 booking/content instructions and result-service readers together; never dual-write
 legacy JSON and entity tables as independent sources.
+Leslie's retirement instruction: "if original content is on migrtion tab = then
+delte orignal tab". Remove superseded originals after exact preservation and
+dependency checks and the coordinated reader/writer switch; do not keep duplicate
+editable authorities indefinitely. Existing result histories and financial source
+records are not obsolete merely because their public projection was migrated.
 
 The shared Registry owns Trips, Users and Profile media. Per-trip Participants
 holds stable references, order and explicit participation; do not infer identity

@@ -8,7 +8,7 @@ const {shapes}=require('./website-schema.cjs');
 const {sourceFields}=require('./source-metadata.cjs');
 const field=(label,type='text')=>({label,type});
 const maps={
- 'Booking Hotel':{address:field('Address'),addressZh:field('地址'),breakfast:field('Breakfast'),breakfastZh:field('早餐'),cancellation:field('Cancellation'),cancellationZh:field('取消政策'),checkIn:field('Check-in'),checkInZh:field('入住'),checkOut:field('Check-out'),checkOutZh:field('退房'),dates:field('Dates'),name:field('Hotel name'),nameZh:field('酒店名称'),phone:field('Phone'),phoneHref:field('Phone URL'),voucher:field('Voucher URL')},
+ 'Booking Hotel':{address:field('Address'),addressZh:field('地址'),breakfast:field('Breakfast'),breakfastZh:field('早餐'),cancellation:field('Cancellation'),cancellationZh:field('取消政策'),checkIn:field('Check-in'),checkInZh:field('入住'),checkOut:field('Check-out'),checkOutZh:field('退房'),dates:field('Dates','dates'),name:field('Hotel name'),nameZh:field('酒店名称'),phone:field('Phone'),phoneHref:field('Phone URL'),voucher:field('Voucher URL')},
  'Hotel Private':{roomCount:field('Rooms','number'),roomType:field('Room type'),totalPaid:field('Total paid','number'),currency:field('Currency'),paymentMethod:field('Payment method')},
  'Booking Documents':{name:field('Name','union'),url:field('URL'),status:field('Status'),category:field('Category')},
  'Booking Receipts':{bookingCode:field('Booking reference'),currency:field('Currency'),total:field('Total','number'),baseFare:field('Base fare','number'),taxes:field('Taxes','number'),processingFee:field('Processing fee','number'),changeFee:field('Change fee','number'),status:field('Status'),source:field('Source'),receipt:field('Receipt URL'),bookingDate:field('Booking date'),balanceDue:field('Balance due','number'),fare:field('Fare'),seatFees:field('Seat fees','number'),miles:field('Miles','number'),milesDiscount:field('Miles discount','number')},
@@ -51,15 +51,17 @@ function coverage(){
 }
 function encode(obj,map){return Object.entries(map).flatMap(([key,{type}])=>{
  const value=obj[key],width=['pair','union','range'].includes(type)?2:1;if(value==null)return Array(width).fill('');
+ if(type==='dates'){assert.ok(typeof value==='string'||Array.isArray(value)&&value.every(v=>typeof v==='string'&&v.length>0&&!/[\r\n]/.test(v)),'Unsupported hotel date list');return [Array.isArray(value)?value.join('\n'):value];}
  if(['pair','union'].includes(type)){assert.ok(type==='union'&&typeof value==='string'||Array.isArray(value)&&value.length===2&&value.every(v=>typeof v==='string'),'Unsupported booking bilingual shape');return Array.isArray(value)?value:[value,''];}
  if(type==='range'){assert.ok(Array.isArray(value)&&value.length===2&&value.every(Number.isFinite),'Unsupported booking numeric range');return value;}
- assert.ok(type==='number'?typeof value==='number'&&Number.isFinite(value):type==='boolean'?typeof value==='boolean':typeof value==='string','Unsupported booking scalar shape');return [type==='boolean'?(value?'yes':'no'):value];
+ assert.ok(type==='number'?typeof value==='number'&&Number.isFinite(value):type==='boolean'?typeof value==='boolean':typeof value==='string','Unsupported booking scalar shape: '+key);return [type==='boolean'?(value?'yes':'no'):value];
 });}
 function number(value){if(typeof value==='string'&&(/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value)||value===String(Number(value))))value=Number(value);assert.ok(typeof value==='number'&&Number.isFinite(value),'Expected finite booking number');return value;}
 function decode(row,map,fields){const out={};for(const [key,{label,type}]of Object.entries(map)){
  const cols=['pair','union'].includes(type)?[label,label+' (中文)']:type==='range'?[label+' min',label+' max']:[label],values=cols.map(c=>row[c]),blank=values.every(v=>v==='');
  if(blank&&!Object.hasOwn(fields,key))continue;if(blank&&fields[key]==='null'){out[key]=null;continue;}
- if(type==='number')out[key]=number(values[0]);
+ if(type==='dates'){assert.equal(typeof values[0],'string','Expected hotel date text');out[key]=fields[key]==='array'?(values[0]===''?[]:values[0].split('\n')):values[0];}
+ else if(type==='number')out[key]=number(values[0]);
  else if(type==='range'){assert.ok(values.every(v=>v!==''),'Incomplete booking numeric range');out[key]=values.map(number);}
  else if(type==='boolean'){assert.ok(['yes','no'].includes(values[0]),'Expected yes/no booking flag');out[key]=values[0]==='yes';}
  else if(['pair','union'].includes(type)){assert.ok(values.every(v=>typeof v==='string'),'Expected booking text cells');if(type==='union'&&fields[key]==='string'){assert.equal(values[1],'','Explicit bilingual conversion required');out[key]=values[0];}else out[key]=values;}

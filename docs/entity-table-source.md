@@ -9,8 +9,8 @@ failed entity read to old JSON, and never maintain both copies independently.
 ## Where edits belong
 
 Before cutover, Normal Chat continues using the existing Website Data contract.
-After a verified JP3 cutover, route prepared updates to the tables below in the
-same JP3 workbook. Prefix each trip tab with `Migration ` under the current
+After a verified per-trip cutover, route prepared updates to the tables below in
+that trip's existing workbook. Prefix each trip tab with `Migration ` under the current
 configuration. Registry Users and Profile media remain shared across trips.
 Update this source-routing status in canonical instructions at cutover; do not
 tell upstream agents to switch early.
@@ -36,12 +36,17 @@ tell upstream agents to switch early.
 | Artwork, maps and weather | Trip Context, Day Context and their explicit Artwork/Map/Weather/Climate tables |
 | Asset URLs, bilingual alt text, credit | Media; image files remain in GitHub/site storage |
 | Shared names and portraits | Registry Users and Profile media; trip Participants contains references/order/participation only |
-| Actual expenditure | Original evaluated Website Data!M20 finance query, read-only; never a copied editable total |
+| Actual expenditure | Existing finance export: JP3 Website Data!M20 is query-linked; CN4 Website Data!M17 is currently literal JSON and needs its existing Finance Summary binding verified before automatic refresh is claimed |
 
 Headers and executable mappings are the exact field reference. Do not guess
 relationships by name. Hidden auxiliary tabs simplify navigation; hiding is not
 privacy protection. Source-only metadata, receipt/payment details and private
 documents retain their export exclusions. Publish only the validated projection.
+
+Booking Hotel's Dates cell preserves a source date list as one date per line;
+legacy scalar text remains scalar. The Stays booking-hotel reference preserves
+existing boolean flags as yes/no cells, restoring the boolean on compilation.
+These are shared mappings, without trip-specific renderer branches.
 
 The current source layout pins existing entity identities, ordering, joins and
 type/presence information. Supported value edits, including adding a previously
@@ -98,7 +103,12 @@ fresh fingerprint/membership checks; a time-only scoring cache is insufficient.
 6. Complete phone/desktop, English/Chinese, light/dark, keyboard and text-reflow
    browser checks. Coordinate source routing, reader and result-service changes
    together. Only then activate the new authority and retire legacy content
-   writes; retain Website Data!M20 and its query/formulas unchanged.
+   writes. To follow Leslie's instruction to delete copied originals, relocate
+   any necessary finance binding without changing its existing query/formulas,
+   update its reviewed source layout/configuration, verify evaluated parity, and
+   check every service and human-view dependency before deleting the old tab.
+   Keep genuine finance records, result histories and rollback evidence. Do not
+   leave superseded originals as another independently editable authority.
 7. Use the release-handover gate for authorized publication to the existing
    Sites project. Never create a second site or claim active sync from a build.
 

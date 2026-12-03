@@ -10,6 +10,7 @@ stays['Example Hotel'].displayName=['Example','示例'];
 stays['Second Hotel']={nameZh:'第二酒店',address:[],amenities:{elevator:null},cost:{currency:'JPY',totalMinor:115868,travellers:4,nights:4}};
 stays['Unpriced Hotel']={nameZh:'未计价酒店'};rows[r][12]=JSON.stringify(stays);
 const before=structuredClone(rows),stage=prepare(rows,'example'),next=compile(stage,rows,'example');
+for(const flag of [true,false]){const flagged=structuredClone(rows),value=JSON.parse(flagged[r][12]);value['Example Hotel'].bookingHotel=flag;flagged[r][12]=JSON.stringify(value);const staged=prepare(flagged,'example');assert.equal(staged.tables.Stays[1][staged.tables.Stays[0].indexOf('Booking hotel key')],flag?'yes':'no');assert.equal(digest(importTrip(compile(staged,flagged,'example'),'example')),digest(importTrip(flagged,'example')),'Accepted boolean booking-hotel references survive literal cells');}
 assert.equal(digest(importTrip(next,'example')),digest(importTrip(rows,'example')));
 assert.deepEqual(rows,before);assert.equal(stage.tables.Stays.length,4);
 assert.equal(stage.tables['Stay Addresses'].length,3);

@@ -21,7 +21,7 @@ function prepare(rows,trip){
  for(const [i,[name,stay]]of Object.entries(stays).entries()){
   assert.ok(stay.displayName==null||Array.isArray(stay.displayName)&&stay.displayName.length===2&&stay.displayName.every(v=>typeof v==='string'),'Expected two display-name cells');
   const id='stay-'+(i+1);bindings[id]={fields:presence(stay),amenities:presence(stay.amenities??{}),cost:presence(stay.cost??{})};
-  tables.Stays.push([id,i+1,name,...Object.keys(scalar).map(k=>stay[k]??''),...(stay.displayName??['','']),
+  tables.Stays.push([id,i+1,name,...Object.keys(scalar).map(k=>typeof stay[k]==='boolean'?(stay[k]?'yes':'no'):stay[k]??''),...(stay.displayName??['','']),
    ...Object.keys(costs).map(k=>stay.cost?.[k]??''),...Object.keys(amenities).map(k=>stay.amenities?.[k]===true?'yes':stay.amenities?.[k]===false?'no':'')]);
   (stay.address??[]).forEach((address,n)=>tables['Stay Addresses'].push([id,n+1,address]));
  }
@@ -58,7 +58,7 @@ assert.deepEqual(stage.bindings,baseline.bindings,'Stay bindings changed');exact
   const id=row['Stay ID'],binding=stage.bindings[id],name=row['Hotel name'],stay={};
   assert.ok(typeof name==='string'&&name.trim()&&!Object.hasOwn(result,name)&&!['__proto__','constructor','prototype'].includes(name),'Invalid/duplicate hotel identity');
   assert.equal(name,originalNames.get(id),'Hotel identity changes require coordinated reference remapping');
-  for(const [field,col]of Object.entries(scalar))if(row[col]!==''||Object.hasOwn(binding.fields,field)){assert.equal(typeof row[col],'string');stay[field]=row[col]===''&&binding.fields[field]==='null'?null:row[col];}
+  for(const [field,col]of Object.entries(scalar))if(row[col]!==''||Object.hasOwn(binding.fields,field)){assert.equal(typeof row[col],'string');if(binding.fields[field]==='boolean'){assert.equal(field,'bookingHotel','Unexpected boolean stay field');assert.ok(['yes','no'].includes(row[col]),'Booking hotel flag must be yes/no');stay[field]=row[col]==='yes';}else stay[field]=row[col]===''&&binding.fields[field]==='null'?null:row[col];}
   const display=[row['Display name'],row['显示名称']];
   if(display.some(v=>v!=='')||Object.hasOwn(binding.fields,'displayName')){assert.ok(display.every(v=>typeof v==='string'),'Invalid display names');stay.displayName=display.every(v=>v==='')&&binding.fields.displayName==='null'?null:display;}
   if(addresses.has(id)||Object.hasOwn(binding.fields,'address'))stay.address=!addresses.has(id)&&binding.fields.address==='null'?null:ordered(addresses.get(id)??[]).map(r=>r.Address);

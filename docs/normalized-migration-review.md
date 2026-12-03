@@ -413,3 +413,55 @@ preview returned HTTP 200 and all 109 local media paths were available. These
 are code/source/HTTP checks, not visual browser QA, real Google service saves,
 independent fresh normalized release reads or production activation. No merge or
 publication occurred.
+
+## China migration and Japan cleanup — 3 December 2026
+
+Two independent complete CN4 Website Data reads matched. The same ten family
+mappers reconstruct all eight days with zero additions, removals, reschedules,
+modifications or deferrals. All 104 new entity tables and the 23-row structural
+layout were written inside the existing CN4 workbook and read back exactly.
+A final complete original-source read still matched both initial reads.
+[The range audit](china-entity-migration-ranges.json) records every written range.
+Migration status!A1:B15 and Migration gaps!A1:C6 were also written and reread.
+Default names created during an initial naming error were corrected against
+the exact returned sheet IDs before content writes; no stray default tabs remain.
+
+The shared booking mapper now preserves a date list as one date per line in
+the existing Dates column; legacy scalar dates stay scalar. The stay mapper
+preserves boolean booking-hotel references through literal yes/no cells.
+Synthetic regressions cover both, and the earlier actual JP3 packet still
+reconstructs exactly. No trip-specific renderer or schema exception was added.
+
+CN4 resolves 6,617 source leaves without old-content/cache reads. Its source
+digest is `51d47e7daf75af167e3036b3e4166d3fa906e52d7fca2d3a198b338be6941901`;
+the manifest digest is
+`d235ee5307b36947fd184674c1ed81993ff043da76082aec2ed7b161ad102514`.
+The public digest, after the same four Registry portrait projections, is
+`412eb7de16355b96e1cab96e01fded318bb868fb798451c14d892c844054c208`.
+The actual normalized envelope and both scoped result readers passed schema and
+privacy validation. This is not an independent fresh normalized read pair or a
+deployed endpoint. The local combined preview uses the same renderer for both
+trips; China returned HTTP 200 and all 86 local media paths were available.
+
+CN4's original finance export is Website Data!M17. A targeted raw-formula read
+shows literal JSON rather than a formula. The existing Finance Summary query
+was inspected and left untouched. Do not describe M17 as a live formula or
+claim automatic finance-query refresh before its authoritative binding is
+verified. No transactions were reconstructed or financial source values changed.
+
+At Leslie's request all 18 earlier JP3 Prototype tabs were deleted. Their
+contents/formulas and structural metadata were captured privately first.
+Cell formulas across all 137 tabs were audited, with range reads completing
+the connector-truncated source-layout capture. There were no retained formula
+references, dynamic INDIRECT formulas or named ranges depending on these tabs.
+All other 119 sheet IDs/titles and the existing Dashboard chart remain; a fresh
+raw Website Data read matches exactly after deletion. Those synthetic examples
+are now retired; the standalone dummy remains the review environment.
+
+Leslie also directed deletion of originals whose content has migrated. The
+single-authority cutover contract now includes retirement, after preservation
+and dependency checks. Website Data still supports existing services and the
+finance binding; it was retained to avoid breaking those dependencies. Actual
+finance records and result histories are separate source records, not redundant
+copies of the public projection. No production switch, merge or publication
+occurred; external plugin synchronization remains pending.

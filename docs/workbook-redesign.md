@@ -24,15 +24,16 @@ Leslie subsequently provided a blank workbook. The new
 target: five leading workflow tabs, focused supporting tables, derived names and
 views, and verified reversible edit examples. It is a synthetic independent demo,
 not a registered trip, migration or live website source. The earlier isolated
-JP3 prototype below remains unchanged as development evidence.
+JP3 prototype described below was retired on 3 December 2026 after the standalone
+demo superseded it. All 18 Prototype tabs were deleted at Leslie's request after
+checking all 137 tabs' cell formulas and named ranges. Private captures retain
+the historical content; production source values/formulas remained unchanged.
 
-The synthetic prototype is inside the existing JP3 workbook, under tabs prefixed
+Historically the synthetic prototype was inside the JP3 workbook, under tabs prefixed
 `Prototype `. The connector supports adding tabs but not creating a blank
-workbook; no real trip was copied into a new file. Start at
-[Prototype Start](https://docs.google.com/spreadsheets/d/1KDUMYhCdXH_TZcFh26K7lDmqotShaoU0DR3Kr9QCixo/edit#gid=1597856681)
-and inspect
-[Prototype Plan](https://docs.google.com/spreadsheets/d/1KDUMYhCdXH_TZcFh26K7lDmqotShaoU0DR3Kr9QCixo/edit#gid=764418775).
-These tabs are not read by the registered trip importer or any deployed service.
+workbook; no real trip was copied into a new file. Its former entry tabs were
+`Prototype Start` and `Prototype Plan`; their old Sheet links are retired.
+These tabs were never read by the registered trip importer or any deployed service.
 They do not replace Website Data or activate runtime synchronization.
 
 Four fictional days demonstrate arrival, a relaxed sightseeing day, split-party
