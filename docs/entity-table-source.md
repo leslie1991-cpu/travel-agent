@@ -1,8 +1,8 @@
 # Entity-table source and cutover
 
 This contract covers the optional `normalized-entity-tables-v1` reader. It is
-implemented in PR #11. JP3’s development importer now uses its clean-name
-entity tables through `website/scripts/sheet-source-routing.json`. CN4 and the
+implemented in PR #11. JP3’s development importer now uses 104 typed sections across 14 functional
+entity tabs through `website/scripts/sheet-source-routing.json`. CN4 and the
 previously deployed production services still use Website Data. A tab's
 existence never selects a source format. The explicit deployed configuration
 selects exactly one content authority per trip. Never silently fall back from a
@@ -10,8 +10,12 @@ failed entity read to old JSON, and never maintain both copies independently.
 
 ## Where edits belong
 
-For JP3 development content updates, use the clean-name tables below, with no
-`Migration ` prefix. Its exact two independent normalized read-backs preserve
+For JP3 development content updates, use the logical sections below within the 14 domain tabs in
+[the compact layout](compact-trip-layout.md), with no `Migration ` prefix.
+For example, Flight Groups and Aircraft Seats are sections in Flights; Stay
+Addresses is a section in Stays; Cards and Event Times are sections in Plan.
+Checklist Items is in Bookings, Food Meals in Food choices, and Guides in Attractions.
+The value-free [range audit](japan-compact-ranges.json) maps every section. Its exact two independent normalized read-backs preserve
 all source and public data. CN4 continues using Website Data. Production service
 cutover is separate: do not change quiz/food catalogs until their deployed
 readers use the same authority. JP3 Website Data is retained unchanged for those
@@ -126,9 +130,15 @@ deleted: Website Data Template, Website Guide, Website Days, Website Stops and
 the redundant local Trip Registry. Financial source tabs, supplemental planning
 and Quiz Results remain intact.
 
-The 104-table physical layout is excessive for human editing. Further structural
-consolidation is paused for [the compact layout review](compact-trip-layout.md);
-shorter names are not claimed as tab consolidation.
+Japan now has 14 functional data tabs and 25 tabs total after deleting the 104
+superseded individual tables. The reviewed compact manifest digest is
+`92328df8b689b24649e43992ce9c2b6c3588368c0b73d3dc7d8f66e3131639e3`.
+Node reads complete quoted sheets and Google reads populated bounds; labelled
+section parsing preserves strict unknown-field validation and survives row
+insertion/section reordering without fixed ranges. Existing entity IDs/joins
+still require reviewed structural changes. The deployed feed must migrate its
+reviewed baseline before adopting a new manifest; never reset history or bypass
+this check. See [the completed compact layout](compact-trip-layout.md).
 
 Apps Script deployment credentials and actual browser verification are external
 gates in the current development session. Source reads/writes work. Neither gate

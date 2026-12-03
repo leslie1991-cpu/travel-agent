@@ -70,4 +70,4 @@ function validateSourceState(value){
  assert.equal(digest(value.source),value.sourceRevision,'Stored entity source digest mismatch');assert.ok(value.source.tripSource?.trips?.[value.trip],'Missing stored full-source trip');
 }
 function response(value,trip,revision){if(value.source?.version===format)reader.validatePublic({trips:{[trip]:value.data}},{includePublicFlightDetails:value.publicFlightDetails===true});return legacy.response(value,trip,revision);}
-module.exports={format,describe,read,sourceLosses,prepare,validateSourceState,state:legacy.state,response,catalogDescribe:catalogs.describe,catalogRead:catalogs.read};
+module.exports={format,describe,read,sourceLosses,prepare,validateSourceState,state:legacy.state,response,catalogDescribe:catalogs.describe,catalogRead:catalogs.read,compactGroups:(manifest,names)=>require('./workbook-compact.cjs').groupsFor(manifest.physical,names),compactRead:(manifest,sheets,names)=>require('./workbook-compact.cjs').split(manifest,sheets,names)};

@@ -503,8 +503,8 @@ finance cell, but no deployed Google service was changed. Website Data remains
 necessary for those legacy services and cannot yet be deleted. Real-trip
 scheduling and live automatic refresh remain inactive.
 
-Leslie then rejected 104 physical tabs as excessive. Further structural changes
-are paused for the [compact domain-tab proposal](compact-trip-layout.md); no
+At this intermediate checkpoint Leslie rejected 104 physical tabs as excessive.
+The subsequent [compact consolidation](compact-trip-layout.md) supersedes this checkpoint; no
 claim is made that renaming has consolidated the workbook.
 
 Final verification for the clean-name reader: all 65 Node 24 regression files
@@ -512,3 +512,56 @@ and existing release-render checks passed. Both service packages built;
 documentation/link and whitespace checks passed. The refreshed actual-table
 Japan preview returned HTTP 200. Browser QA, deployed Google behavior and the
 full release handover remain unverified.
+
+## Japan compact consolidation — 3 December 2026
+
+The actual workbook now has 14 functional data tabs containing all 104 original
+typed tables as labelled sections, with 25 tabs total. This supersedes the
+intermediate clean-name layout and its range audit; older records above retain
+their original evidence. See [the current range audit](japan-compact-ranges.json).
+
+All tables were freshly captured with Registry profiles, evaluated finance,
+structural layout and a formula/dependency inventory. Fourteen Compact staging
+tabs received literal values; a complete actual read-back reconstructed every
+logical table exactly. A temporary Days summary edit at staging Days!E6 reached
+the compiled model, then was restored and reread. Staging names became final
+functional names; Source layout!B27 was updated. After a final comparison against
+all original tables, all 104 Retired individual tabs were deleted. Metadata
+confirms 25 tabs, no Compact/Retired leftovers and the original Dashboard chart.
+Status!A1:B40 and Data issues!A1:F40 were rewritten and read back, including
+navigation to the 14 domains. No new named ranges were introduced. Section/header
+formatting, Arial 11, frozen headings and compact rows were applied; filter views
+were not created because that operation failed independently.
+
+Two independent complete final reads reconstructed all 104 logical tables exactly:
+full-source `7013e7a9519f4390d74c22f656d8c7ff0eca682a53e0721cb0a3039391364e36`,
+public `468f21856b389b7769d01322f1a47e41b7522ffd85e3f43dcf2ffa9b6d5420f3`.
+Finance export!B2, its original formula, evaluated finance and all source-only
+metadata are unchanged. The reviewed structural manifest is now
+`92328df8b689b24649e43992ce9c2b6c3588368c0b73d3dc7d8f66e3131639e3`.
+Private captures, the deletion response, metadata and reversible-edit proof are
+under website/.private/japan-compact/; these are not committed or automatically
+available to Work Chat.
+
+The shared Node importer, generated Google read-only feed and quiz/food catalogs
+now resolve labelled sections. Synthetic checks cover complete reconstruction,
+editable values, section growth/reorder, duplicate/missing IDs, invalid boundaries,
+unknown headers and unexpected populated columns. Scoped generated catalog tests
+use 12 native reads for quiz and 14 for food, with zero advanced Sheets reads;
+these counts do not establish live latency or Google deployment.
+
+No CN4 data, deployed Google configuration, feed history, Sites project or result
+history was changed. JP3 Website Data remains hidden and unchanged solely for
+deployed legacy dependencies. Live cutover needs coordinated readers/writers and
+a reviewed manifest/baseline migration without resetting preservation state.
+Browser QA, live automatic refresh, real acknowledged writes and production
+publication remain pending. External plugin synchronization remains pending.
+
+Final compact checks: all 66 Node 24 regression files and the existing release
+render checks passed, both service packages built, and documentation/link and
+whitespace checks passed. An additional whole-domain read, with the large
+structural manifest paginated to avoid connector response truncation, equals
+both independent final packets exactly. Those actual connector captures passed
+the generic Node loader; this is not direct authenticated Node HTTP access. The
+combined actual-source preview was rebuilt with China unchanged; both routes
+returned HTTP 200. Browser QA remains unrun. No private captures are committed.

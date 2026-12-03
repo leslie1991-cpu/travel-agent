@@ -8,7 +8,10 @@ function entityCatalogCells_(book,name,rowLimit=20000,columnLimit=32){
 }
 function entityCatalogSnapshot_(trip,book,config,kind){
  const names=TableFeed.catalogDescribe(kind),registry=SpreadsheetApp.openById(config.registry);
- const manifestTable=entityCatalogCells_(book,config.manifestSheet,1000,2),tabs=Object.fromEntries(names.map(name=>[name,entityCatalogCells_(book,config.tablePrefix+name)])),registryTrips=entityCatalogCells_(registry,'Trips',5001,16),sharedProfiles={Users:entityCatalogCells_(registry,'Users',5001,4),'Profile media':entityCatalogCells_(registry,'Profile media',5001,6)};
+ const manifestTable=entityCatalogCells_(book,config.manifestSheet,1000,2),description=TableFeed.describe(manifestTable,config.manifestDigest);let tabs;
+ if(description.manifest.physical){const groups=TableFeed.compactGroups(description.manifest,names),sheets=Object.fromEntries(groups.map(name=>[name,entityCatalogCells_(book,config.tablePrefix+name,20000,64)]));tabs=TableFeed.compactRead(description.manifest,sheets,names);}
+ else tabs=Object.fromEntries(names.map(name=>[name,entityCatalogCells_(book,config.tablePrefix+name)]));
+ const registryTrips=entityCatalogCells_(registry,'Trips',5001,16),sharedProfiles={Users:entityCatalogCells_(registry,'Users',5001,4),'Profile media':entityCatalogCells_(registry,'Profile media',5001,6)};
  return TableFeed.catalogRead({manifestTable,tabs,registryTrips,sharedProfiles},{kind,trip,workbook:config.workbook,manifestDigest:config.manifestDigest});
 }
 function entityCatalog_(trip,book,config,kind){

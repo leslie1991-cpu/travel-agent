@@ -43,7 +43,7 @@ is available in this command.
 Direct mode uses a local `GOOGLE_SHEETS_ACCESS_TOKEN` with read-only Sheets
 access. Keep it in the process environment, never command arguments, source,
 GitHub, browser code or chat messages. It must read the existing Registry,
-Past Trips and each configured trip source. JP3 uses the reviewed clean-name
+Past Trips and each configured trip source. JP3 uses the reviewed compact
 entity routing plus Registry profiles and Finance export!B2; CN4 remains Website Data. A ChatGPT connector's access
 does not automatically provide credentials to a Node process.
 

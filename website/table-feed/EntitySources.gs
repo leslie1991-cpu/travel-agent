@@ -23,7 +23,9 @@ function tableRead_(trip){
  const config=tableConfig_(trip);if(!config)throw Error('not_configured');
  const book=SpreadsheetApp.openById(config.workbook),registry=SpreadsheetApp.openById(config.registry),manifestTable=tableBatch_(book,[config.manifestSheet])[config.manifestSheet],description=TableFeed.describe(manifestTable,config.manifestDigest);
  if(description.manifest.trip!==trip)throw Error('table_source_invalid');
- const names=Object.keys(description.tables),physical=names.map(name=>config.tablePrefix+name),loaded=tableBatch_(book,physical),tabs=Object.fromEntries(names.map((name,i)=>[name,loaded[physical[i]]]));
+ const names=Object.keys(description.tables);let tabs;
+ if(description.manifest.physical){const groups=TableFeed.compactGroups(description.manifest,names),loaded=tableBatch_(book,groups.map(name=>config.tablePrefix+name));tabs=TableFeed.compactRead(description.manifest,Object.fromEntries(groups.map(name=>[name,loaded[config.tablePrefix+name]])));}
+ else{const physical=names.map(name=>config.tablePrefix+name),loaded=tableBatch_(book,physical);tabs=Object.fromEntries(names.map((name,i)=>[name,loaded[physical[i]]]));}
  const shared=tableBatch_(registry,['Trips','Users','Profile media']);let linkedFinance;
  if(description.finance){if(!config.finance||description.finance.sourceTab!==config.finance.sheet||description.finance.sourceCell!==config.finance.cell)throw Error('table_source_invalid');const result=Sheets.Spreadsheets.Values.batchGet(book.getId(),{ranges:[entityRange_(config.finance.sheet,config.finance.cell)],valueRenderOption:'FORMATTED_VALUE'});const cell=result.valueRanges?.[0]?.values?.[0]?.[0];if(typeof cell!=='string')throw Error('table_source_invalid');try{linkedFinance=JSON.parse(cell);}catch{throw Error('table_source_invalid');}}
  else if(config.finance!==null)throw Error('table_source_invalid');

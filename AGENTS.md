@@ -36,7 +36,7 @@ Google Sheets is the authoritative trip-data interface between Normal Chat and C
 
 Keep two independent financial concepts separate. The Booking tab's Finance section shows actual recorded expenditure, sourced solely from the existing Sheets finance query, including its refunds, gift-card purchase discounts and adjustments. Never derive expenditure from booking emails, add hotel widget amounts to the expenditure dashboard, replace formulas/categories, reconstruct transactions, double-count payments or create a parallel receipt dashboard.
 
-Each hotel widget instead shows that stay's latest valid booking cost, prepared by Normal Chat from confirmations or user reservation evidence and stored at `stays.<hotel>.cost` in Website Data. Include active room bookings after booking discounts, intended travellers, verified nights and original currency; exclude cancelled/superseded bookings. Do not deduct gift-card purchase discounts again or perform unsupported currency conversions. Booking costs and actual expenditure need not reconcile. The public cost object contains only `currency`, `totalMinor`, `travellers` and `nights`; payment methods, card/gift-card details, rewards, receipts and source financial transactions retain their existing privacy exclusions. Render dynamically from Sheets with currency-specific minor units and final display rounding (SGD: 2 decimals; JPY: 0). Reject invalid/incomplete/unknown fields; a missing object is valid and renders no cost line or placeholder. Never hardcode trip-specific costs or content. These rules supersede legacy instructions requiring hotel booking costs to match the finance query.
+Each hotel widget instead shows that stay's latest valid booking cost, prepared by Normal Chat from confirmations or user reservation evidence and stored at `stays.<hotel>.cost` through the trip’s active source format (JP3: Stays section; legacy CN4: Website Data). Include active room bookings after booking discounts, intended travellers, verified nights and original currency; exclude cancelled/superseded bookings. Do not deduct gift-card purchase discounts again or perform unsupported currency conversions. Booking costs and actual expenditure need not reconcile. The public cost object contains only `currency`, `totalMinor`, `travellers` and `nights`; payment methods, card/gift-card details, rewards, receipts and source financial transactions retain their existing privacy exclusions. Render dynamically from Sheets with currency-specific minor units and final display rounding (SGD: 2 decimals; JPY: 0). Reject invalid/incomplete/unknown fields; a missing object is valid and renders no cost line or placeholder. Never hardcode trip-specific costs or content. These rules supersede legacy instructions requiring hotel booking costs to match the finance query.
 
 ## Completion handover
 
@@ -112,8 +112,8 @@ Before website work, read [STYLE-GUIDE.md](website/STYLE-GUIDE.md),
 contract in the [documentation guide](docs/README.md). Source contracts and Node
 checks do not replace actual browser geometry, bilingual layout or visual review.
 
-Keep trip content/settings in authoritative Sheets: production `Website Data`
-or the reviewed normalized dummy contract. Keep the renderer generic, image
+Keep trip content/settings in authoritative Sheets: the explicit per-trip source routing (JP3 compact entity sections, legacy CN4
+`Website Data`, or the reviewed normalized dummy contract). Keep the renderer generic, image
 files in site storage, and paths/bilingual alt text in Sheets. Follow the
 [workbook redesign](docs/workbook-redesign.md); Prototype-prefixed tabs stay
 excluded from production. Source-format changes require the documented
@@ -196,9 +196,9 @@ Dinner is a daily meal obligation, not a sightseeing stop to postpone to tomorro
 Use [current status](docs/current-status.md) for implementation/activation boundaries
 and [the documentation guide](docs/README.md) for supporting records. Status notes
 are evidence at a point in time, not permanent restrictions on an authorized build.
-JP3 development content uses the clean-name entity tables through the reviewed
+JP3 development content uses 104 typed sections across 14 functional tabs through the reviewed
 `website/scripts/sheet-source-routing.json`; CN4 and deployed legacy services
-still use Website Data. Never edit both JP3 copies independently. Do not edit
+still use Website Data. Follow [the compact layout](docs/compact-trip-layout.md) for section editing; keep labels, headers and stable IDs intact. Never edit both JP3 copies independently. Do not edit
 quiz/food catalogs until deployed result readers share the new routing. JP3
 Website Data remains a frozen compatibility source until those readers switch;
 it is not yet safe to delete. The dummy uses its normalized table contract;

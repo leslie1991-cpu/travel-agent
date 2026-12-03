@@ -66,7 +66,7 @@ Record cost according to the sheet's existing convention. Retain currency contex
 
 Actual trip expenditure and individual hotel booking costs are separate. The existing Sheets finance query alone supplies actual expenditure in the Booking tab's Finance section. Preserve its formulas, categories, refunds, gift-card purchase discounts and adjustments. Do not derive actual spending from emails, add hotel widget totals into it, reconstruct transactions or create a parallel receipt dashboard.
 
-Normal Chat prepares hotel booking costs from the latest valid confirmations or user-provided reservation evidence, covering all active rooms after booking discounts, intended travellers, verified nights and original currency. Store only `{currency,totalMinor,travellers,nights}` under the existing `stays.<hotel>.cost` in Website Data. Do not deduct gift-card purchase discounts again. Booking cost need not reconcile with actual expenditure. Use currency-specific minor units (SGD 2 decimals, JPY 0), preserve original currency and omit missing costs entirely. Never invent allocations, guest counts, prices or conversions.
+Normal Chat prepares hotel booking costs from the latest valid confirmations or user-provided reservation evidence, covering all active rooms after booking discounts, intended travellers, verified nights and original currency. Store only `{currency,totalMinor,travellers,nights}` under the existing `stays.<hotel>.cost` through the active source format (JP3: Stays section; legacy CN4: Website Data). Do not deduct gift-card purchase discounts again. Booking cost need not reconcile with actual expenditure. Use currency-specific minor units (SGD 2 decimals, JPY 0), preserve original currency and omit missing costs entirely. Never invent allocations, guest counts, prices or conversions.
 
 Normal Chat / Travel Agent owns email, booking interpretation, cancellation checks, research/planning, source-data preparation and read-back verification. Codex reads prepared live Sheets and owns code, schema, UI, testing, privacy/preservation and PR work. Codex must not retrieve email or request email access; report exact trip/hotel/cell/field data problems to Normal Chat. Work Chat publishes to the existing Sites project only after required checks and explicit authorization. Keep canonical rules in GitHub, preserve memory automation, and treat external plugin synchronization as pending until verified.
 
@@ -148,8 +148,8 @@ contain participant references. Preserve the original evaluated finance query
 and formulas through every source change.
 
 JP3 source-routing update (3 December 2026): development content updates use the
-clean-name entity columns in docs/entity-table-source.md. Finance export!B2
+typed sections across 14 functional tabs in docs/entity-table-source.md. Finance export!B2
 preserves the exact original query-linked formula. Do not edit retained JP3
 Website Data independently; it remains solely for deployed legacy dependencies.
 CN4 remains Website Data. Quiz/food catalog edits wait for matching deployed
-readers. The compact domain-tab design is a proposal, not completed consolidation.
+readers. Japan’s compact domain-tab consolidation is complete: 104 logical tables in 14 functional tabs, 25 total including retained dependencies. Follow docs/compact-trip-layout.md; preserve section labels, column headings and stable IDs. Google deployment/automatic refresh remain separate.

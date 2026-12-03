@@ -10,7 +10,7 @@ const registryRows=[['Slug','Trip code','Name (EN)','Name (中文)','Flag','Time
 const sources={example:route};let requests=[],broken=false;
 const values=range=>{
  requests.push(range);assert.ok(!range.includes('Website Data'),'Retired source must never be read, including on failure');
- const name=range.match(/^'([^']+)'!/)[1];if(name==='Trip Registry')return registryRows;if(name==='Past Trips')return pastTrips;if(name==='Source layout')return manifestTable;if(name==='Finance export')return [[JSON.stringify(finance)]];if(sharedProfiles[name])return sharedProfiles[name];if(broken&&name==='Plan')return [];
+ const name=range.match(/^'([^']+)'(?:!|$)/)[1];if(name==='Trip Registry')return registryRows;if(name==='Past Trips')return pastTrips;if(name==='Source layout')return manifestTable;if(name==='Finance export')return [[JSON.stringify(finance)]];if(sharedProfiles[name])return sharedProfiles[name];if(broken&&name==='Plan')return [];
  assert.ok(prepared.tables[name],'Only declared short-name tables may be read');return prepared.tables[name];
 };
 async function fetchImpl(url,request){assert.equal(request.headers.Authorization,'Bearer synthetic-token');const ranges=url.searchParams.getAll('ranges');if(ranges.length){assert.equal(url.searchParams.get('valueRenderOption'),'FORMATTED_VALUE');return {ok:true,json:async()=>({valueRanges:ranges.map(range=>({values:values(range)}))})};}const range=decodeURIComponent(url.pathname.split('/values/')[1]);return {ok:true,json:async()=>({values:values(range)})};}
