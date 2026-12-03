@@ -212,3 +212,11 @@ undo, reload, same-origin tab updates, identity isolation, storage failures,
 source immutability, both languages and all present/missing passenger-field
 combinations. The existing full suite runs it before release. Rendered phone/
 desktop, light/dark and keyboard review remain a separate gate.
+
+Cabin icons use distinct shapes: upright Economy, wider Premium Economy,
+reclined Business, extended First and enclosed Suites. Choose from the recorded
+cabin only, including equivalent Chinese labels and stripped fare codes. Missing
+or unknown cabins retain the neutral cabin icon and existing Missing indicator.
+Keep the shared 14px size, current color, compact labels and passenger-row columns
+identical across all trips and day/Bookings views; do not distinguish tiers only
+by color or infer the aircraft layout from these symbolic cabin icons.

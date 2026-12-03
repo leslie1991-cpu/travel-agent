@@ -788,6 +788,11 @@ function lineIcon(name, modifier=''){
   mask:'<path d="M4 4q8 4 16 0v7c0 5-4 9-8 11-4-2-8-6-8-11V4Zm3 6q2-2 4 0m2 0q2-2 4 0m-9 6q4 3 8 0"/>',
   cup:'<path d="M4 8h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Zm13 1h2a3 3 0 0 1 0 6h-2M3 22h16M8 4V2m5 2V2"/>',
   cabin:'<path d="M5 3h2l5 10h6a3 3 0 0 1 3 3v2H10L4 6a2 2 0 0 1 1-3Zm5 15v3m8-3v3M9 21h11"/>',
+  'cabin-economy':'<rect x="6" y="3" width="5" height="11" rx="2"/><path d="M6 14h12v4H7a1 1 0 0 1-1-1v-3Zm3 4v3m7-3v3m-9 0h11M14 11h4v3"/>',
+  'cabin-premium':'<path d="M5 3h4l3 11h7v4H9L5 3Zm5 15v3m7-3v3M8 21h12M14 10h6v4"/>',
+  'cabin-business':'<path d="M3 4h4l6 9h7v5H10L3 4Zm8 14v3m7-3v3M9 21h12M15 9h5v4"/>',
+  'cabin-first':'<path d="M3 5h3l5 8h10v5H8L3 5Zm7 13v3m9-3v3M8 21h13M13 9h8v4"/><path d="m14 5 1-2 1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/>',
+  'cabin-suite':'<rect x="2" y="3" width="20" height="18" rx="2"/><path d="M5 15h14v3H5v-6m0 1h5v2m0 3v2m7-2v2M17 6v5"/>',
   attraction:'<path d="m3 9 9-6 9 6H3Zm2 2v8m5-8v8m4-8v8m5-8v8M3 21h18"/>',
   food:'<path d="M3 3v5a3 3 0 0 0 6 0V3M6 3v18M18 12v9"/><ellipse cx="18" cy="7" rx="3.5" ry="5"/>',
   flight:'<path d="M12 2c-1 0-2 1-2 2v5l-8 4v2l8-2v6l-3 2v1l5-1 5 1v-1l-3-2v-6l8 2v-2l-8-4V4c0-1-1-2-2-2Z"/>',
@@ -914,7 +919,7 @@ function flightCabin(value){
  if(/^(economy|经济舱)$/i.test(cabin))return local('Economy','经济舱');
  if(/^(business|商务舱)$/i.test(cabin))return local('Business','商务舱');
  if(/^(first|头等舱)$/i.test(cabin))return local('First','头等舱');
- if(/^suites$/i.test(cabin))return local('Suites','套房');
+ if(/^(suites|套房)$/i.test(cabin))return local('Suites','套房');
  return '';
 }
 // A manual browser-local checklist, not an airline check-in or a Sheet write.
@@ -996,6 +1001,15 @@ function flightCabinLabel(cabin){
  if(document.documentElement.lang==='zh-Hans')return cabin;
  return ({Economy:'Eco',Business:'Biz','Premium Economy':'Prem'})[cabin]??cabin;
 }
+function flightCabinIcon(value){
+ const cabin=flightCabin(value);
+ if(/^(economy|经济舱)$/i.test(cabin))return 'cabin-economy';
+ if(/^(premium economy|豪华经济舱|优选经济舱)$/i.test(cabin))return 'cabin-premium';
+ if(/^(business|商务舱)$/i.test(cabin))return 'cabin-business';
+ if(/^(first|头等舱)$/i.test(cabin))return 'cabin-first';
+ if(/^(suites|套房)$/i.test(cabin))return 'cabin-suite';
+ return 'cabin';
+}
 // All airlines and both booking views use this passenger row. Source metadata stays untouched.
 function flightPassenger(person,{flightIndex}={}){
  const cabin=flightCabin(person.cabin);
@@ -1007,7 +1021,7 @@ function flightPassenger(person,{flightIndex}={}){
   '<span class="flight-seat" role="img" aria-label="'+esc(local('Seat ','座位 ')+(seat||local('missing','缺失')))+'">'+seatContent+'</span>';
  return '<div class="flight-passenger"><strong>'+travellerIdentity(person.id,bilingual(person.en,person.zh),person.portrait)+'</strong>'+
   seatControl+
-  '<span class="flight-cabin" aria-label="'+esc(local('Cabin ','舱位 ')+(cabin||local('missing','缺失')))+'">'+lineIcon('cabin')+(cabin?esc(flightCabinLabel(cabin)):missing)+'</span>'+
+  '<span class="flight-cabin" aria-label="'+esc(local('Cabin ','舱位 ')+(cabin||local('missing','缺失')))+'">'+lineIcon(flightCabinIcon(person.cabin))+(cabin?esc(flightCabinLabel(cabin)):missing)+'</span>'+
   '<span class="flight-actions">'+(person.ticket?documentLink(local('E-ticket','电子机票'),person.ticket):
    '<button type="button" class="action" data-missing="true" disabled aria-label="'+local('E-ticket missing','电子机票缺失')+'">'+local('E-ticket','电子机票')+'</button>')+flightCheckInButton(person,flightIndex)+'</span></div>';
 }

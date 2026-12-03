@@ -313,3 +313,11 @@ Do not append detached helper/status captions outside a component's information
 hierarchy. Follow the [canonical placement rule](../docs/website-design-rules.md):
 secondary mechanics belong to their control tooltip or intentional help disclosure;
 actionable errors stay visibly attached to the affected control.
+
+Cabin icons use distinct shapes: upright Economy, wider Premium Economy,
+reclined Business, extended First and enclosed Suites. Choose from the recorded
+cabin only, including equivalent Chinese labels and stripped fare codes. Missing
+or unknown cabins retain the neutral cabin icon and existing Missing indicator.
+Keep the shared 14px size, current color, compact labels and passenger-row columns
+identical across all trips and day/Bookings views; do not distinguish tiers only
+by color or infer the aircraft layout from these symbolic cabin icons.

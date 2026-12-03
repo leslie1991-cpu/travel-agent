@@ -36,7 +36,7 @@ function renderer(functions, additions = {}, language = 'en') {
   context.dinnerVoteStates=new Map();
   context.flightCheckInStates=new Map();
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -471,6 +471,10 @@ function checkAirlinePassengerStandard() {
   for (const language of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = language;
     assert.notEqual(ctx.lineIcon('seat'), ctx.lineIcon('cabin'), 'Seat and class must have distinct icons');
+    const cabinIcons=[['Economy H','cabin-economy'],['经济舱','cabin-economy'],['Premium Economy','cabin-premium'],['豪华经济舱','cabin-premium'],['Business Class (X)','cabin-business'],['商务舱','cabin-business'],['First','cabin-first'],['头等舱','cabin-first'],['Suites','cabin-suite'],['套房','cabin-suite'],['','cabin'],['Unconfirmed','cabin']];
+    for(const [value,icon]of cabinIcons){assert.equal(ctx.flightCabinIcon(value),icon);assert.doesNotMatch(ctx.lineIcon(icon),/undefined/);}
+    const glyphs=['cabin-economy','cabin-premium','cabin-business','cabin-first','cabin-suite','cabin','seat'].map(icon=>ctx.lineIcon(icon));
+    assert.equal(new Set(glyphs).size,glyphs.length,'Cabin tiers and seat numbers use distinct shapes, independent of color');
     for (const date of [undefined, ...flights.map(flight => flight.date)]) {
       const output = ctx.flightCards(date);
       const count = date ? 1 : flights.length;
@@ -489,7 +493,7 @@ function checkAirlinePassengerStandard() {
         }
         if (index % travellers.length < 3) {
           const label = (language === 'en' ? ['Biz', 'Eco', 'Prem'] : ['商务舱', '经济舱', '豪华经济舱'])[index % travellers.length];
-          assert.ok(row.includes(ctx.lineIcon('cabin') + label + '</span>'), 'Each recorded class has its own icon and short label');
+          assert.ok(row.includes(ctx.lineIcon(['cabin-business','cabin-economy','cabin-premium'][index % travellers.length]) + label + '</span>'), 'Each recorded class has its own icon and short label');
         }
         if (person.ticket) {
           assert.match(row, /href="https:\/\/example.org\/ticket\?a=1&amp;b=2"/);
@@ -499,7 +503,7 @@ function checkAirlinePassengerStandard() {
         assert.deepEqual(slots, expected, 'Name, seat, class, ticket slots remain present and ordered for every passenger');
         const missingFields=Number(!person.seat)+Number(index%travellers.length>=3);
         assert.equal((row.match(/class="flight-missing"/g)??[]).length,missingFields);
-        assert.ok(row.includes(ctx.lineIcon('seat'))&&row.includes(ctx.lineIcon('cabin')),'Both distinct icons remain when fields are missing');
+        assert.ok(row.includes(ctx.lineIcon('seat'))&&row.includes(ctx.lineIcon(index%travellers.length<3?['cabin-business','cabin-economy','cabin-premium'][index%travellers.length]:'cabin')),'Both distinct icons remain when fields are missing');
         if(missingFields)assert.ok(row.includes(language==='en'?'Missing':'缺失'));
         if(!person.ticket){
           assert.match(row,/<button type="button" class="action" data-missing="true" disabled aria-label=/);
