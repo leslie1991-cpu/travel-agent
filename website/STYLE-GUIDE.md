@@ -276,3 +276,12 @@ World-map zoom controls stay compact in the upper right, outside the moving
 artwork: +, − and reset, with bilingual accessible labels and disabled limits.
 Keep the image and country hit layer on one transformed plane; allow bounded
 dragging only while zoomed, preserving ordinary country clicks and page scroll.
+
+## Backup attraction choices
+
+Use a collapsed, sentence-case disclosure beneath the day plan. Within it, keep
+name, visit allowance and indoor/outdoor label together where they fit, followed
+by a compact bilingual source description. Use shared type/spacing tokens and
+quiet dashed framing; no empty controls, invented photos or separate large cards.
+Label fictional options. These choices remain outside the active timeline until
+an authenticated, constraint-reviewed scheduling action is available.

@@ -7,8 +7,9 @@ const extensions={
  Participants:profileHeaders.Participants,
  'Place coordinates':['Place ID','Latitude','Longitude','Status','Source URL'],
  'Plan origins':['Event ID','Original day'],
+ 'Backup options':['Option ID','Place ID','From day','Until day','Minutes','Setting','Note','备注','Evidence status','Source URL'],
 };
-const identities={Plan:[12],Days:[7],Places:[8],Flights:[6],'Flight Groups':[2],Passengers:[4,5],Stays:[13],Reservations:[8],Reading:[7],Media:[0],Photos:[0,2],People:[3],Groups:[0,1],'Dinner Choices':[7],'Quiz Questions':[0],Documents:[0],Availability:[0,1],'Travel links':[0,1,2],'Trip setup':[0],Participants:[0],'Place coordinates':[0],'Plan origins':[0]};
+const identities={Plan:[12],Days:[7],Places:[8],Flights:[6],'Flight Groups':[2],Passengers:[4,5],Stays:[13],Reservations:[8],Reading:[7],Media:[0],Photos:[0,2],People:[3],Groups:[0,1],'Dinner Choices':[7],'Quiz Questions':[0],Documents:[0],Availability:[0,1],'Travel links':[0,1,2],'Trip setup':[0],Participants:[0],'Place coordinates':[0],'Plan origins':[0],'Backup options':[0]};
 const sourceTables=Object.keys(identities);
 const derivedTables=order.filter(name=>!sourceTables.includes(name));
 const identity=(name,row)=>JSON.stringify(identities[name].map(c=>String(row[c]??'')));
@@ -56,7 +57,24 @@ function inspect(tabs,{sharedProfiles}={}){
  }
  const origins=new Map(),events=new Map(model.events.map(e=>[e['Event ID'],e])),days=new Set(model.tables.Days.map(d=>d['Day ID']));
  for(const [event,day]of tables['Plan origins']??[]){assert.ok(events.has(event)&&days.has(day),'Unknown original event/day');origins.set(event,day);}
- return {version,source,base,model,members,coordinates,origins,profileSource:shared?'registry':'legacy-trip',sharedProfiles:shared?sharedProfiles:undefined};
+ const backupOptions=[],usedPlaces=new Set();
+ const byPlace=new Map(model.tables.Places.map(p=>[p['Place ID'],p])),byDay=new Map(model.tables.Days.map(d=>[d['Day ID'],d]));
+ for(const [id,place,first,last,value,setting,en,zh,evidence,source]of tables['Backup options']??[]){
+  assert.match(id??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid backup ID');
+  const p=byPlace.get(place),from=byDay.get(first),until=byDay.get(last),minutes=typeof value==='string'&&/^[1-9]\d*$/.test(value)?Number(value):value;
+  assert.ok(p?.Kind==='attraction'&&from&&until&&from.Date<=until.Date,'Invalid backup place/day window');
+  assert.ok(!events.has(id)&&!usedPlaces.has(place),'Duplicate backup identity or place');usedPlaces.add(place);
+  assert.ok(!model.events.some(e=>e['Place ID']===place),'A backup place is already retained in Plan; use that existing event instead');
+  assert.ok(Number.isSafeInteger(minutes)&&minutes>0&&minutes<=1440&&['indoor','outdoor','mixed'].includes(setting),'Invalid backup duration/setting');
+  assert.ok([en,zh].every(text=>typeof text==='string'&&text.trim())&&['synthetic','unverified','verified'].includes(evidence),'Incomplete backup notes/evidence');
+  assert.equal(typeof source,'string','Invalid backup source URL');
+  const link=new URL(source);assert.ok(link.protocol==='https:'&&!link.username&&!link.password,'Invalid backup source URL');
+  const candidates=model.tables.Days.filter(d=>d.Date>=from.Date&&d.Date<=until.Date);
+  assert.ok(candidates.every(d=>d['City ID']===p['City ID']),'Backup day window leaves its city');
+  const city=byPlace.get(p['City ID']);assert.ok(city?.Kind==='city','Missing backup city');
+  backupOptions.push({id,placeId:place,name:[p.Name,p['名称']],city:[city.Name,city['名称']],dates:candidates.map(d=>d.Date),minutes,setting,note:[en,zh],evidence,source});
+ }
+ return {version,source,base,model,members,coordinates,origins,backupOptions,profileSource:shared?'registry':'legacy-trip',sharedProfiles:shared?sharedProfiles:undefined};
 }
 function ownership(){
  return {version,tables:Object.fromEntries([...order,...Object.keys(extensions)].map(name=>[name,{role:name==='People'?'legacy-profile-or-derived-cache':sourceTables.includes(name)?'authoritative':'derived-or-documentation',keyColumns:identities[name]??[],columns:extensions[name]??demo().tabs[name][0]}])),

@@ -704,6 +704,7 @@
 .traveller-portrait .trip-participants{margin:0}
 .traveller-portrait .trip-avatar{inline-size:20px;block-size:20px;border-width:1px}
 .traveller-name{min-width:0;overflow-wrap:anywhere}
+.backup-options{margin-block:var(--card-action-space-after);padding:var(--card-action-space-before);border:1px dashed var(--border);border-radius:10px}.backup-options summary{font-weight:var(--weight-heading)}.backup-count,.backup-heading>span,.backup-context{font-size:var(--text-support);color:var(--muted)}.backup-options ul{list-style:none;padding:0;margin:0}.backup-options li{padding-block:var(--card-action-space-before);border-top:1px solid var(--border)}.backup-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.backup-options p{margin:4px 0;font-size:var(--text-support);line-height:var(--leading-body)}
 </style></head><body data-trip="__TRIP_SLUG__"><main><header class="masthead"><div class="masthead-brand"><img src="/leslie-emily.jpeg" width="27" height="27" alt=""><span class="brand">Emilie Travel</span></div><div class="utilities"><button id="language" aria-label="Change language">EN | 中文</button><button id="reload-page" type="button" aria-label="Reload page"></button><details id="user-profile"><summary aria-label="Choose profile"><span class="profile-guest" aria-hidden="true"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor" stroke="none"/><path d="M4 21v-2a8 8 0 0 1 16 0v2Z" fill="currentColor" stroke="none"/></svg></span><span>Guest</span></summary><div class="popup"></div></details><details id="trip-menu"><summary aria-label="Menu">☰</summary><div class="popup"><strong id="switch-label">Present/Future Trips</strong>
 <!--TRIP_LINKS-->
 <strong id="past-label">Past Trips</strong>
@@ -1120,6 +1121,14 @@ function bookingChecklist(){
  }).join('');
  return '<details class="booking-action"><summary class="compact-row">'+lineIcon('check')+'<span>'+
   local('Booking checklist','预订清单')+'<small>'+local('Updated','更新于')+' '+esc(dateLabel(config.asOf))+'</small></span></summary>'+counts+items+'</details>';
+}
+function backupOptionsPanel(date){
+ const options=(tripData.sections.overview?.backupOptions??[]).filter(option=>option.dates.includes(date));
+ if(!options.length)return '';
+ const settings={indoor:['Indoors','室内'],outdoor:['Outdoors','室外'],mixed:['Indoor & outdoor','室内外']};
+ return '<details class="backup-options"><summary>'+local('Backup options','备选景点')+' <span class="backup-count">'+options.length+'</span></summary><p class="backup-context">'+
+  (options.every(option=>option.evidence==='synthetic')?local('Fictional options for this demo.','此演示中的虚构备选景点。'):local('Outside the timed plan. Check hours and travel before choosing.','尚未排入时间表，选择前请核实开放时间和交通。'))+
+  '</p><ul>'+options.map(option=>'<li><div class="backup-heading"><strong>'+esc(text(option.name))+'</strong><span>'+esc(String(option.minutes))+local(' min','分钟')+' · '+local(...settings[option.setting])+(option.evidence==='synthetic'&&!options.every(item=>item.evidence==='synthetic')?' · '+local('Fictional','虚构'):'')+'</span></div><p>'+esc(text(option.note))+'</p></li>').join('')+'</ul></details>';
 }
 function planningItems(date){
  const items=(tripData.sections.planning?.items??[]).filter(item=>!date||item.proposedDate===date);
@@ -3237,7 +3246,7 @@ function show(day){
  else if(route)panel.innerHTML=routePanel(route,current)+recommendation+cards;
  else panel.innerHTML=simpleDay(day)+cards+recommendation;
  panel.insertAdjacentHTML('afterbegin',(day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1)?quizLaunch():'')+renderPlaceGuides(header)+flightCards(current.date));
- panel.insertAdjacentHTML('beforeend',planningItems(current.date));
+ panel.insertAdjacentHTML('beforeend',backupOptionsPanel(current.date)+planningItems(current.date));
  fitPlaceGuideLabels(panel.querySelector('.place-guide-actions'));
  if(route?.dinner){mountDinnerVotes(route.dinner,current.date);if(tripData.sections.overview?.dinnerVoting)syncDinnerVotes(route.dinner,current.date);}
  addDayWeather(entry,banner);

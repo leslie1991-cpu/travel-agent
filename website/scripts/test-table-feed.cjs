@@ -3,6 +3,7 @@ const {execFileSync}=require('node:child_process');
 const copy=value=>JSON.parse(JSON.stringify(value));
 const {dummy}=require('./trip-workbook-dummy.cjs'),users=require('./registry-users.cjs'),contract=require('./trip-template-contract.cjs'),feed=require('./table-feed.cjs');
 const staged=users.stage(dummy().tabs),tabs=staged.tabs,shared=staged.shared;
+require('./trip-workbook-backups.cjs').addBackups(tabs);
 tabs['Trip setup'].find(row=>row[0]==='Source format')[1]=contract.version;
 tabs['Place coordinates']=[contract.extensions['Place coordinates'],
  ['example-hotel','1.30','103.80','synthetic','https://example.org/fictional-coordinates'],
@@ -23,6 +24,16 @@ const routeMap=result.data.sections.overview.routeMap;
 assert.equal(routeMap.points.length,4);assert.equal(routeMap.points.find(p=>p.id==='example-hotel').nights,2);
 assert.ok(routeMap.points.find(p=>p.id==='example-park').dates.every(d=>d!=='2099-04-02'),'Skipped visit is not an active map visit');
 assert.ok(routeMap.links.every(link=>!link.verified),'Synthetic route evidence is never promoted');
+assert.equal(result.data.sections.overview.backupOptions.length,4);
+assert.deepEqual(result.data.sections.overview.backupOptions[3].dates,['2099-04-02','2099-04-03']);
+assert.ok(result.data.days.flatMap(d=>d.stops).every(stop=>!String(stop.sourceId).startsWith('backup-')));
+assert.ok(!routeMap.points.some(p=>p.id==='canal-walk'),'Backups are outside the active route');
+const schema=require('./website-schema.cjs');
+for(const mutate of [
+ o=>o.extra='unknown',o=>o.minutes=-1,o=>o.minutes=45.5,o=>o.dates=['2099-04-08'],
+ o=>o.dates.push(o.dates[0]),o=>o.name=['English only'],o=>o.note=['',''],
+ o=>o.source=['https://example.org'],o=>o.source='https://user:password@example.org',o=>o.evidence='invented',
+]){const sections=copy(result.data.sections);mutate(sections.overview.backupOptions[0]);assert.throws(()=>schema.sectionKeys(sections,'demo'));}
 assert.equal(result.data.sections.route['2099-04-02'].stops.find(s=>s.sourceId==='event-2-4-all').scheduleState.originDate,'2099-04-02');
 const html=fs.readFileSync(path.resolve(__dirname,'../src/index.html'),'utf8');
 const node=()=>({hidden:false,innerHTML:'',querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}});
@@ -35,7 +46,15 @@ for(const language of ['en','zh-Hans']){
  assert.ok(markup.includes(language==='en'?'Fictional locations.':'位置为虚构示例。'));
  assert.doesNotMatch(markup,/NaN|Infinity|undefined/);
  assert.doesNotMatch(markup,/route-sketch-plane|<svg viewBox="0 0 600 300"/);
+ const backups=ui.backupOptionsPanel('2099-04-01');
+ assert.match(backups,/<details class="backup-options"><summary>/);assert.doesNotMatch(backups,/<details[^>]*\bopen\b|<button|undefined/);
+ assert.ok(backups.includes(language==='en'?'Lantern Workshop':'灯笼工坊'));
+ assert.ok(!backups.includes(language==='en'?'Signal Terrace':'信号台露台'));
+ assert.equal(ui.backupOptionsPanel('2099-04-04'),'');
 }
+const mixed=copy(result.data);mixed.sections.overview.backupOptions[1].evidence='unverified';ui.fixture=mixed;vm.runInContext('tripData=fixture;',ui);
+assert.match(ui.backupOptionsPanel('2099-04-01'),/虚构/,'Mixed pools still label fictional options');
+ui.fixture=result.data;vm.runInContext('tripData=fixture;',ui);
 // Exercise the map adapter with synthetic Leaflet I/O, not a browser capture.
 const mapCalls={markers:[],lines:[],tiles:{},clicked:null},mapTarget=node(),mapStatus=node();
 ui.document.getElementById=id=>id==='overview-route-map'?mapTarget:mapStatus;
@@ -74,7 +93,25 @@ for(const mutate of [
  e=>e.sharedProfiles.Users[0].push('Credentials'),e=>e.tabs.Stays[1][8]='-1',
  e=>e.tabs['Trip setup'].push(['Unreviewed setting','Ignored content','']),
  e=>e.tabs['Place coordinates'][1][1]='NaN',
+ e=>e.tabs['Backup options'][0].push('Unknown'),
+ e=>e.tabs['Backup options'][1][4]='0',
+ e=>e.tabs['Backup options'][1][4]='1.5',
+ e=>{e.tabs['Backup options'][1][2]='day-3';e.tabs['Backup options'][1][3]='day-1';},
+ e=>e.tabs['Backup options'][1][3]='missing-day',
+ e=>e.tabs['Backup options'][1][2]='unknown',
+ e=>e.tabs['Backup options'][1][1]='example-museum',
+ e=>e.tabs['Backup options'][1][1]='example-park',
+ e=>e.tabs['Backup options'][1][1]='missing-place',
+ e=>e.tabs['Backup options'][1][6]='',
+ e=>e.tabs['Backup options'][1][8]='invented',
+ e=>e.tabs['Backup options'][1][9]='http://example.org',
+ e=>e.tabs['Backup options'][2][1]=e.tabs['Backup options'][1][1],
+ e=>e.tabs.Places.find(r=>r[8]==='lantern-workshop')[7]='other-city',
+ e=>e.tabs['Backup options'].push(e.tabs['Backup options'][1]),
 ]){const bad=copy(first);mutate(bad);assert.throws(()=>feed.read(bad,options));}
+for(const mutate of [e=>e.tabs['Backup options'].pop(),e=>e.tabs['Backup options'][1][6]='',e=>delete e.tabs['Backup options']]){
+ const bad=copy(first);mutate(bad);assert.throws(()=>feed.prepare(bad,{...copy(bad),retrievedAt:second.retrievedAt},baseline,options),'Backup loss must fail preservation/schema');
+}
 assert.throws(()=>feed.read(first),'Flight disclosure requires an explicit service policy');
 assert.throws(()=>feed.prepare(first,second,null,options));
 assert.throws(()=>feed.prepare(first,first,baseline,options));
@@ -116,6 +153,7 @@ let batchReads=0;context.Sheets={Spreadsheets:{Values:{batchGet:(id,{ranges})=>{
 vm.runInContext(fs.readFileSync(path.join(generated,'Validators.gs'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(generated,'TableSources.gs'),'utf8'),context);
 const compiled=copy(context.tableCatalog_('demo',book));assert.equal(compiled.days.flatMap(d=>d.stops).length,37);
+assert.equal(compiled.sections.overview.backupOptions.length,4);
 assert.equal(batchReads,4,'Two complete reads use four value batches, not one RPC per tab');
 assert.equal(compiled.sections.overview.participants.length,4);
 assert.equal(context.tableConfig_('unregistered'),null);

@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed routeMap',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed routeMap backupOptions',
+  'overview.backupOptions[]': 'id placeId name city dates minutes setting note evidence source',
   'overview.routeMap': 'points links',
   'overview.routeMap.points[]': 'id name latitude longitude status kind nights dates',
   'overview.routeMap.links[]': 'from to date mode verified',
@@ -400,6 +401,21 @@ function sectionKeys(sections, trip, options) {
       if (name === 'overview' && value.dailyTopics !== undefined) assert.equal(value.dailyTopics, 'required', 'Unsupported daily topic policy');
       if (name === 'overview' && value.attractionPhotos !== undefined) assert.equal(value.attractionPhotos, 'required', 'Unsupported attraction photo policy');
       if (name === 'overview' && value.flightPortraits !== undefined) assert.equal(value.flightPortraits, 'required', 'Unsupported flight portrait policy');
+      if(name==='overview'&&value.backupOptions!==undefined){
+        assert.ok(Array.isArray(value.backupOptions)&&value.backupOptions.length<=100,'Invalid backup options');
+        const ids=new Set(),places=new Set(),days=new Set(Object.keys(sections.route??{}));
+        for(const option of value.backupOptions){
+          for(const id of [option.id,option.placeId])assert.match(id??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid backup identity');
+          assert.ok(!ids.has(option.id)&&!places.has(option.placeId),'Duplicate backup identity/place');ids.add(option.id);places.add(option.placeId);
+          pair(option.name,'Backup name');pair(option.city,'Backup city');pair(option.note,'Backup note');
+          assert.ok(Array.isArray(option.dates)&&option.dates.length>0&&new Set(option.dates).size===option.dates.length,'Invalid backup candidate dates');
+          for(const d of option.dates){date(d,'Backup candidate date');assert.ok(days.has(d),'Backup date outside itinerary');}
+          assert.ok(Number.isSafeInteger(option.minutes)&&option.minutes>0&&option.minutes<=1440,'Invalid backup duration');
+          assert.ok(['indoor','outdoor','mixed'].includes(option.setting)&&['synthetic','unverified','verified'].includes(option.evidence),'Invalid backup setting/evidence');
+          assert.equal(typeof option.source,'string','Invalid backup evidence URL');
+          const source=new URL(option.source);assert.ok(source.protocol==='https:'&&!source.username&&!source.password,'Invalid backup evidence URL');
+        }
+      }
       if(name==='overview'&&value.routeMap!==undefined){
         const map=value.routeMap,ids=new Set();
         assert.ok(map&&Array.isArray(map.points)&&map.points.length>0&&map.points.length<=100&&Array.isArray(map.links)&&map.links.length<=500,'Invalid overview route map');

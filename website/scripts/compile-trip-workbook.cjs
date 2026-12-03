@@ -7,7 +7,7 @@ const pair = (row, en, zh) => [row[en], row[zh]];
 const types = {flight:['Flight','航班'],transfer:['Transfer','接送'],rest:['Rest','休息'],attraction:['Visit','参观'],lunch:['Food','用餐'],dinner:['Food','用餐'],hotel_return:['Stay','住宿'],check_out:['Stay','住宿']};
 const themeLabels = {customs:['Culture and customs','文化与习俗'],architecture:['Architecture','建筑'],history:['History','历史'],geography:['Geography','地理'],food:['Food','美食'],attractions:['Attractions','景点']};
 const clockEnd = (start, minutes) => { const n=Number(start.slice(0,2))*60+Number(start.slice(3))+minutes; return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'); };
-function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins} = {}) {
+function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOptions=[]} = {}) {
   const membership=sharedProfiles?require('./registry-users.cjs').join(tabs,sharedProfiles):null;
   if(membership)tabs=membership.tabs;
   const model=read(tabs), t=model.tables;
@@ -31,6 +31,7 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins} = {}) {
   }
   for(const event of model.events)assert.ok(groups.has(event.Party),'Unprepared event party');
   const trip={days:[],sections:{overview:{title:[name,nameZh],mapProvider:'google',flightPortraits:'required',participants:t.Participants.map(p=>({id:p['Participant ID'],name:pair(p,'Name','姓名'),...(p['Portrait asset']?{image:p['Portrait asset']}:{})}))},route:{},arrival:{},stays:{},bookings:{flights:[]}},images:{},schedules:{}};
+  if(backupOptions.length)trip.sections.overview.backupOptions=backupOptions;
   for(const [setting,key]of [['Data feed endpoint','dataFeed'],['Dinner votes endpoint','dinnerVoting']])if(settings.get(setting))trip.sections.overview[key]={endpoint:settings.get(setting)};
   for(const media of t.Media)trip.images[media['Asset ID']]={path:media.URL,alt:pair(media,'Alt','替代文字'),credit:media.Credit,source:media['Source URL']};
   const costByStay=new Map(model.costs.map(c=>[c.stayId,c.cost]));

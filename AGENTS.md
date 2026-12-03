@@ -62,6 +62,14 @@ External source changes still require fresh final checks; never promise that a
 prompt alone guarantees an external service will succeed.
 
 ## Itinerary rules
+Keep backup attractions in the trip Sheet's separate optional pool, with stable
+identities, source-owned candidate city/day windows, visit lengths, bilingual
+notes and evidence. They stay outside the active timeline until chosen through
+the reviewed scheduling workflow. Candidate windows do not certify availability.
+Do not duplicate a place already retained in Plan, including skipped/deferred
+items. Selection must retain displaced originals and protect meals, hotel
+endpoints and fixed transport; a selected profile is never edit permission.
+
 Follow [low-friction travel changes](docs/low-friction-operations.md): proceed with routine authorized changes, preserve reversible scheduling/skip history, and ask only about meaningful unresolved conflicts or new destructive changes. Existing user approval persists; a fresh digest requires an exact scoped evidence review and correctly bound approval, not automatic repeat permission. Keep current schema/privacy strict, handle historical compatibility separately, and establish baseline provenance. The document also records the approved future two-editor immediate-save and automatic-data-refresh target; current queue-only/static behavior remains unchanged until implemented and verified.
 
 Every day must account for lunch and dinner, normally both sit-down meals.

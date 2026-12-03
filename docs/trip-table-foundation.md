@@ -26,6 +26,17 @@ The dummy's coordinates are explicitly fictional; they are not travel research.
 Plan origins retains each stable Event ID's original Day ID. Reordering or moving
 an event must not rewrite its original reference. It does not enable scheduling.
 
+Backup options is an optional separate attraction pool. Places owns each name and
+city once; the pool owns stable Option/Place IDs, candidate From/Until day IDs,
+visit minutes, indoor/outdoor/mixed setting, bilingual notes, evidence status and
+source URL. Candidate days must remain within the place's city and do not certify
+opening hours or scheduling feasibility. Duplicate places already retained in Plan
+(including skipped/optional/deferred events) are rejected. A collapsed section
+shows applicable choices outside the timeline; they do not enter active route
+maps or add time slots. No promotion/swap control or write-back is enabled.
+Future selection must retain displaced originals and check hours, transfers,
+meals, hotel endpoints, fixed bookings and reversible scheduling history.
+
 Trip setup accepts optional `Data feed endpoint`, `Quiz results endpoint` and
 `Dinner votes endpoint` settings, each containing an actually verified deployment
 URL. Absent/blank settings leave the corresponding service disabled. Unknown
@@ -75,6 +86,8 @@ Dummy: `1pdTdGp4cdbzhH67KXUbftrlMc6hicQmrEswirOH86sU`.
 | Dummy | Trip setup!B7:C7 | Explicit preview source version and boundary |
 | Dummy | Place coordinates!A1:E6 | Five synthetic locations, header note, frozen header and readable widths; exact values read back |
 | Dummy | Plan origins!A1:B38 | All 37 Event IDs and their original days; verified against a fresh unchanged Plan read |
+| Dummy | Places!A14:I17; Backup options!A1:J5 | Four explicitly fictional choices, bilingual notes, visit lengths and candidate days; original Places/Plan retained |
+| Registry | Website Schema!A66:C67 | Backup pool contract and rendering/preservation boundaries |
 
 Two later independent complete reads of all 28 dummy tabs and the Registry profile
 directory matched in authoritative/public revisions. The comparison against the
@@ -82,6 +95,12 @@ retained pre-extension private source passed with all 37 events, 3 flights,
 10 passenger rows, 2 stays, 7 articles, 60 questions and 2 ballots retained.
 Schema and public privacy checks passed. This is dummy-source evidence, not
 real-trip release evidence, a live Google endpoint or browser QA.
+
+The backup extension adds the 29th dummy tab. Its paired full reads preserve all
+37 Plan events, 3 flights, 10 passenger rows, 2 stays, 7 articles, 60 questions
+and both ballots against the retained pre-extension source. Backup options are
+source records, not a renderer fallback; editing their prepared Sheet fields
+changes the next compiled snapshot. Automatic refresh remains inactive.
 
 The refreshed local snapshot is http://127.0.0.1:8082/demo/ . It deliberately
 states that live sync is absent. Refreshing that static page alone does not read
