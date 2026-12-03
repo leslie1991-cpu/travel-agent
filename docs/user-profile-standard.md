@@ -1,5 +1,45 @@
 # Shared traveller profile
 
+## Target profile panel
+
+Leslie requested that clicking a profile picture open a popup with a larger
+portrait, personal stats, a quiz scoreboard and trips attended. This is the
+proposed design direction for the shared-source redesign, not implemented/live
+behavior. The existing chooser and state-isolation rules below stay in force
+until the replacement is implemented and verified.
+
+For a selected person, open one compact, keyboard-accessible panel: larger shared
+portrait and readable name; a restrained quiz summary; completed/upcoming trip
+list; and the current trip's quiz leaderboard. Keep Switch person and Guest
+available without making the whole panel another identity picker. A Guest opens
+the chooser with no fabricated personal stats. Preserve Escape/outside-click,
+focus return, one-open-header-panel behavior, mobile reflow, both languages and
+themes. Use the shared typography/spacing roles and an accessible close control;
+avoid oversized stat cards, decorative empty space and all-caps labels.
+
+Names/portraits come from shared People. Trip lists join each trip's participant
+references and canonical dates. A past date plus a planned roster entry does not
+prove attendance: only source-confirmed participation may count as attended.
+Retain planned/cancelled/unconfirmed distinctions. Completed travel-history
+places belong to the person explicitly linked in that source; do not attribute
+one person's visits to every profile.
+
+Quiz completion, best scores and ranking derive from validated per-trip/theme
+results, never editable counters in People. Identify the trip and result scope.
+Browser-local progress remains labelled as local, and missing shared records
+must not imply that someone never participated. Use acknowledged service results
+for shared comparisons; do not invent a cross-trip rank by summing incompatible
+banks. Preserve fingerprints, historical themes, ties and existing retry/outbox
+isolation. Switching who is viewed must not transfer answers, votes or progress.
+
+The first implementation must distinguish available local/current-trip stats
+from unavailable cross-trip/shared data. Do not claim a global profile dashboard
+is connected before the shared-profile join and results services are verified.
+Opening or selecting a profile never grants editor permissions. This proposal
+does not authorize publishing or changing real attendance/results data.
+
+## Existing profile chooser
+
 The header's profile control sits immediately left of the hamburger. A new
 browser starts as Guest / 访客: a dotted circle containing a quiet head-and-shoulders silhouette and a compact label.
 Opening it offers Guest and the current trip's prepared `overview.participants`

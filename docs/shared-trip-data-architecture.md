@@ -48,6 +48,14 @@ booking-specific IDs exactly; they are booking evidence, not duplicate profile
 display fields. Use explicit prepared links to the shared person, never infer
 identity from matching names.
 
+The [target profile popup](user-profile-standard.md#target-profile-panel) joins
+these sources to show the larger portrait, personal quiz results, trips attended
+and upcoming trips. Record participation/attendance separately from scheduling:
+an old date and a roster entry alone do not establish that the person attended.
+Keep quiz scores and attendance counters derived; do not maintain copies in
+People. Local-only results must remain visibly distinct from acknowledged shared
+results, and unprepared data is unknown rather than a fabricated zero.
+
 Trip-specific media remain here; shared portraits belong to the shared profile
 source. GitHub/site assets own the image/artwork files. Sheets owns the selecting
 references, captions and content metadata. Do not create another asset database
