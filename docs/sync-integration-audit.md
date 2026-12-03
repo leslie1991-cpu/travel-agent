@@ -1,5 +1,8 @@
 # Website–Sheets integration audit
 
+> Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
+
+
 Read-only audit on 2 December 2026, against release branch commit `d5c257f`.
 This is planning evidence, not a release certificate or an implementation.
 The approved behavior is defined in [low-friction operations](low-friction-operations.md).

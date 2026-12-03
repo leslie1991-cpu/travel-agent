@@ -7,6 +7,27 @@ This repository contains travel-agent knowledge and the Emilie Travel applicatio
 
 Leslie's standing instruction: "u shuld go ahead and change sheets if deem fit". Make necessary Google Sheets edits within the active task without asking for routine confirmation or deferring edits to Work chat. Inspect current cells, preserve newer edits and existing itinerary requirements, reread every write, and run the relevant schema/privacy/preservation checks. Report the exact cells changed. A later explicit task-specific restriction takes precedence. This authorization does not waive the itinerary-removal rules below or authorize merging or publishing; publishing still requires an explicit instruction.
 
+## Connector diagnostics and access claims
+
+LEARN! lesson: a failed operation is not evidence that the whole connector or
+workbook is inaccessible. Before declaring an access blocker, test relevant
+independent supported operations: file metadata, workbook structure and direct
+reads of known tab titles. A failing tab-list call does not prevent using a
+successful named-tab call. Reuse working authorized paths without repeat user
+permission. Do not retry the same failing call as the only diagnostic step.
+
+Distinguish task authorization, metadata access, content reads and actual writes.
+Do not assert missing sharing, a wrong account or expired authentication from a
+generic `notFound`; report the exact failed operation and keep the root cause
+unverified unless evidence establishes it. Do not ask the user to reconnect or
+change permissions until that remedy is supported. Verify a write only through
+a necessary authorized mutation and read-back, never an arbitrary probe.
+
+When another operation succeeds, immediately correct prior broad blocker claims
+and current status/handover documents, retaining earlier errors as dated
+history. State which workbook was edited and distinguish implementation from
+actual source changes. See [the connector diagnostic record](docs/connector-diagnostics.md).
+
 ## Agent responsibilities and financial sources
 
 Google Sheets is the authoritative trip-data interface between Normal Chat and Codex. Normal Chat / Leslie Travel Agent handles Gmail, confirmation retrieval and interpretation, cancellations and superseded bookings, reservation evidence, travel research, itinerary planning, flight/accommodation/insurance data preparation, financial source interpretation, source-data updates and read-back verification. Codex reads the prepared live Sheets and handles application architecture, schemas, reusable rendering, UI/UX, validation, regression tests, privacy/preservation checks and GitHub/PR preparation. Codex must not attempt Gmail access, request email access or independently reconstruct missing bookings. Report missing, malformed or conflicting data to Normal Chat with the exact trip, hotel key, cell and field. Work Chat handles the existing Sites publication workflow after required checks and explicit authorization. Standing Sheets authorization still covers necessary schema/documentation and implementation-related edits; it does not transfer booking research or data-preparation ownership to Codex.
@@ -184,7 +205,7 @@ is Unknown, never guessed from a month. Preserve historical month/planner fields
 and distinguish website availability from travel status. After exact source
 migration and reader cutover are verified, retire the second editable Past Trips
 tab; runtime filtered lists may remain derived views. Do not drop old trip rows
-or switch production readers merely to hide the current Registry access blocker.
+or switch production readers merely to hide a failed connector operation.
 
 Leslie's instruction: "move users to Registry level". The existing shared
 Registry workbook owns the canonical Users directory and shared portrait

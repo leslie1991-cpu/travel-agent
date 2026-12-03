@@ -14,6 +14,15 @@ Bring genuinely new conflicts or unexplained destructive changes to the user.
 ## Before Any Write
 Read spreadsheet metadata, target tab, headers, nearby rows, formulas and validations where relevant. Determine formula-derived fields, manually entered fields, sorted/calculated fields and dropdown-controlled fields.
 
+## Connector diagnostics
+Follow AGENTS.md's "Connector diagnostics and access claims". A failed listing
+does not establish a workbook-wide access failure. Test metadata/structure and
+known-tab reads, use working authorized calls, distinguish read/write evidence,
+and correct stale blocker reports. Do not ask the user to change sharing or
+reconnect without evidence supporting that remedy. Necessary source writes still
+require inspection, preservation and read-back; do not use arbitrary writes as
+permission probes.
+
 ## Formula Preservation
 If nearby rows contain formulas, copy/adapt the formula pattern. Never replace calculated cells with values just because the visible output looks correct.
 

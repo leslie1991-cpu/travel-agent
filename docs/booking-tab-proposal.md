@@ -1,5 +1,8 @@
 # Booking tab research and approved design
 
+> Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
+
+
 Leslie approved **Option B — collapsible sections** on 2 December 2026 for both
 trips. The production implementation follows [the booking tab standard](booking-tab-standard.md).
 The research and original alternatives below remain as the design rationale;

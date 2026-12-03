@@ -68,7 +68,7 @@ particular:
 - The Registry-owned Users join is implemented and tested for preview inputs;
   the actual Sheet migration and production membership cutover are unfinished.
   The live dummy Sheet and current preview still use the retained local People
-  source until Registry access and shared write/read-back work. See
+  source until the shared directory is written and read back. See
   [Registry users](registry-users.md).
 - City-wide reading currently appears inside the arrival context disclosure.
   A dedicated, compact reading presentation needs further review.
@@ -89,10 +89,12 @@ published pages and deployment remain untouched by this experiment.
 
 Leslie explicitly authorized editing the existing shared workbook
 `10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M`, linking tab `574396655`.
-The connector's metadata read returned `notFound` on 3 December. No edits were
-made there. Do not replace or clear its existing Registry/Schema content based
-on an assumption that the workbook is unused. Continue the architecture in
-`shared-trip-data-architecture.md` when authenticated access is available.
+The tab-list operation returned `notFound`, but subsequent direct metadata,
+structure and named-tab reads succeeded. The earlier broad access blocker was
+incorrect; see [connector diagnostics](connector-diagnostics.md). No edits were
+made there in this experiment. Do not replace or clear existing Registry/Schema
+content based on an assumption that the workbook is unused. Continue through
+the working named-tab operations under `shared-trip-data-architecture.md`.
 
 PR #11 remains a development draft. No merge, Sites publication or Google
 service deployment is authorized by this local rendering experiment. Keep

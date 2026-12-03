@@ -1,5 +1,8 @@
 # Integration backlog — 3 December 2026
 
+> Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
+
+
 Work continues in draft PR #11. No merge, Google deployment or Sites publication
 has occurred. v74 is the user-reported live version; this session has not verified
 live-site content. Restricted-access review stays paused.

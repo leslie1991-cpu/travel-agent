@@ -54,15 +54,17 @@ Tests verify one shared-name edit reaching two trip inputs, exact unchanged
 public output, retained profile IDs and no export of unrelated directory users.
 The production importer/services still require their coordinated cutover.
 
-## Actual Sheet migration: blocked on access
+## Actual Sheet migration: pending implementation
 
-The metadata read for shared workbook
-`10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M` still returns connector
-`notFound` on 3 December 2026. No shared Users/Profile media tabs were written,
-no trip People records were removed, and no real itinerary data changed in
-this task. Do not describe the source migration as complete.
+For shared workbook `10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M`,
+the tab-list operation returns `notFound`, but metadata, structure and direct
+named-tab reads succeed. The earlier workbook-wide access diagnosis was too
+broad; see [connector diagnostics](connector-diagnostics.md). No shared
+Users/Profile media tabs have yet been written and no trip People records were
+removed. Do not describe the source migration as complete or as blocked on
+confirmed workbook-wide read permissions.
 
-When access works:
+Continue through the working targeted operations:
 
 1. Read all existing Registry tabs and relevant trip source tables; preserve
    existing Registry, Schema and Past Trips records.

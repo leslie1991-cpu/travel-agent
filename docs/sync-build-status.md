@@ -1,5 +1,8 @@
 # Integration build status
 
+> Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
+
+
 This updates the historical [read-only audit](sync-integration-audit.md).
 Leslie subsequently authorized implementation. Code is on a separate feature
 branch based on merged PR #10 (`a8d4621`). No service deployment or Sites

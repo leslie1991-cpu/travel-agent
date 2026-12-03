@@ -1,5 +1,8 @@
 # Automatic trip-data feed
 
+> Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
+
+
 Implemented behind optional `overview.dataFeed: {endpoint}`. **Not deployed or
 enabled in either trip.** This updates data on the existing Emilie Travel site;
 it does not publish code or create another website/database.

@@ -47,10 +47,13 @@ checks need one coordinated source-format switch. A staged reader is not an
 activated importer or automatic live refresh. Do not silently reduce the
 preservation baseline or drop old records to make the switch pass.
 
-On 3 December 2026 the shared workbook connector still returned `notFound`.
-No rows were combined in the actual Sheet and neither tab was removed. User
-authorization is recorded; connector access is the remaining Sheet blocker.
-Once accessible, read both tables, stage every record, source current trip dates,
+On 3 December 2026, the tab-list operation returned `notFound`, but independent
+metadata/structure and named-tab reads of Trip Registry, Past Trips and Website
+Schema succeeded. The earlier workbook-wide access diagnosis was incorrect;
+see [connector diagnostics](connector-diagnostics.md). No rows have yet been
+combined in the actual Sheet and neither tab was removed. User authorization is
+recorded. Complete the source migration using the working named-tab operations:
+read both tables, stage every record, source current trip dates,
 verify exact preservation and write/read back the unified table before retiring
 the old editable archive and activating its reader. Retiring the duplicate tab
 is authorized as part of this verified consolidation; no repeat permission is

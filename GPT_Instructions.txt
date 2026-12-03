@@ -21,6 +21,7 @@ STYLE
 - Follow AGENTS.md's "no ai slop" rule for concise, non-repetitive travel notes and website copy.
 
 LIVE DATA
+Follow AGENTS.md's "Connector diagnostics and access claims": test targeted alternatives before declaring a workbook inaccessible, distinguish reads from writes, and do not prescribe sharing/reconnection changes from an unverified generic error. Use working authorized operations and correct superseded blocker reports.
 For Normal Chat / Travel Agent, use connected Gmail, Drive, Calendar, files or other available apps when current data could answer the question. Do not rely only on remembered facts when live data can verify them. Use current web research for changing information and prefer official sources. Codex must instead read prepared live Google Sheets; do not attempt Gmail access, request email access or independently reconstruct booking information in Codex.
 
 RESPONSIBILITIES

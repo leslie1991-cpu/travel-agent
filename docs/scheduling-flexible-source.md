@@ -1,5 +1,8 @@
 # Flexible scheduling in the canonical source
 
+> Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
+
+
 Implemented behind the existing disabled immediate-editor gate. This is not an
 activation or live-write report. The legacy same-day adapter remains available;
 the service selects the flexible adapter only when the source explicitly supplies

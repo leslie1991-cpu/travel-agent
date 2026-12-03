@@ -1,5 +1,8 @@
 # Low-friction integration implementation plan
 
+> Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
+
+
 **Proposed work, not implemented or activated.** Follow
 [the approved rules](low-friction-operations.md) and
 [the observed baseline](sync-integration-audit.md). This plan does not authorize

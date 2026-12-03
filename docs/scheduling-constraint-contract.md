@@ -1,5 +1,8 @@
 # Scheduling constraint contract — source preparation and remaining adapter
 
+> Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
+
+
 The pure engine in `website/scripts/schedule-constraints.cjs` is implemented and
 tested. It is **not itself an applied Sheet transaction or live itinerary editor**.
 The default Google service still writes Schedule Requests only. A subsequently
