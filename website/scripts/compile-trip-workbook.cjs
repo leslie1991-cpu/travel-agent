@@ -115,6 +115,7 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOpt
     }
     trip.days.push(day);trip.sections.route[d.Date]=route;
   }
+  for(const e of model.events){const original=origins?.get(e['Event ID']);if(original&&original!==e['Day ID']){const from=t.Days.find(d=>d['Day ID']===original).Date;trip.sections.route[from].scheduleAdjusted=true;trip.sections.route[e.date].scheduleAdjusted=true;}}
   // City-wide reading has no stop of its own. Keep it in the first day's
   // context disclosure, preserving the whole article, not invented subheadings.
   const unattached=t.Reading.filter(a=>!articleLocations.has(a['Article ID']));
@@ -148,8 +149,8 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOpt
     const ids=new Set(points.map(p=>p.id));
     const links=tabs['Travel links'].slice(1).filter(row=>row.some(v=>v!==''&&v!=null)).map(([from,to,day,minutes,mode,status,source])=>{
       const date=t.Days.find(d=>d['Day ID']===day)?.Date;
-      assert.ok(places.has(from)&&places.has(to)&&date&&Number.isSafeInteger(Number(minutes))&&Number(minutes)>0,'Invalid travel link reference or allowance');
-      assert.ok(['walk','taxi','train','bus','ferry','flight'].includes(mode)&&['unverified','verified','expired'].includes(status),'Invalid travel link mode or evidence status');
+      assert.ok(places.has(from)&&places.has(to)&&date&&Number.isSafeInteger(Number(minutes))&&(Number(minutes)>0||status==='synthetic'&&Number(minutes)===0),'Invalid travel link reference or allowance');
+      assert.ok(['walk','taxi','train','bus','ferry','flight'].includes(mode)&&['unverified','verified','expired','synthetic'].includes(status),'Invalid travel link mode or evidence status');
       assert.ok(new URL(source).protocol==='https:','Invalid travel link evidence URL');
       return {from,to,date,mode,verified:status==='verified'};
     }).filter(link=>ids.has(link.from)&&ids.has(link.to)&&points.find(p=>p.id===link.from).dates.includes(link.date)&&points.find(p=>p.id===link.to).dates.includes(link.date));

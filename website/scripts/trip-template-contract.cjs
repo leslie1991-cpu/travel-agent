@@ -4,6 +4,10 @@ const {order,layouts,demo}=require('./trip-workbook-demo.cjs');
 const {headers:profileHeaders}=require('./registry-users.cjs');
 const version='trip-tables-preview-1';
 const extensions={
+ 'Meal exceptions':['Event ID','Reason','原因','Evidence status','Source URL'],
+ 'Schedule days':['Day ID','Start','End','Start place','End place'],
+ 'Schedule policy':['Setting','Value'],
+ 'Schedule followers':['Event ID','Follows','Offset minutes'],
  'Flight services':['Flight ID','Check-in URL'],
  Participants:profileHeaders.Participants,
  'Place coordinates':['Place ID','Latitude','Longitude','Status','Source URL'],
@@ -14,6 +18,7 @@ const extensions={
 const identities={Plan:[12],Days:[7],Places:[8],Flights:[6],'Flight Groups':[2],Passengers:[4,5],Stays:[13],Reservations:[8],Reading:[7],Media:[0],Photos:[0,2],People:[3],Groups:[0,1],'Dinner Choices':[7],'Quiz Questions':[0],Documents:[0],Availability:[0,1],'Travel links':[0,1,2],'Trip setup':[0],Participants:[0],'Place coordinates':[0],'Plan origins':[0],'Backup options':[0]};
 identities['Lunch Choices']=[7];
 identities['Flight services']=[0];
+Object.assign(identities,{'Meal exceptions':[0],'Schedule days':[0],'Schedule policy':[0],'Schedule followers':[0]});
 const sourceTables=Object.keys(identities);
 const derivedTables=order.filter(name=>!sourceTables.includes(name));
 const identity=(name,row)=>JSON.stringify(identities[name].map(c=>String(row[c]??'')));

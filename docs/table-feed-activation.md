@@ -83,7 +83,7 @@ With approved browser access, prove:
 - Profile switching never transfers answers/votes or grants editor permissions.
 - Phone/desktop, English/Chinese, light/dark, keyboard and text reflow work.
 
-Do not enable scheduling or migrate JP3/CN4 as part of this demo deployment.
+Read-only/results deployment does not enable scheduling or migrate JP3/CN4. The separately authenticated normalized editor is covered in [owner scheduling](schedule-editor.md#normalized-dummy-editor--3-december-2026); its activation gates remain independent.
 Actual deployment, public-host validation and real-trip migration remain separate
 from the passing synthetic Google-handler tests. Do not publish a dummy trip on
 the existing site without an explicit scope decision and the normal release gate.

@@ -209,3 +209,9 @@ with the existing finance query; hotel booking cost remains independent.
 Keep PR #11 draft. No merge, service deployment or Sites publication is authorized
 by this source-design step. Restricted review remains paused; external plugin
 synchronization remains pending until independently verified.
+
+## Parallel migration preparation
+
+Use [the normalized migration review](normalized-migration-review.md) to stage
+real-trip mappings while the dummy acceptance tests continue. Existing real-trip
+readers stay authoritative until full source/public parity and activation pass.

@@ -46,7 +46,7 @@ function auditAttractionWidgets(data, template) {
         for (const language of ['en', 'zh-Hans']) {
           document.documentElement.lang = language;
           const markup = vm.runInContext('routeStop(reviewFallback?{...translatedDay(reviewDay).stops[reviewIndex],sourceOrder:reviewIndex+1}:reviewOverlay,reviewIndex,translatedDay(reviewDay))', context);
-          const start = markup.lastIndexOf('<div class="stop timed-stop">');
+          const start = markup.lastIndexOf('<div class="stop timed-stop"');
           assert.ok(start >= 0 || markup.includes('class="journey-group"'), 'Guide did not use a shared timeline or journey card: ' + slug + '/' + day.date + '/' + index);
           const card = start >= 0 ? markup.slice(start) : markup;
           const summary = card.match(/<summary\b[^>]*>([\s\S]*?)<\/summary>/)?.[1] ?? '';

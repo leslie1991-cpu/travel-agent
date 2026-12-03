@@ -156,3 +156,25 @@ Website Schema!A71:C73 documents the URL, independent link/tick actions and loca
 completion scope; A68:C70 was preserved. No PDF or Drive permission was changed.
 The link/compact-row implementation remains in draft PR #11, with Google runtime
 activation and rendered browser verification still separate.
+
+
+## Scheduling rehearsal source — 3 December 2026
+
+The dummy now has 35 tabs. Schedule days!A1:E5, Schedule policy!A1:B4 and
+Schedule followers!A1:C4 were added and reread exactly. Availability!A1:J41 and
+Travel links!A1:G289 were prepared as explicitly fictional scheduling constraints
+and reread, including both paginated travel fragments. Existing Plan and original
+booking/content tables were not changed by this preparation. The earlier
+unverified dummy constraint examples were replaced by synthetic examples, never
+promoted to researched evidence. Source snapshots stay private.
+
+The actual demo page has the [normalized rehearsal editor](schedule-editor.md#normalized-dummy-editor--3-december-2026).
+It applies changes only to the loopback server's temporary preview. Google saving,
+automatic source refresh and browser verification are not active. The existing
+separate authenticated editor bundle now supports the normalized Plan source;
+activation requires the documented identity/protection/write/readback gates.
+Do not migrate or publish the dummy as a consequence of a successful rehearsal.
+
+Meal exceptions!A1:E5 was added and reread for all four fictional lunches. Availability retains a 90-minute initial Plan allowance but now permits 45–89 minutes with a bilingual synthetic short-break explanation; values below 45 remain invalid. This corrects the overly rigid demo minimum without changing any Plan times or real-trip constraints. Shared Website Schema!A74:C77 documents scheduling/migration boundaries.
+
+Two final independent evaluated reads of all 35 dummy tabs and the shared profile directory matched. Current schema, public privacy and source-preservation checks passed against the pre-scheduling capture, retaining all 37 events and 60 questions. Plan values stayed exactly unchanged. The source evidence is private; this is not Google-service activation or browser QA.

@@ -11,7 +11,7 @@ function walk(dir) {
 }
 walk(path.join(root,'dist'));
 // Emit module wrappers directly: Apps Script needs no Node runtime or eval.
-const modules = [...new Set(['import-website-data','source-workbook','website-schema','source-metadata','attraction-photos','itinerary-diff','privacy-check','export-policy','schedule-constraints','schedule-routes',...(entry==='schedule-service'?['schedule-source','schedule-flex','schedule-transactions']:[]),...(entry==='table-feed'?['workbook-prototype','trip-workbook-demo','registry-users','trip-template-contract','compile-trip-workbook','trip-feed']:[]),entry])];
+const modules = [...new Set(['import-website-data','source-workbook','website-schema','source-metadata','attraction-photos','itinerary-diff','privacy-check','export-policy','schedule-constraints','schedule-routes',...(entry==='schedule-service'?['schedule-source','schedule-flex','schedule-transactions']:[]),...(entry==='table-schedule'?['workbook-prototype','trip-workbook-demo','registry-users','trip-template-contract','compile-trip-workbook','trip-feed','table-feed','schedule-transactions']:[]),...(entry==='table-feed'?['workbook-prototype','trip-workbook-demo','registry-users','trip-template-contract','compile-trip-workbook','trip-feed']:[]),entry])];
 // core-js uses static CommonJS imports. Bundle without native build tools or
 // runtime eval so the output also runs in Google's V8 environment.
 const urlModules = new Map();

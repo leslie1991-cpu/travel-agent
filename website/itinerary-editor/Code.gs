@@ -18,15 +18,19 @@ function editorBook_(trip) {
   const properties = editorOwner_();
   const allowed = JSON.parse(properties.getProperty('EDITOR_TRIPS') || '[]');
   if (!Array.isArray(allowed) || !allowed.includes(trip) || !/^[a-z][a-z0-9-]{0,79}$/.test(trip)) throw new Error('Trip is not enabled for scheduling');
+  const config=typeof tableConfig_==='function'?tableConfig_(trip):null;
+  if(config){const book=SpreadsheetApp.openById(config.workbook),tab=book.getSheetByName('Plan');if(!tab)throw new Error('Plan tab missing');return {id:config.workbook,book,tab,trip,table:true,policy:properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS')==='true'};}
   const registry = Sheets.Spreadsheets.Values.get(EDITOR_REGISTRY, "'Trip Registry'!A:G").values || [];
   if (JSON.stringify(registry[0]) !== JSON.stringify(['Slug','Trip code','Name (EN)','Name (中文)','Flag','Time zone','Spreadsheet ID'])) throw new Error('Registry headers changed');
   const entries = registry.slice(1).filter(row => row[0] === trip);
   if (entries.length !== 1 || !/^[A-Za-z0-9_-]{20,100}$/.test(entries[0][6])) throw new Error('Trip Registry mapping unavailable');
   const book = SpreadsheetApp.openById(entries[0][6]), tab = book.getSheetByName('Website Data');
   if (!tab) throw new Error('Website Data tab missing');
-  return {id:entries[0][6],book,tab,policy:properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS') === 'true'};
+  return {id:entries[0][6],book,tab,trip,policy:properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS') === 'true'};
 }
+function editorAdapter_(book){return book.table?TableSchedule.factory(Date.now(),{publicFlightDetails:book.policy}):ImmediateSchedule.factory(book.trip||'',book.policy);}
 function editorRows_(book) {
+  if(book.table)return TableSchedule.encode(tableRead_(book.trip));
   return Sheets.Spreadsheets.Values.get(book.id,"'Website Data'!A:AF",{
     valueRenderOption:'UNFORMATTED_VALUE',dateTimeRenderOption:'FORMATTED_STRING'
   }).values || [];
@@ -44,6 +48,7 @@ function doGet(e) {
   const trip = String(e && e.parameter && e.parameter.trip || '');
   const book=editorBook_(trip),properties=editorOwner_();
   const immediate=properties.getProperty('EDITOR_IMMEDIATE_ENABLED')==='true';
+  if(book.table&&!immediate)throw new Error('Normalized scheduling requires separately verified immediate activation');
   if(immediate)editorImmediateGuard_(book);
   const page = HtmlService.createTemplateFromFile(immediate?'ImmediateEditor':'Editor');page.trip = trip;
   return page.evaluate().setTitle('Emilie Travel · Adjust schedule');
@@ -89,7 +94,7 @@ const EDITOR_HISTORY_HEADERS = ['Transaction ID','Trip','Request hash','Created 
 function editorImmediateGuard_(book) {
   const props=editorOwner_();
   if(props.getProperty('EDITOR_IMMEDIATE_ENABLED')!=='true'||props.getProperty('EDITOR_GRID_POLICY')!=='coordinator-only')throw new Error('Immediate scheduling is not activated; source coordination is required');
-  for(const name of ['Website Data',EDITOR_HISTORY_TAB]){
+  for(const name of (book.table?['Plan','Days','Availability','Travel links','Schedule days','Schedule policy','Schedule followers',...(book.book.getSheetByName('Meal exceptions')?['Meal exceptions']:[]),EDITOR_HISTORY_TAB]:['Website Data',EDITOR_HISTORY_TAB])){
     const tab=book.book.getSheetByName(name);
     const protectedSheet=tab&&tab.getProtections(SpreadsheetApp.ProtectionType.SHEET).find(protection=>
       protection.getDescription()==='Emilie Travel coordinated scheduling'&&!protection.isWarningOnly()&&!protection.canDomainEdit()&&!protection.getUnprotectedRanges().length);
@@ -127,7 +132,7 @@ function editorStorage_(book) {
     },
     abort:record=>Sheets.Spreadsheets.batchUpdate({requests:[historyRequest(record,'aborted')]},book.id),
     assertLiteral:writes=>{
-      const ranges=writes.map(write=>"'Website Data'!"+editorCell_(write.row,write.column));
+      const ranges=writes.map(write=>"'"+(book.table?'Plan':'Website Data')+"'!"+editorCell_(write.row,write.column));
       const result=Sheets.Spreadsheets.Values.batchGet(book.id,{ranges,valueRenderOption:'FORMULA'});
       if(!result.valueRanges||result.valueRanges.length!==writes.length)throw new Error('Formula check unavailable');
       for(const range of result.valueRanges){const value=range.values&&range.values[0]&&range.values[0][0];if(typeof value==='string'&&value.startsWith('='))throw new Error('Scheduling cannot overwrite a formula');}
@@ -142,7 +147,7 @@ function editorStorage_(book) {
 }
 function getImmediateEditor(trip) {
   const book=editorBook_(trip);editorImmediateGuard_(book);
-  const rows=editorRows_(book),adapter=ImmediateSchedule.factory(trip,book.policy);
+  const rows=editorRows_(book),adapter=editorAdapter_(book);
   const result=adapter.describe(rows);
   result.actorKey=ImmediateSchedule.digest({trip,email:Session.getActiveUser().getEmail().trim().toLowerCase()});
   result.history=editorHistory_(book).filter(item=>item.record.trip===trip&&item.record.state==='committed').map(item=>({id:item.record.id,createdAt:item.record.createdAt,undoOf:item.record.undoOf,cells:item.record.writes.map(write=>editorCell_(write.row,write.column))}));
@@ -154,20 +159,20 @@ function saveImmediateEditor(request) {
   try{
     const book=editorBook_(request&&request.trip),storage=editorStorage_(book);
     const actor=ImmediateSchedule.digest({trip:request.trip,email:Session.getActiveUser().getEmail().trim().toLowerCase()});
-    return ImmediateSchedule.run(storage,ImmediateSchedule.factory(request.trip,book.policy),request,actor);
+    return ImmediateSchedule.run(storage,editorAdapter_(book),request,actor);
   }finally{lock.releaseLock();}
 }
 // Manual operator setup, never invoked by doGet or a browser RPC. Run only after
 // source readiness and the coordinator-only editing policy have been reviewed.
 function setupImmediateScheduling_(trip) {
-  const book=editorBook_(trip);ImmediateSchedule.factory(trip,book.policy).describe(editorRows_(book));
+  const book=editorBook_(trip);editorAdapter_(book).describe(editorRows_(book));
   const props=editorOwner_();if(props.getProperty('EDITOR_GRID_POLICY')!=='coordinator-only')throw new Error('Review the coordinator-only editing policy first');
   const lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw new Error('Another save is in progress');
   try{
     if(book.book.getSheetByName(EDITOR_HISTORY_TAB))throw new Error('History already exists; never reset it');
     const allowed=JSON.parse(props.getProperty('EDITOR_EDITORS')||JSON.stringify([props.getProperty('EDITOR_OWNER')]));
     const tab=book.book.insertSheet(EDITOR_HISTORY_TAB);tab.getRange(1,1,1,EDITOR_HISTORY_HEADERS.length).setValues([EDITOR_HISTORY_HEADERS]);
-    for(const sheet of [book.tab,tab]){
+    for(const sheet of (book.table?['Plan','Days','Availability','Travel links','Schedule days','Schedule policy','Schedule followers',...(book.book.getSheetByName('Meal exceptions')?['Meal exceptions']:[])].map(name=>book.book.getSheetByName(name)).concat(tab):[book.tab,tab])){
       const protection=sheet.protect().setDescription('Emilie Travel coordinated scheduling');
       protection.setWarningOnly(false);protection.addEditors(allowed);
       const others=protection.getEditors().filter(user=>!allowed.includes(user.getEmail().trim().toLowerCase()));if(others.length)protection.removeEditors(others);

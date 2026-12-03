@@ -20,7 +20,12 @@ function build(tabs, outputDirectory, options) {
   const template=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8');
   fs.mkdirSync(path.join(target,'demo'),{recursive:true});
   let page=[...renderPages(result.data,template).values()][0];
-  page=page.replace('<main>','<main><aside style="padding:8px 12px;margin:8px 0;border:1px dashed var(--border);border-radius:8px;font-size:var(--text-label)">Fictional workbook preview · 虚构行程预览<br>Read-only snapshot; no live sync. Illustrations and document links are examples.</aside>');
+  if(options?.schedulePreview){
+   const q=JSON.stringify(options.schedulePreview).replace(/</g,'\\u003c');
+   page=page.replace('</head>','<style>'+fs.readFileSync(path.join(__dirname,'../src/schedule-preview.css'),'utf8')+'</style></head>');
+   page=page.replace('</body>','<script id="schedule-preview-config" type="application/json">'+q+'</script><script>'+fs.readFileSync(path.join(__dirname,'../src/schedule-preview.js'),'utf8')+'</script></body>');
+  }
+  page=page.replace('<main>','<main><aside style="padding:8px 12px;margin:8px 0;border:1px dashed var(--border);border-radius:8px;font-size:var(--text-label)">Fictional workbook preview · 虚构行程预览<br><span id="schedule-preview-notice">'+(options?.schedulePreview?'Try itinerary changes · preview only, not saved to Sheets.':'Read-only snapshot; no live sync.')+'</span> Illustrations and document links are examples.</aside>');
   fs.writeFileSync(path.join(target,'demo/index.html'),page);
   fs.writeFileSync(path.join(target,'index.html'),'<meta http-equiv="refresh" content="0;url=/demo/">');
   fs.writeFileSync(path.join(target,'preview-report.json'),JSON.stringify(result.report,null,2));

@@ -61,7 +61,7 @@ function validatePlan(plan,rules,now=Date.now()){
     let from=day.startPoint,end=clock(day.start);
     for(const stop of active){
       const link=rules.links.find(link=>link.date===day.date&&link.from===from&&link.to===stop.id);
-      assert.ok(link,'Connecting route allowance is unknown');assert.ok(end+link.minutes<=clock(stop.start),'Travel or activity overlap');
+      assert.ok(link,'Connecting route allowance is unknown');assert.ok(end+link.minutes<=clock(stop.start),'Travel or activity overlap: '+day.date+' '+from+' → '+stop.id);
       from=stop.id;end=clock(stop.start)+stop.minutes;
     }
     const last=rules.links.find(link=>link.date===day.date&&link.from===from&&link.to===day.endPoint);

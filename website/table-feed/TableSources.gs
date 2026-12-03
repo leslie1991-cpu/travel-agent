@@ -19,7 +19,7 @@ function tableRead_(trip){
  const book=SpreadsheetApp.openById(config.workbook),registry=SpreadsheetApp.openById(config.registry);
  const names=['Start','Daily view','Plan','Days','Booking view','Places','Flights','Flight Groups','Passengers','Stays','Reservations','Reading','Media','Photos','Groups','Dinner Choices','Quiz Questions','Documents','Availability','Travel links','Trip setup','Checks','Finance','Sync log'];
  const titles=new Set(book.getSheets().map(tab=>tab.getName()));
- for(const name of ['Participants','Place coordinates','Plan origins','Backup options','Lunch Choices','Flight services'])if(titles.has(name))names.push(name);
+ for(const name of ['Participants','Place coordinates','Plan origins','Backup options','Lunch Choices','Flight services','Schedule days','Schedule policy','Schedule followers','Meal exceptions'])if(titles.has(name))names.push(name);
  if(!titles.has('Participants'))names.push('People');
  const tabs=tableBatch_(book,names);
  let sharedProfiles;

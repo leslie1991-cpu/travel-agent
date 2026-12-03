@@ -147,8 +147,10 @@ node build.cjs
    open or overwrite the quiz project's code.
 2. Enable the Google Sheets API service (v4) in Services. With a standard Cloud
    project, enable the corresponding Google Sheets API there too.
-3. Copy `generated/Code.gs`, `generated/Validators.gs`, `generated/Editor.html`
-   and `generated/appsscript.json` into matching project files. Keep
+3. Copy `generated/Code.gs`, `generated/Validators.gs`, `generated/Schedule.gs`,
+   `generated/TableSchedule.gs`, `generated/TableSources.gs`, `generated/Editor.html`,
+   `generated/ImmediateEditor.html` and `generated/appsscript.json` into matching
+   project files. Keep
    `generated/URL-LICENSE.txt` with the distributed build as its MIT notice.
 4. Under Project Settings → Script Properties set:
    - `EDITOR_EDITORS`: JSON array of Leslie's and Emily's exact lowercase Google
@@ -275,3 +277,73 @@ IDs, unique route bindings and constraints, plus remaining source transaction
 work. The kernel's plans do not bypass the queue or mutate source. Do not claim
 that day moves, group skips or Undo are live until the production source adapter,
 write coordination, history/read-back and source/rendering gates are implemented.
+
+## Normalized dummy editor — 3 December 2026
+
+The actual `/demo/` page now has a loopback rehearsal editor, rather than sending
+people to the separate playground. Pencil and skip/restore actions belong to
+the shared card identity; meal and hotel-rest edits expose same-day timing only.
+The popup labels its fictional constraints and **Apply to preview** operation.
+**Save to Sheets** is disabled until the authenticated Google service is activated.
+Rehearsal changes live only in that server's memory, survive page reload while it
+runs, and reset when it restarts. They are never represented as Sheet writes or
+as another authoritative trip store. Display profiles do not grant permissions.
+
+Run against a private evaluated dummy source capture containing the prepared
+scheduling tables:
+
+```sh
+node website/scripts/serve-schedule-demo.cjs /private/dummy-source.json
+```
+
+The server binds only `127.0.0.1:8082`; POST operations require the matching Host,
+Origin and session token. It uses the same kernel, normalized Plan adapter and
+transaction coordinator as the generated Google package. It validates the whole
+plan before applying preview changes and supports exact-ID retries and Undo.
+Phone/desktop visual and keyboard review remain pending under the browser block.
+
+`table-schedule.cjs` binds the normalized Plan to the existing kernel. Its revision
+includes canonical trip dependencies and joined profiles, excluding retrieval
+clocks and derived view caches. It writes only Plan day/start/duration/state/order,
+retains original-day references, names, bilingual content and every source record,
+locks flights/transfers/check-out/split-party events, protects daily meals and
+keeps rest on its day. Prepared dinner followers move the hotel return together.
+Missing links, invalid windows, overlaps, expired constraints and conflicts fail.
+Whole-group flexible attractions may skip/restore or move in either direction
+inside their prepared city/stay windows. Backup promotion is still not implemented.
+
+Three readable source tabs complement the existing Availability and Travel links:
+
+| Tab | Columns |
+| --- | --- |
+| Meal exceptions (optional source) | Event ID, Reason, 原因, Evidence status, Source URL |
+| Schedule days | Day ID, Start, End, Start place, End place |
+| Schedule policy | Setting, Value: Evidence, Verified at, Valid until |
+| Schedule followers | Event ID, Follows, Offset minutes |
+
+The dummy's Evidence value is explicitly `synthetic-demo`; availability and route
+rows are `synthetic`. The preparation timestamp is not a claim of researched
+opening hours. Synthetic windows expire after seven days and never activate a
+real trip. Only same-day dinner → hotel-return followers are supported; arbitrary
+follower graphs or inferred real-trip constraints are rejected.
+
+The existing separate Google-authenticated editor package now includes
+`TableSchedule.gs` and `TableSources.gs`. Set reviewed `TABLE_TRIPS`, explicit
+`EDITOR_TRIPS=["demo"]`, the private two-editor allowlist and both reviewed public
+flight policy properties. The default immediate gate remains off. Owner-only
+`setupImmediateScheduling_('demo')` validates the source and prepares/protects
+Plan, Days, Availability, Travel links, all scheduling tabs, Meal exceptions and the existing
+transaction history contract. It refuses an existing history; never reset it.
+Raw owner grid edits still require maintenance coordination. Source and committed
+history marker share one atomic Sheets batch; formula checks and exact readback
+remain mandatory. Every RPC checks Google identity and activation/protection.
+The public quiz/food/read-only feed handlers acquire no itinerary write powers.
+
+Generated-Google RPC tests and actual loopback HTTP tests pass with synthetic I/O.
+There is **no deployed normalized editor**, no verified real Google login/write,
+no automatic Sheet refresh and no successful app-to-Sheet save established by
+these tests. The inline preview transport is not an authenticated production
+transport. Activation, host integration, both editor accounts/denied account,
+actual save/retry/readback, refresh and two-browser checks remain acceptance gates.
+
+A 90-minute lunch is the default, not an unconditional minimum. The dummy explicitly prepares a bilingual fictional short-break exception for 45–89 minutes and shows it beside the duration field. Sub-45-minute meals, omitted meals, unknown exceptions and real fixed conflicts remain blocked. The source Plan stays at 90 minutes until an edit is applied; this does not invent a real-trip booking constraint.
