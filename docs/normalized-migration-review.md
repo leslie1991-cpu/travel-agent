@@ -227,3 +227,57 @@ no browser attempt, production-source switch, automatic refresh, merge or
 publication is implied. Rich attraction guides/cards, remaining maps/artwork/
 climate, checklist/documents/private records, finance formula binding, the Registry
 join and full standalone reader/writer remain the next implementation work.
+
+
+## Complete attraction-guide entities — 3 December 2026
+
+`workbook-guides.cjs` adds explicit guide tables and complete schema coverage;
+these are editorial entities, not a property/value pivot. Independent review and
+synthetic tests covered original scalar/pair unions, two URL strings versus a
+bilingual pair, image-asset relationships, numeric ranges, physical row sorting,
+strict parent/card/order identities and twelve source-accepted null fields.
+
+| New tab after Migration prefix | Written range | Records |
+| --- | --- | --- |
+| Guides | A1:N24 | 23 |
+| Guide Sources | A1:F56 | 55 |
+| Guide Gallery | A1:H67 | 66 |
+| Guide Highlights | A1:N65 | 64 |
+| Highlight Assets | A1:H4 | 3 |
+| Guide Visits | A1:T6 | 5 |
+| Guide Booking | A1:N1 | 0 |
+| Guide Restaurants | A1:AB13 | 12 |
+| Guide Shops | A1:H1 | 0 |
+| Guide Alternatives | A1:G2 | 1 |
+| Guide Notes | A1:F100 | 99 |
+
+The restaurant entity needs 28 columns; expand a new tab beyond Google's default
+26-column capacity before writing the batch. Guides is visible; auxiliary tabs
+are hidden for navigation only. Every table was written with literal cells and
+read back exactly. Migration status!A1:B22 and Migration gaps!A1:F36 reflect this
+stage. No public/private source records or formulas were rewritten.
+
+The reusable connector read-back verifier now checks all **35 entity tables**
+together. Actual Google cells plus the unchanged remaining legacy fields reproduce
+original raw rows and full/public output with zero additions, removals,
+reschedules, modifications or deferrals. Original captions, photos, extended
+prose, verification caveats, visitor/booking information, restaurants, shops,
+alternatives and citations retain their separate identities and source values.
+No missing guide content was researched or invented.
+
+Remaining migration work is rich attraction card/display and split/parallel
+bindings, remaining maps/walking/artwork/climate, checklist/documents/private
+booking records, original finance formula binding, the Registry join and the
+full standalone reader/writer/refresh cutover. Editorial guide coverage does not
+mean those source families or real scheduling constraints are ready. Production
+Website Data and the existing site remain active. Real Google service activation,
+browser QA, CI at the new saved commit and release gates remain separate.
+
+
+Final guide-stage validation: all 57 Node 24 regression files and the existing
+release-render checks passed, as did documentation/link and diff whitespace
+checks. A final complete live source read still matched the original paired
+captures. All 35 actual entity-table read-backs passed the reusable verifier;
+raw source reconstruction and shared-renderer HTML matched byte for byte, and
+status/gaps read-back matched exactly. No new GitHub CI result, visual browser
+verification, source activation, automatic refresh or publication is claimed.

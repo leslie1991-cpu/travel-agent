@@ -6,10 +6,10 @@ const {digest,compareItineraries,enforcePreservation}=require('./itinerary-diff.
 const {importTrip}=require('./import-website-data.cjs');
 const {projectExport}=require('./export-policy.cjs');
 const {checkPrivacy}=require('./privacy-check.cjs');
-const converters={journeys:require('./workbook-journeys.cjs'),reading:require('./workbook-reading.cjs'),plan:require('./workbook-plan.cjs'),flights:require('./workbook-flights.cjs'),stays:require('./workbook-stays.cjs'),quizzes:require('./workbook-quizzes.cjs')};
+const converters={guides:require('./workbook-guides.cjs'),journeys:require('./workbook-journeys.cjs'),reading:require('./workbook-reading.cjs'),plan:require('./workbook-plan.cjs'),flights:require('./workbook-flights.cjs'),stays:require('./workbook-stays.cjs'),quizzes:require('./workbook-quizzes.cjs')};
 function names(rows){
  const configs=new Map(rows.slice(1).filter(r=>r[11]).map(r=>[r[11],JSON.parse(r[12])]));
- return ['plan',...([...configs].some(([k,v])=>/^(arrival|route) /.test(k)&&v.journey?.length)?['journeys']:[]),...([...configs].some(([k,v])=>/^(arrival|route) /.test(k)&&(v.cityGuide||v.regionGuide||v.topicGuides?.length))?['reading']:[]),...(configs.get('bookings')?.flights?['flights']:[]),...(configs.has('stays')?['stays']:[]),...(configs.get('overview')?.quiz||[...configs.keys()].some(k=>k.startsWith('quiz '))?['quizzes']:[])];
+ return ['plan',...([...configs].some(([k,v])=>/^route /.test(k)&&v.stops?.some(s=>s.guide))?['guides']:[]),...([...configs].some(([k,v])=>/^(arrival|route) /.test(k)&&v.journey?.length)?['journeys']:[]),...([...configs].some(([k,v])=>/^(arrival|route) /.test(k)&&(v.cityGuide||v.regionGuide||v.topicGuides?.length))?['reading']:[]),...(configs.get('bookings')?.flights?['flights']:[]),...(configs.has('stays')?['stays']:[]),...(configs.get('overview')?.quiz||[...configs.keys()].some(k=>k.startsWith('quiz '))?['quizzes']:[])];
 }
 function prepare(rows,trip){return {version:1,scope:'family-table-migration',trip,sourceRevision:digest(rows),stages:Object.fromEntries(names(rows).map(name=>[name,converters[name].prepare(rows,trip)]))};}
 function mergeCandidates(rows,trip,candidates){
@@ -72,7 +72,7 @@ function verifyParity(bundle,rows,trip){
  const preservation=enforcePreservation(compareItineraries(before,after));
  return {sourceDigest:digest(before),publicDigest:digest(projectExport(after)),preservation:preservation.counts,
   families:Object.keys(bundle.stages),tables:Object.fromEntries(Object.values(bundle.stages).flatMap(s=>Object.entries(s.tables).map(([name,rows])=>[name,rows.length-1]))),
-  complete:false,cutoverReady:false,remaining:['rich-card-and-guide-entities','remaining-map-bindings','artwork-and-climate','checklist-and-private-source-metadata','original-finance-binding','Registry-profile-join','full-normalized-source-reader','coordinated-writer-and-refresh','browser-and-release-verification']};
+  complete:false,cutoverReady:false,remaining:['rich-card-entities','remaining-map-bindings','artwork-and-climate','checklist-and-private-source-metadata','original-finance-binding','Registry-profile-join','full-normalized-source-reader','coordinated-writer-and-refresh','browser-and-release-verification']};
 }
 function sheetTables(bundle){
  const tables={};for(const stage of Object.values(bundle.stages))for(const [name,table]of Object.entries(stage.tables)){
