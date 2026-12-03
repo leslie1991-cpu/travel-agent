@@ -565,3 +565,49 @@ both independent final packets exactly. Those actual connector captures passed
 the generic Node loader; this is not direct authenticated Node HTTP access. The
 combined actual-source preview was rebuilt with China unchanged; both routes
 returned HTTP 200. Browser QA remains unrun. No private captures are committed.
+
+## China compact consolidation — 3 December 2026
+
+China now uses the same 14 functional domains as Japan: 104 typed logical tables
+in labelled sections, with 27 total workbook tabs. Its existing staged source
+matched the latest live Website Data before migration. A fresh complete formula
+inventory found no retained references to the superseded entity tabs and no
+formulas within those literal entity tables. No named ranges were present.
+
+All 14 replacement tabs received literal values and consistent formatting. Full
+actual read-back reconstructed every table exactly. A temporary summary edit at
+Compact Days!E6 reached the compiled renderer model, then was restored/read back.
+The staged tables were renamed to the final domain names; Migration status, gaps
+and Source layout became Status, Data issues and Source layout. Source layout!B23
+was updated; Status!A1:B40 provides current editing/activation guidance and links.
+Data issues findings remain intact. Website Data was hidden and remains unchanged.
+After another fresh comparison against all 104 originals, those superseded tabs
+were deleted. Final metadata confirms 27 tabs, no Migration/Compact/Retired names
+and the original Dashboard chart. Existing supplemental planner/views, financial
+records, result history, finance values and formulas remain.
+
+Two independent complete final reads match exactly: source
+`51d47e7daf75af167e3036b3e4166d3fa906e52d7fca2d3a198b338be6941901`, public
+`412eb7de16355b96e1cab96e01fded318bb868fb798451c14d892c844054c208`.
+Reviewed compact manifest:
+`d282775e0d3df68aada9e9fe63e406777f9bc7aaa5528f3e316d77a9a61aeefc`.
+See [the value-free range audit](china-compact-ranges.json). Raw read/write,
+retirement, edit and metadata evidence remains private under
+website/.private/china-compact/. A transient initial read failure was retried; an
+atomic switch request rejected by title prevalidation made no changes and was
+corrected before execution. Neither is a standing connector blocker.
+
+Both development importers now select compact sources through reviewed routing.
+China finance still reads the unchanged Website Data!M17 literal value; its
+existing Finance Summary query binding is unverified. No Google service was
+deployed or reconfigured, no feed history reset, no website published and no
+real-trip scheduling enabled. Both frozen legacy content tabs remain necessary
+for deployed dependencies. Browser QA and real Google/host activation remain
+separate pending gates; external plugin synchronization remains pending.
+
+Final China checks: all 66 Node 24 regression files and existing release-render
+checks passed; both service packages built. Final actual connector captures
+passed the generic Node source loader, current schema/public privacy and exact
+full-source preservation. This is not direct authenticated Node HTTP. The combined
+preview was rebuilt with Japan unchanged; both routes returned HTTP 200. Docs/link
+and whitespace checks passed. Actual browser verification remains unrun.

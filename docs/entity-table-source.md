@@ -1,24 +1,25 @@
 # Entity-table source and cutover
 
 This contract covers the optional `normalized-entity-tables-v1` reader. It is
-implemented in PR #11. JP3’s development importer now uses 104 typed sections across 14 functional
-entity tabs through `website/scripts/sheet-source-routing.json`. CN4 and the
-previously deployed production services still use Website Data. A tab's
+implemented in PR #11. JP3 and CN4 development importers now each use 104 typed sections across 14 functional
+entity tabs through `website/scripts/sheet-source-routing.json`. Previously
+deployed production services still use Website Data. A tab's
 existence never selects a source format. The explicit deployed configuration
 selects exactly one content authority per trip. Never silently fall back from a
 failed entity read to old JSON, and never maintain both copies independently.
 
 ## Where edits belong
 
-For JP3 development content updates, use the logical sections below within the 14 domain tabs in
+For JP3/CN4 development content updates, use the logical sections below within the 14 domain tabs in
 [the compact layout](compact-trip-layout.md), with no `Migration ` prefix.
 For example, Flight Groups and Aircraft Seats are sections in Flights; Stay
 Addresses is a section in Stays; Cards and Event Times are sections in Plan.
 Checklist Items is in Bookings, Food Meals in Food choices, and Guides in Attractions.
-The value-free [range audit](japan-compact-ranges.json) maps every section. Its exact two independent normalized read-backs preserve
-all source and public data. CN4 continues using Website Data. Production service
+The value-free [Japan](japan-compact-ranges.json) and [China](china-compact-ranges.json)
+range audits map every section. Two independent final reads of each trip preserve
+all source and public data. Production service
 cutover is separate: do not change quiz/food catalogs until their deployed
-readers use the same authority. JP3 Website Data is retained unchanged for those
+readers use the same authority. Both Website Data tabs are retained unchanged for those
 legacy readers, not a second editable content owner. Registry Users and Profile media remain shared across trips.
 Update this source-routing status in canonical instructions at cutover; do not
 tell upstream agents to switch early.
@@ -68,7 +69,7 @@ this content migration. The demo's editor does not write these JP3 tables.
 
 `workbook-normalized-reader.cjs` resolves every content leaf from current entity
 tables, the shared Registry and the separately evaluated original finance query.
-`Source layout` (JP3) or `Migration Source layout` (CN4) contains structural metadata and unresolved markers,
+`Source layout` (JP3 and CN4) contains structural metadata and unresolved markers,
 not cached trip prose, prices or document URLs. Its reviewed digest is pinned in
 configuration. Missing/extra tables, unknown fields, hidden fallback content,
 unresolved leaves and conflicting field owners fail validation.
@@ -120,19 +121,20 @@ fresh fingerprint/membership checks; a time-only scoring cache is insufficient.
 7. Use the release-handover gate for authorized publication to the existing
    Sites project. Never create a second site or claim active sync from a build.
 
-The main importer/sync command selects JP3’s pinned entity routing by default;
+The main importer/sync command selects both trips’ pinned entity routing by default;
 its normalized snapshot contains explicit tables, layout, profiles and evaluated
 finance, never an old-content cache. The Google packages support an empty prefix
 and a reviewed relocated finance cell. Neither implementation changes an already
-deployed Google service. JP3’s legacy Website Data cannot yet be deleted while
+deployed Google service. Neither legacy Website Data tab can yet be deleted while
 those deployed readers remain unmodified. Five dependency-free legacy tabs were
 deleted: Website Data Template, Website Guide, Website Days, Website Stops and
 the redundant local Trip Registry. Financial source tabs, supplemental planning
 and Quiz Results remain intact.
 
-Japan now has 14 functional data tabs and 25 tabs total after deleting the 104
-superseded individual tables. The reviewed compact manifest digest is
+Each trip now has 14 functional data tabs after deleting its 104 superseded
+individual tables. Japan has 25 tabs total, China 27. The reviewed Japan compact manifest digest is
 `92328df8b689b24649e43992ce9c2b6c3588368c0b73d3dc7d8f66e3131639e3`.
+China’s digest is `d282775e0d3df68aada9e9fe63e406777f9bc7aaa5528f3e316d77a9a61aeefc`.
 Node reads complete quoted sheets and Google reads populated bounds; labelled
 section parsing preserves strict unknown-field validation and survives row
 insertion/section reordering without fixed ranges. Existing entity IDs/joins

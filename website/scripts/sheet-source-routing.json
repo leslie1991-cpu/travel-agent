@@ -10,5 +10,17 @@
       "sheet": "Finance export",
       "cell": "B2"
     }
+  },
+  "china": {
+    "sourceFormat": "normalized-entity-tables-v1",
+    "workbook": "1khyYNTG_f9ASqTfUAjgLVXvUZdB7yshvxE7T2dZXJ0M",
+    "registry": "10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M",
+    "manifestSheet": "Source layout",
+    "tablePrefix": "",
+    "manifestDigest": "d282775e0d3df68aada9e9fe63e406777f9bc7aaa5528f3e316d77a9a61aeefc",
+    "finance": {
+      "sheet": "Website Data",
+      "cell": "M17"
+    }
   }
 }

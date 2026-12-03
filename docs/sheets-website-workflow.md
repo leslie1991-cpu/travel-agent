@@ -43,8 +43,9 @@ is available in this command.
 Direct mode uses a local `GOOGLE_SHEETS_ACCESS_TOKEN` with read-only Sheets
 access. Keep it in the process environment, never command arguments, source,
 GitHub, browser code or chat messages. It must read the existing Registry,
-Past Trips and each configured trip source. JP3 uses the reviewed compact
-entity routing plus Registry profiles and Finance export!B2; CN4 remains Website Data. A ChatGPT connector's access
+Past Trips and each configured trip source. JP3 and CN4 use reviewed compact
+entity routing plus Registry profiles. Finance remains JP3 Finance export!B2 and
+CN4 Website Data!M17, whose original query binding is still unverified. A ChatGPT connector's access
 does not automatically provide credentials to a Node process.
 
 Alternatively, `--google-adc` obtains a current token from the official Google
