@@ -57,9 +57,12 @@ persisted-before-timeout duplicate retries have synthetic regression coverage.
 The session's browser-policy block remains in effect. One real Japan completed
 quiz result and a subsequent real China attempt are now verified in both
 the result Sheets and service summaries;
-the exact browser write acknowledgement was not captured. Host/browser refresh,
-the complete browser save journey, authenticated scheduling and publication
-have not been verified. Restricted-access review remains paused. No complete
+the raw browser write acknowledgement was not captured. After the timeout fix,
+Leslie confirmed Shared results up to date on the China preview, and all three
+real result records match direct Sheet and service reads. This verifies the
+reported preview save/confirmation path, not production, a second device or full
+browser QA. Host/browser refresh, authenticated scheduling and publication
+remain unverified. Restricted-access review remains paused. No complete
 integration release packet or publisher handover is certified.
 
 ## Implementation and activation boundaries
@@ -73,7 +76,7 @@ integration release packet or publisher handover is certified.
 | Automatic trip registration | Registry-driven registration and owner-installed 15-minute triggers are implemented/tested. Future prepared trips require Registry rows and reviewed baselines rather than pasted per-trip IDs. The owner reports all three registration functions completed. Actual compact quiz and meal catalog reads pass; future-trip trigger discovery still needs a real prepared-trip check. |
 | Result routing | Service routes!A1:K3 was written/read back with both trips now Reviewed after independent source review, exact reviewed layout pins and original finance bindings. Explicit aliases preserve legacy stored Trip IDs and histories. Only independently reviewed routes may activate; a matching current digest cannot approve itself. |
 | Reviewed revisions | A private-review reader supports exact owner-controlled approvals, retained source/review archives, structural and same-layout changes, replay rejection and caught-failure rollback. It is installed in feed version 6 and passes the exact deployment probe; both unchanged real public revisions remain intact. |
-| Quiz | Local progress, server-scored v2 acknowledgments, previous-version summaries and a source-owned reset epoch are implemented. The six-theme/epoch migration is freshly rebased and tested privately: only Themes, Links and Settings change; all existing questions, theme IDs and the current feed setting survive. It is not written to active catalogs and requires compatible host/client publication first. The upgraded deployment and owner setup now pass catalog verification; real attempts in both trips now match direct Sheet and service reads. China reported Sync unavailable despite persistence; exact browser ACK and the complete browser journey remain unverified. No fake participant score was created. |
+| Quiz | Local progress, server-scored v2 acknowledgments, previous-version summaries and a source-owned reset epoch are implemented. The six-theme/epoch migration is freshly rebased and tested privately: only Themes, Links and Settings change; all existing questions, theme IDs and the current feed setting survive. It is not written to active catalogs and requires compatible host/client publication first. The upgraded deployment and owner setup now pass catalog verification; real attempts in both trips now match direct Sheet and service reads. China initially reported Sync unavailable despite persistence; after the timeout fix the user confirmed Shared results up to date, backed by matching Sheet/service records. Production and second-device checks remain pending. No fake participant score was created. |
 | Food choices | Shared lunch/dinner rendering and isolated fixed result-table writers are implemented. One combined Food Votes service supports separate meal scopes, aliases, rollback and future-trip registration. The combined backend version 1 is deployed; no real vote or Sheet-owned service endpoint was written. Owner setup and actual read-only catalog verification passed. Real preference save/read-back and browser verification remain pending. |
 | Reusable restaurants | An optional five-section compact pool supplies canonical restaurants, area bindings, verified directed access and old-choice aliases. Public export and voting catalogs use the same projection; 30 minutes qualifies and 31 does not by default. Full source retains excluded choices/evidence. Both real sources remain compatible without these optional sections; real-trip area evidence has not been invented. |
 | Flight check-in | Each passenger has a Sheet-owned airline link before completion and a prepared PDF or inactive action afterward, with an adjacent manual tick stored on the device. Airline URLs and source documentation were read back. Completion write-back and browser QA remain outside the verified checkpoint. |
@@ -135,13 +138,16 @@ these milestones or use the full-integration packet to bless a subset.
 - **Backend:** existing feed/quiz upgrades and Registry setup verified; no repeat
   owner code copy or initialization is needed for the current five-theme test.
 - **Actual save evidence:** real Japan and China completed attempts match direct
-  result-Sheet and service reads. No agent-created score or observed browser ACK.
-  China reported Sync unavailable despite persistence. The actual old client GET
+  result-Sheet and service reads. No agent-created score. After the timeout fix,
+  Leslie confirmed Shared results up to date on China; three real rows match
+  direct Sheet and service reads. The raw network ACK was not captured.
+  China had reported Sync unavailable despite persistence. The actual old client GET
   aborted at 12 seconds; successful service reads measured 13.1 seconds for China
   and 20.4 seconds for Japan. The client deadline and prerequisite probe must
   now share a bounded 60-second budget. The preview was regenerated/restarted
   with that client; existing open tabs need a refresh. Deployed services need no
-  reinitialization. Actual browser confirmation after this fix remains pending.
+  reinitialization. The user-confirmed China preview path passes; full browser
+  QA and the production cutover remain pending.
 - **Client:** corrected five-theme preview is served at port 8081. The production
   model still lacks quiz and feed endpoints. Run the read-only client preflight
   in [the quiz contract](quiz-results-sync.md#published-client-compatibility-before-a-save-check)

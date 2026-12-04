@@ -296,3 +296,11 @@ budget from the trusted client timer. Fake-clock regressions cover valid replies
 after the former cutoff, the bounded deadline and idempotent confirmation retry
 after server persistence. Existing open pages require a reload for a code update;
 no Google project reinitialization is needed.
+
+
+After regenerating the preview with the timeout fix, Leslie confirmed “Shared
+results up to date” on China. A subsequent direct Quiz Results read and live
+service read matched all three real records. This is user-observed confirmation
+plus real persistence evidence for that preview; the raw network ACK was not
+captured. It does not certify the older production client, a second device, full
+browser QA or complete application integration.
