@@ -2377,7 +2377,7 @@ function quizSyncDecode(data,context,payload,hash){
  return {rows:data.rows,history:data.history??null};
 }
 async function quizSyncRequest(context,payload){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ const timeoutMs=60000,controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
  try{
   const endpoint=new URL(context.endpoint);
   let hash;

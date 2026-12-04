@@ -46,8 +46,10 @@ adding an overlapping framework.
   from that record after compaction; distinguish completed code from activation.
 - Before asking Leslie to test, verify the actual published client configuration,
   endpoint, catalog fingerprints, service response and browser-access headers.
-  Check the intended host, not merely the source model or a local build. Never
-  create fake personal results to claim a real save was verified.
+  Check the intended host, not merely the source model or a local build. Use
+  `node website/scripts/check-quiz-client.cjs <served-trips.json-URL>` for the
+  read-only quiz prerequisites; it does not certify a browser save or publication.
+  Never create fake personal results to claim a real save was verified.
 - For substantial changes, give independent reviewers the requirements and
   evidence before the builder narrative. Review the same exact commit and normal
   user journeys; relevant later changes invalidate the affected review. Inspect

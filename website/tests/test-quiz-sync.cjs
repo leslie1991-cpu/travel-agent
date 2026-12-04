@@ -99,18 +99,39 @@ function browser(store=new Map(),input=source){
  const element=()=>({open:false,addEventListener(){},querySelectorAll:()=>[],classList:{add(){},toggle(){}}});
  const document={documentElement:{lang:'en'},getElementById:element,querySelectorAll:()=>[],querySelector:element};
  const localStorage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value)),removeItem:key=>store.delete(key)};
- let timer=0;const timers=new Map();
- const context=vm.createContext({document,localStorage,URL,URLSearchParams,Intl,Date,AbortController,AbortSignal,Map,crypto:{randomUUID:()=>crypto.randomUUID(),subtle:crypto.webcrypto.subtle},TextEncoder,Uint8Array,setTimeout:(fn,ms)=>{timers.set(++timer,{fn,ms});return timer;},clearTimeout:id=>timers.delete(id),window:{matchMedia:()=>({matches:false})},fetch:async(url,options)=>{
+ let timer=0,clock=0;const timers=new Map();
+ const context=vm.createContext({document,localStorage,URL,URLSearchParams,Intl,Date,AbortController,AbortSignal,Map,crypto:{randomUUID:()=>crypto.randomUUID(),subtle:crypto.webcrypto.subtle},TextEncoder,Uint8Array,setTimeout:(fn,ms)=>{timers.set(++timer,{fn,ms,at:clock+ms});return timer;},clearTimeout:id=>timers.delete(id),window:{matchMedia:()=>({matches:false})},fetch:async(url,options)=>{
   if(offline)throw Error('Offline');assert.equal(options.mode,'cors');assert.equal(options.credentials,'omit');assert.notEqual(options.mode,'no-cors');requests.push({url,options});
   const output=replyOverride ? replyOverride(options) : options.method==='POST'?response(server.doPost({postData:{contents:options.body}})):response(server.doGet({parameter:Object.fromEntries(new URL(url).searchParams)}));
   if(holdNext){const gate=holdNext;holdNext=null;gate.started();await gate.wait;}
   return {ok:true,type:'cors',json:async()=>invalidResponse?{v:1,ok:true,trip:'example',rows:[{player:'unknown',quiz:'theme-0',best:999}]}:output};
  }});
  vm.runInContext(script,context);context.sourceTrip=input;vm.runInContext("tripData=sourceTrip;trip=sourceTrip.days;activeTrip={key:'example'};",context);
- context.store=store;return context;
+ context.store=store;context.timers=timers;context.advanceTime=ms=>{
+  const end=clock+ms;
+  while(true){const next=[...timers].filter(([,item])=>item.at<=end).sort(([,a],[,b])=>a.at-b.at)[0];if(!next)break;const[id,item]=next;clock=item.at;timers.delete(id);item.fn();}
+  clock=end;
+ };return context;
 }
 function choose(context,player='alpha'){context.quizAction('player',player);context.quizAction('version','theme-0');}
 function answer(context){const index=context.quizState().index;context.quizAction('answer',{index,answer:context.currentQuiz().questions[index].answer});}
+function delayedTransport(context){
+ let started,release,request;
+ const entered=new Promise(resolve=>{started=resolve;});
+ context.fetch=async(url,options)=>{
+  assert.equal(options.mode,'cors');assert.equal(options.credentials,'omit');
+  request={url,options};
+  // The server may finish a write before a timed-out browser receives its ACK.
+  const output=options.method==='POST'?post(JSON.parse(options.body)):response(server.doGet({parameter:Object.fromEntries(new URL(url).searchParams)}));
+  const held=new Promise((resolve,reject)=>{
+   const abort=()=>{const error=Error('Synthetic request timeout');error.name='AbortError';reject(error);};
+   options.signal.addEventListener('abort',abort,{once:true});
+   release=()=>{options.signal.removeEventListener('abort',abort);resolve({ok:true,type:'cors',json:async()=>output});};
+  });
+  started();return held;
+ };
+ return {entered,release:()=>release(),request:()=>request};
+}
 async function main(){
  const phone=browser(),otherPhone=browser();choose(phone);assert.equal(phone.quizFingerprint(phone.currentQuiz()),fingerprint,'Server and renderer share exact source fingerprints');
  for(let i=0;i<3;i++)answer(phone);
@@ -214,8 +235,36 @@ async function main(){
  answer(resetClient);await resetClient.quizSyncFlush();assert.equal(resultsTab.rows.length,2);assert.equal(resultsTab.rows[1][6],1);assert.equal(resetClient.quizFingerprint(resetClient.currentQuiz()),server.qFingerprint(server.qCatalog('example').quizzes[0]),'New client and server agree on reset fingerprints');
  for(const epoch of [0,-1,1.5,Number.MAX_SAFE_INTEGER+1]){const invalid=structuredClone(resetSource);invalid.sections.overview.quiz.resultsEpoch=epoch;assert.throws(()=>schema.sectionKeys(invalid.sections,'example'));}
  sourceRows.splice(0,sourceRows.length,...sourceBeforeReset);resultsTab.rows=resultBeforeReset;
+ // Real Apps Script reads exceeded the former 12-second browser deadline.
+ // Advance a fake clock, preserving the actual transport/decoder/ACK path.
+ const slowRead=browser(),readGate=delayedTransport(slowRead),beforeSlowRead=writes.length;
+ const pendingRead=slowRead.quizSyncRequest(slowRead.quizSyncContext());await readGate.entered;
+ assert.ok([...slowRead.timers.values()].some(timer=>timer.ms===60000),'Actual GET transport has a bounded 60-second deadline');
+ slowRead.advanceTime(16000);assert.equal(readGate.request().options.signal.aborted,false,'A valid response after 12 seconds must still be accepted');
+ readGate.release();await pendingRead;assert.equal(slowRead.timers.size,0,'Successful reads clear their deadline timer');assert.equal(writes.length,beforeSlowRead,'Delayed GET never writes results');
+ const slowPost=browser();choose(slowPost,'beta');answer(slowPost);slowPost.timers.clear();
+ const postGate=delayedTransport(slowPost),pendingPost=slowPost.quizSyncFlush();await postGate.entered;
+ assert.ok([...slowPost.timers.values()].some(timer=>timer.ms===60000),'POST uses the same bounded Apps Script budget');
+ slowPost.advanceTime(16000);assert.equal(postGate.request().options.signal.aborted,false);postGate.release();await pendingPost;
+ assert.match(slowPost.quizStorageNote(),/Shared results up to date/,'A delayed exact write ACK still marks the real attempted revision synced');
+ assert.ok(![...slowPost.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')));
+ const timedOut=browser();choose(timedOut,'beta');answer(timedOut);timedOut.timers.clear();
+ const timeoutGate=delayedTransport(timedOut),beforeTimeoutRows=resultsTab.rows.length,pendingTimeout=timedOut.quizSyncFlush();await timeoutGate.entered;
+ assert.equal(resultsTab.rows.length,beforeTimeoutRows+1,'Synthetic server persisted before the browser received its reply');
+ timedOut.advanceTime(59999);assert.equal(timeoutGate.request().options.signal.aborted,false);timedOut.advanceTime(1);await pendingTimeout;
+ assert.equal(timeoutGate.request().options.signal.aborted,true,'The new request deadline still aborts stalled responses');
+ assert.match(timedOut.quizStorageNote(),/Sync unavailable/);
+ assert.ok([...timedOut.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'A timeout retains the exact durable attempted write for retry');
+ const timedOutBody=timeoutGate.request().options.body,persistedCount=resultsTab.rows.length;
+ timedOut.fetch=async(url,options)=>{
+  assert.equal(options.method,'POST');assert.equal(options.body,timedOutBody,'Retry keeps the same attempt, revision and answers');
+  return {ok:true,type:'cors',json:async()=>post(JSON.parse(options.body))};
+ };
+ await timedOut.quizSyncFlush();assert.equal(resultsTab.rows.length,persistedCount,'An ACK lost to timeout must not create a second result row on retry');
+ assert.match(timedOut.quizStorageNote(),/Shared results up to date/);
+ assert.ok(![...timedOut.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'Only the exact persisted duplicate ACK clears retry state');
  const frozen=JSON.stringify(source);await otherPhone.quizSyncRefresh();assert.equal(JSON.stringify(source),frozen,'No itinerary/config data is modified by sync');
  assert.ok(writes.every(([name,r,c,n,m])=>name==='Quiz Results'&&r>=2&&c===1&&n===1&&m===11));
- console.log('Quiz sync passed: strict endpoint/schema and payloads, server scoring, fixed-tab writes, idempotency/locks, two independent browser stores, shared progress/completion/rankings, durable offline replay, unverified-reply rejection, stale-source guard and local-only fallback. Actual Google deployment/CORS/browser validation remains required.');
+ console.log('Quiz sync passed: strict endpoint/schema and payloads, server scoring, fixed-tab writes, idempotency/locks, shared progress/completion/rankings, bounded delayed-response transport, persisted-before-timeout exact ACK replay, durable offline retry, stale-source guard and local-only fallback. Actual Google deployment/CORS/browser validation remains required.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

@@ -15,6 +15,25 @@ explicitly scoped release must not be described as completing the whole feature.
 External access/source-evidence blockers remain real; consolidate them rather
 than hiding them behind a generic "publish" instruction.
 
+## Prerequisite client compatibility release
+
+An already published client may lack the Sheet-owned endpoints or support for a
+new source epoch. When the source migration requires a compatible client first,
+prepare that client with the **unchanged current source catalog and epoch** as
+an explicitly scoped prerequisite release. Describe exactly which behavior it
+enables; it does not complete itinerary editing, food activation or the six-theme
+migration. Preserve real results, private source and rollback evidence.
+
+The full-integration packet below still requires every listed feature. Do not
+relax it, fabricate readiness, or claim a subset passes it. A prerequisite release
+uses the existing normal release workflow, fresh source/schema/privacy/full-source
+preservation checks, actual client preflight and approved browser QA, accessible
+private evidence, scope-specific authorization, and live/rollback verification.
+The publisher must receive these concrete facts in one scoped handover. Stop on
+unresolved checks. After the compatible publication is verified, perform the
+separately reviewed source migration and rerun the full integration gate when
+its remaining feature prerequisites are actually satisfied.
+
 ## Developer prepares the concrete candidate
 
 Before handover, complete code and meaningful tests, audit **all** historical

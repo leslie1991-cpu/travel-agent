@@ -11,7 +11,9 @@ website is introduced. Without a configured endpoint, quizzes remain browser-loc
 - `website/quiz-sync/Code.gs`: standalone Google Apps Script service.
 - `website/quiz-sync/appsscript.json`: V8 runtime and Sheets-only OAuth scope.
 - `overview.quiz.sync: {"endpoint":"https://script.google.com/macros/s/<deployment-id>/exec"}`
-  in the existing Website Data overview cell. The endpoint is public configuration,
+  in the active Sheet source's overview configuration (compact trips: Trip /
+  Services and Quiz / Settings). Legacy imports retain the Website Data overview
+  cell representation. The endpoint is public configuration,
   not an OAuth token, password or secret. Strict schema rejects other fields,
   HTTP, custom hosts, query credentials and non-deployment URLs. Prepared
   participant and quiz/question IDs must be at most 80 characters; `device` is
@@ -20,8 +22,9 @@ website is introduced. Without a configured endpoint, quizzes remain browser-loc
   their existing workbook IDs. No arbitrary workbook/range comes from the browser.
 
 The source questions, themes, bilingual participant names and answer keys stay in
-Website Data. The service finds the overview and named quiz configuration rows
-through column L, and reads only those M cells. It does not read booking JSON,
+Google Sheets. Registered compact trips use the reviewed Quiz catalog and shared
+Registry profiles; legacy service routing finds the overview and named quiz
+configuration rows through column L and reads only those M cells. It does not read booking JSON,
 finance formulas, emails or documents. Scores are calculated in the service from
 the current answer key, not accepted as a client-provided score.
 
@@ -178,7 +181,9 @@ identical completed revisions retain the original completion timestamp.
 
 Regression tests now include valid-but-nonacknowledging replies, wrong revisions,
 old service versions and acknowledgements arriving while a newer answer is queued.
-Google deployment and actual write/read-back verification remain pending.
+Track actual Google deployment, observed acknowledgements and direct read-back
+separately in [current status](current-status.md); these regression tests alone
+certify none of them.
 
 
 ## Compact-source upgrade and retained trip IDs
@@ -252,3 +257,42 @@ A stale published fingerprint must remain rejected rather than scored against
 different current questions. Publish the compatible client/current model through
 the release workflow before changing epochs or declaring sync complete. Retain
 results and original source; do not rewrite Sheets to match an old webpage.
+
+
+Run the reusable read-only prerequisite check on the actual served build:
+
+```sh
+node website/scripts/check-quiz-client.cjs http://127.0.0.1:8081/trips.json
+node website/scripts/check-quiz-client.cjs https://leslie-emily-travel.wildalto8.chatgpt.site/trips.json
+```
+
+It checks the served configuration, reviewed client/model parity, every active
+and archived quiz fingerprint, the actual v2 service reply and CORS across Google
+redirects. It sends GETs only, never answers or score writes. Feed configuration
+is reported separately from quiz readiness. Exit code 1 means the prerequisites
+for that host fail. A passing result does not certify rendered browser behavior,
+Sites CSP, a POST acknowledgement or matching Sheet persistence; retain those
+separate evidence requirements. Keep reports aggregate and raw result evidence
+private. Never ask the user to redo Google setup merely because an old published
+client lacks the configured endpoint.
+
+The 4 December follow-up found one real completed Japan attempt in Quiz Results;
+its exact player/theme/fingerprint/progress/score/timestamp match the service
+summary. No synthetic result was inserted. The browser acknowledgement was not
+observed. A later China browser test reported Sync unavailable while its
+completed attempt was already persisted and matched the service summary.
+Preserve this new history during the pending compatibility/six-theme cutover.
+
+The old client's 12-second request deadline was reproduced aborting a real GET.
+Successful read-only responses subsequently measured 13.1 seconds for China and
+20.4 seconds for Japan. An aborted request does not cancel Google's processing
+or establish that a write failed. Use a sufficient bounded service budget and
+verify the same budget in preflight. Retain the exact pending attempt/revision
+and require its persisted ACK on retry; a matching aggregate result alone cannot
+acknowledge a particular request. Do not weaken fresh source checks to improve
+latency or clear queued answers to hide an unconfirmed save. The reviewed client
+now waits up to 60 seconds for each GET/POST; the preflight derives that same
+budget from the trusted client timer. Fake-clock regressions cover valid replies
+after the former cutoff, the bounded deadline and idempotent confirmation retry
+after server persistence. Existing open pages require a reload for a code update;
+no Google project reinitialization is needed.
