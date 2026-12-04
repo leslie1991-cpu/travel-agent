@@ -37,15 +37,21 @@ Google feed version 13 now enables `penang7` through the private visibility
 allowlist. Exact version/HEAD readback confirms the temporary owner activation
 helper was removed and all owner files and the manifest were preserved. The
 activation changed only the visibility property; it performed no source or result
-writes. Cloudflare publication is pending; do not describe Penang as live until
-its public build receipt and route have been verified.
+writes. Cloudflare deployed `59c89d9` successfully at 13:55 UTC. Its public receipt,
+`trips.json` digests and Japan, China and `/penang7/` routes passed HTTP checks.
+Penang displays its five Sheet-owned dates (14–18 January 2027) and four approved
+participants. The actual public feed also passed its conditional unchanged read.
 It enables no itinerary editor or result writer and invents no itinerary.
-Actual Google catalog and trip reads plus the Cloudflare builder subsequently
-passed for Japan, China and Penang (257 files); both active trip revisions stayed
-unchanged. This proves current feed/rendering readiness, not public deployment.
-The public site still needs its exact new receipt and Penang route checked.
-Build diagnostics now identify named regressions and feed stages while retaining
-all existing checks. The earlier Cloudflare failure cause remains unproven.
+Actual Google catalog/trip reads and the Cloudflare builder passed for all three
+trips (257 files); both active trip revisions stayed unchanged. Browser-rendered
+QA remains unverified because managed browser access is policy-blocked.
+
+Follow-up commits `af465b6` and `e0925a0` add named regression/feed-stage logs and
+bounded retries for the exact read-only feed `busy` response. Focused tests and
+independent review passed; hosted checks remain separate. A real Google request
+returned `busy` during overlapping reads, then the repeated check succeeded.
+The earlier Cloudflare failure cause remains unproven; no validation gate was
+weakened. The existing Sites v74 and rollback remain untouched.
 
 ## Three-workbook validation, 4 December
 
