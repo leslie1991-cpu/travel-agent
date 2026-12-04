@@ -58,6 +58,19 @@ check succeeded. The bounded retry improvement is committed but not verified
 live. The earlier Cloudflare failure cause also remains unproven; no validation
 gate was weakened. The existing Sites v74 and rollback remain untouched.
 
+## Automatic home-trip selection, 4 December
+
+The home page now selects a current trip first, otherwise the next upcoming trip,
+from Sheet-owned day dates in each trip's own timezone. Final dates are inclusive:
+China remains current through 1 January; home advances to Penang on 2 January and
+then Japan after Penang finishes. No scheduled rebuild or itinerary hardcoding
+is used. Selection happens on opening/reloading home, preserving an in-progress
+session. Explicit trip queries and direct trip pages remain pinned; the root-owned
+Japan menu link uses `/?trip=japan`. If every dated trip has ended, home uses the
+most recently ended trip. Focused date-boundary/routing, renderer and Cloudflare
+checks plus independent review cover the change. Deployment verification is
+separate; rendered-browser QA remains blocked by the existing managed policy.
+
 ## Three-workbook validation, 4 December
 
 The [validation record](three-workbook-validation.md) lists the workbooks, exact

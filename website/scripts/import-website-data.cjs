@@ -543,7 +543,7 @@ function renderPages(data, template) {
   assert.ok(template.includes('<!--TRIP_LINKS-->') && template.includes('<!--TRIP_DATA-->') &&
     template.includes('<!--FALLBACK-->'), 'Missing page template placeholders');
   const json = JSON.stringify(data).replaceAll('<', '\\u003c');
-  const navigation = data.registry.map(entry => '<a href="' + entry.href + '" class="trip-link">' +
+  const navigation = data.registry.map(entry => '<a href="' + (entry.href === '/' ? '/?trip=' + encodeURIComponent(entry.key) : entry.href) + '" class="trip-link">' +
     '<span aria-hidden="true">' + escapeHtml(entry.flag) + '</span><span>' + escapeHtml(entry.name) +
     '</span><span class="trip-code">#' + escapeHtml(entry.code) + '</span></a>').join('\n');
   return new Map(data.registry.map(entry => [path.join(output, entry.href, 'index.html'), template

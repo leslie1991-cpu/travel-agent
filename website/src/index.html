@@ -3620,14 +3620,36 @@ function initUserProfile(){
  root.addEventListener('toggle',()=>{if(root.open){renderUserProfile();closeHeaderMenus(root);}});
  document.addEventListener('click',profileClick);
 }
+function tripPageHref(entry){
+ return entry.href==='/'?'/?trip='+encodeURIComponent(entry.key):entry.href;
+}
+function homeTrip(data,now=new Date()){
+ const dated=data.registry.flatMap(entry=>{
+  const dates=(data.trips[entry.key]?.days??[]).map(day=>day.date).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)).sort();
+  if(!dates.length)return [];
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:entry.timezone}).format(now);
+  return [{entry,start:dates[0],end:dates[dates.length-1],today}];
+ });
+ const chronological=(a,b)=>a.start.localeCompare(b.start)||a.entry.key.localeCompare(b.entry.key);
+ const current=dated.filter(item=>item.start<=item.today&&item.end>=item.today).sort(chronological);
+ const upcoming=dated.filter(item=>item.start>item.today).sort(chronological);
+ const past=dated.filter(item=>item.end<item.today).sort((a,b)=>b.end.localeCompare(a.end)||chronological(a,b));
+ return (current[0]??upcoming[0]??past[0])?.entry??data.registry[0];
+}
+function pageTrip(data,page,now=new Date()){
+ const requested=new URLSearchParams(page.search).get('trip');
+ const explicit=data.registry.find(entry=>entry.key===requested);
+ if(explicit)return explicit;
+ if(page.pathname==='/'||page.pathname==='/index.html')return homeTrip(data,now);
+ return data.registry.find(entry=>entry.key===page.trip)??homeTrip(data,now);
+}
 function init(){
  window.addEventListener?.('storage',flightCheckInStorageChanged);
  try{
   const data=JSON.parse(document.getElementById('trip-data').textContent);
   profileTripDirectory={registry:data.registry,trips:data.trips};
   pastTrips=data.pastTrips??[];
-  const requested=new URLSearchParams(location.search).get('trip')||document.body.dataset.trip;
-  activeTrip=data.registry.find(entry=>entry.key===requested)??data.registry[0];
+  activeTrip=pageTrip(data,{pathname:location.pathname,search:location.search,trip:document.body.dataset.trip});
   tripData=data.trips[activeTrip.key];
   trip=tripData.days;
   snapshotDate=data.updated;
@@ -3660,7 +3682,7 @@ function init(){
   popup.querySelectorAll('.trip-link:not([data-past])').forEach(link=>link.remove());
   const orderedTrips=[...data.registry].sort((a,b)=>data.trips[a.key].days[0].date.localeCompare(data.trips[b.key].days[0].date));
   const tripLinks=orderedTrips.map(entry=>{
-   const href=entry.href;
+   const href=tripPageHref(entry);
    const start=data.trips[entry.key].days[0].date;
    return '<div class="trip-menu-row"><a href="'+href+'" class="trip-link" '+(entry.key===activeTrip.key?'aria-current="page"':'')+'><span aria-hidden="true">'+esc(entry.flag)+'</span><span class="trip-name" data-trip-name="'+esc(entry.key)+'"></span><span class="trip-code">#'+esc(entry.code)+' '+tripMenuDate(start)+'</span></a><span data-trip-participants="'+esc(entry.key)+'">'+participantStrip(data.trips[entry.key].sections.overview?.participants,data.trips[entry.key].images,undefined,true)+'</span></div>';
   }).join('');
