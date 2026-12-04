@@ -33,8 +33,12 @@ real-trip itinerary editing or PNG7 activation.
 Leslie subsequently requested visible PNG7 access. Optional public blank-draft
 projection is implemented with an explicit visibility allowlist, paired complete
 source reads, approved shared profiles and the existing renderer/release checks.
-Its Google activation and Cloudflare publication are pending; do not describe
-Penang as live until its public build receipt and route have been verified.
+Google feed version 13 now enables `penang7` through the private visibility
+allowlist. Exact version/HEAD readback confirms the temporary owner activation
+helper was removed and all owner files and the manifest were preserved. The
+activation changed only the visibility property; it performed no source or result
+writes. Cloudflare publication is pending; do not describe Penang as live until
+its public build receipt and route have been verified.
 It enables no itinerary editor or result writer and invents no itinerary.
 
 ## Three-workbook validation, 4 December

@@ -16,8 +16,8 @@ schema, privacy and preservation checks in restricted Google storage.
 
 The build checks public response identity, digests, freshness, schema, privacy,
 stable Registry membership and referenced assets. It exports only tracked public
-assets plus generated HTML/JSON to ignored `website/cloudflare-dist`. Drafts and
-the fictional demo stay excluded. Public archive labels retain their existing
+assets plus generated HTML/JSON to ignored `website/cloudflare-dist`. Drafts stay excluded unless explicitly selected under the blank-draft visibility
+exception below; the fictional demo stays excluded. Public archive labels retain their existing
 behavior; no historical planner is invented. A failed build retains the previous
 output, and Cloudflare retains its previous successful deployment.
 
@@ -65,6 +65,9 @@ First verify the generated workers.dev URL while the Sites link remains the
 family entry point. After the reviewed migration is merged, change production
 tracking to protected `main`. Required CI must guard main. Static builds run the
 required tests again using build compute rather than a model conversation.
+The Cloudflare command uses `--quiet`: each regression reports its name and
+status, and failures retain a bounded output tail. Feed retrieval/rendering logs
+identify their stage without printing private source data or endpoint values.
 No paid plan, custom domain purchase or new Google project is required by this
 implementation. Existing external services retain their own quotas.
 

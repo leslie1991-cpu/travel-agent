@@ -54,13 +54,52 @@ function checkLiveParity(baseline) {
   console.log('Both rendered pages match the production baseline byte for byte.');
 }
 
+function runRegressionTest(file, { quiet = false, index, total } = {}) {
+  if (!quiet) {
+    execFileSync(process.execPath, [file], { stdio: 'inherit' });
+    return;
+  }
+  const name = path.basename(file);
+  const label = `[regression ${index}/${total}] ${name}`;
+  console.log(label + ' starting');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'emilie-test-log-'));
+  const logFile = path.join(directory, 'output.log');
+  const descriptor = fs.openSync(logFile, 'w');
+  let result;
+  try {
+    // A file avoids a new output-buffer limit while keeping successful test
+    // chatter out of Wrangler's buffered build-error report.
+    result = spawnSync(process.execPath, [file], { stdio: ['ignore', descriptor, descriptor] });
+  } finally {
+    fs.closeSync(descriptor);
+  }
+  try {
+    if (result.error || result.status !== 0) {
+      const size = fs.statSync(logFile).size;
+      const length = Math.min(size, 12000);
+      const tail = Buffer.alloc(length);
+      const reader = fs.openSync(logFile, 'r');
+      try { fs.readSync(reader, tail, 0, length, size - length); }
+      finally { fs.closeSync(reader); }
+      console.error(label + ' FAILED');
+      if (length) console.error((size > length ? '[earlier output omitted]\n' : '') + tail.toString('utf8'));
+      throw new Error(`${name} failed (${result.error ? result.error.code : result.signal || 'exit ' + result.status})`);
+    }
+    console.log(label + ' passed');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
   if (!process.argv.includes('--preview')) {
     const tests = fs.readdirSync(path.join(root, 'tests')).filter(file => /^test-.*\.cjs$/.test(file)).sort();
     assert.ok(tests.length, 'Regression suite must discover tests');
-    for (const test of tests) {
-      execFileSync(process.execPath, [path.join(__dirname, '../tests', test)], { stdio: 'inherit' });
+    for (const [index, test] of tests.entries()) {
+      runRegressionTest(path.join(__dirname, '../tests', test), {
+        quiet: process.argv.includes('--quiet'), index: index + 1, total: tests.length
+      });
     }
   }
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'emilie-fixture-'));
@@ -188,4 +227,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
-module.exports = { snapshot };
+module.exports = { snapshot, runRegressionTest };

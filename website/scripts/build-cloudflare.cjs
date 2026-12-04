@@ -29,7 +29,7 @@ function validateTrip(reply,key,url){
  schema.participantImages(reply.data,key,{release:true});schema.bookingRecords(reply.data,key,{release:true});
  return reply.data;
 }
-async function load(url,{fetchImpl=fetch,timeoutMs=180000}={}){
+async function load(url,{fetchImpl=fetch,timeoutMs=180000,onStage=()=>{}}={}){
  const base=endpoint(url);
  const request=async params=>{
   const target=new URL(base);for(const [key,value]of Object.entries(params))target.searchParams.set(key,value);
@@ -40,13 +40,17 @@ async function load(url,{fetchImpl=fetch,timeoutMs=180000}={}){
   const body=await response.text();assert.ok(Buffer.byteLength(body)<=16*1024*1024,'Public feed response too large');
   try{return JSON.parse(body);}catch{throw Error('Public Google feed did not return JSON');}
  };
+ onStage('reading public trip catalog');
  const first=validateCatalog(await request({v:'1',catalog:'1'}));fresh(first.checkedAt);
  const trips={},reads=[];
  // Existing Google service has a shared lock: keep requests sequential.
  for(const entry of [...first.registry,...(first.drafts??[])]){
+  onStage('reading '+entry.key+' feed');
   const reply=await request({v:'1',trip:entry.key});
+  onStage('validating '+entry.key+' feed');
   trips[entry.key]=validateTrip(reply,entry.key,base.href);reads.push({trip:entry.key,checkedAt:reply.checkedAt,revision:reply.revision});
  }
+ onStage('rechecking public trip catalog');
  const second=validateCatalog(await request({v:'1',catalog:'1'}));fresh(second.checkedAt);
  const content=c=>({registry:c.registry,pastTrips:c.pastTrips,...(c.drafts?{drafts:c.drafts}:{})});
  assert.equal(digest(content(first)),digest(content(second)),'Public Registry changed during build');
@@ -102,7 +106,13 @@ function write({data,reads},output,{assets=trackedAssets(),template=fs.readFileS
  }finally{if(fs.existsSync(stage))fs.rmSync(stage,{recursive:true});}
 }
 async function build({url=process.env.EMILIE_FEED_ENDPOINT,output=path.join(root,'cloudflare-dist'),...options}={}){
- const prepared=await load(url,options);return write(prepared,output,options);
+ const prepared=await load(url,options);options.onStage?.('rendering and validating static files');return write(prepared,output,options);
 }
-if(require.main===module)build().then(r=>console.log(JSON.stringify({built:true,trips:r.trips,files:r.fileCount,sourceAuthority:r.sourceAuthority}))).catch(()=>{console.error('Cloudflare build blocked: public feed, schema, privacy, Registry or static asset validation failed. Previous deployment is unchanged.');process.exitCode=1;});
+if(require.main===module){
+ let stage='checking feed configuration';
+ build({onStage:value=>{stage=value;console.log('Cloudflare build: '+stage);}}).then(r=>console.log(JSON.stringify({built:true,trips:r.trips,files:r.fileCount,sourceAuthority:r.sourceAuthority}))).catch(error=>{
+  const kind=['TimeoutError','AbortError'].includes(error?.name)?error.name:error?.code==='ERR_ASSERTION'?'validation failed':'request or build failed';
+  console.error('Cloudflare build blocked while '+stage+' ('+kind+'). Previous deployment is unchanged.');process.exitCode=1;
+ });
+}
 module.exports={load,write,build,validateTrip};
