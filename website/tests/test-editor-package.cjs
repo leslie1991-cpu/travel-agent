@@ -5,7 +5,7 @@ try{
  execFileSync(process.execPath,[path.resolve(__dirname,'../itinerary-editor/build.cjs')],{stdio:'pipe'});
  const generated=path.resolve(__dirname,'../itinerary-editor/generated'),receipt=packageEditor(generated,temp),source=fs.readFileSync(path.join(temp,'Code.gs'),'utf8');
  assert.equal(receipt.codeSha256,crypto.createHash('sha256').update(source).digest('hex'));assert.equal(receipt.compactMode,'time-and-structural-gated');
- assert.equal((source.match(/function doGet\(/g)||[]).length,1);assert.doesNotMatch(source,/function doPost\(/);
+ assert.equal((source.match(/function doGet\(/g)||[]).length,1);assert.equal((source.match(/function doPost\(/g)||[]).length,1);assert.match(source,/function prepareDemoEnrollment\(/);assert.doesNotMatch(source,/function editorEnrollmentConfig_\(/);
  assert.match(source,/function entityTableRead_\(/);assert.match(source,/function saveImmediateEditor\(/);assert.match(source,/var EntityTimeSchedule/);
  const manifest=JSON.parse(fs.readFileSync(path.join(temp,'appsscript.json')));assert.equal(manifest.webapp.executeAs,'USER_ACCESSING');assert.ok(!manifest.oauthScopes.some(scope=>scope.includes('/auth/drive')));
  for(const name of ['Editor.html','ImmediateEditor.html'])assert.equal(fs.readFileSync(path.join(temp,name),'utf8'),fs.readFileSync(path.join(generated,name),'utf8'),'Packaging does not change the approved editor UI');

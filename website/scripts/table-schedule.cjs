@@ -130,4 +130,16 @@ function factory(now=Date.now(),{publicFlightDetails=true}={}){
   },validate,validateUndo:validate,
  };
 }
-module.exports={headers,encode,decode,model,choices,factory,run:tx.run,cancel:tx.cancel,validRecord:tx.validRecord,digest};
+// Validated public snapshot for the authenticated synthetic-demo read bridge.
+// Reuse the original compiler; never return the source envelope or raw tables.
+function publicSnapshot(rows,{now=Date.now(),publicFlightDetails=false}={}){
+ const envelope=decode(rows);assert.equal(envelope.trip,'demo','Only the synthetic demo snapshot is supported');
+ envelope.retrievedAt=new Date(now).toISOString();
+ const validated=require('./table-feed.cjs').read(envelope,{publicFlightDetails}),input=contract.inspect(envelope.tabs,{sharedProfiles:envelope.sharedProfiles});
+ const compiled=require('./compile-trip-workbook.cjs').compile(input.base,{retrievedAt:envelope.retrievedAt,coordinates:input.coordinates,origins:input.origins,backupOptions:input.backupOptions,lunchChoices:input.lunchChoices,foodShortlist:input.foodShortlist,flightServices:input.flightServices});
+ assert.equal(digest(compiled.data.trips.demo),digest(validated.data),'Public snapshot compiler disagrees with validated source');
+ require('./privacy-check.cjs').checkPrivacy(compiled.data,{includePublicFlightDetails:publicFlightDetails});
+ const described=factory(now,{publicFlightDetails}).describe(rows);
+ return {v:1,trip:'demo',data:compiled.data,model:described,sourceRevision:digest(rows),checkedAt:envelope.retrievedAt};
+}
+module.exports={headers,encode,decode,model,choices,factory,publicSnapshot,run:tx.run,cancel:tx.cancel,validRecord:tx.validRecord,digest};

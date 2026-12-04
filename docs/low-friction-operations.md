@@ -91,8 +91,11 @@ separation, narrow result write scopes, private source state and release checks.
   when an update fails. This target does not authorize automatic code deployment
   or prove that the currently published static site already refreshes live.
 
-The current owner service remains queue-only until the two-editor authenticated
-direct-save implementation and constraints are built and verified. This document
+The current owner service remains queue-only until the authenticated direct-save
+implementation, every configured editor and constraints are verified. The current
+allowlist is Leslie only; Emily remains disabled until her Google account is
+provided. Preserve two-editor support and concurrency checks without requiring
+an unconfigured account or granting access through profile selection. This document
 does not activate services, change permissions, modify Sheets or deploy code.
 
 ## Publication handover action item

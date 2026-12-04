@@ -18,5 +18,5 @@ require('../scripts/apps-script-syntax.cjs').check(editorSources,'Authenticated 
 fs.writeFileSync(path.join(directory,'EntitySources.gs'),editorSources);
 fs.copyFileSync(path.join(root,'table-feed/TableSources.gs'),path.join(directory,'TableSources.gs'));
 fs.copyFileSync(require.resolve('core-js-pure/LICENSE'),path.join(directory,'URL-LICENSE.txt'));
-for(const file of ['Code.gs','Editor.html','ImmediateEditor.html','appsscript.json']) fs.copyFileSync(path.join(__dirname,file),path.join(directory,file));
+for(const file of ['Enrollment.gs','Activation.gs','EditorChoices.gs','DemoSnapshot.gs','Code.gs','Editor.html','ImmediateEditor.html','appsscript.json']) fs.copyFileSync(path.join(__dirname,file),path.join(directory,file));
 console.log('Built owner editor with unchanged schema, importer, export and preservation modules.');

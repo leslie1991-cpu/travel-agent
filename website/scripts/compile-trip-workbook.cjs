@@ -13,7 +13,7 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOpt
   const model=read(tabs), t=model.tables;
   const settings=new Map();
   for(const row of tabs['Trip setup'].slice(1)) {assert.ok(!settings.has(row[0]),'Duplicate trip setting');settings.set(row[0],row[1]);}
-  const settingNames=new Set(['Trip code','Trip name','Trip name (中文)','Home airport','Default timezone','Languages','Source format','Images','Pre-trip connection','Quiz themes','Data feed endpoint','Quiz results endpoint','Dinner votes endpoint','Lunch votes endpoint','Food travel evidence']);
+  const settingNames=new Set(['Trip code','Trip name','Trip name (中文)','Home airport','Default timezone','Languages','Source format','Images','Pre-trip connection','Quiz themes','Data feed endpoint','Quiz results endpoint','Dinner votes endpoint','Lunch votes endpoint','Schedule editor endpoint','Food travel evidence']);
   for(const key of settings.keys())assert.ok(settingNames.has(key),'Unknown trip setting');
   assert.ok(settings.get('Food travel evidence')===undefined||['verified','synthetic-demo'].includes(settings.get('Food travel evidence')),'Invalid food travel evidence policy');
   const code=settings.get('Trip code'), name=settings.get('Trip name'), nameZh=settings.get('Trip name (中文)'), timezone=settings.get('Default timezone');
@@ -33,7 +33,7 @@ function compile(tabs, {retrievedAt,sharedProfiles,coordinates,origins,backupOpt
   for(const event of model.events)assert.ok(groups.has(event.Party),'Unprepared event party');
   const trip={days:[],sections:{overview:{title:[name,nameZh],mapProvider:'google',flightPortraits:'required',participants:t.Participants.map(p=>({id:p['Participant ID'],name:pair(p,'Name','姓名'),...(p['Portrait asset']?{image:p['Portrait asset']}:{})}))},route:{},arrival:{},stays:{},bookings:{flights:[]}},images:{},schedules:{}};
   if(backupOptions.length)trip.sections.overview.backupOptions=backupOptions;
-  for(const [setting,key]of [['Data feed endpoint','dataFeed'],['Dinner votes endpoint','dinnerVoting'],['Lunch votes endpoint','lunchVoting']])if(settings.get(setting))trip.sections.overview[key]={endpoint:settings.get(setting)};
+  for(const [setting,key]of [['Data feed endpoint','dataFeed'],['Dinner votes endpoint','dinnerVoting'],['Lunch votes endpoint','lunchVoting'],['Schedule editor endpoint','scheduleEditor']])if(settings.get(setting))trip.sections.overview[key]={endpoint:settings.get(setting)};
   for(const media of t.Media)trip.images[media['Asset ID']]={path:media.URL,alt:pair(media,'Alt','替代文字'),credit:media.Credit,source:media['Source URL']};
   const costByStay=new Map(model.costs.map(c=>[c.stayId,c.cost]));
   for(const stay of t.Stays) {

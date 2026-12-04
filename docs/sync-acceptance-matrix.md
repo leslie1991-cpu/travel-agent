@@ -63,7 +63,7 @@ Earlier audit results are [historical records](history.md), not current gaps.
 
 | ID | Scenario | Required result | Evidence |
 | --- | --- | --- | --- |
-| A01 | Leslie and Emily each sign in | Both independently authorized by server identity | G + B; current single-owner service insufficient |
+| A01 | Each configured editor signs in | Every actual allowlisted Google identity is independently authorized; currently Leslie only, Emily remains disabled until her account is supplied | G + B; synthetic two-editor capability does not prove either real login |
 | A02 | Didi/Mimi/Guest or arbitrary user submits edit | Denied before mutation, even with forged participant/email | S + G |
 | A03 | Profile switches to Leslie without Google identity | No new edit permission | S + B |
 | A04 | Expired session/multiple Google accounts/mobile return | Useful sign-in/return behavior; no lost proposal or repeated unnecessary login | G + B |
@@ -77,7 +77,7 @@ Earlier audit results are [historical records](history.md), not current gaps.
 | S07 | Move beyond city stay or unknown opening/travel window | Block with exact unresolved constraint; never guess | S + B |
 | S08 | Names/descriptions/booking payload submitted through editor | Strict rejection, no partial write | S + G |
 | S09 | Optional branch/hotel-change/arrival/departure day | Correct meals, luggage and destination endpoints; no home–Changi leg | S + R |
-| S10 | Two editors submit overlapping changes | One wins; stale operation conflicts without lost edits | S + G |
+| S10 | Two authorized sessions submit overlapping changes | One wins; stale operation conflicts without lost edits; retain two-editor capability tests and verify both identities if both are enabled | S + G |
 | S11 | Human grid edit occurs between preflight and write | Coordination policy prevents overwrite, or reports demonstrated limitation | G; ScriptLock alone fails this requirement |
 | S12 | Timeout after schedule commit/retry | Exactly one logical operation; read-back proves result | S + G |
 | S13 | Multi-record change interrupted | Recover from prepared/committed history; never claim partial success | S + G |

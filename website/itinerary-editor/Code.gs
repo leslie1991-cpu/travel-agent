@@ -30,7 +30,7 @@ function editorBook_(trip) {
     return {id:config.workbook,book,trip,table:true,entity:true,structural,rootConfig,config,domains:Object.keys(description.manifest.physical.groups),policy:properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS')==='true'};
   }
   const config=typeof tableConfig_==='function'?tableConfig_(trip):null;
-  if(config){const book=SpreadsheetApp.openById(config.workbook),tab=book.getSheetByName('Plan');if(!tab)throw new Error('Plan tab missing');return {id:config.workbook,book,tab,trip,table:true,policy:properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS')==='true'};}
+  if(config){const book=SpreadsheetApp.openById(config.workbook),tab=book.getSheetByName('Plan');if(!tab)throw new Error('Plan tab missing');return {id:config.workbook,book,tab,trip,table:true,policy:(trip==='demo'?(properties.getProperty('EDITOR_DEMO_PUBLIC_FLIGHT_DETAILS')||properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS')):properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS'))==='true'};}
   const registry = Sheets.Spreadsheets.Values.get(EDITOR_REGISTRY, "'Trip Registry'!A:G").values || [];
   if (JSON.stringify(registry[0]) !== JSON.stringify(['Slug','Trip code','Name (EN)','Name (中文)','Flag','Time zone','Spreadsheet ID'])) throw new Error('Registry headers changed');
   const entries = registry.slice(1).filter(row => row[0] === trip);
@@ -60,11 +60,99 @@ function doGet(e) {
   editorOwner_();
   const trip = String(e && e.parameter && e.parameter.trip || '');
   const book=editorBook_(trip),properties=editorOwner_();
-  const immediate=properties.getProperty('EDITOR_IMMEDIATE_ENABLED')==='true';
+  const immediate=editorImmediateEnabled_(properties,trip);
   if(book.table&&!immediate)throw new Error('Normalized scheduling requires separately verified immediate activation');
   if(immediate)editorImmediateGuard_(book);
   const page = HtmlService.createTemplateFromFile(immediate?'ImmediateEditor':'Editor');page.trip = trip;
+  const parameters=e&&e.parameter||{};
+  page.initialStop=typeof parameters.stop==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(parameters.stop)?parameters.stop:'';
+  page.initialIntent=['time','skip','restore'].includes(parameters.intent)?parameters.intent:'time';
+  page.initialLang=parameters.lang==='zh'?'zh':'en';
   return page.evaluate().setTitle('Emilie Travel · Adjust schedule');
+}
+// Authenticated HTTP adapter for the existing immediate coordinator. This does
+// separately administered demo enrollment is bound to a private reviewed source.
+// It never accepts arbitrary properties or exposes the review-request queue.
+// Google USER_ACCESSING plus editorOwner_ determines identity on every request.
+function editorHttpExact_(value,keys) {
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).sort().join()!==keys.slice().sort().join())throw Error('invalid_request');
+}
+function editorHttpRequest_(e) {
+  if(!e||!e.postData||typeof e.postData.contents!=='string'||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(e.postData.type||''))throw Error('invalid_request');
+  const text=e.postData.contents;
+  if(text.length<2||text.length>32768||Utilities.newBlob(text).getBytes().length>65536)throw Error('invalid_request');
+  const value=JSON.parse(text);
+  if(value.v!==1||!['getEditor','choices','apply','undo','configureDemo','prepareDemo','activateDemo','timeChoices','getDemoSnapshot'].includes(value.action))throw Error('invalid_request');
+  if(value.action==='getEditor'||value.action==='choices'){
+    editorHttpExact_(value,['v','action','trip']);
+    if(typeof value.trip!=='string'||!(/^[a-z][a-z0-9-]{0,79}$/).test(value.trip))throw Error('invalid_request');
+  }else if(value.action==='getDemoSnapshot'){
+    editorHttpExact_(value,['v','action','request']);
+    editorHttpExact_(value.request,['v','trip']);
+    if(value.request.v!==1||value.request.trip!=='demo')throw Error('invalid_request');
+  }else if(value.action==='timeChoices'){
+    editorHttpExact_(value,['v','action','request']);
+    editorHttpExact_(value.request,['v','trip','before','id','minutes']);
+    const r=value.request;if(r.v!==1||r.trip!=='demo'||typeof r.before!=='string'||!(/^[a-f0-9]{64}$/).test(r.before)||typeof r.id!=='string'||r.id.length<1||r.id.length>160||!Number.isSafeInteger(r.minutes)||r.minutes<1||r.minutes>1439)throw Error('invalid_request');
+  }else if(['configureDemo','prepareDemo','activateDemo'].includes(value.action)){
+    editorHttpExact_(value,['v','action','request']);
+    editorHttpExact_(value.request,['v','trip','attempt']);
+    if(value.request.v!==1||value.request.trip!=='demo'||typeof value.request.attempt!=='string'||!(/^[A-Za-z0-9-]{16,80}$/).test(value.request.attempt))throw Error('invalid_request');
+  }else{
+    editorHttpExact_(value,['v','action','request']);
+    const request=value.request;editorHttpExact_(request,['v','trip','attempt','before','action']);
+    if(request.v!==1||typeof request.trip!=='string'||!(/^[a-z][a-z0-9-]{0,79}$/).test(request.trip)||typeof request.attempt!=='string'||!(/^[A-Za-z0-9-]{16,80}$/).test(request.attempt)||typeof request.before!=='string'||!(/^[a-f0-9]{64}$/).test(request.before))throw Error('invalid_request');
+    if(value.action==='undo'){
+      editorHttpExact_(request.action,['kind','transaction']);
+      if(request.action.kind!=='undo'||typeof request.action.transaction!=='string'||!(/^[A-Za-z0-9-]{16,80}$/).test(request.action.transaction))throw Error('invalid_request');
+    }else{
+      editorHttpExact_(request.action,['kind','operations']);
+      if(request.action.kind!=='apply'||!Array.isArray(request.action.operations)||!request.action.operations.length||request.action.operations.length>100)throw Error('invalid_request');
+      const ids=[];
+      for(const operation of request.action.operations){
+        editorHttpExact_(operation,operation&&operation.kind==='time'?['id','kind','date','start','minutes']:['id','kind']);
+        if(typeof operation.id!=='string'||operation.id.length<1||operation.id.length>160||ids.includes(operation.id)||!['time','skip','restore'].includes(operation.kind))throw Error('invalid_request');
+        ids.push(operation.id);
+        if(operation.kind==='time'&&(typeof operation.date!=='string'||!(/^\d{4}-\d{2}-\d{2}$/).test(operation.date)||typeof operation.start!=='string'||!(/^(?:[01]\d|2[0-3]):[0-5]\d$/).test(operation.start)||!Number.isSafeInteger(operation.minutes)||operation.minutes<1||operation.minutes>1439))throw Error('invalid_request');
+      }
+    }
+  }
+  return value;
+}
+function editorHttpJson_(value) {
+  return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) {
+  // Authenticate before even parsing a caller-selected action or touching source.
+  try{editorOwner_();}catch(_){return editorHttpJson_({v:1,ok:false,error:'unauthorized'});}
+  let input;
+  try{input=editorHttpRequest_(e);}catch(_){return editorHttpJson_({v:1,ok:false,error:'invalid_request'});}
+  try{
+    let result;
+    if(input.action==='configureDemo')result=configureDemoEnrollment(input.request);
+    else if(input.action==='prepareDemo')result=prepareDemoEnrollment(input.request);
+    else if(input.action==='activateDemo')result=activateDemoEnrollment(input.request);
+    else if(input.action==='getDemoSnapshot')result=getDemoSnapshot(input.request);
+    else if(input.action==='timeChoices')result=getImmediateChoices(input.request);
+    else if(input.action==='getEditor')result=getImmediateEditor(input.trip);
+    else if(input.action==='choices'){
+      const model=getImmediateEditor(input.trip);
+      // Prepared windows are candidates, not approval of a move or route.
+      result={sourceRevision:model.sourceRevision,mode:model.mode,fixed:model.fixed,stops:model.stops,plan:model.plan};
+    }else result=saveImmediateEditor(input.request);
+    return editorHttpJson_({v:1,ok:true,result});
+  }catch(error){
+    // Narrow administrative diagnostics use fixed codes, never raw source text.
+    if(['configureDemo','prepareDemo','activateDemo'].includes(input.action)){
+      const message=String(error&&error.message||'');
+      const known=['enrollment_not_configured','enrollment_administrator_required','enrollment_configuration_conflict','enrollment_policy_changed','enrollment_binding_changed','enrollment_source_changed','enrollment_source_not_ready','enrollment_existing_history_or_protection','enrollment_receipt_conflict','enrollment_history_changed','enrollment_protection_changed','activation_other_trip_enabled','activation_not_prepared','activation_receipt_conflict','activation_incomplete','activation_readiness_changed'];
+      const code=known.includes(message)?message:/Specified permissions are not sufficient|Authorization is required|Required permissions:|does not have permission to perform/i.test(message)?'google_authorization_required':'operation_failed';
+      return editorHttpJson_({v:1,ok:false,error:code,retrySameRequest:true});
+    }
+    // Never export raw Google/source errors, email addresses, stack traces or
+    // tokens. A failed write response can follow a commit: keep the exact ID.
+    return editorHttpJson_({v:1,ok:false,error:'operation_failed',retrySameRequest:input.action==='apply'||input.action==='undo'});
+  }
 }
 function getEditor(trip) {
   const book = editorBook_(trip);if(book.entity)throw Error('Compact sources use the separately activated immediate editor');
@@ -110,9 +198,21 @@ function editorProtectedTabs_(book){
  if(book.entity)return [...book.domains.map(name=>book.config.tablePrefix+name),book.config.manifestSheet,EDITOR_HISTORY_TAB];
  return book.table?['Plan','Days','Availability','Travel links','Schedule days','Schedule policy','Schedule followers',...(book.book.getSheetByName('Meal exceptions')?['Meal exceptions']:[]),EDITOR_HISTORY_TAB]:['Website Data',EDITOR_HISTORY_TAB];
 }
+function editorImmediateEnabled_(props,trip) {
+  if(props.getProperty('EDITOR_IMMEDIATE_ENABLED')!=='true')return false;
+  const raw=props.getProperty('EDITOR_IMMEDIATE_TRIPS');
+  // Preserve existing reviewed installations until they adopt per-trip gates.
+  if(raw===null||raw===undefined||raw==='')return true;
+  let enabled;try{enabled=JSON.parse(raw);}catch(_){return false;}
+  return !!enabled&&typeof enabled==='object'&&!Array.isArray(enabled)&&Object.keys(enabled).every(key=>/^[a-z][a-z0-9-]{0,79}$/.test(key))&&Object.values(enabled).every(value=>typeof value==='boolean')&&enabled[trip]===true;
+}
 function editorImmediateGuard_(book) {
   const props=editorOwner_();
-  if(props.getProperty('EDITOR_IMMEDIATE_ENABLED')!=='true'||props.getProperty('EDITOR_GRID_POLICY')!=='coordinator-only')throw new Error('Immediate scheduling is not activated; source coordination is required');
+  if(!editorImmediateEnabled_(props,book.trip)||props.getProperty('EDITOR_GRID_POLICY')!=='coordinator-only')throw new Error('Immediate scheduling is not activated; source coordination is required');
+  if(book.trip==='demo'&&props.getProperty('EDITOR_IMMEDIATE_TRIPS')){
+    if(typeof demoEnrollmentActivationGuard_!=='function')throw Error('Reviewed demo activation is required');
+    demoEnrollmentActivationGuard_();
+  }
   for(const name of editorProtectedTabs_(book)){
     const tab=book.book.getSheetByName(name);
     const protectedSheet=tab&&tab.getProtections(SpreadsheetApp.ProtectionType.SHEET).find(protection=>

@@ -1,11 +1,18 @@
 # Real-trip scheduling source checklist
 
-This is the Normal Chat input checklist from the paired 4 December 2026 source
-audit. Both current compact sources passed schema, privacy and preservation with
-zero populated-field losses. Scheduling remains disabled: the audit reports four
-Japan findings and five China findings below. These are readiness findings, not
-missing itinerary content or permission requests. Google deployment and browser
-verification remain separate Codex work.
+This is the Normal Chat input checklist independently checked against the
+retained six-theme source captures from **4 December 2026, 07:50:50.887 UTC
+(Japan) and 07:50:54.291 UTC (China)**. It does not claim a new live read. Both
+captures passed schema, privacy and preservation with zero populated-field losses.
+The initial audit reports four Japan findings and five China findings; additional
+concrete gaps below explain why resolving those labels alone is insufficient.
+
+**No immediate real-trip scheduling operation is currently safe to activate**,
+including meal-duration-only saves. Both sources lack verified constraints and
+journey bindings. Existing clocks, estimates and map-search links cannot establish
+opening windows, route buffers or endpoint deadlines. An authenticated proposal
+queue can retain suggestions without applying them. Google activation and actual
+save/read-back/browser verification remain separate Codex work.
 
 ## Exact outstanding fields
 
@@ -31,6 +38,27 @@ the generic retained-meal adapter is implemented. Neither permits invented facts
 or deletion of rich content to make the checker pass. Once the currently absent
 constraints are added, the audit can expose further inconsistencies; nine initial
 findings are not a guarantee that any arbitrary new configuration will pass.
+
+## Concrete preparation needed beyond the initial findings
+
+| Trip and date | Tab → section → exact field | Required source/evidence |
+| --- | --- | --- |
+| Japan, all route dates 6–15 March | **Plan → Card Timing → Start / Minutes**, `route.<date>.stops[].timing`; **Plan → Event Times** and existing English/Chinese display-clock fields | All 29 route display cards currently lack `timing`; only seven Event Times exist for 30 dated Plan rows. Reconcile actual start/duration values and their aliases. Preserve the split museum card and curated labels; do not parse the first clock from a broad time span and overwrite its meaning. |
+| Japan, every editable date | **Plan → Cards → Meal** or **Journeys → Journey Meals → Meal ID / Kind / Start / Minutes** | Bind the retained lunch and dinner guidance as explicit meal records, without duplicating cards or dropping notes. No card/journey lunch or dinner identities currently exist. Supply feasible meal opportunities and service/travel constraints, with the user's one-minute policy floor rather than an invented 90-minute minimum. |
+| Japan, 6 March | **Food choices → Food Meals**, existing `meal-2027-03-06-dinner`; **Food Timing**; semantic `route.2027-03-06.dinner.id`, `.timing.start`, `.timing.minutes`, `.suggestedStart` | Add a stable scheduling identity and reconciled dinner timing. Preserve all nine restaurant options, existing Choice IDs and ballot fingerprint. The current choice widget alone is not a timed meal record. |
+| Japan, 5 March | **Trip → Trip Context → Timeline timing**, captured **Trip!M6**; **Planning → Schedule fields → schedulingScope** | Leave the arrival presentation intact. Use the implemented read-only whole-date scope if desired; prepare all other dates before setting the trip policy to `planned`. The flag is not proof of a complete timeline. |
+| China, 25 December and 1 January | **Plan → Plan → Time / 时间**, **Card Timing → Start / Minutes**, and retained **Journey Meals** | Reconcile curated source aliases with actual component timing while retaining the broader source meaning and fixed flight/airport transfers. Existing timing does not itself verify a route or service. |
+| China, 30 December | The same Plan/Card Timing fields for **`stop-2026-12-30-02`**, plus **Journeys → Journey Legs** | The optional garden's original alias covers a broader lunch/walk/visit span than its card timing. Prepare exact component boundaries and the actual lunch-to-return bypass; preserve the optional visit and its existing text. |
+| China, 1 January departure | **Journeys → Journey Meals**, retained **`departure-lunch`**; `scheduling.days[].end / endPoint` | Establish the actual last destination-side meal opportunity and airport boundary. Only lunch is structured. Do not add a fictitious dinner after departure. If the genuine trip boundary excludes dinner, Codex needs a reviewed boundary-policy change; the current kernel requires both meals on every supported date. |
+| China, 25–27 December | **Stays**, **Journeys → Journey Legs**, and **Planning → Schedule fields → scheduling.days / scheduling.links** | Fuzhou, Quanzhou and 27 December Xiamen hotel endpoints/return allowances remain unverified. Prepare actual endpoint locations and dated directed travel; a city title cannot replace them. Missing booking evidence remains Normal Chat's responsibility. |
+| Both trips, intercity/excursion days | **Planning → Schedule fields → scheduling.days[].city / scheduling.stops[].city / windows** | Supply actual per-stop location and stay windows for Osaka-based Uji/Kobe/Kyoto excursions, hotel-change days, Shirakawa-go, the Fujian city changes and island/day tours. The current kernel uses one city identity per day and requires matching stop cities. Codex must assess any genuine multi-city representation before activation; never falsify a city's identity to pass validation. |
+
+These locations are authoritative sections and stable IDs, not instructions to
+write unbound rows. Missing Card Timing/meal/constraint structures require a
+reviewed compact-layout migration; Codex performs that mapping once the source
+facts are prepared. The current generic retained-meal recipes and protected-arrival
+scope are implemented. Missing evidence, the departure-meal boundary and any
+multi-city contract limitation are separate issues.
 
 ## Minimal evidence package to prepare
 

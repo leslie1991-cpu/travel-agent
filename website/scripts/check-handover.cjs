@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {digest}=require('./itinerary-diff.cjs');
 const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 const checks=['dependencies','regression','ci','historicalCompatibility','sourceSchema','privacy','preservation'];
-const requiredFeatures=['quiz-saves','dinner-preferences','lunch-preferences','automatic-trip-refresh','two-editor-access','same-day-rescheduling','group-skip-restore','cross-day-stop-moves','six-quiz-themes'];
+const requiredFeatures=['quiz-saves','dinner-preferences','lunch-preferences','automatic-trip-refresh','authenticated-editor-access','same-day-rescheduling','group-skip-restore','cross-day-stop-moves','six-quiz-themes'];
 const allowedRemaining=new Set(['google_activation','candidate_browser_qa','merge','post_merge_checks','publication','live_verification']);
 const hash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const commit=value=>typeof value==='string'&&/^[a-f0-9]{40}$/.test(value);
@@ -61,6 +61,11 @@ function validate(packet,{head,lockDigest,readEvidence,evidenceIndexDigest,now=D
  for(const [i,feature]of (Array.isArray(packet.implementation)?packet.implementation:[]).entries()){
   const at='packet.implementation['+i+']',report=evidence(feature?.evidenceId,'featureReadiness',at+'.evidenceId');
   if(report&&(report.featureId!==feature.id||report.implementationVerified!==true||report.sourcePrepared!==true||report.candidateDigest!==source?.candidateDigest))fail(at,'feature_readiness_evidence_missing');
+  if(report&&feature.id==='authenticated-editor-access'&&(
+   !Number.isSafeInteger(report.configuredEditors)||report.configuredEditors<1||report.configuredEditors>2||
+   report.authenticatedEditors!==report.configuredEditors||!hash(report.allowlistDigest)||
+   report.unauthorizedDenied!==true||report.profileSelectionDoesNotGrantAccess!==true||report.twoEditorCapabilityVerified!==true
+  ))fail(at,'configured_editor_access_unverified');
  }
  if(exact(packet.checks,checks,'packet.checks'))for(const name of checks){
   const item=packet.checks[name],at='packet.checks.'+name;

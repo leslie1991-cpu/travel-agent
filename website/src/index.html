@@ -2728,9 +2728,10 @@ function dinnerReply(reply,c,request){
  return records;
 }
 async function dinnerTransport(c,body){
+ const timeoutMs=60000;
  const url=new URL(c.endpoint);url.searchParams.set('v','2');url.searchParams.set('trip',c.trip);url.searchParams.set('meal',c.meal);
  if(body?.meal!==undefined&&body.meal!==c.meal)throw Error('invalid_reply');
- const response=await fetch(body?c.endpoint:url.href,{method:body?'POST':'GET',mode:'cors',credentials:'omit',signal:AbortSignal.timeout(15000),...(body?{headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,meal:c.meal})}:{})});
+ const response=await fetch(body?c.endpoint:url.href,{method:body?'POST':'GET',mode:'cors',credentials:'omit',signal:AbortSignal.timeout(timeoutMs),...(body?{headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,meal:c.meal})}:{})});
  if(!response.ok||response.type==='opaque')throw Error('offline');const reply=await response.json();
  if(reply?.ok===false)throw Error(['revision_conflict','source_changed','request_conflict'].includes(reply.error)?reply.error:'offline');return reply;
 }

@@ -113,9 +113,20 @@ match the private index's byte digest, and bind the check to the candidate SHA
 and relevant source/baseline digests. Unknown packet fields, placeholders, old
 commits, failed/unrun checks, unprepared source, unresolved blockers and developer
 work in the publisher's remaining list all fail. The required feature scope is
-explicit: quiz saves, dinner preferences, automatic trip refresh, two-editor
-access, same-day rescheduling, whole-group skip/restore, cross-day stop moves and
+explicit: quiz saves, lunch/dinner preferences, automatic trip refresh, authenticated
+editor access, same-day rescheduling, whole-group skip/restore, cross-day stop moves and
 six prepared quiz themes. A subset cannot silently pass as the whole task.
+
+The `authenticated-editor-access` feature follows the actual authorized allowlist,
+currently Leslie only. Its private readiness report must bind `allowlistDigest`,
+`configuredEditors` (one or two) and an equal `authenticatedEditors` count to the
+candidate; it must verify `unauthorizedDenied`,
+`profileSelectionDoesNotGrantAccess` and `twoEditorCapabilityVerified`.
+Verify every configured Google identity against the real service; retain
+two-editor implementation/concurrency coverage without inventing an Emily
+account or treating a display profile as authentication. Adding Emily later
+requires her actual account and an independent authorized-access check. The old
+`two-editor-access` assertion is rejected rather than silently reinterpreted.
 
 This is an operational evidence validator, not an independent witness. Reports
 must come from the checks actually run; never manufacture them or turn synthetic

@@ -76,9 +76,12 @@ full-source preservation checks. Fixed flights/bookings/transfers cannot change.
 
 The separate Google-authenticated editor project checks the actual active and
 effective identities on every RPC. Configure the private `EDITOR_EDITORS` JSON
-allowlist for Leslie and Emily (maximum two), registered `EDITOR_TRIPS` and the
+allowlist for the configured authorized editors (one or two), registered
+`EDITOR_TRIPS` and the
 existing public-flight-details export policy. A public profile is never identity.
-Quiz/dinner projects do not gain itinerary scopes.
+Leslie alone is configured for now. Emily needs her supplied Google address and
+her own verified allowed-account login before addition; her absence does not block
+a Leslie-only rollout. Quiz/dinner projects do not gain itinerary scopes.
 
 All scheduling controls, including any future Sheets sidebar/menu, must call
 **this same project/coordinator**. Separate script projects have separate locks.
@@ -151,22 +154,63 @@ Deploy the complete generated editor package (including `Schedule.gs` and
 `ImmediateEditor.html`) to the existing separate editor Google project. Do not
 run setup or enable it against current JP3/CN4: they are not ready.
 
-After source preparation and coordinated-editing review, set
-`EDITOR_GRID_POLICY=coordinator-only` privately. The operator-only function
-`setupImmediateScheduling_(trip)` validates readiness, refuses an existing
-history reset, creates the fixed history headers and applies protections.
-Google blocks browser RPC invocation of underscore-suffixed functions. Keep
-`EDITOR_IMMEDIATE_ENABLED` unset/false throughout preparation and testing until
-authorized activation; true switches the authenticated editor page to the new
-source-compatible same-day or flexible controls. Missing protections/readiness cause an explicit error, never
-an unnoticed queue fallback. Keep endpoint configuration source-owned in Sheets.
+After source preparation and coordinated-editing review, retain the private
+`EDITOR_GRID_POLICY=coordinator-only` contract. New demo setup uses the separately
+reviewed authenticated `configureDemo` → `prepareDemo` → `activateDemo` sequence in
+[the owner editor](schedule-editor.md#normalized-dummy-editor--3-december-2026).
+`setupImmediateScheduling_(trip)` remains a legacy internal helper; do not use it
+to bypass the reviewed demo enrollment, receipt or retry checks.
 
-Verify both real Google accounts, unauthorized/blank identities, formulas,
+The trusted private enrollment binding fixes the administrator, configured editors,
+existing synthetic workbook/Registry, source revision, review identity and demo-only
+public-flight policy. HTTP callers cannot replace these. Preparation remains
+inactive: it records pending intent, atomically creates recognized history headers
+and protections, then verifies exact artifacts and unchanged source. Existing
+unrecognized history or protection is a conflict, never permission to reset.
+Configuration property updates preserve unrelated values; failure recovery restores
+only values still owned by that operation.
+
+Activation holds the same lock, verifies readiness twice and requires a committed
+activation receipt alongside `EDITOR_IMMEDIATE_ENABLED=true` and the exact
+`EDITOR_IMMEDIATE_TRIPS` map with demo enabled. The receipt is necessary because
+property writes are not a Sheets transaction: pending or split updates fail closed.
+An identical interrupted attempt can resume or acknowledge an already active setup;
+changed identities, source, bindings or artifacts fail. The demo activator refuses
+other enabled trips and cannot enable JP3/CN4. Its explicit
+`EDITOR_DEMO_PUBLIC_FLIGHT_DETAILS` property does not change their export policy.
+Existing reviewed legacy installations without the per-trip map retain their old
+master-switch behavior; this compatibility path is not authorization for a new
+activation without the reviewed map and receipt.
+
+The authenticated `doPost` transport exposes bounded immediate reads/choices,
+apply and Undo plus those three isolated administrator actions. It authenticates
+before caller input and reuses the normal coordinator for all itinerary writes.
+See [the HTTP contract](schedule-editor.md#authenticated-structured-http-transport)
+for exact envelopes, limits, safe errors and redirect handling. No generic property
+setter, caller-selected source, anonymous setup or body-selected actor is allowed.
+Keep endpoint configuration source-owned in Sheets.
+
+The normalized demo additionally exposes authenticated read-only
+`getImmediateChoices` and `getDemoSnapshot` calls. Slot checks bind to the loaded
+source revision, validate the whole plan and reread actual source under the same
+lock. The snapshot repeats identity/protection checks and source digest after
+compiling the public projection; it never returns private journal/actor/source
+tables. Neither read path writes history or substitutes for release evidence.
+See [signed per-stop links and demo refresh](schedule-editor.md#signed-per-stop-links-and-read-only-demo-refresh)
+for the Sheet-owned endpoint, explicit-save popup and loopback-only read bridge.
+The bridge has no browser OAuth credentials or itinerary write proxy. Link GETs,
+slot changes and cancelling cannot commit a transaction. The existing outbox,
+atomic save, acknowledgement, retry and compensating Undo contracts remain intact.
+
+Verify every configured Google account, unauthorized/blank identities, formulas,
 concurrent saves, timeout after commit, restart/retry, cancellation, intervening
-Sheet edits, Undo, and real read-back. Verify phone/desktop, English/Chinese and
-light/dark in a browser before publication. VM tests verify code and contracts;
-they are not browser or Google deployment evidence. The existing browser policy
-block was not retried or bypassed during this build.
+Sheet edits, Undo and real read-back. Future Emily access requires her own verified
+login before enabling her access. Verify phone/desktop, English/Chinese and light/dark in a
+browser before publication. VM tests establish code contracts; authenticated HTTP
+checks can establish backend behavior only. Neither alone establishes browser
+interaction, host refresh or publication. See current status for actual deployment
+and Google-save evidence; these instructions claim none. The existing browser
+policy block is not bypassed by adding this transport.
 
 
 ## Prepared parallel branches in same-day mode
@@ -236,8 +280,9 @@ The editor build now includes a distinct compact reader and bundle. Explicit
 normalized entity configuration in TABLE_TRIPS selects it; demo/legacy source
 paths remain separate, and a failed compact read cannot fall back to Website Data.
 The compact path cannot enter the legacy pending-request writer. Guard/protection
-covers its domain tabs, Source layout and Schedule History. Both authorized Google
-identities must pass every RPC. A selected traveller profile grants no access.
+covers its domain tabs, Source layout and Schedule History. Every configured
+authorized Google identity must pass every RPC. A selected traveller profile
+grants no access; Leslie-only activation does not require an unconfigured Emily.
 
 This adapter does **not** enable cross-day moves, reorder, skip/restore or arrival
 layouts. These require further structural/journey integration. It deliberately
@@ -258,7 +303,7 @@ It contains one Code.gs, both unchanged HTML files, manifest and license, execut
 as USER_ACCESSING. Keep it in the separate authenticated editor project; never paste
 it into a public feed/result deployment. Do not retain duplicate generated .gs
 modules when using the combined file. Existing properties/history remain intact.
-Google deployment, real read-back, owner-protection behavior, the two accounts and
+Google deployment, real read-back, owner-protection behavior, configured accounts and
 browser/host verification remain distinct activation requirements.
 
 ## Optional compact structural coordinator
@@ -302,6 +347,6 @@ the existing reviewed immediate-enable/protection settings. This receipt records
 an operator check; setting it is not evidence that downstream deployment worked.
 The normal default stays time-only. Do not activate against current JP3/CN4:
 fresh Planning reads have no Schedule fields, and arrival/split/parallel source layouts still need
-integration. Complete actual two-account writes/read-back, expiry/conflict/retry/
+integration. Complete actual configured-account writes/read-back, expiry/conflict/retry/
 Undo, host refresh and browser checks before enabling users. These configuration
 names and code tests do not establish a completed integration release.

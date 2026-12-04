@@ -99,9 +99,10 @@ const candidate=feed.prepare(envelope(changed,changedShared),envelope(changed,ch
 assert.notEqual(candidate.revision,result.revision);assert.equal(candidate.data.sections.overview.participants[0].name[0],'Shared display edit');
 assert.equal(candidate.data.sections.route['2099-04-02'].stops.find(s=>s.sourceId==='event-2-1-all').timing.start,'08:45');
 const configured=copy(tabs),endpoint='https://script.google.com/macros/s/synthetic-deployment-1234567890/exec';
-for(const key of ['Data feed endpoint','Quiz results endpoint','Dinner votes endpoint'])configured['Trip setup'].push([key,endpoint,'Synthetic protocol test only']);
+for(const key of ['Data feed endpoint','Quiz results endpoint','Dinner votes endpoint','Schedule editor endpoint'])configured['Trip setup'].push([key,endpoint,'Synthetic protocol test only']);
 const enabled=feed.read(envelope(configured),options).data.sections.overview;
-assert.equal(enabled.dataFeed.endpoint,endpoint);assert.equal(enabled.quiz.sync.endpoint,endpoint);assert.equal(enabled.dinnerVoting.endpoint,endpoint);
+assert.equal(enabled.dataFeed.endpoint,endpoint);assert.equal(enabled.quiz.sync.endpoint,endpoint);assert.equal(enabled.dinnerVoting.endpoint,endpoint);assert.equal(enabled.scheduleEditor.endpoint,endpoint);
+const badEditor=copy(configured);badEditor['Trip setup'].find(r=>r[0]==='Schedule editor endpoint')[1]='https://example.invalid/untrusted';assert.throws(()=>feed.read(envelope(badEditor),options));
 const renamed=copy(tabs);renamed.Places.find(row=>row[8]==='example-cafe')[0]='Edited restaurant';
 const dinner=feed.read(envelope(renamed),options).data.sections.route['2099-04-02'].dinner;
 assert.equal(dinner.groups[0][1][0].id,'choice-cafe','Display-name changes retain explicit choice identity');

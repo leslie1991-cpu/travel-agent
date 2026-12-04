@@ -15,6 +15,7 @@ function fixture(){
  packet.source.baselineDigest=digest(records[packet.source.baselineFileId]);packet.source.candidateDigest=digest(records[packet.source.candidateFileId]);packet.source.readDigests=[packet.source.candidateDigest,packet.source.candidateDigest];
  const report=(type,extra)=>({v:1,type,status:'pass',packetId:packet.id,codeSha:head,...extra});
  for(const feature of packet.implementation)records[feature.evidenceId]=report('featureReadiness',{featureId:feature.id,implementationVerified:true,sourcePrepared:true,candidateDigest:packet.source.candidateDigest});
+ Object.assign(records['synthetic-feature-authenticated-editor-access'],{configuredEditors:1,authenticatedEditors:1,allowlistDigest:'8'.repeat(64),unauthorizedDenied:true,profileSelectionDoesNotGrantAccess:true,twoEditorCapabilityVerified:true});
  for(const name of checks){const id='synthetic-'+name.replace(/[A-Z]/g,letter=>'-'+letter.toLowerCase());packet.checks[name]={status:'pass',codeSha:head,evidenceId:id};records[id]=report(name);}
  Object.assign(records[packet.checks.dependencies.evidenceId],{nodeVersion:packet.nodeVersion,lockDigest,cleanInstall:true});
  Object.assign(records[packet.checks.regression.evidenceId],{nodeVersion:packet.nodeVersion,failureCount:0});
@@ -31,6 +32,17 @@ function fixture(){
  return {packet,records,context:{now,head,lockDigest,evidenceIndexDigest:packet.privateEvidence.indexDigest,readEvidence:id=>{assert.ok(records[id]);return copy(records[id]);}}};
 }
 const ready=fixture();assert.deepEqual(validate(ready.packet,ready.context),{ready:true,errors:[]});
+{
+ const f=fixture(),access=f.records['synthetic-feature-authenticated-editor-access'];
+ access.configuredEditors=2;access.authenticatedEditors=2;
+ assert.equal(validate(f.packet,f.context).ready,true,'Every configured editor must be verified, including two when enabled');
+ for(const patch of [{configuredEditors:0},{configuredEditors:3},{configuredEditors:1.5},{authenticatedEditors:1},{allowlistDigest:''},{unauthorizedDenied:false},{profileSelectionDoesNotGrantAccess:false},{twoEditorCapabilityVerified:false}]){
+  const bad=fixture();Object.assign(bad.records['synthetic-feature-authenticated-editor-access'],{configuredEditors:2,authenticatedEditors:2},patch);
+  assert.ok(validate(bad.packet,bad.context).errors.some(error=>error.code==='configured_editor_access_unverified'));
+ }
+ const legacy=fixture();legacy.packet.implementation.find(feature=>feature.id==='authenticated-editor-access').id='two-editor-access';
+ assert.equal(validate(legacy.packet,legacy.context).ready,false,'A legacy feature assertion cannot replace scoped authentication evidence');
+}
 {
  const f=fixture();f.packet.implementation=f.packet.implementation.filter(feature=>feature.id!=='lunch-preferences');
  assert.ok(validate(f.packet,f.context).errors.some(error=>error.code==='requested_scope_is_incomplete'),'Dinner evidence alone cannot certify lunch preference integration');

@@ -31,6 +31,13 @@ data, attempt Gmail access or resume restricted-access review to keep moving.
 
 ## Evidence and low-friction delivery
 
+This is a four-person family app. Prefer straightforward workflows, small shared
+components and useful end-to-end checks. Keep authentication, privacy, source
+preservation and conflict-safe saves, but scale the process to the actual impact.
+Cosmetic formatting must not block a working save or activation; report it
+separately. Avoid adding setup, diagnostics or release machinery unless it fixes
+a concrete user problem. Ordinary supported Sheet edits should need no code upload.
+
 Leslie explicitly approved learning from the agent-review brief on 4 December
 2026: prioritize end-to-end acceptance checks, durable task state, independent
 reviews at a frozen commit and an evidence-backed publication handover. Prefer
