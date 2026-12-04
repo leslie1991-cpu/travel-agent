@@ -30,6 +30,12 @@ Code/schema/reader changes still require appropriate review and validation.
 
 ## Existing travel-agent project
 
+After the first successful deployment, Leslie renamed this existing Worker to
+`go` and the account subdomain to `emilie-travel`. Its free public address is
+https://go.emilie-travel.workers.dev/. The root Wrangler configuration follows
+the new Worker name and explicitly enables workers.dev. References below to the
+original `travel-agent` project describe the initial setup, not a second Worker.
+
 Leslie created a Workers Git build at Cloudflare account
 `9c33ee24fa6a59f3b2f1da51c87b5319`, service `travel-agent`. Its initial
 `npx wrangler deploy` failed because the repository had neither generated HTML

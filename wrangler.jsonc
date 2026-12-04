@@ -1,5 +1,6 @@
 {
-  "name": "travel-agent",
+  "name": "go",
+  "workers_dev": true,
   "compatibility_date": "2026-12-04",
   "assets": {
     "directory": "./website/cloudflare-dist"

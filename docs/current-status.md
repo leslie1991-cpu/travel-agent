@@ -19,10 +19,16 @@ five project files, preserving the manifest and owner helpers. The same endpoint
 serves both trips with unchanged public revisions before/after the upgrade. No
 Sheet writes, initialization, result resets or permission changes were performed.
 
-Cloudflare deployment is pending the existing project's migration-branch/build
-settings and retry. Its actual host, receipt, browser behavior and shared saves
-remain unverified. The current Sites deployment remains unchanged. This hosting
-preparation does not complete real-trip itinerary editing or PNG7 activation.
+Cloudflare successfully deployed commit `bf7667f` at
+https://go.emilie-travel.workers.dev/ after Leslie renamed the Worker to `go`
+and the account subdomain to `emilie-travel`. Public HTTP checks verified the
+Japan and China pages, trip model and exact build receipt (256 files). Wrangler
+now targets `go` with workers.dev enabled to retain that address on later builds.
+Read-only checks on this actual origin passed for both quiz clients, embedded
+models, service catalogs, protocol, redirects and CORS; no results were written.
+Rendered browser QA and real shared saves on this origin remain unverified.
+The current Sites deployment remains unchanged. Hosting does not complete
+real-trip itinerary editing or PNG7 activation.
 
 ## Three-workbook validation, 4 December
 
