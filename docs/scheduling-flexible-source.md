@@ -92,3 +92,41 @@ The historical paragraph above is not current ID status. Explicit overlay/journe
 bindings, verified constraints/routes, endpoint activation and real structural
 integration remain outstanding. Run `audit-sync-readiness.cjs` against current
 evaluated rows to consolidate these prerequisites without printing source values.
+
+## Compact structural candidate planner
+
+`entity-structural-schedule.cjs` now prepares moves, reordering and reversible
+skips/restores from supported, evidence-prepared compact sources. It uses the
+existing constrained flexible engine, rebuilds every owned typed family and
+physical section, and checks the complete reconstructed result against the
+independently computed canonical change. Guides/photos follow the original
+stable stop identity; bookings, stays, checklist, finance, quizzes, overview,
+Registry dependencies and media remain protected. Unsupported rich/arrival
+layouts fail explicitly rather than being flattened.
+
+The result is a private source-migration candidate, not a transaction: it returns
+no source-cell writes or approval, and always reports writesEnabled false. The
+exact before/after source revisions, layout/content digests and changed tables
+support the next authenticated structural-writer integration. `verify` recomputes
+the exact operations from a trusted prior envelope and rejects a forged candidate
+or a different operation; a caller's digest cannot authorize itself. Synthetic
+tests cover both-direction moves, reordering, skips/restores, original-day
+references, complete physical reconstruction, preserved details and tampering.
+
+`entity-structural-write-plan.cjs` prepares the corresponding single Google Sheets
+batch. It resolves current section markers, checks physical values and complete
+formula reads, resizes changed section rows from the bottom upwards and updates
+the manifest. The exact prepared structural journal record must match the request,
+actor hash and independently verified transition; its committed marker shares
+the source/layout batch. Synthetic transport tests apply these actual requests
+and reconstruct the exact candidate after read-back, including blank-row insertion,
+section growth/shrink and failure without partial changes.
+
+This is batch preparation only: neither module calls Google or authenticates an
+editor. The existing live coordinator accepts v1 time journals; the proposed v2
+structural record is not wired into it. Authenticated structural commit/retry,
+bounded history/Undo, source-pin transitions accepted by feed/result readers and
+real-trip rich-layout support remain Codex work. No structural transaction was
+saved to a real trip. Current missing prepared constraints remain separate source
+responsibilities. Do not ask a publisher to finish this code or treat the planner's
+output as a release approval.
