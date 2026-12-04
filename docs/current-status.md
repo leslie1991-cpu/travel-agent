@@ -97,8 +97,12 @@ five quiz themes, no reset epoch and no configured data feed. This proves the
 missing production refresh binding; backend installation alone cannot repair
 that published snapshot. A separate published-quiz fingerprint check found all
 five Japan themes match the service, while China Food, Geography and Attractions
-remain stale. Use Japan for the current real-save check; updating the service
-alone does not update those China questions. Six-theme/epoch activation must stay paired with a
+remain stale. Both published trips also lack `overview.quiz.sync.endpoint`,
+while both current Sheet models contain the correct quiz and feed endpoints.
+The user’s real Japan test showed “Saved in this browser · no device sync”;
+both result Sheets remain empty. Neither published trip is a valid shared-save
+test until its configured current model is released. Updating the service alone
+does not update these published settings or China questions. Six-theme/epoch activation must stay paired with a
 verified host/client cutover so current live answers do not become stale.
 
 Owner registration created separate fixed Lunch Votes and Dinner Votes stores.

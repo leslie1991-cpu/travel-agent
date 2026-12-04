@@ -238,7 +238,10 @@ generation is not Google deployment or activation.
 
 ## Published-client compatibility before a save check
 
-Before asking a traveller to test a real save, compare the quiz IDs and exact
+Before asking a traveller to test a real save, verify the currently published
+model contains the expected `overview.quiz.sync.endpoint` and that the client
+uses it; a configured backend or a current Sheet field does not configure an
+already published snapshot. Then compare the quiz IDs and exact
 fingerprints derived from the currently published trip model against the actual
 service catalog. A correct deployment identity or a matching fresh Sheet catalog
 does not prove the published client has the same questions. Check each trip; one
