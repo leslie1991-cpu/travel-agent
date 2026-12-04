@@ -46,12 +46,17 @@ Actual Google catalog/trip reads and the Cloudflare builder passed for all three
 trips (257 files); both active trip revisions stayed unchanged. Browser-rendered
 QA remains unverified because managed browser access is policy-blocked.
 
-Follow-up commits `af465b6` and `e0925a0` add named regression/feed-stage logs and
-bounded retries for the exact read-only feed `busy` response. Focused tests and
-independent review passed; hosted checks remain separate. A real Google request
-returned `busy` during overlapping reads, then the repeated check succeeded.
-The earlier Cloudflare failure cause remains unproven; no validation gate was
-weakened. The existing Sites v74 and rollback remain untouched.
+Follow-up `af465b6` (named regression/feed-stage logs) passed GitHub and
+Cloudflare and became live at 14:03 UTC, still with all three trips. Retry change
+`e0925a0` and documentation head `3f0a3b8` passed GitHub CI and focused independent
+review. Cloudflare reported failure for head `3f0a3b8` at 14:05:30 UTC (build
+`a3fe261b-d79e-4c3b-86cb-5f02b770c27c`), with no error details in its GitHub check.
+Its build log is required before another deployment attempt; do not invent the
+cause or retry blindly. The live receipt still identifies successful `af465b6`.
+A real Google request returned `busy` during overlapping reads, then the repeated
+check succeeded. The bounded retry improvement is committed but not verified
+live. The earlier Cloudflare failure cause also remains unproven; no validation
+gate was weakened. The existing Sites v74 and rollback remain untouched.
 
 ## Three-workbook validation, 4 December
 
