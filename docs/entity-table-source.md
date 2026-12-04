@@ -1,28 +1,35 @@
 # Entity-table source and cutover
 
 This contract covers the optional `normalized-entity-tables-v1` reader. It is
-implemented in PR #11. JP3 and CN4 development importers now each use 104 typed sections across 14 functional
-entity tabs through `website/scripts/sheet-source-routing.json`. Previously
-deployed production services still use Website Data. A tab's
+implemented in PR #11. JP3 and CN4 content uses 104 typed sections across 14 functional
+entity tabs through `website/scripts/sheet-source-routing.json` and reviewed Registry
+service routes. The verified Google feed, quiz and combined food readers use this
+compact authority. Frozen Website Data remains for finance, rollback and any
+unverified dependencies; it must not be independently edited or deleted. A tab's
 existence never selects a source format. The explicit deployed configuration
 selects exactly one content authority per trip. Never silently fall back from a
 failed entity read to old JSON, and never maintain both copies independently.
 
 ## Where edits belong
 
-For JP3/CN4 development content updates, use the logical sections below within the 14 domain tabs in
+For JP3/CN4 content and quiz/food catalog updates, use the logical sections below within the 14 domain tabs in
 [the compact layout](compact-trip-layout.md), with no `Migration ` prefix.
 For example, Flight Groups and Aircraft Seats are sections in Flights; Stay
 Addresses is a section in Stays; Cards and Event Times are sections in Plan.
 Checklist Items is in Bookings, Food Meals in Food choices, and Guides in Attractions.
 The value-free [Japan](japan-compact-ranges.json) and [China](china-compact-ranges.json)
 range audits map every section. Two independent final reads of each trip preserve
-all source and public data. Production service
-cutover is separate: do not change quiz/food catalogs until their deployed
-readers use the same authority. Both Website Data tabs are retained unchanged for those
-legacy readers, not a second editable content owner. Registry Users and Profile media remain shared across trips.
-Update this source-routing status in canonical instructions at cutover; do not
-tell upstream agents to switch early.
+all source and public data. On 4 December, the owner registered the deployed feed v6,
+quiz v2 and combined Food Votes v1 against reviewed routes. All three byte-bound
+package probes matched; both actual trip feeds matched validated revisions, and
+quiz/lunch/dinner catalogs matched the current compact source. Each trip currently
+has five quiz themes; Japan has one dinner poll, with all other meal polls empty.
+No result rows were created. Ordinary supported catalog edits now belong here;
+new identities/relationships still require the reviewed structural workflow.
+Both Website Data tabs remain frozen for finance, rollback and other unverified
+dependencies, not a second editable content owner. Registry Users and Profile media
+remain shared across trips. Actual acknowledged saves/read-back, host/browser
+refresh, authenticated scheduling and Sites publication remain separate gates.
 
 | Information | Entity owner and columns |
 | --- | --- |
@@ -92,8 +99,9 @@ path, because Google requires the write-capable spreadsheet scope for that metho
 Result writers keep their separate native Sheets/write permissions.
 
 The ignored `website/table-feed/generated/entities/` directory contains the
-read-only feed and separate quiz, dinner and lunch packages. Keep their handlers,
-properties, fixed result tabs and histories isolated. Read-only source access
+read-only feed, separate quiz and combined food packages, with legacy isolated
+dinner/lunch variants retained. Keep handlers, properties, fixed result tabs and
+histories isolated by service and meal scope. Read-only source access
 never authorizes arbitrary trip/booking/finance writes. Catalog saves must retain
 fresh fingerprint/membership checks; a time-only scoring cache is insufficient.
 
@@ -136,14 +144,16 @@ The main importer/sync command selects both trips’ pinned entity routing by de
 its normalized snapshot contains explicit tables, layout, profiles and evaluated
 finance, never an old-content cache. The Google packages support an empty prefix
 and a reviewed relocated finance cell. Neither implementation changes an already
-deployed Google service. Neither legacy Website Data tab can yet be deleted while
-those deployed readers remain unmodified. Five dependency-free legacy tabs were
+deployed Google service by itself. The Google feed/quiz/food readers have now been
+upgraded and registered, but neither frozen Website Data tab may be deleted:
+finance, rollback and all remaining dependencies need independent verification.
+Five dependency-free legacy tabs were
 deleted: Website Data Template, Website Guide, Website Days, Website Stops and
 the redundant local Trip Registry. Financial source tabs, supplemental planning
 and Quiz Results remain intact.
 
 Each trip now has 14 functional data tabs after deleting its 104 superseded
-individual tables. Japan has 25 tabs total, China 29 (including two source-only planning/history tabs). The reviewed Japan compact manifest digest is
+individual tables. Japan has 27 tabs total, China 31 after adding the isolated lunch/dinner result stores (China includes two source-only planning/history tabs). The reviewed Japan compact manifest digest is
 `92328df8b689b24649e43992ce9c2b6c3588368c0b73d3dc7d8f66e3131639e3`.
 China’s current digest is `528ea6d3e93f505173996708249092cde2947603b92081aff0e5074928eb0873`.
 Node reads complete quoted sheets and Google reads populated bounds; labelled
@@ -164,16 +174,18 @@ structural changes; never initialize or reset an existing feed.
 The source-only Preferences and Plan history tabs are excluded from the manifest
 and public exports. The former retains individual ratings; the latter retains
 the original day/route records as immutable evidence. Neither competes with Plan.
-This Google feed migration does not establish Sites publication, browser QA or
-matching quiz/food-service deployments. Plugin synchronization remains pending.
+The original feed migration did not establish Sites publication, browser QA or
+result-service deployment. The later verified quiz/food upgrade is recorded above;
+actual result save/read-back and browser/Sites gates remain. Plugin synchronization
+remains pending.
 
 ## Reusable reviewed revisions
 
-The next reader upgrade implements `private-source-reviews-v1`. This capability
-is code-tested, not yet verified on the deployed Google endpoint. The prior
-owner-installed embedded review remains supported for the current installation.
-After this one reader upgrade, further reviewed itinerary revisions do not need
-their own Code.gs upload. Ordinary supported, non-destructive value edits keep
+The verified feed v6 package includes `private-source-reviews-v1`; its byte-bound
+probe confirms installed code identity, not approval of a future revision. The
+prior owner-installed embedded review remains supported. Further reviewed itinerary
+revisions use the private-review workflow below rather than their own Code.gs
+upload. Ordinary supported, non-destructive value edits keep
 using the existing strict refresh path without an approval file.
 
 For a structural or destructive revision, the authorized operator prepares the

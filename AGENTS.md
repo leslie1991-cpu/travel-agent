@@ -60,7 +60,7 @@ Google Sheets is the authoritative trip-data interface between Normal Chat and C
 
 Keep two independent financial concepts separate. The Booking tab's Finance section shows actual recorded expenditure, sourced solely from the existing Sheets finance query, including its refunds, gift-card purchase discounts and adjustments. Never derive expenditure from booking emails, add hotel widget amounts to the expenditure dashboard, replace formulas/categories, reconstruct transactions, double-count payments or create a parallel receipt dashboard.
 
-Each hotel widget instead shows that stay's latest valid booking cost, prepared by Normal Chat from confirmations or user reservation evidence and stored at `stays.<hotel>.cost` through the trip’s active source format (JP3/CN4: Stays section in development; deployed legacy readers: Website Data). Include active room bookings after booking discounts, intended travellers, verified nights and original currency; exclude cancelled/superseded bookings. Do not deduct gift-card purchase discounts again or perform unsupported currency conversions. Booking costs and actual expenditure need not reconcile. The public cost object contains only `currency`, `totalMinor`, `travellers` and `nights`; payment methods, card/gift-card details, rewards, receipts and source financial transactions retain their existing privacy exclusions. Render dynamically from Sheets with currency-specific minor units and final display rounding (SGD: 2 decimals; JPY: 0). Reject invalid/incomplete/unknown fields; a missing object is valid and renders no cost line or placeholder. Never hardcode trip-specific costs or content. These rules supersede legacy instructions requiring hotel booking costs to match the finance query.
+Each hotel widget instead shows that stay's latest valid booking cost, prepared by Normal Chat from confirmations or user reservation evidence and stored at `stays.<hotel>.cost` through the trip’s active source format (JP3/CN4: the Stays section in the active compact feed; Sites publication remains separately verified). Include active room bookings after booking discounts, intended travellers, verified nights and original currency; exclude cancelled/superseded bookings. Do not deduct gift-card purchase discounts again or perform unsupported currency conversions. Booking costs and actual expenditure need not reconcile. The public cost object contains only `currency`, `totalMinor`, `travellers` and `nights`; payment methods, card/gift-card details, rewards, receipts and source financial transactions retain their existing privacy exclusions. Render dynamically from Sheets with currency-specific minor units and final display rounding (SGD: 2 decimals; JPY: 0). Reject invalid/incomplete/unknown fields; a missing object is valid and renders no cost line or placeholder. Never hardcode trip-specific costs or content. These rules supersede legacy instructions requiring hotel booking costs to match the finance query.
 
 ## Completion handover
 
@@ -147,8 +147,7 @@ Before website work, read [STYLE-GUIDE.md](website/STYLE-GUIDE.md),
 contract in the [documentation guide](docs/README.md). Source contracts and Node
 checks do not replace actual browser geometry, bilingual layout or visual review.
 
-Keep trip content/settings in authoritative Sheets: the explicit per-trip source routing (JP3/CN4 compact entity sections or the reviewed normalized dummy contract;
-deployed legacy readers still use `Website Data`). Keep the renderer generic, image
+Keep trip content/settings in authoritative Sheets through the explicit per-trip source routing: JP3/CN4 compact entity sections or the reviewed normalized dummy contract. The verified Google feed, quiz and food services now read the compact authority; retained `Website Data` supports finance, rollback and other unverified dependencies, not independent content edits. Keep the renderer generic, image
 files in site storage, and paths/bilingual alt text in Sheets. Follow the
 [workbook redesign](docs/workbook-redesign.md); Prototype-prefixed tabs stay
 excluded from production. Source-format changes require the documented
@@ -233,13 +232,8 @@ Dinner is a daily meal obligation, not a sightseeing stop to postpone to tomorro
 Use [current status](docs/current-status.md) for implementation/activation boundaries
 and [the documentation guide](docs/README.md) for supporting records. Status notes
 are evidence at a point in time, not permanent restrictions on an authorized build.
-JP3 and CN4 development content each use 104 typed sections across 14 functional tabs through the reviewed
-`website/scripts/sheet-source-routing.json`; deployed legacy services
-still use Website Data. Follow [the compact layout](docs/compact-trip-layout.md) for section editing; keep labels, headers and stable IDs intact. Never edit both content copies independently. Do not edit
-quiz/food catalogs until deployed result readers share the new routing. Both trips’
-Website Data remains a frozen compatibility source until those readers switch;
-it is not yet safe to delete. The dummy uses its normalized table contract;
-production activation still requires the documented deployment/browser gates. Keep assets in GitHub and references/content in Sheets.
+JP3 and CN4 content each use 104 typed sections across 14 functional tabs through the reviewed
+`website/scripts/sheet-source-routing.json` and Registry service routes. The owner registered the deployed feed v6, quiz v2 and combined Food Votes v1 readers; their package identities and actual current compact-source catalogs were verified on 4 December. Prepared trip content and quiz/food catalog edits now belong in these compact sections, not legacy JSON. Follow [the compact layout](docs/compact-trip-layout.md); preserve labels, headers and stable IDs. Both Website Data tabs remain frozen for finance, rollback and any unverified dependencies and must not be deleted. The dummy uses its normalized contract. Real acknowledged saves/read-back, host/browser refresh, authenticated scheduling and Sites publication retain their separate gates. Keep assets in GitHub and references/content in Sheets.
 The optional real-trip entity reader follows [entity source routing and cutover](docs/entity-table-source.md).
 Use its Registry-driven registration for prepared future trips; do not add per-trip Apps Script constants. Independently reviewed Restricted baselines remain required; registration never authorizes publication or resets preservation history. Staged tab presence never changes write authority. At cutover update upstream
 booking/content instructions and result-service readers together; never dual-write
@@ -274,7 +268,7 @@ CN4's approved 4 December itinerary revision is active in the compact Sheets and
 read-only Google feed. Preferences and Plan history are private supporting tabs,
 excluded from the source manifest/public projection. Keep selected itinerary
 content in the functional sections; history is evidence, not an editable copy.
-Quiz/food result-reader compatibility and Sites publication remain separate.
+Quiz/food readers now use the reviewed compact source. Actual result save/read-back, host/browser checks and Sites publication remain separate.
 
 ## Lunch and dinner preferences
 

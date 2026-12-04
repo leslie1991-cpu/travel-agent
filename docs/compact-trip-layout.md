@@ -3,10 +3,11 @@
 Japan and China each now use **14 functional data tabs**, containing all 104 typed logical
 tables as labelled sections. Each trip’s 104 superseded individual table tabs were
 removed after complete read-back, exact source/public/finance comparison and
-dependency checks. Japan has **25 tabs total** and China **29**, including retained finance, results,
+dependency checks. Japan has **27 tabs total** and China **31** after result-service registration, including retained finance, results,
 supplemental planning, status and compatibility tabs.
-Both development importers use compact sections. The Google read-only feed now
-uses them too; Sites publication and browser refresh verification remain separate.
+Both development importers and the verified Google feed, quiz and combined food
+readers use compact sections. Content and quiz/food catalog edits belong here.
+Sites publication, browser refresh and actual result save/read-back remain separate.
 China's two additional tabs, Preferences and Plan history, are source-only and
 excluded from website compilation.
 
@@ -61,18 +62,23 @@ IDs, headers and trailing columns. See [the Japan range audit](japan-compact-ran
 and [migration evidence](normalized-migration-review.md#japan-compact-consolidation--3-december-2026).
 Ranges in the audit describe this migration; runtime reads labels, not offsets.
 
-Japan’s 11 retained tabs are Dashboard, the original supplemental Attractions planner,
+Japan’s 13 retained tabs are Lunch Votes, Dinner Votes, Dashboard, the original supplemental Attractions planner,
 Finance, Finance Summary, Quiz Results, Status, SG PH, Website Data, Data issues,
 Source layout and Finance export. The original Dashboard chart and finance
-formulas/values remain intact. `Website Data` is hidden and unchanged solely for
-deployed legacy service dependencies; never edit it as a second content authority.
-Quiz/food catalog edits wait until those deployed readers share the new routing.
+formulas/values remain intact. `Website Data` stays hidden and frozen for finance,
+rollback and other unverified dependencies; never edit it as a second content
+authority or delete it before those dependencies are resolved. The owner registered
+feed v6, quiz v2 and combined Food Votes v1 on 4 December. Package probes, actual
+feed revisions and quiz/lunch/dinner catalogs matched current compact source.
+The prior catalog-edit deployment hold is therefore resolved; use the compact
+Quiz and Food choices sections while retaining schema, identity and history checks.
 
 The generic Node reader, generated read-only Google feed and isolated quiz/food
 catalog adapters understand both compact and older individual-table layouts.
-Google activation needs a reviewed structural baseline migration; never reset feed
-history to bypass a changed manifest digest. Google deployment, acknowledged
-saves, automatic refresh, real scheduling and browser QA remain separate gates.
+A future source-layout change still needs a reviewed structural baseline migration;
+never reset feed history to bypass a changed manifest digest. Installed code and
+matching catalogs do not prove acknowledged saves, host automatic refresh, real
+scheduling or browser QA; those remain separate gates.
 Follow [source cutover](entity-table-source.md) and [current status](current-status.md).
 External plugin instruction synchronization remains pending.
 
@@ -107,5 +113,6 @@ The current value-free range audit replaces the earlier consolidation ranges.
 Source layout!A1:B23 and the affected functional sections were copied together in
 one atomic operation. The feed's strict paired source reads, protected booking/
 finance/media checks and digest-bound preservation approval passed. Its returned
-public trip matches the reviewed renderer model exactly. Operational verification,
-quiz-service compatibility, browser QA and Sites publication remain separate.
+public trip matches the reviewed renderer model exactly. The later quiz/food
+reader upgrade now uses the same compact authority. Operational save/read-back,
+authenticated scheduling, browser QA and Sites publication remain separate.

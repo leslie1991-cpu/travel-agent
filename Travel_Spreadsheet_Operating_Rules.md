@@ -92,7 +92,7 @@ Record cost according to the sheet's existing convention. Retain currency contex
 
 Actual trip expenditure and individual hotel booking costs are separate. The existing Sheets finance query alone supplies actual expenditure in the Booking tab's Finance section. Preserve its formulas, categories, refunds, gift-card purchase discounts and adjustments. Do not derive actual spending from emails, add hotel widget totals into it, reconstruct transactions or create a parallel receipt dashboard.
 
-Normal Chat prepares hotel booking costs from the latest valid confirmations or user-provided reservation evidence, covering all active rooms after booking discounts, intended travellers, verified nights and original currency. Store only `{currency,totalMinor,travellers,nights}` under the existing `stays.<hotel>.cost` through the active source format (JP3/CN4: Stays section in development; deployed legacy readers: Website Data). Do not deduct gift-card purchase discounts again. Booking cost need not reconcile with actual expenditure. Use currency-specific minor units (SGD 2 decimals, JPY 0), preserve original currency and omit missing costs entirely. Never invent allocations, guest counts, prices or conversions.
+Normal Chat prepares hotel booking costs from the latest valid confirmations or user-provided reservation evidence, covering all active rooms after booking discounts, intended travellers, verified nights and original currency. Store only `{currency,totalMinor,travellers,nights}` under the existing `stays.<hotel>.cost` through the active source format (JP3/CN4: the Stays section in the active compact feed; Sites publication remains separately verified). Do not deduct gift-card purchase discounts again. Booking cost need not reconcile with actual expenditure. Use currency-specific minor units (SGD 2 decimals, JPY 0), preserve original currency and omit missing costs entirely. Never invent allocations, guest counts, prices or conversions.
 
 Normal Chat / Travel Agent owns email, booking interpretation, cancellation checks, research/planning, source-data preparation and read-back verification. Codex reads prepared live Sheets and owns code, schema, UI, testing, privacy/preservation and PR work. Codex must not retrieve email or request email access; report exact trip/hotel/cell/field data problems to Normal Chat. Work Chat publishes to the existing Sites project only after required checks and explicit authorization. Keep canonical rules in GitHub, preserve memory automation, and treat external plugin synchronization as pending until verified.
 
@@ -132,7 +132,7 @@ the source of truth. Do not claim external plugin synchronization until verified
 
 ## Attraction photo source contract
 
-Follow [the attraction photo standard](docs/attraction-photo-standard.md). Website Data holds primary `photo` keys, `photoRequired: true` for major experiences not typed as attractions, bilingual alt and credit/source; files remain in site storage. Keep the overview photo policy enabled, preserve existing gallery/illustration keys and all itinerary items, reread writes, and report unresolved subject/rights gaps rather than substituting an unrelated photo.
+Follow [the attraction photo standard](docs/attraction-photo-standard.md). Use the active compact Cards/Guides/Media sections for primary photo keys, major-experience coverage, bilingual alt and credit/source; files remain in site storage. Keep the overview photo policy enabled, preserve existing gallery/illustration keys and all itinerary items, reread writes, and report unresolved subject/rights gaps rather than substituting an unrelated photo.
 
 ## Booking record links
 
@@ -165,20 +165,27 @@ Integration scope: queue-only is the default service mode, not a prohibition on 
 ## Source format and migration routing
 
 Before a prepared trip update, resolve its active reader/writer source format.
-Deployed legacy JP3/CN4 services currently use Website Data. The development importer now uses compact entity sections for both trips;
-physical migration alone does not activate a deployed service. Follow
-[entity source routing](docs/entity-table-source.md) for exact post-cutover columns
+JP3/CN4 content and quiz/food catalogs now use compact entity sections through
+the verified Google feed and result readers; physical migration alone is not
+deployment evidence. Follow
+[entity source routing](docs/entity-table-source.md) for exact columns
 and coordinated booking/checklist/result-service routing. Never edit both copies
 as independent authorities. Registry owns shared user profiles; per-trip tables
 contain participant references. Preserve the original evaluated finance query
 and formulas through every source change.
 
-JP3/CN4 source-routing update (3 December 2026): development content updates use the
-typed sections across 14 functional tabs in docs/entity-table-source.md. Finance export!B2
-preserves the exact original query-linked formula. Do not edit retained JP3/CN4
-Website Data content independently; it remains solely for deployed legacy dependencies.
-CN4’s unchanged finance value remains Website Data!M17; its query binding is unverified. Quiz/food catalog edits wait for matching deployed
-readers. Both compact consolidations are complete: each trip has 104 logical tables in 14 functional tabs. Japan has 25 tabs total; China has 27, including retained dependencies. Follow docs/compact-trip-layout.md; preserve section labels, column headings and stable IDs. Google deployment/automatic refresh remain separate.
+JP3/CN4 source-routing update (4 December 2026): content and quiz/food catalog updates
+use the typed sections across 14 functional tabs in docs/entity-table-source.md.
+The owner registered feed v6, quiz v2 and combined Food Votes v1; byte-bound package
+probes and actual compact-source catalogs matched. These deployed readers no longer
+require legacy catalog edits. JP3 Finance export!B2 preserves the exact original
+query-linked formula. Retain frozen Website Data for finance, rollback and any
+unverified dependencies; never edit it independently or delete it. CN4’s unchanged
+finance value remains Website Data!M17; its query binding is unverified. Each trip
+has 104 logical tables in 14 functional tabs; Japan has 27 tabs total and China 31 after adding the isolated lunch/dinner result stores.
+Follow docs/compact-trip-layout.md; preserve section labels, headers and stable IDs.
+Actual result saves/read-back, host/browser automatic refresh, authenticated
+scheduling and Sites publication remain separate gates.
 
 ### Reusable restaurant candidates
 
