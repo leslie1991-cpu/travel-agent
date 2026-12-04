@@ -4,6 +4,33 @@ This is the status entry point for PR #11 development, updated 4 December 2026.
 Implementation, installed Google services, real source preparation and published
 website behavior are separate checkpoints. None alone proves full integration.
 
+## Continuation: source preparation and build measurements, 5 December
+
+Fresh native China reads still show the superseded 1–1–5 allocation. Complete
+reads of all 14 content domains and the structural layout reconstruct 104 typed
+tables and pass source/schema/privacy compilation. The existing South Putuo
+checklist item is pending; advance-booking research and the approved 1–2–4
+source migration remain in progress, with no new source write claimed here.
+The clasp owner connection can read private Drive baseline files, but its direct
+Sheets API request returned `403 SERVICE_DISABLED` for its OAuth consumer project.
+Native connector China reads work; this is not a workbook-access failure.
+
+Fresh Japan reads retain missing timing and structured meal fields, no Schedule
+fields and empty `Passengers!L11:L15`. PNG7 native metadata, named reads and Drive
+metadata failed independently; the cause remains unverified and its public draft
+visibility is not revoked. Real-trip itinerary editing remains disabled.
+
+A bounded pipeline change retains serial test discovery, every regression and
+release-wrapper check, sequential fresh feeds and the native Cloudflare deploy
+authority. It adds GitHub npm download caching, cancellation of superseded CI
+runs, per-test/release-wrapper timing artifacts and Cloudflare stage/total timing
+logs. Independent static review found no blocking issue. No local test, build or
+benchmark was run; CI validation and measured before/after results are pending.
+Native build watch-path configuration is unchanged. Duplicate Cloudflare checks
+remain necessary until an exact-artifact promotion design is actually integrated.
+The historical fresh feed pass alone took 62.872 seconds; a sub-minute complete
+fresh build is not established.
+
 ## Automatic Cloudflare publication verified, 5 December
 
 The existing native Git integration automatically built pushes to

@@ -118,7 +118,14 @@ async function build({url=process.env.EMILIE_FEED_ENDPOINT,output=path.join(root
 }
 if(require.main===module){
  let stage='checking feed configuration';
- build({onStage:value=>{stage=value;console.log('Cloudflare build: '+stage);}}).then(r=>console.log(JSON.stringify({built:true,trips:r.trips,files:r.fileCount,sourceAuthority:r.sourceAuthority}))).catch(error=>{
+ const started=performance.now();let stageStarted=started;
+ const finishStage=passed=>{
+  const now=performance.now();console.log(JSON.stringify({timing:'cloudflare-stage',stage,passed,elapsedMs:Math.round(now-stageStarted),totalMs:Math.round(now-started)}));stageStarted=now;
+ };
+ build({onStage:value=>{finishStage(true);stage=value;console.log('Cloudflare build: '+stage);}}).then(r=>{
+  finishStage(true);console.log(JSON.stringify({built:true,trips:r.trips,files:r.fileCount,sourceAuthority:r.sourceAuthority,elapsedMs:Math.round(performance.now()-started)}));
+ }).catch(error=>{
+  finishStage(false);
   const kind=['TimeoutError','AbortError'].includes(error?.name)?error.name:error?.code==='ERR_ASSERTION'?'validation failed':'request or build failed';
   console.error('Cloudflare build blocked while '+stage+' ('+kind+'). Previous deployment is unchanged.');process.exitCode=1;
  });

@@ -91,17 +91,40 @@ function runRegressionTest(file, { quiet = false, index, total } = {}) {
   }
 }
 
-async function main() {
+async function main({ report } = {}) {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
   if (!process.argv.includes('--preview')) {
     const tests = fs.readdirSync(path.join(root, 'tests')).filter(file => /^test-.*\.cjs$/.test(file)).sort();
     assert.ok(tests.length, 'Regression suite must discover tests');
+    if (report) report.discoveredTests = tests.length;
     for (const [index, test] of tests.entries()) {
-      runRegressionTest(path.join(__dirname, '../tests', test), {
-        quiet: process.argv.includes('--quiet'), index: index + 1, total: tests.length
-      });
+      const started = performance.now();
+      let passed = false;
+      try {
+        runRegressionTest(path.join(__dirname, '../tests', test), {
+          quiet: process.argv.includes('--quiet'), index: index + 1, total: tests.length
+        });
+        passed = true;
+      } finally {
+        const timing = { test, passed, elapsedMs: Math.round(performance.now() - started) };
+        report?.tests.push(timing);
+        console.log(`[timing] ${test} ${passed ? 'passed' : 'FAILED'} in ${timing.elapsedMs} ms`);
+      }
     }
   }
+  const started = performance.now();
+  let passed = false;
+  try {
+    await checkReleaseWrapper();
+    passed = true;
+  } finally {
+    const timing = { passed, elapsedMs: Math.round(performance.now() - started) };
+    if (report) report.releaseWrapper = timing;
+    console.log(`[timing] Release-wrapper checks ${passed ? 'passed' : 'FAILED'} in ${timing.elapsedMs} ms`);
+  }
+}
+
+async function checkReleaseWrapper() {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'emilie-fixture-'));
   try {
     const fixture = snapshot();
@@ -226,5 +249,26 @@ async function main() {
   }
 }
 
-if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
+if (require.main === module) {
+  const started = performance.now();
+  const report = { v: 1, startedAt: new Date().toISOString(), node: process.version,
+    codeSha: process.env.GITHUB_SHA || process.env.WORKERS_CI_COMMIT_SHA || null,
+    mode: process.argv.includes('--preview') ? 'preview' : process.argv.includes('--baseline') ? 'baseline' : 'regression',
+    passed: false, discoveredTests: 0, tests: [], releaseWrapper: null };
+  const timingIndex = process.argv.indexOf('--timings');
+  Promise.resolve().then(() => {
+    if (timingIndex !== -1) assert.ok(process.argv[timingIndex + 1] && !process.argv[timingIndex + 1].startsWith('--'), '--timings requires an output file');
+    return main({ report });
+  }).then(() => { report.passed = true; }).catch(error => {
+    console.error(error.message); process.exitCode = 1;
+  }).finally(() => {
+    report.elapsedMs = Math.round(performance.now() - started);
+    console.log(`[timing] ${report.mode} ${report.passed ? 'passed' : 'FAILED'} in ${report.elapsedMs} ms (${report.tests.length}/${report.discoveredTests} regressions completed)`);
+    if (timingIndex !== -1 && process.argv[timingIndex + 1] && !process.argv[timingIndex + 1].startsWith('--')) {
+      const file = path.resolve(process.argv[timingIndex + 1]);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(report, null, 2) + '\n');
+    }
+  }).catch(error => { console.error('Could not write regression timings: ' + error.message); process.exitCode = 1; });
+}
 module.exports = { snapshot, runRegressionTest };
