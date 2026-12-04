@@ -25,6 +25,11 @@ function response(body, { status = 200, cors = '*', location } = {}) {
   return new Response(JSON.stringify(body), { status, headers: {
     ...(cors === null ? {} : { 'Access-Control-Allow-Origin': cors }), ...(location ? { location } : {}) } });
 }
+function pageURL(entry) {
+  const url = new URL(entry.href, modelUrl);
+  if (entry.href === '/') url.searchParams.set('trip', entry.key);
+  return url.href;
+}
 function harness(model = fixture(), mutateReply = value => value, options = {}) {
   const requests = [];
   const fetchImpl = async (url, init) => {
@@ -34,7 +39,7 @@ function harness(model = fixture(), mutateReply = value => value, options = {}) 
     assert.equal(init.credentials, 'omit');
     assert.equal(init.redirect, 'manual');
     if (url === modelUrl) return response(model);
-    const page = model.registry?.find(entry => new URL(entry.href, modelUrl).href === url);
+    const page = model.registry?.find(entry => pageURL(entry) === url);
     if (page) {
       const html = htmlPage(options.embeddedModel ?? model, page.key);
       return new Response(options.mutateHtml ? options.mutateHtml(html, page.key) : html);
@@ -69,6 +74,10 @@ async function main() {
   assert.equal(report.realSaveVerified, false);
   assert.equal(report.browserVerified, false);
   assert.equal(passing.requests.length, 7);
+  assert.ok(passing.requests.some(request => request.url === origin + '/?trip=example'),
+    'The root-owned trip is explicitly selected instead of checking the automatic home choice');
+  assert.ok(!passing.requests.some(request => request.url === origin + '/'),
+    'Quiz preflight must not depend on which trip is currently selected by home');
   for (const trip of report.trips) {
     assert.equal(trip.quizCount, 2, 'Archived themes must remain in catalog comparison');
     assert.equal(trip.redirectCount, 1);
@@ -126,7 +135,7 @@ async function main() {
   report = await check({ modelUrl, fetchImpl: async (url, init) => {
     assert.equal(init.method, 'GET');
     if (url === modelUrl) return response(chainedModel);
-    const page = chainedModel.registry.find(entry => new URL(entry.href, modelUrl).href === url);
+    const page = chainedModel.registry.find(entry => pageURL(entry) === url);
     if (page) return new Response(htmlPage(chainedModel, page.key));
     const parsed = new URL(url), trip = parsed.searchParams.get('trip'), hop = Number(parsed.searchParams.get('hop') || 0);
     assert.equal(init.headers.Origin, hop < 2 ? origin : 'null',
@@ -204,7 +213,7 @@ async function main() {
     const fetchImpl = async (url, init) => {
       calls++; assert.equal(init.method, 'GET');
       if (url === modelUrl) return response(fixture());
-      if (url === origin + '/') return new Response(htmlPage(fixture(), 'example'));
+      if (url === origin + '/?trip=example') return new Response(htmlPage(fixture(), 'example'));
       if (url === origin + '/another/') return new Response(htmlPage(fixture(), 'another'));
       return response(null, { status: 302, location });
     };
@@ -215,7 +224,7 @@ async function main() {
   let redirects = 0;
   report = await check({ modelUrl, fetchImpl: async url => {
     if (url === modelUrl) return response(fixture());
-    if (url === origin + '/') return new Response(htmlPage(fixture(), 'example'));
+    if (url === origin + '/?trip=example') return new Response(htmlPage(fixture(), 'example'));
     if (url === origin + '/another/') return new Response(htmlPage(fixture(), 'another'));
     redirects++; return response(null, { status: 302, location: redirect });
   } });

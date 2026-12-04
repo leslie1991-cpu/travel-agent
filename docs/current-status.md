@@ -68,8 +68,11 @@ is used. Selection happens on opening/reloading home, preserving an in-progress
 session. Explicit trip queries and direct trip pages remain pinned; the root-owned
 Japan menu link uses `/?trip=japan`. If every dated trip has ended, home uses the
 most recently ended trip. Focused date-boundary/routing, renderer and Cloudflare
-checks plus independent review cover the change. Deployment verification is
-separate; rendered-browser QA remains blocked by the existing managed policy.
+checks plus independent review cover the change. Full GitHub CI passed at
+`2d540e6`; Cloudflare has not reported its build yet. Quiz preflight explicitly
+selects the root-owned trip, preserving its per-trip checks after home becomes
+dynamic. Deployment verification is separate; rendered-browser QA remains
+blocked by the existing managed policy.
 
 ## Three-workbook validation, 4 December
 
