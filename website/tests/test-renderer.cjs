@@ -36,7 +36,7 @@ function renderer(functions, additions = {}, language = 'en') {
   context.dinnerVoteStates=new Map();
   context.flightCheckInStates=new Map();
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -592,6 +592,12 @@ function checkFlightSeatPopup() {
  for(const language of ['en','zh-Hans']){
   doc.documentElement.lang=language;
   const content=ctx.flightSeatContent(flight,0);
+  const routeFixture={...flight,route:'Origin (T1) -> Destination (T2)',routeZh:'起点（T1）飞往终点（T2）',departureTerminal:'1'};
+  const routeBefore=JSON.stringify(routeFixture),normalized=ctx.flightSeatContent(routeFixture,0);
+  assert.ok(normalized.includes(language==='en'?'Origin (T1) → Destination (T2)':'起点 (T1) → 终点 (T2)'),'Seat popup uses the same route/terminal format as flight cards');
+  const addedTerminal=ctx.flightSeatContent({...flight,route:'Origin → Destination',routeZh:'起点飞终点',departureTerminal:'3'},0);
+  assert.ok(addedTerminal.includes(language==='en'?'Origin (T3) → Destination':'起点 (T3) → 终点'),'Recorded departure terminal is shown consistently in seat popup');
+  assert.equal(JSON.stringify(routeFixture),routeBefore,'Seat popup route formatting never changes the flight record');
   assert.ok(content.indexOf('data-seat="17A"')<content.indexOf('data-seat="17D"'),'Source groups determine seat order');
   assert.ok(content.indexOf('data-seat="17F"')<content.indexOf('data-seat="18A"'),'Only assigned row numbers are expanded');
   assert.equal((content.match(/class="seat-person is-assigned"/g)??[]).length,3);

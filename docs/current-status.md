@@ -103,6 +103,21 @@ information remain unverified; old Jiuyi Street details must not be relabelled
 as that property. The reviewed decision/delta is recorded privately; no source
 save or publication of the new itinerary is claimed.
 
+## Three-trip quality review, 4 December
+
+[The quality review](trip-quality-review-2026-12-04.md) records the complete
+24-date review, fresh three-trip feeds, 65-tab exported workbook inspection,
+artwork/widget coverage and remaining source gaps. Supported repairs corrected
+12 stale/contradictory or untranslated text cells and 14 occupied formatting cells; formulas,
+columns and freeze settings stayed unchanged. Cross-trip profile inspection and
+seat-popup route formatting are repaired in the shared renderer. All 118 Node 24 regressions and 60 bilingual view/theme round trips passed.
+Independent review covered the shared widget changes; no publication is claimed.
+
+The review does not certify full integration: approved CN4 1–2–4 source work,
+Japan timing/meals, flight records/documents, two CN4 day artworks, native PNG7
+workbook inspection and policy-blocked rendered QA remain outstanding. Preserve
+these gaps explicitly; do not convert mechanical checks into a visual pass.
+
 ## Whole-trip Overview map, 4 December
 
 The shared local preview now derives overnight-city labels/night counts and

@@ -60,6 +60,7 @@ status notices everywhere.
 
 - [Release handover contract](release-handover-contract.md)
 - [Integration acceptance matrix](sync-acceptance-matrix.md)
+- [Three-trip quality review — 4 December 2026](trip-quality-review-2026-12-04.md)
 - [Emilie Travel development and release](website-migration.md)
 
 ## Historical records
