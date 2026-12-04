@@ -1,0 +1,10 @@
+{
+  "name": "travel-agent",
+  "compatibility_date": "2026-12-04",
+  "assets": {
+    "directory": "./website/cloudflare-dist"
+  },
+  "build": {
+    "command": "npm --prefix website/itinerary-editor ci --ignore-scripts --no-audit --no-fund && node website/scripts/test-website.cjs && node website/scripts/build-cloudflare.cjs"
+  }
+}

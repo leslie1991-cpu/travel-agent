@@ -15,7 +15,7 @@ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'emilie-feed-package-'));
 try{
  const generated=path.join(temp,'generated'),target=path.join(temp,'upgrade');fs.mkdirSync(generated);fs.mkdirSync(target);
  fs.writeFileSync(path.join(generated,'Validators.gs'),bundle('entity-table-feed','TableFeed',{discover:true}));
- for(const [from,to]of [['EntitySources.gs','TableSources.gs'],['Code.gs','Code.gs'],['EntityRegistration.gs','Registration.gs'],['SourceMigration.gs','SourceMigration.gs'],['ScheduleTransitions.gs','ScheduleTransitions.gs']])fs.copyFileSync(path.resolve(__dirname,'../table-feed',from),path.join(generated,to));
+ for(const [from,to]of [['EntitySources.gs','TableSources.gs'],['Code.gs','Code.gs'],['SiteCatalog.gs','SiteCatalog.gs'],['EntityRegistration.gs','Registration.gs'],['SourceMigration.gs','SourceMigration.gs'],['ScheduleTransitions.gs','ScheduleTransitions.gs']])fs.copyFileSync(path.resolve(__dirname,'../table-feed',from),path.join(generated,to));
  fs.copyFileSync(path.resolve(__dirname,'../table-feed/appsscript.json'),path.join(generated,'appsscript.json'));fs.writeFileSync(path.join(generated,'URL-LICENSE.txt'),'Synthetic test license');
  fs.writeFileSync(path.join(target,'Setup.gs'),'Owner setup remains unchanged');fs.writeFileSync(path.join(target,'baseline.json'),'Private baseline remains unchanged');
  const receipt=packageFeed(generated,target),source=fs.readFileSync(path.join(target,'Code.gs'),'utf8');

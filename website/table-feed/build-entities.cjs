@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const directory=path.join(__dirname,'generated/entities');fs.mkdirSync(directory,{recursive:true});
 fs.writeFileSync(path.join(directory,'Validators.gs'),require('../scripts/apps-script-bundle.cjs').bundle('entity-table-feed','TableFeed',{discover:true}));
-for(const file of ['Code.gs','appsscript.json'])fs.copyFileSync(path.join(__dirname,file),path.join(directory,file));
+for(const file of ['Code.gs','SiteCatalog.gs','appsscript.json'])fs.copyFileSync(path.join(__dirname,file),path.join(directory,file));
 fs.copyFileSync(path.join(__dirname,'EntitySources.gs'),path.join(directory,'TableSources.gs'));
 fs.copyFileSync(path.join(__dirname,'EntityRegistration.gs'),path.join(directory,'Registration.gs'));
 fs.copyFileSync(path.join(__dirname,'SourceMigration.gs'),path.join(directory,'SourceMigration.gs'));

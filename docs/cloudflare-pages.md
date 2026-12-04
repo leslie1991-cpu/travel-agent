@@ -1,0 +1,106 @@
+# Cloudflare static hosting
+
+Leslie requested an alternative to Work Chat publishing on 4 December 2026.
+The existing `travel-agent` Worker hosts static assets without a Worker function; the existing Google feed, quiz, Food
+Votes and authenticated editor keep their existing responsibilities. The current
+Sites deployment remains available during migration and for rollback. Preparing
+this integration does not establish that a Cloudflare deployment is live.
+
+## Data and build
+
+`node website/scripts/build-cloudflare.cjs` fetches the public Registry catalog
+and each registered trip from the existing read-only Google feed. No Google
+credentials, raw Sheet exports or private preservation baselines belong in the
+Cloudflare environment. The Google feed retains its independent full-source
+schema, privacy and preservation checks in restricted Google storage.
+
+The build checks public response identity, digests, freshness, schema, privacy,
+stable Registry membership and referenced assets. It exports only tracked public
+assets plus generated HTML/JSON to ignored `website/cloudflare-dist`. Drafts and
+the fictional demo stay excluded. Public archive labels retain their existing
+behavior; no historical planner is invented. A failed build retains the previous
+output, and Cloudflare retains its previous successful deployment.
+
+The read-only `?v=1&catalog=1` addition requires one reviewed upgrade of the
+existing feed, preserving URL, manifest/scopes, properties, private state and
+results. It exposes public trip/archive metadata only. It does not initialize
+services, grant access, enable editing or alter Sheets. Supported content edits
+subsequently reach the app through the existing feed without a hosting rebuild.
+Code/schema/reader changes still require appropriate review and validation.
+
+## Existing travel-agent project
+
+Leslie created a Workers Git build at Cloudflare account
+`9c33ee24fa6a59f3b2f1da51c87b5319`, service `travel-agent`. Its initial
+`npx wrangler deploy` failed because the repository had neither generated HTML
+nor a Wrangler asset directory. Reuse that project; no second Pages project is
+required. Cloudflare Workers Static Assets supports this static application.
+
+The root `wrangler.jsonc` sets the existing project name, the isolated static
+output and a custom build command. There is no Worker entry point or backend
+function in this configuration. The command installs pinned dependencies, runs
+the regression/release-wrapper suite, then fetches the validated public Google
+feed and renders the site. The Google catalog prerequisite must be installed
+before a hosting build can succeed. Do not fall back to a raw Sheet export.
+
+In the existing project's **Settings → Build**, use:
+
+| Setting | Value |
+| --- | --- |
+| Repository | `leslie1991-cpu/travel-agent` |
+| Migration production branch | `feat/cloudflare-pages` |
+| Root directory | Repository root |
+| Separate build command | Empty; Wrangler's custom build performs it |
+| Deploy command | `npx wrangler deploy` |
+| Build variable `NODE_VERSION` | `24` (also pinned by `.node-version`) |
+| Build variable `EMILIE_FEED_ENDPOINT` | Existing stable Emilie Travel Feed `/exec` URL |
+
+First verify the generated workers.dev URL while the Sites link remains the
+family entry point. After the reviewed migration is merged, change production
+tracking to protected `main`. Required CI must guard main. Static builds run the
+required tests again using build compute rather than a model conversation.
+No paid plan, custom domain purchase or new Google project is required by this
+implementation. Existing external services retain their own quotas.
+
+Cloudflare Pages remains an alternative: framework None, repository root,
+build output `website/cloudflare-dist`, the same two build environment variables,
+and this build command:
+
+```sh
+npm --prefix website/itinerary-editor ci --ignore-scripts --no-audit --no-fund && node website/scripts/test-website.cjs && node website/scripts/build-cloudflare.cjs
+```
+
+A public-feed failure must fail the build and preserve the previous successful
+deployment. The builder must never invent or relabel cached data as a fresh read.
+
+## Migration acceptance
+
+Before switching the family link, verify the actual Cloudflare build and receipt:
+Japan/China, bilingual/light/dark, phone/desktop, cards/photos, maps, profiles,
+six quiz themes, actual Google service CORS/redirect behavior, and automatic
+source refresh with last-good recovery. Preserve optional content and real
+result histories. Confirm authentication behavior on the separate Google editor.
+Never invent personal scores/votes to claim a working save. Real-trip editing
+and PNG7 activation retain their existing source readiness restrictions.
+
+Changing hosting origin starts a separate browser-local storage namespace.
+Acknowledged shared results remain in Google; unsynced local progress, preferences
+and check-in state do not automatically move between origins. Keep the old host
+available while users finish pending saves. Do not claim local-state migration.
+
+Record the actual Cloudflare deployment URL, code SHA, public source digest,
+hosting QA and previous successful deployment in the existing status/evidence
+record. `build-info.json` exposes the public build identity; it is not a browser
+QA or publication authorization certificate. Restricted documents retain their
+existing permissions. Migration does not remove privacy/preservation gates or
+certify unfinished bidirectional integration.
+
+## Limits checked
+
+The official [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
+list 20,000 static assets on Free and 25 MiB per asset. Reviewed tracked assets
+contain 251 files, about 50.1 MiB combined, with a maximum of about 2.48 MiB per
+file. [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
+serve the application without a Worker entry point. Check the account's build
+minute allowance separately; Pages' 500-build allowance does not describe this
+Workers Git project. See [custom builds](https://developers.cloudflare.com/workers/wrangler/custom-builds/).

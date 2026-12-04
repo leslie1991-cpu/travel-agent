@@ -15,6 +15,18 @@ explicitly scoped release must not be described as completing the whole feature.
 External access/source-evidence blockers remain real; consolidate them rather
 than hiding them behind a generic "publish" instruction.
 
+## Authorized hosting migration
+
+Leslie requested Cloudflare Pages as an alternative hosting path on 4 December
+2026. Follow [Cloudflare hosting](cloudflare-pages.md) for the prepared static
+build, existing Google services, preview-first activation and rollback. The
+existing Sites destination remains unchanged until migration is verified. This
+explicit hosting choice supersedes Sites-only destination rules for that scoped
+migration; it does not waive source privacy, preservation, authentication or
+release checks. The Sites-specific v2 integration packet is not a Cloudflare
+activation certificate. Record actual hosting evidence without fabricating a
+Sites publication or calling partial integration complete.
+
 ## Prerequisite client compatibility release
 
 An already published client may lack the Sheet-owned endpoints or support for a
