@@ -95,7 +95,10 @@ route preparation remain distinct from the working synthetic dummy.
 The public live `/trips.json` was read separately: both published trips have
 five quiz themes, no reset epoch and no configured data feed. This proves the
 missing production refresh binding; backend installation alone cannot repair
-that published snapshot. Six-theme/epoch activation must stay paired with a
+that published snapshot. A separate published-quiz fingerprint check found all
+five Japan themes match the service, while China Food, Geography and Attractions
+remain stale. Use Japan for the current real-save check; updating the service
+alone does not update those China questions. Six-theme/epoch activation must stay paired with a
 verified host/client cutover so current live answers do not become stale.
 
 Owner registration created separate fixed Lunch Votes and Dinner Votes stores.

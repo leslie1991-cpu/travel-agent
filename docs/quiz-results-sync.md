@@ -235,3 +235,17 @@ upgrade. The generator validates explicit compact routes and one-hop aliases;
 copying the file performs no configuration. The owner helper still rechecks
 Registry, workbook, catalog and existing result headers when it runs. Package
 generation is not Google deployment or activation.
+
+## Published-client compatibility before a save check
+
+Before asking a traveller to test a real save, compare the quiz IDs and exact
+fingerprints derived from the currently published trip model against the actual
+service catalog. A correct deployment identity or a matching fresh Sheet catalog
+does not prove the published client has the same questions. Check each trip; one
+working trip or theme does not certify the rest. Keep the comparison read-only
+and retain private timestamped evidence.
+
+A stale published fingerprint must remain rejected rather than scored against
+different current questions. Publish the compatible client/current model through
+the release workflow before changing epochs or declaring sync complete. Retain
+results and original source; do not rewrite Sheets to match an old webpage.
