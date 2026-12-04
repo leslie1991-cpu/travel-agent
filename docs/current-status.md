@@ -17,18 +17,23 @@ by this validation.
 The Google owner connection is now verified as Leslie’s account through
 official clasp. Both existing feed and quiz projects were matched to their exact
 stable deployment IDs; private backups of HEAD and deployed versions are retained.
-Empty Food Votes and Itinerary Editor projects have been created. The new service
-code has not yet been pushed, deployed or activated. This supersedes the earlier
-“not logged in” diagnosis; no further Code.gs copy is the planned deployment path.
+The four exact service packages were uploaded and read back byte for byte. The
+feed is upgraded in place from version 5 to 6; its probe matches the tested
+package, and both real trip responses match the validated public revisions. Food
+Votes and the authenticated editor have new backend deployments, both version 1.
+No new website was created. This supersedes the earlier “not logged in”
+diagnosis; no further Code.gs copy is the planned deployment path.
 
 The existing quiz still answers new v2 requests with legacy
 `v:1 / invalid_request`; its legacy aliases return five catalog entries. This is
 a verified protocol/routing mismatch, not evidence of browser-cache failure or
-lost scores. Both real Quiz Results tabs contain headers only. Food and editor
-endpoints remain unconfigured, and Registry Service routes remain Prepared.
+lost scores. Both real Quiz Results tabs were last read with headers only. Food and editor
+endpoints remain unconfigured in the trip Sheets. Independent full-source and
+routing review passed; Service routes!K2:K3 was changed to Reviewed and reread
+for result registration only. This does not activate scheduling or the website.
 
 The full Node 24 suite passed all 92 discovered tests and release-wrapper checks
-at `a0e91d8`. Independent review covered compact restaurant projection, aliases,
+at `a0e91d8`. The subsequent code commit `89f86dc` passed GitHub CI. Independent review covered compact restaurant projection, aliases,
 fixed branch/split preservation and generated coordinators. The expanded 96-test
 suite passed for the subsequent journey-meal and protected-arrival changes;
 a focused package regression also passed for explicit web-app execution/access settings. These code checks do not establish actual
@@ -47,11 +52,11 @@ integration release packet or publisher handover is certified.
 | Shared Registry | Trips, Users and Profile media were written/read back. Old Trip Registry and Past Trips are hidden formula-only compatibility views. Metadata and named-tab reads work; an isolated tab-list failure is not a workbook-access blocker. |
 | Trip sources | Both trips have 104 typed sections in 14 functional tabs. The development importer selects compact sections, and the existing Google feed reads them. Other deployed legacy services still depend on Website Data; those retained copies are not independent editable sources. China's finance binding still explicitly uses Website Data!M17. No Sites source switch is claimed. |
 | Runtime refresh | Sheet-owned feed endpoints are configured in both Trip / Services sections. Actual feed responses, public revisions, unchanged-revision responses and the shipped client decoder agree. Host/CORS/browser automatic refresh and production cutover remain pending. |
-| Automatic trip registration | Registry-driven registration and owner-installed 15-minute triggers are implemented/tested. Future prepared trips require Registry rows and reviewed baselines rather than pasted per-trip IDs. Trigger installation, authorization and actual Registry-mode activation remain unverified. |
-| Result routing | Service routes!A1:K3 was written/read back with both trips Prepared, exact reviewed layout pins and original finance bindings. Explicit aliases preserve legacy stored Trip IDs and histories. Only independently reviewed routes may activate; a matching current digest cannot approve itself. |
-| Reviewed revisions | A private-review reader supports exact owner-controlled approvals, retained source/review archives, structural and same-layout changes, replay rejection and caught-failure rollback. It is packaged but not installed; the existing feed retains its earlier one-off review path. |
+| Automatic trip registration | Registry-driven registration and owner-installed 15-minute triggers are implemented/tested. Future prepared trips require Registry rows and reviewed baselines rather than pasted per-trip IDs. The owner reports the feed registration function completed. Result registration authorization and actual Registry-mode activation remain unverified. |
+| Result routing | Service routes!A1:K3 was written/read back with both trips now Reviewed after independent source review, exact reviewed layout pins and original finance bindings. Explicit aliases preserve legacy stored Trip IDs and histories. Only independently reviewed routes may activate; a matching current digest cannot approve itself. |
+| Reviewed revisions | A private-review reader supports exact owner-controlled approvals, retained source/review archives, structural and same-layout changes, replay rejection and caught-failure rollback. It is installed in feed version 6 and passes the exact deployment probe; both unchanged real public revisions remain intact. |
 | Quiz | Local progress, server-scored v2 acknowledgments, previous-version summaries and a source-owned reset epoch are implemented. Six-theme/epoch source candidates are staged privately, not written to active catalogs. The existing quiz deployment still needs upgrade, owner setup, catalog verification and a real acknowledged save/read-back. No fake participant score was created. |
-| Food choices | Shared lunch/dinner rendering and isolated fixed result-table writers are implemented. One combined Food Votes service supports separate meal scopes, aliases, rollback and future-trip registration. No real vote or service endpoint was written. Actual Google and browser verification remain pending. |
+| Food choices | Shared lunch/dinner rendering and isolated fixed result-table writers are implemented. One combined Food Votes service supports separate meal scopes, aliases, rollback and future-trip registration. The combined backend version 1 is deployed; no real vote or Sheet-owned service endpoint was written. Owner setup, actual Google and browser verification remain pending. |
 | Reusable restaurants | An optional five-section compact pool supplies canonical restaurants, area bindings, verified directed access and old-choice aliases. Public export and voting catalogs use the same projection; 30 minutes qualifies and 31 does not by default. Full source retains excluded choices/evidence. Both real sources remain compatible without these optional sections; real-trip area evidence has not been invented. |
 | Flight check-in | Each passenger has a Sheet-owned airline link before completion and a prepared PDF or inactive action afterward, with an adjacent manual tick stored on the device. Airline URLs and source documentation were read back. Completion write-back and browser QA remain outside the verified checkpoint. |
 | Scheduling | Same-day and optional structural adapters support prepared time changes, moves, reorder, group skips/restores, durable retries, bounded history and guarded Undo. Fixed embedded transfers, fixed parallel branches and fixed split clusters preserve their original clocks/content. Journey meals retain their identity/text/placement while deriving timing. Optional scope can protect whole arrival dates from edits. These paths have synthetic source/generated-service coverage and independent review, but are not activated on real trips. |
@@ -62,7 +67,9 @@ integration release packet or publisher handover is certified.
 
 The latest readiness audit reports four Japan issues and five China issues.
 Both real Planning tabs lack Schedule fields and verified route/constraint
-bindings. Japan also needs prepared timeline timing and either supported arrival
+bindings. The [exact source checklist](integration-source-readiness.md) records
+the canonical tabs/sections, fields and retained meal dates without inventing
+missing cell addresses. Japan also needs prepared timeline timing and either supported arrival
 editing or explicit protected-arrival scope. China needs prepared journey-meal
 recipes for its arrival, island and departure-day structures. Implemented
 adapters do not supply opening hours, city windows, travel allowances or booking
@@ -111,10 +118,11 @@ route preparation remain distinct from the working synthetic dummy.
   prepared constraints alone block conflicts. The dummy Availability meal rows,
   Schedule followers!A1:C4 and Meal exceptions!A1:E5 were updated/read back.
 - Shared Website Schema updates already verified include C70/C74, A71:C73,
-  C1/C3/A78:C80, A81:C88 and A89:C95. These document meal timing, flight actions,
+  C1/C3/A78:C80, A81:C88 and A89:C97. These document meal timing, flight actions,
   services, routing, protected structural transactions and compact food pools.
-  C88 and A93:C95 were most recently updated/read back, with Arial 10 wrapped
-  body cells. Further schema documentation is being finalized separately.
+  C88 and A93:C97 were most recently updated/read back, with Arial 10 wrapped
+  body cells. C95:C96 uses configured authorized editor identities rather than
+  requiring two accounts; Leslie is the only intended editor for now.
 
 ## Verification and handover contract
 

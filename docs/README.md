@@ -51,6 +51,7 @@ status notices everywhere.
 - [Low-friction travel changes](low-friction-operations.md)
 - [Owner scheduling editor and normalized dummy rehearsal](schedule-editor.md)
 - [Scheduling constraint contract — source preparation and remaining adapter](scheduling-constraint-contract.md)
+- [Real-trip scheduling source checklist](integration-source-readiness.md)
 - [Coordinated scheduling transactions](scheduling-transactions.md)
 - [Flexible scheduling in the canonical source](scheduling-flexible-source.md)
 
