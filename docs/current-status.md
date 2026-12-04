@@ -11,9 +11,11 @@ reads of all 14 content domains and the structural layout reconstruct 104 typed
 tables and pass source/schema/privacy compilation. The existing South Putuo
 checklist item is pending; advance-booking research and the approved 1–2–4
 source migration remain in progress, with no new source write claimed here.
-The clasp owner connection can read private Drive baseline files, but its direct
-Sheets API request returned `403 SERVICE_DISABLED` for its OAuth consumer project.
-Native connector China reads work; this is not a workbook-access failure.
+The clasp owner connection can list Drive files and read metadata. Downloading
+the current private China baseline returned `403 appNotAuthorizedToFile`; the
+independent native Drive read returned `notFound`. Its direct Sheets API request
+returned `403 SERVICE_DISABLED` for its OAuth consumer project. Native connector
+China reads work; these failures do not establish a workbook-access problem.
 
 Fresh Japan reads retain missing timing and structured meal fields, no Schedule
 fields and empty `Passengers!L11:L15`. PNG7 native metadata, named reads and Drive
@@ -29,7 +31,75 @@ benchmark was run; CI validation and measured before/after results are pending.
 Native build watch-path configuration is unchanged. Duplicate Cloudflare checks
 remain necessary until an exact-artifact promotion design is actually integrated.
 The historical fresh feed pass alone took 62.872 seconds; a sub-minute complete
-fresh build is not established.
+fresh build is not established. The measurement change at `6121848` passed
+GitHub CI and was subsequently observed in the live receipt. Its GitHub timing
+artifact records all 118 regressions and release-wrapper checks passing in
+354,020 ms; no speedup is established by this measurement.
+
+## Kinmen and Tulou watercolor assets, 5 December
+
+Two new original watercolor banners were generated through Figma after Leslie
+explicitly selected that provider. The direct image API had rejected the
+configured credential with `401 invalid_api_key`; no API-generated image was
+produced. Both finished files are 1500 × 500 WebP with soft alpha edges:
+`website/dist/images/cn4/kinmen-military-history-banner.webp` and
+`website/dist/images/cn4/fujian-tulou-banner.webp`. Existing artwork is unchanged.
+The complete prompts, model and appearance references are appended to
+`website/artwork/cn4-watercolors.json`. The editable originals are in
+[the Figma artwork file](https://www.figma.com/design/6nEhhzAED8WrzPWnpeXKsB).
+Independent visual asset review found no blocking issue; this is not rendered
+website QA. Asset commit `e24bad6715643cf47bc7e4802e08741a717bca79` preserves the
+other chat's map and flight changes. All 118 GitHub regressions and the release
+checks passed. The live receipt identifies that commit; exact public image-byte
+comparison, snapshot digest/schema/privacy and all three routes passed. Both
+assets are publicly downloadable, while the day-header assignments remain absent.
+Cloudflare check history (`filter=all`, deduplicated by Build ID) records successful
+build `38427f9b-418b-40d2-bf50-7c6dd0dee3c3` followed by a distinct failed retry
+`db6f47a9-4440-48e4-9001-c8a14077c0af`. Its cause and trigger remain unknown; the
+failed retry does not negate the verified live release.
+
+The new assets are not yet attached to the day headers. Fresh source inspection
+confirms the illustration/header fields are blank and lack typed bindings; two
+new Media rows and Artwork rows also require a narrow reviewed structural
+migration. A private wiring recommendation is prepared, preserving all itinerary
+and quiz records. No Sheet/Drive write or baseline reset occurred. The exact
+current private baseline download remains blocked as described above; public
+projection evidence cannot replace it. This is separate from the 1–2–4 revision.
+
+## Relaxed Penang preparation, 5 December
+
+Leslie requested Fu Er Dai dim sum, facials, massages, quizzes and watercolor
+artwork. Official restaurant and tourism research supports a relaxed set of
+proposed blocks, bilingual readings and quiz preparation; restaurant regular
+hours are not a January 2027 exception check. Thai Odyssey branches are
+candidates; facial provider/appointment selection remains unresolved. No appointment or payment
+was made, no personal score/vote was created, and no existing result was reset.
+Arrival/departure, accommodation and treatment slots remain unverified here.
+
+Three new 1500 × 500 watercolor assets are prepared under
+`website/dist/images/png7/`: George Town heritage shophouses, dim sum and tropical
+wellness. Their original prompts and production metadata are in
+`website/artwork/png7-watercolors.json`; editable originals are in
+[the Penang Figma file](https://www.figma.com/design/WAkQuMyezPC19TrPflZXaJ).
+Independent asset review passed. Website publication and source assignments are
+separate checkpoints. Two bilingual banks of exactly ten questions each and six
+reading guides are privately prepared. Independent source checks passed both
+quiz banks, all twenty citations, reading schemas and typed-table parity, while
+preserving all eighteen original draft question IDs. No quiz source was committed
+to Git or inserted into Sheets.
+
+Fresh Registry reads confirm the original PNG7 workbook, five dates, four
+correct participants, `Record type = draft` and no active Service routes row.
+The live public model still has five empty dates, no flights and no quiz. Owner
+Drive metadata succeeds; content export returns `403 appNotAuthorizedToFile`
+for app `1072944905499`, while native content reads fail independently. This is
+an application-specific content-access dependency, not evidence of a missing
+workbook or a sharing diagnosis. The installed blank-draft reader intentionally
+rejects subsequently populated Plan/Quiz/Media content. Keep preparation private
+until fresh complete source reads and a coordinated prepared-trip enrollment are
+possible; do not populate the blank source first, recreate its workbook or add
+trip content to rendering code. Penang source content and quiz activation are
+not claimed as saved or live.
 
 ## Automatic Cloudflare publication verified, 5 December
 
