@@ -9,7 +9,11 @@ function doGet(event){
  let reply;
  try{
   const p=event?.parameter;
-  if(!p||Object.keys(p).some(k=>!['v','trip','revision'].includes(k))||p.v!=='1'||p.revision!==undefined&&!/^[a-f0-9]{64}$/.test(p.revision)||!tableConfig_(p.trip))throw Error('invalid_request');
+  if(!p||Object.keys(p).some(k=>!['v','trip','revision','capabilities'].includes(k))||p.v!=='1'||p.revision!==undefined&&!/^[a-f0-9]{64}$/.test(p.revision)||!tableConfig_(p.trip)||p.capabilities!==undefined&&(p.capabilities!=='1'||p.revision!==undefined))throw Error('invalid_request');
+  if(p.capabilities==='1'){
+   reply={v:1,ok:true,trip:p.trip,capabilities:{sheetServices:typeof tableServiceCapability_==='function'?tableServiceCapability_():false}};
+   return ContentService.createTextOutput(JSON.stringify(reply)).setMimeType(ContentService.MimeType.JSON);
+  }
   const lock=LockService.getScriptLock();if(!lock.tryLock(1000))throw Error('busy');
   try{
    const file=tableFeedFile_(p.trip),old=JSON.parse(file.getBlob().getDataAsString());

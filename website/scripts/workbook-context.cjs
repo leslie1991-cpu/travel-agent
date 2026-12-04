@@ -127,9 +127,21 @@ function decode(stage){
  assert.ok(stage&&typeof stage==='object'&&!Array.isArray(stage),'Invalid context stage');assert.deepEqual(Object.keys(stage).sort(),['version','scope','trip','sourceRevision','bindings','tables'].sort(),'Unexpected context envelope');assert.match(stage.trip??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid context trip');assert.deepEqual(Object.keys(stage.bindings??{}).sort(),['roots','records','cells'].sort(),'Unexpected context binding sections');
  assert.ok(stage&&stage.version===1&&stage.scope==='context-table-staging','Invalid context stage');
  assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unexpected context tables');
- const indexed=new Map();for(const [table,header]of Object.entries(headers)){
+ const indexed=new Map(),extraServices=new Map(),serviceKinds=new Set();
+ const serviceIds={'dataFeed':'service-data-feed','dinnerVoting':'service-dinner-voting','lunchVoting':'service-lunch-voting','scheduleEditor':'service-schedule-editor'};
+ for(const [table,header]of Object.entries(headers)){
   const data=stage.tables[table];assert.ok(Array.isArray(data)&&data.length<=20000,'Invalid context table');assert.deepEqual(data[0],header,'Unexpected context columns');
-  for(const row of data.slice(1)){assert.ok(Array.isArray(row)&&row.length<=header.length&&row.every(v=>typeof v==='string'||typeof v==='number'&&Number.isFinite(v)),'Invalid context cells');const id=row[0],binding=stage.bindings.records[id];assert.ok(binding&&binding.table===table&&!indexed.has(id),'Duplicate/unexpected context record identity');const r=Array.from({length:header.length},(_,i)=>row[i]??'');assert.equal(r[1],binding.context,'Context reassignment requires coordinated references');assert.equal(String(r[2]),String(binding.order),'Context order changes require coordinated references');for(const [col,value]of Object.entries(binding.anchors))assert.equal(String(r[header.indexOf(col)]),String(value),'Context key changes require coordinated references');indexed.set(id,r);}
+  for(const row of data.slice(1)){assert.ok(Array.isArray(row)&&row.length<=header.length&&row.every(v=>typeof v==='string'||typeof v==='number'&&Number.isFinite(v)),'Invalid context cells');const id=row[0],binding=Object.hasOwn(stage.bindings.records,id)?stage.bindings.records[id]:undefined;
+   if(table==='Services'){
+    assert.ok(row[1]==='overview'&&String(row[2])==='1'&&Object.hasOwn(serviceIds,row[3]),'Unknown service or context');
+    assert.ok(!serviceKinds.has(row[3]),'Duplicate service configuration');serviceKinds.add(row[3]);
+    assert.match(row[4]??'',/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed service endpoint');
+    if(!binding){
+     assert.equal(id,serviceIds[row[3]],'New services require their stable service ID');
+     assert.ok(!extraServices.has(id)&&!indexed.has(id),'Duplicate service identity');extraServices.set(id,{kind:row[3],endpoint:row[4]});continue;
+    }
+   }
+   assert.ok(binding&&binding.table===table&&!indexed.has(id)&&!extraServices.has(id),'Duplicate/unexpected context record identity');const r=Array.from({length:header.length},(_,i)=>row[i]??'');assert.equal(r[1],binding.context,'Context reassignment requires coordinated references');assert.equal(String(r[2]),String(binding.order),'Context order changes require coordinated references');for(const [col,value]of Object.entries(binding.anchors))assert.equal(String(r[header.indexOf(col)]),String(value),'Context key changes require coordinated references');indexed.set(id,r);}
  }
  assert.deepEqual([...indexed.keys()].sort(),Object.keys(stage.bindings.records).sort(),'Missing context record identity');
  const validateShape=value=>{if(value===null)return;assert.ok(value&&typeof value==='object','Mutable content is forbidden in context shape');if(Array.isArray(value)){value.forEach(validateShape);return;}for(const[key,child]of Object.entries(value)){assert.ok(!['__proto__','constructor','prototype'].includes(key),'Unsafe context shape key');validateShape(child);}};
@@ -137,6 +149,14 @@ function decode(stage){
  const roots=new Map(Object.entries(stage.bindings.roots).map(([name,root])=>[name,structuredClone(root.shape)])),used=new Set();
  for(const binding of stage.bindings.cells){const row=indexed.get(binding.record);assert.ok(row,'Missing context cell owner');let value=row[binding.column];if(binding.type==='number'){if(typeof value==='string'&&value.trim()!==''&&Number.isFinite(Number(value)))value=Number(value);assert.ok(typeof value==='number'&&Number.isFinite(value),'Expected numeric context cell');}else if(binding.type==='boolean'){assert.ok(['yes','no'].includes(value),'Expected yes/no context cell');value=value==='yes';}else assert.equal(typeof value,'string','Expected text context cell');const key=binding.record+'\0'+binding.column;assert.ok(!used.has(key),'Duplicate context cell owner');used.add(key);assert.ok(roots.has(binding.root),'Unknown context root');roots.set(binding.root,set(roots.get(binding.root),binding.path,value));}
  for(const [id,row]of indexed){const b=stage.bindings.records[id],header=headers[b.table];for(let c=3;c<row.length;c++)assert.ok(row[c]===''||used.has(id+'\0'+c)||Object.hasOwn(b.anchors,header[c]),'New values in absent context fields require explicit type bindings');}
+ // Optional service setup is Sheet-owned even if absent at initial migration.
+ // This narrow extension cannot create itinerary, booking or finance records.
+ for(const service of extraServices.values()){
+  const root=stage.bindings.roots.overview,value=roots.get('overview');
+  assert.ok(root?.section==='overview'&&root.partial&&object(value),'Missing overview service owner');
+  assert.ok(!Object.hasOwn(value,service.kind),'Conflicting service ownership');
+  value[service.kind]={endpoint:service.endpoint};
+ }
  return Object.entries(stage.bindings.roots).flatMap(([name,root])=>root.partial?Object.entries(roots.get(name)).map(([field,value])=>({row:root.row,path:[field],value})):[{row:root.row,path:[],value:roots.get(name)}]);
 }
 function compile(stage,rows,trip){

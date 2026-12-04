@@ -141,3 +141,51 @@ identical completed revisions retain the original completion timestamp.
 Regression tests now include valid-but-nonacknowledging replies, wrong revisions,
 old service versions and acknowledgements arriving while a newer answer is queued.
 Google deployment and actual write/read-back verification remain pending.
+
+
+## Compact-source upgrade and retained trip IDs
+
+The 4 December read-only deployment checks found the saved service accepts v1
+with the legacy trip codes but rejects v2, and does not recognize the new
+Registry slugs. The current client deliberately requires exact v2 ACKs; do not
+weaken it to treat v1 catalog reads as persisted writes. The response contained
+five legacy catalog entries per trip. This is not evidence that the raw result
+history is empty: stale fingerprints are omitted from summaries.
+
+Build the optional entity package, then prepare the existing quiz project's
+single-file upgrade with:
+
+```sh
+node website/table-feed/build-entities.cjs
+node website/table-feed/package-entities.cjs --quiz --output website/.private/deployment/quiz-sync
+```
+
+It contains the current v1/v2 handler, scoped normalized catalog, validators and
+owner-only configuration helper, not the read-only feed handler. Never paste it
+into the feed project. Use the existing quiz deployment/URL and preserve its
+results and properties. Activate it only as part of coordinated source/client
+cutover; standalone code generation is not deployment or a verified save.
+
+`configureTableQuiz_(reviewedRoutes, verifiedAliases)` accepts prepared routing
+and old-code → canonical-slug pairs from an owner wrapper. It requires each
+workbook already to exist in QUIZ_TRIPS, rejects conflicting mappings, retains
+unrelated settings/legacy keys and checks the current catalog/result headers.
+It writes only TABLE_TRIPS, QUIZ_TRIPS and QUIZ_TRIP_ALIASES under the script
+lock, restoring their exact prior values if validation fails. It never creates,
+clears or rewrites results, source cells, baselines or publication state. The
+wrapper must be prepared from actual Registry/endpoint evidence, with no guessed
+aliases or private credentials. New arbitrary workbooks are outside this helper.
+
+QUIZ_TRIP_ALIASES is an explicit private alias → canonical-key map. Both keys
+must exist in QUIZ_TRIPS and reference the same existing workbook; cycles,
+chaining, conflicting keys and unknown trips fail. All aliases use the canonical
+Registry slug for normalized catalog reads. Existing result rows retain their
+original Trip ID. Summary reads include the reviewed identity group, and an
+update to an existing attempt retains its original stored Trip ID. ACKs still
+identify the exact requested trip/player/theme/fingerprint/attempt/revision/hash.
+Duplicate attempts across aliases fail; a changed mapping before commit fails.
+Never infer aliases merely from a shared name, portrait or selected profile.
+
+Real Google owner configuration, v2 GET/catalog parity, acknowledged save/read-
+back, two-browser verification, host policy and coordinated publication remain
+activation gates. Do not create a fake personal score to test a real deployment.

@@ -54,3 +54,24 @@ for(const bad of [{...shortConfig,tablePrefix:'invalid/'},{...shortConfig,financ
 // Compact physical grouping reads the same typed source through fourteen domains.
 const compact=require('../scripts/workbook-compact.cjs'),packed=compact.pack(prepared.tables),compactManifest={...relocated,physical:packed.physical};tripTabs.clear();for(const [name,table]of Object.entries(packed.sheets))tripTabs.set(name,clone(table));tripTabs.set('Source layout',reader.manifestTable(compactManifest));props.TABLE_TRIPS=JSON.stringify({example:{...shortConfig,manifestDigest:digest(compactManifest)}});requested.length=0;const compactEnvelope=clone(context.tableRead_('example'));assert.deepEqual(clone(context.TableFeed.read(compactEnvelope,{publicFlightDetails:true})).data,clone(candidate.data));assert.ok(requested.every(([,range])=>!range.includes('Journey Legs')&&!range.includes('Guide Gallery')));const planSheet=tripTabs.get('Plan');planSheet.splice(2,0,[]);assert.deepEqual(clone(context.TableFeed.read(clone(context.tableRead_('example')),{publicFlightDetails:true})).data,clone(candidate.data),'Physical row insertion must not shift table bindings');
 console.log('Entity feed passed: current entity tables only, original finance query, Registry mapping, v1 compatibility, paired fresh reads, strict source/manifest/privacy guards, private state integrity, generated Google runtime without SpreadsheetApp or write-capable Sheets scope, public-only protocol and last-good retention. No Google writes/deployment/browser activation performed.');
+
+// Configuration added in Services reaches the feed without reinitializing its baseline.
+const withService=clone(first),serviceUrl='https://script.google.com/macros/s/'+'f'.repeat(30)+'/exec';
+withService.tabs.Services.push(['service-data-feed','overview',1,'dataFeed',serviceUrl]);
+const serviceSecond={...clone(withService),retrievedAt:second.retrievedAt};
+const serviceCandidate=feed.prepare(withService,serviceSecond,baseline,options);
+assert.deepEqual(serviceCandidate.data.sections.overview.dataFeed,{endpoint:serviceUrl});
+assert.equal(serviceCandidate.source.manifestDigest,baseline.source.manifestDigest);
+assert.deepEqual(serviceCandidate.data.sections.finances,baseline.data.sections.finances);
+assert.deepEqual(serviceCandidate.data.days,baseline.data.days);
+assert.throws(()=>feed.prepare(first,second,serviceCandidate,options),/Unapproved normalized-source field loss/,'Removing activated service still needs explicit preservation review');
+// Generated Google decoder must support the same addition, with no source writes.
+const tripSheet=tripTabs.get('Trip'),serviceEnd=tripSheet.findIndex(row=>row[0]==='End section'&&row[1]==='Services');
+tripSheet.splice(serviceEnd,0,['service-data-feed','overview','1','dataFeed',serviceUrl]);
+const generatedService=clone(context.TableFeed.read(clone(context.tableRead_('example')),{publicFlightDetails:true}));
+assert.deepEqual(generatedService.data.sections.overview.dataFeed,{endpoint:serviceUrl});
+const capability=JSON.parse(context.doGet({parameter:{v:'1',trip:'example',capabilities:'1'}}).text);
+assert.deepEqual(capability,{v:1,ok:true,trip:'example',capabilities:{sheetServices:'sheet-services-v1'}});
+assert.equal(JSON.parse(context.doGet({parameter:{v:'1',trip:'example',capabilities:'yes'}}).text).error,'invalid_request');
+assert.equal(JSON.parse(context.doGet({parameter:{v:'1',trip:'example',capabilities:'1',revision:'a'.repeat(64)}}).text).error,'invalid_request');
+console.log('Generated feed Services setup, unchanged finance/itinerary, preserved baseline and value-free capability discovery passed.');

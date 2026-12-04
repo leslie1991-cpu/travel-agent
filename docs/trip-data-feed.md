@@ -3,15 +3,18 @@
 > Access correction, 3 December 2026: workbook metadata/structure and named-tab reads of Registry, Past Trips and Website Schema succeed. The tab-list call alone returns `notFound`. Older broad access-blocker claims below are superseded by [the verified diagnostic record](connector-diagnostics.md); actual source migration, write/read-back and service activation remain separate work.
 
 
-Implemented behind optional `overview.dataFeed: {endpoint}`. **Not deployed or
-enabled in either trip.** This updates data on the existing Emilie Travel site;
+Implemented behind optional `overview.dataFeed: {endpoint}`. The compact entity
+feed was deployed and both trips returned validated `ok:true` responses on
+4 December 2026. Website endpoint configuration, browser/host verification and
+production activation remain pending. This updates data on the existing Emilie Travel site;
 it does not publish code or create another website/database.
 
 ## Boundaries and recovery
 
-The standalone `website/trip-feed` service reads evaluated Website Data from
-registered workbooks, validates the Registry mapping and takes two matching
-independent reads. It uses the same importer, strict source schema, public
+The original standalone `website/trip-feed` service reads evaluated Website Data
+from registered workbooks. The separately deployed `website/table-feed` entity
+service reads the active compact trip sections and shared Registry instead.
+Both validate the Registry mapping and take two matching independent reads. It uses the same importer, strict source schema, public
 projection, privacy check and full-source preservation comparator as the release
 tools. There are no spreadsheet write methods in the feed service.
 
@@ -109,7 +112,54 @@ static fallback when necessary. Preserve the full-source baseline and result
 history. Turning off shared data must not erase Sheets or restore an old whole
 workbook over newer changes.
 
-Activation blockers observed in this workspace: shared Registry/Schema access
-returns `notFound`; no feed endpoint is configured; no deployment/private
-baseline transfer or real-browser transport has been verified. No Sheets or
-Google permissions were changed while implementing the feature.
+## Compact-trip Services setup
+
+For JP3/CN4, endpoints belong to the Services section inside the Trip tab.
+Existing source layout digests and baselines remain unchanged. Newly configuring
+an optional service must not require rewriting the migration manifest. The reader
+accepts these exact new row identities (Context overview and Order 1):
+
+| Row ID | Service |
+| --- | --- |
+| service-data-feed | dataFeed |
+| service-dinner-voting | dinnerVoting |
+| service-lunch-voting | lunchVoting |
+| service-schedule-editor | scheduleEditor |
+
+Each row supplies one verified stable Apps Script /exec endpoint. Only these
+optional services may be added this way; unknown services, duplicate kinds,
+unsafe URLs, conflicting ownership and missing previously bound rows fail.
+All original strict content/schema/privacy and full-source preservation checks
+remain in force. Removing an activated endpoint requires scoped preservation
+review; resetting the baseline is never a rollback method.
+
+First build the entity package, then prepare the single-file upgrade:
+
+```sh
+node website/table-feed/build-entities.cjs
+node website/table-feed/package-entities.cjs --output website/.private/deployment/compact-feed
+```
+
+Replace only the existing feed's Code.gs and deploy a new version at the same
+URL. Keep the private properties, manifest/scopes and existing state; do not run
+initialization again. The combined file retains registration functions. The
+package checks actual combined Apps Script syntax before replacing its output
+and leaves owner Setup.gs, diagnostics and baseline files untouched.
+
+Before writing Services, probe the installed version with
+`?v=1&trip=<slug>&capabilities=1`. It must return
+`capabilities.sheetServices = "sheet-services-v1"`. An older deployment rejects
+this query without changing source/state. This bounded probe exposes no source
+values and performs no baseline reset. Configure only a separately verified
+endpoint after fresh target inspection, insert above End section without
+overwriting a following section, and verify the write/read-back. Keep activation
+and actual browser/Sites checks distinct from a Node HTTP/CORS-header test.
+
+The 4 December development check reconstructed current content from the 14
+compact domains and shared Registry, using the reviewed pinned structural
+manifest. Its public digest matched a separate live feed response for both
+trips. A virtual service insertion changed only overview.dataFeed.endpoint.
+This was a current-content/schema/privacy comparison, not a fresh paired release
+capture or a source write. The old live code cannot accept the new rows until
+the one-file upgrade is deployed. Quiz/food/editor projects still have separate
+activation and source-cutover requirements.

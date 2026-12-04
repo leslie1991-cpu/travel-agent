@@ -77,3 +77,38 @@ baseline resets. Sheet-owned website endpoint configuration, actual host refresh
 result-service cutover and browser QA remain separate and unverified. No Sites
 publication occurred. Automatic-registration trigger installation is still
 unverified; successful initialization alone does not establish that trigger.
+
+
+Services integration checkpoint (4 December 2026): fresh compact-domain content
+and shared Registry reads passed current schema/privacy validation and matched
+separate live feed public digests for both trips, using the reviewed structural
+manifest. This is not a fresh paired release capture. Virtual Services insertion
+changes only overview.dataFeed.endpoint; no itinerary, bookings or finance data
+changed. The initial empty Services section previously rejected any newly
+configured endpoint because every row needed an initial migration binding.
+The narrow reader extension now accepts four explicitly named optional service
+rows with strict endpoint, identity and ownership checks; existing bound records
+and all content/privacy/preservation checks remain protected.
+
+A one-file existing-feed upgrade and a value-free sheet-services-v1 capability
+probe are prepared. They retain registration and private state, require no new
+IDs or reinitialization and do not deploy themselves. The active Sheets endpoint
+rows remain absent until the compatible Google version is verified. Proposed
+ranges at this check: JP3 Trip!A67:E68; CN4 Trip!A55:E56; reread live markers and
+spacer immediately before any write rather than trusting these coordinates.
+Shared Website Schema documentation C1, C3 and A78:C80 was updated/read back.
+Browser/Sites activation, result-service cutover, real-trip authenticated editing
+and publication remain separate unfinished integration work.
+
+
+Quiz connection diagnosis (4 December 2026): both saved endpoints resolve to the
+same legacy deployment. v2 requests return invalid_request; v1 requests with
+Registry slugs return unknown_trip; v1 requests with the legacy codes succeed
+with five catalog entries. This establishes a protocol/identity mismatch, not a
+browser-cache issue or lost-score diagnosis. No test score was created. The
+prepared upgrade adds explicit owner-reviewed aliases and canonical normalized
+catalog routing while retaining original stored Trip IDs/history and exact v2
+ACK requirements. Owner-only setup changes three properties under the script
+lock, validates source/header compatibility and restores them on failure. The
+existing live deployment/properties/results remain unchanged; actual Google
+upgrade and acknowledged save/read-back are pending coordinated cutover.

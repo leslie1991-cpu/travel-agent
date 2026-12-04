@@ -11,6 +11,7 @@ fs.writeFileSync(path.join(directory,'appsscript.json'),JSON.stringify(feedManif
 fs.copyFileSync(require.resolve('core-js-pure/LICENSE',{paths:[path.resolve(__dirname,'../itinerary-editor')]}),path.join(directory,'URL-LICENSE.txt'));
 for(const [name,source]of [['quiz','quiz-sync'],['dinner','dinner-voting'],['lunch','dinner-voting']]){
  const target=path.join(directory,name);fs.mkdirSync(target,{recursive:true});fs.copyFileSync(path.join(__dirname,'EntityCatalogs.gs'),path.join(target,'EntityCatalogs.gs'));for(const file of ['Code.gs','appsscript.json'])fs.copyFileSync(path.resolve(__dirname,'../'+source,file),path.join(target,file));
+ if(name==='quiz')fs.copyFileSync(path.join(__dirname,'QuizSetup.gs'),path.join(target,'QuizSetup.gs'));
  const manifest=JSON.parse(fs.readFileSync(path.join(target,'appsscript.json'),'utf8'));manifest.dependencies={enabledAdvancedServices:[{userSymbol:'Sheets',version:'v4',serviceId:'sheets'}]};fs.writeFileSync(path.join(target,'appsscript.json'),JSON.stringify(manifest,null,2)+'\n');for(const file of ['TableSources.gs','Validators.gs','URL-LICENSE.txt'])fs.copyFileSync(path.join(directory,file),path.join(target,file));
 }
 console.log('Built optional normalized entity feed and isolated result adapters. Configuration/activation and deployment remain pending.');

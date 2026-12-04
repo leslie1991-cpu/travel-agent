@@ -15,15 +15,26 @@ function qTrips() {
   for (const [id, workbook] of Object.entries(trips)) if (!qId(id) || typeof workbook !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(workbook)) qFail('not_configured');
   return trips;
 }
+// Explicit owner-reviewed aliases bridge a Registry slug change without
+// rewriting old result rows or guessing identity from names/workbook alone.
+function qTripIdentity(trip) {
+  const trips=qTrips(),aliases=JSON.parse(PropertiesService.getScriptProperties().getProperty('QUIZ_TRIP_ALIASES')||'{}');
+  if(!aliases||typeof aliases!=='object'||Array.isArray(aliases))qFail('not_configured');
+  for(const [alias,target]of Object.entries(aliases)){
+    if(!qId(alias)||!qId(target)||alias===target||!Object.prototype.hasOwnProperty.call(trips,alias)||!Object.prototype.hasOwnProperty.call(trips,target)||Object.prototype.hasOwnProperty.call(aliases,target)||trips[alias]!==trips[target])qFail('not_configured');
+  }
+  if(!qId(trip)||!Object.prototype.hasOwnProperty.call(trips,trip))qFail('unknown_trip');
+  const canonical=Object.prototype.hasOwnProperty.call(aliases,trip)?aliases[trip]:trip;
+  return {canonical,workbook:trips[canonical],ids:[canonical,...Object.keys(aliases).filter(alias=>aliases[alias]===canonical).sort()]};
+}
 function qFingerprint(quiz) {
   const input = JSON.stringify(quiz); let a = 2166136261, b = 5381;
   for (let i = 0; i < input.length; i++) { const c = input.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) ^ c; }
   return input.length + ':' + (a >>> 0).toString(36) + ':' + (b >>> 0).toString(36);
 }
 function qCatalog(trip) {
-  const trips = qTrips();
-  if (!qId(trip) || !Object.prototype.hasOwnProperty.call(trips, trip)) qFail('unknown_trip');
-  const book = SpreadsheetApp.openById(trips[trip]), normalized=typeof tableCatalog_==='function'?tableCatalog_(trip,book,'quiz'):null, tab = normalized?null:book.getSheetByName('Website Data');
+  const identity=qTripIdentity(trip);
+  const book = SpreadsheetApp.openById(identity.workbook), normalized=typeof tableCatalog_==='function'?tableCatalog_(identity.canonical,book,'quiz'):null, tab = normalized?null:book.getSheetByName('Website Data');
   if (!normalized&&!tab) qFail('source_unavailable');
   const keys = normalized?['overview',...Object.keys(normalized.sections.quiz??{}).map(id=>'quiz '+id)]:tab.getRange(1, 12, tab.getLastRow(), 1).getValues().map(row => row[0]);
   function config(key) {
@@ -57,10 +68,10 @@ function qRows(tab) {
   return tab.getLastRow() > 1 ? tab.getRange(2, 1, tab.getLastRow() - 1, QUIZ_HEADERS.length).getValues() : [];
 }
 function qSummary(trip, catalog, rows) {
-  const current = new Map(catalog.quizzes.map(quiz => [quiz.id, qFingerprint(quiz)])), summaries = new Map();
+  const current = new Map(catalog.quizzes.map(quiz => [quiz.id, qFingerprint(quiz)])), summaries = new Map(), tripIds=qTripIdentity(trip).ids;
   for (const row of rows) {
     const [rowTrip, player, quiz, fingerprint, attempt, revision, answered, complete, score, updatedAt, hash] = row;
-    if (rowTrip !== trip || !catalog.players.includes(player) || current.get(quiz) !== fingerprint) continue;
+    if (!tripIds.includes(rowTrip) || !catalog.players.includes(player) || current.get(quiz) !== fingerprint) continue;
     if (typeof attempt !== 'string' || !/^[A-Za-z0-9-]{16,80}$/.test(attempt) || !Number.isSafeInteger(revision) || revision < 1 || !Number.isInteger(answered) || answered < 1 || answered > 10 || complete !== (answered === 10) || (complete ? !Number.isInteger(score) || score < 0 || score > 10 : score !== '') || typeof updatedAt !== 'string' || !/^\d{4}-\d\d-\d\dT.*Z$/.test(updatedAt) || typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) qFail('invalid_results');
     const key = player + ':' + quiz;
     let summary = summaries.get(key);
@@ -84,13 +95,14 @@ function qAck(body, row) {
 function qSave(body) {
   qObject(body, ['v', 'trip', 'player', 'quiz', 'fingerprint', 'attempt', 'revision', 'answers', 'submitted']);
   if (![1, 2].includes(body.v) || !qId(body.player) || !qId(body.quiz) || typeof body.attempt !== 'string' || !/^[A-Za-z0-9-]{16,80}$/.test(body.attempt) || !Number.isSafeInteger(body.revision) || body.revision < 1 || body.revision > 1000000 || !Number.isInteger(body.submitted) || body.submitted < 1 || body.submitted > 10 || !Array.isArray(body.answers) || body.answers.length !== 10 || body.answers.some((answer, index) => index < body.submitted ? !Number.isInteger(answer) || answer < 0 || answer > 3 : answer !== null)) qFail('invalid_request');
-  const catalog = qCatalog(body.trip), quiz = catalog.quizzes.find(item => item.id === body.quiz);
+  const identity=qTripIdentity(body.trip),catalog = qCatalog(body.trip), quiz = catalog.quizzes.find(item => item.id === body.quiz);
   if (!catalog.players.includes(body.player) || !quiz) qFail('unknown_player_or_quiz');
   if (body.fingerprint !== qFingerprint(quiz)) qFail('source_changed');
   const tab = qTab(catalog.book), rows = qRows(tab);
   const canonical = JSON.stringify([body.fingerprint, body.answers, body.submitted]);
   const hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, canonical, Utilities.Charset.UTF_8).map(value => ((value + 256) % 256).toString(16).padStart(2, '0')).join('');
-  const matches = rows.map((row, index) => row[0] === body.trip && row[1] === body.player && row[2] === body.quiz && row[3] === body.fingerprint && row[4] === body.attempt ? index : -1).filter(index => index >= 0);
+  const tripIds=identity.ids;
+  const matches = rows.map((row, index) => tripIds.includes(row[0]) && row[1] === body.player && row[2] === body.quiz && row[3] === body.fingerprint && row[4] === body.attempt ? index : -1).filter(index => index >= 0);
   if (matches.length > 1) qFail('invalid_results');
   const index = matches[0], previous = index === undefined ? null : rows[index];
   if (previous) {
@@ -110,12 +122,12 @@ function qSave(body) {
     if (body.submitted < previous[6]) qFail('attempt_conflict');
   } else if (rows.length >= QUIZ_MAX_ROWS) qFail('results_full');
   const complete = body.submitted === 10, score = complete ? quiz.questions.reduce((total, question, index) => total + (question.answer === body.answers[index] ? 1 : 0), 0) : '';
-  const row = [body.trip, body.player, body.quiz, body.fingerprint, body.attempt, body.revision, body.submitted, complete, score, previous && previous[7] ? previous[9] : new Date().toISOString(), hash];
+  const row = [previous?previous[0]:body.trip, body.player, body.quiz, body.fingerprint, body.attempt, body.revision, body.submitted, complete, score, previous && previous[7] ? previous[9] : new Date().toISOString(), hash];
   // Validate the whole candidate before any write; never overwrite itinerary tabs.
   const candidate = rows.slice(); if (previous) candidate[index] = row; else candidate.push(row);
   const result = qResult(body.trip, catalog, candidate, body.v, body.v === 2 ? qAck(body, row) : undefined);
   const fresh = qCatalog(body.trip), current = fresh.quizzes.find(item => item.id === body.quiz);
-  if (!fresh.players.includes(body.player) || !current || qFingerprint(current) !== body.fingerprint) qFail('source_changed');
+  if (JSON.stringify(qTripIdentity(body.trip))!==JSON.stringify(identity)||!fresh.players.includes(body.player) || !current || qFingerprint(current) !== body.fingerprint) qFail('source_changed');
   const target = previous ? index + 2 : rows.length + 2;
   tab.getRange(target, 10, 1, 2).setNumberFormat('@');
   tab.getRange(target, 1, 1, QUIZ_HEADERS.length).setValues([row]);

@@ -140,17 +140,22 @@ counts. Raw source and private diagnostics are never printed by the sync job.
 
 ## Which Sheet field to edit
 
-Use the existing Website Data structure, not a separate shadow Sheet:
+Use the trip’s active source routing. JP3 and CN4 development now read labelled
+sections in their 14 compact domain tabs; hidden Website Data is retained only
+for deployed legacy service dependencies. Do not maintain it as another editable
+content source. The equivalent legacy paths below describe the reconstruction
+contract, not an instruction to edit those old cells:
 
 | Content | Prepared source |
 | --- | --- |
-| Scheduled dates, day numbers, ordered stops, base text | Dated rows A:K and bilingual columns S:X |
-| Detailed activity time/duration for a fully timed day | The dated route JSON in L:M, `stops[].timing` |
-| Journey starts, meals and hotel arrival | That same route JSON's journey/meal fields |
-| Seats, cabins, bookings | Existing `bookings` JSON configuration |
-| Hotel details and booking/planning costs | Existing `stays` JSON configuration |
+| Scheduled dates, day numbers, ordered stops, base text | Days and Plan sections (legacy rows A:K and S:X) |
+| Detailed activity time/duration | Plan / Event Times and Card Timing sections, under their prepared bindings |
+| Journey starts, meals and hotel arrival | Journeys, Journey Legs and Journey Meals sections |
+| Seats, cabins, bookings | Flights, Passengers and Bookings sections |
+| Hotel details and booking/planning costs | Stays sections |
 | Actual expenditure | Existing finance query; preserve its formulas |
-| Image path, bilingual alt text and attribution | Image columns Y:AF and the applicable image-key reference |
+| Image path, bilingual alt text and attribution | Media sections and the applicable entity image-key reference |
+| Automatic refresh and optional service URLs | Trip / Services; configure only verified deployments |
 
 The renderer merges base rows with the dated route overlay; overlays can supply
 curated display titles, descriptions and guides. Update the existing effective
@@ -223,8 +228,11 @@ The separate [owner scheduling editor](schedule-editor.md) may also save pending
 ## Optional runtime data feed
 
 [The validated read-only feed](trip-data-feed.md) and browser refresh are now
-implemented behind `overview.dataFeed.endpoint`. They remain unconfigured and
-unverified on the live site. Activation requires trusted private baseline
+implemented behind `overview.dataFeed.endpoint`. Both compact-trip Google feeds return validated responses, but website endpoint
+configuration and live-site activation remain pending. The initially empty
+Services sections require the documented one-file feed upgrade before inserting
+new service rows; retain existing baselines/state. They remain unverified on the
+live site. Activation requires trusted private baseline
 transfer, Google deployment, strict fresh-source checks and real host/browser
 verification. Without it the static publication and local watcher behavior above
 remains unchanged. It never grants the browser arbitrary Sheet writes.

@@ -24,3 +24,26 @@ console.log('Context entities passed: complete current overview/day context, art
 const metadata=structure(stage);assert.ok(Object.values(metadata.tables).every(rows=>rows.length===1),'Structure retains table headers only');assert.ok(!JSON.stringify(metadata).includes('Synthetic context detail'),'Structure contains no mutable prose');assert.ok(!JSON.stringify(metadata).includes('https://example.org/recommendation'),'Structure contains no mutable URLs');assert.deepEqual(decode({...metadata,tables:edited.tables}),decode(edited),'Structure plus fresh tables reproduces decoder patches');
 
 const hidden=structuredClone(stage);Object.values(hidden.bindings.roots)[0].shape.note=['Hidden manifest fallback','隐藏回退'];assert.throws(()=>decode(hidden),/Mutable content is forbidden in context shape/);
+
+// New optional service configuration is ordinary Sheet data, not a manifest edit.
+const serviceRows=tripRows(0),serviceStage=prepare(serviceRows,'example');
+const endpoint='https://script.google.com/macros/s/'+'f'.repeat(30)+'/exec';
+serviceStage.tables.Services.push(['service-data-feed','overview',1,'dataFeed',endpoint]);
+const serviceOutput=compile(serviceStage,serviceRows,'example');
+const serviceOverview=serviceOutput.find(row=>row[11]==='overview');
+assert.deepEqual(JSON.parse(serviceOverview[12]).dataFeed,{endpoint});
+assert.deepEqual(serviceRows,tripRows(0),'Service setup never mutates input');
+for(const mutate of [
+ s=>s.tables.Services.push(s.tables.Services[1]),
+ s=>s.tables.Services[1][0]='made-up-service-id',
+ s=>s.tables.Services[1][1]='route '+days[1],
+ s=>s.tables.Services[1][2]='2',
+ s=>s.tables.Services[1][3]='finances',
+ s=>s.tables.Services[1][3]='__proto__',
+ s=>s.tables.Services[1][4]='https://example.org/unreviewed',
+ s=>s.tables.Services[1][4]='',
+ s=>s.tables.Services[1].push('unexpected'),
+]){const bad=structuredClone(serviceStage);mutate(bad);assert.throws(()=>compile(bad,serviceRows,'example'));}
+const conflicting=structuredClone(stage);conflicting.tables.Services.push(['service-data-feed','overview',1,'dataFeed',endpoint]);assert.throws(()=>decode(conflicting),/Duplicate service/);
+const removedService=structuredClone(stage);removedService.tables.Services.pop();assert.throws(()=>decode(removedService),/Missing context record/,'Existing bound service records retain preservation');
+console.log('Optional Services setup passed without a manifest change; unknown, duplicate, conflicting, unsafe and removed bound services rejected.');

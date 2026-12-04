@@ -41,3 +41,6 @@ function tableCatalog_(trip,book,kind){
  // Never score from a time-based cached full-trip snapshot.
  return entityCatalog_(trip,book,config,kind);
 }
+
+// Bounded read-only capability probe; exposes no source or private state.
+function tableServiceCapability_(){return 'sheet-services-v1';}

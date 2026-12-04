@@ -32,8 +32,12 @@ const config=(key,value)=>[...Array(11).fill(''),key,JSON.stringify(value)];
 const sourceRows=[config('overview',source.sections.overview),...Object.entries(extra).map(([id,quiz])=>config('quiz '+id,quiz)),config('bookings',{private:'PRIVATE_SENTINEL_DO_NOT_READ'})];
 const tabs=new Map([['Website Data',new Tab('Website Data',sourceRows)],['Quiz Results',new Tab('Quiz Results',[HEADER.slice()])]]);
 const book={getSheetByName:name=>tabs.get(name),insertSheet:name=>{assert.equal(name,'Quiz Results');const tab=new Tab(name,[]);tabs.set(name,tab);return tab;}};
+let aliasProperties=null;const setupProperties={};
+function quizProperty(name){return name==='QUIZ_TRIPS'?tripProperties:name==='QUIZ_TRIP_ALIASES'?aliasProperties:setupProperties[name]??null;}
+function setQuizProperty(name,value){if(name==='QUIZ_TRIPS')tripProperties=value;else if(name==='QUIZ_TRIP_ALIASES')aliasProperties=value;else if(value===null)delete setupProperties[name];else setupProperties[name]=value;}
+
 let locked=false,tripProperties=JSON.stringify({example:'syntheticWorkbookId1234567890'});
-const server=vm.createContext({Map,Set,Math,Date,JSON,Number,Object,Array,Error,SpreadsheetApp:{openById:id=>{assert.equal(id,'syntheticWorkbookId1234567890');return book;},flush(){}},PropertiesService:{getScriptProperties:()=>({getProperty:()=>tripProperties})},LockService:{getScriptLock:()=>({tryLock:()=>!locked,releaseLock(){}})},Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,text)=>[...crypto.createHash('sha256').update(text).digest()]},ContentService:{MimeType:{JSON:'json'},createTextOutput:text=>({text,setMimeType(){return this;}})}});
+const server=vm.createContext({Map,Set,Math,Date,JSON,Number,Object,Array,Error,SpreadsheetApp:{openById:id=>{assert.equal(id,'syntheticWorkbookId1234567890');return book;},flush(){}},PropertiesService:{getScriptProperties:()=>({getProperty:quizProperty,setProperty:setQuizProperty,setProperties:values=>Object.entries(values).forEach(([k,v])=>setQuizProperty(k,v)),deleteProperty:name=>setQuizProperty(name,null)})},LockService:{getScriptLock:()=>({tryLock:()=>!locked,releaseLock(){}})},Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,text)=>[...crypto.createHash('sha256').update(text).digest()]},ContentService:{MimeType:{JSON:'json'},createTextOutput:text=>({text,setMimeType(){return this;}})}});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../quiz-sync/Code.gs'),'utf8'),server);
 const response=output=>JSON.parse(output.text),get=trip=>response(server.doGet({parameter:{v:'1',trip}})),post=body=>response(server.doPost({postData:{contents:JSON.stringify(body)}}));
 const quiz=server.qCatalog('example').quizzes[0],fingerprint=server.qFingerprint(quiz);
@@ -56,6 +60,36 @@ locked=true;assert.equal(post(payload()).error,'busy');locked=false;
 const beforeSetup=JSON.stringify([...tabs]);server.setupQuizResults();assert.equal(JSON.stringify([...tabs]),beforeSetup,'Setup never clears existing results');
 tripProperties='{}';assert.equal(get('example').error,'not_configured');tripProperties=JSON.stringify({example:'syntheticWorkbookId1234567890'});
 assert.equal(response(server.doPost({postData:{contents:'x'.repeat(8193)}})).error,'invalid_request');
+
+// Reviewed Registry slug aliases preserve old rows and keep retries exact.
+tripProperties=JSON.stringify({example:'syntheticWorkbookId1234567890',legacy:'syntheticWorkbookId1234567890'});aliasProperties=JSON.stringify({legacy:'example'});
+const legacyBefore=JSON.stringify(tabs.get('Quiz Results').rows),legacyWrites=writes.length;
+assert.deepEqual(get('legacy').rows,get('example').rows);assert.equal(JSON.stringify(tabs.get('Quiz Results').rows),legacyBefore);assert.equal(writes.length,legacyWrites,'Alias reads never rewrite history');
+const legacyRequest={...payload({revision:6,submitted:10,correct:8}),v:2,trip:'legacy'};
+const legacyAck=post(legacyRequest);assert.equal(legacyAck.ack.trip,'legacy');assert.equal(tabs.get('Quiz Results').rows[1][0],'example','Canonical row retains its original Trip ID when updated through a legacy alias');
+assert.equal(post(legacyRequest).ack.revision,6,'Alias retries keep exact ACK identity');
+const newLegacy={...payload({attempt:'legacy-attempt-00000000001',submitted:10,correct:4}),trip:'legacy'};assert.equal(post(newLegacy).ok,true);assert.equal(tabs.get('Quiz Results').rows.at(-1)[0],'legacy');assert.deepEqual(get('legacy').rows,get('example').rows);
+const aliasRows=tabs.get('Quiz Results').rows,duplicate=structuredClone(aliasRows[1]);duplicate[0]='legacy';aliasRows.push(duplicate);const duplicateWrites=writes.length;assert.equal(post(legacyRequest).error,'invalid_results');assert.equal(writes.length,duplicateWrites,'Cross-alias duplicate attempts cannot overwrite either row');aliasRows.pop();
+const originalCatalog=server.qCatalog;let catalogCalls=0;server.qCatalog=trip=>{const result=originalCatalog(trip);if(++catalogCalls===2)aliasProperties='{}';return result;};const raceWrites=writes.length;assert.equal(post({...legacyRequest,revision:7}).error,'source_changed');assert.equal(writes.length,raceWrites);server.qCatalog=originalCatalog;aliasProperties=JSON.stringify({legacy:'example'});
+let catalogIdentity;server.tableCatalog_=(trip,book,kind)=>{catalogIdentity=trip;return null;};server.qCatalog('legacy');assert.equal(catalogIdentity,'example','Prepared table catalogs resolve the canonical Registry slug');delete server.tableCatalog_;
+for(const aliases of [{legacy:'missing'},{legacy:'legacy'},{legacy:'example',example:'legacy'},{other:'example'}]){aliasProperties=JSON.stringify(aliases);const count=writes.length;assert.equal(get('legacy').error,'not_configured');assert.equal(writes.length,count);}
+tripProperties=JSON.stringify({example:'syntheticWorkbookId1234567890',legacy:'otherSyntheticWorkbook1234567'});aliasProperties=JSON.stringify({legacy:'example'});assert.equal(get('legacy').error,'not_configured','Same-profile aliases cannot join different trip workbooks');
+tripProperties=JSON.stringify({example:'syntheticWorkbookId1234567890'});aliasProperties=null;
+
+// Owner setup changes properties only and restores them on validation failure.
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../table-feed/QuizSetup.gs'),'utf8'),server);
+server.tableConfig_=trip=>JSON.parse(setupProperties.TABLE_TRIPS||'{}')[trip];
+const setupBefore=JSON.stringify(tabs.get('Quiz Results').rows),setupWrites=writes.length;
+const preparedRoutes={current:{workbook:'syntheticWorkbookId1234567890'}};
+server.configureTableQuiz_(preparedRoutes,{example:'current'});
+assert.equal(server.qTripIdentity('example').canonical,'current');assert.deepEqual(get('example').rows,get('current').rows);
+assert.equal(JSON.stringify(tabs.get('Quiz Results').rows),setupBefore);assert.equal(writes.length,setupWrites,'Owner configuration cannot write/reset results');
+const savedProperties=JSON.stringify([tripProperties,aliasProperties,setupProperties]),savedCatalog=server.qCatalog;
+server.qCatalog=()=>{throw Error('prepared-source-invalid');};assert.throws(()=>server.configureTableQuiz_({another:{workbook:'syntheticWorkbookId1234567890'}},{}),/prepared-source-invalid/);server.qCatalog=savedCatalog;
+assert.equal(JSON.stringify([tripProperties,aliasProperties,setupProperties]),savedProperties,'Failed source validation restores prior properties exactly');
+assert.throws(()=>server.configureTableQuiz_({other:{workbook:'unrelatedWorkbook1234567890'}},{}),/existing quiz workbook/);
+assert.throws(()=>server.configureTableQuiz_(preparedRoutes,{unverified:'current'}),/alias was not verified/);
+delete server.tableConfig_;tripProperties=JSON.stringify({example:'syntheticWorkbookId1234567890'});aliasProperties=null;delete setupProperties.TABLE_TRIPS;
 
 // Two independent browser stores communicate through the actual server functions.
 tabs.get('Quiz Results').rows=[HEADER.slice()];writes.length=0;
