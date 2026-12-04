@@ -29,6 +29,41 @@ authentication and publication limits. A release gate blocks the affected
 publication or write, not unrelated implementation. Do not bypass a gate, invent
 data, attempt Gmail access or resume restricted-access review to keep moving.
 
+## Evidence and low-friction delivery
+
+Leslie explicitly approved learning from the agent-review brief on 4 December
+2026: prioritize end-to-end acceptance checks, durable task state, independent
+reviews at a frozen commit and an evidence-backed publication handover. Prefer
+quality-of-life improvements that reduce repeated setup, wasted user tests and
+handover friction. Reuse existing contracts, trackers and scripts rather than
+adding an overlapping framework.
+
+- Define observable acceptance journeys before building: a Sheet edit reaches
+  the rendered app; a quiz answer receives a save acknowledgement and a matching
+  Sheet row. Backend tests alone do not prove the published app works.
+- Keep one durable task tracker in the existing status record, with scope,
+  implementation, deployment, verification, blockers and next actions. Recover
+  from that record after compaction; distinguish completed code from activation.
+- Before asking Leslie to test, verify the actual published client configuration,
+  endpoint, catalog fingerprints, service response and browser-access headers.
+  Check the intended host, not merely the source model or a local build. Never
+  create fake personal results to claim a real save was verified.
+- For substantial changes, give independent reviewers the requirements and
+  evidence before the builder narrative. Review the same exact commit and normal
+  user journeys; relevant later changes invalidate the affected review. Inspect
+  worker diffs and reproducible evidence before accepting completion reports.
+  Consolidate required findings into a bounded repair round. Routine reversible
+  edits need proportionate checks, not gratuitous review bureaucracy.
+- Prioritize product outcomes; build infrastructure when it directly supports
+  them. Keep technical readiness separate from user authorization. Silence is
+  never approval, and rare security or data-loss paths still require assessment.
+- Never promise unattended overnight progress unless a real runner, durable state,
+  budgets and stop control are configured and verified. Chat instructions alone
+  do not keep work running after a turn ends.
+
+These checks preserve existing autonomy, source ownership, privacy and release
+rules; they do not authorize automatic publication or extra setup confirmations.
+
 ## Standing Sheets authorization
 
 Leslie's standing instruction: "u shuld go ahead and change sheets if deem fit". Make necessary Google Sheets edits within the active task without asking for routine confirmation or deferring edits to Work chat. Inspect current cells, preserve newer edits and existing itinerary requirements, reread every write, and run the relevant schema/privacy/preservation checks. Report the exact cells changed. A later explicit task-specific restriction takes precedence. This authorization does not waive the itinerary-removal rules below or authorize merging or publishing; publishing still requires an explicit instruction.
