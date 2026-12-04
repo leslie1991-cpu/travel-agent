@@ -36,7 +36,7 @@ function renderer(functions, additions = {}, language = 'en') {
   context.dinnerVoteStates=new Map();
   context.flightCheckInStates=new Map();
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -1529,6 +1529,28 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  assert.match(html,/\.guide-photo figcaption p\{[^}]*font-size:var\(--text-support\)/,'Photo descriptions use supporting typography');
  assert.match(html,/if\(guidePhoto\)\{guidePhoto.classList.add\('is-missing-photo'\);img.remove\(\);return;\}/,'A failed image retains its caption and source links');
  console.log('Attraction photo grids: 1/2/3/4/6 photos, responsive layouts, caption typography, same-asset aliases, retained missing-photo content, source links, warnings and bilingual source immutability passed.');
+}
+
+// Different derivatives of one declared Commons file remain one photograph.
+// Shared article URLs do not establish image identity.
+{
+ const images={original:{path:'/images/example/original.jpg',alt:['Original','原图'],source:'https://commons.wikimedia.org/wiki/File:Example_courtyard.jpg'},
+  derivative:{path:'/images/example/detail.webp',alt:['Detail','细节'],source:'https://commons.wikimedia.org/wiki/File:Example%20courtyard.jpg?uselang=en#file'},
+  first:{path:'/images/example/first.jpg',alt:['First','第一张'],source:'https://example.org/article'},
+  second:{path:'/images/example/second.jpg',alt:['Second','第二张'],source:'https://example.org/article'}};
+ const ctx=renderer(['highlightCards','guideList','image','externalUrl'],{tripData:{images}});
+ const guide={gallery:Object.keys(images).map(image=>({image,label:images[image].alt,source:images[image].source}))},before=JSON.stringify({images,guide});
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  const all=ctx.guideHighlights(guide);assert.equal((all.match(/class="guide-photo"/g)??[]).length,3);
+  const expanded=ctx.guideHighlights(guide,{primaryPhotoPath:images.original.path});
+  assert.equal((expanded.match(/class="guide-photo"/g)??[]).length,2,'A resized version of the hero cannot fill a grid slot');
+  assert.doesNotMatch(expanded,/detail.webp|original.jpg/);
+  for(const label of Object.values(images).map(a=>a.alt[lang==='en'?0:1]))assert.ok(expanded.includes(label),'All captions survive alias grouping');
+  const augmented=ctx.attractionPhotoGuide({photo:'original',guide:{gallery:[]},images:['derivative','first','second']});
+  assert.deepEqual(Array.from(augmented.gallery,item=>item.image),['first','second']);
+ }
+ assert.equal(JSON.stringify({images,guide}),before,'Photo identity never modifies source evidence');
 }
 
 // Primary photography stays visible before expansion in either language.

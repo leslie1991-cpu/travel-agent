@@ -41,9 +41,12 @@ seat geometry for a different cabin. Verified same-cabin diagrams remain.
 This is a source/client validation candidate, **not a completed full-integration
 release**. Real JP3/CN4 itinerary edits remain disabled because verified movement
 constraints are absent. Arrival editing also requires an adapter or an explicit
-source scope protecting the whole arrival date. Four CN4 attraction galleries still need prepared,
-distinct photos: Qingjing Mosque, Hulishan Fortress, Kinmen military history and
-Fujian Tulou. Existing assets cannot honestly supply the approved A/B layout.
+source scope protecting the whole arrival date. The four incomplete CN4 galleries
+were completed with nine distinct, licensed photos. Exact source readback and
+normal feed consumption passed; all original gallery and Media rows are retained.
+The strict shared-renderer audit now reports all 46 JP3/CN4 cards in layout A.
+Derivatives explicitly linked to the same Commons File page cannot count as
+different photos or repeat the summary photograph in the expanded grid.
 Full browser QA and publisher access to the private evidence remain release
 requirements. A partial phone browser check opened TR174's four-portrait popup
 without overflow; managed Chrome then redirected to its debugging-policy block,

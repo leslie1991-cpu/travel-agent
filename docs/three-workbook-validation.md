@@ -23,6 +23,8 @@ editable itinerary. Supporting finance, results and history tabs are retained.
 
 - Registry: `Users!D10:D11`, `Profile media!A10:F11`. Reuse the two approved,
   unchanged profile PNGs; keep Dad/Mom distinct from Didi/Mimi.
+- Registry: `Service routes!E3` receives the independently reviewed additive
+  photo-layout manifest pin. Service switches and Reviewed state are unchanged.
 - Shared Website Schema documentation: `C1`, `A51`, `C51`, `C53:C54`,
   `C57:C58`, `A61:C61`. Preserve the live clock formula and executable contracts.
 - JP3 human guide: `Status!B2`, `B8:B10`, `B16`.
@@ -35,6 +37,12 @@ editable itinerary. Supporting finance, results and history tabs are retained.
   `N47`, `D48:E48`, `I88:J88`. These are 31 cells total. The stay lookup
   key, all stops, dates, order, leg counts, bookings and finance are retained.
   Unsupported provisional route durations are marked unverified.
+- CN4 photos: append nine rows each at `Attractions!A138:H146` and
+  `Media!A100:F108`, inserting before the respective End markers. Update
+  `Source layout!A1:B24` in the same atomic workbook batch. All 63 earlier
+  gallery rows and 94 Media rows are retained exactly; following sections move
+  with their rows. The normal feed consumed the reviewed migration without
+  resetting its private baseline. Nine licensed JPEGs and attribution are in Git.
 
 No booking evidence was retrieved, result history reset, sharing changed or
 finance formula replaced. The read-only native audit made no source writes;
@@ -48,12 +56,14 @@ the original normal feed v7 deployment and HEAD were restored exactly.
 | JP3 layouts | SQ622 and SQ671 have assignments without verified diagrams. Mixed-cabin SQ671 opens separate cabin summaries; never apply an Economy map to Business |
 | CN4 seats | TR427 has two unknown seats. TR174 has its verified diagram; SQ869 has recorded seats without verified layout |
 | Hotels | Current Nagoya confirmation, Quanzhou stay and extra Xiamen night still need source evidence |
-| CN4 photos | Qingjing Mosque, Hulishan Fortress, Kinmen military history and Fujian Tulou need enough distinct prepared photos for layout A/B. Hulishan's two existing files share one source photograph |
 | Planning | Actual opening/travel/fixed-booking constraints remain insufficient for real-trip automatic moves. Arrival editing also needs adapter support, or an explicit source scope that keeps the whole arrival day read-only. Missing evidence stays unknown |
 | PNG7 | Blank by design; no invented stops/bookings/questions and no production service enrollment |
 
 Normal Chat owns evidence/research preparation. Codex must not fill these gaps
 from Gmail or infer aircraft layouts, confirmations or travel times.
+The previously authorized photo preparation completed the four CN4 gallery gaps;
+all 46 current JP3/CN4 attraction cards now meet layout A. Exact Commons source
+file aliases are grouped without deleting their captions or source records.
 
 ## Release boundaries
 
