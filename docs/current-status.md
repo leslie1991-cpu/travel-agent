@@ -72,11 +72,26 @@ checks plus independent review cover the change. Full GitHub CI passed at
 `2d540e6` and final code `3bb98a8`. Quiz preflight explicitly selects the root-owned
 trip, preserving its per-trip checks after home becomes dynamic. Cloudflare build
 `4dca7878-c10d-4b07-be63-4d1e1055bd9f` failed at 14:32:52 UTC after approximately
-15 minutes. Its GitHub check exposes no failure reason; the final Cloudflare
-error lines are required before a further repair or deployment attempt. The live
-site still identifies `af465b6`, so automatic home selection is **not live**.
-Do not infer the cause from duration alone. Rendered-browser QA remains blocked
-by the existing managed policy.
+15 minutes. Its GitHub check exposes no failure reason. A subsequent direct audit at
+14:37 UTC verified that the public receipt and served client actually identify
+`3bb98a8`: the deployment reached the live site despite the failed check status.
+Automatic home selection **is live**, selecting China now, Penang from 2 January,
+and Japan after Penang ends. Explicit Japan selection and direct trip routes
+passed against the actual served code. Treat the public receipt/client as
+publication evidence and investigate the inconsistent Cloudflare check separately;
+do not infer the failure cause from duration alone. Rendered-browser QA remains
+blocked by the existing managed policy.
+
+The same live audit verified all three trip menus, six active quiz themes plus
+one archived theme in Japan/China, and matching readable quiz services with valid
+protocol/CORS. No real new-host result save was performed. Trip source content
+matches the fresh Google-fed local preview. Itinerary editing is disabled on all
+three trips. Food services are readable but have only one Japan dinner poll,
+zero lunch polls and zero China polls. Profile inspection is live; legacy flight
+traveller IDs `dad`/`mum` fail canonical `didi`/`mimi` lookup for trip-count display.
+PNG7 Dad/Mom are two distinct users and must not be merged with Didi/Mimi.
+Check-in completion remains browser-local. SQ671 Business seats 19D/19F are live;
+seat diagrams and ticket PDFs depend on which source records are prepared.
 
 Leslie subsequently finalized CN4 at 1 Fuzhou / 2 Quanzhou / 4 Xiamen nights.
 A fresh public feed at 14:17:34 UTC still had the previous 1–1–5 plan. Source
@@ -117,7 +132,8 @@ was checked; JP3/CN4 native styling checks sample the first five rows of each
 functional tab. Temporary owner audit helpers were removed and the exact normal
 feed v7 package and deployment restored.
 
-The local preview includes current JP3/CN4 sources and an isolated PNG7 draft.
+The local preview now includes current JP3/CN4 sources and PNG7 together in one
+shared three-trip model; all three generated page menus were HTTP-verified.
 Seat buttons now preserve the original passenger index and open the recorded
 cabin's assignment summary. A mixed-cabin flight never borrows a flight-wide
 seat geometry for a different cabin. Verified same-cabin diagrams remain.
