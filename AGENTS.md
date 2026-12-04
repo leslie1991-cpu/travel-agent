@@ -269,3 +269,9 @@ Lunch and dinner use one combined Food Votes project by default to minimize
 owner setup. Keep the meal scopes and fixed result tables logically separate;
 retain legacy requests/history. Do not route by mutating shared MEAL_KIND
 properties. Quiz and the authenticated owner editor retain their own services.
+
+Restaurant candidates are reusable across lunch, dinner and subsequent days.
+Not being selected for one meal never consumes or removes a candidate. Keep one
+Sheet-owned restaurant identity/details and reference it from meal choices;
+respect verified city/service/travel constraints. See the reusable shortlist rule
+in docs/dinner-voting.md. Existing meal ballot histories remain independent.

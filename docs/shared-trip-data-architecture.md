@@ -25,7 +25,7 @@ defines shared display identity and explicit trip membership. Editor permissions
 remain server-owned and separate from both public tables.
 
 [Shared service routing](registry-service-routing.md) adds an explicit Registry
-mode for website imports and isolated quiz/lunch/dinner projects. Prepared pins
+mode for website imports, the quiz project and meal-scoped combined Food Votes project. Prepared pins
 remain inactive until coordinated review/activation. New-trip discovery in that
 mode needs metadata and reviewed source preparation, not per-trip code edits.
 
@@ -41,6 +41,12 @@ mode needs metadata and reviewed source preparation, not per-trip code edits.
 | Availability, Travel links | Evidence-backed scheduling constraints and travel allowances |
 | Existing finance query | Actual expenditure; original formulas and adjustments remain authoritative |
 | Separate service-owned results/history | Quiz results, dinner votes and authenticated reversible scheduling history, under their existing narrow service scopes |
+
+Restaurant candidates belong to the reusable trip place catalog. Meal-choice
+rows reference the same restaurant across lunches, dinners and dates; not choosing
+it once never removes it from later consideration. Keep restaurant details owned
+once and existing per-meal ballot histories separate. See
+[reusable restaurant shortlist](dinner-voting.md#reusable-restaurant-shortlist).
 
 Participants references the shared directory; names, portraits and booking-name
 identity rules are defined once in the [Users contract](#registry-users).

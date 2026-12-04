@@ -171,6 +171,34 @@ competing phone's unrelated selection. This does not authenticate participants
 or prove the Google service has been deployed.
 
 
+## Reusable restaurant shortlist
+
+Leslie's rule: “restaurant choices 100% can be reused”; a restaurant not chosen
+for Day 1 lunch can still be considered for Day 1 dinner or Day 2 lunch/dinner.
+A candidate is not consumed, rejected for the whole trip or removed merely
+because another restaurant was preferred at an earlier meal.
+
+Keep one Sheet-owned restaurant identity and its details in the trip's place
+catalog. Meal choices reference that restaurant; do not independently copy its
+name, photos, address or guide into each meal as a second editable authority.
+The normalized contract already allows several meal-choice rows to reference
+the same Place ID. A meal's Choice ID and ballot scope still identify that meal;
+reusing a restaurant does not merge or transfer votes between dates/meals.
+
+The shared Food choices widget can present that shortlist for later meals in
+the relevant city. Respect prepared opening/service hours, geography, reservations
+and travel constraints; reuse does not certify that every restaurant serves both
+lunch and dinner or is reachable on every day. Unknown eligibility must remain
+unverified. Keep candidates available for reconsideration, including a repeat
+visit, without automatically scheduling a restaurant or changing the meal plan.
+
+This is the data-model rule. The current compact trip sources still contain
+meal-bound choice records; introducing a new shared shortlist source requires a
+reviewed schema/reader migration and preservation of existing choices and votes.
+Do not claim automatic cross-day shortlist propagation from the combined service
+alone. No live source migration or result-history rewrite is authorized by an
+implementation status claim.
+
 ## Lunch uses the same poll
 
 Lunch and dinner share the ranked **Food choices / 美食选择** component, profile
