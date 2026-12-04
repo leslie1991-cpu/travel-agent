@@ -64,6 +64,16 @@ locked=true;assert.equal(get().error,'busy');locked=false;
 // render is separated so these tests do not pretend to certify browser layout.
 const template=fs.readFileSync(path.resolve(__dirname,'../src/index.html'),'utf8');
 const script=template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n');
+// The control labelled Reload page must load new application code even when
+// automatic Sheet refresh is configured. Refreshing data alone keeps stale JS.
+const reloadBinding=template.slice(template.indexOf("  const reload=document.getElementById('reload-page');"),template.indexOf("  document.getElementById('language').addEventListener('click',changeLanguage);"));
+for(const configured of [false,true]){
+ let click,reloads=0,dataReads=0;
+ const control={addEventListener:(type,handler)=>{assert.equal(type,'click');click=handler;}};
+ vm.runInNewContext(reloadBinding,{document:{getElementById:id=>{assert.equal(id,'reload-page');return control;}},lineIcon:()=>'',location:{reload:()=>reloads++},tripFeedContext:()=>configured?{}:null,refreshSharedData:()=>dataReads++});
+ assert.equal(typeof click,'function');click();assert.equal(reloads,1,'Reload obtains current code for either source mode');assert.equal(dataReads,0,'Do not substitute a data-only refresh for the page reload');
+}
+
 const element=()=>({addEventListener(){},querySelectorAll:()=>[],classList:{add(){},toggle(){}}});
 const browser=vm.createContext({document:{documentElement:{lang:'en'},getElementById:element,querySelectorAll:()=>[],querySelector:()=>null},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},URL,URLSearchParams,Intl,Date,AbortSignal,TextEncoder,Uint8Array,crypto:crypto.webcrypto,setTimeout,clearTimeout});
 vm.runInContext(script,browser);browser.fixture=candidate.data;vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",browser);

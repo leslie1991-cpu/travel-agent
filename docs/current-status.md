@@ -129,6 +129,21 @@ headers and unfrozen columns, and headers reread unchanged. Current metadata
 counts 27 Japan tabs and 31 China tabs; the 14 content domains did not multiply.
 Real result save/read-back remains separate from these header/format checks.
 
+## Japan follow-up after China confirmation
+
+Leslie subsequently reported Japan showing Sync unavailable with all remote
+standings unknown. The fresh Japan served-client/model/catalog/CORS preflight
+passed. This does not establish which runtime an already-open tab is executing.
+The app's reload icon previously refreshed data only when a feed was configured,
+so it could retain the pre-fix 12-second JavaScript after a server update. The
+control now performs an actual page reload; automatic Sheet refresh and quiz
+Refresh retain their separate data-only behavior. A previously open page needs
+one browser reload to acquire this change. The screenshot alone does not prove
+that a fresh 60-second Japan client failed. After an actual browser reload Leslie confirmed Shared results up to date on
+Japan as well. This independently confirms each preview path; neither result
+certifies production, second-device interaction or full browser QA. Both sources
+still have five active themes; the six-theme migration remains staged.
+
 ## Active delivery sequence
 
 The immediate lane is a **client compatibility release**, followed by the

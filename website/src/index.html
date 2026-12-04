@@ -3618,7 +3618,7 @@ function init(){
   });
   const reload=document.getElementById('reload-page');
   reload.innerHTML=lineIcon('reload');
-  reload.addEventListener('click',()=>{if(tripFeedContext())refreshSharedData(true);else location.reload();});
+  reload.addEventListener('click',()=>location.reload());
   document.getElementById('language').addEventListener('click',changeLanguage);
   setInterval(()=>updateSnapshotAge(),60000);
   setInterval(()=>refreshSharedData(),60000);
