@@ -5,6 +5,12 @@ task take precedence; later explicit decisions supersede conflicting older
 guidance. Apply approved shared-template changes globally. Ask about a genuine
 unresolved conflict, not an already authorized routine change.
 
+For routine requested website changes, the
+[standing publication authorization](../AGENTS.md#standing-website-publication-authorization)
+also covers the existing Cloudflare deployment after required checks. Earlier
+wording requiring another explicit publishing instruction or a Work Chat handover
+does not apply to that route. Explicit task-specific publication limits still win.
+
 ## Required reading and owners
 
 | Document | Owns |

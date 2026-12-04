@@ -6,6 +6,15 @@ Votes and authenticated editor keep their existing responsibilities. The current
 Sites deployment remains available during migration and for rollback. Preparing
 this integration does not establish that a Cloudflare deployment is live.
 
+## Routine publication authorization
+
+Leslie's 5 December standing instruction includes publication of routine requested
+website/UI changes to the existing Worker after required checks, without a second
+confirmation. Follow [the canonical rule](../AGENTS.md#standing-website-publication-authorization),
+respect explicit preview/draft/no-deployment limits, isolate unrelated work and
+verify the actual live receipt/routes. This permission does not make a local
+preview a deployment or waive missing release checks.
+
 ## Data and build
 
 `node website/scripts/build-cloudflare.cjs` fetches the public Registry catalog

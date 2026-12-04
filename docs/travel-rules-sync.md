@@ -15,8 +15,10 @@ checks, planning/research, booking/insurance preparation, financial source
 interpretation and source Sheet updates/read-back. Codex owns prepared live
 Sheet imports, schemas, code/UI, tests, privacy/preservation and PRs. Codex must
 not retrieve email, request Gmail access or reconstruct missing bookings; report
-trip, hotel key, cell and field to Normal Chat. Work Chat publishes only through
-the existing Sites workflow after required checks and explicit authorization.
+trip, hotel key, cell and field to Normal Chat. Routine requested website changes
+may be published by Codex to the existing Cloudflare host after required checks
+under AGENTS.md’s standing website publication authorization. Work Chat handles
+the legacy Sites workflow only when specifically requested.
 
 Actual expenditure from the existing finance query is independent of hotel
 booking/planning cost from prepared stays.<hotel>.cost. Booking cost includes

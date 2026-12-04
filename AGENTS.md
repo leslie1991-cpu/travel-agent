@@ -73,9 +73,28 @@ adding an overlapping framework.
 These checks preserve existing autonomy, source ownership, privacy and release
 rules; they do not authorize automatic publication or extra setup confirmations.
 
+## Standing website publication authorization
+
+On 5 December 2026, Leslie requested changing the repeated publication-confirmation
+rule. A request for a routine website/UI change includes authorization to commit,
+push and publish that scoped change to the existing Cloudflare Worker `go` after
+the relevant checks pass. This also covers the routine UI changes already queued
+in this conversation. Do not ask for an additional “publish now” confirmation.
+Use the normal repository review/merge path when needed; do not bypass protections.
+
+Keep unrelated experiments out of the release. Preserve schema, privacy,
+preservation, regression, hosting and rollback checks, verify the actual live
+receipt and affected routes, and report the deployed commit. If a required check
+or access dependency blocks publication, name the exact blocker and continue
+independent work; do not quietly accumulate local-only changes or claim a local
+preview is live. A request explicitly limited to preview, draft, commit-only or
+no deployment overrides this standing authorization. Destructive or out-of-scope
+actions still require their own authorization. It does not authorise a different
+hosting project, booking/payment actions, source deletion or result resets.
+
 ## Standing Sheets authorization
 
-Leslie's standing instruction: "u shuld go ahead and change sheets if deem fit". Make necessary Google Sheets edits within the active task without asking for routine confirmation or deferring edits to Work chat. Inspect current cells, preserve newer edits and existing itinerary requirements, reread every write, and run the relevant schema/privacy/preservation checks. Report the exact cells changed. A later explicit task-specific restriction takes precedence. This authorization does not waive the itinerary-removal rules below or authorize merging or publishing; publishing still requires an explicit instruction.
+Leslie's standing instruction: "u shuld go ahead and change sheets if deem fit". Make necessary Google Sheets edits within the active task without asking for routine confirmation or deferring edits to Work chat. Inspect current cells, preserve newer edits and existing itinerary requirements, reread every write, and run the relevant schema/privacy/preservation checks. Report the exact cells changed. A later explicit task-specific restriction takes precedence. This authorization does not waive the itinerary-removal rules below. Routine website publication follows the standing website publication authorization above; other publication remains separately scoped.
 
 ## Connector diagnostics and access claims
 
@@ -100,7 +119,7 @@ actual source changes. See [the connector diagnostic record](docs/connector-diag
 
 ## Agent responsibilities and financial sources
 
-Google Sheets is the authoritative trip-data interface between Normal Chat and Codex. Normal Chat / Leslie Travel Agent handles Gmail, confirmation retrieval and interpretation, cancellations and superseded bookings, reservation evidence, travel research, itinerary planning, flight/accommodation/insurance data preparation, financial source interpretation, source-data updates and read-back verification. Codex reads the prepared live Sheets and handles application architecture, schemas, reusable rendering, UI/UX, validation, regression tests, privacy/preservation checks and GitHub/PR preparation. Codex must not attempt Gmail access, request email access or independently reconstruct missing bookings. Report missing, malformed or conflicting data to Normal Chat with the exact trip, hotel key, cell and field. Work Chat handles the existing Sites publication workflow after required checks and explicit authorization. Standing Sheets authorization still covers necessary schema/documentation and implementation-related edits; it does not transfer booking research or data-preparation ownership to Codex.
+Google Sheets is the authoritative trip-data interface between Normal Chat and Codex. Normal Chat / Leslie Travel Agent handles Gmail, confirmation retrieval and interpretation, cancellations and superseded bookings, reservation evidence, travel research, itinerary planning, flight/accommodation/insurance data preparation, financial source interpretation, source-data updates and read-back verification. Codex reads the prepared live Sheets and handles application architecture, schemas, reusable rendering, UI/UX, validation, regression tests, privacy/preservation checks and GitHub/PR preparation. Codex must not attempt Gmail access, request email access or independently reconstruct missing bookings. Report missing, malformed or conflicting data to Normal Chat with the exact trip, hotel key, cell and field. Codex handles routine Cloudflare publication under the standing website publication authorization. Work Chat handles the legacy Sites workflow only when specifically requested, after its required checks. Standing Sheets authorization still covers necessary schema/documentation and implementation-related edits; it does not transfer booking research or data-preparation ownership to Codex.
 
 Keep two independent financial concepts separate. The Booking tab's Finance section shows actual recorded expenditure, sourced solely from the existing Sheets finance query, including its refunds, gift-card purchase discounts and adjustments. Never derive expenditure from booking emails, add hotel widget amounts to the expenditure dashboard, replace formulas/categories, reconstruct transactions, double-count payments or create a parallel receipt dashboard.
 
@@ -108,7 +127,15 @@ Each hotel widget instead shows that stay's latest valid booking cost, prepared 
 
 ## Completion handover
 
-Leslie's standing instruction: "whenever ua re done, give me a promopt to \"handover \" to wokr chat + aksing worjdchat to publih on lvie site". At task completion, include a paste-ready Work chat handover stating completed code and Sheets changes, verification results, remaining access/review checks, the PR and the existing Sites project. Include the request for Work chat to publish the verified changes to the live site after the required release checks; stop on blockers. Providing this handover does not authorize Codex to deploy or bypass review/release gates. Keep restricted-access review paused unless separately authorized. Report external travel-plugin synchronization as pending until verified.
+For routine website changes, publish through the existing Cloudflare integration
+under the standing website publication authorization and report the actual live
+result. The earlier standing Work Chat/Sites handover instruction is superseded
+for this default route. When Leslie specifically asks for a Work Chat/Sites
+handover, include completed code/Sheets changes, verification, remaining checks,
+the PR, exact evidence and the existing Sites project. Never claim that handing
+over is publication or that publication completes unfinished features. Keep
+restricted-access review paused unless separately authorized. Report external
+travel-plugin synchronization as pending until verified.
 
 Leslie clarified: "i am expecitn 1 prompt to work chat and tis done". Deliver
 one consolidated publisher prompt and one evidence packet, not separate user

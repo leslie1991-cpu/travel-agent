@@ -1,5 +1,12 @@
 # Release handover contract
 
+Routine Cloudflare publication follows
+[the standing website publication authorization](../AGENTS.md#standing-website-publication-authorization).
+A routine user change request supplies that scoped permission after required
+checks; do not request a second confirmation. The existing Sites-specific project,
+version and packet fields below apply when that legacy publication route is
+actually requested. This clarification does not waive evidence or release checks.
+
 Use one evidence packet and one publisher prompt per candidate. The read-only
 [integration handover gate](release-handover-contract.md#machine-checked-packet) validates the v2 packet and private
 evidence records. Packet generation, real checks and private evidence transport
