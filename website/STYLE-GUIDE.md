@@ -68,7 +68,7 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 ## Layout and media
 
 - Pair structured traveller names with the shared compact portrait-and-name component wherever a source participant ID is available. Use a 20px circular portrait, a 6px gap, inherited typography and natural name wrapping; no new line solely for the portrait. Portraits are decorative beside the readable name. Missing images retain blank rings. Preserve booking-source names and never match identities by fuzzy or translated name guesses.
-- Use [the shared user profile](../docs/user-profile-standard.md) immediately left of the hamburger. Guest has a small dotted circle with a muted head-and-shoulders silhouette and label; selected travellers use the existing source portrait or blank fallback. Keep restrained padding and 44px targets, shared typography, bilingual accessible names and visible focus. The dropdown contains the prepared travellers and Guest. Do not repeat identity pickers inside quizzes or dinner cards. Appearance is an icon-and-label menu row immediately after About.
+- Use [the shared user profile](../docs/user-profile-standard.md) immediately left of the hamburger. Guest has a small dotted circle with a muted head-and-shoulders silhouette and label; selected travellers use the existing source portrait or blank fallback. Keep restrained padding and 44px targets, shared typography, bilingual accessible names and visible focus. The dropdown contains only the prepared travellers and Guest. Name/tick rows select the active account; separate portrait buttons close the chooser and open a larger read-only profile dialog. Portraits in flights, seats, dinner votes and quiz results open that same dialog without changing identity. Keep navigation links and portrait actions as sibling controls, never nested buttons/links. Do not repeat identity pickers inside quizzes or dinner cards. Appearance is an icon-and-label menu row immediately after About.
 
 - Language is a presentation choice: keep the same cards, optional content,
   icons, clock values, artwork and actions, and retain the selected day, view
@@ -100,9 +100,9 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
   Our seats action and extra action row. Unknown layouts and missing seats keep
   noninteractive text/indicators; use shared typography, padding and focus rules.
 
-- Trip-menu participant portraits follow each trip's date/code as a compact, source-ordered stack of 24px circles, overlapping by 6px with a 2px rim matching the row background. Keep the trip link as the touch/keyboard target; portraits are not separate tiny buttons. Missing photos render empty outlined circles, without invented faces or initials. Use accessible bilingual names and a compact extra-person count after four portraits. Keep the current-trip tick immediately after the portrait stack using the normal row gap; never add an auto margin or expanding spacer there. Keep the popup compact (280px maximum, capped to the viewport) and preserve 44px trip-row targets. Trip code/date metadata uses a smaller 0.68rem regular weight so the trip name and portraits remain primary. Keep the entire row usable on a narrow screen; truncate only a long trip name. When the menu content width is 280px or less, compact the date from `Dec '26` to `Dec26`; retain the fuller date at wider widths and an accessible month/year label in both cases. Apply the same date format to archived trips. Membership, order and image keys come from Sheets, never booking-name inference or hardcoded trip branches. Images stay in GitHub; preserve the original app picture when preparing portrait crops.
+- Trip-menu participant portraits follow each trip's date/code as a compact, source-ordered stack of 24px circles, overlapping by 6px with a 2px rim matching the row background. Keep the trip navigation link and profile portrait actions as sibling controls. Clickable stacks retain the same 6px overlap with no added gap; raise a hovered or keyboard-focused portrait above its neighbours. Missing photos render empty outlined circles, without invented faces or initials. Use accessible bilingual names and a compact extra-person count after four portraits. Indicate the current trip with its green row highlight and accessible aria-current attribute; do not add a checkmark or reserve a trailing checkmark column. Keep the popup compact (280px maximum, capped to the viewport) and preserve 44px trip-row targets. Trip code/date metadata uses a smaller 0.68rem regular weight so the trip name and portraits remain primary. Keep the entire row usable on a narrow screen; truncate only a long trip name. When the menu content width is 280px or less, compact the date from `Dec '26` to `Dec26`; retain the fuller date at wider widths and an accessible month/year label in both cases. Apply the same date format to archived trips. Membership, order and image keys come from Sheets, never booking-name inference or hardcoded trip branches. Images stay in GitHub; preserve the original app picture when preparing portrait crops.
 
-- For every passenger, retain the seat icon, cabin icon and final E-ticket position even when data is absent. Show a compact dotted capsule labelled Missing / 缺失 beside a missing seat or cabin icon. Render an absent ticket as a disabled E-ticket button with a dotted outline and an accessible missing-ticket label, without a URL. Valid values and ticket links keep the normal style. Do not repeat a flight-wide missing-seat notice or invent missing data.
+- For every passenger, retain the seat icon, cabin icon and E-ticket-before-Check-in position even when data is absent. Show a compact dotted capsule labelled Missing / 缺失 beside a missing seat or cabin icon. Render an absent ticket as a disabled E-ticket button with a dotted outline and an accessible missing-ticket label, without a URL. Valid values and ticket links keep the normal style. Do not repeat a flight-wide missing-seat notice or invent missing data.
 
 - Controls with the same purpose must use the same wording, icon, typography, size and spacing across trips and views. Do not vary the visible label merely because the underlying provider differs. All hotel map actions use “Find stay” / “查找住宿”. Preserve accurate distinctions when actions differ, including required destination-search labels for unverified journey links. Implement shared controls through reusable components.
 - Exclude Singapore home/departure/return weather from every trip’s weather display and aggregate temperature range. Preserve destination-specific weather on arrival and departure days and keep the source data unchanged.
@@ -117,14 +117,14 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
 - Follow the "no ai slop" rule in [AGENTS.md](../AGENTS.md#website-design). Itinerary notes supplement booking cards rather than repeating their fields; keep useful exceptions and connections concise in both languages.
 - Render Agent Recommendation as a short list of natural advice, following AGENTS.md; omit the fixed ahead/behind/looking-ahead headings. Existing structured Sheet fields may remain for compatibility. Do not invent filler to populate them.
 - Show one flight widget for a flight on a given day. When a timeline flight matches that day's booking widget, retain its unique notes and transport context without repeating its heading or timing in another card. Keep the timeline card when there is no matching booking widget.
-- The approved flight widget is the standard in both day and Bookings views: rounded collapsible card, bold flight number and route, secondary date/time line, small chevron and a light divider above each booking group. Show each reference once, then compact passenger rows with a seat icon and number and a small E-ticket button aligned at the end when available. Retain wrapping at narrow widths so names, seats and document controls remain usable. Do not repeat flight metadata in passenger rows or surrounding notes; preserve missing-value notices and source records.
-- Use this compact passenger row: name, seat icon, spaced seat number/letter (for example, 12 A), then a distinct cabin icon and short Business/Economy label, followed by the E-ticket action when available. Put class on every relevant passenger row, never beside the booking reference. Omit fare codes and the word Class, and never infer missing seats or classes. Keep baggage allowance and confirmation status hidden and preserve all metadata in the source records. Show names, recorded seat icons/numbers, booking references and E-ticket buttons; use the per-passenger dotted Missing / 缺失 indicators defined below. Never infer missing passenger details.
+- The approved flight widget is the standard in both day and Bookings views: rounded collapsible card, bold flight number and route, secondary date/time line, small chevron and a light divider above each booking group. Show each reference once, then compact passenger rows with a seat icon and number and a small E-ticket button followed by Check in. Keep seat, cabin and both actions on one aligned line; move the name/portrait above it on narrow cards. Do not repeat flight metadata in passenger rows or surrounding notes; preserve missing-value notices and source records.
+- Use this compact passenger row: name, seat icon, spaced seat number/letter (for example, 12 A), then a distinct cabin icon and short Biz/Eco label, followed by E-ticket then Check in. Retain the full cabin in the accessible label and source. Put class on every relevant passenger row, never beside the booking reference. Omit fare codes and the word Class, and never infer missing seats or classes. Keep baggage allowance and confirmation status hidden and preserve all metadata in the source records. Show names, recorded seat icons/numbers, booking references and E-ticket buttons; use the per-passenger dotted Missing / 缺失 indicators defined below. Never infer missing passenger details.
 - When a journey already explains a transfer, retain useful transfer notes without adding another card for the same trip. For hotel arrivals, show the journey and then check-in; avoid a separate luggage-drop journey that duplicates arrival at the hotel.
 - When a check-in stop matches the booked hotel and date, show its accommodation card once at that stop, with only incremental notes alongside it. Keep source booking records complete. Show daily walking totals once; do not repeat estimate-only walking accordions at every stop. Retain practical access, terrain, stairs and rest information.
 - Overview hotel metadata contains only the bed icon, shortened hotel name, current/total night count with a night label, and available destination temperature, all on one line. Omit payment, shortlist and confirmation/pending labels, including status suffixes embedded in display names. Keep hotel name, night count and temperature adjacent and left-aligned as one compact group; put any spare space after the temperature. Neither the name nor its containing hotel group may flex-grow and push the following field away. Reserve count and temperature space; truncate only the hotel name. Keep booking/payment states in the expanded hotel card and preserve source records. Scope block-layout rules to outer overview columns; never force every nested span into a block.
 - Keep icons close to their labels. Show filled hotel amenity icons for available facilities and faded outlines for unavailable or unconfirmed facilities. Keep those amenity icons on the day cards.
 - Keep map buttons compact, with a single pin icon, a light border, and width that fits the label. Omit provider names from button labels; use short actions such as Directions, Route, or Find stay. Preserve destination-search wording when a link searches for a place rather than providing a verified route.
-- Keep photo attribution under Image licenses on the About page to preserve readable photo layouts. Retain the source, creator, license, and modification note where the license requires them.
+- Keep photo attribution in the collapsed Image licenses disclosure at the bottom of About. Omit repeated Photo source rows and their margin/action-height space below photo captions. Collect image, gallery and highlight source links there; retain creators, licenses and modification notes. Useful captions and practical/research references stay with their content.
 - Preview layout and typography changes on both trips at phone width, in English and Chinese. Run `node scripts/check-trips.cjs` before packaging.
 
 ## Trip illustrations
@@ -276,3 +276,73 @@ World-map zoom controls stay compact in the upper right, outside the moving
 artwork: +, − and reset, with bilingual accessible labels and disabled limits.
 Keep the image and country hit layer on one transformed plane; allow bounded
 dragging only while zoomed, preserving ordinary country clicks and page scroll.
+
+## Backup attraction choices
+
+Use a collapsed, sentence-case disclosure beneath the day plan. Within it, keep
+name, visit allowance and indoor/outdoor label together where they fit, followed
+by a compact bilingual source description. Use shared type/spacing tokens and
+quiet dashed framing; no empty controls, invented photos or separate large cards.
+Label fictional options. These choices remain outside the active timeline until
+an authenticated, constraint-reviewed scheduling action is available.
+
+## Flight check-in action
+
+Follow [the flight contract](../docs/flight-widget-standard.md#manual-check-in-marks).
+Use one aligned row for **seat → cabin → E-ticket → Check in**. Eco/Biz/Prem are
+passenger-row display labels only; full cabin names remain in source, accessible
+labels and the seat popup. Give each field a shared grid column; never stack or
+wrap the two actions within a final flex column. At narrow card widths put the
+portrait/name above the four controls. Narrow missing indicators may use a dotted
+dash with the full Missing text preserved accessibly and in the tooltip.
+
+The main Check in link and adjacent native completion button are siblings within
+one restrained outline. Use shared label typography, dense targets, inner padding
+and theme colors. The dotted outline becomes a bold solid outline plus tick when
+marked done. Reserve the same dimensions in both states. Link navigation never
+toggles the mark. A missing destination disables only the main action; the manual
+toggle remains usable. Keep device/visit scope once per expanded flight.
+
+The aligned flight passenger controls use the scoped `--flight-action-pad-block`
+(3px), `--flight-action-pad-inline` (6px) and `--flight-action-gap` (4px) tokens,
+with compact-label type and the retained 28px minimum seat target. Other seat
+actions retain their existing compact spacing. The rendered audit checks all
+four fields for one-line alignment and overlap, plus shared column alignment.
+
+Do not append detached helper/status captions outside a component's information
+hierarchy. Follow the [canonical placement rule](../docs/website-design-rules.md):
+secondary mechanics belong to their control tooltip or intentional help disclosure;
+actionable errors stay visibly attached to the affected control.
+
+Cabin icons use distinct shapes: a basic angular upright seat for Economy,
+wider Premium Economy, a plush rounded lounge chair with broad arms for Business,
+extended First and enclosed Suites. Choose from the recorded
+cabin only, including equivalent Chinese labels and stripped fare codes. Missing
+or unknown cabins retain the neutral cabin icon and existing Missing indicator.
+Keep the shared 14px size, current color, compact labels and passenger-row columns
+identical across all trips and day/Bookings views; do not distinguish tiers only
+by color or infer the aircraft layout from these symbolic cabin icons.
+
+## Portrait sizing in menus
+
+Shared avatars use one square `--avatar-size` for both axes and their min/max
+bounds, with a fixed flex basis and circular crop. Use the same component for
+menu/profile/flight/voter portraits; adjust the size variable for each context.
+Portrait images use a restrained uniform 4% enlargement under a fixed 1px black
+outline, clipped inside the avatar to remove baked-in white edge gaps. The
+outline overlay must not intercept clicks; preserve empty/Guest indicators.
+Full-width popup action rules must target direct row actions, never nested avatar
+buttons. Trip-menu portraits retain their compact spacing, circular rim and
+separate profile-inspection action. The design gate rejects the original broad
+popup width rule and loss of shared square bounds. Browser geometry still needs
+verification at phone/desktop widths, in both languages and themes.
+
+## First- and last-day reading and quiz row
+
+Day 1 and the final itinerary day use the shared topic-button row: Start quiz, then two source reading
+buttons. The quiz uses the same size, typography and icon treatment, opening
+its existing theme chooser. Keep its Overview launcher unchanged. Keep middle
+days' three reading buttons and preserve no-quiz fallbacks. Additional prepared
+first- and last-day articles remain inside the second reading panel without extra top-row
+controls or lost source content. All controls precede the full-width reading
+panels, so opening one cannot push another button below the text.

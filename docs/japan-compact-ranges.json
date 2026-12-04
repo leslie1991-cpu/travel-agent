@@ -1,0 +1,1058 @@
+{
+  "version": 1,
+  "trip": "jp3",
+  "date": "2026-12-03",
+  "physicalDataTabs": 14,
+  "totalWorkbookTabs": 25,
+  "logicalTables": 104,
+  "manifestSheet": "Source layout",
+  "manifestCellChanged": "B27",
+  "manifestDigest": "92328df8b689b24649e43992ce9c2b6c3588368c0b73d3dc7d8f66e3131639e3",
+  "sectionRangesAreAuditOnly": true,
+  "runtimeBinding": "Section / End section labels; no fixed row offsets",
+  "sections": [
+    {
+      "sheet": "Trip",
+      "table": "Trip Context",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 7,
+      "columns": 16,
+      "dataRows": 1
+    },
+    {
+      "sheet": "Trip",
+      "table": "Participants",
+      "startRow": 9,
+      "headerRow": 10,
+      "endRow": 15,
+      "columns": 3,
+      "dataRows": 4
+    },
+    {
+      "sheet": "Trip",
+      "table": "Artwork",
+      "startRow": 17,
+      "headerRow": 18,
+      "endRow": 31,
+      "columns": 10,
+      "dataRows": 12
+    },
+    {
+      "sheet": "Trip",
+      "table": "Points",
+      "startRow": 33,
+      "headerRow": 34,
+      "endRow": 63,
+      "columns": 8,
+      "dataRows": 28
+    },
+    {
+      "sheet": "Trip",
+      "table": "Services",
+      "startRow": 65,
+      "headerRow": 66,
+      "endRow": 67,
+      "columns": 5,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Trip",
+      "table": "Map Context",
+      "startRow": 69,
+      "headerRow": 70,
+      "endRow": 82,
+      "columns": 9,
+      "dataRows": 11
+    },
+    {
+      "sheet": "Trip",
+      "table": "Map Frame",
+      "startRow": 84,
+      "headerRow": 85,
+      "endRow": 117,
+      "columns": 4,
+      "dataRows": 31
+    },
+    {
+      "sheet": "Trip",
+      "table": "Route Map Points",
+      "startRow": 119,
+      "headerRow": 120,
+      "endRow": 121,
+      "columns": 11,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Trip",
+      "table": "Route Point Dates",
+      "startRow": 123,
+      "headerRow": 124,
+      "endRow": 125,
+      "columns": 4,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Trip",
+      "table": "Route Map Links",
+      "startRow": 127,
+      "headerRow": 128,
+      "endRow": 129,
+      "columns": 8,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Days",
+      "table": "Days",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 17,
+      "columns": 10,
+      "dataRows": 11
+    },
+    {
+      "sheet": "Days",
+      "table": "Day Context",
+      "startRow": 19,
+      "headerRow": 20,
+      "endRow": 32,
+      "columns": 17,
+      "dataRows": 11
+    },
+    {
+      "sheet": "Days",
+      "table": "Day Locations",
+      "startRow": 34,
+      "headerRow": 35,
+      "endRow": 40,
+      "columns": 6,
+      "dataRows": 4
+    },
+    {
+      "sheet": "Days",
+      "table": "Recommendations",
+      "startRow": 42,
+      "headerRow": 43,
+      "endRow": 55,
+      "columns": 10,
+      "dataRows": 11
+    },
+    {
+      "sheet": "Days",
+      "table": "Recommendation Sources",
+      "startRow": 57,
+      "headerRow": 58,
+      "endRow": 61,
+      "columns": 4,
+      "dataRows": 2
+    },
+    {
+      "sheet": "Days",
+      "table": "Weather Places",
+      "startRow": 63,
+      "headerRow": 64,
+      "endRow": 73,
+      "columns": 8,
+      "dataRows": 8
+    },
+    {
+      "sheet": "Days",
+      "table": "Climate Context",
+      "startRow": 75,
+      "headerRow": 76,
+      "endRow": 78,
+      "columns": 5,
+      "dataRows": 1
+    },
+    {
+      "sheet": "Days",
+      "table": "Climate Seasons",
+      "startRow": 80,
+      "headerRow": 81,
+      "endRow": 85,
+      "columns": 4,
+      "dataRows": 3
+    },
+    {
+      "sheet": "Days",
+      "table": "Climate Hours",
+      "startRow": 87,
+      "headerRow": 88,
+      "endRow": 100,
+      "columns": 28,
+      "dataRows": 11
+    },
+    {
+      "sheet": "Days",
+      "table": "Step Context",
+      "startRow": 102,
+      "headerRow": 103,
+      "endRow": 105,
+      "columns": 9,
+      "dataRows": 1
+    },
+    {
+      "sheet": "Days",
+      "table": "Step Days",
+      "startRow": 107,
+      "headerRow": 108,
+      "endRow": 120,
+      "columns": 6,
+      "dataRows": 11
+    },
+    {
+      "sheet": "Days",
+      "table": "Step Stops",
+      "startRow": 122,
+      "headerRow": 123,
+      "endRow": 154,
+      "columns": 8,
+      "dataRows": 30
+    },
+    {
+      "sheet": "Days",
+      "table": "Step Parallel Dates",
+      "startRow": 156,
+      "headerRow": 157,
+      "endRow": 159,
+      "columns": 4,
+      "dataRows": 1
+    },
+    {
+      "sheet": "Days",
+      "table": "Step Aggregation",
+      "startRow": 161,
+      "headerRow": 162,
+      "endRow": 164,
+      "columns": 9,
+      "dataRows": 1
+    },
+    {
+      "sheet": "Days",
+      "table": "Walking Context",
+      "startRow": 166,
+      "headerRow": 167,
+      "endRow": 168,
+      "columns": 12,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Days",
+      "table": "Walking Optional Stops",
+      "startRow": 170,
+      "headerRow": 171,
+      "endRow": 172,
+      "columns": 4,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Days",
+      "table": "Walking Schedule",
+      "startRow": 174,
+      "headerRow": 175,
+      "endRow": 176,
+      "columns": 6,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Days",
+      "table": "Map Walk",
+      "startRow": 178,
+      "headerRow": 179,
+      "endRow": 189,
+      "columns": 4,
+      "dataRows": 9
+    },
+    {
+      "sheet": "Days",
+      "table": "Map Markers",
+      "startRow": 191,
+      "headerRow": 192,
+      "endRow": 222,
+      "columns": 6,
+      "dataRows": 29
+    },
+    {
+      "sheet": "Plan",
+      "table": "Plan",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 36,
+      "columns": 12,
+      "dataRows": 30
+    },
+    {
+      "sheet": "Plan",
+      "table": "Event Times",
+      "startRow": 38,
+      "headerRow": 39,
+      "endRow": 47,
+      "columns": 5,
+      "dataRows": 7
+    },
+    {
+      "sheet": "Plan",
+      "table": "Cards",
+      "startRow": 49,
+      "headerRow": 50,
+      "endRow": 80,
+      "columns": 21,
+      "dataRows": 29
+    },
+    {
+      "sheet": "Plan",
+      "table": "Card Timing",
+      "startRow": 82,
+      "headerRow": 83,
+      "endRow": 84,
+      "columns": 3,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Plan",
+      "table": "Card State",
+      "startRow": 86,
+      "headerRow": 87,
+      "endRow": 88,
+      "columns": 3,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Plan",
+      "table": "Card Walking",
+      "startRow": 90,
+      "headerRow": 91,
+      "endRow": 92,
+      "columns": 32,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Plan",
+      "table": "Card Walk Estimate",
+      "startRow": 94,
+      "headerRow": 95,
+      "endRow": 96,
+      "columns": 4,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Plan",
+      "table": "Card Leg",
+      "startRow": 98,
+      "headerRow": 99,
+      "endRow": 111,
+      "columns": 8,
+      "dataRows": 11
+    },
+    {
+      "sheet": "Plan",
+      "table": "Card Suggestions",
+      "startRow": 113,
+      "headerRow": 114,
+      "endRow": 116,
+      "columns": 3,
+      "dataRows": 1
+    },
+    {
+      "sheet": "Plan",
+      "table": "Card Images",
+      "startRow": 118,
+      "headerRow": 119,
+      "endRow": 146,
+      "columns": 4,
+      "dataRows": 26
+    },
+    {
+      "sheet": "Plan",
+      "table": "Card Leg Icons",
+      "startRow": 148,
+      "headerRow": 149,
+      "endRow": 162,
+      "columns": 4,
+      "dataRows": 12
+    },
+    {
+      "sheet": "Plan",
+      "table": "Card Leg Steps",
+      "startRow": 164,
+      "headerRow": 165,
+      "endRow": 184,
+      "columns": 5,
+      "dataRows": 18
+    },
+    {
+      "sheet": "Plan",
+      "table": "Card Choices",
+      "startRow": 186,
+      "headerRow": 187,
+      "endRow": 193,
+      "columns": 9,
+      "dataRows": 5
+    },
+    {
+      "sheet": "Plan",
+      "table": "Arrival Direction",
+      "startRow": 195,
+      "headerRow": 196,
+      "endRow": 198,
+      "columns": 8,
+      "dataRows": 1
+    },
+    {
+      "sheet": "Plan",
+      "table": "Arrival Legs",
+      "startRow": 200,
+      "headerRow": 201,
+      "endRow": 205,
+      "columns": 10,
+      "dataRows": 3
+    },
+    {
+      "sheet": "Plan",
+      "table": "Arrival Fallback",
+      "startRow": 207,
+      "headerRow": 208,
+      "endRow": 212,
+      "columns": 5,
+      "dataRows": 3
+    },
+    {
+      "sheet": "Plan",
+      "table": "Day Actions",
+      "startRow": 214,
+      "headerRow": 215,
+      "endRow": 227,
+      "columns": 8,
+      "dataRows": 11
+    },
+    {
+      "sheet": "Plan",
+      "table": "Action Via",
+      "startRow": 229,
+      "headerRow": 230,
+      "endRow": 234,
+      "columns": 4,
+      "dataRows": 3
+    },
+    {
+      "sheet": "Journeys",
+      "table": "Journeys",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 42,
+      "columns": 14,
+      "dataRows": 36
+    },
+    {
+      "sheet": "Journeys",
+      "table": "Journey Legs",
+      "startRow": 44,
+      "headerRow": 45,
+      "endRow": 137,
+      "columns": 14,
+      "dataRows": 91
+    },
+    {
+      "sheet": "Journeys",
+      "table": "Journey Meals",
+      "startRow": 139,
+      "headerRow": 140,
+      "endRow": 141,
+      "columns": 12,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Journeys",
+      "table": "Journey Sources",
+      "startRow": 143,
+      "headerRow": 144,
+      "endRow": 149,
+      "columns": 4,
+      "dataRows": 4
+    },
+    {
+      "sheet": "Flights",
+      "table": "Flights",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 9,
+      "columns": 11,
+      "dataRows": 3
+    },
+    {
+      "sheet": "Flights",
+      "table": "Flight Groups",
+      "startRow": 11,
+      "headerRow": 12,
+      "endRow": 19,
+      "columns": 3,
+      "dataRows": 6
+    },
+    {
+      "sheet": "Flights",
+      "table": "Aircraft Seats",
+      "startRow": 21,
+      "headerRow": 22,
+      "endRow": 23,
+      "columns": 4,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Flights",
+      "table": "Flight Metadata",
+      "startRow": 25,
+      "headerRow": 26,
+      "endRow": 30,
+      "columns": 10,
+      "dataRows": 3
+    },
+    {
+      "sheet": "Passengers",
+      "table": "Passengers",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 16,
+      "columns": 13,
+      "dataRows": 10
+    },
+    {
+      "sheet": "Passengers",
+      "table": "Passenger Metadata",
+      "startRow": 18,
+      "headerRow": 19,
+      "endRow": 30,
+      "columns": 6,
+      "dataRows": 10
+    },
+    {
+      "sheet": "Passengers",
+      "table": "Passenger Add-ons",
+      "startRow": 32,
+      "headerRow": 33,
+      "endRow": 34,
+      "columns": 3,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Stays",
+      "table": "Stays",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 9,
+      "columns": 19,
+      "dataRows": 3
+    },
+    {
+      "sheet": "Stays",
+      "table": "Stay Addresses",
+      "startRow": 11,
+      "headerRow": 12,
+      "endRow": 19,
+      "columns": 3,
+      "dataRows": 6
+    },
+    {
+      "sheet": "Stays",
+      "table": "Booking Hotel",
+      "startRow": 21,
+      "headerRow": 22,
+      "endRow": 23,
+      "columns": 17,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Stays",
+      "table": "Hotel Private",
+      "startRow": 25,
+      "headerRow": 26,
+      "endRow": 27,
+      "columns": 6,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Stays",
+      "table": "Hotel Requests",
+      "startRow": 29,
+      "headerRow": 30,
+      "endRow": 31,
+      "columns": 3,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Attractions",
+      "table": "Guides",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 29,
+      "columns": 14,
+      "dataRows": 23
+    },
+    {
+      "sheet": "Attractions",
+      "table": "Guide Sources",
+      "startRow": 31,
+      "headerRow": 32,
+      "endRow": 88,
+      "columns": 6,
+      "dataRows": 55
+    },
+    {
+      "sheet": "Attractions",
+      "table": "Guide Gallery",
+      "startRow": 90,
+      "headerRow": 91,
+      "endRow": 158,
+      "columns": 8,
+      "dataRows": 66
+    },
+    {
+      "sheet": "Attractions",
+      "table": "Guide Highlights",
+      "startRow": 160,
+      "headerRow": 161,
+      "endRow": 226,
+      "columns": 14,
+      "dataRows": 64
+    },
+    {
+      "sheet": "Attractions",
+      "table": "Highlight Assets",
+      "startRow": 228,
+      "headerRow": 229,
+      "endRow": 233,
+      "columns": 8,
+      "dataRows": 3
+    },
+    {
+      "sheet": "Attractions",
+      "table": "Guide Visits",
+      "startRow": 235,
+      "headerRow": 236,
+      "endRow": 242,
+      "columns": 20,
+      "dataRows": 5
+    },
+    {
+      "sheet": "Attractions",
+      "table": "Guide Booking",
+      "startRow": 244,
+      "headerRow": 245,
+      "endRow": 246,
+      "columns": 14,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Attractions",
+      "table": "Guide Restaurants",
+      "startRow": 248,
+      "headerRow": 249,
+      "endRow": 262,
+      "columns": 28,
+      "dataRows": 12
+    },
+    {
+      "sheet": "Attractions",
+      "table": "Guide Shops",
+      "startRow": 264,
+      "headerRow": 265,
+      "endRow": 266,
+      "columns": 8,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Attractions",
+      "table": "Guide Alternatives",
+      "startRow": 268,
+      "headerRow": 269,
+      "endRow": 271,
+      "columns": 7,
+      "dataRows": 1
+    },
+    {
+      "sheet": "Attractions",
+      "table": "Guide Notes",
+      "startRow": 273,
+      "headerRow": 274,
+      "endRow": 374,
+      "columns": 6,
+      "dataRows": 99
+    },
+    {
+      "sheet": "Reading",
+      "table": "Reading",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 39,
+      "columns": 19,
+      "dataRows": 33
+    },
+    {
+      "sheet": "Reading",
+      "table": "Article Notes",
+      "startRow": 41,
+      "headerRow": 42,
+      "endRow": 156,
+      "columns": 5,
+      "dataRows": 113
+    },
+    {
+      "sheet": "Reading",
+      "table": "Article Sources",
+      "startRow": 158,
+      "headerRow": 159,
+      "endRow": 198,
+      "columns": 6,
+      "dataRows": 38
+    },
+    {
+      "sheet": "Food choices",
+      "table": "Food Meals",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 7,
+      "columns": 14,
+      "dataRows": 1
+    },
+    {
+      "sheet": "Food choices",
+      "table": "Food Timing",
+      "startRow": 9,
+      "headerRow": 10,
+      "endRow": 11,
+      "columns": 3,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Food choices",
+      "table": "Food Groups",
+      "startRow": 13,
+      "headerRow": 14,
+      "endRow": 18,
+      "columns": 5,
+      "dataRows": 3
+    },
+    {
+      "sheet": "Food choices",
+      "table": "Food Options",
+      "startRow": 20,
+      "headerRow": 21,
+      "endRow": 31,
+      "columns": 14,
+      "dataRows": 9
+    },
+    {
+      "sheet": "Quiz",
+      "table": "Quiz Banks",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 16,
+      "columns": 5,
+      "dataRows": 10
+    },
+    {
+      "sheet": "Quiz",
+      "table": "Quiz Questions",
+      "startRow": 18,
+      "headerRow": 19,
+      "endRow": 120,
+      "columns": 20,
+      "dataRows": 100
+    },
+    {
+      "sheet": "Quiz",
+      "table": "Quiz Themes",
+      "startRow": 122,
+      "headerRow": 123,
+      "endRow": 129,
+      "columns": 7,
+      "dataRows": 5
+    },
+    {
+      "sheet": "Quiz",
+      "table": "Quiz Links",
+      "startRow": 131,
+      "headerRow": 132,
+      "endRow": 192,
+      "columns": 4,
+      "dataRows": 59
+    },
+    {
+      "sheet": "Quiz",
+      "table": "Quiz Settings",
+      "startRow": 194,
+      "headerRow": 195,
+      "endRow": 197,
+      "columns": 2,
+      "dataRows": 1
+    },
+    {
+      "sheet": "Bookings",
+      "table": "Checklist Items",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 34,
+      "columns": 26,
+      "dataRows": 28
+    },
+    {
+      "sheet": "Bookings",
+      "table": "Checklist",
+      "startRow": 36,
+      "headerRow": 37,
+      "endRow": 39,
+      "columns": 5,
+      "dataRows": 1
+    },
+    {
+      "sheet": "Bookings",
+      "table": "Checklist Records",
+      "startRow": 41,
+      "headerRow": 42,
+      "endRow": 49,
+      "columns": 5,
+      "dataRows": 6
+    },
+    {
+      "sheet": "Bookings",
+      "table": "Checklist Documents",
+      "startRow": 51,
+      "headerRow": 52,
+      "endRow": 53,
+      "columns": 7,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Bookings",
+      "table": "Checklist Restaurants",
+      "startRow": 55,
+      "headerRow": 56,
+      "endRow": 69,
+      "columns": 28,
+      "dataRows": 12
+    },
+    {
+      "sheet": "Bookings",
+      "table": "Checklist Categories",
+      "startRow": 71,
+      "headerRow": 72,
+      "endRow": 80,
+      "columns": 3,
+      "dataRows": 7
+    },
+    {
+      "sheet": "Bookings",
+      "table": "Checklist Rules",
+      "startRow": 82,
+      "headerRow": 83,
+      "endRow": 91,
+      "columns": 4,
+      "dataRows": 7
+    },
+    {
+      "sheet": "Bookings",
+      "table": "Booking Documents",
+      "startRow": 93,
+      "headerRow": 94,
+      "endRow": 95,
+      "columns": 7,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Bookings",
+      "table": "Booking Receipts",
+      "startRow": 97,
+      "headerRow": 98,
+      "endRow": 99,
+      "columns": 18,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Bookings",
+      "table": "Receipt Payments",
+      "startRow": 101,
+      "headerRow": 102,
+      "endRow": 103,
+      "columns": 4,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Bookings",
+      "table": "Receipt Inclusions",
+      "startRow": 105,
+      "headerRow": 106,
+      "endRow": 107,
+      "columns": 4,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Planning",
+      "table": "Planning Items",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 6,
+      "columns": 10,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Planning",
+      "table": "Planning Sources",
+      "startRow": 8,
+      "headerRow": 9,
+      "endRow": 10,
+      "columns": 4,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Planning",
+      "table": "Deferred Items",
+      "startRow": 12,
+      "headerRow": 13,
+      "endRow": 14,
+      "columns": 11,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Planning",
+      "table": "Deferred Sources",
+      "startRow": 16,
+      "headerRow": 17,
+      "endRow": 18,
+      "columns": 4,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Planning",
+      "table": "Backup Options",
+      "startRow": 20,
+      "headerRow": 21,
+      "endRow": 22,
+      "columns": 15,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Planning",
+      "table": "Backup Dates",
+      "startRow": 24,
+      "headerRow": 25,
+      "endRow": 26,
+      "columns": 4,
+      "dataRows": 0
+    },
+    {
+      "sheet": "Media",
+      "table": "Media",
+      "startRow": 4,
+      "headerRow": 5,
+      "endRow": 119,
+      "columns": 6,
+      "dataRows": 113
+    }
+  ],
+  "deletedSupersededTabs": [
+    "Trip Context",
+    "Participants",
+    "Artwork",
+    "Points",
+    "Services",
+    "Map Context",
+    "Map Frame",
+    "Route Map Points",
+    "Route Point Dates",
+    "Route Map Links",
+    "Days",
+    "Day Context",
+    "Day Locations",
+    "Recommendations",
+    "Recommendation Sources",
+    "Weather Places",
+    "Climate Context",
+    "Climate Seasons",
+    "Climate Hours",
+    "Step Context",
+    "Step Days",
+    "Step Stops",
+    "Step Parallel Dates",
+    "Step Aggregation",
+    "Walking Context",
+    "Walking Optional Stops",
+    "Walking Schedule",
+    "Map Walk",
+    "Map Markers",
+    "Plan",
+    "Event Times",
+    "Cards",
+    "Card Timing",
+    "Card State",
+    "Card Walking",
+    "Card Walk Estimate",
+    "Card Leg",
+    "Card Suggestions",
+    "Card Images",
+    "Card Leg Icons",
+    "Card Leg Steps",
+    "Card Choices",
+    "Arrival Direction",
+    "Arrival Legs",
+    "Arrival Fallback",
+    "Day Actions",
+    "Action Via",
+    "Journeys",
+    "Journey Legs",
+    "Journey Meals",
+    "Journey Sources",
+    "Flights",
+    "Flight Groups",
+    "Aircraft Seats",
+    "Flight Metadata",
+    "Passengers",
+    "Passenger Metadata",
+    "Passenger Add-ons",
+    "Stays",
+    "Stay Addresses",
+    "Booking Hotel",
+    "Hotel Private",
+    "Hotel Requests",
+    "Guides",
+    "Guide Sources",
+    "Guide Gallery",
+    "Guide Highlights",
+    "Highlight Assets",
+    "Guide Visits",
+    "Guide Booking",
+    "Guide Restaurants",
+    "Guide Shops",
+    "Guide Alternatives",
+    "Guide Notes",
+    "Reading",
+    "Article Notes",
+    "Article Sources",
+    "Food Meals",
+    "Food Timing",
+    "Food Groups",
+    "Food Options",
+    "Quiz Banks",
+    "Quiz Questions",
+    "Quiz Themes",
+    "Quiz Links",
+    "Quiz Settings",
+    "Checklist Items",
+    "Checklist",
+    "Checklist Records",
+    "Checklist Documents",
+    "Checklist Restaurants",
+    "Checklist Categories",
+    "Checklist Rules",
+    "Booking Documents",
+    "Booking Receipts",
+    "Receipt Payments",
+    "Receipt Inclusions",
+    "Planning Items",
+    "Planning Sources",
+    "Deferred Items",
+    "Deferred Sources",
+    "Backup Options",
+    "Backup Dates",
+    "Media"
+  ],
+  "retainedCompatibility": "Website Data unchanged for deployed legacy dependencies; not independently editable"
+}

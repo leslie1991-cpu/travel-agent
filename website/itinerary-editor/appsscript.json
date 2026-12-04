@@ -4,5 +4,5 @@
   "runtimeVersion": "V8",
   "dependencies": { "enabledAdvancedServices": [{ "userSymbol": "Sheets", "version": "v4", "serviceId": "sheets" }] },
   "oauthScopes": ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/userinfo.email"],
-  "webapp": { "access": "MYSELF", "executeAs": "USER_ACCESSING" }
+  "webapp": { "access": "ANYONE", "executeAs": "USER_ACCESSING" }
 }

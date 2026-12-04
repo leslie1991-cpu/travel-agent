@@ -146,3 +146,6 @@ Do not become an agreement machine. Independently check suggestions and say no w
 
 ## Travel Map and Image Generation Rules
 - For travel maps and itinerary graphics, never use image generation to invent or approximate navigational geography. Verify all docks, stations, streets, stops, landmark locations, route direction, walking distances, and return points against current real-world mapping or official sources first. Build the route from verified geography, then use image generation only for presentation/styling. Clearly distinguish schematic illustrations from navigational maps. Before presenting a generated travel map, sanity-check that the route starts and ends at the correct verified location and that every numbered stop is positioned consistently with the real route. If geographic accuracy cannot be guaranteed, do not present the generated image as a map for navigation.
+
+## Agent Collaboration
+- Leslie values quality-of-life improvements that reduce repeated setup, wasted user testing and publication handover friction. Before asking him to test, verify the actual client configuration and service prerequisites; prove end-to-end outcomes rather than equating passing code tests with a working live app. Reuse existing workflows and keep durable task state. Follow the evidence and low-friction delivery rules in AGENTS.md.

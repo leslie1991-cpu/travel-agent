@@ -84,12 +84,18 @@ asset aliases already in highlights/gallery. Do not leave an uncaptioned strip
 at the bottom of the card or edit source arrays to achieve this presentation.
 The exclusion also applies when the summary asset is explicitly listed in a
 highlight or gallery. Keep its captions, descriptions, reasons, closure warnings
-and source links as readable text beside the remaining grid. Count only the
+as readable text beside the remaining grid. Collect their source links in the
+closed Image licenses disclosure at the bottom of About, together with gallery
+and image attribution. Do not leave repeated Photo source rows or reserved
+source-link padding under the photographs. Count only the
 distinct photographs rendered inside the grid for A/B coverage; a card with
 only two remaining photos stays incomplete until a distinct verified photo is
 prepared. A guide without a rendered summary thumbnail retains its photographs.
 
-Group exact asset-path aliases into one picture, preserving all distinct
+Group exact asset-path aliases and derivatives explicitly linked to the same
+Wikimedia Commons File page into one picture. Normalize that file page's encoded
+spaces/underscores and ignore its view query/fragment; do not infer identity from
+an article URL, similar captions or visual resemblance. Preserve all distinct
 captions, descriptions, closure warnings and gallery source links. Compare
 labels only for exact display equality; never infer subject matches from names
 or attach an image to another highlight by resemblance. Keep unpictured

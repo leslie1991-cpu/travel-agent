@@ -1,7 +1,7 @@
 # Attraction photograph credits
 
 These photographs were resized and converted to WebP. Their source pages provide
-author and licence details; the same credits are stored in Website Data for the
+author and licence details; the same credits are stored in the active compact Media section for the
 application’s About page. Existing assets retain their existing credits.
 
 | Asset | Credit | Source |
@@ -26,7 +26,7 @@ Licence terms: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC BY
 
 The following derivatives retain each original Creative Commons licence. Resizing
 and WebP conversion are the only changes. Credits and bilingual image descriptions
-are also stored in the trips’ Website Data image mappings. Dish references are
+are also stored in the trips’ active compact Media sections. Dish references are
 illustrative and do not document a chosen vendor’s serving.
 
 | Asset | Author | Licence | Original photograph |
@@ -142,3 +142,22 @@ illustrative and do not document a chosen vendor’s serving.
 | jp3/ogimachi-panorama-gallery.webp | Bernard Gagnon | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Source](https://commons.wikimedia.org/wiki/File:Ogimachi_Village-02.jpg) |
 | jp3/hisaya-park-gallery.webp | Hgyhh | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Hisayaodori_park_and_Nagoya_TV_tower.jpg) |
 | jp3/noritake-brick-courtyard-gallery.webp | Asturio Cantabrio | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Noritake_Garden_red_brick_plant_ac_(1).jpg) |
+
+## CN4 gallery completion — 4 December 2026
+
+These JPEG derivatives were resized by Wikimedia Commons; no additional crop,
+retouching or subject change was applied. Each retains its original licence.
+Archive photography illustrates the prepared attraction or candidate; it does
+not verify a future visit, route, opening time or seasonal condition.
+
+| Asset | Author | Licence | Original photograph |
+| --- | --- | --- | --- |
+| cn4/qingjing-prayer-area.jpg | User:Vmenkov | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Source](https://commons.wikimedia.org/wiki/File:Qingjing_Mosque_-_old_prayer_area_-_DSCF8671.JPG) |
+| cn4/qingjing-garden-bridge.jpg | User:Vmenkov | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Source](https://commons.wikimedia.org/wiki/File:Qingjing_Mosque_-_old_bridge_-_DSCF8684.JPG) |
+| cn4/hulishan-krupp-cannon.jpg | Tyg728 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Hulishan_Fort_Krupp_artillery_01_20170728.jpg) |
+| cn4/hulishan-west-gate.jpg | Tyg728 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Hulishan_Fort_Entrance_20170728.jpg) |
+| cn4/hulishan-west-barracks.jpg | 寺人孟子 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:%E8%83%A1%E9%87%8C%E5%B1%B1%E7%82%AE%E5%8F%B0%E8%A5%BF%E7%87%9F%E6%88%BF.jpg) |
+| cn4/kinmen-guningtou-gallery.jpg | Mnb | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:2013-02-03_%E5%8F%A4%E5%AF%A7%E9%A0%AD%E6%88%B0%E5%8F%B2%E9%A4%A8%E6%AD%A3%E9%9D%A2.jpg) |
+| cn4/kinmen-aug23-gallery.jpg | 翁維德 (Wei-Te Wong) | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [Source](https://commons.wikimedia.org/wiki/File:Aug.23_Artillery_Battle_Museum_20160620.jpg) |
+| cn4/tulou-tianluokeng-ground.jpg | Windmemories | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:20121101_Tianluokeng_Tulou_02.jpg) |
+| cn4/tulou-yuchanglou-exterior.jpg | Gisling | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Yuchanglou.JPG) |

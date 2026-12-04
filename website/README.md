@@ -1,10 +1,10 @@
 # Emilie Travel
 
-The standalone [Trip Registry](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit) lists each trip and its own Google spreadsheet. See the shared [Website Schema](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=786202617) tab for supported fields and authoring examples. The importer renders the trip's `Website Data` tab through `src/index.html`. It generates the trip switcher, fallback itineraries, and pages in `dist/`. The first Registry row is the home page and each subsequent slug gets a route.
+The standalone [Trip Registry](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit) lists each trip and its own Google spreadsheet. See the shared [Website Schema](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=786202617) tab for supported fields and authoring examples. The importer uses the per-trip routing in `scripts/sheet-source-routing.json` through `src/index.html`: JP3 and CN4 each read typed sections in 14 compact domain tabs. Finance is separately bound to JP3 Finance export!B2 and unchanged CN4 Website Data!M17; the latter’s original query binding remains unverified. Deployed services still require their coordinated switch. It generates the trip switcher, fallback itineraries, and pages in `dist/`. The first Registry row is the home page and each subsequent slug gets a route.
 
 ## Add or edit a trip
 
-Copy `Website Data Template` from JP3 into a new spreadsheet and name it `Website Data`. Fill A:J with the itinerary, starting on Day 1. Each day begins with its overview and its stops are numbered in order. Add the spreadsheet ID to one row in the Registry. The overview, day, and bookings tabs use the same renderer for every trip. Add content in both languages. Keep trip data, map provider selections and archive entries in Sheets.
+For the legacy format, use the documented Website Data headers to create a `Website Data` tab. JP3’s obsolete Website Data Template was retired; do not refer users to that deleted tab. JP3 uses [the completed compact domain layout](../docs/compact-trip-layout.md); these A:J instructions apply only to the legacy format. Fill A:J with the itinerary, starting on Day 1. Each day begins with its overview and its stops are numbered in order. Add the spreadsheet ID to one row in the Registry. The overview, day, and bookings tabs use the same renderer for every trip. Add content in both languages. Keep trip data, map provider selections and archive entries in Sheets.
 
 | Columns | Content |
 | --- | --- |
@@ -372,7 +372,7 @@ Run the release gate as the first packaging command. With Node.js 24, use a shor
 node scripts/prepare-release.cjs
 ```
 
-For a connected Google Drive workspace, perform two fresh reads of the Registry, Past Trips and each registered `Website Data` tab. Capture each independent set of rows as its own private JSON file. Use `registry` for `'Trip Registry'!A:G`, `pastTrips` for `'Past Trips'!A:G`, each trip slug for its `'Website Data'!A:AF`, and `retrievedAt` for its ISO timestamp. Pass the earlier snapshot first. Both reads must agree and be under 15 minutes old.
+For a connected Google Drive workspace, perform two fresh reads of the Registry, Past Trips and each registered `Website Data` tab. Capture each independent set of rows as its own private JSON file. Use `registry` for `'Trip Registry'!A:G`, `pastTrips` for `'Past Trips'!A:G`, each legacy trip slug for its `'Website Data'!A:AF`, JP3 for its typed packet (`sourceFormat`, `manifest`, `tables`, `sharedProfiles`, `linkedFinance`) from the reviewed routing, and `retrievedAt` for its ISO timestamp. Pass the earlier snapshot first. Both reads must agree and be under 15 minutes old.
 
 ```sh
 node scripts/prepare-release.cjs /path/to/read1.json /path/to/read2.json
@@ -431,6 +431,12 @@ names (`en`/`zh`), assigned `seat`, `bookingCode` and e-ticket `ticket` under
 `trips.<slug>.sections.bookings.flights[].travellers[]`. It does not grant access
 to linked tickets. Cabin, baggage, status and stable traveller IDs remain
 supported metadata. The optional traveller `portrait` is a resolvable image key;
+`checkInUrl` is an optional prepared HTTPS airline check-in URL without embedded
+credentials. Normalized dummy workbooks use optional Flight services (Flight ID,
+Check-in URL). The shared action opens this page before manual completion and the
+passenger's recorded ticket PDF after completion, or remains inactive if absent.
+The adjacent tick toggles device-local completion independently; see the flight
+standard.
 `aircraftLayout` contains only prepared `seatGroups` (nonempty groups of unique
 uppercase seat letters). These public presentation fields do not authorize
 additional personal information or grant PDF access. Follow the
@@ -671,3 +677,13 @@ See [owner scheduling](../docs/schedule-editor.md) for the separately authentica
 ## Dinner option votes
 
 Prepared dinner restaurant groups support one reversible vote per prepared traveller. Without a deployed `overview.dinnerVoting.endpoint`, results are clearly browser-local. The optional separate Apps Script service writes only Dinner Votes in existing trip workbooks, never Website Data, bookings, finance or quiz results. Follow [setup, privacy and activation](../docs/dinner-voting.md). No shared activation or publication follows from a code change alone.
+
+### Optional automatic trip data
+
+`overview.dataFeed: {endpoint}` accepts only a stable Google Apps Script HTTPS
+`/exec` URL. The separate read-only service and browser refresh are implemented
+but require real activation; see [setup and recovery](../docs/trip-data-feed.md).
+Unknown fields remain errors. The source-only `itineraryRules.scheduling` object
+is described in the [constraint contract](../docs/scheduling-constraint-contract.md);
+it is validated before export omission and retained in full-source preservation.
+It does not enable direct writes, live skips or automatic day moves by itself.

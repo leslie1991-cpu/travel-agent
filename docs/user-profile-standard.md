@@ -1,8 +1,70 @@
 # Shared traveller profile
 
+## Account chooser and profile details
+
+Leslie's approved interaction separates identity selection from inspecting a
+person. Clicking the top-bar profile control opens only the compact original
+chooser: Guest and the prepared accounts. A name/tick row selects the active
+account and closes the chooser. The portrait beside a name is a separate button:
+it closes the chooser and opens that person's details dialog, without switching
+the active account. This requires the second click inside the chooser.
+
+Portraits beside names in flights, seat popups, quiz rankings/results and dinner
+voters open the same details dialog directly. Trip-menu portrait actions are
+siblings of the navigation link, never buttons nested inside a link. Keep this
+inspection behavior independent of quizzes, votes, outboxes and editor identity.
+Portrait stacks retain the compact 24px circles and 6px overlap, including when
+portraits are clickable. Use no inter-circle gap; preserve the background rim
+and black photo outline. Hovered or keyboard-focused portraits rise above their
+neighbours so the full circle and focus indicator remain visible. Individual
+portrait/name rows and the account chooser keep their existing spacing.
+The detail dialog contains a larger portrait and the person's available source-
+linked information; it contains no identity chooser. Unknown booking IDs with an
+explicit source portrait may show that portrait/name but never borrow a roster
+person's quiz scores by guessing from a name or image.
+
+Use a native, labelled dialog with an accessible close action, Escape/backdrop
+close, and focus return. When launched from a dropdown, return focus to that
+closed dropdown's summary; otherwise return to the originating portrait. Guest
+has no invented personal profile. Keep shared type/spacing roles, both languages,
+themes and missing-photo fallback. The 112px portrait is an image size, not a new
+text role. Do not put implementation-status prose in the product's profile card.
+
+PR #11 implements this interaction, current-trip quiz summaries and a source-
+roster trip count/list. Cross-trip scores and an integrated leaderboard remain
+unfinished; omit unavailable statistics. Browser verification/publication remain pending.
+
+Names/portraits come from Registry-owned Users and Profile media. Trip lists join each trip's participant
+references. Leslie explicitly chose to include upcoming trips in the displayed
+“Trips attended” count. Count distinct registered trips with that exact stable
+participant ID in the available public roster, including upcoming memberships;
+show their localized trip names. Use the newest active-trip feed when available.
+Never infer membership from names, portraits or archive entries without rosters.
+This display statistic does not certify completed travel or change the source
+planned/attended/unconfirmed participation distinctions. Unknown booking profiles
+without a roster identity get no borrowed trip statistics. Completed travel-history
+places belong to the person explicitly linked in that source; do not attribute
+one person's visits to every profile.
+
+Quiz completion, best scores and ranking derive from validated per-trip/theme
+results, never editable counters in Users. Identify the trip and result scope.
+Browser-local progress remains labelled as local, and missing shared records
+must not imply that someone never participated. Use acknowledged service results
+for shared comparisons; do not invent a cross-trip rank by summing incompatible
+banks. Preserve fingerprints, historical themes, ties and existing retry/outbox
+isolation. Switching who is viewed must not transfer answers, votes or progress.
+
+The first implementation must distinguish available local/current-trip stats
+from unavailable cross-trip/shared data. Do not claim a global profile dashboard
+is connected before the shared-profile join and results services are verified.
+Opening or selecting a profile never grants editor permissions. This proposal
+does not authorize publishing or changing real attendance/results data.
+
+## Existing profile chooser
+
 The header's profile control sits immediately left of the hamburger. A new
 browser starts as Guest / 访客: a dotted circle containing a quiet head-and-shoulders silhouette and a compact label.
-Opening it offers Guest and the current trip's prepared `overview.participants`
+Opening it offers only Guest and the current trip's prepared `overview.participants`
 in source order. Reuse their bilingual names, IDs, image keys and existing
 portrait fallback. Never infer people from bookings or hardcode a four-name list.
 A selected traveller uses their portrait circle; missing/broken portraits remain
@@ -26,9 +88,16 @@ scores, votes or pending requests to another person. Legacy separate feature
 identity preferences are ignored, without deleting their existing records.
 Shared results/vote services retain their existing scope and activation gates.
 
-Use native keyboard-operable disclosures and buttons. Selecting a profile closes
-the popup and restores summary focus. Escape closes it and restores focus;
+Use native keyboard-operable disclosures and buttons. Selecting the name/tick row closes
+the chooser and restores summary focus. The separate portrait action opens the
+information dialog without changing the selected user. Escape closes it and restores focus;
 clicking outside closes it. Only one header disclosure should be open at once.
+The profile and hamburger share a native exclusive disclosure group. Close the
+peer synchronously on summary activation, with a toggle fallback for programmatic
+opening; do not rely solely on queued toggle events. Outside taps, Escape and
+switching Overview/Day/Bookings/About dismiss either menu, with summary focus
+restored on Escape. Keep this behavior in the shared header initialization,
+independent of which view is visible.
 Use restrained spacing, shared type/color tokens, 44px header/option targets,
 normal focus styles and both light/dark palettes. Hide the redundant decorative
 brand image on narrow phones to make room; retain the app name. Header reflow
@@ -52,7 +121,9 @@ a separate portrait row, initials or a repeated accessible name. Portraits are
 decorative when adjacent to text. Missing/broken photos retain a blank circle,
 including inside modals.
 Every prepared portrait photo has a thin 1px black circular outline inside its
-existing bounds. Apply it through the shared avatar image rule, preserving
+existing bounds. Apply the outline as a fixed, noninteractive overlay inside
+the shared avatar. Enlarge the image uniformly by 4% beneath that outline and
+clip to the circle so baked-in white photo edges do not leave a gap. Preserve
 portrait sizes, stack spacing and the existing empty/Guest indicators.
 
 Resolve an exact current `overview.participants[].id`, or an explicit prepared

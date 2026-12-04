@@ -7,6 +7,8 @@ Primary travellers: Leslie Lim and Emily Khoo. Trips may also include parents/in
 Primary home base: Singapore.
 
 ## Planning Style
+Leslie's standing instruction: "no ai slop". Follow the canonical concise-copy and booking-deduplication rule in [AGENTS.md](AGENTS.md#website-design).
+
 Leslie prefers clear recommendations, efficient itineraries, realistic logistics, relatively high-quality experiences, distinctive attractions, signature sights, history, scenery, walking tours, interesting neighbourhoods, independent exploration and useful local food. Do not fill time merely to maximise activity count.
 - For date-specific itinerary planning, proactively verify opening hours, closed days, last admission and ticket requirements; flag closures or likely issues clearly instead of assuming a place is open.
 - For travel disruptions, refunds, compensation or claims, give evidence-oriented steps: identify the governing policy, required proof, deadlines and the exact submission/escalation path rather than generic advice.
@@ -144,3 +146,6 @@ Do not become an agreement machine. Independently check suggestions and say no w
 
 ## Travel Map and Image Generation Rules
 - For travel maps and itinerary graphics, never use image generation to invent or approximate navigational geography. Verify all docks, stations, streets, stops, landmark locations, route direction, walking distances, and return points against current real-world mapping or official sources first. Build the route from verified geography, then use image generation only for presentation/styling. Clearly distinguish schematic illustrations from navigational maps. Before presenting a generated travel map, sanity-check that the route starts and ends at the correct verified location and that every numbered stop is positioned consistently with the real route. If geographic accuracy cannot be guaranteed, do not present the generated image as a map for navigation.
+
+## Agent Collaboration
+- Leslie values quality-of-life improvements that reduce repeated setup, wasted user testing and publication handover friction. Before asking him to test, verify the actual client configuration and service prerequisites; prove end-to-end outcomes rather than equating passing code tests with a working live app. Reuse existing workflows and keep durable task state. Follow the evidence and low-friction delivery rules in AGENTS.md.

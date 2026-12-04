@@ -1,0 +1,109 @@
+// Explicit normalized-entity feed boundary. All source stays private.
+const assert=require('node:assert/strict');
+const legacy=require('./table-feed.cjs');
+const reader=require('./workbook-normalized-reader.cjs');
+const registry=require('./registry-trips.cjs');
+const catalogs=require('./workbook-result-catalog.cjs');
+const {digest,compareItineraries,enforcePreservation}=require('./itinerary-diff.cjs');
+const format='normalized-entity-tables-v1';
+function describe(table,expected){
+ assert.match(expected??'',/^[a-f0-9]{64}$/,'Reviewed manifest digest required');
+ const manifest=reader.readManifest(table);assert.equal(digest(manifest),expected,'Source layout differs from reviewed manifest');
+ const tables={Media:reader.mediaHeaders,Participants:require('./registry-users.cjs').headers.Participants};
+ for(const family of Object.values(manifest.families))for(const[name,rows]of Object.entries(family.tables)){assert.ok(!Object.hasOwn(tables,name),'Competing table ownership');tables[name]=rows[0];}
+ return {manifest,tables,finance:manifest.finance};
+}
+function read(envelope,{publicFlightDetails=false}={}){
+ if(envelope?.v===1)return legacy.read(envelope,{publicFlightDetails});
+ assert.ok(envelope&&Object.keys(envelope).every(k=>['v','sourceFormat','trip','workbook','retrievedAt','manifestDigest','manifestTable','tabs','registryTrips','sharedProfiles','linkedFinance'].includes(k)),'Unexpected entity source envelope');
+ assert.equal(envelope.v,2);assert.equal(envelope.sourceFormat,format,'Unsupported entity source format');
+ assert.match(envelope.workbook??'',/^[A-Za-z0-9_-]{20,100}$/,'Invalid source workbook');
+ assert.match(envelope.retrievedAt??'',/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/);assert.ok(Number.isFinite(Date.parse(envelope.retrievedAt)),'Invalid source read time');
+ const {manifest}=describe(envelope.manifestTable,envelope.manifestDigest);assert.equal(manifest.trip,envelope.trip,'Wrong entity source trip');
+ const record=registry.read(registry.canonicalRows(envelope.registryTrips),{now:Date.parse(envelope.retrievedAt)}).find(r=>r.key===envelope.trip);assert.ok(record&&record.recordType==='trip'&&record.spreadsheet===envelope.workbook,'Registry workbook mapping changed');
+ const result=reader.compile(manifest,envelope.tabs,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance});
+ reader.validatePublic(result.public,{includePublicFlightDetails:publicFlightDetails===true});
+ const source={version:format,manifestDigest:envelope.manifestDigest,manifestTable:envelope.manifestTable,workbook:envelope.workbook,tripSource:{trips:{[envelope.trip]:result.source}},tables:envelope.tabs,registryTrips:envelope.registryTrips,sharedProfiles:envelope.sharedProfiles??null,linkedFinance:envelope.linkedFinance??null};
+ const data=result.public.trips[envelope.trip];
+ return {trip:envelope.trip,source,data,revision:digest(data),sourceRevision:digest(source),retrievedAt:envelope.retrievedAt,publicFlightDetails:publicFlightDetails===true,report:{legacyRowsRead:false,sharedAssetProjectionChanges:result.sharedAssetProjectionChanges}};
+}
+// The itinerary comparator protects semantic records. This additional guard
+// protects populated source leaves outside that inventory, including artwork
+// references and original media attribution. Actual expenditure remains an
+// independently changing evaluated query, so only that exact root is excluded.
+function sourceLosses(before,after,path=[]){
+ if(path.length===4&&path[0]==='trips'&&path[2]==='sections'&&path[3]==='finances')return [];
+ const filled=value=>value!==undefined&&value!==null&&value!==''&&(!Array.isArray(value)||value.length>0)&&(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length>0);
+ if(!filled(before))return [];if(!filled(after))return [path.join('.')];
+ if(Array.isArray(before)){
+  if(!Array.isArray(after))return [path.join('.')];
+  const identity=value=>value&&typeof value==='object'&&!Array.isArray(value)?typeof value.id==='string'?'id:'+value.id:typeof value.date==='string'&&typeof value.number==='string'?'flight:'+value.date+':'+value.number:typeof value.bookingCode==='string'?'booking:'+value.bookingCode:typeof value.date==='string'?'date:'+value.date:null:null;
+  const keys=before.map(identity),keyed=keys.every(Boolean)&&new Set(keys).size===keys.length,newKeys=after.map(identity),unique=new Set(newKeys).size===newKeys.length;
+  return before.flatMap((value,index)=>{let next=index;if(keyed&&unique)next=newKeys.indexOf(keys[index]);return sourceLosses(value,next<0?undefined:after[next],[...path,index]);});
+ }
+ if(before&&typeof before==='object'){
+  if(!after||typeof after!=='object'||Array.isArray(after))return [path.join('.')];
+  return Object.keys(before).flatMap(key=>sourceLosses(before[key],after[key],[...path,key]));
+ }
+ return [];
+}
+function preservedSource(source){
+ const value=structuredClone(source.tripSource),originalMedia=new Set((source.tables.Media??[]).slice(1).map(row=>row[0]));
+ // Registry-only portrait assets can be appended by the compiler. Their
+ // currently selected URLs are shared-directory projection, not original trip
+ // media whose attribution must survive refreshes.
+ for(const trip of Object.values(value.trips))trip.images=Object.fromEntries(Object.entries(trip.images??{}).filter(([id])=>originalMedia.has(id)));
+ return value;
+}
+function prepare(first,second,baseline,{now=Date.now(),publicFlightDetails=false}={}){
+ if(first?.v===1&&second?.v===1)return legacy.prepare(first,second,baseline,{now,publicFlightDetails});
+ const a=read(first,{publicFlightDetails}),b=read(second,{publicFlightDetails});
+ assert.equal(a.trip,b.trip);for(const value of [a,b]){const age=now-Date.parse(value.retrievedAt);assert.ok(age>=-60000&&age<=15*60*1000,'Source read is stale');}
+ assert.ok(Date.parse(b.retrievedAt)>Date.parse(a.retrievedAt),'Second read must be later and independent');assert.equal(a.sourceRevision,b.sourceRevision,'Source changed between reads');assert.equal(a.revision,b.revision,'Derived output changed between reads');
+ assert.ok(baseline?.trip===b.trip&&baseline.source?.version===format,'Reviewed normalized full-source baseline required');validateSourceState(baseline);
+ assert.equal(baseline.source.manifestDigest,b.source.manifestDigest,'Source layout change requires reviewed migration');assert.equal(baseline.source.workbook,b.source.workbook,'Source workbook changed');
+ enforcePreservation(compareItineraries(baseline.source.tripSource,b.source.tripSource));
+ assert.equal(sourceLosses(preservedSource(baseline.source),preservedSource(b.source)).length,0,'Unapproved normalized-source field loss; reviewed migration required');return b;
+}
+function validateSourceState(value){
+ if(value.source?.version!==format)return legacy.validateSourceState(value);
+ assert.equal(digest(value.source),value.sourceRevision,'Stored entity source digest mismatch');assert.ok(value.source.tripSource?.trips?.[value.trip],'Missing stored full-source trip');
+ if(value.source.manifestTable)assert.equal(digest(reader.readManifest(value.source.manifestTable)),value.source.manifestDigest,'Stored layout differs from its reviewed pin');
+}
+// Explicitly installed, digest-bound source revisions are distinct from routine
+// refreshes. The owner reviews the exact comparison before installing a review;
+// current source can never authorize itself or reset the previous baseline.
+function validateMigrationReview(review){
+ const keys=['version','trip','beforeManifest','afterManifest','beforeDigest','afterDigest','approval'];
+ assert.ok(review&&typeof review==='object'&&!Array.isArray(review)&&Object.keys(review).sort().join()===keys.sort().join(),'Invalid migration review');
+ assert.equal(review.version,1);assert.match(review.trip??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid migration trip');
+ for(const key of ['beforeManifest','afterManifest','beforeDigest','afterDigest'])assert.match(review[key]??'',/^[a-f0-9]{64}$/,'Invalid migration digest');
+ const approval=review.approval;
+ assert.ok(approval&&Object.keys(approval).sort().join()===['beforeDigest','afterDigest','approvedBy','approvedAt','changes'].sort().join(),'Invalid migration approval fields');
+ assert.ok(approval.beforeDigest===review.beforeDigest&&approval.afterDigest===review.afterDigest&&typeof approval.approvedBy==='string'&&approval.approvedBy.trim()&&approval.approvedBy.length<=200&&typeof approval.approvedAt==='string'&&Number.isFinite(Date.parse(approval.approvedAt))&&Array.isArray(approval.changes)&&approval.changes.length<=2000,'Explicit migration authorization required');
+ const ids=new Set();
+ for(const change of approval.changes){
+  assert.ok(change&&Object.keys(change).sort().join()==='id,reason'&&typeof change.id==='string'&&change.id.trim()&&change.id.length<=500&&!ids.has(change.id)&&typeof change.reason==='string'&&change.reason.trim()&&change.reason.length<=4000,'Invalid or duplicate migration decision');ids.add(change.id);
+ }
+ return review;
+}
+function reviewedMigration(first,second,baseline,review,{now=Date.now(),publicFlightDetails=false}={}){
+ validateMigrationReview(review);assert.equal(review.trip,baseline.trip);
+ validateSourceState(baseline);
+ assert.equal(baseline.source.manifestDigest,review.beforeManifest,'Migration baseline layout changed');
+ assert.equal(digest(baseline.source.tripSource),review.beforeDigest,'Migration baseline content changed');
+ const a=read(first,{publicFlightDetails}),b=read(second,{publicFlightDetails});
+ assert.equal(a.trip,review.trip);assert.equal(b.trip,review.trip);
+ for(const value of [a,b]){const age=now-Date.parse(value.retrievedAt);assert.ok(age>=-60000&&age<=15*60*1000,'Source read is stale');assert.equal(value.source.manifestDigest,review.afterManifest);assert.equal(value.source.workbook,baseline.source.workbook);assert.equal(digest(value.source.tripSource),review.afterDigest,'Reviewed migration content changed');}
+ assert.ok(Date.parse(b.retrievedAt)>Date.parse(a.retrievedAt),'Second read must be later and independent');
+ assert.equal(a.sourceRevision,b.sourceRevision,'Source changed between migration reads');assert.equal(a.revision,b.revision,'Output changed between migration reads');
+ const before=baseline.source.tripSource.trips[review.trip],after=b.source.tripSource.trips[review.trip];
+ // An itinerary migration cannot silently rewrite documents, receipts, passenger
+ // assignments or the independently sourced expenditure query.
+ for(const field of ['bookings','finances'])assert.equal(digest(before.sections[field]),digest(after.sections[field]),'Protected booking/finance data changed');
+ for(const[id,image]of Object.entries(before.images??{}))assert.equal(digest(image),digest(after.images?.[id]),'Existing media changed');
+ const report=compareItineraries(baseline.source.tripSource,b.source.tripSource);
+ enforcePreservation(report,review.approval);return b;
+}
+function response(value,trip,revision){if(value.source?.version===format)reader.validatePublic({trips:{[trip]:value.data}},{includePublicFlightDetails:value.publicFlightDetails===true});return legacy.response(value,trip,revision);}
+module.exports={resultConnections:require('./registry-service-routes.cjs').read,format,describe,read,sourceLosses,prepare,reviewedMigration,validateMigrationReview,reviewDigest:review=>digest(validateMigrationReview(review)),tripSourceDigest:value=>digest(value.source.tripSource),validateSourceState,registrationTrips:require('./entity-feed-registration.cjs').trips,registrationPlan:require('./entity-feed-registration.cjs').plan,state:legacy.state,response,catalogDescribe:catalogs.describe,catalogRead:catalogs.read,manifestDigest:table=>digest(reader.readManifest(table)),compactGroups:(manifest,names)=>require('./workbook-compact.cjs').groupsFor(manifest.physical,names),compactRead:(manifest,sheets,names)=>require('./workbook-compact.cjs').split(manifest,sheets,names),digest,scheduleRecord:value=>require('./entity-structural-transactions.cjs').validRecord(value),schedulePin:(...args)=>require('./entity-schedule-transitions.cjs').pin(...args),scheduleAccept:(...args)=>require('./entity-schedule-transitions.cjs').accept(...args)};

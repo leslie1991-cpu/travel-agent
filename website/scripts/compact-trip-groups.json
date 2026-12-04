@@ -1,0 +1,16 @@
+{
+  "Trip": ["Trip Context", "Participants", "Artwork", "Points", "Services", "Map Context", "Map Frame", "Route Map Points", "Route Point Dates", "Route Map Links"],
+  "Days": ["Days", "Day Context", "Day Locations", "Recommendations", "Recommendation Sources", "Weather Places", "Climate Context", "Climate Seasons", "Climate Hours", "Step Context", "Step Days", "Step Stops", "Step Parallel Dates", "Step Aggregation", "Walking Context", "Walking Optional Stops", "Walking Schedule", "Map Walk", "Map Markers"],
+  "Plan": ["Plan", "Event Times", "Cards", "Card Timing", "Card State", "Card Walking", "Card Walk Estimate", "Card Leg", "Card Suggestions", "Card Images", "Card Leg Icons", "Card Leg Steps", "Card Choices", "Arrival Direction", "Arrival Legs", "Arrival Fallback", "Day Actions", "Action Via"],
+  "Journeys": ["Journeys", "Journey Legs", "Journey Meals", "Journey Sources"],
+  "Flights": ["Flights", "Flight Groups", "Aircraft Seats", "Flight Metadata"],
+  "Passengers": ["Passengers", "Passenger Metadata", "Passenger Add-ons"],
+  "Stays": ["Stays", "Stay Addresses", "Booking Hotel", "Hotel Private", "Hotel Requests"],
+  "Attractions": ["Guides", "Guide Sources", "Guide Gallery", "Guide Highlights", "Highlight Assets", "Guide Visits", "Guide Booking", "Guide Restaurants", "Guide Shops", "Guide Alternatives", "Guide Notes"],
+  "Reading": ["Reading", "Article Notes", "Article Sources"],
+  "Food choices": ["Food Meals", "Food Timing", "Food Groups", "Food Options", "Food restaurants", "Food areas", "Food bindings", "Food access", "Food aliases"],
+  "Quiz": ["Quiz Banks", "Quiz Questions", "Quiz Themes", "Quiz Links", "Quiz Settings"],
+  "Bookings": ["Checklist Items", "Checklist", "Checklist Records", "Checklist Documents", "Checklist Restaurants", "Checklist Categories", "Checklist Rules", "Booking Documents", "Booking Receipts", "Receipt Payments", "Receipt Inclusions"],
+  "Planning": ["Planning Items", "Planning Sources", "Deferred Items", "Deferred Sources", "Backup Options", "Backup Dates", "Schedule fields"],
+  "Media": ["Media"]
+}
