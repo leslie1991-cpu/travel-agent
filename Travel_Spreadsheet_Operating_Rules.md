@@ -27,7 +27,8 @@ permission probes.
 
 Use a consistent, restrained workbook style: Arial 10-point body text, muted
 green headers with white bold labels, pale green section bands, readable widths,
-wrapped descriptive text and frozen table headings. Keep spacing compact without
+wrapped descriptive text and frozen table headings. Leave columns unfrozen;
+do not pin the first column by default. Keep spacing compact without
 clipping labels. Preserve financial number formats, conditional formatting,
 validations, hyperlinks, formulas, charts and hidden/system tabs.
 

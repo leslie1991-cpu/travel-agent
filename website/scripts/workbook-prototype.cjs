@@ -203,7 +203,7 @@ function sheetOperations(name, rows) {
     {type: 'update_cells', sheet_title, start_row: 0, start_col: 0, rows: rows.map(row => row.map(value => ({value})))},
     {type: 'format_cells', sheet_title, start_row: 0, end_row: Math.max(100, rows.length), start_col: 0, end_col: count, font_family: 'Arial', font_size: 11, wrap_strategy: 'WRAP', vertical_alignment: 'TOP'},
     {type: 'format_cells', sheet_title, start_row: 0, end_row: 1, start_col: 0, end_col: count, bold: true, background_color: '#E8F0EC', foreground_color: '#243A32'},
-    {type: 'freeze', sheet_title, frozen_row_count: 1, frozen_column_count: 1},
+    {type: 'freeze', sheet_title, frozen_row_count: 1, frozen_column_count: 0},
     {type: 'resize_dimension', sheet_title, dimension: 'COLUMNS', start_index: 0, end_index: count, pixel_size: 150},
     ...rows[0].flatMap((column, index) => /Body|正文|Note|备注|Explanation|解释|Summary|概览|Address|地址/.test(column) ? [{type: 'resize_dimension', sheet_title, dimension: 'COLUMNS', start_index: index, end_index: index + 1, pixel_size: 300}] : []),
   ];

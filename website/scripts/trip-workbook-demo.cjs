@@ -144,7 +144,7 @@ function operations(name,rows,description=descriptions[name]){
     {type:'update_cells',sheet_title:name,start_row:0,start_col:0,rows:[[{note:description}]],fields:'note'},
     {type:'format_cells',sheet_title:name,start_row:0,end_row:Math.max(120,rows.length+5),start_col:0,end_col:count,font_family:'Arial',font_size:10,wrap_strategy:'WRAP',vertical_alignment:'TOP',foreground_color:'#263B35',background_color:'#FFFFFF'},
     {type:'format_cells',sheet_title:name,start_row:0,end_row:1,start_col:0,end_col:count,bold:true,font_size:11,foreground_color:'#FFFFFF',background_color:editable?'#365D50':'#58677B'},
-    {type:'freeze',sheet_title:name,frozen_row_count:1,frozen_column_count:1},
+    {type:'freeze',sheet_title:name,frozen_row_count:1,frozen_column_count:0},
     {type:'resize_dimension',sheet_title:name,dimension:'ROWS',start_index:0,end_index:1,pixel_size:34},
     {type:'resize_dimension',sheet_title:name,dimension:'COLUMNS',start_index:0,end_index:count,pixel_size:140},
   ];

@@ -25,7 +25,7 @@ function plan(title, rows) {
   const compact = rows[0][0] === 'Workbook section';
   add('format_cells', { start_row: 0, end_row: rows.length, start_col: 0, end_col: width,
     wrap_strategy: 'WRAP' });
-  add('freeze', { frozen_row_count: compact ? 5 : headRows[0] + 1 });
+  add('freeze', { frozen_row_count: compact ? 5 : headRows[0] + 1, frozen_column_count: 0 });
   for (const i of [...new Set([0, ...headRows])]) {
     add('format_cells', { start_row: i, end_row: i + 1, start_col: 0, end_col: width,
       bold: true, font_size: i === 0 && compact ? 12 : 10,
