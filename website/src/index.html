@@ -1106,9 +1106,10 @@ function openFlightSeats(index,passengerIndex){
  dialog.addEventListener('close',()=>{dialog.remove();previous?.focus();},{once:true});
  document.body.append(dialog);dialog.showModal();
 }
-function flightCards(date,number,extra=''){
+function flightCards(date,number,extra='',{includePreTrip=false}={}){
  const flights=tripData.sections.bookings?.flights??[];
- return flights.filter(flight=>(!date||flight.date===date)&&(!number||flight.number===number)).map(flight=>{
+ return flights.filter(flight=>(!date||flight.date===date||(includePreTrip&&flight.scope==='pre-trip'&&flight.date<date))&&(!number||flight.number===number))
+ .sort((a,b)=>includePreTrip?a.date.localeCompare(b.date):0).map(flight=>{
   const flightIndex=flights.indexOf(flight);
   const parties=new Map();
   for(const passenger of (flight.travellers??[]).filter(person=>[person.en,person.zh,person.seat,person.bookingCode,person.ticket].some(Boolean))){
@@ -3567,7 +3568,7 @@ function show(day){
  if(arrival)panel.innerHTML=mapPanel(arrival.map)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival,entry)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current)+recommendation+cards;
  else panel.innerHTML=simpleDay(day)+cards+recommendation;
- panel.insertAdjacentHTML('afterbegin',renderPlaceGuides(header,{firstDay:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),lastDay:day===trip.length-1})+flightCards(current.date));
+ panel.insertAdjacentHTML('afterbegin',renderPlaceGuides(header,{firstDay:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),lastDay:day===trip.length-1})+flightCards(current.date,undefined,'',{includePreTrip:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1)}));
  panel.insertAdjacentHTML('beforeend',backupOptionsPanel(current.date)+planningItems(current.date));
  fitPlaceGuideLabels(panel.querySelector('.place-guide-actions'));
  for(const meal of ['lunch','dinner'])if(route?.[meal]){mountDinnerVotes(route[meal],current.date);if(tripData.sections.overview?.[meal+'Voting'])syncDinnerVotes(route[meal],current.date);}

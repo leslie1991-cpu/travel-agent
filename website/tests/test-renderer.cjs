@@ -18,6 +18,32 @@ function sourceForFunction(name) {
   return script.slice(match.index, next ? match.index + match[0].length + next.index : script.length);
 }
 
+{
+ const flights=[
+  {number:'DAY1',date:'2099-01-02'},
+  {number:'PRE',date:'2099-01-01',scope:'pre-trip'},
+  {number:'EARLIER',date:'2099-01-01'},
+  {number:'POST',date:'2099-01-03',scope:'post-trip'},
+  {number:'DAY2',date:'2099-01-03'},
+  {number:'SAME',date:'2099-01-02',scope:'pre-trip'}
+ ];
+ const tripData={sections:{bookings:{flights}}},before=JSON.stringify(tripData);
+ const ctx=renderer(['flightCards'],{tripData,flightHeading:f=>f.number,flightTime:f=>f.date});
+ for(const language of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=language;
+  const first=ctx.flightCards('2099-01-02',undefined,'',{includePreTrip:true});
+  assert.ok(first.indexOf('>PRE<')<first.indexOf('>DAY1<'),'Pre-trip connection appears before Day 1 flight');
+  assert.match(first,/2099-01-01/,'Connection retains its actual date');
+  assert.doesNotMatch(first,/>EARLIER<|>POST<|>DAY2</,'Only explicitly pre-trip earlier flights join Day 1');
+  assert.equal((first.match(/>SAME</g)??[]).length,1,'Same-day pre-trip flight is not duplicated');
+  assert.doesNotMatch(ctx.flightCards('2099-01-03'),/>PRE<|>DAY1</,'Other days retain exact-date filtering');
+  assert.equal((ctx.flightCards().match(/flight-summary/g)??[]).length,flights.length,'Bookings retains every flight once');
+  assert.doesNotMatch(ctx.flightCards('2099-01-02','DAY1','',{includePreTrip:true}),/>PRE</,'Booking flight-number filter remains exact');
+ }
+ assert.equal(JSON.stringify(tripData),before,'Day 1 selection preserves source records and order');
+ assert.match(sourceForFunction('show'),/flightCards\(current.date,undefined,'',\{includePreTrip:day===trip.findIndex/,'Only Day 1 opts into pre-trip connections');
+}
+
 function sourceForConst(name) {
   const match = script.match(new RegExp('^const ' + name + '=[^\\n]+', 'm'));
   assert.ok(match, 'Renderer constant missing: ' + name);

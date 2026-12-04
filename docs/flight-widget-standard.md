@@ -4,6 +4,12 @@ The approved flight UI applies to every airline, trip, and day/Bookings view.
 Use the shared `flightCards` and `flightPassenger` renderer in
 `website/src/index.html`; new trips supply data rather than another template.
 
+Day 1 also shows prepared flights with `scope: "pre-trip"` dated before that
+day, in date order before its same-day flights. Keep their actual dates and
+the shared passenger controls. Other days retain exact-date filtering, and
+Bookings retains every flight without duplication. Do not include post-trip or
+unscoped earlier flights as pre-trip connections.
+
 Each passenger row keeps this order:
 
 1. Passenger name and prepared portrait.
