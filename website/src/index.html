@@ -894,9 +894,16 @@ function hotelCard(hotel){
  return accommodationWidget(stay,lineIcon('bed')+esc(stayName(stay))+stayAmenities(stay.amenities),{context:'standalone'});
 }
 function flightHeading(flight){
- const route=bilingual(flight.route,flight.routeZh);
- const terminal=flight.departureTerminal?local(' (T'+flight.departureTerminal+')','（T'+flight.departureTerminal+'）'):'';
- return esc(flight.number)+' · '+esc(terminal?route.replace(/\s*→/,terminal+' →'):route);
+ const route=String(bilingual(flight.route,flight.routeZh)??'');
+ const parts=route.split(/\s*(?:→|->|飞往|飞)\s*/);
+ const normalize=value=>value.trim().replace(/\s*[（(]\s*T\s*(\d+)\s*[）)]/gi,' (T$1)');
+ let heading=normalize(route);
+ if(parts.length===2&&parts.every(part=>part.trim())){
+  const [origin,destination]=parts.map(normalize);
+  const terminal=flight.departureTerminal&&!/\(T\d+\)/i.test(origin)?' (T'+flight.departureTerminal+')':'';
+  heading=origin+terminal+' → '+destination;
+ }
+ return esc(flight.number)+' · '+esc(heading);
 }
 function flightTime(flight){
  const date = new Intl.DateTimeFormat('zh-CN',{dateStyle:'long',timeZone:'UTC'}).format(new Date(flight.date));

@@ -683,6 +683,11 @@ function checkFlightFinanceAndJourneys() {
   for (const lang of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = lang;
     const cards = ctx.flightCards();
+    const headingFixture={number:'XY101',route:'Origin (T1) -> Destination (T2)',routeZh:'起点（T1）飞往终点（T2）',departureTerminal:'1'};
+    const headingBefore=JSON.stringify(headingFixture);
+    assert.equal(ctx.flightHeading(headingFixture),lang==='en'?'XY101 · Origin (T1) → Destination (T2)':'XY101 · 起点 (T1) → 终点 (T2)');
+    assert.equal(ctx.flightHeading({...headingFixture,route:'Origin → Destination',routeZh:'起点飞终点',departureTerminal:'3'}),lang==='en'?'XY101 · Origin (T3) → Destination':'XY101 · 起点 (T3) → 终点');
+    assert.equal(JSON.stringify(headingFixture),headingBefore,'Heading formatting preserves prepared flight data');
     assert.match(cards, /<details class="travel-doc flight-card">/);
     assert.doesNotMatch(cards, /<details[^>]*\bopen/);
     assert.equal((cards.match(/class="flight-party"/g) ?? []).length, 2, 'Case-insensitive references group once');

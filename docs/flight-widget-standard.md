@@ -28,6 +28,10 @@ text and tooltip; source values stay absent. Do not shrink font sizes, clip name
 truncate control labels or introduce horizontal scrolling to force a fit.
 
 Keep the approved collapsed flight header, date/time line and reference grouping.
+Every heading uses flight number · departure → arrival in both languages.
+Normalize prepared arrow/Chinese flight separators and terminal punctuation for
+presentation; insert a recorded departure terminal beside the origin only once.
+Preserve destination terminals and original Sheet values; never infer a terminal.
 Omit baggage, fare codes, confirmation status and the word Class. Full names,
 cabin values and metadata remain intact in source. No flight-wide missing-seat
 notice or duplicate booking widget is needed. Use the flight-wide grid and nested
