@@ -60,7 +60,8 @@ function trackedAssets(){
  const repo=path.dirname(root),files=cp.execFileSync('git',['ls-files','-z','--','website/dist'],{cwd:repo,encoding:'utf8'}).split('\0').filter(Boolean);
  return files.map(file=>({source:path.join(repo,file),relative:file.slice('website/dist/'.length)}));
 }
-function write({data,reads},output,{assets=trackedAssets(),template=fs.readFileSync(path.join(root,'src/index.html'),'utf8'),commit=process.env.CF_PAGES_COMMIT_SHA||null}={}){
+function write({data,reads},output,{assets=trackedAssets(),template=fs.readFileSync(path.join(root,'src/index.html'),'utf8'),commit=process.env.CF_PAGES_COMMIT_SHA||process.env.WORKERS_CI_COMMIT_SHA||cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.dirname(root),encoding:'utf8'}).trim()}={}){
+ assert.match(commit??'',/^[a-f0-9]{40}$/,'Expected exact build commit');
  output=path.resolve(output);assert.notEqual(output,path.join(root,'dist'),'Do not replace tracked assets');
  const repo=path.dirname(root),inside=(base,target)=>target===base||target.startsWith(base+path.sep);
  assert.ok(output===path.join(root,'cloudflare-dist')||!inside(repo,output)&&!inside(output,repo),'Output must be the dedicated build directory or outside the repository');
