@@ -46,6 +46,29 @@ private records it omits.
 
 ## Approved synchronization target — not implemented by this document
 
+### Minimize owner setup
+
+Leslie's instruction: "try to minimse me doing these osrt of setup".
+Prepare and verify the final implementation, source routing and configuration
+before requesting an owner installation. Reuse existing projects, deployment URLs,
+properties, authorization and result/history state wherever supported. Evaluate
+whether fewer projects or official deployment automation can reduce manual work;
+do not promise a consolidated service before its authorization/write boundaries
+and compatibility have been implemented and tested.
+
+Provide one coordinated installation checklist with prefilled nonsecret setup
+values and the minimum file copies. Codex owns preparation, Sheets configuration,
+endpoint recording and verification; ask Leslie only for account-bound Google
+authorization/deployment actions or genuinely missing identity information.
+Do not ask the owner to create speculative project shells or upload unfinished
+service code. Existing prepared packages are not a completed installation.
+
+Ordinary supported content/timing changes and reviewed new-trip registration
+should use Sheets/Registry discovery without repeated code uploads or pasted
+per-trip IDs. Actual software upgrades may still require deployment; describe
+that separately from routine trip editing. Preserve authenticated-editor
+separation, narrow result write scopes, private source state and release checks.
+
 - Only Leslie and Emily may change existing itinerary dates/times or skip and
   restore flexible activities. A skip affects the shared plan for all four
   travellers and retains the complete activity as a dotted, reversible card.
