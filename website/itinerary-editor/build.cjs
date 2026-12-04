@@ -6,6 +6,12 @@ const output=require('../scripts/apps-script-bundle.cjs').bundle('itinerary-edit
 fs.writeFileSync(path.join(directory,'Validators.gs'),output);
 fs.writeFileSync(path.join(directory,'Schedule.gs'),require('../scripts/apps-script-bundle.cjs').bundle('schedule-service','ImmediateSchedule'));
 fs.writeFileSync(path.join(directory,'TableSchedule.gs'),require('../scripts/apps-script-bundle.cjs').bundle('table-schedule','TableSchedule'));
+fs.writeFileSync(path.join(directory,'EntityTimeSchedule.gs'),require('../scripts/apps-script-bundle.cjs').bundle('entity-time-schedule','EntityTimeSchedule',{discover:true}));
+const entitySources=fs.readFileSync(path.join(root,'table-feed/EntitySources.gs'),'utf8');
+const catalogStart=entitySources.indexOf('function tableCatalog_');if(catalogStart<0)throw Error('Entity source reader boundary changed');
+const editorSources=entitySources.slice(0,catalogStart).replace(/\btable([A-Z][A-Za-z0-9]*_)\b/g,'entityTable$1').replace(/\bTableFeed\b/g,'EntityTimeSchedule.source');
+require('../scripts/apps-script-syntax.cjs').check(editorSources,'Authenticated compact source reader');
+fs.writeFileSync(path.join(directory,'EntitySources.gs'),editorSources);
 fs.copyFileSync(path.join(root,'table-feed/TableSources.gs'),path.join(directory,'TableSources.gs'));
 fs.copyFileSync(require.resolve('core-js-pure/LICENSE'),path.join(directory,'URL-LICENSE.txt'));
 for(const file of ['Code.gs','Editor.html','ImmediateEditor.html','appsscript.json']) fs.copyFileSync(path.join(__dirname,file),path.join(directory,file));

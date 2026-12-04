@@ -11,6 +11,6 @@
   "Food choices": ["Food Meals", "Food Timing", "Food Groups", "Food Options"],
   "Quiz": ["Quiz Banks", "Quiz Questions", "Quiz Themes", "Quiz Links", "Quiz Settings"],
   "Bookings": ["Checklist Items", "Checklist", "Checklist Records", "Checklist Documents", "Checklist Restaurants", "Checklist Categories", "Checklist Rules", "Booking Documents", "Booking Receipts", "Receipt Payments", "Receipt Inclusions"],
-  "Planning": ["Planning Items", "Planning Sources", "Deferred Items", "Deferred Sources", "Backup Options", "Backup Dates"],
+  "Planning": ["Planning Items", "Planning Sources", "Deferred Items", "Deferred Sources", "Backup Options", "Backup Dates", "Schedule fields"],
   "Media": ["Media"]
 }

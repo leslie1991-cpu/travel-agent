@@ -210,3 +210,53 @@ are checked together. Before-journey meals need explicit zero-minute same-locati
 links unless separate transport is represented; those zeros are never invented.
 This contract supports the existing composite CN4 shape without changing Sheet
 records. Actual bindings/evidence still need source preparation and read-back.
+
+## Optional compact entity time adapter
+
+`entity-time-schedule.cjs` adds a same-day time-only adapter for prepared compact
+sources. It reads the current typed tables, shared Registry and original finance
+export through the entity reader; it never reads legacy itinerary JSON. It
+reconstructs the source in memory for the existing constrained same-day engine,
+then translates only approved clock columns back into typed cells. The source
+layout, stable identities, names, notes, guides, media, bookings and finance stay
+unchanged. Base display clocks, Event Times, card timing, meal timing and journey/
+hotel-return clocks must reproduce exactly the independently validated candidate.
+
+The transaction journal uses a deterministic virtual table matrix, including all
+source dependencies in its revision. The Google transport resolves those narrow
+virtual cells against fresh physical section markers; inserted blank rows do not
+reuse cached offsets. Formula checks cover the actual physical targets, including
+another check immediately before commit. All touched domain cells and the history
+commit marker share one Sheets batchUpdate. Existing authentication, retry,
+prepared-recovery, history and compensating Undo rules remain in force.
+ScriptLock and protection still do not provide compare-and-swap against an owner
+making unsupported concurrent raw grid edits; the maintenance policy remains.
+
+The editor build now includes a distinct compact reader and bundle. Explicit
+normalized entity configuration in TABLE_TRIPS selects it; demo/legacy source
+paths remain separate, and a failed compact read cannot fall back to Website Data.
+The compact path cannot enter the legacy pending-request writer. Guard/protection
+covers its domain tabs, Source layout and Schedule History. Both authorized Google
+identities must pass every RPC. A selected traveller profile grants no access.
+
+This adapter does **not** enable cross-day moves, reorder, skip/restore or arrival
+layouts. These require further structural/journey integration. It deliberately
+rejects unsupported shapes instead of flattening them. Both real trips still need
+prepared valid constraints and complete bindings; the saved CN4 revision capture
+has no scheduling constraint object. Do not activate direct writes merely because
+the code/package exists or synthetic tests pass. Unknown availability/route/endpoint
+evidence remains a source-preparation blocker.
+
+An optional consolidated editor package can be prepared after the build:
+
+```sh
+node website/itinerary-editor/build.cjs
+node website/itinerary-editor/package.cjs --output website/.private/deployment/owner-editor
+```
+
+It contains one Code.gs, both unchanged HTML files, manifest and license, executing
+as USER_ACCESSING. Keep it in the separate authenticated editor project; never paste
+it into a public feed/result deployment. Do not retain duplicate generated .gs
+modules when using the combined file. Existing properties/history remain intact.
+Google deployment, real read-back, owner-protection behavior, the two accounts and
+browser/host verification remain distinct activation requirements.

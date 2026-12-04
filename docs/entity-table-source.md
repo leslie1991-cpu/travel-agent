@@ -39,6 +39,7 @@ tell upstream agents to switch early.
 | Booking checklist and links | Checklist Items: Item row ID, Category, bilingual names/notes, Status, Booking URL and prepared release/deadline fields; Checklist Documents for documents |
 | Meals and restaurant preferences | Food Meals, Food Timing, Food Groups and Food Options; preserve separate meal/group/option IDs |
 | Connections and hotel returns | Journeys, Journey Legs and Journey Meals; retain day/card anchors |
+| Optional source-only scheduling rules | Planning / Schedule fields: immutable Field path and typed Value; emitted only when itineraryRules is prepared, with no change to older manifests |
 | Attraction details and photos | Guides and their Gallery, Highlights, Visits, Restaurants, Notes and Sources tables |
 | City/topic articles | Reading, Article Notes and Article Sources |
 | Quizzes | Quiz Banks, Quiz Questions, Quiz Themes, Quiz Links and Quiz Settings; results remain in the separate Quiz Results service |

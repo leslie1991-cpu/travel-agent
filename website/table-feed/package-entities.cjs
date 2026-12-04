@@ -27,9 +27,20 @@ function packageQuiz(generated,directory){
  const receipt={format:'entity-quiz-upgrade-v1',codeSha256:crypto.createHash('sha256').update(source).digest('hex')};
  fs.writeFileSync(path.join(directory,'upgrade.json'),JSON.stringify(receipt,null,2)+'\n');return receipt;
 }
-if(require.main===module){
- const args=process.argv.slice(2),quiz=args[0]==='--quiz';if(quiz)args.shift();
- if(args.length!==2||args[0]!=='--output')throw Error('Usage: node website/table-feed/package-entities.cjs [--quiz] --output <private-directory>');
- console.log(JSON.stringify((quiz?packageQuiz:packageFeed)(path.join(__dirname,'generated/entities'),path.resolve(args[1]))));
+function packageFood(generated,directory,meal){
+ if(!['lunch','dinner'].includes(meal))throw Error('Invalid food-service profile');
+ const files=['Validators.gs','TableSources.gs','EntityCatalogs.gs','Code.gs','FoodSetup.gs'];
+ const source=files.map(file=>fs.readFileSync(path.join(generated,meal,file),'utf8')).join('\n\n');
+ check(source,'Combined table '+meal);
+ fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'Code.gs'),source);
+ for(const file of ['appsscript.json','URL-LICENSE.txt'])fs.copyFileSync(path.join(generated,meal,file),path.join(directory,file));
+ const receipt={format:'entity-food-upgrade-v1',meal,codeSha256:crypto.createHash('sha256').update(source).digest('hex')};
+ fs.writeFileSync(path.join(directory,'upgrade.json'),JSON.stringify(receipt,null,2)+'\n');return receipt;
 }
-module.exports={packageFeed,packageQuiz};
+if(require.main===module){
+ const args=process.argv.slice(2),kind=['--quiz','--lunch','--dinner'].includes(args[0])?args.shift().slice(2):'feed';
+ if(args.length!==2||args[0]!=='--output')throw Error('Usage: node website/table-feed/package-entities.cjs [--quiz|--lunch|--dinner] --output <private-directory>');
+ const generated=path.join(__dirname,'generated/entities'),target=path.resolve(args[1]);
+ console.log(JSON.stringify(kind==='quiz'?packageQuiz(generated,target):kind==='feed'?packageFeed(generated,target):packageFood(generated,target,kind)));
+}
+module.exports={packageFeed,packageQuiz,packageFood};

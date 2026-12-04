@@ -42,6 +42,7 @@ const specs={
  'Walking Context':Object.fromEntries(Object.entries(walkFields).map(([key,label])=>[key,['method','restRule'].includes(key)?U(label):S(label)])),'Walking Optional Stops':{sourceOrder:N('Source order')},
  'Walking Schedule':{time:S('Time'),activity:U('Activity')},
  Services:{kind:S('Service'),endpoint:S('Endpoint')},
+ 'Schedule fields':{path:S('Field path'),value:S('Value')},
  'Route Map Points':{id:S('Point ID'),name:U('Name'),latitude:N('Latitude'),longitude:N('Longitude'),status:S('Status'),kind:S('Kind'),nights:N('Nights')},
  'Route Point Dates':{date:S('Date')},
  'Route Map Links':{from:S('From ID'),to:S('To ID'),date:S('Date'),mode:S('Mode'),verified:S('Verified')},
@@ -89,10 +90,22 @@ function prepare(rows,trip){
  function maps(root){const value=root.value.map;if(!object(value))return;const r=fields('Map Context',root,['map'],['label','loading']);r.bind('km',['map','walkSummary','km']);r.bind('minutes',['map','walkSummary','minutes']);for(const [key,table]of [['fit','Map Frame'],['walk','Map Walk']])values(table,root,['map',key],'point');list(value.markers).forEach((marker,i)=>{assert.ok(Array.isArray(marker)&&marker.length===2,'Unmapped map marker tuple');const r=record('Map Markers',root,['map','markers',i],i+1);r.bind('point',['map','markers',i,0]);r.bind('label',['map','markers',i,1]);});}
  function walks(root){fields('Walking Context',root,['walkingPlan']);values('Walking Optional Stops',root,['walkingPlan','optionalSourceOrders'],'sourceOrder');list(root.value.walkingPlan?.schedule).forEach((item,i)=>fields('Walking Schedule',root,['walkingPlan','schedule',i],undefined,i+1));}
  for(const [r,row]of rows.entries())if(r&&row[11]){
-  const name=row[11],section=name.split(' ')[0];if(!['overview','arrival','route','points','weather','weatherHistory','estimatedSteps'].includes(section))continue;
+  const name=row[11],section=name.split(' ')[0];if(!['overview','arrival','route','points','weather','weatherHistory','estimatedSteps','itineraryRules'].includes(section))continue;
   const config=JSON.parse(row[12]),partial=Object.hasOwn(excluded,section),value=partial?Object.fromEntries(Object.entries(config).filter(([k])=>!excluded[section].includes(k))):config;
   const root={name,row:r,section,value};bindings.roots[name]={row:r,section,partial,shape:shape(value)};
-  if(section==='overview'){
+  if(section==='itineraryRules'){
+   // Source-only scheduling evidence remains editable as typed scalar cells.
+   // Field paths and shapes are structural; no rules/prose are cached in layout.
+   let order=0;
+   const visit=(item,path)=>{
+    if(item===null)return;
+    if(Array.isArray(item)){item.forEach((value,i)=>visit(value,[...path,i]));return;}
+    if(object(item)){for(const [key,value]of Object.entries(item))visit(value,[...path,key]);return;}
+    const pointer='/'+path.map(k=>String(k).replace(/~/g,'~0').replace(/\//g,'~1')).join('/');
+    record('Schedule fields',root,path,++order,{path:pointer}).bind('value',path);
+   };
+   visit(value,[]);
+  }else if(section==='overview'){
    fields('Trip Context',root,[],Object.keys(tripFields));art(root);
    for(const service of ['scheduleEditor','dinnerVoting','lunchVoting','dataFeed'])if(object(value[service])){const rec=record('Services',root,[service],1,{kind:service});rec.bind('endpoint',[service,'endpoint']);}
    list(value.routeMap?.points).forEach((item,i)=>{fields('Route Map Points',root,['routeMap','points',i],undefined,i+1);values('Route Point Dates',root,['routeMap','points',i,'dates'],'date');});
@@ -119,6 +132,7 @@ function prepare(rows,trip){
    for(const [date,stops]of Object.entries(value.perStopByDate??{}))list(stops).forEach((item,i)=>{fields('Step Stops',root,['perStopByDate',date,i],['parallelGroup','sourceId','sourceOrder','steps'],i+1,{date});});values('Step Parallel Dates',root,['parallelDates'],'date');
   }
  }
+ if(!Object.hasOwn(bindings.roots,'itineraryRules'))delete tables['Schedule fields'];
  const stage={version:1,scope:'context-table-staging',trip,sourceRevision:digest(rows),bindings,tables};
  const actual=decode(stage);for(const patch of actual){const original=JSON.parse(rows[patch.row][12]);assert.ok(isDeepStrictEqual(at(original,patch.path),patch.value),'Context field missing an explicit column mapping');}
  return stage;
@@ -126,10 +140,12 @@ function prepare(rows,trip){
 function decode(stage){
  assert.ok(stage&&typeof stage==='object'&&!Array.isArray(stage),'Invalid context stage');assert.deepEqual(Object.keys(stage).sort(),['version','scope','trip','sourceRevision','bindings','tables'].sort(),'Unexpected context envelope');assert.match(stage.trip??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid context trip');assert.deepEqual(Object.keys(stage.bindings??{}).sort(),['roots','records','cells'].sort(),'Unexpected context binding sections');
  assert.ok(stage&&stage.version===1&&stage.scope==='context-table-staging','Invalid context stage');
- assert.deepEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort(),'Unexpected context tables');
+ const tableNames=Object.keys(headers).filter(name=>name!=='Schedule fields'||Object.hasOwn(stage.tables,name));
+ assert.deepEqual(Object.keys(stage.tables).sort(),tableNames.sort(),'Unexpected context tables');
+ if(Object.hasOwn(stage.bindings.roots,'itineraryRules'))assert.ok(Object.hasOwn(stage.tables,'Schedule fields'),'Missing scheduling evidence table');
  const indexed=new Map(),extraServices=new Map(),serviceKinds=new Set();
  const serviceIds={'dataFeed':'service-data-feed','dinnerVoting':'service-dinner-voting','lunchVoting':'service-lunch-voting','scheduleEditor':'service-schedule-editor'};
- for(const [table,header]of Object.entries(headers)){
+ for(const [table,header]of Object.entries(headers).filter(([name])=>tableNames.includes(name))){
   const data=stage.tables[table];assert.ok(Array.isArray(data)&&data.length<=20000,'Invalid context table');assert.deepEqual(data[0],header,'Unexpected context columns');
   for(const row of data.slice(1)){assert.ok(Array.isArray(row)&&row.length<=header.length&&row.every(v=>typeof v==='string'||typeof v==='number'&&Number.isFinite(v)),'Invalid context cells');const id=row[0],binding=Object.hasOwn(stage.bindings.records,id)?stage.bindings.records[id]:undefined;
    if(table==='Services'){
@@ -165,6 +181,6 @@ function compile(stage,rows,trip){
 }
 function structure(stage){
  decode(stage);
- const metadata=structuredClone(stage);metadata.tables=Object.fromEntries(Object.entries(headers).map(([table,header])=>[table,[header.slice()]]));return metadata;
+ const metadata=structuredClone(stage);metadata.tables=Object.fromEntries(Object.keys(stage.tables).map(table=>[table,[headers[table].slice()]]));return metadata;
 }
 module.exports={prepare,compile,decode,structure,headers,coverage};

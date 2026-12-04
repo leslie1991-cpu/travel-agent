@@ -137,3 +137,34 @@ journey. Each path includes shared records and must retain both meals and the
 hotel/airport endpoint. Source journey groups can explicitly declare their lane
 where a before-stop anchor cannot determine it. No branch label grants edit
 permission. Flexible cross-day route generation still rejects parallel rules.
+
+## Compact-source representation
+
+The context family can now map an existing, schema-valid itineraryRules object
+into the optional **Schedule fields** section in the compact **Planning** tab.
+Each row has its stable ID, itineraryRules context, order, immutable Field path
+(JSON pointer) and typed Value. The source layout holds paths, scalar types and
+null shapes only; URLs, operational values and prose live in current cells.
+Array membership/shape changes require a reviewed source migration. Unknown fields
+still fail the current source schema, and scheduling evidence remains excluded
+from public output under the existing export rules.
+
+The section is emitted only when itineraryRules exists. Older 104-section
+manifests with no such root remain accepted without adding a blank table, changing
+their digest or weakening unknown-field validation. New scheduling evidence must
+be prepared and reviewed before migrating a real source; its mere support in the
+codec is not evidence that the live trips have constraints.
+
+The compact same-day adapter and its Google transport are documented in
+[scheduling transactions](scheduling-transactions.md#optional-compact-entity-time-adapter).
+It retains the existing conservative shape gates, and cannot yet apply structural
+moves/skips or arrival-layout edits. No real opening hours, ferry services,
+transport buffers or endpoints have been inferred from planning allowances.
+
+Run the read-only `entity-schedule-readiness.cjs --source <private-envelope.json>`
+against a current complete entity envelope to consolidate data/code gaps. It
+reports logical record/field locations when no physical Sheet cell exists and
+never invents an A1 address for a missing section. Its capabilities describe the
+source/adapter check only; writesEnabled remains false because Google identity,
+coordination, deployment and browser evidence must be established separately.
+Cached captures may be used for codec diagnosis, never labelled fresh live reads.

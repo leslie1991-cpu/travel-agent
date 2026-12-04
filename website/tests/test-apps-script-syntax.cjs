@@ -10,7 +10,7 @@ for(const directory of ['table-feed','quiz-sync','dinner-voting','itinerary-edit
 console.log('Apps Script compatibility passed: real generated bundles/handlers parse under ES2020, with numeric separators, logical assignments and BigInt literals rejected. Actual Google execution remains separate.');
 
 // The one-file upgrade ships all handlers once and never overwrites owner setup.
-const os=require('node:os'),crypto=require('node:crypto'),{packageFeed,packageQuiz}=require('../table-feed/package-entities.cjs');
+const os=require('node:os'),crypto=require('node:crypto'),{packageFeed,packageQuiz,packageFood}=require('../table-feed/package-entities.cjs');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'emilie-feed-package-'));
 try{
  const generated=path.join(temp,'generated'),target=path.join(temp,'upgrade');fs.mkdirSync(generated);fs.mkdirSync(target);
@@ -39,6 +39,16 @@ try{
  for(const file of ['Code.gs','appsscript.json'])fs.copyFileSync(path.resolve(__dirname,'../quiz-sync',file),path.join(quizGenerated,file));
  const quizReceipt=packageQuiz(generated,quizTarget),quizSource=fs.readFileSync(path.join(quizTarget,'Code.gs'),'utf8');
  assert.equal((quizSource.match(/function doGet\(/g)||[]).length,1);assert.equal((quizSource.match(/function doPost\(/g)||[]).length,1);assert.doesNotMatch(quizSource,/function installTripRegistration\(/);assert.match(quizSource,/function configureTableQuiz_\(/);assert.match(quizSource,/function qTripIdentity\(/);
+ for(const meal of ['lunch','dinner']){
+  const mealGenerated=path.join(generated,meal),mealTarget=path.join(temp,meal+'-upgrade');fs.mkdirSync(mealGenerated);
+  for(const file of ['Validators.gs','TableSources.gs','URL-LICENSE.txt'])fs.copyFileSync(path.join(generated,file),path.join(mealGenerated,file));
+  for(const file of ['EntityCatalogs.gs','FoodSetup.gs'])fs.copyFileSync(path.resolve(__dirname,'../table-feed',file),path.join(mealGenerated,file));
+  for(const file of ['Code.gs','appsscript.json'])fs.copyFileSync(path.resolve(__dirname,'../dinner-voting',file),path.join(mealGenerated,file));
+  const mealReceipt=packageFood(generated,mealTarget,meal),mealSource=fs.readFileSync(path.join(mealTarget,'Code.gs'),'utf8');
+  assert.equal(mealReceipt.meal,meal);assert.equal(mealReceipt.codeSha256,crypto.createHash('sha256').update(mealSource).digest('hex'));
+  assert.equal((mealSource.match(/function doGet\(/g)||[]).length,1);assert.equal((mealSource.match(/function doPost\(/g)||[]).length,1);assert.match(mealSource,/function configureTableFood_\(/);assert.match(mealSource,/function dTripIdentity\(/);assert.doesNotMatch(mealSource,/function qSave\(|function tableReviewedMigration_\(/);
+ }
+ assert.throws(()=>packageFood(generated,path.join(temp,'invalid-food'),'other'),/Invalid food-service profile/);
  assert.equal(quizReceipt.codeSha256,crypto.createHash('sha256').update(quizSource).digest('hex'));
  fs.appendFileSync(path.join(generated,'Code.gs'),'\nconst incompatible=1_000;');assert.throws(()=>packageFeed(generated,target),/unsupported Apps Script syntax/);
  assert.equal(fs.readFileSync(path.join(target,'Code.gs'),'utf8'),source,'Reject syntax before replacing the usable package');

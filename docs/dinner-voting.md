@@ -211,3 +211,43 @@ withdrawal checks, CORS/CSP, privacy, mobile/desktop and bilingual/light/dark QA
 Without that configuration lunch preferences remain browser-local, with the
 existing blocked-storage fallback. Synthetic tests do not establish deployment.
 The generated packages share source code, not result tables or write scopes.
+
+## Compact-source cutover and retained trip IDs
+
+The generated isolated food packages now include owner-only
+`configureTableFood_(reviewedRoutes, verifiedAliases)`. Build and package with:
+
+```sh
+node website/table-feed/build-entities.cjs
+node website/table-feed/package-entities.cjs --dinner --output website/.private/deployment/dinner-sync
+node website/table-feed/package-entities.cjs --lunch --output website/.private/deployment/lunch-sync
+```
+
+Each directory has one syntax-checked Code.gs, its manifest and a hash receipt.
+These are separate Google projects/profiles, never files to paste into the feed,
+quiz or authenticated editor. Packaging does not deploy or activate a service.
+
+The helper updates only TABLE_TRIPS and its own meal's trip/alias properties.
+Paired current compact catalog reads verify the Registry/workbook mapping; any
+existing results headers must match. New isolated deployments may prepare routing
+before the matching setup creates the missing fixed result tab. Existing result
+rows and other properties remain untouched. Read-back or catalog failure restores
+all three exact prior property values. Conflicting existing routes fail rather
+than silently changing the authority. Prepared aliases must match a pre-existing
+trip mapping to the same workbook; they are never inferred from names or profiles.
+
+`DINNER_TRIP_ALIASES` and `LUNCH_TRIP_ALIASES` independently map an old trip key to
+its canonical Registry slug. Both keys must exist in that meal's trip map and
+refer to the same workbook. Cycles, chains, unknown keys and cross-workbook aliases
+fail. Catalogs read the canonical compact source; results include its explicitly
+reviewed identity group. Updates retain the original stored Trip ID. Duplicate
+ballots across aliases are errors, never added together. The ACK and payload hash
+still describe the exact requested trip and request, so uncertain retries must
+retain their original payload. Mapping changes before a commit block the write.
+
+Changed dates/options still require their normal current fingerprints; a slug
+alias does not migrate a ballot to another meal, date or question set. Removing
+an alias or retiring legacy content requires coordinated old-client/outbox review.
+Real Google setup, actual ACK/read-back, two-browser tests and existing-site
+activation remain pending. No endpoints or personal votes are invented by this
+implementation.

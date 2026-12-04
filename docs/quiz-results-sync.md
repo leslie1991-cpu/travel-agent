@@ -189,3 +189,11 @@ Never infer aliases merely from a shared name, portrait or selected profile.
 Real Google owner configuration, v2 GET/catalog parity, acknowledged save/read-
 back, two-browser verification, host policy and coordinated publication remain
 activation gates. Do not create a fake personal score to test a real deployment.
+
+Generate the owner wrapper with `website/table-feed/package-setup.cjs` from the
+current reviewed routing JSON and a separately verified alias file. Do not copy
+an older Setup.gs: a stale manifest pin can otherwise survive a valid code
+upgrade. The generator validates explicit compact routes and one-hop aliases;
+copying the file performs no configuration. The owner helper still rechecks
+Registry, workbook, catalog and existing result headers when it runs. Package
+generation is not Google deployment or activation.

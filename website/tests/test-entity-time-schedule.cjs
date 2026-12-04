@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict');
+const reader=require('../scripts/workbook-normalized-reader.cjs'),compact=require('../scripts/workbook-compact.cjs'),feed=require('../scripts/entity-table-feed.cjs'),schedule=require('../scripts/entity-time-schedule.cjs'),tx=require('../scripts/schedule-transactions.cjs'),registry=require('../scripts/registry-trips.cjs'),profiles=require('../scripts/registry-users.cjs');
+const {digest}=require('../scripts/itinerary-diff.cjs'),clone=v=>JSON.parse(JSON.stringify(v)),book='synthetic-schedule-workbook-12345',now=Date.parse('2026-12-04T01:00:00Z');
+const {fixture}=require('./fixtures/entity-schedule.cjs');
+const f=fixture(),before=schedule.encode(f.e),frozen=clone(before),adapter=schedule.factory(now,{publicFlightDetails:true}),model=adapter.describe(before),date=model.plan[0].date;
+const operations=[{id:'stop-0-0',kind:'time',date,start:'09:30',minutes:60},{id:'stop-0-2',kind:'time',date,start:'19:00',minutes:90}];
+const prepared=adapter.prepare(before,operations),after=tx.patch(before,prepared.writes);assert.deepEqual(before,frozen);adapter.validate(before,after);
+const labels=schedule.labels(before,prepared.writes);assert.equal(labels.length,prepared.writes.length);assert.ok(labels.some(label=>label.startsWith('Plan · ')&&label.endsWith(' · Time')),'Virtual history cells use stable logical identities, not misleading physical A1 addresses');
+const next=feed.read(schedule.decode(after),{publicFlightDetails:true}),original=feed.read(f.e,{publicFlightDetails:true}),route=next.data.sections.route[date];
+assert.equal(route.stops[0].timing.start,'09:30');assert.equal(route.journey[0].suggestedStart,'09:20');assert.equal(route.journey.at(-1).suggestedArrival,'20:40');
+assert.deepEqual(next.source.tripSource.trips.example.sections.bookings,original.source.tripSource.trips.example.sections.bookings);assert.deepEqual(next.data.sections.finances,original.data.sections.finances);assert.deepEqual(schedule.decode(after).manifestTable,f.e.manifestTable,'Clock changes do not regenerate or relax the source layout');
+assert.ok(new Set(prepared.writes.map(w=>before[w.row][0])).size>=4,'Coordinate base clocks, timing aliases, card timing and journeys across tables');
+const physical=clone(f.physical);physical.Plan.splice(3,0,[],[]);const locations=schedule.locate(before,physical,prepared.writes);assert.ok(locations.some(p=>p.sheet==='Journeys')&&locations.some(p=>p.sheet==='Plan'));
+for(const p of locations){assert.equal(String(physical[p.sheet][p.row][p.column]??''),String(p.before));physical[p.sheet][p.row][p.column]=p.value;}
+const split=compact.split(reader.readManifest(f.e.manifestTable),physical);assert.deepEqual(feed.read({...f.e,tabs:split},{publicFlightDetails:true}).data,next.data,'Fresh physical mapping writes exactly the validated compact output');
+const wrong=clone(f.physical);wrong.Plan[wrong.Plan.findIndex(r=>r[0]===f.e.tabs.Plan[1][0])][2]='Wrong day';assert.throws(()=>schedule.locate(before,wrong,prepared.writes),/Physical sections changed/);
+const immutable=clone(after),row=immutable.find(r=>r[0]==='Plan'&&r[1]===1),header=f.e.tabs.Plan[0];row[header.indexOf('Note')+2]='Forbidden content edit';assert.throws(()=>adapter.validate(before,immutable),/Immutable/);
+const context=clone(after);context[0][1]=context[0][1].replace(book,'other-synthetic-workbook-12345');assert.throws(()=>adapter.validate(before,context),/dependencies/);
+for(const operation of [{id:'stop-0-0',kind:'skip'},{id:'stop-0-0',kind:'time',date:model.plan[3].date,start:'15:00',minutes:60}])assert.throws(()=>adapter.prepare(before,[operation]),/replacement routes/);
+const short=tx.patch(before,adapter.prepare(before,[{id:'stop-0-1',kind:'time',date,start:'12:00',minutes:1}]).writes);assert.equal(adapter.describe(short).plan.find(p=>p.id==='stop-0-1').minutes,1,'Meal default is not an arbitrary minimum');
+// Transaction engine uses the same bounded virtual clock journal for retries and Undo.
+const state={rows:clone(before),history:[]},storage={guard(){},read:()=>clone(state.rows),history:()=>clone(state.history),prepare:r=>state.history.push(clone(r)),assertLiteral(){},abort:r=>state.history.find(h=>h.id===r.id).state='aborted',commit:r=>{state.rows=tx.patch(state.rows,r.writes);state.history.find(h=>h.id===r.id).state='committed';}};
+const request={v:1,trip:'example',attempt:'synthetic-entity-time-12345',before:digest(before),action:{kind:'apply',operations}};
+assert.equal(tx.run(storage,adapter,request,'authenticated-editor').status,'committed');assert.equal(tx.run(storage,adapter,request,'authenticated-editor').status,'committed');assert.equal(state.history.length,1);
+assert.equal(tx.run(storage,adapter,{v:1,trip:'example',attempt:'synthetic-entity-undo-12345',before:digest(state.rows),action:{kind:'undo',transaction:request.attempt}},'second-authenticated-editor').status,'committed');assert.deepEqual(state.rows,before);
+console.log('Compact time scheduling passed: no legacy Sheet reads, validated source constraints, multi-table clock/journey patches, preserved layout/bookings/finance/content, inserted-row-safe physical mapping, immutable-field guards, one-minute meals, idempotent transactions and compensating Undo. Cross-day/skip and real Google activation remain separate.');

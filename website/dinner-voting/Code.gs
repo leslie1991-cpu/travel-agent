@@ -24,9 +24,21 @@ function dTrips(){
  for(const [trip,book]of Object.entries(trips))if(!dId(trip)||typeof book!=='string'||!/^[A-Za-z0-9_-]{20,100}$/.test(book))dFail('not_configured');
  return trips;
 }
+// Reviewed Registry slug aliases retain existing result rows. Lunch and dinner
+// own separate alias properties; a matching display name is never an identity.
+function dTripIdentity(trip){
+ const trips=dTrips(),aliases=JSON.parse(PropertiesService.getScriptProperties().getProperty(dMeal()==='lunch'?'LUNCH_TRIP_ALIASES':'DINNER_TRIP_ALIASES')||'{}');
+ if(!aliases||typeof aliases!=='object'||Array.isArray(aliases))dFail('not_configured');
+ for(const [alias,target]of Object.entries(aliases)){
+  if(!dId(alias)||!dId(target)||alias===target||!Object.prototype.hasOwnProperty.call(trips,alias)||!Object.prototype.hasOwnProperty.call(trips,target)||Object.prototype.hasOwnProperty.call(aliases,target)||trips[alias]!==trips[target])dFail('not_configured');
+ }
+ if(!dId(trip)||!Object.prototype.hasOwnProperty.call(trips,trip))dFail('unknown_trip');
+ const canonical=Object.prototype.hasOwnProperty.call(aliases,trip)?aliases[trip]:trip;
+ return {canonical,workbook:trips[canonical],ids:[canonical,...Object.keys(aliases).filter(alias=>aliases[alias]===canonical).sort()]};
+}
 function dCatalog(trip){
- const trips=dTrips();if(!dId(trip)||!Object.prototype.hasOwnProperty.call(trips,trip))dFail('unknown_trip');
- const book=SpreadsheetApp.openById(trips[trip]),normalized=typeof tableCatalog_==='function'?tableCatalog_(trip,book,'food'):null,tab=normalized?null:book.getSheetByName('Website Data');if(!normalized&&!tab)dFail('source_unavailable');
+ const identity=dTripIdentity(trip);
+ const book=SpreadsheetApp.openById(identity.workbook),normalized=typeof tableCatalog_==='function'?tableCatalog_(identity.canonical,book,'food'):null,tab=normalized?null:book.getSheetByName('Website Data');if(!normalized&&!tab)dFail('source_unavailable');
  const keys=normalized?['overview',...Object.keys(normalized.sections.route).map(date=>'route '+date)]:tab.getRange(1,12,tab.getLastRow(),1).getValues().map(row=>row[0]);
  function config(key){if(normalized){if(key==='overview')return normalized.sections.overview;const route=normalized.sections.route[key.slice(6)];if(!route)dFail('invalid_source');return route;}const matches=keys.flatMap((value,i)=>value===key?[i+1]:[]);if(matches.length!==1)dFail('invalid_source');return JSON.parse(tab.getRange(matches[0],13).getValue());}
  const overview=config('overview'),players=(overview.participants||[]).map(person=>person.id);
@@ -39,15 +51,15 @@ function dCatalog(trip){
   const options=dChoices(dinner);if(!options.length||options.length>100||options.some(id=>!dId(id))||new Set(options).size!==options.length)dFail('invalid_source');
   catalog.push({date,options,fingerprint:dFingerprint(options)});
  }
- return {book,players,catalog};
+ return {book,players,catalog,identity};
 }
 function dTab(book){const tab=book.getSheetByName(dVoteTable());if(!tab||JSON.stringify(tab.getRange(1,1,1,9).getValues()[0])!==JSON.stringify(dHeaders())||tab.getLastColumn()>9)dFail('votes_not_ready');if(tab.getLastRow()>2001)dFail('votes_full');return tab;}
 function dRows(tab){return tab.getLastRow()>1?tab.getRange(2,1,tab.getLastRow()-1,9).getValues():[];}
 function dResult(trip,catalog,rows,ack){
- const votes=[],seen=new Set();
+ const votes=[],seen=new Set(),tripIds=dTripIdentity(trip).ids;
  for(const row of rows){
   const [rowTrip,date,fingerprint,player,choice,revision,request,hash,updatedAt]=row;
-  if(rowTrip!==trip)continue;
+  if(!tripIds.includes(rowTrip))continue;
   const ballot=catalog.catalog.find(item=>item.date===date&&item.fingerprint===fingerprint);if(!ballot)continue;
   const key=JSON.stringify([date,fingerprint,player]);
   if(seen.has(key)||!catalog.players.includes(player)||!dValidSelections(dSelections(choice),ballot.options)||!Number.isSafeInteger(revision)||revision<1||typeof request!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(request)||typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash)||typeof updatedAt!=='string'||!/^\d{4}-\d\d-\d\dT.*Z$/.test(updatedAt))dFail('invalid_votes');
@@ -64,13 +76,13 @@ function dSave(body){
  if(!dValidSelections(dSelections(body.choice),ballot.options))dFail('unknown_choice');
  const tab=dTab(catalog.book),rows=dRows(tab);dResult(body.trip,catalog,rows);
  const hash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([body.trip,body.date,body.fingerprint,body.player,body.choice,body.before,body.request]),Utilities.Charset.UTF_8).map(v=>((v+256)%256).toString(16).padStart(2,'0')).join('');
- const index=rows.findIndex(row=>row[0]===body.trip&&row[1]===body.date&&row[2]===body.fingerprint&&row[3]===body.player),previous=rows[index];
+ const index=rows.findIndex(row=>catalog.identity.ids.includes(row[0])&&row[1]===body.date&&row[2]===body.fingerprint&&row[3]===body.player),previous=rows[index];
  const ack={request:body.request,date:body.date,player:body.player,fingerprint:body.fingerprint,revision:previous?.[5]||1};
  if(previous?.[6]===body.request){if(previous[7]!==hash)dFail('request_conflict');return dResult(body.trip,catalog,rows,ack);}
  if(body.before!==(previous?.[5]||0))dFail('revision_conflict');
  if(!previous&&rows.length>=2000)dFail('votes_full');
- const latestCatalog=dCatalog(body.trip),latest=latestCatalog.catalog.find(item=>item.date===body.date);if(latest?.fingerprint!==body.fingerprint||!latestCatalog.players.includes(body.player))dFail('source_changed');
- const row=[body.trip,body.date,body.fingerprint,body.player,body.v===1?(body.choice||''):JSON.stringify(body.choice.slice().sort()),body.before+1,body.request,hash,new Date().toISOString()],candidate=rows.slice();
+ const latestCatalog=dCatalog(body.trip),latest=latestCatalog.catalog.find(item=>item.date===body.date);if(latest?.fingerprint!==body.fingerprint||!latestCatalog.players.includes(body.player)||JSON.stringify(latestCatalog.identity)!==JSON.stringify(catalog.identity)||JSON.stringify(dTripIdentity(body.trip))!==JSON.stringify(catalog.identity))dFail('source_changed');
+ const row=[previous?previous[0]:body.trip,body.date,body.fingerprint,body.player,body.v===1?(body.choice||''):JSON.stringify(body.choice.slice().sort()),body.before+1,body.request,hash,new Date().toISOString()],candidate=rows.slice();
  if(previous)candidate[index]=row;else candidate.push(row);
  ack.revision=row[5];const result=dResult(body.trip,catalog,candidate,ack),target=previous?index+2:rows.length+2;
  tab.getRange(target,1,1,9).setNumberFormat('@').setValues([row]);SpreadsheetApp.flush();
