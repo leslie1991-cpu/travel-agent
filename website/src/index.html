@@ -2604,7 +2604,7 @@ function overviewRouteConfig(){
 }
 function overviewRouteMap(){
  const config=overviewRouteConfig();
- const mapLabel=local('Trip route','行程路线')+(config?.points.some(p=>p.status==='synthetic')?local(' · Fictional locations',' · 位置为虚构示例'):'');
+ const mapLabel=local('Trip route','行程路线')+(config?.points.some(p=>p.status==='synthetic')?local(' · Fictional locations.',' · 位置为虚构示例。'):'');
  if(!config?.points.length)return '<section class="route-sketch"><h3 class="route-map-title">'+local('Trip route','行程路线')+'</h3><p>'+local('Your route will appear here when trip locations are added.','加入行程地点后，这里将显示完整路线。')+'</p></section>';
  return '<section class="route-sketch" aria-label="'+local('Trip route','行程路线')+'"><h3 class="route-map-title">'+local('Your trip at a glance','行程一览')+'</h3><div id="overview-route-map" class="overview-route-map" role="region" aria-label="'+esc(mapLabel)+'"></div><div class="overview-map-legend"><span>'+lineIcon('bed')+local('Overnight city','过夜城市')+'</span><span><i class="overview-legend-dot" aria-hidden="true"></i>'+local('Visit','游览地点')+'</span><span><i class="overview-legend-line" aria-hidden="true"></i>'+local('Planned connection','计划路线')+'</span></div><p id="overview-map-status" role="status">'+local('Loading map…','正在载入地图…')+'</p></section>';
 }
