@@ -5,7 +5,7 @@ const {importTrip}=require('./import-website-data.cjs');
 const {projectExport}=require('./export-policy.cjs');
 const {checkPrivacy}=require('./privacy-check.cjs');
 const {digest,compareItineraries,enforcePreservation}=require('./itinerary-diff.cjs');
-const kernel=require('./schedule-constraints.cjs');
+const kernel=require('./schedule-constraints.cjs'),scopeHelper=require('./schedule-scope.cjs');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const minute=value=>Number(value.slice(0,2))*60+Number(value.slice(3));
 function clock(value){assert.ok(Number.isSafeInteger(value)&&value>=0&&value<1440,'Journey clock crosses day boundary');return String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');}
@@ -19,11 +19,12 @@ function read(rows,trip,policy,now){
  const imported=importTrip(rows,trip),source={trips:{[trip]:imported}};
  checkPrivacy(projectExport(source),{includePublicFlightDetails:policy===true});
  assert.equal(imported.sections.overview?.timelineTiming,'planned','Prepare the full day timeline before direct saves');
- const rules=imported.sections.itineraryRules?.scheduling,bindings=imported.sections.itineraryRules?.schedulingJourneys;
+ const originalRules=imported.sections.itineraryRules?.scheduling,originalBindings=imported.sections.itineraryRules?.schedulingJourneys,scope=scopeHelper.partition(imported);
+ let rules=originalRules,bindings=originalBindings;
  assert.ok(rules&&bindings,'Verified constraints and explicit journey bindings are required');kernel.validateJourneys(bindings);
  const records=[],routes=[],presentations=new Map();
  assert.equal(imported.days.length,rules.days.length,'Constraints must cover every day');
- for(const day of imported.days){
+ for(const day of imported.days.filter(day=>scope.supportedDates.includes(day.date))){
   const matches=rows.map((row,index)=>({row,index})).filter(item=>item.row[11]==='route '+day.date);
   assert.equal(matches.length,1,'Missing unique route configuration');
   const route=JSON.parse(matches[0].row[12]),base=rows.map((row,index)=>({row,index})).filter(item=>item.row[0]===day.date);
@@ -88,7 +89,8 @@ function read(rows,trip,policy,now){
   presentations.set(day.date,tokens);
   routes.push({date:day.date,index:matches[0].index,route});
  }
- const plan=records.map(({id,date,start,minutes,skipped})=>({id,date,start,minutes,skipped}));kernel.validatePlan(plan,rules,now);
+ const plan=records.map(({id,date,start,minutes,skipped})=>({id,date,start,minutes,skipped}));
+ rules=scopeHelper.derive(imported,{rules:originalRules,plan}).rules;bindings=originalBindings.filter(binding=>scope.supportedDates.includes(binding.date));kernel.validatePlan(plan,rules,now);
  assert.equal(new Set(records.map(record=>record.id)).size,records.length,'Duplicate source identity');
  const edges=[];
  for(const day of rules.days){
@@ -130,7 +132,7 @@ function read(rows,trip,policy,now){
   }
  }
  assert.equal(bindings.length,edges.length,'Unused scheduling journey bindings');
- return {source,imported,rules,records,routes,plan,edges};
+ return {source,imported,rules,originalRules,originalBindings,scope,records,routes,plan,edges};
 }
 function factory(trip,policy=false,now=Date.now()){
  function validate(before,after){
@@ -140,18 +142,19 @@ function factory(trip,policy=false,now=Date.now()){
    assert.equal(other?.date,stop.date,'Cross-day source adapter not yet enabled');
    if(['fixed','transfer'].includes(kind))assert.deepEqual(other,stop,'Fixed booking or transfer changed');
   }
-  assert.deepEqual(old.rules,next.rules,'Scheduling constraints cannot be edited by the app');
+  assert.deepEqual(old.originalRules,next.originalRules,'Scheduling constraints cannot be edited by the app');assert.deepEqual(old.originalBindings,next.originalBindings,'Scheduling journey bindings cannot be edited by the app');
+  scopeHelper.assertImmutable(before,old.imported,after,next.imported,old.scope);
   for(const edge of next.edges){assert.equal(edge.group.suggestedStart,edge.start,'Journey clock is not coordinated');if(edge.arrival!==null)assert.equal(edge.group.suggestedArrival,edge.arrival,'Hotel arrival clock is not coordinated');}
   // Only clocks may differ. This independently protects all immutable content,
   // source-only booking fields, optional plans, guides, images and financial data.
-  const scrub=rows=>{const copy=clone(rows);for(const row of copy){if(row[0]){row[6]='';row[28]='';}if(row[14]){row[16]='';row[17]='';}if(String(row[11]).startsWith('route ')){const route=JSON.parse(row[12]);for(const stop of route.stops){delete stop.timing;delete stop.time;}for(const group of route.journey){delete group.suggestedStart;delete group.suggestedArrival;for(const meal of group.meals??[])delete meal.timing;}if(route.dinner){delete route.dinner.timing;delete route.dinner.suggestedStart;}row[12]=JSON.stringify(route);}}return copy;};
+  const scrub=rows=>{const copy=clone(rows);for(const row of copy){if(old.scope.supportedDates.includes(row[0])){row[6]='';row[28]='';}if(old.scope.supportedDates.includes(row[14])){row[16]='';row[17]='';}if(String(row[11]).startsWith('route ')&&old.scope.supportedDates.includes(row[11].slice(6))){const route=JSON.parse(row[12]);for(const stop of route.stops){delete stop.timing;delete stop.time;}for(const group of route.journey){delete group.suggestedStart;delete group.suggestedArrival;for(const meal of group.meals??[])delete meal.timing;}if(route.dinner){delete route.dinner.timing;delete route.dinner.suggestedStart;}row[12]=JSON.stringify(route);}}return copy;};
   assert.equal(digest(scrub(before)),digest(scrub(after)),'Schedule edit altered immutable source content');
   enforcePreservation(compareItineraries(old.source,next.source));
  }
  return {
-  describe(rows){const current=read(rows,trip,policy,now);return {v:1,sourceRevision:digest(rows),mode:'same_day_time',plan:current.plan,stops:current.records.map(record=>({id:record.id,date:record.date,title:record.title,kind:current.rules.stops.find(stop=>stop.id===record.id).kind,mealException:current.rules.stops.find(stop=>stop.id===record.id).mealException,minimumMinutes:current.rules.stops.find(stop=>stop.id===record.id).minimumMinutes,windows:current.rules.stops.find(stop=>stop.id===record.id).windows.filter(window=>window.date===record.date)})),fixed:current.rules.stops.filter(stop=>['fixed','transfer'].includes(stop.kind)).map(stop=>stop.id)};},
+  describe(rows){const current=read(rows,trip,policy,now);return {v:1,sourceRevision:digest(rows),mode:'same_day_time',...(current.scope.scoped?{supportedDates:current.scope.supportedDates,protectedDates:current.scope.protectedDates}:{}),plan:current.plan,stops:current.records.map(record=>({id:record.id,date:record.date,title:record.title,kind:current.rules.stops.find(stop=>stop.id===record.id).kind,mealException:current.rules.stops.find(stop=>stop.id===record.id).mealException,minimumMinutes:current.rules.stops.find(stop=>stop.id===record.id).minimumMinutes,windows:current.rules.stops.find(stop=>stop.id===record.id).windows.filter(window=>window.date===record.date)})),fixed:current.rules.stops.filter(stop=>['fixed','transfer'].includes(stop.kind)).map(stop=>stop.id)};},
   prepare(rows,operations){
-   const before=read(rows,trip,policy,now);
+   const before=read(rows,trip,policy,now);scopeHelper.assertOperations(before.scope,operations);
    for(const operation of operations){assert.equal(operation.kind,'time','Skip/restore needs prepared replacement routes');assert.equal(operation.date,before.plan.find(stop=>stop.id===operation.id)?.date,'Cross-day moves need prepared replacement routes');}
    const result=kernel.prepare(before.plan,before.rules,{v:1,before:digest({plan:before.plan,rules:before.rules}),operations},now),next=clone(rows);
    for(const target of before.records){const changed=result.plan.find(stop=>stop.id===target.id);if(changed.start===target.start&&changed.minutes===target.minutes)continue;

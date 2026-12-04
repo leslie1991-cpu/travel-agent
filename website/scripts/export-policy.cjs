@@ -16,6 +16,7 @@ function projectHistoricalBaseline(baseline, options) {
 function project(source, { restrictedAudience = false } = {}, historicalBaseline) {
   if (!source) return source;
   for (const [slug, trip] of Object.entries(source.trips)) {
+    if(trip.sections.itineraryRules?.schedulingScope)require('./schedule-scope.cjs').partition(trip);
     schema.sectionKeys(trip.sections, slug, { source: true, historicalBaseline });
     schema.timelineTiming(trip, slug);
     schema.bilingualTitles(trip, slug, { historicalBaseline });

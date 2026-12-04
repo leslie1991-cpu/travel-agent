@@ -290,6 +290,7 @@
     "itineraryRules.scheduling": ["Constraints","source-only"],
     "itineraryRules.schedulingJourneys": ["Journey Bindings","source-only"],
     "itineraryRules.schedulingRoutes": ["Route Catalog","source-only"],
+    "itineraryRules.schedulingScope": ["Schedule scope","source-only"],
     "overview.artwork": ["Artwork","content"],
     "overview.artwork.place": ["Artwork","content"],
     "overview.artwork.season": ["Artwork","content"],

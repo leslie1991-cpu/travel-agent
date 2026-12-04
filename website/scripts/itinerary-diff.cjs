@@ -116,6 +116,7 @@ function inventory(data) {
         add(trip, section, rest, { name: config.title, date });
         for (const [position, group] of (journey ?? []).entries()) {
           add(trip, 'journey', group, { id: group.id, date, position });
+          if(sections.itineraryRules?.schedulingRoutes)for(const meal of group.meals??[])add(trip,'journey-meal',meal,{id:meal.id,date});
         }
         const day = value.days?.find(item => item.date === date);
         for (const [position, stop] of (stops ?? []).entries()) {
@@ -278,6 +279,7 @@ function compareItineraries(before, after) {
     const archivedJourney=old.type==='journey'&&(after.trips?.[old.trip]?.sections?.itineraryRules?.schedulingRoutes??[]).find(item=>{
       if(item.date!==old.date||item.journey.id!==old.id)return false;
       const {placement,sourceOrder,suggestedStart,suggestedArrival,...content}=old.value;
+      if(before.trips?.[old.trip]?.sections?.itineraryRules?.schedulingRoutes)return digest(require('./schedule-routes.cjs').content(old.value))===digest(require('./schedule-routes.cjs').content(item.journey));
       return digest(content)===digest(item.journey);
     });
     const deferred = archivedJourney || ['stop', 'route-stop', 'alternative'].includes(old.type) &&

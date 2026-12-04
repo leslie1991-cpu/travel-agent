@@ -6,6 +6,12 @@ try{
  const directory=path.join(scratch,'packet'),config={registryId:'synthetic-registry-1234567890',aliases:{quiz:{old:'example'},dinner:{},lunch:{}}};
  const result=prepare(directory,config);assert.equal(result.deployed,false);assert.equal(result.releaseCertified,false);
  assert.deepEqual(result.services,['feed','quiz','food','editor']);
+ for(const name of ['compact-feed','quiz-sync','food-sync']){
+  const manifest=JSON.parse(fs.readFileSync(path.join(directory,name,'appsscript.json'),'utf8'));
+  assert.deepEqual(manifest.webapp,{executeAs:'USER_DEPLOYING',access:'ANYONE_ANONYMOUS'},name+' must keep its public endpoint running as the deploying owner');
+ }
+ const editorManifest=JSON.parse(fs.readFileSync(path.join(directory,'owner-editor','appsscript.json'),'utf8'));
+ assert.deepEqual(editorManifest.webapp,{access:'ANYONE',executeAs:'USER_ACCESSING'},'The separate editor must require Google authentication and run as the accessing user');
  const probeReceipts=['compact-feed','quiz-sync','food-sync'].map(name=>JSON.parse(fs.readFileSync(path.join(directory,name,'upgrade.json'),'utf8')));
  assert.deepEqual(probeReceipts.map(receipt=>receipt.deployment.service),['feed','quiz','food']);
  const inspect=require('../scripts/service-deployment.cjs').inspect;

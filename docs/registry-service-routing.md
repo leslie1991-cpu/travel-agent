@@ -205,8 +205,9 @@ enable unfinished scheduling.
 Code tests cover discovery, strict pins, metadata races, aliases, rollback,
 prepared/paused/disabled states, fixed result headers and a second fictional trip
 with no per-trip code. These are not real Google saves or browser evidence.
-The current session cannot deploy Apps Script, and browser QA remains blocked by
-the existing session policy. Keep activation claims separate from preparation.
+The Google owner connection is verified; direct Apps Script updates can proceed
+after the documented backup/package checks. Browser QA remains blocked by the
+existing session policy. Keep installed-code, activation and browser claims separate.
 
 Before switching: validate fresh sources, preserve baselines/approvals and result
 history, upgrade the existing projects, review the operational rows, run the owner

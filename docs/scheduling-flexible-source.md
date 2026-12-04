@@ -12,9 +12,9 @@ the service selects the flexible adapter only when the source explicitly supplie
 
 In the existing itineraryRules JSON cell in Website Data column M, add the
 optional source-only `schedulingRoutes` array alongside reviewed `scheduling`.
-Each entry has exactly `{date, from, to, journey}`. Stable endpoint/stop IDs and
+Each entry has required `{date, from, to, journey}` and optional `through` meal IDs. Stable endpoint/stop IDs and
 the date and optional branch identify one unique directed edge. `journey` has
-required `id`, `title` and `legs`, optional `note`, `sources` and `parallelGroup`.
+required `id`, `title` and `legs`, optional `note`, `sources`, `parallelGroup` and `meals`.
 Titles/notes and leg `from`, `to`,
 `mode`, `duration`, optional `note` are English/Chinese pairs. Each leg has a
 credential-free HTTPS `map`; sources are bounded HTTPS URLs. Maps follow the
@@ -22,7 +22,7 @@ trip provider rule, including Amap for China. Internal legs must connect, and
 endpoint labels must agree across alternatives for each dated identity.
 Journey IDs are unique across the catalog. Unknown fields fail validation.
 
-Do not include placement, source order or clocks in a template. Those are derived
+Do not include journey placement, source order or journey clocks in a template. Those are derived
 from the active plan and its verified numeric link allowances. Every resulting
 edge must have both a template and an allowance. Missing routes block the whole
 save; original inbound/outbound legs cannot establish an unverified shortcut.
@@ -191,3 +191,56 @@ alone would therefore hide neighboring edits. An explicit source-owned boundary
 binding and a renderer that presents both the fixed arrival and the editable
 route are required before enabling this shape; no boundary is inferred from
 prose or coincident clock values.
+
+## Retained journey meals
+
+A prepared composite recipe can retain one existing meal inside its journey.
+The optional `through: [mealId]` names its explicit path between `from` and `to`;
+`journey.meals` keeps the original meal ID, kind, bilingual title/note, before/after
+placement and baseline timing. The active constrained plan supplies only revised
+meal clocks and duration. All path segments need their own numeric source travel
+allowance; a shortcut between the outer endpoints is never inferred.
+
+Before-journey meals require explicit zero-minute incoming same-location travel.
+An after-journey meal needs zero-minute travel to a nonterminal destination;
+otherwise prepare a separate journey rather than hiding transport. A terminal
+source-owned dinner/return composite may retain its explicit hotel-return leg and
+allowance. Multiple meals in one recipe remain unsupported: this narrow contract
+preserves current single-meal compositions without inventing an interleaved view.
+
+Neighboring visits can move or skip only when a prepared contiguous path still
+covers every retained meal. Lunch/dinner cannot skip or leave their original day;
+fixed breakfast and transport keep their fixed locks. No meal becomes a dated
+source row or duplicate card. Meal text and placement must agree across every
+prepared alternative. Independent active meal identities protect against losses
+even when the containing journey is archived. Archive comparison derives only
+meal timing for source-scheduled records; unscheduled historical comparisons keep
+their exact prior behavior. Missing recipes are source preparation gaps, not an
+unfinished generic transaction engine. Synthetic compact and generated coordinator
+coverage exercise before/after meals, one-minute durations, composite hotel
+returns, scoped immutable arrivals, retries and Undo; actual source evidence and
+Google/browser activation remain separate.
+
+## Immutable arrival scope
+
+An optional source-only `itineraryRules.schedulingScope` contains exactly
+`{v: 1, supportedDates: [...]}`. It can exclude whole arrival dates from editing
+while allowing prepared later days to use the normal time/move/skip workflow.
+Every other trip date must remain supported; unknown/duplicate dates and making
+an arrival presentation editable are rejected. Without this policy, the existing
+complete-trip rules and arrival refusal remain unchanged.
+
+Both adapters retain the full original rules, source rows, arrival/route
+configuration, artwork and timing aliases. Only their independent planning view
+filters the protected dates, IDs, windows and connections. The editor receives
+supported dates/stops only. Server checks reject operations on protected IDs or
+targeting protected dates, even when a client forges the request. Final validation
+compares protected source and presentation without including their values in
+error messages. Scope and evidence stay private and grant no authentication or
+permission; the ordinary two-editor, source, preservation and transaction checks
+still apply.
+
+This supports later days without flattening or hiding the arrival layout. It
+does not enable arrival-day rescheduling. Source-owned scope preparation and
+real Google/read-back/browser activation remain separate from the synthetic
+adapter, compact reconstruction and generated coordinator checks.

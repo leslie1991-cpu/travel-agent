@@ -329,31 +329,34 @@ function sectionKeys(sections, trip, options) {
   }
   if(options?.source&&sections.itineraryRules?.schedulingRoutes){
     require('./schedule-routes.cjs').validate(sections.itineraryRules.schedulingRoutes);
-    const rules=sections.itineraryRules.scheduling;assert.ok(rules,'Prepared route alternatives need scheduling constraints');
-    assert.ok(!rules.stops.some(stop=>stop.parallelGroup!==undefined&&!['fixed','transfer'].includes(stop.kind)),'Flexible parallel routes need explicit integration: '+trip);
+    let rules=sections.itineraryRules.scheduling;assert.ok(rules,'Prepared route alternatives need scheduling constraints');
     const provider=sections.overview?.mapProvider??'google';
     for(const item of sections.itineraryRules.schedulingRoutes){
-      assert.ok(rules.links.some(link=>link.date===item.date&&link.from===item.from&&link.to===item.to),'Prepared route lacks a verified travel allowance: '+trip);
+      assert.ok(require('./schedule-routes.cjs').path(item).slice(1).every((to,i)=>rules.links.some(link=>link.date===item.date&&link.from===require('./schedule-routes.cjs').path(item)[i]&&link.to===to)),'Prepared route lacks a verified travel allowance: '+trip);
       keys({...item.journey,placement:'start'},'route.journey[]',trip+'/prepared-route');
       journey([{...item.journey,placement:'start'}],trip+'/prepared-route',0,provider);
     }
-    const plan=Object.entries(sections.route??{}).flatMap(([day,route])=>[
+    let plan=Object.entries(sections.route??{}).flatMap(([day,route])=>[
       ...(route.stops??[]).map(stop=>({id:stop.sourcePart?stop.sourceId+'-part-'+stop.sourcePart:stop.sourceId,date:day,start:stop.timing?.start,minutes:stop.timing?.minutes,skipped:stop.scheduleState?.skipped??false})),
+      ...(route.journey??[]).flatMap(group=>(group.meals??[]).map(meal=>({id:meal.id,date:day,start:meal.timing?.start,minutes:meal.timing?.minutes,skipped:false}))),
       ...(route.dinner?[{id:route.dinner.id,date:day,start:route.dinner.timing?.start,minutes:route.dinner.timing?.minutes,skipped:false}]:[])
     ]);
     for(const route of Object.values(sections.route??{}))for(const stop of route.stops??[])assert.equal(stop.parallelGroup,rules.stops.find(rule=>rule.id===(stop.sourcePart?stop.sourceId+'-part-'+stop.sourcePart:stop.sourceId))?.parallelGroup,'Parallel card and constraint groups disagree: '+trip);
+    const scopeTrip={days:[...new Set([...Object.keys(sections.route??{}),...Object.keys(sections.arrival??{})])].map(date=>({date,stops:[]})),sections};
+    const scoped=require('./schedule-scope.cjs').derive(scopeTrip,{rules,plan,templates:sections.itineraryRules.schedulingRoutes});({rules,plan}=scoped);
+    assert.ok(!rules.stops.some(stop=>stop.parallelGroup!==undefined&&!['fixed','transfer'].includes(stop.kind)),'Flexible parallel routes need explicit integration: '+trip);
     // Historical/source feasibility is checked at its recorded evidence time;
     // actual edit application separately requires unexpired evidence now.
     require('./schedule-constraints.cjs').validatePlan(plan,rules,Date.parse(rules.verifiedAt));
-    const separateDinners=Object.values(sections.route??{}).filter(route=>route.dinner).map(route=>route.dinner.id);
-    const fixedParts=Object.fromEntries(Object.values(sections.route??{}).flatMap(route=>(route.stops??[]).filter(stop=>stop.sourcePart).map(stop=>[stop.sourceId+'-part-'+stop.sourcePart,stop.sourceId])));
-    const expected=require('./schedule-routes.cjs').journeys(plan,rules,sections.itineraryRules.schedulingRoutes,{separateDinners,fixedParts});
-    for(const [day,route]of Object.entries(sections.route??{}))assert.ok(require('./itinerary-diff.cjs').digest(route.journey)===require('./itinerary-diff.cjs').digest(expected.get(day)),'Active journeys do not follow the prepared schedule: '+trip);
-    for(const [day,route]of Object.entries(sections.route??{}))for(const group of route.journey??[]){
+    const separateDinners=Object.entries(sections.route??{}).filter(([date,route])=>scoped.scope.supportedDates.includes(date)&&route.dinner).map(([,route])=>route).map(route=>route.dinner.id);
+    const fixedParts=Object.fromEntries(Object.entries(sections.route??{}).filter(([date])=>scoped.scope.supportedDates.includes(date)).flatMap(([,route])=>(route.stops??[]).filter(stop=>stop.sourcePart).map(stop=>[stop.sourceId+'-part-'+stop.sourcePart,stop.sourceId])));
+    const journeyMeals=Object.entries(sections.route??{}).filter(([date])=>scoped.scope.supportedDates.includes(date)).flatMap(([,route])=>(route.journey??[]).flatMap(group=>(group.meals??[]).map(meal=>meal.id)));
+    const expected=require('./schedule-routes.cjs').journeys(plan,rules,scoped.templates,{separateDinners,fixedParts,journeyMeals});
+    for(const [day,route]of Object.entries(sections.route??{}))if(scoped.scope.supportedDates.includes(day))assert.ok(require('./itinerary-diff.cjs').digest(route.journey)===require('./itinerary-diff.cjs').digest(expected.get(day)),'Active journeys do not follow the prepared schedule: '+trip);
+    for(const [day,route]of Object.entries(sections.route??{}))if(scoped.scope.supportedDates.includes(day))for(const group of route.journey??[]){
       const prepared=sections.itineraryRules.schedulingRoutes.find(item=>item.date===day&&item.journey.id===group.id);
       assert.ok(prepared,'Active journey is absent from the retained source route catalog: '+trip);
-      const {placement,sourceOrder,suggestedStart,suggestedArrival,...content}=group;
-      assert.ok(require('./itinerary-diff.cjs').digest(content)===require('./itinerary-diff.cjs').digest(prepared.journey),'Active journey differs from its prepared route content: '+trip);
+      assert.ok(require('./itinerary-diff.cjs').digest(require('./schedule-routes.cjs').content(group))===require('./itinerary-diff.cjs').digest(require('./schedule-routes.cjs').content(prepared.journey)),'Active journey differs from its prepared route content: '+trip);
     }
   }
   const cities = new Set();
