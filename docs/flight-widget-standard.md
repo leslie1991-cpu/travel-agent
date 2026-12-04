@@ -39,6 +39,9 @@ column or wrapping flex group.
 day and Bookings views, all eight combinations of present/missing seat, cabin
 and ticket, unknown cabins, fixed slot order, distinct icons, disabled missing
 links, shared-component delegation, dotted styles and immutable source records.
+Popup regressions also cover original passenger indexes after booking grouping,
+equivalent bilingual cabins and fare suffixes, separate mixed-cabin summaries,
+unknown-cabin isolation and suppression of unverified cabin geometry.
 The existing GitHub Actions website job runs this suite on Node 24. A failure
 must be fixed before the change is released; do not weaken checks to accommodate
 a separate trip-specific template. Browser layout checks remain separate.
@@ -49,9 +52,14 @@ Local inspection: http://127.0.0.1:8080/flight-standard/
 
 Every recorded seat is a compact button, including flights without a verified
 layout. Missing layout data must never change the passenger-row design or
-remove the seating interaction. Every passenger's seat button opens the same
-flight popup, including
-passengers in different booking groups. Do not add a separate Our seats action
+remove the seating interaction. Pass both the original flight index and original
+passenger index from the shared row to the popup, preserving them when booking
+groups reorder the displayed passengers. Passengers with the same recorded cabin
+open the same cabin popup, including passengers in different booking groups.
+Normalize the recorded cabin with the shared cabin formatter, including its
+existing fare-suffix handling; do not infer a missing or unknown cabin. Unknown
+cabins have their own assignment summary and never borrow a known cabin's seats.
+Do not add a separate Our seats action
 or another action row. Pre-trip cards have no seat diagram; recorded seats can
 still open the assignment summary.
 Keep buttons in the existing seat column, with a quiet solid border, shared
@@ -74,8 +82,15 @@ leave other seats neutral, without implying availability. Explicit portrait keys
 may differ from profile IDs and must resolve through the image mapping rather
 than a name match. Preserve passenger rows, references and ticket links.
 
+For a mixed-cabin flight, the current flight-wide `aircraftLayout.seatGroups`
+does not establish each cabin's geometry. Hide the diagram and show only the
+selected cabin's recorded assignments until verified cabin-specific source
+support exists. A known cabin alongside an unknown cabin is also mixed; never
+apply the known cabin's layout to the unknown passenger. Same-cabin flights
+retain their verified diagram. Do not invent layout fields or cabin geometry.
+
 If the layout is unknown, hide the diagram and show only recorded assignments
-in the same popup. Do not draw aisles or neutral seats. If all assignments are
+for the selected cabin in the same popup. Do not draw aisles or neutral seats. If all assignments are
 missing, keep the existing dotted Missing indicators and show no seat buttons.
 Never infer aisle, window or physical adjacency, seat availability, aircraft type
 or cabin layout from seat letters, flight number, or example artwork. Do not

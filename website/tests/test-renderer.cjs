@@ -576,8 +576,8 @@ function checkFlightSeatPopup() {
  const flight={number:'ZZ404',date:'2199-03-05',route:'Origin → Destination',routeZh:'起点 → 终点',aircraftLayout:{seatGroups:[['A','B','C'],['D','E','F']]},travellers:[
   {id:'unmatched-id',portrait:'prepared-face',en:'Example A',zh:'示例甲',seat:'17D',cabin:'Business'},
   {en:'Example B',zh:'示例乙',seat:'17A',cabin:'Business'},
-  {en:'Example C',zh:'示例丙',seat:'18D',cabin:'Economy'},
-  {en:'Example <D>',zh:'示例<丁>'}
+  {en:'Example C',zh:'示例丙',seat:'18D',cabin:'Business'},
+  {en:'Example <D>',zh:'示例<丁>',cabin:'Business'}
  ]};
  const tripData={images:{'prepared-face':{path:'/images/example/portrait.webp',alt:['Prepared portrait','已准备头像']}},sections:{overview:{participants:[]},bookings:{flights:[flight]}}},before=JSON.stringify(tripData);
  const dialogs=[];let focusCount=0;
@@ -591,43 +591,80 @@ function checkFlightSeatPopup() {
  const ctx=renderer(['flightSeatContent','openFlightSeats','flightCabin'],{tripData,document:doc});
  for(const language of ['en','zh-Hans']){
   doc.documentElement.lang=language;
-  const content=ctx.flightSeatContent(flight);
+  const content=ctx.flightSeatContent(flight,0);
   assert.ok(content.indexOf('data-seat="17A"')<content.indexOf('data-seat="17D"'),'Source groups determine seat order');
   assert.ok(content.indexOf('data-seat="17F"')<content.indexOf('data-seat="18A"'),'Only assigned row numbers are expanded');
   assert.equal((content.match(/class="seat-person is-assigned"/g)??[]).length,3);
   assert.equal((content.match(/class="seat-person is-unassigned"/g)??[]).length,9);
   assert.equal((content.match(/class="seat-aisle"/g)??[]).length,2,'Each recorded row has its supplied aisle');
   assert.ok(content.includes('/images/example/portrait.webp'),'Explicit portrait survives unmatched participant ID');
-  const reordered=ctx.flightSeatContent({...flight,aircraftLayout:{seatGroups:[['F','D','E'],['C','A','B']]}});
+  const reordered=ctx.flightSeatContent({...flight,aircraftLayout:{seatGroups:[['F','D','E'],['C','A','B']]}},0);
   const positions=['17F','17D','17E','17C','17A','17B'].map(seat=>reordered.indexOf('data-seat="'+seat+'"'));
   assert.ok(positions.every((position,index)=>position>=0&&(!index||position>positions[index-1])),'Preserve exact group and letter order; never alphabetically infer a layout');
   assert.doesNotMatch(content,/Boeing|Airbus|1-2-1|bookingCode|href=|aisle positions unverified|Available|空座/,'No inferred aircraft, availability, booking or ticket data');
   assert.ok(content.includes(language==='en'?'Aisle':'过道'));
-  ctx.openFlightSeats(0);let dialog=dialogs.at(-1);
+  ctx.openFlightSeats(0,0);let dialog=dialogs.at(-1);
   assert.equal(dialog.open,true);assert.equal(dialog.attributes['aria-labelledby'],'flight-seats-title');
   dialog.closeButton.click();assert.equal(dialog.removed,true);assert.equal(dialog.open,false);
-  ctx.openFlightSeats(0);dialog=dialogs.at(-1);
+  ctx.openFlightSeats(0,0);dialog=dialogs.at(-1);
   dialog.events.click({target:dialog,clientX:50,clientY:50});assert.equal(dialog.open,true,'Clicking dialog padding does not dismiss it');
   dialog.events.click({target:dialog,clientX:0,clientY:0});assert.equal(dialog.removed,true,'Backdrop closes the popup');
  }
  const previousCount=dialogs.length;ctx.openFlightSeats(999);assert.equal(dialogs.length,previousCount);
  assert.equal(focusCount,4,'Closing returns focus to the trigger');
  assert.equal(JSON.stringify(tripData),before,'Seat popup never changes source assignments');
- const pending=ctx.flightSeatContent({...flight,travellers:[{en:'Example',cabin:'Business'}]});assert.equal(pending,'');
+ const pending=ctx.flightSeatContent({...flight,travellers:[{en:'Example',cabin:'Business'}]},0);assert.equal(pending,'');
  for(const invalid of [{...flight,aircraftLayout:undefined},{...flight,scope:'pre-trip'},{...flight,aircraftLayout:{seatGroups:[['A'],['A']]}},{...flight,aircraftLayout:{...flight.aircraftLayout,unexpected:true}},{...flight,travellers:[{seat:'17D'},{seat:'17D'}]},{...flight,travellers:[{seat:'17K'}]}]){
   for(const language of ['en','zh-Hans']){
-   doc.documentElement.lang=language;const fallback=ctx.flightSeatContent(invalid);
+   doc.documentElement.lang=language;const fallback=ctx.flightSeatContent(invalid,0);
    assert.match(fallback,/class="seat-assignment-list"/,'Unknown layouts still show recorded assignments');
    assert.ok(fallback.includes(language==='en'?'layout not verified':'布局尚未核实'));
    assert.doesNotMatch(fallback,/class="seat-layout"|class="seat-aisle"|data-assigned=|data-seat=|href=/,'Fallback never invents geometry or exposes document links');
    for(const person of invalid.travellers.filter(person=>person.seat))assert.ok(fallback.includes(person.seat.replace(/^(\d+)([A-Z])$/,'$1 $2')));
   }
-  tripData.sections.bookings.flights.push(invalid);const count=dialogs.length;ctx.openFlightSeats(tripData.sections.bookings.flights.length-1);assert.equal(dialogs.length,count+1);dialogs.at(-1).close();
+  tripData.sections.bookings.flights.push(invalid);const count=dialogs.length;ctx.openFlightSeats(tripData.sections.bookings.flights.length-1,0);assert.equal(dialogs.length,count+1);dialogs.at(-1).close();
  }
  tripData.sections.bookings.flights.splice(1);assert.equal(JSON.stringify(tripData),before);
+ const mixed={...flight,travellers:[
+  {en:'Business one',zh:'商务甲',seat:'3A',cabin:'Business Class (D)',bookingCode:'GROUP-A'},
+  {en:'Economy one',zh:'经济甲',seat:'17A',cabin:'Economy (X)',bookingCode:'GROUP-B'},
+  {en:'Business two',zh:'商务乙',seat:'3D',cabin:'商务舱',bookingCode:'GROUP-B'},
+  {en:'Economy two',zh:'经济乙',seat:'17D',cabin:'Economy Y',bookingCode:'GROUP-A'},
+  {en:'Unknown one',zh:'未知甲',seat:'18A',cabin:'Unverified fare'},
+  {en:'Unknown two',zh:'未知乙',seat:'18D'}
+ ]},mixedBefore=JSON.stringify(mixed);
+ for(const language of ['en','zh-Hans']){
+  doc.documentElement.lang=language;
+  const business=ctx.flightSeatContent(mixed,0),economy=ctx.flightSeatContent(mixed,1),unknown=ctx.flightSeatContent(mixed,4);
+  assert.equal(ctx.flightSeatContent(mixed,2),business,'Either Business seat opens the identical cabin summary across booking groups');
+  assert.equal(ctx.flightSeatContent(mixed,3),economy,'Either Economy seat opens the identical cabin summary across booking groups');
+  assert.equal(ctx.flightSeatContent(mixed,5),unknown,'Unknown labels remain together without borrowing a known cabin');
+  for(const [content,names,otherNames]of [[business,['Business one','Business two'],['Economy one','Unknown one']],[economy,['Economy one','Economy two'],['Business one','Unknown one']],[unknown,['Unknown one','Unknown two'],['Business one','Economy one']]]){
+   const localNames=name=>language==='en'?name:({'Business one':'商务甲','Business two':'商务乙','Economy one':'经济甲','Economy two':'经济乙','Unknown one':'未知甲','Unknown two':'未知乙'})[name];
+   for(const name of names)assert.ok(content.includes(localNames(name)),'Selected cabin keeps its recorded passengers');
+   for(const name of otherNames)assert.ok(!content.includes(localNames(name)),'Other cabin assignments stay outside this summary');
+   assert.match(content,/class="seat-assignment-list"/);
+   assert.doesNotMatch(content,/class="seat-layout"|class="seat-aisle"|data-seat=|data-assigned=/,'A flight-wide layout cannot claim cabin-specific geometry');
+  }
+  assert.ok(business.includes(language==='en'?' · Business':' · 商务舱'));assert.ok(economy.includes(language==='en'?' · Economy':' · 经济舱'));
+  assert.doesNotMatch(business,/Class|\(D\)|GROUP-A|GROUP-B/);assert.doesNotMatch(economy,/\(X\)|Economy Y|GROUP-A|GROUP-B/);
+  for(const invalidIndex of [-1,99,undefined,1.5])assert.equal(ctx.flightSeatContent(mixed,invalidIndex),'','Invalid passenger scope never falls back to another cabin');
+ }
+ assert.equal(JSON.stringify(mixed),mixedBefore,'Cabin grouping never mutates recorded cabins, passengers, layouts or booking groups');
+ const mixedData={sections:{bookings:{flights:[{...flight,number:'ZZ403',travellers:[]},mixed]}}};
+ const cardContext=renderer(['flightCards','flightPassenger','flightCabin','flightHeading','flightTime','formatTimes','lineIcon','documentLink','externalUrl'],{tripData:mixedData,panel:{addEventListener(){}}});
+ for(const language of ['en','zh-Hans']){
+  cardContext.document.documentElement.lang=language;
+  for(const args of [[],[mixed.date],[mixed.date,mixed.number]]){
+   const card=cardContext.flightCards(...args),indexes=[...card.matchAll(/data-seat-flight="1" data-seat-passenger="(\d+)"/g)].map(match=>Number(match[1]));
+   assert.deepEqual(indexes,[0,3,1,2,4,5],'Day, filtered flight and Bookings views keep original passenger indexes after grouping by reference');
+  }
+ }
+ tripData.sections.bookings.flights.push(mixed);ctx.openFlightSeats(1,1);assert.ok(dialogs.at(-1).innerHTML.includes('经济舱'));assert.ok(!dialogs.at(-1).innerHTML.includes('商务甲'));dialogs.at(-1).close();tripData.sections.bookings.flights.splice(1);
+ const unknownAndKnown={...flight,travellers:[mixed.travellers[0],mixed.travellers[5]]};assert.equal(ctx.flightSeatLayout(unknownAndKnown),null,'An unknown cabin cannot inherit the known cabin layout');
  // Shared spacing now has token bounds and component bindings in check-design.cjs;
  // test-design.cjs proves both cramped and oversized regressions fail those contracts.
- console.log('Verified seat groups retain source order, assigned and neutral seats, explicit portraits, bilingual modal behavior and source immutability; unknown/pre-trip diagrams stay hidden.');
+ console.log('Seat popups retain verified same-cabin geometry and source order, filter mixed cabins across booking groups, isolate unknown cabins, strip fare labels and preserve sources; unverified cabin/pre-trip diagrams stay hidden.');
 }
 
 function checkFlightFinanceAndJourneys() {
@@ -1657,6 +1694,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
      const button=row.match(/<button\b[^>]*class="flight-seat"[^>]*>([\s\S]*?)<\/button>/);
      assert.ok(button,'Recorded seat is a native button');
      assert.match(button[0],/type="button"/);assert.match(button[0],/data-seat-flight="1"/);assert.match(button[0],/aria-haspopup="dialog"/);
+     assert.ok(button[0].includes('data-seat-passenger="'+index+'"'),'Seat action carries the original passenger index');
      assert.match(button[0],/aria-label="[^"]+"/);assert.doesNotMatch(button[0],/role="img"|disabled|tabindex="-1"/,'Native button supports keyboard focus and activation');
      assert.ok(button[1].includes(ctx.lineIcon('seat')));assert.ok(button[1].includes(travellers[index].seat.replace(/^(\d+)([A-Z])$/,'$1 $2')));
     }else{
@@ -1675,13 +1713,13 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  assert.equal(JSON.stringify(tripData),before,'Seat actions preserve all source records');
  const handlers=[],opened=[];
  ctx.panel={addEventListener(type,handler){if(type==='click')handlers.push(handler);}};
- ctx.openFlightSeats=index=>opened.push(index);
+ ctx.openFlightSeats=(index,passengerIndex)=>opened.push([index,passengerIndex]);
  const listenerStart=script.indexOf("panel.addEventListener('click',async event=>{\n const seatButton=");
  assert.ok(listenerStart>=0,'Seat action uses the shared delegated click handler');
  vm.runInContext(script.slice(listenerStart,script.indexOf('\nfunction flightCabin(',listenerStart)),ctx);
  assert.equal(handlers.length,1);
- for(let index=0;index<4;index++)handlers[0]({target:{closest(selector){assert.equal(selector,'[data-seat-flight]');return {dataset:{seatFlight:'1'}};}}});
- assert.deepEqual(opened,[1,1,1,1],'Clicks on every passenger seat route to the same flight popup');
+ for(let index=0;index<4;index++)handlers[0]({target:{closest(selector){assert.equal(selector,'[data-seat-flight]');return {dataset:{seatFlight:'1',seatPassenger:String(index)}};}}});
+ assert.deepEqual(opened,[[1,0],[1,1],[1,2],[1,3]],'Every seat click routes the original flight and passenger indexes');
  console.log('Inline seat buttons passed: original source index, grouped passengers, native accessible actions, delegated routing, unchanged columns and consistent unknown/pre-trip seat actions in both languages and views.');
 }
 

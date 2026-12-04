@@ -53,7 +53,7 @@ const alpha=a.ctx.quizState();assert.equal(alpha.index,0);a.ctx.quizAction('answ
   assert.equal(a.ctx.travellerIdentity('unlinked',['Alex <A>','旅伴0']),lang==='en'?'Alex &lt;A&gt;':'旅伴0','Never infer portrait identity from a matching name');
   const passenger={id:'alpha',en:'Passport Name',zh:'证件姓名',seat:'12A',cabin:'Business'};
   const row=a.ctx.flightPassenger(passenger);assert.match(row,/traveller-identity/);assert.ok(row.includes(lang==='en'?'Passport Name':'证件姓名'),'Keep the flight source name rather than replacing it with the profile name');assert.match(row,/12 A/);
-  const seats=a.ctx.flightSeatContent({date,number:'ZZ123',route:'A to B',routeZh:'甲至乙',aircraftLayout:{seatGroups:[['A','B'],['C','D']]},travellers:[passenger]});assert.match(seats,/traveller-identity/);assert.match(seats,/profile.webp/);
+  const seats=a.ctx.flightSeatContent({date,number:'ZZ123',route:'A to B',routeZh:'甲至乙',aircraftLayout:{seatGroups:[['A','B'],['C','D']]},travellers:[passenger]},0);assert.match(seats,/traveller-identity/);assert.match(seats,/profile.webp/);
   const explicit=a.ctx.flightPassenger({...passenger,id:'different-booking-id',portrait:'portrait'});assert.match(explicit,/profile.webp/,'An explicit prepared portrait does not depend on a profile ID match');
  }
  // Four prepared portraits must survive booking-specific IDs without name inference.
@@ -78,7 +78,7 @@ const alpha=a.ctx.quizState();assert.equal(alpha.index,0);a.ctx.quizAction('answ
  four.panel.querySelectorAll=selector=>selector==='[data-dinner-voters]'?[voters]:[];
  for(const lang of ['en','zh-Hans']){
   four.document.documentElement.lang=lang;
-  const flight=four.ctx.fixture.sections.bookings.flights[0],cards=four.ctx.flightCards(),seats=four.ctx.flightSeatContent(flight),board=four.ctx.quizLeaderboardMarkup();
+  const flight=four.ctx.fixture.sections.bookings.flights[0],cards=four.ctx.flightCards(),seats=four.ctx.flightSeatContent(flight,0),board=four.ctx.quizLeaderboardMarkup();
   four.ctx.renderUserProfile();four.ctx.mountDinnerVotes(fourDinner,date);
   const menuStrip=four.ctx.participantStrip(four.ctx.profileParticipants(),four.ctx.fixture.images);
   for(const [index,person] of four.ctx.fixture.sections.overview.participants.entries()){

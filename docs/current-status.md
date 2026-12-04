@@ -4,9 +4,54 @@ This is the status entry point for PR #11 development, updated 4 December 2026.
 Implementation, installed Google services, real source preparation and published
 website behavior are separate checkpoints. None alone proves full integration.
 
-## Active full-integration run
+## Three-workbook validation, 4 December
 
-The latest run has connected both real trips to the already deployed combined
+The [validation record](three-workbook-validation.md) lists the workbooks, exact
+source-change ranges and remaining data/release gaps.
+
+The current JP3 and CN4 compact sources passed independent paired evaluated
+reads, strict schema, public privacy and full-source preservation. Each has
+104 typed sections across 14 functional tabs; supporting finance, results and
+history tabs remain separate. The confirmed Fuzhou hotel now appears in CN4's
+overnight and journey labels. The 31-cell correction retains the stay lookup
+key, activities, meal/luggage guidance and original booking/finance records;
+old provisional route durations are explicitly unverified. Its exact scoped
+comparison was independently reviewed and accepted by the existing feed.
+
+Registry Users and Profile media now reference the approved, unchanged Dad/Mom
+assets. Shared Website Schema and trip human guides describe the active compact
+sources rather than the retired JSON editing workflow. No finance formula,
+booking document, quiz answer, food vote or itinerary stop was removed or reset.
+
+A native owner-authenticated read verified PNG7's actual 15 tabs, 110 sections,
+five dates and four participant references twice. The private blank-calendar
+preview is compiled from those cells through the shared renderer. It contains
+no invented itinerary or bookings and remains excluded from production discovery
+and service enrollment. All three workbooks have zero frozen columns and 23
+collapsed safe Mandarin column groups. PNG7's actual section/header formatting
+was checked; JP3/CN4 native styling checks sample the first five rows of each
+functional tab. Temporary owner audit helpers were removed and the exact normal
+feed v7 package and deployment restored.
+
+The local preview includes current JP3/CN4 sources and an isolated PNG7 draft.
+Seat buttons now preserve the original passenger index and open the recorded
+cabin's assignment summary. A mixed-cabin flight never borrows a flight-wide
+seat geometry for a different cabin. Verified same-cabin diagrams remain.
+
+This is a source/client validation candidate, **not a completed full-integration
+release**. Real JP3/CN4 itinerary edits remain disabled because verified movement
+constraints are absent. Arrival editing also requires an adapter or an explicit
+source scope protecting the whole arrival date. Four CN4 attraction galleries still need prepared,
+distinct photos: Qingjing Mosque, Hulishan Fortress, Kinmen military history and
+Fujian Tulou. Existing assets cannot honestly supply the approved A/B layout.
+Full browser QA and publisher access to the private evidence remain release
+requirements. A partial phone browser check opened TR174's four-portrait popup
+without overflow; managed Chrome then redirected to its debugging-policy block,
+so browser automation stopped. No merge or Sites publication occurred in this run.
+
+## Earlier service and demo checkpoint
+
+The preceding integration checkpoint connected both real trips to the deployed combined
 Food Votes service. Japan `Trip!A68:E69` and China `Trip!A54:E55` contain the two
 optional lunch/dinner service rows; their End markers moved to rows70 and56.
 Paired complete reads reconstruct all104 logical tables per trip exactly, with
@@ -97,9 +142,10 @@ through the clasp connection returned 403 because that API is disabled for the
 request path. Neither error establishes missing workbook sharing; no permissions
 were changed and no user setup step is required for the working native path.
 
-PNG7 remains a nonrenderable draft. Content preparation, independent source
-review, service enrollment, real saves/browser checks and existing-site
-build/publication remain separate; the published website is unchanged. See the
+PNG7 remains an inactive draft with a private, empty-calendar preview. Content
+preparation, independent source review, service enrollment, real saves/browser
+checks and existing-site publication remain separate; the published website is
+unchanged. See the
 [new-trip lifecycle](shared-trip-data-architecture.md#blank-new-trip-lifecycle).
 
 ## Earlier six-theme checkpoint
