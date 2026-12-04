@@ -26,6 +26,51 @@ function newTripWorkbookExact_(book,tabs,rows){
  for(const item of tabs){const sheet=current.find(value=>value.getSheetId()===item.id&&value.getName()===item.name);if(!sheet)return false;const expected=rows[item.name],width=Math.max(...expected.map(row=>row.length));if(sheet.getLastRow()>expected.length||sheet.getLastColumn()>width)return false;const range=sheet.getRange(1,1,expected.length,width);if(range.getFormulas().some(row=>row.some(Boolean)))return false;const actual=range.getDisplayValues(),padded=expected.map(row=>Array.from({length:width},(_,index)=>row[index]||''));if(JSON.stringify(actual)!==JSON.stringify(padded))return false;}
  return true;
 }
+// Cosmetic only. Native formatting never writes values, changes routes or
+// blocks creation. Inspect live groups first so an uncertain response can retry
+// without duplicate outlines or clearing somebody else's protections.
+function newTripFormat_(book,prepared){
+ try{
+  const props=editorOwner_(),id=book.getId(),sheets=book.getSheets(),byName=Object.fromEntries(sheets.map(sheet=>[sheet.getName(),sheet.getSheetId()]));
+  const binding=tripCreationBinding_(),operations=prepared.formatOperations,groups=prepared.columnGroups;
+  if(id===binding.registry||!Array.isArray(operations)||!Array.isArray(groups)||JSON.stringify(prepared.readOnlySheets)!==JSON.stringify(['Start'])||!Object.hasOwn(byName,'Start'))return 'pending';
+  const key='TRIP_FORMAT_V1_'+id,stamp=ImmediateSchedule.digest({operations,groups,readOnlySheets:prepared.readOnlySheets,byName,startWidths:[180,600]});if(props.getProperty(key)===stamp)return 'complete';
+  const metadata=()=>Sheets.Spreadsheets.get(id,{fields:'sheets(properties(sheetId,gridProperties(frozenRowCount,frozenColumnCount)),columnGroups(range,depth,collapsed),protectedRanges(range,description,warningOnly,editors,unprotectedRanges))'}).sheets||[];
+  const before=metadata(),requests=[],integer=value=>Number.isSafeInteger(value)&&value>=0;
+  const color=value=>{if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value))throw Error('format_invalid');return {red:parseInt(value.slice(1,3),16)/255,green:parseInt(value.slice(3,5),16)/255,blue:parseInt(value.slice(5,7),16)/255};};
+  for(const operation of operations){
+   const sheetId=byName[operation.sheet_title];if(!Number.isSafeInteger(sheetId))throw Error('format_invalid');
+   if(operation.type==='format_cells'){
+    const {start_row,end_row,start_col,end_col}=operation;if(![start_row,end_row,start_col,end_col].every(integer)||end_row<=start_row||end_col<=start_col)throw Error('format_invalid');
+    const format={},fields=[];const set=(path,value)=>{const parts=path.split('.');let target=format;for(const part of parts.slice(0,-1))target=target[part]||(target[part]={});target[parts[parts.length-1]]=value;fields.push('userEnteredFormat.'+path);};
+    for(const [source,target]of [['font_family','textFormat.fontFamily'],['font_size','textFormat.fontSize'],['bold','textFormat.bold'],['vertical_alignment','verticalAlignment'],['wrap_strategy','wrapStrategy']])if(operation[source]!==undefined)set(target,operation[source]);
+    if(operation.background_color!==undefined)set('backgroundColor',color(operation.background_color));if(operation.foreground_color!==undefined)set('textFormat.foregroundColor',color(operation.foreground_color));
+    if(!fields.length)throw Error('format_invalid');requests.push({repeatCell:{range:{sheetId,startRowIndex:start_row,endRowIndex:end_row,startColumnIndex:start_col,endColumnIndex:end_col},cell:{userEnteredFormat:format},fields:fields.join(',')}});
+   }else if(operation.type==='freeze'){
+    if(!integer(operation.frozen_row_count)||operation.frozen_column_count!==0)throw Error('format_invalid');requests.push({updateSheetProperties:{properties:{sheetId,gridProperties:{frozenRowCount:operation.frozen_row_count,frozenColumnCount:0}},fields:'gridProperties.frozenRowCount,gridProperties.frozenColumnCount'}});
+   }else if(operation.type==='resize_dimension'){
+    if(!['ROWS','COLUMNS'].includes(operation.dimension)||![operation.start_index,operation.end_index,operation.pixel_size].every(integer)||operation.end_index<=operation.start_index||operation.pixel_size<1)throw Error('format_invalid');requests.push({updateDimensionProperties:{range:{sheetId,dimension:operation.dimension,startIndex:operation.start_index,endIndex:operation.end_index},properties:{pixelSize:operation.pixel_size},fields:'pixelSize'}});
+   }else throw Error('format_invalid');
+  }
+  const expectedGroups=[];
+  for(const group of groups){
+   const sheetId=byName[group.sheet_title];if(!Number.isSafeInteger(sheetId)||group.dimension!=='COLUMNS'||group.collapsed!==true||!integer(group.start_index)||!integer(group.end_index)||group.end_index<=group.start_index)throw Error('format_invalid');
+   const range={sheetId,dimension:'COLUMNS',startIndex:group.start_index,endIndex:group.end_index},sheet=before.find(value=>value.properties.sheetId===sheetId);if(!sheet)throw Error('format_invalid');
+   const overlaps=(sheet.columnGroups||[]).filter(value=>value.range.startIndex<range.endIndex&&range.startIndex<value.range.endIndex),exact=overlaps.filter(value=>value.depth===1&&value.range.startIndex===range.startIndex&&value.range.endIndex===range.endIndex);
+   if(overlaps.length!==exact.length||exact.length>1)throw Error('format_existing_group');if(!exact.length)requests.push({addDimensionGroup:{range}});requests.push({updateDimensionGroup:{dimensionGroup:{range,depth:1,collapsed:true},fields:'collapsed'}});expectedGroups.push(range);
+  }
+  for(const [column,width]of [[0,180],[1,600]])requests.push({updateDimensionProperties:{range:{sheetId:byName.Start,dimension:'COLUMNS',startIndex:column,endIndex:column+1},properties:{pixelSize:width},fields:'pixelSize'}});
+  const description='Emilie Travel draft summary',safeProtection=value=>value.description===description&&value.range&&Object.keys(value.range).length===1&&value.range.sheetId===byName.Start&&value.warningOnly!==true&&!(value.unprotectedRanges||[]).length&&!(value.editors&&value.editors.domainUsersCanEdit)&&!(value.editors&&value.editors.groups||[]).length&&(value.editors&&value.editors.users||[]).every(email=>email===binding.administrator);
+  const start=before.find(value=>value.properties.sheetId===byName.Start);if(!start)throw Error('format_invalid');const ours=(start.protectedRanges||[]).filter(value=>value.description===description);if(ours.length>1||ours.length&&!safeProtection(ours[0]))throw Error('format_existing_protection');
+  if(!ours.length)requests.push({addProtectedRange:{protectedRange:{range:{sheetId:byName.Start},description,warningOnly:false,editors:{users:[binding.administrator],domainUsersCanEdit:false}}}});
+  Sheets.Spreadsheets.batchUpdate({requests},id);
+  const after=metadata();for(const sheetId of Object.values(byName)){const sheet=after.find(value=>value.properties.sheetId===sheetId);if(!sheet||(sheet.properties.gridProperties.frozenColumnCount||0)!==0)throw Error('format_unverified');}
+  for(const range of expectedGroups){const sheet=after.find(value=>value.properties.sheetId===range.sheetId),matches=(sheet.columnGroups||[]).filter(value=>value.depth===1&&value.range.startIndex===range.startIndex&&value.range.endIndex===range.endIndex&&value.collapsed===true);if(matches.length!==1)throw Error('format_unverified');}
+  const protectedStart=after.find(value=>value.properties.sheetId===byName.Start);if(!(protectedStart.protectedRanges||[]).some(safeProtection))throw Error('format_unverified');
+  props.setProperty(key,stamp);return 'complete';
+ }catch(_){return 'pending';}
+}
+
 function createTrip(request){
  const auth=newTripAdmin_(),props=auth.props,binding=auth.binding;newTripExact_(request,['v','attempt','spec','newUsers']);
  if(request.v!==1||typeof request.attempt!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(request.attempt)||!Array.isArray(request.newUsers)||request.newUsers.length>4)throw Error('new_trip_invalid_request');
@@ -80,6 +125,7 @@ function createTrip(request){
    receipt.state='registry_pending';props.setProperty(key,JSON.stringify(receipt));Sheets.Spreadsheets.batchUpdate({requests},binding.registry);SpreadsheetApp.flush();
   }
   const after=newTripRegistry_(binding.registry),records=after.tables.Trips.slice(1).filter(row=>row[9]===request.spec.slug),expected=NewTripWorkbook.registryRow(request.spec,receipt.workbook,Date.now());if(records.length!==1||expected.some((value,index)=>![5,6].includes(index)&&records[0][index]!==String(value))||request.newUsers.some(user=>after.tables.Users.slice(1).filter(row=>row[0]===user.id&&row[1]===user.name&&row[2]===user.nameZh&&row[3]==='').length!==1))throw Error('new_trip_registry_unverified');
-  receipt.state='draft';props.setProperty(key,JSON.stringify(receipt));return {v:1,attempt:request.attempt,trip:request.spec.slug,status:'draft',workbook:receipt.workbook,url:'https://docs.google.com/spreadsheets/d/'+receipt.workbook+'/edit',formatting:'pending',servicesEnabled:false};
+  if(!newTripWorkbookExact_(book,receipt.tabs,rows))throw Error('new_trip_workbook_unverified');
+  receipt.state='draft';props.setProperty(key,JSON.stringify(receipt));const formatting=newTripFormat_(book,prepared);return {v:1,attempt:request.attempt,trip:request.spec.slug,status:'draft',workbook:receipt.workbook,url:'https://docs.google.com/spreadsheets/d/'+receipt.workbook+'/edit',formatting,sourceVerified:true,sheetCount:receipt.tabs.length,sectionCount:prepared.sections.length,servicesEnabled:false};
  }finally{lock.releaseLock();}
 }
