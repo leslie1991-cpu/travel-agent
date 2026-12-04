@@ -4,7 +4,7 @@ const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'emilie-cutover-'));
 try{
  const directory=path.join(scratch,'packet'),config={registryId:'synthetic-registry-1234567890',aliases:{quiz:{old:'example'},dinner:{},lunch:{}}};
  const result=prepare(directory,config);assert.equal(result.deployed,false);assert.equal(result.releaseCertified,false);
- assert.deepEqual(result.services,['feed','quiz','dinner','lunch']);
+ assert.deepEqual(result.services,['feed','quiz','dinner','lunch','editor']);
  assert.throws(()=>prepare(directory,config),/retained/,'Do not overwrite an earlier handover');
  const manifestFile=path.join(directory,'cutover.json'),originalManifest=fs.readFileSync(manifestFile,'utf8');
  const setup=path.join(directory,'lunch-sync/Setup.gs'),originalSetup=fs.readFileSync(setup,'utf8');
@@ -23,4 +23,4 @@ try{
  assert.throws(()=>prepare(path.join(scratch,'bad'),{...config,aliases:{quiz:{},dinner:{}}}));
  assert.ok(!fs.existsSync(path.join(scratch,'bad')),'Invalid inputs do not create partial packages');
 }finally{fs.rmSync(scratch,{recursive:true,force:true});}
-console.log('Coordinated service package passed: four isolated fresh packages, wrong-profile and stale-receipt rejection, immutable prior bundles, no deployment claim.');
+console.log('Coordinated service package passed: five isolated fresh packages including the authenticated editor, wrong-profile and stale-receipt rejection, immutable prior bundles, no deployment claim.');

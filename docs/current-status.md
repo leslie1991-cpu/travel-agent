@@ -18,7 +18,7 @@ Keep this summary current when new evidence supersedes an older blocker.
 | Quiz | Local progress and v2 acknowledged service code exist. Earlier-fingerprint summaries now have a separate Previous versions disclosure and never enter current standings. A source-owned reset epoch rejects stale uploads and isolates local progress. Both real result tabs were read directly and contain headers only; zero score rows needed deletion after Leslie's reset authorization. Six-theme/epoch candidates are staged privately, not written to active catalogs. Shared Schema A81:C82 was appended/read back. Existing endpoints alone do not prove the new service/client upgrade, reset activation or cross-device behavior; rendered QA remains pending. |
 | Food choices | Shared lunch/dinner UI and isolated result writers exist. Explicit per-meal trip aliases now preserve existing ballots during compact-source cutover; owner routing helpers and separate one-file lunch/dinner packages are implemented/tested. No new endpoint or vote was written. Google activation/browser verification remain pending. |
 | Flight check-in | Split per-passenger control: Sheet-owned airline link before completion, prepared ticket PDF after completion or inactive if absent; adjacent manual tick with device-local persistence. Airline URLs were read back in both M5 cells; dummy Flight services and Schema A71:C73 are prepared. No automatic airline action or completion write-back; browser QA remains pending. |
-| Scheduling | Demo Plan moves/skips and the separate legacy adapters retain their existing tests. A compact same-day adapter coordinates typed base/card/meal/journey clocks without reading legacy itinerary JSON; generated RPC tests cover its physical atomic source/history writes, two-editor auth, formulas, retry and Undo. Compact structural planning now prepares moves/reordering/skips and a marker-relative source/layout/history batch, with synthetic exact reconstruction tests. It has no authenticated coordinator, Undo or accepted source-pin transition yet and performs no Google writes. Optional source-only Schedule fields keep older 104-section manifests unchanged. Real-trip rich layouts, verified constraints, Google activation and browser checks remain pending. Backup selection/swapping stays disabled. |
+| Scheduling | Demo/legacy and compact same-day adapters retain their tests. The optional compact structural coordinator now supports source-prepared moves, reorder and reversible skips with bounded v2 history, retries/cancellation and guarded server Undo. Separate dinner widgets preserve choices, stay on their own day and update their return journey with meal timing. Generated authenticated RPC tests exercise actual physical section resizing plus source/layout/history in one batch for two fictional editor accounts, including separate dinners. Optional downstream readers retain the reviewed root and derive protected journal pins; the feed independently replays operations, and the build importer verifies authority/protection/history. All remain unactivated. Fresh live Planning reads confirm both trips lack Schedule fields. Rich arrival/split/parallel structural layouts, actual constraints, Google and browser verification remain pending. Backup selection/swapping stays disabled. |
 | Japan migration | All 104 logical content tables and the structural layout passed complete paginated Google read-back and exact literal comparison. The standalone reader reconstructs all 7,998 source leaves, with no legacy itinerary/cache reads. A final Website Data read still matched the original paired source. Finance export!B2 now preserves the exact original M20 formula, with identical evaluated values. Legacy M20 remains unchanged for compatibility. Registry changes four public portrait projections while original trip media remain preserved. The actual normalized envelope passes the feed adapter; two independent final compact reads and an additional whole-domain read match exactly. Deployment, automatic refresh, browser QA and coordinated production source cutover remain pending. The development importer now selects compact sections. See the later consolidation record. |
 | China migration | All eight days remain in 104 typed sections across 14 compact domains. The approved 1–1–5 itinerary is saved; the deployed reviewed-migration reader accepted paired complete reads and returns the exact candidate. Confirmed bookings/finance/media remain protected. Private Preferences and Plan history bring the total to 29 tabs; temporary staging tabs were removed. Legacy Website Data remains frozen for other service dependencies and M17 finance. Sites publication and browser QA are pending. |
 | Japan cleanup | Eighteen Prototype tabs were previously deleted. Subsequently renamed all 107 Migration-prefixed tabs, added the query-linked Finance export, and deleted five obsolete view/template/local Registry tabs after checking dependencies and shared Registry equality. That intermediate 115-tab state was superseded by the compact consolidation below; the Dashboard chart is retained. Website Data stays unchanged for deployed legacy readers; no false complete-retirement claim. |
@@ -34,12 +34,19 @@ Private local capture paths are not evidence access for Work Chat. A completed
 release handover needs an exact candidate SHA, fresh source checks, trusted
 baseline/approval provenance, publisher access and actual verification outcomes.
 
-Coordinated upgrade packaging now freshly builds the feed plus isolated quiz,
-dinner and lunch projects in one immutable, byte-verified private bundle. Its
+Coordinated upgrade packaging now freshly builds the feed, isolated quiz,
+dinner/lunch projects and separate authenticated owner editor in one immutable,
+byte-verified private bundle. Its
 checks reject stale receipts and mismatched Setup.gs service profiles; the
 checkout SHA/dirty state is explicit. It does not deploy Google projects, review
 Service routes, switch sources or certify the full integration release. See
 [shared routing](registry-service-routing.md#activation-and-proof).
+
+The shared Website Schema A86:C88 was appended/read back on 4 December for
+structural v2 history, protected journal pin transitions and the unactivated
+source/Google/browser requirements. Existing A83:C85 and the A1 header were
+retained. Fresh Planning A:B reads list no Schedule fields in either real trip;
+no itinerary evidence, result rows or finance values were written.
 
 Superseded plans and status reports are indexed in [history](history.md), with
 immutable full text in Git and short compatibility pointers at their old URLs.
@@ -51,6 +58,33 @@ generated mirror was synchronized. Regression cases now live in
 `website/tests/`, with data-only reusable fixtures and automatic suite discovery;
 `website/scripts/test-website.cjs` remains the existing command. Approved artwork,
 private source evidence, application data and memory automation are retained.
+
+Integration verification checkpoint (4 December 2026): independent complete reads
+of both trips' 14 domains matched, reconstructing all 104 logical tables per
+trip. Current Source layout pins matched the reviewed routing. Strict source
+schema, public privacy, preservation against the retained migration captures and
+the additional populated-source-field-loss check passed. Shared Trips, Users,
+Profile media and Service routes matched their follow-up reads; one quota-limited
+route read was retained as failed evidence and replaced by an explicit successful
+follow-up. No itinerary, booking, finance, result or routing cells were written.
+
+Actual feed replies for both trips match those fresh public projections. Actual
+quiz v2 requests still return invalid_request, while the preserved legacy aliases
+return five catalog entries. This is a verified deployment/protocol mismatch,
+not working score synchronization. Food and authenticated scheduling endpoints
+remain absent. The existing feed lacks the new structural/private-review
+capabilities; preparing a new package does not change that installation.
+
+The real source-driven bilingual render audit now passes 46 view/theme round
+trips. Its boundary-day contract has been corrected for the approved quiz plus
+two topic controls, retaining additional source articles inside the last panel.
+Mutation tests still reject missing retained articles or the last-day quiz. The
+migration read-back helper also now handles plain connector arrays explicitly,
+without confusing them with the JavaScript Array.values method. Neither check
+establishes browser geometry, real Google writes, production activation or a
+certified complete-integration handover. Arrival/split/parallel and retained
+journey-meal structural adapters, verified constraints, two-account authenticated
+activation, result-service upgrades and host/browser checks remain outstanding.
 
 The three-pass documentation consolidation uses one root AGENTS.md for repository
 and website instructions, one shared-data contract including Registry Trips and

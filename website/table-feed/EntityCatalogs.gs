@@ -1,5 +1,6 @@
 // Dependency-scoped result catalogs. No time-based scoring/content cache and no
-// advanced Sheets API reads. Both snapshots read current bounded display cells.
+// advanced Sheets API reads in ordinary mode. Optional scheduling authority uses
+// separate read-only history/protection checks. Catalog snapshots stay scoped.
 function entityCatalogCells_(book,name,rowLimit=20000,columnLimit=32){
  const sheet=book.getSheetByName(name);if(!sheet)throw Error('table_source_unavailable');
  const rows=sheet.getLastRow(),columns=sheet.getLastColumn();
@@ -16,6 +17,7 @@ function entityCatalogSnapshot_(trip,book,config,kind){
 }
 function entityCatalog_(trip,book,config,kind){
  if(!['quiz','food'].includes(kind))throw Error('table_source_invalid');
- const initialConfig=JSON.stringify(config),first=entityCatalogSnapshot_(trip,book,config,kind),second=entityCatalogSnapshot_(trip,book,config,kind);
- if(first.revision!==second.revision||initialConfig!==JSON.stringify(tableConfig_(trip)))throw Error('source_changed');return second.data;
+ const initialConfig=JSON.stringify(config),scheduling=typeof tableScheduleContext_==='function'?tableScheduleContext_(trip,config):null,selected=scheduling?scheduling.config:config;
+ const first=entityCatalogSnapshot_(trip,book,selected,kind),second=entityCatalogSnapshot_(trip,book,selected,kind),fresh=tableConfig_(trip),again=typeof tableScheduleContext_==='function'?tableScheduleContext_(trip,fresh):null;
+ if(first.revision!==second.revision||initialConfig!==JSON.stringify(fresh)||JSON.stringify(selected)!==JSON.stringify(again?again.config:fresh)||JSON.stringify(scheduling)!==JSON.stringify(again))throw Error('source_changed');return second.data;
 }

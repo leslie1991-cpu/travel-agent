@@ -260,3 +260,48 @@ it into a public feed/result deployment. Do not retain duplicate generated .gs
 modules when using the combined file. Existing properties/history remain intact.
 Google deployment, real read-back, owner-protection behavior, the two accounts and
 browser/host verification remain distinct activation requirements.
+
+## Optional compact structural coordinator
+
+The compact time adapter above remains separate. A second, explicitly gated path
+uses `entity-structural-transactions.cjs` and `entity-structural-write-plan.cjs`
+for supported evidence-prepared flexible sources. It retains the shared editor
+RPC request shape, real Google identity checks, coordinator lock, protection and
+maintenance policy. Its v2 journal records exact operations, inverse operations,
+source/layout transitions and affected-table guards. It prepares/read-backs the
+journal, then commits all physical resizing, typed source cells, Source layout
+and the committed marker in one Sheets batch. Timeouts retain the same request;
+cancellation cannot undo a committed save. Undo is a new constrained transaction,
+never a browser-provided inverse, and conservatively blocks any changed affected
+table. Unrelated changes outside those tables survive.
+
+The reviewed Registry/private root pin stays unchanged during a schedule edit.
+Optional reader authority is the private `TABLE_SCHEDULING_EDITORS` JSON allowlist
+(maximum two actual Google emails), not a public profile or Sheet-provided name.
+`ScheduleTransitions.gs` checks the fixed history and whole-sheet coordinator
+protections, including no extra editors/groups/domain exceptions. It derives a
+connected committed journal suffix from that reviewed root. Older prefixes stay
+intact when a later root is independently reviewed; history is never reset.
+The authenticated editor uses its existing independently configured EDITOR_EDITORS.
+
+The feed additionally requires a stored trusted manifest/full-source baseline
+and independently recomputes the exact operations, inverse guards and resulting
+source revisions. It accepts only fresh matching paired reads equal to that
+replay. A changed checksum, matching layout or declared actor cannot authorize
+unrelated data. Refresh the unchanged source once with the new reader to retain
+its manifest in private state before structural activation; never reconstruct a
+missing historical manifest from current data. Public output remains unchanged.
+The optional importer uses private `EMILIE_SCHEDULING_EDITORS` for the same
+authority/protection checks and binds the reviewed root/history into its private
+snapshot. Result catalogs recheck both root and derived configuration across
+their paired scoped reads. None of these readers edits the source or Registry.
+
+Only after the coordinated downstream review, set `EDITOR_COMPACT_MODE=structural`
+and the explicit operator receipt `EDITOR_STRUCTURAL_READER_READY=true`, alongside
+the existing reviewed immediate-enable/protection settings. This receipt records
+an operator check; setting it is not evidence that downstream deployment worked.
+The normal default stays time-only. Do not activate against current JP3/CN4:
+fresh Planning reads have no Schedule fields, and arrival/split/parallel source layouts still need
+integration. Complete actual two-account writes/read-back, expiry/conflict/retry/
+Undo, host refresh and browser checks before enabling users. These configuration
+names and code tests do not establish a completed integration release.

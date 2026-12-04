@@ -23,7 +23,7 @@ function read(envelope,{publicFlightDetails=false}={}){
  const record=registry.read(registry.canonicalRows(envelope.registryTrips),{now:Date.parse(envelope.retrievedAt)}).find(r=>r.key===envelope.trip);assert.ok(record&&record.recordType==='trip'&&record.spreadsheet===envelope.workbook,'Registry workbook mapping changed');
  const result=reader.compile(manifest,envelope.tabs,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance});
  reader.validatePublic(result.public,{includePublicFlightDetails:publicFlightDetails===true});
- const source={version:format,manifestDigest:envelope.manifestDigest,workbook:envelope.workbook,tripSource:{trips:{[envelope.trip]:result.source}},tables:envelope.tabs,registryTrips:envelope.registryTrips,sharedProfiles:envelope.sharedProfiles??null,linkedFinance:envelope.linkedFinance??null};
+ const source={version:format,manifestDigest:envelope.manifestDigest,manifestTable:envelope.manifestTable,workbook:envelope.workbook,tripSource:{trips:{[envelope.trip]:result.source}},tables:envelope.tabs,registryTrips:envelope.registryTrips,sharedProfiles:envelope.sharedProfiles??null,linkedFinance:envelope.linkedFinance??null};
  const data=result.public.trips[envelope.trip];
  return {trip:envelope.trip,source,data,revision:digest(data),sourceRevision:digest(source),retrievedAt:envelope.retrievedAt,publicFlightDetails:publicFlightDetails===true,report:{legacyRowsRead:false,sharedAssetProjectionChanges:result.sharedAssetProjectionChanges}};
 }
@@ -68,6 +68,7 @@ function prepare(first,second,baseline,{now=Date.now(),publicFlightDetails=false
 function validateSourceState(value){
  if(value.source?.version!==format)return legacy.validateSourceState(value);
  assert.equal(digest(value.source),value.sourceRevision,'Stored entity source digest mismatch');assert.ok(value.source.tripSource?.trips?.[value.trip],'Missing stored full-source trip');
+ if(value.source.manifestTable)assert.equal(digest(reader.readManifest(value.source.manifestTable)),value.source.manifestDigest,'Stored layout differs from its reviewed pin');
 }
 // Explicitly installed, digest-bound source revisions are distinct from routine
 // refreshes. The owner reviews the exact comparison before installing a review;
@@ -105,4 +106,4 @@ function reviewedMigration(first,second,baseline,review,{now=Date.now(),publicFl
  enforcePreservation(report,review.approval);return b;
 }
 function response(value,trip,revision){if(value.source?.version===format)reader.validatePublic({trips:{[trip]:value.data}},{includePublicFlightDetails:value.publicFlightDetails===true});return legacy.response(value,trip,revision);}
-module.exports={resultConnections:require('./registry-service-routes.cjs').read,format,describe,read,sourceLosses,prepare,reviewedMigration,validateMigrationReview,reviewDigest:review=>digest(validateMigrationReview(review)),tripSourceDigest:value=>digest(value.source.tripSource),validateSourceState,registrationTrips:require('./entity-feed-registration.cjs').trips,registrationPlan:require('./entity-feed-registration.cjs').plan,state:legacy.state,response,catalogDescribe:catalogs.describe,catalogRead:catalogs.read,manifestDigest:table=>digest(reader.readManifest(table)),compactGroups:(manifest,names)=>require('./workbook-compact.cjs').groupsFor(manifest.physical,names),compactRead:(manifest,sheets,names)=>require('./workbook-compact.cjs').split(manifest,sheets,names)};
+module.exports={resultConnections:require('./registry-service-routes.cjs').read,format,describe,read,sourceLosses,prepare,reviewedMigration,validateMigrationReview,reviewDigest:review=>digest(validateMigrationReview(review)),tripSourceDigest:value=>digest(value.source.tripSource),validateSourceState,registrationTrips:require('./entity-feed-registration.cjs').trips,registrationPlan:require('./entity-feed-registration.cjs').plan,state:legacy.state,response,catalogDescribe:catalogs.describe,catalogRead:catalogs.read,manifestDigest:table=>digest(reader.readManifest(table)),compactGroups:(manifest,names)=>require('./workbook-compact.cjs').groupsFor(manifest.physical,names),compactRead:(manifest,sheets,names)=>require('./workbook-compact.cjs').split(manifest,sheets,names),digest,scheduleRecord:value=>require('./entity-structural-transactions.cjs').validRecord(value),schedulePin:(...args)=>require('./entity-schedule-transitions.cjs').pin(...args),scheduleAccept:(...args)=>require('./entity-schedule-transitions.cjs').accept(...args)};

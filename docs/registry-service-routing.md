@@ -110,6 +110,15 @@ setup copied into the wrong service package. It performs no Google operations.
 A dirty-checkout package is preparation only; regenerate from the clean tested
 candidate for owner transfer. This package is not a certified release packet.
 
+The bundle also includes the separate authenticated owner editor, with its two
+HTML files and USER_ACCESSING manifest. Never paste it into a public feed/result
+project. Its structural controls stay disabled until verified constraints and
+the downstream journal-reader cutover pass. See the optional compact structural
+coordinator in [scheduling transactions](scheduling-transactions.md#optional-compact-structural-coordinator).
+That path retains the independently reviewed root pin; everyday supported
+scheduling does not require editing another Registry row or uploading new code.
+Both live trips still lack Schedule fields, so this is not an activation claim.
+
 At the coordinated owner step, preserve existing deployment URLs, private
 properties, original result identities/history and feed state. Upgrade the
 existing feed and quiz projects together; independently identify any existing

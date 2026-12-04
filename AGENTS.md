@@ -239,6 +239,13 @@ review; never infer approval from current content or retire a dependent legacy
 reader merely because metadata exists. Activate Registry-mode imports and the
 separate result projects together after their documented Google/release gates.
 
+Optional compact structural scheduling keeps the reviewed root pin and derives
+only protected, authorized committed journal transitions. Follow the structural
+coordinator section in scheduling-transactions.md: the feed independently replays
+from its trusted stored layout/full source; importer/result readers verify private
+authority and protection. Never adopt a matching current layout as its own review,
+reset history or enable this code without source/Google/browser verification.
+
 CN4's approved 4 December itinerary revision is active in the compact Sheets and
 read-only Google feed. Preferences and Plan history are private supporting tabs,
 excluded from the source manifest/public projection. Keep selected itinerary

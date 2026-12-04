@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {check}=require('../scripts/apps-script-syntax.cjs');
 function packageEditor(generated,directory){
- const files=['Validators.gs','Schedule.gs','TableSchedule.gs','EntityTimeSchedule.gs','TableSources.gs','EntitySources.gs','Code.gs'];
+ const files=['Validators.gs','Schedule.gs','TableSchedule.gs','EntityTimeSchedule.gs','EntityStructural.gs','TableSources.gs','EntitySources.gs','EntityTransitions.gs','Code.gs'];
  const source=files.map(file=>fs.readFileSync(path.join(generated,file),'utf8')).join('\n\n');
  check(source,'Consolidated authenticated editor');
  if((source.match(/function doGet\(/g)||[]).length!==1||/function doPost\(/.test(source))throw Error('Unexpected editor HTTP handlers');
@@ -10,7 +10,7 @@ function packageEditor(generated,directory){
  if(manifest.webapp?.executeAs!=='USER_ACCESSING'||!manifest.oauthScopes.includes('https://www.googleapis.com/auth/userinfo.email')||manifest.oauthScopes.some(scope=>scope.includes('/auth/drive')))throw Error('Unexpected editor identity/permissions');
  fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'Code.gs'),source);
  for(const file of ['Editor.html','ImmediateEditor.html','appsscript.json','URL-LICENSE.txt'])fs.copyFileSync(path.join(generated,file),path.join(directory,file));
- const receipt={format:'authenticated-editor-package-v1',codeSha256:crypto.createHash('sha256').update(source).digest('hex'),compactMode:'same-day-time-only'};
+ const receipt={format:'authenticated-editor-package-v1',codeSha256:crypto.createHash('sha256').update(source).digest('hex'),compactMode:'time-and-structural-gated'};
  fs.writeFileSync(path.join(directory,'package.json'),JSON.stringify(receipt,null,2)+'\n');return receipt;
 }
 if(require.main===module){

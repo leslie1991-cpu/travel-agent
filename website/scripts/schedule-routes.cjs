@@ -21,18 +21,19 @@ const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3));
 const copy=value=>JSON.parse(JSON.stringify(value));
 const order=(a,b)=>minutes(a.start)-minutes(b.start)||a.id.localeCompare(b.id);
 function clock(value){assert.ok(Number.isSafeInteger(value)&&value>=0&&value<1440,'Revised journey crosses the day boundary');return String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');}
-function journeys(plan,rules,templates){
+function journeys(plan,rules,templates,{separateDinners=[]}={}){
  const result=new Map();
  for(const day of rules.days){
   const active=plan.filter(stop=>stop.date===day.date&&!stop.skipped).sort((a,b)=>minutes(a.start)-minutes(b.start)||a.id.localeCompare(b.id));
-  const all=plan.filter(stop=>stop.date===day.date).sort(order);
+  const all=plan.filter(stop=>stop.date===day.date&&!separateDinners.includes(stop.id)).sort(order);
   const points=[day.startPoint,...active.map(stop=>stop.id),day.endPoint],groups=[];
   for(let i=1;i<points.length;i++){
    const template=templates.find(item=>item.date===day.date&&item.from===points[i-1]&&item.to===points[i]);assert.ok(template,'Replacement journey is not prepared for this change');
    const link=rules.links.find(item=>item.date===day.date&&item.from===points[i-1]&&item.to===points[i]);assert.ok(link,'Replacement travel allowance is unknown');
    const end=i===points.length-1,start=i===1;
    const departure=end?minutes(active.at(-1).start)+active.at(-1).minutes:minutes(active[i-1].start)-link.minutes;
-   groups.push({...copy(template.journey),placement:start?'start':end?'end':'before',...(!start&&!end?{sourceOrder:all.findIndex(stop=>stop.id===active[i-1].id)+1}:{}),suggestedStart:clock(departure),...(end?{suggestedArrival:clock(departure+link.minutes)}:{})});
+   const dinner=!end&&separateDinners.includes(active[i-1].id);
+   groups.push({...copy(template.journey),placement:start?'start':end?'end':dinner?'dinner':'before',...(!start&&!end&&!dinner?{sourceOrder:all.findIndex(stop=>stop.id===active[i-1].id)+1}:{}),suggestedStart:clock(departure),...(end?{suggestedArrival:clock(departure+link.minutes)}:{})});
   }
   result.set(day.date,groups);
  }

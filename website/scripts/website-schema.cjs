@@ -337,11 +337,15 @@ function sectionKeys(sections, trip, options) {
       keys({...item.journey,placement:'start'},'route.journey[]',trip+'/prepared-route');
       journey([{...item.journey,placement:'start'}],trip+'/prepared-route',0,provider);
     }
-    const plan=Object.entries(sections.route??{}).flatMap(([day,route])=>(route.stops??[]).map(stop=>({id:stop.sourceId,date:day,start:stop.timing?.start,minutes:stop.timing?.minutes,skipped:stop.scheduleState?.skipped??false})));
+    const plan=Object.entries(sections.route??{}).flatMap(([day,route])=>[
+      ...(route.stops??[]).map(stop=>({id:stop.sourceId,date:day,start:stop.timing?.start,minutes:stop.timing?.minutes,skipped:stop.scheduleState?.skipped??false})),
+      ...(route.dinner?[{id:route.dinner.id,date:day,start:route.dinner.timing?.start,minutes:route.dinner.timing?.minutes,skipped:false}]:[])
+    ]);
     // Historical/source feasibility is checked at its recorded evidence time;
     // actual edit application separately requires unexpired evidence now.
     require('./schedule-constraints.cjs').validatePlan(plan,rules,Date.parse(rules.verifiedAt));
-    const expected=require('./schedule-routes.cjs').journeys(plan,rules,sections.itineraryRules.schedulingRoutes);
+    const separateDinners=Object.values(sections.route??{}).filter(route=>route.dinner).map(route=>route.dinner.id);
+    const expected=require('./schedule-routes.cjs').journeys(plan,rules,sections.itineraryRules.schedulingRoutes,{separateDinners});
     for(const [day,route]of Object.entries(sections.route??{}))assert.ok(require('./itinerary-diff.cjs').digest(route.journey)===require('./itinerary-diff.cjs').digest(expected.get(day)),'Active journeys do not follow the prepared schedule: '+trip);
     for(const [day,route]of Object.entries(sections.route??{}))for(const group of route.journey??[]){
       const prepared=sections.itineraryRules.schedulingRoutes.find(item=>item.date===day&&item.journey.id===group.id);

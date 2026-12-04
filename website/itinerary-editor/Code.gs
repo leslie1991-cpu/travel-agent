@@ -21,10 +21,13 @@ function editorBook_(trip) {
   const configured=JSON.parse(properties.getProperty('TABLE_TRIPS')||'{}')[trip];
   if(configured?.sourceFormat==='normalized-entity-tables-v1'){
     if(typeof entityTableConfig_!=='function')throw Error('Compact editor reader upgrade is required');
-    const config=entityTableConfig_(trip),book=SpreadsheetApp.openById(config.workbook),manifestTable=entityTableBatch_(config.workbook,[config.manifestSheet])[config.manifestSheet];
+    const rootConfig=entityTableConfig_(trip),book=SpreadsheetApp.openById(rootConfig.workbook),structural=properties.getProperty('EDITOR_COMPACT_MODE')==='structural';
+    if(structural&&(typeof EntityStructural==='undefined'||typeof entityTableScheduleContext_!=='function'||properties.getProperty('EDITOR_STRUCTURAL_READER_READY')!=='true'))throw Error('Structural reader/coordinator cutover is not reviewed');
+    const context=structural&&book.getSheetByName('Schedule History')?entityTableScheduleContext_(trip,rootConfig,JSON.parse(properties.getProperty('EDITOR_EDITORS')||'[]')):null;
+    const config=context?context.config:rootConfig,manifestTable=entityTableBatch_(config.workbook,[config.manifestSheet])[config.manifestSheet];
     const description=EntityTimeSchedule.source.describe(manifestTable,config.manifestDigest);
     if(!description.manifest.physical||description.manifest.trip!==trip)throw Error('Compact editor source is not prepared');
-    return {id:config.workbook,book,trip,table:true,entity:true,config,domains:Object.keys(description.manifest.physical.groups),policy:properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS')==='true'};
+    return {id:config.workbook,book,trip,table:true,entity:true,structural,rootConfig,config,domains:Object.keys(description.manifest.physical.groups),policy:properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS')==='true'};
   }
   const config=typeof tableConfig_==='function'?tableConfig_(trip):null;
   if(config){const book=SpreadsheetApp.openById(config.workbook),tab=book.getSheetByName('Plan');if(!tab)throw new Error('Plan tab missing');return {id:config.workbook,book,tab,trip,table:true,policy:properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS')==='true'};}
@@ -36,8 +39,9 @@ function editorBook_(trip) {
   if (!tab) throw new Error('Website Data tab missing');
   return {id:entries[0][6],book,tab,trip,policy:properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS') === 'true'};
 }
-function editorAdapter_(book){return book.entity?EntityTimeSchedule.factory(Date.now(),{publicFlightDetails:book.policy}):book.table?TableSchedule.factory(Date.now(),{publicFlightDetails:book.policy}):ImmediateSchedule.factory(book.trip||'',book.policy);}
+function editorAdapter_(book){return book.structural?{describe:source=>Object.assign({},EntityStructural.planner.describe(source,{now:Date.now(),publicFlightDetails:book.policy}),{mode:'flexible'})}:book.entity?EntityTimeSchedule.factory(Date.now(),{publicFlightDetails:book.policy}):book.table?TableSchedule.factory(Date.now(),{publicFlightDetails:book.policy}):ImmediateSchedule.factory(book.trip||'',book.policy);}
 function editorRows_(book) {
+  if(book.structural){const context=book.book.getSheetByName('Schedule History')?entityTableScheduleContext_(book.trip,book.rootConfig,JSON.parse(editorOwner_().getProperty('EDITOR_EDITORS')||'[]')):null;return entityTableReadConfig_(book.trip,context?context.config:book.rootConfig);}
   if(book.entity)return EntityTimeSchedule.encode(entityTableRead_(book.trip));
   if(book.table)return TableSchedule.encode(tableRead_(book.trip));
   return Sheets.Spreadsheets.Values.get(book.id,"'Website Data'!A:AF",{
@@ -125,7 +129,7 @@ function editorHistory_(book) {
   const rows=Sheets.Spreadsheets.Values.get(book.id,"'Schedule History'!A:F",{valueRenderOption:'UNFORMATTED_VALUE'}).values||[];
   if(JSON.stringify(rows[0])!==JSON.stringify(EDITOR_HISTORY_HEADERS))throw new Error('Schedule History headers changed');
   return rows.slice(1).map((row,index)=>{
-    let record;try{record=ImmediateSchedule.validRecord(JSON.parse(row[5]));}catch(_){throw new Error('Schedule history integrity failed');}
+    let record;try{const parsed=JSON.parse(row[5]);record=parsed.v===2&&typeof EntityStructural!=='undefined'?EntityStructural.transactions.validRecord(parsed):ImmediateSchedule.validRecord(parsed);}catch(_){throw new Error('Schedule history integrity failed');}
     if(row[0]!==record.id||row[1]!==record.trip||row[2]!==record.requestHash||row[3]!==record.createdAt||row[4]!==record.state)throw new Error('Schedule history columns disagree');
     return {record,index:index+1};
   });
@@ -171,17 +175,17 @@ function getImmediateEditor(trip) {
   const rows=editorRows_(book),adapter=editorAdapter_(book);
   const result=adapter.describe(rows);
   result.actorKey=ImmediateSchedule.digest({trip,email:Session.getActiveUser().getEmail().trim().toLowerCase()});
-  const historyRows=book.entity?editorRows_(book):null;
-  result.history=editorHistory_(book).filter(item=>item.record.trip===trip&&item.record.state==='committed').map(item=>({id:item.record.id,createdAt:item.record.createdAt,undoOf:item.record.undoOf,cells:book.entity?EntityTimeSchedule.labels(historyRows,item.record.writes):item.record.writes.map(write=>editorCell_(write.row,write.column))}));
+  const historyRows=book.entity&&!book.structural?editorRows_(book):null;
+  result.history=editorHistory_(book).filter(item=>item.record.trip===trip&&item.record.state==='committed'&&(book.structural?item.record.v===2:item.record.v===1)).map(item=>({id:item.record.id,createdAt:item.record.createdAt,undoOf:item.record.undoOf,cells:book.structural?item.record.guards.map(guard=>guard.table):book.entity?EntityTimeSchedule.labels(historyRows,item.record.writes):item.record.writes.map(write=>editorCell_(write.row,write.column))}));
   return result;
 }
 function saveImmediateEditor(request) {
   editorOwner_();const lock=LockService.getScriptLock();
   if(!lock.tryLock(10000))throw new Error('Another scheduling save is in progress. Retry the same request.');
   try{
-    const book=editorBook_(request&&request.trip),storage=editorStorage_(book);
+    const book=editorBook_(request&&request.trip),storage=book.structural?editorStructuralStorage_(book):editorStorage_(book);
     const actor=ImmediateSchedule.digest({trip:request.trip,email:Session.getActiveUser().getEmail().trim().toLowerCase()});
-    return ImmediateSchedule.run(storage,editorAdapter_(book),request,actor);
+    return book.structural?EntityStructural.transactions.run(storage,request,actor,{now:Date.now(),publicFlightDetails:book.policy}):ImmediateSchedule.run(storage,editorAdapter_(book),request,actor);
   }finally{lock.releaseLock();}
 }
 // Manual operator setup, never invoked by doGet or a browser RPC. Run only after
@@ -212,6 +216,29 @@ function cancelImmediateEditor(request) {
   try{
     const book=editorBook_(request&&request.trip);
     const actor=ImmediateSchedule.digest({trip:request.trip,email:Session.getActiveUser().getEmail().trim().toLowerCase()});
-    return ImmediateSchedule.cancel(editorStorage_(book),request,actor);
+    return book.structural?EntityStructural.transactions.cancel(editorStructuralStorage_(book),request,actor,{now:Date.now(),publicFlightDetails:book.policy}):ImmediateSchedule.cancel(editorStorage_(book),request,actor);
   }finally{lock.releaseLock();}
+}
+
+// Resolves current physical markers and complete formulas for every resized
+// section; the source/layout and committed history marker share ONE Google batch.
+function editorStructuralStorage_(book){
+ const storage=editorStorage_(book);
+ storage.commit=(record,candidate,planning)=>{
+  const before=editorRows_(book),names=book.domains.map(name=>book.config.tablePrefix+name),loaded=entityTableBatch_(book.id,[...names,book.config.manifestSheet]);
+  const physical=Object.fromEntries(book.domains.map((name,index)=>[name,loaded[names[index]]])),description=EntityStructural.source.describe(before.manifestTable,before.manifestDigest);
+  const changed=EntityStructural.source.compactGroups(description.manifest,record.guards.map(guard=>guard.table)).map(name=>book.config.tablePrefix+name),touched=[...changed,book.config.manifestSheet];
+  const formulaReply=Sheets.Spreadsheets.Values.batchGet(book.id,{ranges:touched.map(name=>"'"+name.replace(/'/g,"''")+"'"),valueRenderOption:'FORMULA'});
+  if(formulaReply.valueRanges?.length!==touched.length)throw Error('Complete structural formula reads unavailable');
+  const formulas=Object.fromEntries(touched.map((name,index)=>[name,formulaReply.valueRanges[index].values||[]])),metadata=Object.fromEntries([...names,book.config.manifestSheet].map(name=>{
+   const sheet=book.book.getSheetByName(name);if(!sheet)throw Error('Structural source sheet disappeared');return [name,{id:sheet.getSheetId(),rows:sheet.getMaxRows(),columns:sheet.getMaxColumns()}];
+  }));
+  const entries=editorHistory_(book).filter(item=>item.record.id===record.id);if(entries.length!==1)throw Error('Prepared structural history changed');
+  const stored=entries[0].record,history={sheetId:book.book.getSheetByName(EDITOR_HISTORY_TAB).getSheetId(),row:entries[0].index,record:stored,current:[stored.id,stored.trip,stored.requestHash,stored.createdAt,stored.state,JSON.stringify(stored)]};
+  const batch=EntityStructural.writer.plan(before,planning,candidate,{physical,layout:loaded[book.config.manifestSheet],formulas,metadata,history,manifestSheet:book.config.manifestSheet,prefix:book.config.tablePrefix},{now:Date.now(),publicFlightDetails:book.policy});
+  editorImmediateGuard_(book);
+  if(EntityStructural.source.read(editorRows_(book),{publicFlightDetails:book.policy}).sourceRevision!==record.transition.beforeSourceRevision)throw Error('Structural source changed immediately before commit');
+  Sheets.Spreadsheets.batchUpdate({requests:batch.requests},book.id);
+ };
+ return storage;
 }

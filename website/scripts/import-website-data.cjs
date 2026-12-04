@@ -81,7 +81,9 @@ function sourceDigest(sheets) {
     if(route){
       const entity=require('./entity-sheet-source.cjs');entity.config(route,spreadsheet,registrySpreadsheet);
       assert.equal(sheets[key]?.sourceFormat,route.sourceFormat,'Snapshot uses retired trip source: '+key);
-      assert.equal(require('./itinerary-diff.cjs').digest(sheets[key].manifest),route.manifestDigest,'Snapshot layout differs from reviewed routing');
+      const pin=sheets[key].scheduling;
+      if(pin){assert.equal(pin.rootManifest,route.manifestDigest,'Scheduling evidence has a different reviewed root');require('./entity-schedule-authority.cjs').validate(pin,sheets[key].manifest);}
+      else assert.equal(require('./itinerary-diff.cjs').digest(sheets[key].manifest),route.manifestDigest,'Snapshot layout differs from reviewed routing');
     }
     if(sheets[key]?.sourceFormat==='normalized-entity-tables-v1') require('./entity-sheet-source.cjs').compile(sheets[key]);
     else assert.ok(Array.isArray(sheets[key]) && sheets[key].length, 'Missing trip source for ' + key);
@@ -99,7 +101,8 @@ function freshReadTime(value) {
 }
 
 async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetchImpl = fetch,
-  sources = require('./sheet-source-routing.json'), sourceMode = process.env.EMILIE_SOURCE_MODE || 'static' } = {}) {
+  sources = require('./sheet-source-routing.json'), sourceMode = process.env.EMILIE_SOURCE_MODE || 'static',
+  schedulingEditors = process.env.EMILIE_SCHEDULING_EDITORS ? JSON.parse(process.env.EMILIE_SCHEDULING_EDITORS) : undefined } = {}) {
   assert.ok(token, 'Set GOOGLE_SHEETS_ACCESS_TOKEN or pass a Sheets snapshot file');
   assert.ok(['static','registry'].includes(sourceMode),'Unknown source-routing mode');
 
@@ -125,6 +128,12 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
     assert.equal(result.valueRanges?.length,ranges.length,'Incomplete entity source response');
     return result.valueRanges.map(value=>{assert.ok(Array.isArray(value.values)&&value.values.length,'Missing entity source table');return value.values;});
   }
+  async function getMetadata(spreadsheet){
+    const endpoint=new URL('https://sheets.googleapis.com');endpoint.pathname='/v4/spreadsheets/'+spreadsheet;
+    endpoint.searchParams.set('fields','sheets(properties(sheetId,title),protectedRanges(range,description,warningOnly,unprotectedRanges,editors))');
+    const response=await fetchImpl(endpoint,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
+    assert.ok(response.ok,'Cannot verify scheduling protection metadata');return response.json();
+  }
 
   let registry,pastTrips,sourceRouting;
   if(sourceMode==='registry'){
@@ -138,7 +147,7 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
   const itineraries = await Promise.all(readRegistry(registry).map(async ({ key, spreadsheet }) => {
     if(Object.hasOwn(sources,key)) {
       const entity=require('./entity-sheet-source.cjs'),route=entity.config(sources[key],spreadsheet,registrySpreadsheet);
-      return [key,await entity.load(route,{getRows,getRanges,trip:key})];
+      return [key,await entity.load(route,{getRows,getRanges,getMetadata,trip:key,schedulingEditors})];
     }
     assert.notEqual(sourceMode,'registry','Registered source cannot fall back to Website Data');
     const rows = await getRows(spreadsheet, "'Website Data'!A:AF", key + ' Website Data');

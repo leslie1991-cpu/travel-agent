@@ -157,8 +157,10 @@ codec is not evidence that the live trips have constraints.
 
 The compact same-day adapter and its Google transport are documented in
 [scheduling transactions](scheduling-transactions.md#optional-compact-entity-time-adapter).
-It retains the existing conservative shape gates, and cannot yet apply structural
-moves/skips or arrival-layout edits. No real opening hours, ferry services,
+It retains the existing conservative shape gates. The separate optional compact
+structural coordinator now supports prepared simple-layout moves/skips under
+[its activation contract](scheduling-transactions.md#optional-compact-structural-coordinator);
+arrival/rich-layout structural integration remains unfinished. No real opening hours, ferry services,
 transport buffers or endpoints have been inferred from planning allowances.
 
 Run the read-only `entity-schedule-readiness.cjs --source <private-envelope.json>`

@@ -8,8 +8,8 @@ physical.Plan.splice(3,0,[],[]); // Marker-relative positions, never cached offs
 physical.Plan.splice(physical.Plan.findIndex(row=>row[0]==='End section'&&row[1]==='Plan'),0,[],[],[]);
 const metadata=Object.fromEntries([...Object.keys(physical),'Source layout'].map((name,i)=>[name,{id:i+1,rows:name==='Source layout'?e.manifestTable.length:physical[name].length,columns:64}])),changed=compact.groupsFor(manifest.physical,revision.changedTables);
 const formulas=Object.fromEntries(changed.map(name=>[name,clone(physical[name])]));formulas['Source layout']=clone(e.manifestTable);
-const body={v:2,kind:'structural-schedule',id:'synthetic-structural-00001',trip:'example',actor:'a'.repeat(64),requestHash:digest({request,actor:'a'.repeat(64)}),createdAt:new Date(now).toISOString(),transition:revision.transition};
-const record={...body,state:'prepared',proof:digest(body)},history={sheetId:100,row:1,record,current:[record.id,record.trip,record.requestHash,record.createdAt,'prepared',JSON.stringify(record)]};
+const command={v:1,trip:'example',attempt:'synthetic-structural-00001',before:request.before,action:{kind:'apply',operations:request.operations}};
+const record=require('../scripts/entity-structural-transactions.cjs').prepare(e,command,'a'.repeat(64),[],options).record,history={sheetId:100,row:1,record,current:[record.id,record.trip,record.requestHash,record.createdAt,'prepared',JSON.stringify(record)]};
 const context={physical,layout:e.manifestTable,formulas,metadata,history},frozen=clone(context),batch=writer.plan(e,request,revision.candidate,context,options);
 assert.equal(batch.writesEnabled,false);assert.equal(batch.sourceRevision,revision.transition.afterSourceRevision);assert.ok(batch.requests.some(r=>r.insertDimension));assert.ok(batch.requests.some(r=>r.deleteDimension));
 assert.equal(batch.requests.at(-1).updateCells.range.sheetId,100,'The journal commit marker is in the same batch after all source/layout changes');assert.deepEqual(context,frozen,'Planning never mutates the source');

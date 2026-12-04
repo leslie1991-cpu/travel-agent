@@ -92,7 +92,7 @@ function readback(bundle,rows,trip,captures){
  assert.deepEqual(Object.keys(captures).sort(),Object.keys(expected).sort(),'Missing/unexpected migration read-back tables');
  for(const [title,want]of Object.entries(expected)){
   const capture=assemble(captures[title]);assert.ok(isDeepStrictEqual(capture.chips??{},{}),'Unexpected smart chips in literal migration cells');
-  const actual=capture.values??capture;assert.equal(actual.length,want.length,'Migration read-back row count changed');
+  const actual=Array.isArray(capture)?capture:capture.values;assert.equal(actual.length,want.length,'Migration read-back row count changed');
   const table=actual.map((row,r)=>{
    assert.ok(row.length<=want[r].length,'Unexpected migration read-back columns');
    const values=Array.from({length:want[r].length},(_,c)=>{const value=row[c]??'';assert.ok(typeof value==='string'||typeof value==='number'&&Number.isFinite(value),'Invalid migration read-back cell');return String(value);});

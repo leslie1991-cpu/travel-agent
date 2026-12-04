@@ -35,6 +35,8 @@ assert.throws(()=>mergeCandidates(rows,'example',[['reorder-flights',reordered],
 const {readback}=require('../scripts/workbook-migration-bundle.cjs');
 const captures=Object.fromEntries(Object.entries(sheetTables(bundle)).map(([title,values])=>[title,[{content:[{type:'text',text:JSON.stringify({values,chips:{}})}]}]]));
 assert.deepEqual(readback(bundle,rows,'example',captures).report,report);
+const bareCaptures=Object.fromEntries(Object.entries(sheetTables(bundle)).map(([title,values])=>[title,[{content:[{type:'text',text:JSON.stringify(values)}]}]]));
+assert.deepEqual(readback(bundle,rows,'example',bareCaptures).report,report,'Plain connector arrays must be verified as rows, never their Array.values method');
 const missingRead=structuredClone(captures);delete missingRead[Object.keys(missingRead)[0]];assert.throws(()=>readback(bundle,rows,'example',missingRead),/read-back tables/);
 const coerced=structuredClone(captures),key='Migration Plan',values=JSON.parse(coerced[key][0].content[0].text);values.values[1][3]='9:00am';coerced[key][0].content[0].text=JSON.stringify(values);assert.throws(()=>readback(bundle,rows,'example',coerced),/differs from prepared/);
 const redacted=structuredClone(captures),privateTitle='Migration Passengers',privateRow=JSON.parse(redacted[privateTitle][0].content[0].text),sentinel='DO-NOT-LOG-SYNTHETIC-PRIVATE-VALUE';privateRow.values[1][1]=sentinel;redacted[privateTitle][0].content[0].text=JSON.stringify(privateRow);

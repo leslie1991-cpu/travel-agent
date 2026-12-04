@@ -1,10 +1,12 @@
-// Prepare all four isolated Google services together. Never deploy or activate.
+// Prepare four public services and the separate authenticated editor together.
+// Never deploy or activate.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const {packageFeed,packageQuiz,packageFood}=require('./package-entities.cjs');
 const {writeRegistrySetup,registrySetupSource}=require('./package-setup.cjs');
+const {packageEditor}=require('../itinerary-editor/package.cjs');
 const {check}=require('../scripts/apps-script-syntax.cjs');
-const names={feed:'compact-feed',quiz:'quiz-sync',dinner:'dinner-sync',lunch:'lunch-sync'};
+const names={feed:'compact-feed',quiz:'quiz-sync',dinner:'dinner-sync',lunch:'lunch-sync',editor:'owner-editor'};
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 function configuration(value){
  assert.deepEqual(Object.keys(value).sort(),['aliases','registryId']);
@@ -12,7 +14,7 @@ function configuration(value){
  for(const kind of ['quiz','dinner','lunch'])registrySetupSource(kind,value.registryId,value.aliases[kind]);
  return value;
 }
-function filesFor(kind){return ['Code.gs','appsscript.json','URL-LICENSE.txt','upgrade.json',...(kind==='feed'?[]:['Setup.gs'])];}
+function filesFor(kind){return kind==='editor'?['Code.gs','appsscript.json','URL-LICENSE.txt','package.json','Editor.html','ImmediateEditor.html']:['Code.gs','appsscript.json','URL-LICENSE.txt','upgrade.json',...(kind==='feed'?[]:['Setup.gs'])];}
 function verify(directory){
  const receipt=JSON.parse(fs.readFileSync(path.join(directory,'cutover.json'),'utf8'));
  assert.deepEqual(Object.keys(receipt).sort(),['configuration','files','format','source']);
@@ -30,15 +32,23 @@ function verify(directory){
  for(const [kind,name]of Object.entries(names)){
   const folder=path.join(directory,name),source=fs.readFileSync(path.join(folder,'Code.gs'),'utf8');
   check(source,'Cutover '+kind);
-  const upgrade=JSON.parse(fs.readFileSync(path.join(folder,'upgrade.json'),'utf8'));
+  const upgrade=JSON.parse(fs.readFileSync(path.join(folder,kind==='editor'?'package.json':'upgrade.json'),'utf8'));
   assert.equal(upgrade.codeSha256,hash(source),'Stale upgrade receipt');
-  assert.equal(upgrade.format,kind==='feed'?'entity-feed-upgrade-v1':kind==='quiz'?'entity-quiz-upgrade-v1':'entity-food-upgrade-v1');
+  assert.equal(upgrade.format,kind==='editor'?'authenticated-editor-package-v1':kind==='feed'?'entity-feed-upgrade-v1':kind==='quiz'?'entity-quiz-upgrade-v1':'entity-food-upgrade-v1');
   const manifest=JSON.parse(fs.readFileSync(path.join(folder,'appsscript.json'),'utf8'));
+  if(kind==='editor'){
+   assert.equal(manifest.webapp.executeAs,'USER_ACCESSING','Editor must run as its authenticated user');
+   assert.ok(manifest.oauthScopes.includes('https://www.googleapis.com/auth/userinfo.email'));
+   assert.ok(!manifest.oauthScopes.some(scope=>scope.includes('/auth/drive')),'Editor must not gain private Drive scopes');
+   assert.equal(upgrade.compactMode,'time-and-structural-gated');assert.match(source,/function editorStructuralStorage_\(/);
+   continue;
+  }
   assert.ok(manifest.oauthScopes.includes('https://www.googleapis.com/auth/script.scriptapp'));
   if(kind==='feed'){
    assert.ok(manifest.oauthScopes.includes('https://www.googleapis.com/auth/spreadsheets.readonly'));
    assert.ok(!manifest.oauthScopes.includes('https://www.googleapis.com/auth/spreadsheets'));
    assert.match(source,/function tablePrivateReview_\(/);
+   assert.match(source,/function tableScheduleRefresh_\(/);
   }else{
    if(kind!=='quiz')assert.equal(upgrade.meal,kind);
    assert.equal(fs.readFileSync(path.join(folder,'Setup.gs'),'utf8'),registrySetupSource(kind,receipt.configuration.registryId,receipt.configuration.aliases[kind]),'Wrong service setup');
@@ -52,13 +62,15 @@ function prepare(directory,config){
  const root=path.resolve(__dirname,'../..');
  const source={sha:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),dirty:!!execFileSync('git',['status','--porcelain','--untracked-files=normal'],{cwd:root,encoding:'utf8'}).trim()};
  execFileSync(process.execPath,[path.join(__dirname,'build-entities.cjs')],{stdio:'pipe'});
+ execFileSync(process.execPath,[path.resolve(__dirname,'../itinerary-editor/build.cjs')],{stdio:'pipe'});
  fs.mkdirSync(path.dirname(directory),{recursive:true});
  const stage=fs.mkdtempSync(path.join(path.dirname(directory),'.cutover-'));
  try{
   const generated=path.join(__dirname,'generated/entities');
   for(const [kind,name]of Object.entries(names)){
    const target=path.join(stage,name);
-   if(kind==='feed')packageFeed(generated,target);
+   if(kind==='editor')packageEditor(path.resolve(__dirname,'../itinerary-editor/generated'),target);
+   else if(kind==='feed')packageFeed(generated,target);
    else{
     if(kind==='quiz')packageQuiz(generated,target);else packageFood(generated,target,kind);
     writeRegistrySetup(target,kind,config.registryId,config.aliases[kind]);

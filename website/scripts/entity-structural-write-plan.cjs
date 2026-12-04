@@ -58,10 +58,9 @@ function plan(before,request,candidate,context,options){
  // Require a previously stored, exact prepared journal record. The coordinator
  // authenticates its actor and authorizes this request; this helper cannot do so.
  assert.ok(history&&Number.isSafeInteger(history.sheetId)&&history.sheetId>=0&&!ids.has(history.sheetId)&&Number.isSafeInteger(history.row)&&history.row>=1,'A distinct prepared history row is required');
- const record=history.record;assert.ok(record?.v===2&&record.kind==='structural-schedule'&&record.state==='prepared'&&record.trip===before.trip,'Invalid structural history record');
- assert.equal(Object.keys(record).sort().join(),'actor,createdAt,id,kind,proof,requestHash,state,transition,trip,v','Unexpected structural history fields');assert.ok(typeof record.createdAt==='string'&&/^\d{4}-\d\d-\d\dT.*Z$/.test(record.createdAt)&&Number.isFinite(Date.parse(record.createdAt)),'Invalid history timestamp');
- assert.match(record.id??'',/^[A-Za-z0-9-]{16,80}$/);assert.match(record.actor??'',/^[a-f0-9]{64}$/);assert.equal(record.requestHash,digest({request,actor:record.actor}));assert.deepEqual(record.transition,checked.transition,'History is bound to a different source change');
- const body={...record};delete body.proof;delete body.state;assert.equal(record.proof,digest(body),'History proof changed');
+ const record=require('./entity-structural-transactions.cjs').validRecord(history.record);assert.ok(record.v===2&&record.state==='prepared'&&record.trip===before.trip,'Invalid structural history record');
+ assert.deepEqual(request,{v:1,before:record.request.before,operations:record.operations},'History is bound to a different operation');assert.deepEqual(record.transition,checked.transition,'History is bound to a different source change');
+ assert.deepEqual(record.guards,checked.changedTables.map(table=>({table,after:digest(candidate.tabs[table])})),'Undo guards differ from committed tables');
  const expected=[record.id,record.trip,record.requestHash,record.createdAt,'prepared',JSON.stringify(record)];assert.deepEqual(history.current,expected,'Prepared history changed before batch planning');
  const committed={...record,state:'committed'},text=JSON.stringify(committed);assert.ok(text.length<=42000,'Structural history needs a bounded archival format');
  requests.push({updateCells:{range:{sheetId:history.sheetId,startRowIndex:history.row,endRowIndex:history.row+1,startColumnIndex:4,endColumnIndex:6},rows:[{values:[literal('committed'),literal(text)]}],fields:'userEnteredValue'}});

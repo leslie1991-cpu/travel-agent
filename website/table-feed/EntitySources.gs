@@ -22,7 +22,8 @@ function tableBatch_(workbook,names){
 
 function tableRead_(trip){
  const config=tableConfig_(trip);if(!config)throw Error('not_configured');
- return tableReadConfig_(trip,config);
+ const scheduling=typeof tableScheduleContext_==='function'?tableScheduleContext_(trip,config):null;
+ return tableReadConfig_(trip,scheduling?scheduling.config:config);
 }
 function tableReadConfig_(trip,config){
  const book=config.workbook,registry=config.registry,manifestTable=tableBatch_(book,[config.manifestSheet])[config.manifestSheet],description=TableFeed.describe(manifestTable,config.manifestDigest);

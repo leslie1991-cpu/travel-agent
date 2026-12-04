@@ -122,11 +122,25 @@ the source/layout batch. Synthetic transport tests apply these actual requests
 and reconstruct the exact candidate after read-back, including blank-row insertion,
 section growth/shrink and failure without partial changes.
 
-This is batch preparation only: neither module calls Google or authenticates an
-editor. The existing live coordinator accepts v1 time journals; the proposed v2
-structural record is not wired into it. Authenticated structural commit/retry,
-bounded history/Undo, source-pin transitions accepted by feed/result readers and
-real-trip rich-layout support remain Codex work. No structural transaction was
-saved to a real trip. Current missing prepared constraints remain separate source
-responsibilities. Do not ask a publisher to finish this code or treat the planner's
-output as a release approval.
+The planners remain pure. The optional `entity-structural-transactions.cjs`
+coordinator now supplies bounded v2 preparations, exact actor/request-bound retry,
+cancellation, atomic commit/read-back and compensating Undo. Reverse operations
+come from server history; affected-table guards refuse intervening edits, while
+unrelated table/dependency changes survive. The generated authenticated Google
+editor connects this coordinator to the physical source/layout/history batch.
+It never updates the reviewed root or clears old history.
+
+Downstream code follows [structural transaction activation](scheduling-transactions.md#optional-compact-structural-coordinator).
+The feed independently replays committed operations from its trusted stored
+layout/full-source baseline. Import/result readers check protected history and
+private authority before accepting derived layout pins. These are implemented
+and tested paths, not actual Google activation. Separate dinner widgets now join
+the constrained plan without becoming duplicate dated stops. Their choices and
+content remain immutable, their clocks and hotel return update together, and
+dinner cannot skip or change dates. A separate dinner follows the day's active
+cards; changes that would put a card after it require a supported presentation
+and currently fail. Synthetic coverage includes actual generated authenticated
+RPCs, atomic physical writes, journal acceptance and Undo for this shape.
+Rich arrival/split/parallel structural layouts remain Codex work, and both real trips still
+lack prepared verified constraints. No structural transaction was saved to a
+real trip. Do not flatten source content or treat these tests as release approval.

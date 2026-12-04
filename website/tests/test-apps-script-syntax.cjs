@@ -15,7 +15,7 @@ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'emilie-feed-package-'));
 try{
  const generated=path.join(temp,'generated'),target=path.join(temp,'upgrade');fs.mkdirSync(generated);fs.mkdirSync(target);
  fs.writeFileSync(path.join(generated,'Validators.gs'),bundle('entity-table-feed','TableFeed',{discover:true}));
- for(const [from,to]of [['EntitySources.gs','TableSources.gs'],['Code.gs','Code.gs'],['EntityRegistration.gs','Registration.gs'],['SourceMigration.gs','SourceMigration.gs']])fs.copyFileSync(path.resolve(__dirname,'../table-feed',from),path.join(generated,to));
+ for(const [from,to]of [['EntitySources.gs','TableSources.gs'],['Code.gs','Code.gs'],['EntityRegistration.gs','Registration.gs'],['SourceMigration.gs','SourceMigration.gs'],['ScheduleTransitions.gs','ScheduleTransitions.gs']])fs.copyFileSync(path.resolve(__dirname,'../table-feed',from),path.join(generated,to));
  fs.copyFileSync(path.resolve(__dirname,'../table-feed/appsscript.json'),path.join(generated,'appsscript.json'));fs.writeFileSync(path.join(generated,'URL-LICENSE.txt'),'Synthetic test license');
  fs.writeFileSync(path.join(target,'Setup.gs'),'Owner setup remains unchanged');fs.writeFileSync(path.join(target,'baseline.json'),'Private baseline remains unchanged');
  const receipt=packageFeed(generated,target),source=fs.readFileSync(path.join(target,'Code.gs'),'utf8');
@@ -35,14 +35,14 @@ try{
  assert.equal(fs.readFileSync(path.join(reviewedTarget,'Code.gs'),'utf8'),reviewedSource,'Invalid review must retain the usable package');
  const quizGenerated=path.join(generated,'quiz'),quizTarget=path.join(temp,'quiz-upgrade');fs.mkdirSync(quizGenerated);
  for(const file of ['Validators.gs','TableSources.gs','URL-LICENSE.txt'])fs.copyFileSync(path.join(generated,file),path.join(quizGenerated,file));
- for(const file of ['EntityCatalogs.gs','QuizSetup.gs','ResultRegistration.gs'])fs.copyFileSync(path.resolve(__dirname,'../table-feed',file),path.join(quizGenerated,file));
+ for(const file of ['EntityCatalogs.gs','QuizSetup.gs','ResultRegistration.gs','ScheduleTransitions.gs'])fs.copyFileSync(path.resolve(__dirname,'../table-feed',file),path.join(quizGenerated,file));
  for(const file of ['Code.gs','appsscript.json'])fs.copyFileSync(path.resolve(__dirname,'../quiz-sync',file),path.join(quizGenerated,file));
  const quizReceipt=packageQuiz(generated,quizTarget),quizSource=fs.readFileSync(path.join(quizTarget,'Code.gs'),'utf8');
  assert.equal((quizSource.match(/function doGet\(/g)||[]).length,1);assert.equal((quizSource.match(/function doPost\(/g)||[]).length,1);assert.doesNotMatch(quizSource,/function installTripRegistration\(/);assert.match(quizSource,/function configureTableQuiz_\(/);assert.match(quizSource,/function qTripIdentity\(/);
  for(const meal of ['lunch','dinner']){
   const mealGenerated=path.join(generated,meal),mealTarget=path.join(temp,meal+'-upgrade');fs.mkdirSync(mealGenerated);
   for(const file of ['Validators.gs','TableSources.gs','URL-LICENSE.txt'])fs.copyFileSync(path.join(generated,file),path.join(mealGenerated,file));
-  for(const file of ['EntityCatalogs.gs','FoodSetup.gs','ResultRegistration.gs'])fs.copyFileSync(path.resolve(__dirname,'../table-feed',file),path.join(mealGenerated,file));
+  for(const file of ['EntityCatalogs.gs','FoodSetup.gs','ResultRegistration.gs','ScheduleTransitions.gs'])fs.copyFileSync(path.resolve(__dirname,'../table-feed',file),path.join(mealGenerated,file));
   for(const file of ['Code.gs','appsscript.json'])fs.copyFileSync(path.resolve(__dirname,'../dinner-voting',file),path.join(mealGenerated,file));
   const mealReceipt=packageFood(generated,mealTarget,meal),mealSource=fs.readFileSync(path.join(mealTarget,'Code.gs'),'utf8');
   assert.equal(mealReceipt.meal,meal);assert.equal(mealReceipt.codeSha256,crypto.createHash('sha256').update(mealSource).digest('hex'));
