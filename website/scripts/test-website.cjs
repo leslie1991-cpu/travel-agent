@@ -138,7 +138,7 @@ async function main() {
           'A design failure must retain the last good generated files');
       } finally { fs.writeFileSync(sourceFile, validSource); }
       try {
-        const photoGroups = 'const photoGroups=[...groups.values()].filter(group=>tripData.images[group.key].path!==primaryPhotoPath);';
+        const photoGroups = 'const photoGroups=[...groups.values()].filter(group=>photoPathIdentity(tripData.images[group.key].path)!==primaryIdentity);';
         assert.ok(validSource.includes(photoGroups), 'Gallery mutation must exercise the current renderer');
         fs.writeFileSync(sourceFile, validSource.replace(photoGroups, photoGroups.replace(';', '.slice(1);')));
         const incompleteGallery = spawnSync(process.execPath, [path.join(app, 'scripts/prepare-release.cjs'), first, second,
