@@ -16,3 +16,10 @@ for(const meal of ['quiz','lunch','dinner']){
 }
 assert.throws(()=>setupSource('feed',{example:route},{}),/Unknown/);
 console.log('Result-service setup passed: exact explicit routing/aliases, fresh manifest pins, no copy-time initialization or activation and rejected stale/ambiguous mappings.');
+
+const foodCalls=[],foodContext=vm.createContext({FOOD_COMBINED_SERVICE:true,connectFoodRegistryResults_:(...args)=>foodCalls.push(args),installResultRegistration:()=>foodCalls.push('install')});
+const foodAliases={lunch:{old:'example'},dinner:{previous:'example'}};
+vm.runInContext(registrySetupSource('food',route.registry,foodAliases),foodContext);assert.equal(foodCalls.length,0);foodContext.connectSharedFoodRegistry();
+assert.deepEqual(JSON.parse(JSON.stringify(foodCalls)),[[route.registry,foodAliases],'install']);
+foodContext.FOOD_COMBINED_SERVICE=false;assert.throws(()=>foodContext.connectSharedFoodRegistry(),/wrong_result_service/);
+assert.throws(()=>registrySetupSource('food',route.registry,{lunch:{}}));

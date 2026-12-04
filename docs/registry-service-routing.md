@@ -15,7 +15,7 @@ Registry, not another itinerary source. Image files remain GitHub assets.
 | Table prefix | Empty for the compact template |
 | Manifest digest | Independently reviewed structural pin |
 | Finance sheet, Finance cell | Original evaluated finance binding, both present or both empty |
-| Quiz, Dinner, Lunch | Explicit Enabled or Disabled for each separate result service |
+| Quiz, Dinner, Lunch | Explicit Enabled or Disabled for each logical result service |
 | Review state | Prepared, Reviewed or Paused |
 
 Only Reviewed rows can be used. Prepared preserves an unactivated candidate;
@@ -53,9 +53,9 @@ query/export binding still needs resolution before that legacy tab can retire.
 
 ## Result services
 
-Generated entity quiz, dinner and lunch packages include ResultRegistration.gs.
-Each remains its own Google project with its own fixed writable result tab and
-existing aliases/history. Set up the shared Registry once with the generated
+Generated entity quiz and food packages include ResultRegistration.gs.
+Quiz retains its own project; one combined Food Votes project serves lunch and
+dinner through separate meal scopes, fixed result tabs and existing aliases/history. Set up the shared Registry once with the generated
 owner wrapper. It calls `connectRegistryResults_` with the Registry ID and
 separately verified legacy aliases, then `installResultRegistration`.
 
@@ -79,12 +79,11 @@ Generate the one-time owner setup with:
 node website/table-feed/package-setup.cjs --registry quiz <registry-id> <verified-aliases.json> <private-output>
 ```
 
-Use dinner/lunch for their separate projects. Generated result manifests include
-script.scriptapp for the owner trigger; initial authorization is still needed.
-The wrapper refuses the wrong service profile. Set MEAL_KIND=lunch in the
-separate lunch project's private properties before running its wrapper; do not
-change an existing dinner project into a lunch writer. The quiz and dinner
-projects retain their existing profiles and unrelated properties.
+Use `food` with an aliases object containing separate `lunch` and `dinner` maps
+for the combined project. Its `connectSharedFoodRegistry` verifies both scopes
+atomically and installs one trigger. Generated manifests include script.scriptapp;
+initial owner authorization remains necessary. Legacy single-meal wrappers remain
+supported; preserve their profiles, URLs and unrelated properties.
 Subsequent trips need Registry rows and reviewed workbook preparation, not new
 code or pasted per-trip IDs. The separate feed registration still needs its
 reviewed private baseline, as described in entity-table-source.md.
@@ -102,7 +101,8 @@ node website/table-feed/package-cutover.cjs --config /private/registry-config.js
 node website/table-feed/package-cutover.cjs --verify /private/new-cutover
 ```
 
-The builder freshly generates all four isolated services, their manifests,
+The builder freshly generates four packages (feed, quiz, combined food and
+authenticated editor), their manifests,
 licenses, upgrade receipts and guarded result Setup.gs files. It records the
 checkout SHA and dirty state, hashes every deployment file and refuses to replace
 an existing bundle. Verification catches stale receipts, changed files and a
@@ -110,7 +110,7 @@ setup copied into the wrong service package. It performs no Google operations.
 A dirty-checkout package is preparation only; regenerate from the clean tested
 candidate for owner transfer. This package is not a certified release packet.
 
-The bundle also includes the separate authenticated owner editor, with its two
+The fourth package is the separate authenticated owner editor, with its two
 HTML files and USER_ACCESSING manifest. Never paste it into a public feed/result
 project. Its structural controls stay disabled until verified constraints and
 the downstream journal-reader cutover pass. See the optional compact structural

@@ -272,3 +272,8 @@ merged SHA, Sites commit, rollback and any remaining nonblocking limitations.
 Keep restricted-access review paused and external plugin sync pending unless
 independently verified. Do not create another site or database.
 ```
+
+Lunch/dinner preference evidence remains required independently even when both
+use the combined Food Votes endpoint. One owner deployment/setup is sufficient;
+verify both fixed result tables, meal scopes and retry histories. Hosting the
+services together is not evidence of actual shared-write activation.

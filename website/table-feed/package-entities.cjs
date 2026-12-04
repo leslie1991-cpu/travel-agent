@@ -28,7 +28,7 @@ function packageQuiz(generated,directory){
  fs.writeFileSync(path.join(directory,'upgrade.json'),JSON.stringify(receipt,null,2)+'\n');return receipt;
 }
 function packageFood(generated,directory,meal){
- if(!['lunch','dinner'].includes(meal))throw Error('Invalid food-service profile');
+ if(!['lunch','dinner','food'].includes(meal))throw Error('Invalid food-service profile');
  const files=['Validators.gs','TableSources.gs','EntityCatalogs.gs','Code.gs','FoodSetup.gs','ResultRegistration.gs','ScheduleTransitions.gs'];
  const source=files.map(file=>fs.readFileSync(path.join(generated,meal,file),'utf8')).join('\n\n');
  check(source,'Combined table '+meal);
@@ -38,8 +38,8 @@ function packageFood(generated,directory,meal){
  fs.writeFileSync(path.join(directory,'upgrade.json'),JSON.stringify(receipt,null,2)+'\n');return receipt;
 }
 if(require.main===module){
- const args=process.argv.slice(2),kind=['--quiz','--lunch','--dinner'].includes(args[0])?args.shift().slice(2):'feed';
- if(args.length!==2||args[0]!=='--output')throw Error('Usage: node website/table-feed/package-entities.cjs [--quiz|--lunch|--dinner] --output <private-directory>');
+ const args=process.argv.slice(2),kind=['--quiz','--lunch','--dinner','--food'].includes(args[0])?args.shift().slice(2):'feed';
+ if(args.length!==2||args[0]!=='--output')throw Error('Usage: node website/table-feed/package-entities.cjs [--quiz|--lunch|--dinner|--food] --output <private-directory>');
  const generated=path.join(__dirname,'generated/entities'),target=path.resolve(args[1]);
  console.log(JSON.stringify(kind==='quiz'?packageQuiz(generated,target):kind==='feed'?packageFeed(generated,target):packageFood(generated,target,kind)));
 }

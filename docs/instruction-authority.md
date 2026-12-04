@@ -70,3 +70,8 @@ pending until read-back and behavioral verification preserve tools and memory.
 LEARN! preserves the existing profile/history updater and generated mirrors.
 New operating rules also require conflict review in their owning canonical file;
 the memory-only workflow does not itself update plugin instructions.
+
+Lunch and dinner preferences may share one Food Votes deployment. Their narrow
+fixed-table write contracts and meal identities stay separate; combined hosting
+supersedes earlier instructions requiring two Google projects. It does not expand
+public write permissions or combine food voting with authenticated scheduling.

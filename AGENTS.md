@@ -237,7 +237,7 @@ per-service switches belong in that operational table, not new per-trip code.
 Prepared rows are inactive. Mark Reviewed only after independent source/baseline
 review; never infer approval from current content or retire a dependent legacy
 reader merely because metadata exists. Activate Registry-mode imports and the
-separate result projects together after their documented Google/release gates.
+result services together after their documented Google/release gates.
 
 Optional compact structural scheduling keeps the reviewed root pin and derives
 only protected, authorized committed journal transitions. Follow the structural
@@ -264,3 +264,8 @@ Sheet-owned; never invent real-trip candidates. Follow docs/dinner-voting.md for
 the optional Lunch Choices source, lunchVoting configuration and fixed Lunch Votes
 writer. Existing Dinner Votes headers, history and default service are preserved.
 Actual Google/browser activation remains separate from synthetic tests.
+
+Lunch and dinner use one combined Food Votes project by default to minimize
+owner setup. Keep the meal scopes and fixed result tables logically separate;
+retain legacy requests/history. Do not route by mutating shared MEAL_KIND
+properties. Quiz and the authenticated owner editor retain their own services.

@@ -23,6 +23,12 @@ function writeSetup(directory,meal,routes,aliases){
  const source=setupSource(meal,routes,aliases);fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'Setup.gs'),source);return source;
 }
 function registrySetupSource(meal,registryId,aliases){
+ if(meal==='food'){
+  assert.ok(aliases&&typeof aliases==='object'&&!Array.isArray(aliases));assert.deepEqual(Object.keys(aliases).sort(),['dinner','lunch']);
+  for(const kind of ['lunch','dinner'])registrySetupSource(kind,registryId,aliases[kind]);
+  const source='// One-time combined food setup. Existing histories remain separate.\nfunction connectSharedFoodRegistry(){\n if(typeof FOOD_COMBINED_SERVICE==="undefined"||!FOOD_COMBINED_SERVICE)throw Error("wrong_result_service");\n'+' connectFoodRegistryResults_('+JSON.stringify(registryId)+','+JSON.stringify(aliases)+');\n'+' return installResultRegistration();\n}\n';
+  check(source,'Shared food Registry setup');return source;
+ }
  assert.ok(['quiz','lunch','dinner'].includes(meal),'Unknown result service');assert.match(registryId??'',/^[A-Za-z0-9_-]{20,100}$/,'Shared Registry required');
  assert.ok(aliases&&typeof aliases==='object'&&!Array.isArray(aliases),'Explicit aliases required');
  for(const [alias,target]of Object.entries(aliases))assert.ok(/^[a-z][a-z0-9-]{0,79}$/.test(alias)&&/^[a-z][a-z0-9-]{0,79}$/.test(target)&&alias!==target&&!Object.hasOwn(aliases,target),'Invalid legacy alias');
@@ -33,7 +39,7 @@ function writeRegistrySetup(directory,meal,registryId,aliases){const source=regi
 if(require.main===module){
  const args=process.argv.slice(2);
  if(args[0]==='--registry'){
-  assert.equal(args.length,5,'Usage: --registry <quiz|lunch|dinner> <registry-id> <verified-aliases.json> <private-directory>');writeRegistrySetup(path.resolve(args[4]),args[1],args[2],JSON.parse(fs.readFileSync(args[3],'utf8')));
+  assert.equal(args.length,5,'Usage: --registry <quiz|food|lunch|dinner> <registry-id> <verified-aliases.json> <private-directory>');writeRegistrySetup(path.resolve(args[4]),args[1],args[2],JSON.parse(fs.readFileSync(args[3],'utf8')));
  }else{
   if(args.length!==4)throw Error('Usage: node website/table-feed/package-setup.cjs <quiz|lunch|dinner> <routing.json> <verified-aliases.json> <private-directory>');
   writeSetup(path.resolve(args[3]),args[0],JSON.parse(fs.readFileSync(args[1],'utf8')),JSON.parse(fs.readFileSync(args[2],'utf8')));

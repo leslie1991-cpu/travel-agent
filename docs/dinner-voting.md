@@ -21,7 +21,7 @@ this is a casual family poll, not verified identity or a secure ballot.
 ## Optional shared votes
 
 `overview.dinnerVoting: {"endpoint":"https://script.google.com/macros/s/<deployment-id>/exec"}`
-enables a **separate** Google Apps Script deployment from `website/dinner-voting/`.
+enables the Food Votes Google Apps Script deployment from `website/dinner-voting/`.
 Strict schema permits only this stable Google deployment URL, with no token,
 query string or arbitrary host. Prepared participant IDs must be at most 80
 characters and cannot use the reserved `device` ID. Do not insert a placeholder
@@ -66,12 +66,13 @@ trip snapshots out of GitHub.
 
 1. Restore fresh Registry/Website Schema access and verify both trip mappings.
    Do not substitute cached data as a fresh release read.
-2. Create a **new standalone Apps Script project**. Copy `Code.gs` and the
-   manifest from `website/dinner-voting/`. Preserve both existing deployments.
-3. Set private Script Property `DINNER_TRIPS` to a JSON mapping of approved trip
-   IDs to their verified existing workbook IDs. No credentials go in source.
-4. Run `setupDinnerVotes` as the Google owner. Existing headers/rows are verified,
-   never reset. Authorize the stated Sheets scope.
+2. Reuse a verified existing Food Votes project if present; otherwise create one
+   standalone Food Votes project for both meals from the generated combined package.
+   Preserve existing feed/quiz/editor deployments and all result histories.
+3. Run the generated `connectSharedFoodRegistry` once as the Google owner.
+   Registry routes discover future trips; do not paste per-trip workbook IDs.
+4. The shared registration prepares Lunch Votes and Dinner Votes independently.
+   Existing headers/rows are verified, never reset. Authorize the stated scope.
 5. Deploy as the owner, access Anyone if permitted by the account. Record the
    stable `/exec` URL and reviewed source commit. Test first using an isolated
    synthetic workbook/property mapping: GET, vote for several cuisines/withdraw one/withdraw all, retries,
@@ -130,7 +131,7 @@ The multi-selection client uses protocol v2: GET uses `v=2`; POST uses `v:2`
 with `choice` as a bounded unique array of current option IDs (empty to withdraw
 all). Replies use `v:2` and array-valued `choice`. Revisions remain per person's
 complete dinner ballot, so stale devices cannot erase other selections. Update
-the separate dinner deployment before enabling this client in shared mode;
+the food deployment before enabling this client in shared mode;
 legacy service responses fail closed instead of pretending to save multi-votes.
 This change does not activate or redeploy any Google service.
 
@@ -194,38 +195,45 @@ fixed lunch domain; dinner's existing fingerprints/storage keys remain exact.
 Keep votes, retries and disclosures isolated between meals and across languages.
 Prepared stable Choice IDs and legacy hashed IDs are both supported.
 
-Optional `overview.lunchVoting.endpoint` points to a separate narrow deployment
-of the **same** `website/dinner-voting/Code.gs`, or generated `table-feed/generated/lunch`
-package for table-format sources. Set private `MEAL_KIND=lunch` and `LUNCH_TRIPS`
-(the same trip-ID-to-workbook shape as DINNER_TRIPS), then run `setupLunchVotes`.
-This profile writes only **Lunch Votes**, with the same nine columns as Dinner
-Votes except the second header is **Lunch date**. Its catalog reads route.lunch.
-Never rename/reset Dinner Votes or reuse its endpoint. An absent MEAL_KIND keeps
-the existing dinner behavior; unsupported profiles fail. The lunch setup refuses
-to run under a dinner profile. Meal-salted fingerprints reject an endpoint serving
-the other meal even if all restaurant IDs match.
+Optional `overview.lunchVoting.endpoint` and `overview.dinnerVoting.endpoint`
+may use the **same stable Food Votes `/exec` URL**. New client requests send
+`meal=lunch|dinner` on GET and `meal` in the POST body. Explicitly scoped replies
+return that meal; mismatches fail client validation. The server uses only an
+execution-local scope, restored even after failure; it never rewrites shared
+MEAL_KIND properties to route concurrent requests. Each scope selects its own
+catalog, aliases, fingerprint, fixed result table and headers. Lunch Votes uses
+Lunch date as column B; Dinner Votes retains Dinner date. Unknown meal values
+fail before writes. Content, booking, finance, quiz and scheduling writes remain
+outside this service.
 
-Deploy and test that isolated service before inserting its verified URL: real
-Google write/read-back, two browser stores, reload/offline retry, conflict and
-withdrawal checks, CORS/CSP, privacy, mobile/desktop and bilingual/light/dark QA.
-Without that configuration lunch preferences remain browser-local, with the
-existing blocked-storage fallback. Synthetic tests do not establish deployment.
-The generated packages share source code, not result tables or write scopes.
+Omitted meal retains the legacy default dinner behavior, or an explicitly
+configured MEAL_KIND=lunch profile. Existing v1/v2 payload hash material and
+request IDs stay exact so an uncertain old save can retry without duplication.
+Lunch-salted fingerprints retain independent ballot identities. Separate legacy
+lunch/dinner packages remain supported; never change an existing project's
+MEAL_KIND to migrate its history or silently retire its URL/outboxes.
+
+Use one `connectSharedFoodRegistry` owner setup for the combined package. Both
+meal configurations roll back if either fails; one registration trigger scans
+both meal scopes. Per-meal Registry enable/disable switches remain independent.
+Both endpoint fields can share the verified URL only after actual Google
+write/read-back, two-browser reload/offline/retry/conflict/withdrawal checks and
+CORS/CSP verification. Without that configuration each meal stays browser-local.
+Synthetic tests do not establish deployment or Google authorization.
 
 ## Compact-source cutover and retained trip IDs
 
-The generated isolated food packages now include owner-only
+The generated food packages now include owner-only
 `configureTableFood_(reviewedRoutes, verifiedAliases)`. Build and package with:
 
 ```sh
 node website/table-feed/build-entities.cjs
-node website/table-feed/package-entities.cjs --dinner --output website/.private/deployment/dinner-sync
-node website/table-feed/package-entities.cjs --lunch --output website/.private/deployment/lunch-sync
+node website/table-feed/package-entities.cjs --food --output website/.private/deployment/food-sync
 ```
 
 Each directory has one syntax-checked Code.gs, its manifest and a hash receipt.
-These are separate Google projects/profiles, never files to paste into the feed,
-quiz or authenticated editor. Packaging does not deploy or activate a service.
+The combined food package belongs in one Food Votes project; never paste it into
+the feed, quiz or authenticated editor. Legacy single-meal profiles remain available. Packaging does not deploy or activate a service.
 
 The helper updates only TABLE_TRIPS and its own meal's trip/alias properties.
 Paired current compact catalog reads verify the Registry/workbook mapping; any

@@ -11,8 +11,9 @@ const feedManifest=JSON.parse(fs.readFileSync(path.join(directory,'appsscript.js
 feedManifest.oauthScopes.push('https://www.googleapis.com/auth/script.scriptapp');
 fs.writeFileSync(path.join(directory,'appsscript.json'),JSON.stringify(feedManifest,null,2)+'\n');
 fs.copyFileSync(require.resolve('core-js-pure/LICENSE',{paths:[path.resolve(__dirname,'../itinerary-editor')]}),path.join(directory,'URL-LICENSE.txt'));
-for(const [name,source]of [['quiz','quiz-sync'],['dinner','dinner-voting'],['lunch','dinner-voting']]){
+for(const [name,source]of [['quiz','quiz-sync'],['dinner','dinner-voting'],['lunch','dinner-voting'],['food','dinner-voting']]){
  const target=path.join(directory,name);fs.mkdirSync(target,{recursive:true});fs.copyFileSync(path.join(__dirname,'EntityCatalogs.gs'),path.join(target,'EntityCatalogs.gs'));for(const file of ['Code.gs','appsscript.json'])fs.copyFileSync(path.resolve(__dirname,'../'+source,file),path.join(target,file));
+ if(name==='food')fs.appendFileSync(path.join(target,'Code.gs'),'\nconst FOOD_COMBINED_SERVICE=true;\n');
  fs.copyFileSync(path.join(__dirname,'ResultRegistration.gs'),path.join(target,'ResultRegistration.gs'));
  fs.copyFileSync(path.join(__dirname,'ScheduleTransitions.gs'),path.join(target,'ScheduleTransitions.gs'));
  if(name==='quiz')fs.copyFileSync(path.join(__dirname,'QuizSetup.gs'),path.join(target,'QuizSetup.gs'));

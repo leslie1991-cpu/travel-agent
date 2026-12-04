@@ -1,4 +1,4 @@
-// Prepare four public services and the separate authenticated editor together.
+// Prepare three public services and the separate authenticated editor together.
 // Never deploy or activate.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
@@ -6,7 +6,7 @@ const {packageFeed,packageQuiz,packageFood}=require('./package-entities.cjs');
 const {writeRegistrySetup,registrySetupSource}=require('./package-setup.cjs');
 const {packageEditor}=require('../itinerary-editor/package.cjs');
 const {check}=require('../scripts/apps-script-syntax.cjs');
-const names={feed:'compact-feed',quiz:'quiz-sync',dinner:'dinner-sync',lunch:'lunch-sync',editor:'owner-editor'};
+const names={feed:'compact-feed',quiz:'quiz-sync',food:'food-sync',editor:'owner-editor'};
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 function configuration(value){
  assert.deepEqual(Object.keys(value).sort(),['aliases','registryId']);
@@ -18,10 +18,11 @@ function filesFor(kind){return kind==='editor'?['Code.gs','appsscript.json','URL
 function verify(directory){
  const receipt=JSON.parse(fs.readFileSync(path.join(directory,'cutover.json'),'utf8'));
  assert.deepEqual(Object.keys(receipt).sort(),['configuration','files','format','source']);
- assert.equal(receipt.format,'registry-cutover-package-v1');configuration(receipt.configuration);
+ assert.ok(['registry-cutover-package-v1','registry-cutover-package-v2'].includes(receipt.format));configuration(receipt.configuration);
+ const inventory=receipt.format==='registry-cutover-package-v1'?{feed:'compact-feed',quiz:'quiz-sync',dinner:'dinner-sync',lunch:'lunch-sync',editor:'owner-editor'}:names;
  assert.deepEqual(Object.keys(receipt.source).sort(),['dirty','sha']);
  assert.match(receipt.source.sha,/^[a-f0-9]{40}$/);assert.equal(typeof receipt.source.dirty,'boolean');
- const expected=Object.entries(names).flatMap(([kind,name])=>filesFor(kind).map(file=>name+'/'+file)).sort();
+ const expected=Object.entries(inventory).flatMap(([kind,name])=>filesFor(kind).map(file=>name+'/'+file)).sort();
  assert.deepEqual(Object.keys(receipt.files).sort(),expected,'Incomplete package inventory');
  for(const relative of expected){
   const file=path.join(directory,relative);
@@ -29,7 +30,7 @@ function verify(directory){
   assert.match(receipt.files[relative],/^[a-f0-9]{64}$/);
   assert.equal(hash(fs.readFileSync(file)),receipt.files[relative],'Package bytes changed');
  }
- for(const [kind,name]of Object.entries(names)){
+ for(const [kind,name]of Object.entries(inventory)){
   const folder=path.join(directory,name),source=fs.readFileSync(path.join(folder,'Code.gs'),'utf8');
   check(source,'Cutover '+kind);
   const upgrade=JSON.parse(fs.readFileSync(path.join(folder,kind==='editor'?'package.json':'upgrade.json'),'utf8'));
@@ -51,10 +52,11 @@ function verify(directory){
    assert.match(source,/function tableScheduleRefresh_\(/);
   }else{
    if(kind!=='quiz')assert.equal(upgrade.meal,kind);
-   assert.equal(fs.readFileSync(path.join(folder,'Setup.gs'),'utf8'),registrySetupSource(kind,receipt.configuration.registryId,receipt.configuration.aliases[kind]),'Wrong service setup');
+   if(kind==='food'){assert.match(source,/const FOOD_COMBINED_SERVICE=true;/);assert.match(source,/function connectFoodRegistryResults_\(/);}
+   assert.equal(fs.readFileSync(path.join(folder,'Setup.gs'),'utf8'),registrySetupSource(kind,receipt.configuration.registryId,kind==='food'?{lunch:receipt.configuration.aliases.lunch,dinner:receipt.configuration.aliases.dinner}:receipt.configuration.aliases[kind]),'Wrong service setup');
   }
  }
- return {verified:true,source:receipt.source,services:Object.keys(names),deployed:false,releaseCertified:false};
+ return {verified:true,source:receipt.source,services:Object.keys(inventory),deployed:false,releaseCertified:false};
 }
 function prepare(directory,config){
  configuration(config);
@@ -73,14 +75,14 @@ function prepare(directory,config){
    else if(kind==='feed')packageFeed(generated,target);
    else{
     if(kind==='quiz')packageQuiz(generated,target);else packageFood(generated,target,kind);
-    writeRegistrySetup(target,kind,config.registryId,config.aliases[kind]);
+    writeRegistrySetup(target,kind,config.registryId,kind==='food'?{lunch:config.aliases.lunch,dinner:config.aliases.dinner}:config.aliases[kind]);
    }
   }
   const files={};
   for(const [kind,name]of Object.entries(names))for(const file of filesFor(kind)){
    const relative=name+'/'+file;files[relative]=hash(fs.readFileSync(path.join(stage,relative)));
   }
-  fs.writeFileSync(path.join(stage,'cutover.json'),JSON.stringify({format:'registry-cutover-package-v1',source,configuration:config,files},null,2)+'\n');
+  fs.writeFileSync(path.join(stage,'cutover.json'),JSON.stringify({format:'registry-cutover-package-v2',source,configuration:config,files},null,2)+'\n');
   const result=verify(stage);fs.renameSync(stage,directory);return result;
  }finally{if(fs.existsSync(stage))fs.rmSync(stage,{recursive:true,force:true});}
 }

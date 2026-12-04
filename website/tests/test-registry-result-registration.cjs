@@ -11,15 +11,15 @@ for(const mutate of [r=>r[0].push('Unknown'),r=>r.push(route('example')),r=>r[1]
 const paused=clone(routes);paused[1][10]='Paused';assert.deepEqual(routing.read(paused,trips,options).routes,{});
 const noQuiz=clone(routes);noQuiz[1][7]='Disabled';assert.deepEqual(routing.read(noQuiz,trips,options).routes,{});assert.ok(routing.read(noQuiz,trips,{...options,kind:'dinner'}).routes.example);
 
-function runtime(kind){
+function runtime(kind,combined=false){
  const keys=kind==='quiz'?['QUIZ_TRIPS','QUIZ_TRIP_ALIASES']:[kind==='lunch'?'LUNCH_TRIPS':'DINNER_TRIPS',kind==='lunch'?'LUNCH_TRIP_ALIASES':'DINNER_TRIP_ALIASES'];
  const props={[keys[0]]:JSON.stringify({legacy:books.example}),MEAL_KIND:kind==='quiz'?'dinner':kind,TABLE_TRIPS:JSON.stringify({example:{...value.routes.example,registry:registryId}})};
  const grids=new Map([[registryId,new Map([['Trips',clone(trips)],['Service routes',clone(routes)]])],...Object.values(books).map(id=>[id,new Map()])]);
  const writes=[],logs=[],triggers=[];let hook=()=>{},propertyFailure=false,locked=false;
  function book(id){assert.ok(grids.has(id),'Unknown workbook');const tables=grids.get(id);return {getId:()=>id,getSheetByName:name=>{
-  if(!tables.has(name))return null;const cells=tables.get(name);return {getLastRow:()=>cells.length,getLastColumn:()=>Math.max(0,...cells.map(row=>row.length)),getRange:(r,c,n=1,m=1)=>({getDisplayValues:()=>{hook(id,name);return Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>String(cells[r+i-1]?.[c+j-1]??'')));},getValues:()=>Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>cells[r+i-1]?.[c+j-1]??'')),setValues(values){assert.notEqual(id,registryId,'Registry is read-only');assert.equal(name,kind==='quiz'?'Quiz Results':kind==='lunch'?'Lunch Votes':'Dinner Votes','Only this service result table is writable');writes.push({id,name});for(let i=0;i<n;i++)cells[r+i-1]=clone(values[i]);return this;}})};
+  if(!tables.has(name))return null;const cells=tables.get(name);return {getLastRow:()=>cells.length,getLastColumn:()=>Math.max(0,...cells.map(row=>row.length)),getRange:(r,c,n=1,m=1)=>({getDisplayValues:()=>{hook(id,name);return Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>String(cells[r+i-1]?.[c+j-1]??'')));},getValues:()=>Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>cells[r+i-1]?.[c+j-1]??'')),setValues(values){assert.notEqual(id,registryId,'Registry is read-only');assert.ok((combined?['Lunch Votes','Dinner Votes']:[kind==='quiz'?'Quiz Results':kind==='lunch'?'Lunch Votes':'Dinner Votes']).includes(name),'Only fixed result tables writable');writes.push({id,name});for(let i=0;i<n;i++)cells[r+i-1]=clone(values[i]);return this;}})};
  },insertSheet(name){assert.ok(!tables.has(name));tables.set(name,[]);return this.getSheetByName(name);}};}
- const context=vm.createContext({Date,Intl,console:{log:text=>logs.push(text)},TableFeed:{resultConnections:(r,t,o)=>routing.read(clone(r),clone(t),clone(o))},PropertiesService:{getScriptProperties:()=>({getProperty:key=>props[key]??null,setProperty:(key,v)=>props[key]=v,deleteProperty:key=>delete props[key],setProperties(values){if(propertyFailure){propertyFailure=false;const [key,v]=Object.entries(values)[0];props[key]=v;throw Error('Synthetic partial property failure');}Object.assign(props,values);}})},SpreadsheetApp:{openById:book,flush(){}},LockService:{getScriptLock:()=>({tryLock:()=>!locked,releaseLock(){}})},ScriptApp:{getProjectTriggers:()=>triggers,newTrigger:name=>({timeBased(){return this;},everyMinutes(n){assert.equal(n,15);return this;},create(){triggers.push({getHandlerFunction:()=>name});}})}});
+ const context=vm.createContext({FOOD_COMBINED_SERVICE:combined,Date,Intl,console:{log:text=>logs.push(text)},TableFeed:{resultConnections:(r,t,o)=>routing.read(clone(r),clone(t),clone(o))},PropertiesService:{getScriptProperties:()=>({getProperty:key=>props[key]??null,setProperty:(key,v)=>props[key]=v,deleteProperty:key=>delete props[key],setProperties(values){if(propertyFailure){propertyFailure=false;const [key,v]=Object.entries(values)[0];props[key]=v;throw Error('Synthetic partial property failure');}Object.assign(props,values);}})},SpreadsheetApp:{openById:book,flush(){}},LockService:{getScriptLock:()=>({tryLock:()=>!locked,releaseLock(){}})},ScriptApp:{getProjectTriggers:()=>triggers,newTrigger:name=>({timeBased(){return this;},everyMinutes(n){assert.equal(n,15);return this;},create(){triggers.push({getHandlerFunction:()=>name});}})}});
  for(const file of ['EntitySources.gs','EntityCatalogs.gs','ResultRegistration.gs'])vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../table-feed',file),'utf8'),context);
  vm.runInContext(fs.readFileSync(path.resolve(__dirname,kind==='quiz'?'../quiz-sync/Code.gs':'../dinner-voting/Code.gs'),'utf8'),context);
  // Catalog content is covered by test-entity-result-catalog. This test isolates
@@ -55,3 +55,21 @@ for(const kind of ['quiz','dinner','lunch']){
  assert.ok(r.logs.every(line=>!line.includes('retained-synthetic-history')),'Status reports do not export result data');
 }
 console.log('Registry result onboarding passed: strict shared pins/joins, preserved aliases/history/properties, explicit activation/rollback, prepared/paused/service-disabled rejection without fallback, new-trip discovery without code edits, isolated fixed result headers, paired-source race guards and idempotent owner triggers. Real Google deployment remains separate.');
+
+const food=runtime('dinner',true),foodCtx=food.context;
+food.props.LUNCH_TRIPS=JSON.stringify({old:books.example});const foodBefore=clone(food.props);
+assert.throws(()=>foodCtx.connectFoodRegistryResults_(registryId,{lunch:{old:'example'},dinner:{}}),/not_configured/);
+assert.deepEqual(food.props,foodBefore,'Second-meal failure rolls both configurations back');
+foodCtx.connectFoodRegistryResults_(registryId,{lunch:{old:'example'},dinner:{legacy:'example'}});
+const registration=clone(foodCtx.installResultRegistration());assert.deepEqual(food.writes.map(w=>w.name),['Lunch Votes','Dinner Votes']);
+assert.ok(registration.some(row=>row.meal==='lunch'&&row.status==='results_prepared'));assert.ok(registration.some(row=>row.meal==='dinner'&&row.status==='results_prepared'));
+const foodTables=food.grids.get(books.example);for(const name of ['Lunch Votes','Dinner Votes'])foodTables.get(name).push(['retained-'+name]);
+foodCtx.installResultRegistration();assert.equal(food.triggers.length,1,'One trigger registers both meals');
+assert.equal(food.writes.length,2);for(const name of ['Lunch Votes','Dinner Votes'])assert.equal(foodTables.get(name)[1][0],'retained-'+name);
+const foodRoutes=food.grids.get(registryId).get('Service routes');foodRoutes[1][9]='Disabled';
+assert.throws(()=>foodCtx.dWithMeal_('lunch',()=>foodCtx.tableConfig_('example')),/not_configured/);
+assert.equal(foodCtx.dWithMeal_('dinner',()=>foodCtx.tableConfig_('example')).manifestDigest,'a'.repeat(64),'Lunch disabled does not pause dinner');
+foodRoutes[2][10]='Reviewed';const newFood=clone(foodCtx.registerPreparedResultTrips());
+assert.equal(newFood.filter(row=>row.trip==='island7'&&row.status==='results_prepared').length,2,'New trip discovers both fixed tables');
+assert.equal(foodCtx.dMeal(),'dinner','Owner registration restores default scope');
+console.log('Combined food registration passed: atomic two-meal setup, independent service switches, retained histories, one trigger and automatic future-trip discovery.');

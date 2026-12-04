@@ -126,3 +126,8 @@ implementation work described in [build status](sync-build-status.md), supersedi
 the earlier planning-only restriction for this task. It does not establish service
 activation, data readiness or publication. Remaining direct-save code and source
 prerequisites are reported explicitly; current source writes remain queue-only.
+
+Lunch and dinner share one Food Votes deployment and owner setup. Keep separate
+meal catalogs, fingerprints, histories, retries and fixed result tabs; combined
+hosting does not combine ballots. Preserve legacy dinner requests and any verified
+existing URLs. The authenticated owner editor remains separately deployed.

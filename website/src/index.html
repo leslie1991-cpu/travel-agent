@@ -2716,7 +2716,7 @@ function dinnerVoteButton(dinner,date,place){const c=dinnerVoteContext(dinner,da
 function dinnerVotingHeader(dinner,date){const c=dinnerVoteContext(dinner,date);if(!c)return '';return '<div class="dinner-voting" data-dinner-ballot="'+esc(foodBallotKey(dinner,date))+'">'+(c.endpoint?'<div class="dinner-voting-controls"><button type="button" data-dinner-refresh>'+local('Refresh votes','刷新投票')+'</button></div>':'')+'<p class="dinner-vote-status" role="status" aria-live="polite"></p></div>';}
 function dinnerReply(reply,c,request){
  const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(key=>keys.includes(key));
- if(!exact(reply,['v','ok','trip','catalog','votes','ack'])||reply.v!==2||reply.ok!==true||reply.trip!==c.trip||!Array.isArray(reply.catalog)||!Array.isArray(reply.votes)||reply.catalog.length>1000||reply.votes.length>2000)throw Error('invalid_reply');
+ if(!exact(reply,['v','ok','trip','catalog','votes','ack','meal'])||(reply.meal!==undefined&&reply.meal!==c.meal)||reply.v!==2||reply.ok!==true||reply.trip!==c.trip||!Array.isArray(reply.catalog)||!Array.isArray(reply.votes)||reply.catalog.length>1000||reply.votes.length>2000)throw Error('invalid_reply');
  const dates=new Set();for(const ballot of reply.catalog){if(!exact(ballot,['date','fingerprint','options'])||typeof ballot.date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(ballot.date)||dates.has(ballot.date)||!Array.isArray(ballot.options)||!ballot.options.length||ballot.options.length>100||new Set(ballot.options).size!==ballot.options.length||ballot.options.some(id=>typeof id!=='string'||!/^[a-z][a-z0-9-]{0,79}$/.test(id))||ballot.fingerprint!==foodFingerprint(ballot.options,c.meal))throw Error('invalid_reply');dates.add(ballot.date);}
  const ballot=reply.catalog.find(row=>row.date===c.date);if(!ballot||ballot.fingerprint!==c.fingerprint||JSON.stringify(ballot.options.slice().sort())!==JSON.stringify(c.choices.slice().sort()))throw Error('source_changed');
  const records={},seen=new Set();for(const row of reply.votes){
@@ -2728,8 +2728,9 @@ function dinnerReply(reply,c,request){
  return records;
 }
 async function dinnerTransport(c,body){
- const url=new URL(c.endpoint);url.searchParams.set('v','2');url.searchParams.set('trip',c.trip);
- const response=await fetch(body?c.endpoint:url.href,{method:body?'POST':'GET',mode:'cors',credentials:'omit',signal:AbortSignal.timeout(15000),...(body?{headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:{})});
+ const url=new URL(c.endpoint);url.searchParams.set('v','2');url.searchParams.set('trip',c.trip);url.searchParams.set('meal',c.meal);
+ if(body?.meal!==undefined&&body.meal!==c.meal)throw Error('invalid_reply');
+ const response=await fetch(body?c.endpoint:url.href,{method:body?'POST':'GET',mode:'cors',credentials:'omit',signal:AbortSignal.timeout(15000),...(body?{headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,meal:c.meal})}:{})});
  if(!response.ok||response.type==='opaque')throw Error('offline');const reply=await response.json();
  if(reply?.ok===false)throw Error(['revision_conflict','source_changed','request_conflict'].includes(reply.error)?reply.error:'offline');return reply;
 }

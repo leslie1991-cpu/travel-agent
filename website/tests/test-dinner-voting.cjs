@@ -52,7 +52,7 @@ function browser(store=new Map(),input=trip){
  const ctx=vm.createContext({document,URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,crypto:{randomUUID:()=>crypto.randomUUID()},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},fetch:async(url,options)=>{
   assert.equal(options.credentials,'omit');assert.equal(options.mode,'cors');if(offline)throw Error('Offline');
   if(options.method==='POST'&&holdPost){const gate=holdPost;holdPost=null;gate.started();await gate.wait;}
-  const result=options.method==='POST'?post(JSON.parse(options.body)):get();if(options.method==='POST'&&loseReply){loseReply=false;throw Error('Reply lost after save');}
+  const result=options.method==='POST'?post(JSON.parse(options.body)):decode(server.doGet({parameter:Object.fromEntries(new URL(url).searchParams)}));if(options.method==='POST'&&loseReply){loseReply=false;throw Error('Reply lost after save');}
   return {ok:true,type:'cors',json:async()=>invalidReply?{v:1,ok:true,trip:'wrong',catalog:[],votes:[]}:result};
  }});
  vm.runInContext(script,ctx);ctx.fixture=copy(input);vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",ctx);ctx.dinner=ctx.fixture.sections.route[date].dinner;ctx.store=store;return ctx;
@@ -207,6 +207,41 @@ async function main(){
   const c=both.dinnerVoteContext(stable,date),reply={v:2,ok:true,trip:'example',catalog:[{date,options:c.choices,fingerprint:c.fingerprint}],votes:[]};
   assert.deepEqual(copy(both.dinnerReply(reply,c)),{},'Prepared stable IDs work for '+meal);
  }
+
+ // One physical endpoint serves both meals, with execution-local routing only.
+ serviceMeal=null;
+ const sharedTrip=copy(lunchTrip);sharedTrip.sections.overview.lunchVoting={endpoint};
+ tabs.get('Dinner Votes').rows=[headers.slice()];tabs.get('Lunch Votes').rows=[headers.map(h=>h==='Dinner date'?'Lunch date':h)];
+ const combined=browser(new Map(),sharedTrip),second=browser(new Map(),sharedTrip);combined.store.set('emilie-profile:v1','alpha');second.store.set('emilie-profile:v1','alpha');
+ const sharedLunch=combined.fixture.sections.route[date].lunch,secondLunch=second.fixture.sections.route[date].lunch;
+ await Promise.all([combined.syncDinnerVotes(sharedLunch,date),combined.syncDinnerVotes(combined.dinner,date)]);
+ assert.notEqual(combined.dinnerVoteContext(sharedLunch,date).key,combined.dinnerVoteContext(combined.dinner,date).key);
+ await Promise.all([combined.castDinnerVote(sharedLunch,date,choice),combined.castDinnerVote(combined.dinner,date,other)]);
+ await Promise.all([second.syncDinnerVotes(secondLunch,date),second.syncDinnerVotes(second.dinner,date)]);
+ assert.deepEqual(copy(second.dinnerVoteContext(secondLunch,date).state.records.alpha.choice),[choice]);
+ assert.deepEqual(copy(second.dinnerVoteContext(second.dinner,date).state.records.alpha.choice),[other]);
+ const storedDinner=JSON.stringify(tabs.get('Dinner Votes').rows);
+ offline=true;await combined.castDinnerVote(sharedLunch,date,choice);offline=false;
+ const combinedReload=browser(combined.store,sharedTrip);await combinedReload.syncDinnerVotes(combinedReload.fixture.sections.route[date].lunch,date);
+ assert.deepEqual(copy(combinedReload.dinnerVoteContext(combinedReload.fixture.sections.route[date].lunch,date).state.records.alpha.choice),[]);
+ assert.equal(JSON.stringify(tabs.get('Dinner Votes').rows),storedDinner,'Offline lunch withdrawal never changes dinner');
+ const sameRequest=crypto.randomUUID(),base={v:2,trip:'example',date,player:'beta',choice:[choice],before:0,request:sameRequest};
+ const dinnerRequest={...base,fingerprint:ballot.fingerprint},lunchRequest={...base,fingerprint:lunchCatalog.catalog[0].fingerprint,meal:'lunch'};
+ assert.equal(post(dinnerRequest).ok,true,'Legacy dinner request remains valid');
+ const writeCount=writes.length;assert.equal(post({...dinnerRequest,meal:'dinner'}).ack.revision,1);assert.equal(writes.length,writeCount,'Adding explicit routing retains legacy payload hashes');
+ const lunchReply=post(lunchRequest);assert.equal(lunchReply.meal,'lunch');assert.equal(lunchReply.ack.revision,1,'Same request ID is independent across meals');
+ assert.equal(post(lunchRequest).ack.revision,1);
+ const priorWrites=writes.length;
+ for(const meal of ['breakfast','',null,{},['lunch']]){
+  assert.equal(post({...dinnerRequest,meal}).error,'invalid_request');
+  assert.equal(decode(server.doGet({parameter:{v:'2',trip:'example',meal}})).error,'invalid_request');
+ }
+ assert.equal(writes.length,priorWrites);assert.equal(server.dMeal(),'dinner','Invalid requests cannot leak a meal context');
+ assert.equal(post({...dinnerRequest,meal:'lunch'}).error,'source_changed','Cross-meal fingerprint cannot write');
+ const wrongMeal=decode(server.doGet({parameter:{v:'2',trip:'example',meal:'dinner'}}));wrongMeal.meal='lunch';
+ assert.throws(()=>combined.dinnerReply(wrongMeal,combined.dinnerVoteContext(combined.dinner,date)),/invalid_reply/);
+ assert.throws(()=>server.dWithMeal_('lunch',()=>{throw Error('synthetic failure');}),/synthetic failure/);assert.equal(server.dMeal(),'dinner');
+ serviceMeal='lunch';assert.equal(get().catalog[0].fingerprint,lunchCatalog.catalog[0].fingerprint,'Legacy lunch profile still handles omitted meal');serviceMeal=null;
  serviceMeal='breakfast';assert.equal(get().error,'not_configured');serviceMeal=null;
  console.log('Lunch and dinner voting passed: strict schema/export, separate fixed-tab writes, multi-cuisine selections/independent withdrawal, source identities, two-device totals, offline/reload/unknown-save retries, conflict rejection, safe replies, local fallback, bilingual existing dinner content and privacy boundaries. Google/browser activation remains unverified.');
 }

@@ -35,7 +35,7 @@ Earlier audit results are [historical records](history.md), not current gaps.
 | D06 | Choice removed/changed in fresh source | Reject stale choice safely, retain useful pending explanation | S + G |
 | D07 | No prepared ballot or no endpoint | Honest local/unavailable state; no invented choices | S + B |
 | D08 | Polling/focus sees another person's vote | Compact ranked rows and portraits update without duplicate labels | S + G + B |
-| D09 | Lunch and dinner polls on the same date | Run D01–D08 independently for each meal; preserve separate endpoints, identities, histories and pending intents | S + G + B |
+| D09 | Lunch and dinner polls on the same date | Run D01–D08 independently for each meal; allow one combined endpoint; preserve separate meal scopes, identities, histories and pending intents | S + G + B |
 
 ## Feed and public privacy
 

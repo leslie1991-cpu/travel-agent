@@ -14,7 +14,14 @@ function dSelections(value){
  return [value];
 }
 function dValidSelections(value,options){return Array.isArray(value)&&value.length<=options.length&&new Set(value).size===value.length&&value.every(id=>options.includes(id));}
-function dMeal(){const meal=PropertiesService.getScriptProperties().getProperty('MEAL_KIND')||'dinner';if(!['lunch','dinner'].includes(meal))dFail('not_configured');return meal;}
+// This scope lives only in one Apps Script execution. Never route via shared properties.
+let dRequestMeal_=null;
+function dWithMeal_(meal,fn){
+ if(!['lunch','dinner'].includes(meal))dFail('invalid_request');
+ const previous=dRequestMeal_;dRequestMeal_=meal;
+ try{return fn();}finally{dRequestMeal_=previous;}
+}
+function dMeal(){if(dRequestMeal_!==null)return dRequestMeal_;const meal=PropertiesService.getScriptProperties().getProperty('MEAL_KIND')||'dinner';if(!['lunch','dinner'].includes(meal))dFail('not_configured');return meal;}
 function dVoteTable(){return dMeal()==='lunch'?'Lunch Votes':DINNER_TAB;}
 function dHeaders(){return dMeal()==='lunch'?DINNER_HEADERS.map(value=>value==='Dinner date'?'Lunch date':value):DINNER_HEADERS;}
 function dFingerprint(options){return dHash(dMeal()==='lunch'?['lunch',options.slice().sort()]:options.slice().sort());}
@@ -69,7 +76,7 @@ function dResult(trip,catalog,rows,ack){
  return {v:2,ok:true,trip,catalog:catalog.catalog,votes,...(ack?{ack}:{})};
 }
 function dSave(body){
- dObject(body,['v','trip','date','fingerprint','player','choice','before','request']);
+ dObject(body,['v','trip','date','fingerprint','player','choice','before','request','meal']);
  if(![1,2].includes(body.v)||!dId(body.player)||typeof body.date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(body.date)||typeof body.fingerprint!=='string'||!Number.isSafeInteger(body.before)||body.before<0||body.before>1000000||typeof body.request!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(body.request)||(body.v===1?body.choice!==null&&!dId(body.choice):!Array.isArray(body.choice)||body.choice.length>100||new Set(body.choice).size!==body.choice.length||body.choice.some(id=>!dId(id))))dFail('invalid_request');
  const catalog=dCatalog(body.trip),ballot=catalog.catalog.find(item=>item.date===body.date);
  if(!catalog.players.includes(body.player)||!ballot)dFail('unknown_player_or_dinner');
@@ -94,8 +101,11 @@ function dOutput(fn){
  let result;try{result=fn();}catch(error){const allowed=['invalid_request','not_configured','unknown_trip','source_unavailable','invalid_source','votes_not_ready','votes_full','invalid_votes','unknown_player_or_dinner','source_changed','unknown_choice','revision_conflict','request_conflict','write_not_verified','busy'];result={v:2,ok:false,error:allowed.includes(error.message)?error.message:'service_unavailable'};}
  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }
-function doGet(event){return dOutput(()=>{const params=event?.parameter;dObject(params,['v','trip']);if(params.v!=='2')dFail('invalid_request');const catalog=dCatalog(params.trip);return dResult(params.trip,catalog,dRows(dTab(catalog.book)));});}
-function doPost(event){return dOutput(()=>{if(typeof event?.postData?.contents!=='string'||event.postData.contents.length>8192)dFail('invalid_request');const lock=LockService.getScriptLock();if(!lock.tryLock(5000))dFail('busy');try{return dSave(JSON.parse(event.postData.contents));}finally{lock.releaseLock();}});}
+function doGet(event){return dOutput(()=>{
+ const params=event?.parameter;dObject(params,['v','trip','meal']);if(params.v!=='2')dFail('invalid_request');
+ return dWithMeal_(params.meal===undefined?dMeal():params.meal,()=>{const catalog=dCatalog(params.trip),result=dResult(params.trip,catalog,dRows(dTab(catalog.book)));return params.meal===undefined?result:{...result,meal:dMeal()};});
+});}
+function doPost(event){return dOutput(()=>{if(typeof event?.postData?.contents!=='string'||event.postData.contents.length>8192)dFail('invalid_request');const lock=LockService.getScriptLock();if(!lock.tryLock(5000))dFail('busy');try{const body=JSON.parse(event.postData.contents);dObject(body,['v','trip','date','fingerprint','player','choice','before','request','meal']);return dWithMeal_(body.meal===undefined?dMeal():body.meal,()=>{const result=dSave(body);return body.meal===undefined?result:{...result,meal:dMeal()};});}finally{lock.releaseLock();}});}
 function setupFoodVotes(){for(const workbook of Object.values(dTrips())){const book=SpreadsheetApp.openById(workbook);if(!book.getSheetByName(dVoteTable()))book.insertSheet(dVoteTable()).getRange(1,1,1,9).setValues([dHeaders()]);dTab(book);}}
 
 function setupDinnerVotes(){if(dMeal()!=='dinner')dFail('not_configured');setupFoodVotes();}
