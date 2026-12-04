@@ -2,12 +2,19 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed routeMap backupOptions lunchVoting',
+  'overview.backupOptions[]': 'id placeId name city dates minutes setting note evidence source',
+  'overview.routeMap': 'points links',
+  'overview.routeMap.points[]': 'id name latitude longitude status kind nights dates',
+  'overview.routeMap.links[]': 'from to date mode verified',
   'overview.dinnerVoting': 'endpoint',
+  'overview.lunchVoting': 'endpoint',
+  'overview.dataFeed': 'endpoint',
   'overview.scheduleEditor': 'endpoint',
-  'overview.quiz': 'id title questions versionIds themes sync',
+  'overview.quiz': 'id title questions versionIds themes archivedThemes sync resultsEpoch',
   'overview.quiz.sync': 'endpoint',
   'overview.quiz.themes[]': 'id title icon questionIds',
+  'overview.quiz.archivedThemes[]': 'id title icon questionIds',
   'overview.quiz.questions[]': 'id prompt options answer explanation source',
   'overview.quiz.questions[].source': 'section path label',
   'quiz.*': 'id title questions',
@@ -15,7 +22,7 @@ const shapes = {
   'quiz.*.questions[].source': 'section path label',
   'overview.participants[]': 'id name image',
   'overview.artwork': 'subject place season source',
-  'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost',
+  'stays.*': 'nameZh address amenities displayName lodgingZh bookingHotel cost checkIn checkOut',
   'stays.*.cost': 'currency totalMinor travellers nights',
   'stays.*.amenities': 'breakfast dryer gym laundry elevator',
   weatherHistory: 'source referenceSeasons hoursByDate',
@@ -31,17 +38,21 @@ const shapes = {
   'bookingChecklist.items[].record': 'kind date number stay',
   'bookingChecklist.items[].documents[]': 'name url status',
   'bookings.hotel': 'address addressZh breakfast breakfastZh cancellation cancellationZh checkIn checkInZh checkOut checkOutZh dates name nameZh phone phoneHref voucher',
-  'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope aircraftLayout',
+  'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope aircraftLayout checkInUrl',
   'bookings.flights[].aircraftLayout': 'seatGroups',
   'bookings.flights[].travellers[]': 'baggage bookingCode cabin en id seat status ticket zh portrait',
   arrival: 'cityGuide regionGuide topicGuides journey agentRecommendation direction end fallback image illustration illustratedHeader artwork legs map note overviewTitle start title',
-  route: 'cityGuide regionGuide topicGuides journey actions agentRecommendation dinner illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
+  route: 'scheduleAdjusted cityGuide regionGuide topicGuides journey actions agentRecommendation dinner lunch illustration illustratedHeader artwork locations map overviewTitle stops title walkingPlan pendingAlternatives',
   'route.walkingPlan': 'method totalSteps coreSteps distanceKm coreDistanceKm movingMinutes optionalSourceOrders schedule restRule',
   'route.walkingPlan.schedule[]': 'time activity',
   'route.pendingAlternatives[]': 'id name status notes proposedDate sourceId sources',
-  'route.dinner': 'city directionLabel from groups intro suggestedStart',
-  'route.dinner.groups[][][]': 'dish image name queue rating source',
-  'route.stops[]': 'choices estimatedSteps estimatedStepsMethod guide images photo photoRequired leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate timing meal',
+  'route.lunch': 'meal city directionLabel from origin groups intro suggestedStart id timing',
+  'route.lunch.timing': 'start minutes',
+  'route.lunch.groups[][][]': 'id dish image name queue rating source',
+  'route.dinner': 'city directionLabel from origin groups intro suggestedStart id timing',
+  'route.dinner.timing': 'start minutes',
+  'route.dinner.groups[][][]': 'id dish image name queue rating source',
+  'route.stops[]': 'scheduleState choices estimatedSteps estimatedStepsMethod guide images photo photoRequired leg note parallelGroup sourceOrder sourceId sourcePart suggestions time title type optional walking walkingEstimate timing meal',
   'route.stops[].walkingEstimate': 'distanceKm movingMinutes method',
   'route.stops[].walking': 'steps distanceKm minutes measurement kind start end entrance exit terrain stairs uphill accessibility taxiAlternative transitAlternative rest maps source difficulty',
   'route.stops[].leg': 'from icons mode preview steps title to',
@@ -70,7 +81,7 @@ for (const section of ['arrival', 'route']) {
   shapes[section + '.regionGuide.sources[]'] = shapes[section + '.cityGuide.sources[]'];
   shapes[section + '.topicGuides[]'] = shapes[section + '.cityGuide'];
   shapes[section + '.topicGuides[].sources[]'] = shapes[section + '.cityGuide.sources[]'];
-  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart suggestedArrival meals';
+  shapes[section + '.journey[]'] = 'id placement sourceOrder title note legs sources suggestedStart suggestedArrival meals parallelGroup';
   shapes[section + '.journey[].meals[]'] = 'id kind title note placement timing';
   shapes[section + '.journey[].meals[].timing'] = 'start minutes';
   shapes[section + '.journey[].legs[]'] = 'from to mode duration map note';
@@ -80,6 +91,7 @@ for (const section of ['arrival', 'route']) {
   shapes[section + '.artwork'] = shapes['overview.artwork'];
 }
 
+shapes['route.stops[].scheduleState'] = 'originDate skipped';
 shapes['route.stops[].timing'] = 'start minutes';
 
 const dictionaries = new Set(['points', 'weather', 'stays', 'quiz', 'finances.byCategory',
@@ -293,6 +305,11 @@ function sectionKeys(sections, trip, options) {
   quizVersions(sections, trip);
   for (const [index, flight] of (sections.bookings?.flights ?? []).entries()) {
     const at = trip + '/bookings.flights[' + index + ']';
+    if (flight.checkInUrl !== undefined) {
+      url(flight.checkInUrl, at + '.checkInUrl');
+      const target = new URL(flight.checkInUrl);
+      assert.ok(!target.username && !target.password, 'Check-in link must not contain credentials: ' + at);
+    }
     if (flight.aircraftLayout !== undefined) {
       flightLayout(flight.aircraftLayout, at + '.aircraftLayout');
       const letters = new Set(flight.aircraftLayout.seatGroups.flat()), assigned = new Set();
@@ -310,6 +327,38 @@ function sectionKeys(sections, trip, options) {
         'Expected portrait image key: ' + at + '.travellers[' + personIndex + '].portrait');
     }
   }
+  if(options?.source&&sections.itineraryRules?.schedulingRoutes){
+    require('./schedule-routes.cjs').validate(sections.itineraryRules.schedulingRoutes);
+    let rules=sections.itineraryRules.scheduling;assert.ok(rules,'Prepared route alternatives need scheduling constraints');
+    const provider=sections.overview?.mapProvider??'google';
+    for(const item of sections.itineraryRules.schedulingRoutes){
+      assert.ok(require('./schedule-routes.cjs').path(item).slice(1).every((to,i)=>rules.links.some(link=>link.date===item.date&&link.from===require('./schedule-routes.cjs').path(item)[i]&&link.to===to)),'Prepared route lacks a verified travel allowance: '+trip);
+      keys({...item.journey,placement:'start'},'route.journey[]',trip+'/prepared-route');
+      journey([{...item.journey,placement:'start'}],trip+'/prepared-route',0,provider);
+    }
+    let plan=Object.entries(sections.route??{}).flatMap(([day,route])=>[
+      ...(route.stops??[]).map(stop=>({id:stop.sourcePart?stop.sourceId+'-part-'+stop.sourcePart:stop.sourceId,date:day,start:stop.timing?.start,minutes:stop.timing?.minutes,skipped:stop.scheduleState?.skipped??false})),
+      ...(route.journey??[]).flatMap(group=>(group.meals??[]).map(meal=>({id:meal.id,date:day,start:meal.timing?.start,minutes:meal.timing?.minutes,skipped:false}))),
+      ...(route.dinner?[{id:route.dinner.id,date:day,start:route.dinner.timing?.start,minutes:route.dinner.timing?.minutes,skipped:false}]:[])
+    ]);
+    for(const route of Object.values(sections.route??{}))for(const stop of route.stops??[])assert.equal(stop.parallelGroup,rules.stops.find(rule=>rule.id===(stop.sourcePart?stop.sourceId+'-part-'+stop.sourcePart:stop.sourceId))?.parallelGroup,'Parallel card and constraint groups disagree: '+trip);
+    const scopeTrip={days:[...new Set([...Object.keys(sections.route??{}),...Object.keys(sections.arrival??{})])].map(date=>({date,stops:[]})),sections};
+    const scoped=require('./schedule-scope.cjs').derive(scopeTrip,{rules,plan,templates:sections.itineraryRules.schedulingRoutes});({rules,plan}=scoped);
+    assert.ok(!rules.stops.some(stop=>stop.parallelGroup!==undefined&&!['fixed','transfer'].includes(stop.kind)),'Flexible parallel routes need explicit integration: '+trip);
+    // Historical/source feasibility is checked at its recorded evidence time;
+    // actual edit application separately requires unexpired evidence now.
+    require('./schedule-constraints.cjs').validatePlan(plan,rules,Date.parse(rules.verifiedAt));
+    const separateDinners=Object.entries(sections.route??{}).filter(([date,route])=>scoped.scope.supportedDates.includes(date)&&route.dinner).map(([,route])=>route).map(route=>route.dinner.id);
+    const fixedParts=Object.fromEntries(Object.entries(sections.route??{}).filter(([date])=>scoped.scope.supportedDates.includes(date)).flatMap(([,route])=>(route.stops??[]).filter(stop=>stop.sourcePart).map(stop=>[stop.sourceId+'-part-'+stop.sourcePart,stop.sourceId])));
+    const journeyMeals=Object.entries(sections.route??{}).filter(([date])=>scoped.scope.supportedDates.includes(date)).flatMap(([,route])=>(route.journey??[]).flatMap(group=>(group.meals??[]).map(meal=>meal.id)));
+    const expected=require('./schedule-routes.cjs').journeys(plan,rules,scoped.templates,{separateDinners,fixedParts,journeyMeals});
+    for(const [day,route]of Object.entries(sections.route??{}))if(scoped.scope.supportedDates.includes(day))assert.ok(require('./itinerary-diff.cjs').digest(route.journey)===require('./itinerary-diff.cjs').digest(expected.get(day)),'Active journeys do not follow the prepared schedule: '+trip);
+    for(const [day,route]of Object.entries(sections.route??{}))if(scoped.scope.supportedDates.includes(day))for(const group of route.journey??[]){
+      const prepared=sections.itineraryRules.schedulingRoutes.find(item=>item.date===day&&item.journey.id===group.id);
+      assert.ok(prepared,'Active journey is absent from the retained source route catalog: '+trip);
+      assert.ok(require('./itinerary-diff.cjs').digest(require('./schedule-routes.cjs').content(group))===require('./itinerary-diff.cjs').digest(require('./schedule-routes.cjs').content(prepared.journey)),'Active journey differs from its prepared route content: '+trip);
+    }
+  }
   const cities = new Set();
   const topicNames = [new Set(), new Set()];
   for (const [name, value] of Object.entries(sections)) {
@@ -318,17 +367,42 @@ function sectionKeys(sections, trip, options) {
       Object.entries(value).forEach(([day, config]) => {
         const label = trip + '/' + name + ' ' + day;
         keys(config, name, label, options);
+        if (config.scheduleAdjusted !== undefined) assert.equal(typeof config.scheduleAdjusted,'boolean','Expected scheduling adjustment flag: '+label);
         if (config.title !== undefined) pair(config.title, label + '.title');
         if (config.overviewTitle !== undefined && !historicalText(config.overviewTitle, historicalBaseline)) {
           pair(config.overviewTitle, label + '.overviewTitle');
         }
         if (config.dinner?.suggestedStart !== undefined) clock(config.dinner.suggestedStart, label + '.dinner.suggestedStart');
+        if(config.dinner?.origin!==undefined)pair(config.dinner.origin,label+'.dinner.origin');
+        const dinnerChoiceIds=new Set();
+        for(const [,places]of config.dinner?.groups??[])for(const place of places)if(place.id!==undefined){assert.match(place.id,/^[a-z][a-z0-9-]{0,79}$/,'Expected stable restaurant choice ID');assert.ok(!dinnerChoiceIds.has(place.id),'Duplicate restaurant choice ID');dinnerChoiceIds.add(place.id);}
+        if(config.dinner&&(config.dinner.id!==undefined||config.dinner.timing!==undefined)){
+          assert.match(config.dinner.id??'',/^[a-z][a-z0-9-]{0,79}$/,'Expected stable dinner ID: '+label);
+          timing(config.dinner.timing,label+'.dinner.timing');
+          assert.equal(config.dinner.suggestedStart,config.dinner.timing.start,'Dinner clocks conflict: '+label);
+        }
+        if(config.lunch!==undefined){
+          const lunch=config.lunch;
+          assert.equal(lunch.meal,'lunch','Lunch poll needs its meal identity: '+label);
+          assert.match(lunch.id??'',/^[a-z][a-z0-9-]{0,79}$/,'Expected stable lunch ID');
+          timing(lunch.timing,label+'.lunch.timing');assert.equal(lunch.suggestedStart,lunch.timing.start,'Lunch clocks conflict');
+          pair(lunch.origin,label+'.lunch.origin');pair(lunch.intro,label+'.lunch.intro');pair(lunch.directionLabel,label+'.lunch.directionLabel');
+          const bound=(config.stops??[]).filter(stop=>stop.sourceId===lunch.id);
+          assert.equal(bound.length,1,'Lunch poll must bind one retained timeline stop');assert.equal(bound[0].meal,'lunch','Lunch poll cannot replace another activity');
+          assert.deepEqual(bound[0].timing,lunch.timing,'Lunch poll and stop clocks differ');
+          assert.ok(Array.isArray(lunch.groups)&&lunch.groups.length>0,'Lunch options are missing');const ids=new Set();
+          for(const group of lunch.groups){assert.ok(Array.isArray(group)&&group.length===2&&Array.isArray(group[1])&&group[1].length>0,'Invalid lunch cuisine group');pair(group[0],'Lunch cuisine');
+            for(const choice of group[1]){assert.match(choice.id??'',/^[a-z][a-z0-9-]{0,79}$/);assert.ok(!ids.has(choice.id),'Duplicate lunch choice');ids.add(choice.id);pair(choice.name,'Lunch restaurant');for(const field of ['dish','queue'])assert.ok(Array.isArray(choice[field])&&choice[field].length===2&&choice[field].every(value=>typeof value==='string'),'Invalid bilingual lunch detail');url(choice.source,'Lunch source');}
+          }
+        }
         for (const group of config.journey ?? []) {
           if (group.suggestedArrival === undefined) continue;
           assert.equal(group.placement, 'end', 'Suggested arrival belongs to an end journey: ' + label);
           clock(group.suggestedArrival, label + '.journey.suggestedArrival');
         }
         for (const [index, stop] of (config.stops ?? []).entries()) {
+          if(stop.parallelGroup!==undefined)assert.match(stop.parallelGroup,/^[a-z][a-z0-9-]{0,79}$/,'Expected stable parallel card group: '+label);
+          if(stop.scheduleState!==undefined){date(stop.scheduleState.originDate,label+'.scheduleState.originDate');assert.equal(typeof stop.scheduleState.skipped,'boolean','Expected group skip state: '+label);assert.ok(stop.sourceId,'Scheduling state requires explicit source ID: '+label);timing(stop.timing,label+'.scheduleState.timing');if(stop.scheduleState.skipped)assert.ok(!stop.meal&&!/flight|food|meal|transit|transfer|航班|用餐|交通|接送/i.test([stop.type].flat().join(' ')),'Meals and fixed transport cannot be skipped: '+label);}
           if (stop.guide) guideBilingualText(stop.guide, label + '.stops[' + index + '].guide', historicalBaseline);
           if (stop.timing !== undefined) timing(stop.timing, label + '.stops[' + index + '].timing');
           if (stop.meal !== undefined) assert.ok(['breakfast', 'lunch', 'dinner'].includes(stop.meal), 'Invalid meal kind: ' + label);
@@ -359,15 +433,49 @@ function sectionKeys(sections, trip, options) {
       if (name === 'overview' && value.dailyTopics !== undefined) assert.equal(value.dailyTopics, 'required', 'Unsupported daily topic policy');
       if (name === 'overview' && value.attractionPhotos !== undefined) assert.equal(value.attractionPhotos, 'required', 'Unsupported attraction photo policy');
       if (name === 'overview' && value.flightPortraits !== undefined) assert.equal(value.flightPortraits, 'required', 'Unsupported flight portrait policy');
+      if(name==='overview'&&value.backupOptions!==undefined){
+        assert.ok(Array.isArray(value.backupOptions)&&value.backupOptions.length<=100,'Invalid backup options');
+        const ids=new Set(),places=new Set(),days=new Set(Object.keys(sections.route??{}));
+        for(const option of value.backupOptions){
+          for(const id of [option.id,option.placeId])assert.match(id??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid backup identity');
+          assert.ok(!ids.has(option.id)&&!places.has(option.placeId),'Duplicate backup identity/place');ids.add(option.id);places.add(option.placeId);
+          pair(option.name,'Backup name');pair(option.city,'Backup city');pair(option.note,'Backup note');
+          assert.ok(Array.isArray(option.dates)&&option.dates.length>0&&new Set(option.dates).size===option.dates.length,'Invalid backup candidate dates');
+          for(const d of option.dates){date(d,'Backup candidate date');assert.ok(days.has(d),'Backup date outside itinerary');}
+          assert.ok(Number.isSafeInteger(option.minutes)&&option.minutes>0&&option.minutes<=1440,'Invalid backup duration');
+          assert.ok(['indoor','outdoor','mixed'].includes(option.setting)&&['synthetic','unverified','verified'].includes(option.evidence),'Invalid backup setting/evidence');
+          assert.equal(typeof option.source,'string','Invalid backup evidence URL');
+          const source=new URL(option.source);assert.ok(source.protocol==='https:'&&!source.username&&!source.password,'Invalid backup evidence URL');
+        }
+      }
+      if(name==='overview'&&value.routeMap!==undefined){
+        const map=value.routeMap,ids=new Set();
+        assert.ok(map&&Array.isArray(map.points)&&map.points.length>0&&map.points.length<=100&&Array.isArray(map.links)&&map.links.length<=500,'Invalid overview route map');
+        for(const p of map.points){
+          assert.match(p.id??'',/^[a-z][a-z0-9-]{0,79}$/);assert.ok(!ids.has(p.id),'Duplicate overview place');ids.add(p.id);pair(p.name,'Overview map name');
+          assert.ok(Number.isFinite(p.latitude)&&Math.abs(p.latitude)<=85&&Number.isFinite(p.longitude)&&Math.abs(p.longitude)<=180,'Invalid overview coordinates');
+          assert.ok(['synthetic','verified'].includes(p.status)&&['hotel','attraction','airport'].includes(p.kind),'Invalid overview place status');
+          assert.ok(Number.isSafeInteger(p.nights)&&p.nights>=0&&(p.kind==='hotel'||p.nights===0),'Invalid overview nights');
+          assert.ok(Array.isArray(p.dates)&&p.dates.length>0&&new Set(p.dates).size===p.dates.length,'Invalid overview dates');p.dates.forEach(d=>date(d,'Overview map date'));
+        }
+        for(const link of map.links){assert.ok(ids.has(link.from)&&ids.has(link.to)&&link.from!==link.to,'Invalid overview link');date(link.date,'Overview link date');assert.ok(typeof link.mode==='string'&&link.mode.length>0&&link.mode.length<=40&&typeof link.verified==='boolean','Invalid overview link mode');}
+      }
       if (name === 'overview' && value.scheduleEditor !== undefined) {
         assert.ok(value.scheduleEditor && typeof value.scheduleEditor === 'object' && !Array.isArray(value.scheduleEditor), 'Expected schedule editor configuration: '+trip);
         assert.match(value.scheduleEditor.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed owner schedule editor endpoint: '+trip);
       }
-      if(name==='overview'&&value.dinnerVoting!==undefined){
-        assert.ok(value.dinnerVoting&&typeof value.dinnerVoting==='object'&&!Array.isArray(value.dinnerVoting),'Expected dinner voting configuration: '+trip);
-        assert.match(value.dinnerVoting.endpoint??'',/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed dinner voting endpoint: '+trip);
-        assert.ok(value.participants?.length>0&&value.participants.every(person=>typeof person.id==='string'&&person.id.length<=80&&person.id!=='device'),'Dinner voting requires prepared participant IDs: '+trip);
+      if(name==='overview'&&value.dataFeed!==undefined){
+        assert.ok(value.dataFeed&&typeof value.dataFeed==='object'&&!Array.isArray(value.dataFeed),'Expected data feed configuration: '+trip);
+        assert.match(value.dataFeed.endpoint??'',/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed read-only data feed endpoint: '+trip);
       }
+      for(const kind of ['lunch','dinner'])if(name==='overview'&&value[kind+'Voting']!==undefined){
+        const policy=value[kind+'Voting'];
+        assert.ok(policy&&typeof policy==='object'&&!Array.isArray(policy),'Expected '+kind+' voting configuration: '+trip);
+        assert.match(policy.endpoint??'',/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed '+kind+' voting endpoint: '+trip);
+        assert.ok(value.participants?.length>0&&value.participants.every(person=>typeof person.id==='string'&&person.id.length<=80&&person.id!=='device'),kind+' voting requires prepared participant IDs: '+trip);
+      }
+      // A combined Food Votes deployment keeps its meal contracts isolated in
+      // the request/result protocol; distinct URLs are not a privacy boundary.
       if (name === 'overview' && value.participants !== undefined) {
         assert.ok(Array.isArray(value.participants), 'Expected participants array: ' + trip + '/overview.participants');
         const ids = new Set();
@@ -379,6 +487,7 @@ function sectionKeys(sections, trip, options) {
         }
       }
       if (name === 'stays') for (const [stay, details] of Object.entries(value)) {
+        for(const key of ['checkIn','checkOut'])if(details[key]!==undefined)clock(details[key],trip+'/stays/'+stay+'.'+key);
         if (details.cost === undefined) continue;
         const cost = details.cost, label = trip + '/stays/' + stay + '.cost';
         assert.ok(cost && typeof cost === 'object' && !Array.isArray(cost), 'Expected hotel cost object: ' + label);
@@ -498,6 +607,7 @@ function journey(groups, label, sourceCount, provider = 'google') {
     if (group.placement === 'before') assert.ok(Number.isInteger(group.sourceOrder) && group.sourceOrder > 0 && group.sourceOrder <= sourceCount, 'Invalid journey source order: ' + where);
     else assert.equal(group.sourceOrder, undefined, 'Only before groups take sourceOrder: ' + where);
     pair(group.title, where + '.title');
+    if(group.parallelGroup!==undefined)assert.match(group.parallelGroup,/^[a-z][a-z0-9-]{0,79}$/,'Expected stable parallel journey group: '+where);
     if (group.suggestedStart !== undefined) assert.ok(typeof group.suggestedStart === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(group.suggestedStart), 'Expected suggested start HH:MM: ' + where + '.suggestedStart');
     if (group.suggestedArrival !== undefined) {
       assert.equal(group.placement, 'end', 'Suggested arrival belongs to an end journey: ' + where);
@@ -531,26 +641,35 @@ function timelineTiming(trip, label) {
   for (const [dayIndex, day] of trip.days.entries()) {
     const at = label + '/route ' + day.date, route = trip.sections.route[day.date];
     assert.ok(route?.stops?.length, 'Timed day needs route stops: ' + at);
-    const events = [], meals = new Set(), ids = new Set();
-    const add = (start, where, minutes = 0) => { clock(start, where); events.push([clockMinutes(start), where, minutes]); };
+    const events = [], meals = new Set(), mealPaths=[],ids = new Set();let activeLane=null;
+    const add = (start, where, minutes = 0) => { clock(start, where); events.push([clockMinutes(start), where, minutes,activeLane]); };
     const groups = placement => (route.journey ?? []).filter(g => g.placement === placement);
     const addMeal = meal => {
       assert.ok(!ids.has(meal.id), 'Duplicate meal ID: ' + at + '/' + meal.id); ids.add(meal.id);
-      timing(meal.timing, at + '/' + meal.id); meals.add(meal.kind); add(meal.timing.start, at + '/' + meal.id, meal.timing.minutes);
+      timing(meal.timing, at + '/' + meal.id); meals.add(meal.kind);mealPaths.push([meal.kind,activeLane]); add(meal.timing.start, at + '/' + meal.id, meal.timing.minutes);
     };
     const journeyIds = new Set();
     const addGroup = group => {
+      const previousLane=activeLane;activeLane=group.parallelGroup??activeLane;
       assert.ok(!journeyIds.has(group.id), 'Duplicate journey ID: ' + at); journeyIds.add(group.id);
       for (const meal of group.meals ?? []) if (meal.placement === 'before') addMeal(meal);
       add(group.suggestedStart, at + '/' + group.id + '.suggestedStart');
       for (const meal of group.meals ?? []) if (meal.placement === 'after') addMeal(meal);
+      if(group.placement==='end'&&group.suggestedArrival!==undefined)add(group.suggestedArrival,at+'/'+group.id+'.hotelArrival');
+      activeLane=previousLane;
     };
     groups('start').forEach(addGroup);
     for (const [index, stop] of route.stops.entries()) {
       const where = at + '.stops[' + index + ']';
+      if(stop.scheduleState?.skipped){assert.ok(!stop.meal&&!/flight|food|meal|transit|transfer|航班|用餐|交通|接送/i.test([day.stops[stop.sourceOrder-1]?.type].flat().join(' ')),'Meals and fixed transport cannot be skipped: '+where);continue;}
       timing(stop.timing, where + '.timing');
       assert.ok(Number.isInteger(stop.sourceOrder) && stop.sourceOrder >= 1 && stop.sourceOrder <= day.stops.length, 'Unknown timing source: ' + where);
       const first = !route.stops.slice(0, index).some(s => s.sourceOrder === stop.sourceOrder);
+      activeLane=stop.parallelGroup??null;
+      if(!first){
+        assert.match(stop.sourcePart??'',/^[a-z][a-z0-9-]*$/,'Repeated timing source needs a stable split part: '+where);
+        assert.ok(!route.stops.slice(0,index).some(s=>s.sourceOrder===stop.sourceOrder&&s.sourcePart===stop.sourcePart),'Duplicate timing source part: '+where);
+      }
       if (first) groups('before').filter(g => g.sourceOrder === stop.sourceOrder).forEach(addGroup);
       const source = day.stops[stop.sourceOrder - 1];
       // Never silently hide a clock edit behind a second timing representation.
@@ -559,7 +678,7 @@ function timelineTiming(trip, label) {
         assert.equal(schedule[0], stop.timing.start, 'Schedule and activity timing conflict: ' + where);
         assert.equal(schedule[1], stop.timing.minutes, 'Schedule and activity duration conflict: ' + where);
       }
-      for (const [field, raw] of [['source.time', source.time], ['time', stop.time]]) {
+      for (const [field, raw] of [...(first?[['source.time', source.time]]:[]), ['time', stop.time]]) {
         const value = Array.isArray(raw) ? raw[0] : raw;
         const clock = typeof value === 'string' && value.match(/^(\d{2}:\d{2})(?:[–-](\d{2}:\d{2}))?$/);
         if (clock && !/flight|航班/i.test(String(source.type))) {
@@ -578,21 +697,28 @@ function timelineTiming(trip, label) {
         }
       }
       if (!hiddenTransfer) add(stop.timing.start, where, stop.timing.minutes);
-      if (stop.meal) meals.add(stop.meal);
+      if (stop.meal){meals.add(stop.meal);mealPaths.push([stop.meal,activeLane]);}
     }
+    activeLane=null;
     groups('dinner').forEach(addGroup);
-    if (route.dinner) { add(route.dinner.suggestedStart, at + '.dinner'); meals.add('dinner'); }
+    if (route.dinner) { add(route.dinner.suggestedStart, at + '.dinner',route.dinner.timing?.minutes??0); meals.add('dinner');mealPaths.push(['dinner',null]); }
     groups('end').forEach(addGroup);
     assert.ok(meals.has('lunch'), 'Missing planned lunch: ' + at);
     if (day.lodging) {
       assert.ok(meals.has('dinner'), 'Missing planned dinner: ' + at);
       const end = groups('end').at(-1);
       assert.ok(end, 'Missing hotel return: ' + at);
-      add(end.suggestedArrival, at + '.hotelArrival');
+      clock(end.suggestedArrival,at+'.hotelArrival');
     } else assert.equal(dayIndex, trip.days.length - 1, 'Only the departure day may omit the hotel endpoint: ' + at);
     assert.ok((route.journey ?? []).length, 'Missing start journey: ' + at);
     assert.equal(journeyIds.size, route.journey.length, 'Unrendered journey anchor: ' + at);
-    for (let i = 1; i < events.length; i++) assert.ok(events[i][0] >= events[i - 1][0] + events[i - 1][2], 'Timeline overlaps or is out of order: ' + events[i][1]);
+    const lanes=[...new Set(events.map(event=>event[3]).filter(Boolean))];
+    for(const lane of lanes.length?lanes:[null]){
+      for(const kind of day.lodging?['lunch','dinner']:['lunch'])assert.ok(mealPaths.some(([meal,group])=>meal===kind&&(!group||group===lane)),'Missing parallel-branch meal: '+at);
+      if(day.lodging){const end=groups('end').filter(g=>!g.parallelGroup||g.parallelGroup===lane).at(-1);assert.ok(end,'Missing parallel-branch hotel return: '+at);clock(end.suggestedArrival,at+'.branchHotelArrival');}
+      const path=events.filter(event=>!event[3]||event[3]===lane);
+      for(let i=1;i<path.length;i++)assert.ok(path[i][0]>=path[i-1][0]+path[i-1][2],'Timeline overlaps or is out of order: '+path[i][1]);
+    }
   }
 }
 module.exports.timing = timing;
@@ -736,11 +862,12 @@ function quizVersions(sections, trip) {
     return;
   }
   tripQuiz(primary, sections, trip + '/overview.quiz');
+  if(primary.resultsEpoch!==undefined)assert.ok(Number.isSafeInteger(primary.resultsEpoch)&&primary.resultsEpoch>0,'Expected positive quiz results epoch: '+trip);
   if (primary.sync !== undefined) {
     assert.ok(primary.sync && typeof primary.sync === 'object' && !Array.isArray(primary.sync), 'Expected quiz sync configuration: ' + trip);
     assert.match(primary.sync.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed Google Apps Script quiz endpoint: ' + trip);
     assert.ok((sections.overview.participants ?? []).length > 0, 'Quiz sync requires prepared participants: ' + trip);
-    const syncIds = [...sections.overview.participants.map(person => person.id), primary.id, ...(primary.versionIds ?? []), ...(primary.themes ?? []).map(theme => theme.id), ...[primary, ...Object.values(extra)].flatMap(quiz => quiz.questions.map(question => question.id))];
+    const syncIds = [...sections.overview.participants.map(person => person.id), primary.id, ...(primary.versionIds ?? []), ...[...(primary.themes ?? []),...(primary.archivedThemes ?? [])].map(theme => theme.id), ...[primary, ...Object.values(extra)].flatMap(quiz => quiz.questions.map(question => question.id))];
     assert.ok(syncIds.every(id => typeof id === 'string' && id.length <= 80), 'Quiz sync IDs must have at most 80 characters: ' + trip);
     assert.ok(sections.overview.participants.every(person => person.id !== 'device'), 'The device ID is reserved for local quiz attempts: ' + trip);
   }
@@ -761,10 +888,12 @@ function quizVersions(sections, trip) {
       assert.ok(!prompts[language].has(normalized), 'Repeated question across quiz versions: ' + trip); prompts[language].add(normalized);
     });
   }
+  assert.ok(primary.archivedThemes===undefined||primary.themes!==undefined,'Archived quizzes require active themes: '+trip);
   if (primary.themes !== undefined) {
     assert.ok(Array.isArray(primary.themes) && primary.themes.length >= 5 && primary.themes.length <= 6, 'Expected five or six quiz themes: ' + trip);
     const themeIds = new Set([primary.id, ...ids]), used = new Set(), titles = [new Set(), new Set()];
-    for (const theme of primary.themes) {
+    assert.ok(primary.archivedThemes===undefined||Array.isArray(primary.archivedThemes)&&primary.archivedThemes.length<=10,'Expected bounded archived quiz themes: '+trip);
+    for (const theme of [...primary.themes,...(primary.archivedThemes??[])]) {
       assert.ok(theme && typeof theme === 'object' && !Array.isArray(theme), 'Expected quiz theme object: ' + trip);
       assert.match(theme.id ?? '', /^[a-z][a-z0-9-]*$/, 'Expected stable quiz theme ID: ' + trip);
       assert.ok(!themeIds.has(theme.id), 'Duplicate quiz theme ID: ' + trip); themeIds.add(theme.id);
@@ -777,7 +906,8 @@ function quizVersions(sections, trip) {
       assert.ok(Array.isArray(theme.questionIds) && theme.questionIds.length === 10, 'Expected ten questions per theme: ' + trip);
       for (const id of theme.questionIds) {
         assert.ok(typeof id === 'string' && seenIds.has(id), 'Quiz theme references a missing question: ' + trip);
-        assert.ok(!used.has(id), 'Repeated question across quiz themes: ' + trip); used.add(id);
+        if(primary.themes.includes(theme)){assert.ok(!used.has(id), 'Repeated question across quiz themes: ' + trip); used.add(id);}
+        assert.equal(theme.questionIds.filter(other=>other===id).length,1,'Repeated question within quiz theme: '+trip);
       }
     }
   }

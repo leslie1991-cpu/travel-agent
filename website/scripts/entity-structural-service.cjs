@@ -1,0 +1,1 @@
+module.exports={source:require('./entity-table-feed.cjs'),transactions:require('./entity-structural-transactions.cjs'),planner:require('./entity-structural-schedule.cjs'),writer:require('./entity-structural-write-plan.cjs')};

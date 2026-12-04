@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const workbook=require('../scripts/new-trip-workbook.cjs'),registry=require('../scripts/registry-sheet.cjs'),profiles=require('../scripts/registry-users.cjs'),draft=require('../scripts/public-draft-trip.cjs');
+const shared={Users:[profiles.headers.Users,['avery','Avery','艾维','']], 'Profile media':[profiles.headers['Profile media']]};
+const spec={slug:'blank',code:'BL1',name:'Blank destination',nameZh:'空白目的地',start:'2028-01-02',end:'2028-01-04',timezone:'Asia/Singapore',flag:'',participants:['avery']};
+const book='synthetic-workbook-private-id',reg='synthetic-registry-private-id',endpoint='https://script.google.com/macros/s/abcdefghijklmnopqrstuvwxyz/exec';
+const rows=[registry.headers,workbook.registryRow(spec,book)],sheets=workbook.prepare(spec,shared).sheets;
+let allowed=['blank'],reads=0,locked=false,mutate=false,calls=0;
+const props={getProperty:key=>({TABLE_PUBLIC_DRAFTS:JSON.stringify(allowed),TABLE_TRIPS:JSON.stringify({prepared:{registry:reg}}),TABLE_REGISTRY_ID:reg})[key]??null};
+const context={TableFeed:{draftAllowlist:draft.allowlist,draftCatalog:draft.catalog,draftCompile:draft.compile,draftResponse:draft.response},PropertiesService:{getScriptProperties:()=>props},ScriptApp:{getService:()=>({getUrl:()=>endpoint})},DriveApp:{getFileById:()=>({getLastUpdated:()=>new Date(Date.now()-1000)})},LockService:{getScriptLock:()=>({tryLock:()=>{locked=true;return true;},releaseLock:()=>{locked=false;}})},ContentService:{MimeType:{JSON:'json'},createTextOutput:text=>({text,setMimeType(){return this;}})},tableBatch_:(id,names)=>{reads++;if(id===reg)return{Trips:rows,...shared};assert.equal(id,book);calls++;if(mutate&&calls%2===0){const changed=structuredClone(sheets),day=changed.Days.findIndex(row=>row[0]==='Section'&&row[1]==='Days');changed.Days[day+2][1]='2028-02-01';return changed;}return sheets;}};
+vm.createContext(context);vm.runInContext(fs.readFileSync(require.resolve('../table-feed/PublicDrafts.gs'),'utf8'),context);
+const event=revision=>({parameter:{v:'1',trip:'blank',...(revision?{revision}:{})},parameters:{v:['1'],trip:['blank'],...(revision?{revision:[revision]}:{})}});
+const first=JSON.parse(context.tablePublicDraft_(event()).text);assert.equal(first.ok,true);assert.equal(first.data.days.length,3);assert.equal(locked,false);assert.equal(reads,4);assert.equal(first.data.sections.overview.dataFeed.endpoint,endpoint);
+const second=JSON.parse(context.tablePublicDraft_(event(first.revision)).text);assert.equal(second.unchanged,true);assert.ok(!second.data);assert.equal(locked,false);
+for(const change of [e=>e.parameter.extra='private',e=>e.parameters.trip.push('blank'),e=>e.parameter.capabilities='1',e=>e.parameter.revision='invalid']){const e=event(),before=reads;change(e);assert.throws(()=>context.tablePublicDraft_(e),/invalid_request/);assert.equal(reads,before,'Invalid requests must not read source');}
+allowed=[];assert.throws(()=>context.tablePublicDraft_(event()),/invalid_request/);allowed=['blank'];mutate=true;assert.throws(()=>context.tablePublicDraft_(event()),/calendar|source_changed/);assert.equal(locked,false,'Failed draft read releases lock');
+assert.ok(!JSON.stringify(first).includes(book));assert.ok(!JSON.stringify(first).includes(reg));
+console.log('Public draft Google handler: explicit opt-in, paired source reads, conditional replies, invalid requests without source access, private identifier exclusion and failure lock release passed.');

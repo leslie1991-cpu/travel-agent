@@ -16,6 +16,7 @@ function projectHistoricalBaseline(baseline, options) {
 function project(source, { restrictedAudience = false } = {}, historicalBaseline) {
   if (!source) return source;
   for (const [slug, trip] of Object.entries(source.trips)) {
+    if(trip.sections.itineraryRules?.schedulingScope)require('./schedule-scope.cjs').partition(trip);
     schema.sectionKeys(trip.sections, slug, { source: true, historicalBaseline });
     schema.timelineTiming(trip, slug);
     schema.bilingualTitles(trip, slug, { historicalBaseline });
@@ -26,7 +27,9 @@ function project(source, { restrictedAudience = false } = {}, historicalBaseline
   }
   const data = structuredClone(source);
   for (const [slug, trip] of Object.entries(data.trips)) {
+    if(trip.sections.itineraryRules?.foodPool)trip.sections=require('./workbook-food-pool.cjs').project(trip.sections);
     const { bookings, bookingChecklist } = trip.sections;
+    omitSourceFields(trip.sections.itineraryRules, 'itineraryRules');
     omitSourceFields(bookings, 'bookings');
     omitSourceFields(bookings?.hotel, 'bookings.hotel');
     for (const flight of bookings?.flights ?? []) {

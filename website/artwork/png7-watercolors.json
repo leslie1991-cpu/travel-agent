@@ -1,0 +1,68 @@
+[
+  {
+    "filename": "georgetown-morning-banner.webp",
+    "subject": [
+      "George Town heritage shophouses in soft morning light",
+      "晨光中的乔治市传统店屋"
+    ],
+    "place": [
+      "George Town · Penang",
+      "乔治市·槟城"
+    ],
+    "season": [
+      "Tropical January",
+      "热带一月"
+    ],
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-sunburst",
+    "figmaFile": "https://www.figma.com/design/WAkQuMyezPC19TrPflZXaJ",
+    "figmaNode": "1:2",
+    "prompt": "Use case: illustration-story.\nAsset type: panoramic 3:1 watercolor header for the Emilie Travel Penang trip.\nPrimary request: A gentle George Town morning in Penang: an intimate row of authentic Straits Eclectic shophouses, pale cream and muted pastel plaster, tall shuttered windows, terracotta tiled roofs, ground-floor five-foot-way arcades and a little tropical greenery. Calm street, relaxed family holiday mood; no forced sightseeing montage.\nStyle: Refined hand-painted travel-journal watercolor on warm ivory paper, thin architectural pencil lines, softly granulating washes, muted sage, cream, dusty blue and soft ochre. Match delicate existing Fujian travel watercolors. Airy, understated and believable, not cartoonish or photorealistic.\nComposition: Exactly 3:1 panorama. Keep the full shophouse facades and roof silhouettes comfortably inside the lower two-thirds, with ample breathing room. Both upper corners must stay very pale and quiet for separate live headings and weather. All four edges dissolve naturally into clean warm ivory; no frame or hard rectangular border.\nSeason: Penang's tropical January, evergreen plants and soft warm morning light. No snow, autumn leaves, cherry blossoms or invented festival decorations.\nText: None. No shop lettering, signs, numbers, labels, dates, logos or watermark.\nConstraints: No invented hotel/restaurant branding, no palace, pagoda, Marina Bay skyline or generic resort. Original artistic interpretation of George Town heritage architecture; no claim that a specific walking route or venue is booked.\n",
+    "processing": "Downloaded original 1920x640 PNG from Figma. Resized proportionally without cropping to 1500x500; added smooth alpha feathering over the outer 65 horizontal / 32 vertical pixels; WebP quality 92. Existing renderer supplies heading mask and theme treatment.",
+    "reviewNote": "Original artistic interpretation/mood illustration, not a photograph, exact restaurant view, confirmed appointment, specific hotel or booked excursion. No source-day assignment is asserted."
+  },
+  {
+    "filename": "dim-sum-morning-banner.webp",
+    "subject": [
+      "Bamboo dim sum steamers and a shared tea breakfast",
+      "竹蒸笼点心与共享早茶"
+    ],
+    "place": [
+      "Penang · dim sum inspiration",
+      "槟城·点心意象"
+    ],
+    "season": [
+      "Tropical January",
+      "热带一月"
+    ],
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-sunburst",
+    "figmaFile": "https://www.figma.com/design/WAkQuMyezPC19TrPflZXaJ",
+    "figmaNode": "1:3",
+    "prompt": "Use case: illustration-story.\nAsset type: panoramic 3:1 watercolor header for a relaxed Penang dim sum morning in Emilie Travel.\nPrimary request: A warm, inviting watercolor still life of a relaxed Cantonese dim sum breakfast: a few round bamboo steamers with translucent har gow shrimp dumplings and golden-topped siu mai, a small plate with two steamed buns, a white porcelain teapot and four simple small tea cups on a wooden breakfast table. Light wisps of steam. Modest appetizing portions, comfortably shared by a family, no lavish banquet.\nStyle: Fine hand-painted travel-journal watercolor on warm ivory paper; delicate edges and transparent washes, restrained warm bamboo browns, cream porcelain, pale jade and small soft food-color accents. Match the quiet architectural watercolor banners in the same trip collection. Elegant, natural and airy; avoid clip art, glossy advertising or photorealism.\nComposition: Exactly 3:1 panoramic vignette. Arrange the breakfast group across the lower central portion, entire steamers/teapot visible with generous space around. Keep both upper corners almost blank ivory so the live day title and weather can be overlaid separately. Soften all four edges into warm ivory, no frame or hard border. Do not scatter food across every part of the canvas.\nText: None. No restaurant name, Chinese characters, menu lettering, numbers, labels, logos or watermark.\nConstraints: Generic dim sum illustration inspired by the user's Penang breakfast preference; not a photograph, not a verified Fu Er Dai menu, reservation or branded restaurant interior. No chopstick anatomy mistakes, no impossible food forms, no added wine or alcohol.\n",
+    "processing": "Downloaded original 1920x640 PNG from Figma. Resized proportionally without cropping to 1500x500; added smooth alpha feathering over the outer 65 horizontal / 32 vertical pixels; WebP quality 92. Existing renderer supplies heading mask and theme treatment.",
+    "reviewNote": "Original artistic interpretation/mood illustration, not a photograph, exact restaurant view, confirmed appointment, specific hotel or booked excursion. No source-day assignment is asserted."
+  },
+  {
+    "filename": "tropical-wellness-banner.webp",
+    "subject": [
+      "Towels, frangipani, a ceramic water bowl and tea",
+      "毛巾、鸡蛋花、陶瓷水碗与茶"
+    ],
+    "place": [
+      "Penang · tropical wellness inspiration",
+      "槟城·热带休闲意象"
+    ],
+    "season": [
+      "Tropical January",
+      "热带一月"
+    ],
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-sunburst",
+    "figmaFile": "https://www.figma.com/design/WAkQuMyezPC19TrPflZXaJ",
+    "figmaNode": "1:4",
+    "prompt": "Use case: illustration-story.\nAsset type: panoramic 3:1 watercolor header for a relaxed Penang facial/massage and rest day in Emilie Travel.\nPrimary request: A tranquil tropical wellness still life: neatly rolled soft ivory towels on a simple dark wooden tray, a small ceramic bowl of water, a few fresh frangipani flowers and a subtle leafy palm frond, with one plain ceramic teacup nearby. Quiet shade and warm daylight, a restful unhurried holiday mood. No person or treatment procedure.\nStyle: Refined hand-painted travel-journal watercolor on warm ivory paper, delicate transparent layered washes and paper texture, understated cream, warm wood brown and muted tropical sage green. Match the calm handcrafted quality of the Penang heritage and dim sum watercolor banners, not a glossy spa advertisement.\nComposition: Exactly 3:1 panorama, objects concentrated low in the frame and comfortably inside all edges. Keep upper-left and upper-right very pale and quiet for separately rendered live heading and weather. All four edges feather softly into warm ivory with generous breathing room. No rectangle, frame or artificial drop shadow.\nText: None. No product labels, brand names, writing, numbers, logos or watermark.\nConstraints: A generic original mood illustration, not a named business, confirmed appointment, medical claim or representation of a specific treatment room. No needles, medical equipment, invented cosmetics brands or sexualized imagery. Calm botanical restraint; no oversized decorative symbols.\n",
+    "processing": "Downloaded original 1920x640 PNG from Figma. Resized proportionally without cropping to 1500x500; added smooth alpha feathering over the outer 65 horizontal / 32 vertical pixels; WebP quality 92. Existing renderer supplies heading mask and theme treatment.",
+    "reviewNote": "Original artistic interpretation/mood illustration, not a photograph, exact restaurant view, confirmed appointment, specific hotel or booked excursion. No source-day assignment is asserted."
+  }
+]

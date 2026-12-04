@@ -38,25 +38,23 @@ in both languages.
 
 ### Lunch duration
 
-Use **90 minutes / 1.5 hours** as the default planning allowance for lunch.
-This is Leslie's planning preference, not a claim about a restaurant booking
-or service speed; dinner does not inherit a new fixed duration from this rule.
+Use **90 minutes / 1.5 hours** as the default planning allowance for both lunch
+and dinner. Users may shorten or lengthen either meal. This is a planning
+default, not a minimum or a confirmed restaurant reservation.
 
-- **Shorter lunch:** flag the exception and its specific constraint, for example
-  a 45-minute lunch before a fixed tour/service starts. Check the full ordering,
-  eating and onward-travel allowance. A shorter meal is not automatically a
-  takeaway meal, nor permission to assume unusually fast restaurant service.
-- **Longer lunch:** suggest a relaxed **2–3 hours** when a useful free window
-  exists before the next activity (for example a 15:00 start). Label the longer
-  allowance and explain the available gap. Preserve travel, access/check-in
-  buffers, kitchen opening hours and fixed commitments; do not consume the
-  entire clock gap as dining time or invent a confirmed reservation.
+- A shorter meal gets a gentle, nonblocking warning beside its duration input.
+  No blanket 45-minute floor or special exception evidence is required.
+- A longer meal is allowed when the day has room. Preserve travel/access buffers,
+  actual service windows, fixed bookings and the day's hotel/airport endpoint.
+- Recompute linked return timing from the meal's end plus the prepared gap.
+  Show changed durations explicitly and retain reversible history.
 
-Show meaningful departures from the 90-minute default explicitly in the plan
-and review; do not silently shorten/stretch lunch while moving other stops.
-Distinguish extra dining time from a separate after-lunch rest/free-time break.
-When applying a coordinated schedule change, recompute these lunch tradeoffs
-and disclose the resulting duration along with the changed activity/meal times.
+Both meals remain required and normally sit-down. A chosen short duration does
+not certify unusually fast restaurant service. Real conflicts still block; the
+90-minute default alone never does. Do not silently stretch or shorten a meal
+while moving other stops. The heading retains its existing link anchor; this
+rule covers dinner as well as lunch.
+
 
 Use the prepared Sheets data. A tour or flight does not automatically include
 a meal; an actual included/onboard meal or a specific break needs source
@@ -74,10 +72,9 @@ actual fixed reservations, verified food-service/venue hours, booked transport
 and feasible journeys. Do not freeze an unbooked meal simply to make validation
 easier, or silently skip an activity/meal to make a shifted plan fit.
 
-This is the planning/review requirement. The evidence audit below flags missing
-meal context but does not prove a usable meal break. The scheduling prototype
-still locks meal anchors in its illustrative fixture; coordinated meal/rest
-rescheduling has not yet been implemented or activated in Sheets.
+The normalized dummy rehearses meal duration changes locally; Google activation
+and real-trip scheduling remain pending. The evidence audit does not prove a
+usable meal break.
 
 ## Review every day and branch
 
@@ -115,7 +112,7 @@ rescheduling has not yet been implemented or activated in Sheets.
 
 ```sh
 node website/scripts/audit-itinerary-flow.cjs /private/path/imported-trips.json
-node website/scripts/test-itinerary-flow.cjs
+node website/tests/test-itinerary-flow.cjs
 node website/scripts/test-website.cjs
 ```
 

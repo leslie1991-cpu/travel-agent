@@ -4,38 +4,54 @@ The approved flight UI applies to every airline, trip, and day/Bookings view.
 Use the shared `flightCards` and `flightPassenger` renderer in
 `website/src/index.html`; new trips supply data rather than another template.
 
+Day 1 also shows prepared flights with `scope: "pre-trip"` dated before that
+day, in date order before its same-day flights. Keep their actual dates and
+the shared passenger controls. Other days retain exact-date filtering, and
+Bookings retains every flight without duplication. Do not include post-trip or
+unscoped earlier flights as pre-trip connections.
+
 Each passenger row keeps this order:
 
-1. Passenger name.
-2. Seat icon and recorded seat. Always make a recorded seat a compact
-   native button opening that flight's shared seating popup. A missing seat
-   retains the icon and dotted Missing / 缺失 capsule.
-3. A distinct cabin icon and the short recorded cabin label, or the icon
-   followed by the same dotted Missing / 缺失 capsule. Never infer a cabin from
-   an unrecognized code or status.
-4. An E-ticket / 电子机票 action at the end. An existing authorized ticket URL
-   remains a normal working link. Without a ticket, show a disabled button with
-   a dotted outline and an accessible missing-ticket label; never create an
-   empty URL, fake link or placeholder PDF.
+1. Passenger name and prepared portrait.
+2. Seat icon and recorded seat, as the shared native seating-popup button;
+   missing seats retain their dotted indicator and accessible Missing label.
+3. Cabin icon and compact Eco/Biz/Prem label (Chinese keeps its short cabin
+   label), with the full recorded class in the accessible label. Never infer it.
+4. E-ticket / 电子机票: existing authorized link, or the disabled dotted action
+   when no ticket is prepared. Never invent a PDF or URL.
+5. Split Check in / 值机: the main link opens the prepared airline check-in page
+   before completion, then the passenger's recorded ticket PDF after completion
+   (inactive if absent). Its small adjacent tick button independently marks done
+   or undoes it. Opening either link never changes completion state.
 
-Keep the approved collapsible flight header, date/time line, reference grouping
-and compact passenger layout. Omit baggage, fare codes, confirmation status and
-the word Class. Do not add Seats not on file or another flight-wide missing-seat
-message: the per-passenger indicator already communicates the gap. Preserve
-source data and existing export/privacy rules; these display placeholders do
-not create or modify any Sheet fields.
+Seat, cabin, E-ticket and Check in occupy separate aligned columns on **one
+line**, across passengers and booking groups. Do not stack the two actions or
+place Check in before E-ticket. Use shared compact padding/type and the same
+component everywhere. On narrow cards the name/portrait occupies a line above
+those four fields; the controls stay together. Compact Missing indicators may
+show a dotted dash at narrow widths while retaining the full accessible Missing
+text and tooltip; source values stay absent. Do not shrink font sizes, clip names,
+truncate control labels or introduce horizontal scrolling to force a fit.
 
-Align the name, seat, cabin and E-ticket columns across every passenger and
-booking group in a flight. Use the shared flight-wide grid and nested subgrids
-where supported, with the existing wrapping row as a compatibility fallback.
-Let long names wrap within their column without shifting other passengers'
-seat or cabin positions. Keep the ticket action at the row's end.
+Keep the approved collapsed flight header, date/time line and reference grouping.
+Every heading uses flight number · departure → arrival in both languages.
+Normalize prepared arrow/Chinese flight separators and terminal punctuation for
+presentation; insert a recorded departure terminal beside the origin only once.
+Preserve destination terminals and original Sheet values; never infer a terminal.
+Omit baggage, fare codes, confirmation status and the word Class. Full names,
+cabin values and metadata remain intact in source. No flight-wide missing-seat
+notice or duplicate booking widget is needed. Use the flight-wide grid and nested
+subgrids for consistent columns; the action wrapper contributes no extra layout
+column or wrapping flex group.
 
 `node website/scripts/test-website.cjs` runs the mechanical checks through
 `test-renderer.cjs`. They cover multiple synthetic carriers, both languages,
 day and Bookings views, all eight combinations of present/missing seat, cabin
 and ticket, unknown cabins, fixed slot order, distinct icons, disabled missing
 links, shared-component delegation, dotted styles and immutable source records.
+Popup regressions also cover original passenger indexes after booking grouping,
+equivalent bilingual cabins and fare suffixes, separate mixed-cabin summaries,
+unknown-cabin isolation and suppression of unverified cabin geometry.
 The existing GitHub Actions website job runs this suite on Node 24. A failure
 must be fixed before the change is released; do not weaken checks to accommodate
 a separate trip-specific template. Browser layout checks remain separate.
@@ -46,14 +62,19 @@ Local inspection: http://127.0.0.1:8080/flight-standard/
 
 Every recorded seat is a compact button, including flights without a verified
 layout. Missing layout data must never change the passenger-row design or
-remove the seating interaction. Every passenger's seat button opens the same
-flight popup, including
-passengers in different booking groups. Do not add a separate Our seats action
+remove the seating interaction. Pass both the original flight index and original
+passenger index from the shared row to the popup, preserving them when booking
+groups reorder the displayed passengers. Passengers with the same recorded cabin
+open the same cabin popup, including passengers in different booking groups.
+Normalize the recorded cabin with the shared cabin formatter, including its
+existing fare-suffix handling; do not infer a missing or unknown cabin. Unknown
+cabins have their own assignment summary and never borrow a known cabin's seats.
+Do not add a separate Our seats action
 or another action row. Pre-trip cards have no seat diagram; recorded seats can
 still open the assignment summary.
 Keep buttons in the existing seat column, with a quiet solid border, shared
-6px/10px inner-padding, 6px icon gap and the dense 28px minimum target height.
-Use the shared support typography and visible keyboard focus; expose
+3px/6px passenger-row inner-padding, 4px icon gap and the dense 28px minimum target height.
+Use the shared compact-label typography and visible keyboard focus; expose
 `aria-haspopup="dialog"` and a bilingual seating accessible name. Missing seats
 remain noninteractive. Unknown layouts keep the same seat buttons and open the
 recorded assignment summary with a concise bilingual diagram-unavailable notice.
@@ -71,8 +92,15 @@ leave other seats neutral, without implying availability. Explicit portrait keys
 may differ from profile IDs and must resolve through the image mapping rather
 than a name match. Preserve passenger rows, references and ticket links.
 
+For a mixed-cabin flight, the current flight-wide `aircraftLayout.seatGroups`
+does not establish each cabin's geometry. Hide the diagram and show only the
+selected cabin's recorded assignments until verified cabin-specific source
+support exists. A known cabin alongside an unknown cabin is also mixed; never
+apply the known cabin's layout to the unknown passenger. Same-cabin flights
+retain their verified diagram. Do not invent layout fields or cabin geometry.
+
 If the layout is unknown, hide the diagram and show only recorded assignments
-in the same popup. Do not draw aisles or neutral seats. If all assignments are
+for the selected cabin in the same popup. Do not draw aisles or neutral seats. If all assignments are
 missing, keep the existing dotted Missing indicators and show no seat buttons.
 Never infer aisle, window or physical adjacency, seat availability, aircraft type
 or cabin layout from seat letters, flight number, or example artwork. Do not
@@ -157,3 +185,64 @@ Missing source fields retain the shared dotted UI; never put `Missing`, `TBC`
 or invented values in Sheets. Normal Chat resolves booking evidence gaps and
 updates Sheets. Codex rereads, validates and renders the result. A local refresh
 or PR update does not publish the website.
+
+## Manual check-in marks
+
+The user explicitly selected **Mark done manually**. The shared flight passenger
+component gives every passenger, including pre-trip/connecting passengers and
+rows with missing seat/cabin/ticket fields, the same split Check in action. Its small adjacent tick button marks
+an airline check-in the user has already completed; it does not perform airline
+check-in or verify airline status. Tapping the tick again undoes the mark. The
+main link always performs navigation independently of that manual control.
+
+Use a native link for an available destination and a disabled button when absent.
+Use a separate native tick button with a passenger-specific accessible name and
+`aria-pressed` for completion; never nest interactive elements.
+The pending outline is dotted; completion uses a bold solid outline and the
+shared tick icon. Reserve the same border width and tick slot in both states to avoid a jump.
+Use existing theme, type, spacing and dense-target tokens. Keep E-ticket immediately before
+Check in and all existing seat/cabin/missing/document behavior intact.
+
+This increment stores only a version and boolean in first-party localStorage,
+under a hashed exact trip/flight/date/booking-group/passenger identity. It does
+not store names, references, tickets or source snapshots in the marker value.
+A selected profile is unrelated to the passenger marker and grants no permission.
+Do not transfer marks between passengers, flights, dates or trips. Exact booking
+names are a fallback for a legacy record without a stable passenger ID; this is
+not a join to a profile. Source reordering and language/theme/view changes retain
+marks. Reopening the same browser restores them; other tabs on the same origin
+receive updates. Storage failure uses memory for this visit and updates the toggle tooltip and accessible name.
+
+Do not append a storage/status caption beneath the passenger rows. Put device-only
+or visit-only persistence information in the relevant toggle tooltip and
+accessible name, updating it if storage fails. These marks do not write Sheets
+or sync to another device/person. Sheets remains the
+booking-data authority. Shared operational check-in state needs a separately
+reviewed source and narrow writer; existing quiz/voting/editor endpoints must not
+be repurposed. Only the prepared destination URL is Sheet-owned; the manual
+completion boolean remains browser-local.
+
+Flight `checkInUrl` is an optional public HTTPS URL without embedded credentials.
+The normalized table source uses optional **Flight services**, columns **Flight
+ID, Check-in URL**, keyed by an existing flight identity; blank means unavailable.
+Do not derive an airline URL from a flight-number prefix in renderer code. Before
+completion the main action uses only this prepared airline URL. After completion
+it uses only that passenger's existing authorized `ticket` link; if absent it is
+inactive. A ticket PDF is not asserted to be a boarding pass. Never substitute
+receipts, Gmail or invented PDFs, or change Drive sharing. Preserve E-ticket as
+an independent action immediately before Check in and preserve existing manual markers.
+
+`test-flight-checkin.cjs` exercises shipped rendering/click handlers, completion,
+undo, reload, same-origin tab updates, identity isolation, storage failures,
+source immutability, both languages and all present/missing passenger-field
+combinations. The existing full suite runs it before release. Rendered phone/
+desktop, light/dark and keyboard review remain a separate gate.
+
+Cabin icons use distinct shapes: a basic angular upright seat for Economy,
+wider Premium Economy, a plush rounded lounge chair with broad arms for Business,
+extended First and enclosed Suites. Choose from the recorded
+cabin only, including equivalent Chinese labels and stripped fare codes. Missing
+or unknown cabins retain the neutral cabin icon and existing Missing indicator.
+Keep the shared 14px size, current color, compact labels and passenger-row columns
+identical across all trips and day/Bookings views; do not distinguish tiers only
+by color or infer the aircraft layout from these symbolic cabin icons.

@@ -137,6 +137,7 @@ function auditSource(html) {
   };
   const bounds = {
     '--compact-action-pad-block': [4, 8], '--compact-action-pad-inline': [8, 12], '--compact-action-gap': [4, 8],
+    '--flight-action-pad-block': [2, 4], '--flight-action-pad-inline': [5, 7], '--flight-action-gap': [3, 5],
     '--card-action-inset': [8, 16], '--card-action-space-before': [6, 12], '--card-action-space-after': [6, 12],
     '--action-size-compact': [32, 36], '--action-size-dense': [24, 32], '--action-size-nav': [40, 48],
     '--focus-width': [2, 3], '--focus-offset': [2, 4]
@@ -194,6 +195,20 @@ function auditSource(html) {
     const declarations = rules.filter(rule => rule.selectors.includes(selector)).flatMap(rule => rule.declarations).filter(item => item.property === property);
     if (!declarations.length || declarations.some(item => item.value !== expected)) fail('component-binding', selector + ' must use shared ' + property + ' = ' + expected);
   };
+  // Portraits are fixed square controls even inside full-width dropdown rows.
+  for (const property of ['inline-size','block-size','min-inline-size','max-inline-size','min-block-size','max-block-size']) binding('.trip-avatar', property, 'var(--avatar-size,24px)');
+  binding('.trip-avatar', 'aspect-ratio', '1');
+  binding('.trip-avatar', 'flex', '0 0 var(--avatar-size,24px)');
+  binding('.trip-avatar', 'overflow', 'hidden');
+  binding('.trip-avatar img', 'object-fit', 'cover');
+  binding('.trip-avatar img', 'transform', 'scale(1.04)');
+  binding('.trip-avatar img', 'border', '0');
+  binding('.trip-avatar:not(.is-empty):not(.is-more)::before', 'border', '1px solid #000');
+  binding('.trip-avatar:not(.is-empty):not(.is-more)::before', 'pointer-events', 'none');
+  binding('.trip-avatar+.trip-avatar', 'margin-inline-start', '-6px');
+  binding('.trip-participants.is-interactive', 'gap', '0');
+  binding('.trip-participants.is-interactive .trip-avatar+.trip-avatar', 'margin-inline-start', '-6px');
+  for (const rule of rules) if (rule.selectors.includes('.popup button') && rule.declarations.some(item => ['width','inline-size'].includes(item.property) && item.value === '100%')) fail('avatar-layout', 'Full-width popup actions must not target nested portrait buttons');
   binding('.attraction-guide .guide-section>summary', 'font-size', 'var(--text-main)');
   binding('.attraction-guide .guide-section>summary', 'font-weight', 'var(--weight-medium)');
   binding('.attraction-guide .guide-section-body p', 'font-size', 'var(--text-main)');
@@ -203,10 +218,15 @@ function auditSource(html) {
   binding('button.flight-seat', 'min-height', 'var(--action-size-dense)');
   binding('button.flight-seat', 'font-size', 'var(--text-support)');
   binding('button.flight-seat', 'font-weight', 'var(--weight-label)');
+  binding('.flight-passenger button.flight-seat', 'padding', 'var(--flight-action-pad-block) var(--flight-action-pad-inline)');
+  binding('.flight-passenger button.flight-seat', 'gap', 'var(--flight-action-gap)');
+  binding('.flight-passenger button.flight-seat', 'font-size', 'var(--text-label)');
+  binding('.flight-actions', 'display', 'contents');
   binding('.flight-passenger .action', 'min-height', 'var(--action-size-dense)');
   binding('.flight-passenger .action', 'justify-self', 'stretch');
   binding('.booking-secondary>summary', 'min-height', 'var(--action-size-dense)');
-  binding('.guide-photo-sources a', 'min-height', 'var(--action-size-dense)');
+  binding('#photo-credits a', 'min-height', 'var(--action-size-dense)');
+  if (html.includes('guide-photo-sources')) fail('photo-credit-placement', 'Photo source rows belong only in the About credits disclosure');
   binding('.journey-map-references>summary', 'min-height', 'var(--action-size-dense)');
   binding('.agent-suggestion>summary', 'min-height', 'var(--action-size-dense)');
   binding('.dinner-restaurant-body>a', 'min-height', 'var(--action-size-dense)');

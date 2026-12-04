@@ -75,8 +75,8 @@ function auditBilingual(data, template) {
       const markup = () => item.name === 'overview' ? element('today').innerHTML : element('day-heading').innerHTML + element('itinerary').innerHTML;
       const checkTitles = language => {
         if (trip.sections.overview?.quiz) {
-          const expected = item.name === 'overview' || item.day && (item.day.dayNumber ?? item.index + 1) === 1 ? 1 : 0;
-          assert.equal((markup().match(/data-launch-quiz/g) ?? []).length, expected, 'Quiz launcher belongs only to Overview and Day 1: ' + slug + '/' + item.name);
+          const expected = item.name === 'overview' || item.day && ((item.day.dayNumber ?? item.index + 1) === 1 || item.index === trip.days.length-1) ? 1 : 0;
+          assert.equal((markup().match(/data-launch-quiz/g) ?? []).length, expected, 'Quiz launcher belongs only to Overview and the first/last day: ' + slug + '/' + item.name);
           if (item.name === 'overview') assert.ok(markup().indexOf('overview-weather') < markup().indexOf('data-launch-quiz'), 'Quiz launcher must follow overview weather');
         }
         const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -88,10 +88,15 @@ function auditBilingual(data, template) {
             'Configured title absent from rendered ' + item.name + ': ' + slug);
           if (item.day) {
             const guides = [config?.cityGuide, config?.regionGuide, ...(config?.topicGuides ?? [])].filter(Boolean);
-            for (const guide of guides) {
+            const quizTopic=trip.sections.overview?.quiz&&((day.dayNumber??item.index+1)===1||item.index===trip.days.length-1);
+            for (const [index,guide] of guides.entries()) {
+              // On boundary days the quiz takes one of three controls. Extra
+              // source articles remain nested under the final visible topic.
+              if(!quizTopic||index<2){
               assert.ok(markup().includes('aria-controls="place-guide-panel-' + escape(guide.id) + '"'), 'Daily topic control absent: ' + slug + '/' + day.date);
               assert.ok(markup().includes('data-topic-icon="' + escape(guide.icon ?? 'book') + '"'), 'Daily topic icon absent: ' + slug + '/' + day.date);
               assert.ok(markup().includes('data-short-label="' + escape((guide.shortName ?? guide.name)[language]) + '"'), 'Daily topic translation absent: ' + slug + '/' + day.date);
+              }else assert.ok(!markup().includes('aria-controls="place-guide-panel-'+escape(guide.id)+'"'),'Extra boundary-day topic control: '+slug+'/'+day.date);
               assert.ok(markup().includes('id="place-guide-panel-' + escape(guide.id) + '" role="region"'), 'Daily topic panel absent: ' + slug + '/' + day.date);
             }
           }

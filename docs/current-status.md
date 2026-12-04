@@ -1,0 +1,687 @@
+# Current integration status
+
+This is the status entry point for PR #11 development, updated 4 December 2026.
+Implementation, installed Google services, real source preparation and published
+website behavior are separate checkpoints. None alone proves full integration.
+
+## Continuation: source preparation and build measurements, 5 December
+
+Fresh native China reads still show the superseded 1–1–5 allocation. Complete
+reads of all 14 content domains and the structural layout reconstruct 104 typed
+tables and pass source/schema/privacy compilation. The existing South Putuo
+checklist item is pending; advance-booking research and the approved 1–2–4
+source migration remain in progress, with no new source write claimed here.
+The clasp owner connection can list Drive files and read metadata. Downloading
+the current private China baseline returned `403 appNotAuthorizedToFile`; the
+independent native Drive read returned `notFound`. Its direct Sheets API request
+returned `403 SERVICE_DISABLED` for its OAuth consumer project. Native connector
+China reads work; these failures do not establish a workbook-access problem.
+
+Fresh Japan reads retain missing timing and structured meal fields, no Schedule
+fields and empty `Passengers!L11:L15`. PNG7 native metadata, named reads and Drive
+metadata failed independently; the cause remains unverified and its public draft
+visibility is not revoked. Real-trip itinerary editing remains disabled.
+
+A bounded pipeline change retains serial test discovery, every regression and
+release-wrapper check, sequential fresh feeds and the native Cloudflare deploy
+authority. It adds GitHub npm download caching, cancellation of superseded CI
+runs, per-test/release-wrapper timing artifacts and Cloudflare stage/total timing
+logs. Independent static review found no blocking issue. No local test, build or
+benchmark was run; CI validation and measured before/after results are pending.
+Native build watch-path configuration is unchanged. Duplicate Cloudflare checks
+remain necessary until an exact-artifact promotion design is actually integrated.
+The historical fresh feed pass alone took 62.872 seconds; a sub-minute complete
+fresh build is not established. The measurement change at `6121848` passed
+GitHub CI and was subsequently observed in the live receipt. Its GitHub timing
+artifact records all 118 regressions and release-wrapper checks passing in
+354,020 ms; no speedup is established by this measurement.
+
+## Kinmen and Tulou watercolor assets, 5 December
+
+Two new original watercolor banners were generated through Figma after Leslie
+explicitly selected that provider. The direct image API had rejected the
+configured credential with `401 invalid_api_key`; no API-generated image was
+produced. Both finished files are 1500 × 500 WebP with soft alpha edges:
+`website/dist/images/cn4/kinmen-military-history-banner.webp` and
+`website/dist/images/cn4/fujian-tulou-banner.webp`. Existing artwork is unchanged.
+The complete prompts, model and appearance references are appended to
+`website/artwork/cn4-watercolors.json`. The editable originals are in
+[the Figma artwork file](https://www.figma.com/design/6nEhhzAED8WrzPWnpeXKsB).
+Independent visual asset review found no blocking issue; this is not rendered
+website QA. Asset commit `e24bad6715643cf47bc7e4802e08741a717bca79` preserves the
+other chat's map and flight changes. All 118 GitHub regressions and the release
+checks passed. The live receipt identifies that commit; exact public image-byte
+comparison, snapshot digest/schema/privacy and all three routes passed. Both
+assets are publicly downloadable, while the day-header assignments remain absent.
+Cloudflare check history (`filter=all`, deduplicated by Build ID) records successful
+build `38427f9b-418b-40d2-bf50-7c6dd0dee3c3` followed by a distinct failed retry
+`db6f47a9-4440-48e4-9001-c8a14077c0af`. Its cause and trigger remain unknown; the
+failed retry does not negate the verified live release.
+
+The new assets are not yet attached to the day headers. Fresh source inspection
+confirms the illustration/header fields are blank and lack typed bindings; two
+new Media rows and Artwork rows also require a narrow reviewed structural
+migration. A private wiring recommendation is prepared, preserving all itinerary
+and quiz records. No Sheet/Drive write or baseline reset occurred. The exact
+current private baseline download remains blocked as described above; public
+projection evidence cannot replace it. This is separate from the 1–2–4 revision.
+
+## Relaxed Penang preparation, 5 December
+
+Leslie requested Fu Er Dai dim sum, facials, massages, quizzes and watercolor
+artwork. Official restaurant and tourism research supports a relaxed set of
+proposed blocks, bilingual readings and quiz preparation; restaurant regular
+hours are not a January 2027 exception check. Thai Odyssey branches are
+candidates; facial provider/appointment selection remains unresolved. No appointment or payment
+was made, no personal score/vote was created, and no existing result was reset.
+Arrival/departure, accommodation and treatment slots remain unverified here.
+
+Three new 1500 × 500 watercolor assets are prepared under
+`website/dist/images/png7/`: George Town heritage shophouses, dim sum and tropical
+wellness. Their original prompts and production metadata are in
+`website/artwork/png7-watercolors.json`; editable originals are in
+[the Penang Figma file](https://www.figma.com/design/WAkQuMyezPC19TrPflZXaJ).
+Independent asset review passed. Website publication and source assignments are
+separate checkpoints. Two bilingual banks of exactly ten questions each and six
+reading guides are privately prepared. Independent source checks passed both
+quiz banks, all twenty citations, reading schemas and typed-table parity, while
+preserving all eighteen original draft question IDs. No quiz source was committed
+to Git or inserted into Sheets.
+
+Fresh Registry reads confirm the original PNG7 workbook, five dates, four
+correct participants, `Record type = draft` and no active Service routes row.
+The live public model still has five empty dates, no flights and no quiz. Owner
+Drive metadata succeeds; content export returns `403 appNotAuthorizedToFile`
+for app `1072944905499`, while native content reads fail independently. This is
+an application-specific content-access dependency, not evidence of a missing
+workbook or a sharing diagnosis. The installed blank-draft reader intentionally
+rejects subsequently populated Plan/Quiz/Media content. Keep preparation private
+until fresh complete source reads and a coordinated prepared-trip enrollment are
+possible; do not populate the blank source first, recreate its workbook or add
+trip content to rendering code. Penang source content and quiz activation are
+not claimed as saved or live.
+
+## Automatic Cloudflare publication verified, 5 December
+
+The existing native Git integration automatically built pushes to
+`feat/cloudflare-pages`. The corrected release `17cae6081f793a602ec77872c701d7487980d38c`
+passed [GitHub regression checks](https://github.com/leslie1991-cpu/travel-agent/actions/runs/47441498166)
+and Cloudflare build `79da94d2-7e6f-4b81-b4f8-ecc067e310c2`. No new token,
+deployment workflow, manual dashboard trigger or Google upload was required.
+The earlier candidate failed its regression gate and did not publish; its
+synthetic-location accessibility label was corrected without restoring visible
+map captions. The unvalidated parallel-runner experiment was saved privately
+and excluded from the release; the original complete runner remains active.
+
+At 07:04 Singapore time, read-only checks verified the live build receipt at
+https://go.emilie-travel.workers.dev/ against that exact code SHA, the complete
+public snapshot digest, strict public schema/privacy, all three trip routes and
+the served banner, reading-button, map and weather changes. This publishes the
+previously local Overview map/profile/flight improvements plus the full-width
+Bookings banner, three-control reading rows retaining extra articles, removed
+map captions, 25% shorter Overview map and compact weather label. Source content
+remains Sheet-owned. Rendered-browser geometry was not verified under the
+existing policy restriction. The missing Kinmen/Tulou artwork, CN4 1–2–4 source
+revision and real-trip editing prerequisites remain separate unfinished work.
+
+Future routine requested website changes follow the standing publication rule:
+validate, commit/push to the connected production branch, then verify the actual
+live result without another confirmation. This confirms automation, not a
+sub-60-second build optimisation; the existing full-suite build remains slow.
+
+## China day-banner and reading recheck, 5 December
+
+A fresh CN4 feed checked at `2026-12-04T22:22:33.225Z` passed the public response,
+digest, schema and privacy validators. All eight day headers were inspected.
+25–28 December, 30 December and 1 January reference existing full-width watercolor
+banner files. 29 December (Kinmen) and 31 December (Tulou) have neither a banner
+reference nor an approved matching day-banner asset; these remain unfinished.
+The direct image generator is unavailable in this session, and the imagegen
+skill's API/CLI fallback requires explicit user confirmation before use.
+
+27 December contains four retained articles. The shared local renderer now limits
+normal days to three reading buttons and places extra articles inside the final
+reading panel; first/final days keep the quiz plus two readings. No source article
+or source field was removed or changed. All eight days passed both-language
+render checks with exactly three controls per day and every article/title/source
+retained. Focused renderer, daily-topic, design and documentation checks passed.
+These are source/VM checks, not rendered-browser verification or publication.
+
+The fresh feed still places 27 December in Xiamen. The previously approved 1–2–4
+revision therefore remains source-preparation work, distinct from this display
+repair. No Sheet write, artwork generation or deployment occurred in this recheck.
+
+## Cloudflare hosting preparation, 4 December
+
+PR #12 prepares the existing `travel-agent` Cloudflare Worker for static assets;
+see [the build settings](cloudflare-pages.md). Implementation commit `c12addc`
+passed independent review and the full local Node 24 suite. A build from the
+actual public Google feeds produced 256 files for Japan and China, with schema,
+privacy, digest, freshness, Registry and referenced-asset checks passing. PNG7
+remains a draft excluded from production discovery.
+
+The existing Google feed is now version 11 with a read-only public Registry
+catalog. Exact deployed-source readback verified the replacement Code and all
+five project files, preserving the manifest and owner helpers. The same endpoint
+serves both trips with unchanged public revisions before/after the upgrade. No
+Sheet writes, initialization, result resets or permission changes were performed.
+
+Cloudflare successfully deployed commit `bf7667f` at
+https://go.emilie-travel.workers.dev/ after Leslie renamed the Worker to `go`
+and the account subdomain to `emilie-travel`. Public HTTP checks verified the
+Japan and China pages, trip model and exact build receipt (256 files). Wrangler
+now targets `go` with workers.dev enabled to retain that address on later builds.
+Read-only checks on this actual origin passed for both quiz clients, embedded
+models, service catalogs, protocol, redirects and CORS; no results were written.
+Rendered browser QA and real shared saves on this origin remain unverified.
+The current Sites deployment remains unchanged. Hosting does not complete
+real-trip itinerary editing or PNG7 activation.
+
+Leslie subsequently requested visible PNG7 access. Optional public blank-draft
+projection is implemented with an explicit visibility allowlist, paired complete
+source reads, approved shared profiles and the existing renderer/release checks.
+Google feed version 13 now enables `penang7` through the private visibility
+allowlist. Exact version/HEAD readback confirms the temporary owner activation
+helper was removed and all owner files and the manifest were preserved. The
+activation changed only the visibility property; it performed no source or result
+writes. Cloudflare deployed `59c89d9` successfully at 13:55 UTC. Its public receipt,
+`trips.json` digests and Japan, China and `/penang7/` routes passed HTTP checks.
+Penang displays its five Sheet-owned dates (14–18 January 2027) and four approved
+participants. The actual public feed also passed its conditional unchanged read.
+It enables no itinerary editor or result writer and invents no itinerary.
+Actual Google catalog/trip reads and the Cloudflare builder passed for all three
+trips (257 files); both active trip revisions stayed unchanged. Browser-rendered
+QA remains unverified because managed browser access is policy-blocked.
+
+Follow-up `af465b6` (named regression/feed-stage logs) passed GitHub and
+Cloudflare and became live at 14:03 UTC, still with all three trips. Retry change
+`e0925a0` and documentation head `3f0a3b8` passed GitHub CI and focused independent
+review. Cloudflare reported failure for head `3f0a3b8` at 14:05:30 UTC (build
+`a3fe261b-d79e-4c3b-86cb-5f02b770c27c`), with no error details in its GitHub check.
+Its build log is required before another deployment attempt; do not invent the
+cause or retry blindly. The live receipt still identifies successful `af465b6`.
+A real Google request returned `busy` during overlapping reads, then the repeated
+check succeeded. The bounded retry improvement is committed but not verified
+live. The earlier Cloudflare failure cause also remains unproven; no validation
+gate was weakened. The existing Sites v74 and rollback remain untouched.
+
+## Automatic home-trip selection, 4 December
+
+The home page now selects a current trip first, otherwise the next upcoming trip,
+from Sheet-owned day dates in each trip's own timezone. Final dates are inclusive:
+China remains current through 1 January; home advances to Penang on 2 January and
+then Japan after Penang finishes. No scheduled rebuild or itinerary hardcoding
+is used. Selection happens on opening/reloading home, preserving an in-progress
+session. Explicit trip queries and direct trip pages remain pinned; the root-owned
+Japan menu link uses `/?trip=japan`. If every dated trip has ended, home uses the
+most recently ended trip. Focused date-boundary/routing, renderer and Cloudflare
+checks plus independent review cover the change. Full GitHub CI passed at
+`2d540e6` and final code `3bb98a8`. Quiz preflight explicitly selects the root-owned
+trip, preserving its per-trip checks after home becomes dynamic. Cloudflare build
+`4dca7878-c10d-4b07-be63-4d1e1055bd9f` succeeded at 14:32:03 UTC. A distinct
+short retry, `0be89fc9-421c-4324-8a39-d0c23bcade4f`, failed at 14:32:52 UTC;
+its GitHub check exposes no failure reason. A subsequent direct audit at
+14:37 UTC verified that the public receipt and served client actually identify
+`3bb98a8`, matching the successful build rather than the later failed retry.
+Automatic home selection **is live**, selecting China now, Penang from 2 January,
+and Japan after Penang ends. Explicit Japan selection and direct trip routes
+passed against the actual served code. Treat the public receipt/client as
+publication evidence and investigate the separate failed retry;
+do not infer the failure cause from duration alone. Rendered-browser QA remains
+blocked by the existing managed policy.
+
+The same live audit verified all three trip menus, six active quiz themes plus
+one archived theme in Japan/China, and matching readable quiz services with valid
+protocol/CORS. No real new-host result save was performed. Trip source content
+matches the fresh Google-fed local preview. Itinerary editing is disabled on all
+three trips. Food services are readable but have only one Japan dinner poll,
+zero lunch polls and zero China polls. Profile inspection is live; legacy flight
+traveller IDs `dad`/`mum` fail canonical `didi`/`mimi` lookup for trip-count display.
+PNG7 Dad/Mom are two distinct users and must not be merged with Didi/Mimi.
+Check-in completion remains browser-local. SQ671 Business seats 19D/19F are live;
+seat diagrams and ticket PDFs depend on which source records are prepared.
+
+Leslie subsequently finalized CN4 at 1 Fuzhou / 2 Quanzhou / 4 Xiamen nights.
+A fresh public feed at 14:17:34 UTC still had the previous 1–1–5 plan. Source
+preparation must update 27/28 December activities, hotel dates/selected property,
+linked journeys and booking requirements together, preserving guides, meals,
+media and confirmed bookings. The provisional 27 December Xiamen extra night is
+superseded. Exact early-train timings and the new Quanzhou property's practical
+information remain unverified; old Jiuyi Street details must not be relabelled
+as that property. The reviewed decision/delta is recorded privately; no source
+save or publication of the new itinerary is claimed.
+
+## Three-trip quality review, 4 December
+
+[The quality review](trip-quality-review-2026-12-04.md) records the complete
+24-date review, fresh three-trip feeds, 65-tab exported workbook inspection,
+artwork/widget coverage and remaining source gaps. Supported repairs corrected
+12 stale/contradictory or untranslated text cells and 14 occupied formatting cells; formulas,
+columns and freeze settings stayed unchanged. Cross-trip profile inspection and
+seat-popup route formatting are repaired in the shared renderer. All 118 Node 24 regressions and 60 bilingual view/theme round trips passed.
+Independent review covered the shared widget changes; no publication is claimed.
+
+The review does not certify full integration: approved CN4 1–2–4 source work,
+Japan timing/meals, flight records/documents, two CN4 day artworks, native PNG7
+workbook inspection and policy-blocked rendered QA remain outstanding. Preserve
+these gaps explicitly; do not convert mechanical checks into a visual pass.
+
+## Whole-trip Overview map, 4 December
+
+The shared local preview now derives overnight-city labels/night counts and
+mapped visits from current Sheet-backed locations, with schematic blue
+connections and a small lower-left regional locator. Explicit prepared
+`overview.routeMap` data takes precedence. City-centre markers do not claim
+hotel addresses; adjusted original day maps are excluded and incomplete
+coverage is disclosed. Penang retains an honest unplanned-route empty state.
+No Sheet content changed: CN4 still reflects the saved 1–1–5 plan, with the
+approved 1–2–4 revision awaiting source preparation as recorded above.
+
+The three local pages were refreshed from fresh Google feeds with unchanged
+trip-content digests. Focused derivation, labels, map teardown, bilingual,
+renderer, source-feed and design checks passed, plus independent code review.
+The complete Node 24 suite passed all 118 regressions. Managed browser policy
+blocks rendered QA; no screenshot or mobile visual pass is
+claimed. This Overview change is local only, not published to Cloudflare.
+
+## Three-workbook validation, 4 December
+
+The [validation record](three-workbook-validation.md) lists the workbooks, exact
+source-change ranges and remaining data/release gaps.
+
+The current JP3 and CN4 compact sources passed independent paired evaluated
+reads, strict schema, public privacy and full-source preservation. Each has
+104 typed sections across 14 functional tabs; supporting finance, results and
+history tabs remain separate. The confirmed Fuzhou hotel now appears in CN4's
+overnight and journey labels. The 31-cell correction retains the stay lookup
+key, activities, meal/luggage guidance and original booking/finance records;
+old provisional route durations are explicitly unverified. Its exact scoped
+comparison was independently reviewed and accepted by the existing feed.
+
+Registry Users and Profile media now reference the approved, unchanged Dad/Mom
+assets. Shared Website Schema and trip human guides describe the active compact
+sources rather than the retired JSON editing workflow. No finance formula,
+booking document, quiz answer, food vote or itinerary stop was removed or reset.
+
+A native owner-authenticated read verified PNG7's actual 15 tabs, 110 sections,
+five dates and four participant references twice. The private blank-calendar
+preview is compiled from those cells through the shared renderer. It contains
+no invented itinerary or bookings and remains excluded from production discovery
+and service enrollment. All three workbooks have zero frozen columns and 23
+collapsed safe Mandarin column groups. PNG7's actual section/header formatting
+was checked; JP3/CN4 native styling checks sample the first five rows of each
+functional tab. Temporary owner audit helpers were removed and the exact normal
+feed v7 package and deployment restored.
+
+The local preview now includes current JP3/CN4 sources and PNG7 together in one
+shared three-trip model; all three generated page menus were HTTP-verified.
+Seat buttons now preserve the original passenger index and open the recorded
+cabin's assignment summary. A mixed-cabin flight never borrows a flight-wide
+seat geometry for a different cabin. Verified same-cabin diagrams remain.
+
+This is a source/client validation candidate, **not a completed full-integration
+release**. Real JP3/CN4 itinerary edits remain disabled because verified movement
+constraints are absent. Arrival editing also requires an adapter or an explicit
+source scope protecting the whole arrival date. The four incomplete CN4 galleries
+were completed with nine distinct, licensed photos. Exact source readback and
+normal feed consumption passed; all original gallery and Media rows are retained.
+The strict shared-renderer audit now reports all 46 JP3/CN4 cards in layout A.
+Derivatives explicitly linked to the same Commons File page cannot count as
+different photos or repeat the summary photograph in the expanded grid.
+Full browser QA and publisher access to the private evidence remain release
+requirements. A partial phone browser check opened TR174's four-portrait popup
+without overflow; managed Chrome then redirected to its debugging-policy block,
+so browser automation stopped. No merge or Sites publication occurred in this run.
+
+## Earlier service and demo checkpoint
+
+The preceding integration checkpoint connected both real trips to the deployed combined
+Food Votes service. Japan `Trip!A68:E69` and China `Trip!A54:E55` contain the two
+optional lunch/dinner service rows; their End markers moved to rows70 and56.
+Paired complete reads reconstruct all104 logical tables per trip exactly, with
+unchanged manifests, Registry routes, finance and all saved results: Japan5,
+China3. All food vote stores remain empty. Actual feed responses, shipped client
+decoding, conditional refresh, quiz catalogs/results and all four meal catalogs
+match the reviewed source. Port8081 was rebuilt atomically from those reads.
+
+The existing authenticated editor was upgraded in place without changing its
+manifest, URL, owner setup or source/result histories. Its independently reviewed
+configuration enables only the existing fictional demo. Actual owner Google
+authentication and Sheet reads succeeded. Dinner and its hotel return, a
+one-minute lunch, group skip/restore and moves in both directions were saved;
+exact retries did not duplicate the dinner transaction. Undo/restore returned
+the original encoded source revision. Ten committed history records remain.
+A separate direct Sheet read verified the dinner's exact three-cell change and
+single committed record. The final independent paired audit matches all36 source
+tables and both Registry profile tables; Plan is exactly restored, all ten unique
+sealed committed records replay correctly, and all nine required protection
+counts remain present. The workbook has38 tabs, including Schedule History.
+Real Japan and China edits remain disabled.
+
+The per-stop authenticated popup and source-only refresh bridge have passed
+independent review and focused Node24 tests. They keep owner OAuth outside the
+browser and expose no local write proxy. The normal source-owned editor endpoint
+is an optional Trip setup setting. The existing dummy now owns that URL in
+`Trip setup!A13:C13`; all twelve original setup rows remain. Its current source
+revision is `9fff9d16233c12494a7c163c7f58a0c3a760463601e0916a73545131b0695997`.
+The earlier in-memory demo rehearsal is a separate prototype, not evidence of a
+Sheet save. Port8082 now serves the authenticated Google-backed demo through the
+read-only bridge. Actual HTTP checks match the compiled public model and deny
+unsigned snapshot reads and local writes. This is transport evidence, not browser
+interaction QA. Google snapshot and one-minute slot checks pass after fixing an
+Apps Script assertion shim that incorrectly aborted rejected candidate slots.
+The complete108-file Node24 regression suite and release-wrapper checks passed.
+Focused deployment, transport and syntax checks supplement the full suite.
+History formatting is cosmetic and cannot block an otherwise verified activation;
+an uncertain formatting update can retry without touching source or history.
+Repository
+documentation checks pass58 documents and298 links. GitHub CI is reported on
+PR #11 for the committed checkpoint and must match the candidate being released.
+
+A fresh live-site JSON read on4December still found five themes and no feed,
+quiz-sync, food or editor configuration for either trip. This run has not merged
+or published the Sites application. Google installation and local preview do not
+update the published build. Browser/host QA, real preference saves and the missing
+real scheduling facts remain separate requirements. Restricted review stays paused.
+
+## Blank new-trip provisioning
+
+The reusable blank-workbook builder and narrow `createTrip` handler are
+implemented in `new-trip-workbook.cjs` and the existing authenticated editor's
+NewTrip.gs. They prepare Start plus 14 domains/110 typed sections, dated Days
+and planned Registry participant references without inventing travel content.
+New people remain shared Registry Users. Trips reserves the new identity as a
+draft, outside live menus/discovery; no Service routes, source pins, result rows
+or itinerary activation are created by provisioning.
+
+The installed-reader prerequisite passed before creation: feed v7, quiz v3 and
+combined Food Votes v2 were deployed to the same URLs, preserving manifests and
+private files. Exact package probes and all eight before/after feed, catalog and
+result checks passed. Existing routes, profiles and records remain unchanged;
+draft records are excluded from public discovery.
+
+[PNG7's blank workbook](https://docs.google.com/spreadsheets/d/1GbvDqpmHxzrY831KYxLAcXEwSmRW6FGj_vfTtpqUzx0/edit)
+was created for 14–18 January 2027 with four planned participant references:
+`leslie`, `emily`, `dad` and `mom`. Registry Trips!A7:P7 reserves its draft
+identity; Users!A10:D11 contains the newly supplied shared people. Website
+Schema!A100:C102 documents provisioning. The creator's editor v8 passed native
+blank-workbook verification. No itinerary, booking, quiz question, source pin,
+Service routes row, result record or website activation was invented or created.
+
+The complete 111-file Node 24 suite and GitHub CI passed at `b2519f6` and
+`9de8d9c`. The final creator passed 21 focused orchestration groups and an
+independent syntax/source-preservation review. Editor v12 is installed at the
+same URL and permissions. Its actual native read-back verifies all 15 tabs and
+110 sections, 23 collapsed safe Mandarin column groups, zero frozen columns and
+the protected Start summary. Formatting is complete. Whole-sheet protection
+comparison accepts Google's equivalent normalized bounds without replacing any
+existing protection. Completed retries also preserve valid later shared-profile
+changes; Dad's current Chinese label, 阿老, remains intact. Exact retry reuses
+the same workbook and never appends duplicate people or Registry records.
+
+Connector access remains operation-specific. MCP metadata and direct named-tab
+reads of this new workbook returned `notFound`, while the owner-authenticated
+native Apps Script reader successfully verified it. A direct Sheets API request
+through the clasp connection returned 403 because that API is disabled for the
+request path. Neither error establishes missing workbook sharing; no permissions
+were changed and no user setup step is required for the working native path.
+
+PNG7 remains an inactive draft with a private, empty-calendar preview. Content
+preparation, independent source review, service enrollment, real saves/browser
+checks and existing-site publication remain separate; the published website is
+unchanged. See the
+[new-trip lifecycle](shared-trip-data-architecture.md#blank-new-trip-lifecycle).
+
+## Earlier six-theme checkpoint
+
+The final local rerun after the six-theme cutover passed all 97 Node 24
+regression files and application release-wrapper checks. Repository documentation
+checks also pass. GitHub CI for the next committed checkpoint remains separate.
+
+The no-reset six-theme source cutover has passed normal deployed feed review
+consumption for both trips. Two complete post-write reads of each trip's 14
+compact domains match one another and the reviewed 104-table candidates. The
+actual v6 replies match both expected public revisions and every serialized
+public field. Evaluated finance is unchanged; the three retained Japan and three
+China real result rows are byte-equivalent to their pre-cutover captures. No
+score, answer, vote, booking or itinerary record was invented or reset.
+
+Only Quiz Themes and Quiz Links change logically. Source layout carries their
+reviewed bindings; all 100 questions, banks, prior theme IDs/fingerprints,
+Settings, epoch absence, other source content and assets are preserved. Registry
+manifest pins and prior Reviewed states were read back exactly. The independent
+post-write validator passed source schema, public privacy, full-source preservation
+and all five original fingerprints. An atomic preview rebuild now serves six
+active themes per trip on port 8081. Fresh served-client preflight also matches
+both seven-entry catalogs, embedded models and configured services; this does
+not establish a migrated browser save or production publication.
+
+The Google owner connection is now verified as Leslie’s account through
+official clasp. Both existing feed and quiz projects were matched to their exact
+stable deployment IDs; private backups of HEAD and deployed versions are retained.
+The four exact service packages were uploaded and read back byte for byte. The
+feed is upgraded in place from version 5 to 6; its probe matches the tested
+package, and both real trip responses match the validated public revisions. Food
+Votes and the authenticated editor have new backend deployments, both version 1.
+No new website was created. This supersedes the earlier “not logged in”
+diagnosis; no further Code.gs copy is the planned deployment path.
+
+The existing quiz is upgraded in place from version 1 to 2. Its former
+`v:1 / invalid_request` protocol mismatch is resolved. Feed, quiz and food probes
+match the tested deployed packages. Before this cutover, the actual service
+catalogs matched five quiz themes per trip, one Japan dinner ballot and no other
+prepared meal ballots. Real quiz saves now exist: the retained pre-cutover reads
+contain three real Japan result rows and three real China rows. Preserve all six;
+this migration introduces no score reset or epoch change. Food collections were
+empty at their catalog check; no fake result was inserted.
+
+The owner completed the feed, quiz and food registration functions. Food endpoints are now configured as recorded above; real-trip editor endpoints
+remain unconfigured until source readiness. The independently
+reviewed Registry routes previously read back as Reviewed. For the current
+cutover, only Service routes!K2:K3 were temporarily Paused. After both deployed
+feeds consumed their reviews, only E2:E3 received the reviewed manifest pins and
+K2:K3 returned to Reviewed. Full-row read-back matched; service switches, aliases,
+workbook mappings and finance bindings remain unchanged. This does not activate
+scheduling or publish the website.
+
+The full Node 24 suite passed all 92 discovered tests and release-wrapper checks
+at `a0e91d8`. The subsequent code commit `89f86dc` passed GitHub CI. Independent review covered compact restaurant projection, aliases,
+fixed branch/split preservation and generated coordinators. The expanded 96-test
+suite passed for the subsequent journey-meal and protected-arrival changes;
+a focused package regression also passed for explicit web-app execution/access settings. These code checks do not establish actual
+Google writes or browser behavior. The follow-up suite passed all 97 discovered
+Node 24 regression files and the release-wrapper checks; focused final transport
+and client-preflight tests also passed independent review. The real browser test
+exposed a 12-second client deadline; the reviewed fix uses a bounded 60-second
+wait and makes preflight derive that same budget. Delayed valid ACKs and
+persisted-before-timeout duplicate retries have synthetic regression coverage.
+
+The session's browser-policy block remains in effect. After the timeout fix and
+actual page reloads, Leslie separately confirmed Shared results up to date on
+both corrected previews. Direct result-Sheet and service reads matched real
+records; the raw browser write ACK was not captured. These user-confirmed paths
+precede the six-theme source cutover and do not certify its browser behavior,
+production, a second device or full browser QA. Host refresh interaction,
+authenticated scheduling and publication remain unverified. Restricted-access
+review remains paused. No complete integration release packet or publisher
+handover is certified.
+
+## Implementation and activation boundaries
+
+| Area | Current boundary |
+| --- | --- |
+| Production | v74 is the user-reported release. This integration work has not reverified or republished the live Sites project. |
+| Shared Registry | Trips, Users and Profile media were written/read back. Old Trip Registry and Past Trips are hidden formula-only compatibility views. Metadata and named-tab reads work; an isolated tab-list failure is not a workbook-access blocker. |
+| Trip sources | Both trips have 104 typed sections in 14 functional tabs. The development importer selects compact sections, and the existing Google feed reads them. The upgraded feed, quiz and food services read compact sources through reviewed routes. Retained Website Data copies are frozen compatibility/rollback records, not independent editable sources; remaining dependencies must be checked before deletion. China's finance binding still explicitly uses Website Data!M17. No Sites source switch is claimed. |
+| Runtime refresh | Sheet-owned feed endpoints are configured in both Trip / Services sections. Actual feed responses, public revisions and unchanged-revision responses pass the shipped client decoder; follow-up localhost-origin GETs receive an allowed final CORS response. This is transport/contract evidence, not browser/CSP or automatic-refresh interaction QA. Production cutover remains pending. |
+| Automatic trip registration | Registry-driven registration and owner-installed 15-minute triggers are implemented/tested. Future prepared trips require Registry rows and reviewed baselines rather than pasted per-trip IDs. The owner reports all three registration functions completed. Actual compact quiz and meal catalog reads pass; future-trip trigger discovery still needs a real prepared-trip check. |
+| Result routing | After validated feed consumption, only Service routes!E2:E3 received the independently reviewed manifest pins and K2:K3 returned from temporary Paused to Reviewed. Exact full-row read-back preserves workbook mappings, Enabled switches, finance bindings and aliases. A matching current digest cannot approve itself. Fresh post-cutover seven-entry catalogs match both rebuilt preview models; existing results remain retained. |
+| Reviewed revisions | Feed v6 supports exact owner-controlled private reviews, original state/review archives, structural/content revisions, replay rejection and caught-failure rollback. The owner completed the reviewed no-reset helper after its unpublished HEAD received the required identity scope; deployed v6 code, manifest and URL remain unchanged. Both normal deployed feed requests consumed the exact no-reset reviews and matched the reviewed public candidates. The v6 implementation verifies archive bytes and applied markers internally; direct external inspection of private archives is not claimed. |
+| Quiz | The reviewed no-reset migration changes only Quiz Themes and Quiz Links: six active themes, with unchanged Mixed retained under Previous quizzes. All 100 questions, banks, five prior fingerprints, IDs, Settings, epoch absence and result rows are preserved. Both atomic source writes, paired complete post-write reads, exact 104-table comparisons and deployed feed review consumption passed. Independent source/schema/privacy/preservation validation, atomic preview rebuild and fresh served-client/catalog preflight passed. The earlier epoch-1 reset plan is superseded. Existing preview saves were user-confirmed on both trips; six-theme browser, production and second-device checks remain pending. |
+| Food choices | Shared lunch/dinner rendering and isolated fixed result-table writers are implemented. One combined Food Votes service supports separate meal scopes, aliases, rollback and future-trip registration. The combined backend version1 is deployed and both trips now have Sheet-owned lunch/dinner endpoints. No real vote was manufactured or written by this run. Owner setup and actual read-only catalog verification passed. Real preference save/read-back and browser verification remain pending. |
+| Reusable restaurants | An optional five-section compact pool supplies canonical restaurants, area bindings, verified directed access and old-choice aliases. Public export and voting catalogs use the same projection; 30 minutes qualifies and 31 does not by default. Full source retains excluded choices/evidence. Both real sources remain compatible without these optional sections; real-trip area evidence has not been invented. |
+| Flight check-in | Each passenger has a Sheet-owned airline link before completion and a prepared PDF or inactive action afterward, with an adjacent manual tick stored on the device. Airline URLs and source documentation were read back. Completion write-back and browser QA remain outside the verified checkpoint. |
+| Scheduling | Same-day and optional structural adapters support prepared time changes, moves, reorder, group skips/restores, durable retries, bounded history and guarded Undo. Fixed embedded transfers, fixed parallel branches and fixed split clusters preserve their original clocks/content. Journey meals retain their identity/text/placement while deriving timing. Optional scope can protect whole arrival dates from edits. These paths have synthetic source/generated-service coverage and independent review, but are not activated on real trips. |
+| Scheduling access | The owner reports the allowlist setup completed for Leslie’s verified Google account only; its helper verifies the property read-back. Emily is not enabled until her Google address is supplied. Profile selection never grants edit permission. No authenticated real-trip write is claimed. |
+| Release and plugin | The complete handover still needs actual service configuration, real source readiness, Google save/read-back, browser/host checks and publisher-accessible evidence at the exact candidate SHA. External Travel Agent plugin synchronization remains pending. |
+
+## Remaining real-source preparation
+
+The latest readiness audit reports four Japan issues and five China issues.
+Both real Planning tabs lack Schedule fields and verified route/constraint
+bindings. The [exact source checklist](integration-source-readiness.md) records
+the canonical tabs/sections, fields and retained meal dates without inventing
+missing cell addresses. Japan also needs prepared timeline timing and either supported arrival
+editing or explicit protected-arrival scope. China needs prepared journey-meal
+recipes for its arrival, island and departure-day structures. Implemented
+adapters do not supply opening hours, city windows, travel allowances or booking
+evidence. Normal Chat prepares these facts in Sheets; Codex must not guess them
+to enable controls.
+
+Editable rich arrivals, movable embedded transfer legs and flexible split/parallel
+layouts remain unsupported. Explicitly fixed variants and whole protected arrival
+dates have narrower implemented contracts. Meals stay on their own dates and
+cannot be skipped. Backup selection/swapping remains disabled. No source content
+may be flattened or deleted to satisfy an adapter.
+
+Fresh named-tab reads found nine existing Japan dinner options on 6 March and no
+China Food Meals/Food Options data rows. Existing Osaka recommendations do not
+establish lunch service or verified 30-minute access. Real restaurant pool and
+route preparation remain distinct from the working synthetic dummy.
+
+The public live `/trips.json` was read separately: both published trips have
+five quiz themes, no reset epoch and no configured data feed. This proves the
+missing production refresh binding; backend installation alone cannot repair
+that published snapshot. A separate published-quiz fingerprint check found all
+five Japan themes match the service, while China Food, Geography and Attractions
+remain stale. Both published trips also lack `overview.quiz.sync.endpoint`,
+while both current Sheet models contain the correct quiz and feed endpoints.
+The user’s real Japan test showed “Saved in this browser · no device sync”;
+the initial result reads were empty. A later Japan attempt is present in both
+the Sheet and service; the subsequent China test also persisted a result. This
+does not change the published configuration diagnosis. Neither published trip is a valid shared-save
+test until its configured current model is released. Updating the service alone
+does not update these published settings or China questions. The selected no-reset
+six-theme migration preserves every existing fingerprint and does not require a
+production publication first: the observed old production client has neither
+endpoint nor feed. Configured five-theme clients can reject the expanded catalog
+until their compatible feed refresh or page reload loads the new model. Keep
+pending attempts and real results intact. A future epoch change would need its
+own coordinated compatibility review; no epoch change is being applied here.
+
+Owner registration created separate fixed Lunch Votes and Dinner Votes stores.
+Their headers were read, their new tabs formatted with Arial 10, muted green
+headers and unfrozen columns, and headers reread unchanged. Before staging, metadata
+counted 27 Japan tabs and 31 China tabs; the 14 content domains did not multiply.
+The migration used one temporary hidden stage per workbook. Both were deleted
+after validated activation, and metadata confirms the original 27 Japan and 31
+China tab counts; no extra editable source or content domain remains.
+Real result save/read-back remains separate from these header/format checks.
+
+## Japan follow-up after China confirmation
+
+Leslie subsequently reported Japan showing Sync unavailable with all remote
+standings unknown. The fresh Japan served-client/model/catalog/CORS preflight
+passed. This does not establish which runtime an already-open tab is executing.
+The app's reload icon previously refreshed data only when a feed was configured,
+so it could retain the pre-fix 12-second JavaScript after a server update. The
+control now performs an actual page reload; automatic Sheet refresh and quiz
+Refresh retain their separate data-only behavior. A previously open page needs
+one browser reload to acquire this change. The screenshot alone does not prove
+that a fresh 60-second Japan client failed. After an actual browser reload Leslie confirmed Shared results up to date on
+Japan as well. This independently confirms each preview path; neither result
+certifies production, second-device interaction or full browser QA. These
+confirmations preceded the current no-reset six-theme source cutover.
+
+## Active delivery sequence
+
+Six-theme migration and food endpoint activation are complete at the source/feed
+and configured preview levels. They preserve prior IDs, fingerprints, epoch
+absence, results, finance, bookings and itinerary records. Independent review and
+private read-back evidence are retained under the dated six-theme and
+full-integration lanes; these local files are not publisher-accessible artifacts.
+
+- The independent dummy audit, Google popup/reader deployment, source-owned URL,
+  actual Google slot/snapshot checks and authenticated preview are complete.
+  Browser interaction, mobile geometry and second-session checks remain pending.
+- Preserve real-trip editing locks while Normal Chat prepares the exact facts in
+  [source readiness](integration-source-readiness.md). Existing timings alone do
+  not establish opening windows, city stays or replacement transport routes.
+- The108-file Node24 suite, release-wrapper and repository documentation checks
+  pass. Retain exact-commit independent review and GitHub CI for the release
+  candidate. Keep candidate SHA and deployed Google code hashes distinct.
+- Build the complete evidence packet only after its actual requirements pass.
+  Do not label a narrower source refresh as completion of real-trip scheduling.
+  No merge, Sites publication or restricted-review resumption is authorized by
+  this Google-project integration run.
+
+## Preserved migration and setup evidence
+
+- Japan's standalone importer reconstructed all 7,998 original source leaves,
+  with exact paginated table/layout read-back and no legacy itinerary/cache read.
+  Its Finance export!B2 retains the original M20 query formula and evaluated
+  actual-expenditure data. Later compact consolidation superseded the intermediate
+  115-tab layout: Japan had 25 total tabs at consolidation, with Dashboard retained.
+- China retains all eight days and the approved 1–1–5 itinerary in its compact
+  source. Its existing reviewed-migration feed accepted paired complete reads.
+  Preferences and Plan history are private; the workbook had 29 tabs at consolidation.
+  Legacy Website Data remains frozen for finance and other service dependencies.
+- On 4 December, Japan's missing Finance Summary caused #REF! in both finance
+  exports. The original saved formula inventory was restored at D1, F1, Q1, U1,
+  B2 and B3, without recreating transactions or substituting booking totals.
+  Exact formula read-back and matching evaluated exports passed. Both feeds then
+  returned `ok:true` against existing private state, without baseline resets.
+- The owner previously deployed `sheet-services-v1`. Both capability probes
+  passed. JP3 Trip!A67:E68 and CN4 Trip!A55:E56 were written/read back for the
+  dataFeed row and moved End marker. Other public content digests stayed equal.
+  This proves source/client agreement, not CORS, browser refresh or Sites release.
+- The normalized dummy has 37 tabs, 37 Plan events, four days, shared profiles,
+  four optional backups and reusable meal polls. Food shortlist!A1:J4 and Food
+  meals!A1:F9, related Travel links and setup cells were written/read back with
+  explicit fictional route evidence. All 35 pre-existing tabs were retained.
+  The area-aware preview supersedes the earlier city-only seven-by-three poll
+  checkpoint. Its local itinerary rehearsal is explicitly unsaved.
+- The meal-duration correction uses a default 90 minutes for lunch/dinner,
+  allowing shorter or longer values. Short meals receive guidance; actual
+  prepared constraints alone block conflicts. The dummy Availability meal rows,
+  Schedule followers!A1:C4 and Meal exceptions!A1:E5 were updated/read back.
+- Shared Website Schema updates already verified include C70/C74, A71:C73,
+  C1/C3/A78:C80, A81:C88 and A89:C97. These document meal timing, flight actions,
+  services, routing, protected structural transactions and compact food pools.
+  C88 and A93:C97 were most recently updated/read back, with Arial 10 wrapped
+  body cells. C95:C96 uses configured authorized editor identities rather than
+  requiring two accounts; Leslie is the only intended editor for now.
+- This run appended/read back `Website Schema!A98:C99` without changing the
+  original97 rows, then formatted the two rows in wrapped Arial10. They document
+  the source-owned editor endpoint, Google authentication, explicit-save popup,
+  isolated demo and read-only snapshot bridge.
+
+## Verification and handover contract
+
+The source-driven bilingual render audit passed 46 view/theme round trips.
+Boundary days retain the approved quiz plus two topic controls and keep extra
+source articles inside the final panel. Mutation tests reject dropped retained
+articles or a missing final-day quiz. These checks do not establish browser
+geometry, keyboard behavior or mobile layout.
+
+One immutable coordinated package builds feed, quiz, combined Food Votes and the
+separate authenticated editor. Byte-bound probes detect old/wrong installations
+without reading Google storage. Packages reject stale receipts and wrong setup
+profiles; they do not deploy, review routing, reset histories or certify release.
+The final package must be rebuilt at the exact clean candidate SHA after checks.
+
+Private local files are not publisher-accessible evidence. Follow the
+[machine-checked handover gate](release-handover-contract.md#machine-checked-packet)
+before calling the consolidated Work Chat handover ready. No Sites publication
+or full-integration completion is claimed by this status document.
+
+See [Japan migration evidence](normalized-migration-review.md#standalone-integration-implementation--3-december-2026),
+[foundation](trip-table-foundation.md), [compact layout](compact-trip-layout.md),
+[Registry trips](shared-trip-data-architecture.md#registry-trips),
+[Registry profiles](shared-trip-data-architecture.md#registry-users),
+[shared service routing](registry-service-routing.md#activation-and-proof),
+[activation](table-feed-activation.md), [scheduling](scheduling-flexible-source.md)
+and [food pools](dinner-voting.md#optional-compact-restaurant-pool).
+Superseded plans are indexed in [history](history.md); Git retains their complete
+text. Canonical instructions, approved artwork, private evidence and memory
+automation remain intact.

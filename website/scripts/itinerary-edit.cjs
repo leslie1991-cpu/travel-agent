@@ -67,9 +67,29 @@ function fingerprint(target, field, rows) {
 }
 function model(rows, trip, policy = false) {
   const imported=source(rows,trip,policy);
-  return {v:1,trip,dates:[...new Set(targets(rows).map(t=>t.date))],stops:targets(rows).map(target => ({date:target.date,id:target.id,
+  return {v:1,trip,scheduling:readiness(rows,imported.trips[trip]),dates:[...new Set(targets(rows).map(t=>t.date))],stops:targets(rows).map(target => ({date:target.date,id:target.id,
     title:target.title,note:target.note,values:target.values, locked:target.locked, timingLocked:target.flight || !target.overlay?.timing || imported.trips[trip].sections.overview?.timelineTiming !== 'planned',
     tokens:Object.fromEntries(fields.map(field=>[field,fingerprint(target,field,rows)])), cells:target.locations}))};
+}
+function readiness(rows, imported) {
+  const items=targets(rows),rules=imported.sections.itineraryRules?.scheduling;
+  const reasons=[];
+  if(!rules)reasons.push({code:'missing_constraints',section:'itineraryRules.scheduling'});
+  const missing=items.filter(item=>!rows[item.index][10]);
+  if(missing.length)reasons.push({code:'missing_stop_ids',cells:missing.map(item=>cell(item.index,10))});
+  const bindings=items.filter(item=>!item.overlay||item.locked||item.overlay.sourceId!==item.id);
+  if(bindings.length)reasons.push({code:'missing_unique_route_bindings',cells:[...new Set(bindings.flatMap(item=>item.routeRow===undefined?[]:[cell(item.routeRow,12)]))]});
+  if(rules&&!missing.length&&!bindings.length){
+    try{
+      const plan=items.map(item=>({id:item.id,date:item.date,start:item.overlay.timing?.start,minutes:item.overlay.timing?.minutes,skipped:false}));
+      require('./schedule-constraints.cjs').validatePlan(plan,rules);
+    }catch(_){reasons.push({code:'constraints_incomplete_or_expired',section:'itineraryRules.scheduling'});}
+  }
+  // A constraint engine is not an applied source transaction. Never present
+  // preparation as a successful edit or silently fall back to queue-only saves.
+  return {writesEnabled:false,constraintsPrepared:reasons.length===0,reasons,
+    implemented:['normalized_same_day_adapter','atomic_source_and_history_batch','idempotent_recovery','compensating_undo','authenticated_bilingual_time_editor'],
+    remaining:['replacement_route_adapter_for_skip_and_move','skip_and_moved_reference_rendering','real_trip_source_preparation','google_activation_and_browser_checks']};
 }
 function prepare(rows, request, policy = false) {
   exact(request,['v','trip','changes']); assert.equal(request.v,1,'Unsupported editor version');

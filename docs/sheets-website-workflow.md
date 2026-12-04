@@ -43,7 +43,9 @@ is available in this command.
 Direct mode uses a local `GOOGLE_SHEETS_ACCESS_TOKEN` with read-only Sheets
 access. Keep it in the process environment, never command arguments, source,
 GitHub, browser code or chat messages. It must read the existing Registry,
-Past Trips and every registered Website Data tab. A ChatGPT connector's access
+Past Trips and each configured trip source. JP3 and CN4 use reviewed compact
+entity routing plus Registry profiles. Finance remains JP3 Finance export!B2 and
+CN4 Website Data!M17, whose original query binding is still unverified. A ChatGPT connector's access
 does not automatically provide credentials to a Node process.
 
 Alternatively, `--google-adc` obtains a current token from the official Google
@@ -63,7 +65,7 @@ node website/scripts/sync-sheets.cjs /private/read1.json /private/read2.json \
   --include-public-flight-details
 ```
 
-Each file contains `registry`, `pastTrips`, every registered slug's rows and a
+Each file contains `registry`, `pastTrips`, every registered slug’s source (JP3’s typed entity packet; legacy trips’ rows) and a
 real `retrievedAt` UTC timestamp. See website/README.md for ranges. Both reads
 must agree, be independent and be less than 15 minutes old. Do not reuse cached
 Registry rows or stamp old values with a new timestamp to satisfy freshness.
@@ -138,17 +140,22 @@ counts. Raw source and private diagnostics are never printed by the sync job.
 
 ## Which Sheet field to edit
 
-Use the existing Website Data structure, not a separate shadow Sheet:
+Use the trip’s active source routing. JP3 and CN4 development now read labelled
+sections in their 14 compact domain tabs; hidden Website Data is retained only
+for deployed legacy service dependencies. Do not maintain it as another editable
+content source. The equivalent legacy paths below describe the reconstruction
+contract, not an instruction to edit those old cells:
 
 | Content | Prepared source |
 | --- | --- |
-| Scheduled dates, day numbers, ordered stops, base text | Dated rows A:K and bilingual columns S:X |
-| Detailed activity time/duration for a fully timed day | The dated route JSON in L:M, `stops[].timing` |
-| Journey starts, meals and hotel arrival | That same route JSON's journey/meal fields |
-| Seats, cabins, bookings | Existing `bookings` JSON configuration |
-| Hotel details and booking/planning costs | Existing `stays` JSON configuration |
+| Scheduled dates, day numbers, ordered stops, base text | Days and Plan sections (legacy rows A:K and S:X) |
+| Detailed activity time/duration | Plan / Event Times and Card Timing sections, under their prepared bindings |
+| Journey starts, meals and hotel arrival | Journeys, Journey Legs and Journey Meals sections |
+| Seats, cabins, bookings | Flights, Passengers and Bookings sections |
+| Hotel details and booking/planning costs | Stays sections |
 | Actual expenditure | Existing finance query; preserve its formulas |
-| Image path, bilingual alt text and attribution | Image columns Y:AF and the applicable image-key reference |
+| Image path, bilingual alt text and attribution | Media sections and the applicable entity image-key reference |
+| Automatic refresh and optional service URLs | Trip / Services; configure only verified deployments |
 
 The renderer merges base rows with the dated route overlay; overlays can supply
 curated display titles, descriptions and guides. Update the existing effective
@@ -217,3 +224,15 @@ endpoint and activation checks separate from quiz results and owner scheduling.
 ## Owner scheduling requests
 
 The separate [owner scheduling editor](schedule-editor.md) may also save pending date/time requests to Schedule Requests in the same registered workbook. Names and information stay read-only. It does not write Website Data or bypass constraint review. After a feasible request is applied and verified in the actual source, the existing read/build flow renders it. The queue alone does not move a stop, activate watching or publish.
+
+## Optional runtime data feed
+
+[The validated read-only feed](trip-data-feed.md) and browser refresh are now
+implemented behind `overview.dataFeed.endpoint`. Both compact-trip Google feeds return validated responses. Their Sheet-owned
+endpoints are configured/read back, and local Japan/China previews include them.
+The initially empty Services reader was upgraded at the same existing URL before
+the new rows were inserted; existing baselines/state remain intact. Actual
+browser/host checks and live-site activation remain pending. Activation requires trusted private baseline
+transfer, Google deployment, strict fresh-source checks and real host/browser
+verification. Without it the static publication and local watcher behavior above
+remains unchanged. It never grants the browser arbitrary Sheet writes.

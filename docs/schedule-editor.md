@@ -1,5 +1,15 @@
 # Owner scheduling editor
 
+The approved product target is updated by
+[low-friction travel changes](low-friction-operations.md#approved-synchronization-target--not-implemented-by-this-document):
+Leslie and Emily can apply valid scheduling changes immediately, including
+reversible skips for the whole group. The legacy/default service writes requests
+only. The subsequent build adds an optional same-day direct-save mode with
+atomic source/history writes and Undo, described in
+[scheduling transactions](scheduling-transactions.md). It remains disabled;
+real-trip source preparation, Google activation and browser checks are pending.
+Production skip/day moves are not implemented by that narrower mode.
+
 Leslie's approved scope is **time and day changes for individual existing
 stops**, with constraints. Names, descriptions, photos, booking information and
 other content stay fixed. This supersedes the earlier suggestion to expose
@@ -8,7 +18,7 @@ this editor's scope.
 
 ## Latest target and local interaction review
 
-Meal timing follows [the canonical daily meal rule](itinerary-flow-review.md#daily-lunch-and-dinner): every day retains lunch and dinner, normally sit-down. Lunch defaults to 90 minutes; proposals must flag a shorter allowance and its constraint, or a longer 2–3-hour suggestion and its available gap, with travel/access buffers intact. A quick/takeaway lunch is a rare exception for an unavoidable short break. Unbooked dinner should move later by default when needed. The target is a coordinated proposal for rest, activities, meals and the return/hotel-arrival times, applied together with Undo, bounded by genuine fixed commitments and verified service/route constraints. The local fixture now allows same-day unbooked dinner shifts and moves the return journey and hotel arrival together. It retains lunch as a fixed prototype anchor; broader coordinated rest/activity/meal proposals and direct Sheets saving are not active yet.
+Meal timing follows [the canonical daily meal rule](itinerary-flow-review.md#daily-lunch-and-dinner): every day retains lunch and dinner, normally sit-down. Both default to 90 minutes; users may shorten or lengthen either without special exception evidence or an arbitrary 45-minute minimum. Shorter durations receive nonblocking guidance beside the input. Genuine prepared bookings, service windows, travel buffers and hotel/airport endpoints still constrain changes. Dinner return follows the meal's end plus the source-owned gap, so changing its duration updates return timing together, with Undo. The normalized dummy supports this through the shared adapter; actual Google activation and save evidence belong in [current status](current-status.md).
 
 Leslie wants genuine constrained scheduling from either Sheets or the app,
 editing the same authoritative records. A request queue alone does not meet
@@ -42,7 +52,7 @@ Google write capability. The owner request service and public site are unchanged
 
 ```sh
 node website/scripts/preview-schedule-playground.cjs /private/preview/schedule-playground/index.html
-node website/scripts/test-schedule-playground.cjs
+node website/tests/test-schedule-playground.cjs
 ```
 
 Review the interaction before expanding the production source schema or
@@ -56,19 +66,26 @@ prototype result establishes real route feasibility or Google activation.
 Browser QA is pending because the existing session browser block remains in
 force; synthetic controller tests and source design checks do not replace it.
 
-Editable attraction cards use two compact top-right icon buttons: pencil for
+Editable attraction cards use two compact icon buttons inside the top-right
+card border: pencil for
 changing day/time and × for skipping. A skipped card replaces × with Restore.
 Keep translated action/stop labels and tooltips. Buttons are siblings of the
-disclosure, never interactive controls nested in its summary. Reserve heading
-space for them, retain the photo/description and disclosure affordance, and
+disclosure, never interactive controls nested in its summary. Position both
+against the card-only frame, not the outer timeline wrapper or its time label.
+Use an 8px inset, 32px transparent circular targets and 16px glyphs; reserve
+heading space for the actual one/two controls. Keep focus rings inside the card,
+retain the photo/description and disclosure affordance, and
 avoid a redundant bottom action row. This remains a local interaction review.
 
-## Current implementation and boundary
+## Default review-request editor
 
 The owner-only editor submits date/start/duration **requests**, not automatic
 itinerary changes. Requests go to the fixed `Schedule Requests` tab in the
 existing registered trip workbook. This is a review queue, not a second travel
-database. `Website Data` remains authoritative. Direct, unconstrained day moves
+database. Its legacy adapter reads `Website Data`; active compact trips retain
+their reviewed source routing and cannot fall back to that legacy writer.
+The separately activated normalized demo uses Plan through its own adapter.
+Direct, unconstrained day moves
 are deliberately not implemented: moving a card can invalidate its incoming
 and outgoing transport, hotel context, meals, opening hours and reservations.
 The existing source has no comprehensive machine-readable availability/route
@@ -90,20 +107,22 @@ needs opening-hour and fixed-booking review. Nothing is published automatically.
 
 ## Separation and authentication
 
-Deploy this as a **separate owner-only Apps Script project**. Never add itinerary
+Deploy this as a **separate Google-authenticated Apps Script project**. Never add itinerary
 writes to the public quiz service or replace its existing deployment. Use Google
-sign-in, `MYSELF` access and `USER_ACCESSING` execution. Every RPC independently
-checks active and effective Google identities against a private `EDITOR_OWNER`
-Script Property; blank/mismatched identities fail closed. Self-selected quiz
+sign-in, signed-in `ANYONE` access and `USER_ACCESSING` execution. Every RPC
+independently checks matching active/effective identities against the private
+`EDITOR_EDITORS` array (one or two lowercase Google account emails). Blank,
+nonallowlisted, mismatched or malformed configurations fail closed. The legacy
+`EDITOR_OWNER` remains a one-account fallback only when the new property is absent. Self-selected quiz
 names are never authentication. There are no browser OAuth tokens, app secrets,
 third-party services or new trip workbooks.
 
 `EDITOR_TRIPS` enables reviewed slugs only. Each request resolves the current
 workbook through the existing Trip Registry; the browser cannot supply workbook
-IDs, ranges, source values or arbitrary JSON paths. The service can write only
+IDs, ranges, source values or arbitrary JSON paths. The default review-request path can write only
 the fixed request tab, with RAW literal values, a script lock, request IDs,
-idempotency hashes, limits and exact read-back. The source itself is never
-written. Google manual edits are not serialized by a script lock; the final
+idempotency hashes, limits and exact read-back. That queue path never writes the source; the separately gated immediate
+coordinator below has its own narrow transaction contract. Google manual edits are not serialized by a script lock; the final
 source reread detects changes during proposal validation, and source revisions
 must be checked again before applying a request. A network failure can leave
 a saved request: inspect the request ID/history before retrying.
@@ -131,33 +150,44 @@ npm ci --ignore-scripts --no-fund --no-audit
 node build.cjs
 ```
 
-1. In the owner's Google account, create a separate Apps Script project. Do not
-   open or overwrite the quiz project's code.
+1. Reuse the existing separate editor Apps Script project and stable deployment.
+   Use the authorized official upload/deployment connection; do not ask for another
+   manual code copy when that connection works. Create a separate project only for
+   a genuinely new installation. Never overwrite the quiz project.
 2. Enable the Google Sheets API service (v4) in Services. With a standard Cloud
    project, enable the corresponding Google Sheets API there too.
-3. Copy `generated/Code.gs`, `generated/Validators.gs`, `generated/Editor.html`
-   and `generated/appsscript.json` into matching project files. Keep
-   `generated/URL-LICENSE.txt` with the distributed build as its MIT notice.
+3. Upload the complete freshly generated package, including the enrollment,
+   activation and source adapters, or use its syntax-checked consolidated Code.gs
+   package. Preserve the existing manifest, properties and private state unless a
+   reviewed change explicitly updates them. Never retain duplicate modules beside
+   consolidated code. Keep `URL-LICENSE.txt` with the distributed package.
 4. Under Project Settings → Script Properties set:
-   - `EDITOR_OWNER`: the owner's exact Google account email (private).
-   - `EDITOR_TRIPS`: `["jp3","cn4"]`, after verifying both Registry mappings.
+   - `EDITOR_EDITORS`: the configured authorized Google accounts, one or two,
+     privately. Leslie alone is configured for now; Emily requires her supplied
+     address and her own verified login before being added. Do not put emails in
+     trip content or public output.
+   - `EDITOR_TRIPS`: reviewed canonical Registry slugs only; registration does not
+     by itself enable immediate saving.
    - `EDITOR_PUBLIC_FLIGHT_DETAILS`: `true` only for the existing authorized
      public names/seats/references/ticket scope. All other exclusions remain.
 5. Deploy → New deployment → Web app. Execute as **User accessing the web app**;
-   access **Only myself**. Do not broaden access if that option is unavailable.
-   Authorize the stated Sheets and email-identity scopes with the owner account.
-6. Open the stable `/exec?trip=cn4` and `/exec?trip=jp3` URLs. Test first against
+   access **Anyone with a Google account** if the account supports this setting.
+   Server allowlist checks remain mandatory. Verify each configured allowed account
+   and a denied account before enabling the source URL. Each allowed accessing user
+   needs legitimate workbook access and authorizes the stated scopes. If Google
+   cannot supply reliable matching identities, keep this deployment disabled.
+6. Open the stable `/exec?trip=<canonical Registry slug>` URL. Test first against
    an owner's synthetic workbook registered in an isolated test Registry build.
    Verify a real save/read-back and same-ID retry there. Check signed-out and
    different-account access are denied; no `Website Data` cells may change.
 7. Only after these checks, narrow-merge the deployed `/exec` URL into the
-   existing Website Data `overview.scheduleEditor.endpoint` object and reread
-   it. Do not add a placeholder endpoint or private owner email to source data.
-   The shared About view then provides a bilingual **Adjust schedule · owner**
+   authoritative Services section (`overview.scheduleEditor.endpoint`) and reread
+   it. Do not write a second editable legacy Website Data copy. Do not add a placeholder endpoint or private owner email to source data.
+   The shared About view then provides a bilingual **Adjust schedule**
    link. A visible URL is not an access control; server authentication is.
 
-This repository does not deploy Apps Script or activate Google access. Current
-Registry/Schema access must work; the editor fails closed if it does not.
+These setup instructions do not establish deployment or activated Google access.
+Current Registry/Schema access must work; the editor fails closed if it does not.
 Do not report activation from Node mocks or a localhost preview.
 
 ## Review and apply a request
@@ -250,3 +280,197 @@ transfers are unchanged. No real trip data, source schema or Google writes chang
 
 
 Dinner is a daily meal obligation, not a sightseeing stop to postpone to tomorrow. “Dinner near hotel” may change time within its own day when verified constraints allow; never offer cross-day moves or skipping the meal. Use a time-only editor without a date chooser. Keep restaurant preference voting separate from meal scheduling and preserve the return journey and overnight hotel endpoint.
+
+## Constraint preparation status
+
+The [strict source-only constraint contract](scheduling-constraint-contract.md)
+and pure scheduling engine are now implemented. Editor models report missing
+IDs, unique route bindings and constraints, plus remaining source transaction
+work. The kernel's plans do not bypass the queue or mutate source. Do not claim
+that day moves, group skips or Undo are live until the production source adapter,
+write coordination, history/read-back and source/rendering gates are implemented.
+
+## Normalized dummy editor — 3 December 2026
+
+The earlier `/demo/` review used a loopback rehearsal editor, rather than sending
+people to the separate playground. Pencil and skip/restore actions belong to
+the shared card identity; meal and hotel-rest edits expose same-day timing only.
+The popup labels its fictional constraints and **Apply to preview** operation.
+**Save to Sheets** is disabled until the authenticated Google service is activated.
+In that separate rehearsal, changes live only in the server's memory, survive page reload while it
+runs, and reset when it restarts. They are never represented as Sheet writes or
+as another authoritative trip store. Display profiles do not grant permissions.
+
+Run against a private evaluated dummy source capture containing the prepared
+scheduling tables:
+
+```sh
+node website/scripts/serve-schedule-demo.cjs /private/dummy-source.json
+```
+
+The server binds only `127.0.0.1:8082`; POST operations require the matching Host,
+Origin and session token. It uses the same kernel, normalized Plan adapter and
+transaction coordinator as the generated Google package. It validates the whole
+plan before applying preview changes and supports exact-ID retries and Undo.
+Phone/desktop visual and keyboard review remain pending under the browser block.
+
+`table-schedule.cjs` binds the normalized Plan to the existing kernel. Its revision
+includes canonical trip dependencies and joined profiles, excluding retrieval
+clocks and derived view caches. It writes only Plan day/start/duration/state/order,
+retains original-day references, names, bilingual content and every source record,
+locks flights/transfers/check-out/split-party events, protects daily meals and
+keeps rest on its day. Prepared dinner followers move the hotel return together.
+Missing links, invalid windows, overlaps, expired constraints and conflicts fail.
+Whole-group flexible attractions may skip/restore or move in either direction
+inside their prepared city/stay windows. Backup promotion is still not implemented.
+
+Three readable source tabs complement the existing Availability and Travel links:
+
+| Tab | Columns |
+| --- | --- |
+| Meal exceptions (optional source) | Event ID, Reason, 原因, Evidence status, Source URL |
+| Schedule days | Day ID, Start, End, Start place, End place |
+| Schedule policy | Setting, Value: Evidence, Verified at, Valid until |
+| Schedule followers | Event ID, Follows, Gap minutes |
+
+The dummy's Evidence value is explicitly `synthetic-demo`; availability and route
+rows are `synthetic`. The preparation timestamp is not a claim of researched
+opening hours. Synthetic windows expire after seven days and never activate a
+real trip. Only same-day dinner → hotel-return followers are supported; arbitrary
+follower graphs or inferred real-trip constraints are rejected.
+
+The existing separate Google-authenticated editor package includes the normalized
+and compact adapters, `Enrollment.gs` and `Activation.gs`. The reviewed demo setup
+uses the authenticated HTTP actions documented below. It supersedes recommending
+`setupImmediateScheduling_('demo')`: that underscore-suffixed function remains a
+legacy internal operator helper, not the new enrollment or retry path.
+
+The new path binds the existing synthetic workbook and Registry through a private,
+independently reviewed `editorEnrollmentConfig_()`. It accepts no caller-selected
+workbook, source revision, editor list, public-flight policy or approval. Only the
+configured administrator may configure, prepare or activate `demo`. Ordinary
+editor authorization alone does not grant those setup powers. Real trips cannot
+be enabled through these demo actions.
+
+Use the same bounded attempt ID for the reviewed setup stages:
+
+1. `configureDemo` installs only the trusted demo mapping and trip registration,
+   an explicit disabled demo entry in `EDITOR_IMMEDIATE_TRIPS`, coordinator-only
+   grid policy and `EDITOR_DEMO_PUBLIC_FLIGHT_DETAILS`. Existing unrelated mappings,
+   switches and histories remain intact; conflicting state fails closed. The
+   demo's explicit flight policy does not widen real-trip export permission.
+2. `prepareDemo` verifies the exact reviewed source twice and creates the fixed
+   Schedule History headers and whole-sheet protections together in one Sheets
+   batch. It protects Plan, Days, Availability, Travel links, scheduling tabs,
+   optional Meal exceptions and Schedule History. A pending receipt precedes the
+   batch; a retry verifies the same artifact identities before acknowledging it.
+   Existing unrecognized history or protections block setup; they are never reset.
+3. `activateDemo` rechecks readiness under the same coordinator lock, then enables
+   only demo and records a committed activation receipt. The master switch, exact
+   per-trip map and committed receipt must all agree on every demo RPC. A pending
+   receipt or partially written properties cannot grant editing. Retry the exact
+   interrupted stage and attempt; never clear receipts to make setup succeed.
+
+Generated tests establish these contracts with synthetic I/O. They do not establish
+that this package was deployed, authorized or used for a real Google save. Keep
+actual deployment, owner consent, Sheet read-back, browser/host refresh and
+publication evidence separate in [current status](current-status.md). Raw owner
+grid edits still require maintenance coordination. The public quiz, food and
+read-only feed services receive no itinerary write powers.
+
+### Authenticated structured HTTP transport
+
+The separate editor also accepts `doPost` JSON requests. It calls `editorOwner_()`
+before parsing an action or reading source, using Google's actual active/effective
+identity. It requires `application/json`, version 1, exact known fields and bounded
+payloads (32,768 characters, 65,536 UTF-8 bytes and at most 100 time/skip/restore
+operations). A body-supplied identity, workbook, range or approval is rejected.
+It does not replace the existing `google.script.run` interface.
+
+- `getEditor` and `choices` take `{v:1, action, trip}` and read the separately
+  activated immediate model. These actions do not expose the review-request queue.
+  Choices are prepared windows; save still validates the complete route.
+- `apply` and `undo` take `{v:1, action, request}` with the unchanged immediate
+  transaction envelope (`v`, `trip`, `attempt`, `before`, `action`). They call the
+  same locked coordinator, journal, protection and read-back checks as the UI.
+- `timeChoices` takes `{v:1, action, request:{v:1,trip:"demo",before,id,minutes}}`
+  and calls `getImmediateChoices`. It checks the actual loaded source revision
+  and whole-plan slots under the coordinator lock, then repeats the source read
+  before replying. It writes neither source nor history.
+- `getDemoSnapshot` takes `{v:1, action, request:{v:1,trip:"demo"}}` and returns
+  the validated synthetic-demo public snapshot described below, without a write.
+- `configureDemo`, `prepareDemo` and `activateDemo` take only
+  `{v:1, action, request:{v:1, trip:"demo", attempt}}`; the additional administrator
+  and trusted private binding checks above are mandatory.
+
+Replies use `{v:1, ok, result}` or fixed error codes, without raw Google/source
+errors, emails, tokens or stacks. An unsuccessful write response can follow a
+commit: retain the exact request ID/body for retry and require the coordinator's
+acknowledgement before clearing it. A transport success is not proof of a save.
+Owner-consent failures remain authorization failures, never a reason to use
+owner execution for anonymous users. For official OAuth command-line tests,
+follow Google's ContentService redirect to its expected content host using GET;
+never forward a bearer credential across origins. This tests authenticated
+backend behavior, not browser layout, CSP, sign-in interaction or a published app.
+
+Lunch and dinner both default to 90 minutes and may be shortened or lengthened without special exception evidence or a blanket 45-minute floor. Shorter meals receive nonblocking guidance. Positive whole-minute durations, actual source windows, travel, fixed commitments and daily meals/endpoints remain checked. Schedule followers store a gap after the meal ends, so duration changes also move the return. Source Plan defaults remain unchanged until an edit is applied.
+
+### Restored day-and-time chooser
+
+The normalized dummy reuses the earlier playground interaction: labelled day
+radio rows with current-day context, unavailable-day reasons and a dropdown of
+checked start times. Exact minute entry remains available through Another time;
+it is accepted only when it belongs to the checked set. Duration remains editable,
+including one minute for lunch/dinner. Changing duration refreshes the choices.
+The historical loopback rehearsal uses its read-only local choices endpoint;
+the signed Google editor instead uses authenticated `getImmediateChoices` with
+the loaded source revision. Both check the same full daily meal/travel/endpoint
+rules as the adapter's Apply path. Empty, stale or failed responses cannot enable
+saving. A late response cannot replace a newer selection or reopened editor.
+An explicit save rechecks the complete source through the existing coordinator;
+opening a link, choosing a time or cancelling never saves.
+
+The user selected the actual earlier `/schedule-playground/` popup as the visual
+baseline: 460px maximum width, 16px radius, restrained shadow/blurred backdrop,
+Move/Change time heading, explanatory note, plain day radio rows inside a rounded
+fieldset and compact Apply/Cancel actions. Keep the duration field and checked
+minute entry, but do not replace this baseline with tinted day tiles or inactive
+save actions. The temporary rehearsal labels its local-only scope; the authenticated
+editor uses its real save acknowledgement and unchanged outbox/history behavior.
+Changes to this design apply to the normalized demo's shared editor.
+
+### Signed per-stop links and read-only demo refresh
+
+The dummy's optional `Trip setup` setting **Schedule editor endpoint** compiles
+to `overview.scheduleEditor.endpoint`. It must be the existing Google Apps Script
+HTTPS `/exec` URL. The source owns this setting; a preview runner may verify it
+against the reviewed deployment but cannot override it with another authority.
+Eligible timeline cards expose inset pencil and attraction-only skip/restore
+links. Fixed arrangements receive no editing tools; meal/rest changes remain on
+their existing day. A link opens the signed Google editor with `trip`, stable
+`stop`, `intent` and `lang` parameters. GET only selects the stop and opens the
+review popup. Skip/restore still needs an explicit save and all normal checks.
+
+`DemoSnapshot.gs` authenticates before caller input and again under the same
+ScriptLock used by scheduling. It checks the activated demo/protection guard,
+reads canonical source, runs the original compiler and public projection, then
+rechecks identity, guard and the actual source digest before replying. A changed
+source fails closed. The response contains only public site data and a strictly
+bounded public schedule model, with no raw tables, actor keys or private history.
+This runtime consistency read is not paired fresh release evidence.
+
+`serve-google-demo.cjs` is a separate read-only loopback bridge. Its private runner
+supplies the authenticated snapshot reader; OAuth credentials never reach HTML
+or browser code. It has no itinerary write proxy or rehearsal Apply endpoint.
+Snapshot GETs require the exact loopback Host, same-origin Origin/Referer and an
+ephemeral custom-header token; it emits no CORS permission. Reads are serialized,
+bounded and validated before the shared renderer receives them.
+
+The browser opens Google links for writes and refreshes this public snapshot on
+return/focus, visibility and a one-minute interval. It retains the selected day,
+scroll position and open disclosures, defers changes while a dialog is open,
+rejects older checked timestamps starting from the initial page, and clears stale
+deferred updates after Undo or failures. Rendering failures restore the last good
+state. Refresh errors use the existing feed status. Node/VM tests cover these
+contracts; real Google deployment, save/read-back, browser interaction and Sites
+publication remain separate evidence in current status.

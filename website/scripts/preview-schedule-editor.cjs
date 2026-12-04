@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const {fixture}=require('./test-itinerary-editor.cjs');
+const {fixture}=require('../tests/fixtures/schedule.cjs');
 const {model}=require('./itinerary-edit.cjs');
 function previewScheduleEditor(){
  const state=model(fixture(),'example',true);state.pending=[];

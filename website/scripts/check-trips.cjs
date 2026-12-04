@@ -276,9 +276,9 @@ for (const { key, href, flag } of data.registry) {
       }
       if (stop.leg) [stop.leg.from, stop.leg.to].forEach(checkPoint);
     }
-    if (route.dinner) {
-      checkPoint(route.dinner.from);
-      route.dinner.groups.forEach(([, places]) => places.forEach(place => checkImage(place.image)));
+    for(const meal of ['lunch','dinner'])if (route[meal]) {
+      checkPoint(route[meal].from);
+      route[meal].groups.forEach(([, places]) => places.forEach(place => checkImage(place.image)));
     }
   }
 

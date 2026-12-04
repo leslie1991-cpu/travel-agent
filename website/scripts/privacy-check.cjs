@@ -58,7 +58,7 @@ function checkPrivacy(data, { restrictedAudience, expectedProjectId, includePubl
   assert.ok(!site.username && !site.password, 'Do not embed credentials in audience evidence');
   assert.ok(typeof restrictedAudience.verifiedBy === 'string' && restrictedAudience.verifiedBy.trim(), 'Record who verified the Sites access controls');
   const age = Date.now() - Date.parse(restrictedAudience.checkedAt);
-  assert.ok(Number.isFinite(age) && age >= -60_000 && age <= 15 * 60_000,
+  assert.ok(Number.isFinite(age) && age >= -60000 && age <= 15 * 60000,
     'Sites audience verification is missing or older than 15 minutes');
   return { privateFieldCount: fields.length, restrictedAudienceRequired: true, projectId: restrictedAudience.projectId };
 }

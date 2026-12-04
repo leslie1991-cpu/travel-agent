@@ -1,0 +1,26 @@
+{
+  "japan": {
+    "sourceFormat": "normalized-entity-tables-v1",
+    "workbook": "1KDUMYhCdXH_TZcFh26K7lDmqotShaoU0DR3Kr9QCixo",
+    "registry": "10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M",
+    "manifestSheet": "Source layout",
+    "tablePrefix": "",
+    "manifestDigest": "8f0cc42c1c71c0cf1da929cc170349f1daf63e5dff70ae826a138f993762afe7",
+    "finance": {
+      "sheet": "Finance export",
+      "cell": "B2"
+    }
+  },
+  "china": {
+    "sourceFormat": "normalized-entity-tables-v1",
+    "workbook": "1khyYNTG_f9ASqTfUAjgLVXvUZdB7yshvxE7T2dZXJ0M",
+    "registry": "10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M",
+    "manifestSheet": "Source layout",
+    "tablePrefix": "",
+    "manifestDigest": "bafc91820505b085252a5cea9a3978dd0fe97bb1ab1035b442442419f4a07677",
+    "finance": {
+      "sheet": "Website Data",
+      "cell": "M17"
+    }
+  }
+}

@@ -46,12 +46,14 @@ function auditAttractionWidgets(data, template) {
         for (const language of ['en', 'zh-Hans']) {
           document.documentElement.lang = language;
           const markup = vm.runInContext('routeStop(reviewFallback?{...translatedDay(reviewDay).stops[reviewIndex],sourceOrder:reviewIndex+1}:reviewOverlay,reviewIndex,translatedDay(reviewDay))', context);
-          const start = markup.lastIndexOf('<div class="stop timed-stop">');
+          const start = markup.lastIndexOf('<div class="stop timed-stop"');
           assert.ok(start >= 0 || markup.includes('class="journey-group"'), 'Guide did not use a shared timeline or journey card: ' + slug + '/' + day.date + '/' + index);
           const card = start >= 0 ? markup.slice(start) : markup;
           const summary = card.match(/<summary\b[^>]*>([\s\S]*?)<\/summary>/)?.[1] ?? '';
           const primaryPaths = new Set([...summary.matchAll(/<img\b[^>]*src="([^"]+)"/g)].map(match => match[1]));
-          const expectedPaths = new Set(keys.map(key => trip.images[key].path).filter(assetPath => !primaryPaths.has(assetPath)));
+          const identity = assetPath => { context.reviewPhotoPath = assetPath; return vm.runInContext('photoPathIdentity(reviewPhotoPath)', context); };
+          const primaryIdentities = new Set([...primaryPaths].map(identity));
+          const expectedPaths = new Set(keys.map(key => identity(trip.images[key].path)).filter(assetPath => !primaryIdentities.has(assetPath)));
           if (photoCount === undefined) photoCount = expectedPaths.size;
           else assert.equal(photoCount, expectedPaths.size, 'Languages must share photo-grid coverage');
           assert.doesNotMatch(card, /class="photo-strip"|<details[^>]*\sopen(?:\s|>)/, 'Attraction uses a legacy strip or expanded default');

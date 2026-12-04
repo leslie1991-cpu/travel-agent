@@ -3,15 +3,28 @@ on:
   pull_request:
     paths:
       - 'website/**'
+      - 'docs/**'
+      - 'scripts/check-repository-docs.cjs'
+      - '*.md'
+      - 'GPT_Instructions.txt'
+      - 'memory/**'
       - '.github/workflows/website-ci.yml'
   push:
     branches: [main]
     paths:
       - 'website/**'
+      - 'docs/**'
+      - 'scripts/check-repository-docs.cjs'
+      - '*.md'
+      - 'GPT_Instructions.txt'
+      - 'memory/**'
       - '.github/workflows/website-ci.yml'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   regression:
     runs-on: ubuntu-latest
@@ -23,11 +36,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: npm
+          cache-dependency-path: website/itinerary-editor/package-lock.json
       - run: npm ci --ignore-scripts --no-fund --no-audit
         working-directory: website/itinerary-editor
-      - run: node scripts/test-website.cjs
+      - run: node scripts/test-website.cjs --timings "$RUNNER_TEMP/website-timings.json"
       - run: |
           if git ls-files -- 'dist/index.html' 'dist/*/index.html' 'dist/trips.json' '.private/**' '.env*' | grep -q .; then
             printf 'Generated itinerary or local data is tracked.\n'
             exit 1
           fi
+      - name: Retain regression timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-timings-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/website-timings.json
+          if-no-files-found: ignore
+          retention-days: 14

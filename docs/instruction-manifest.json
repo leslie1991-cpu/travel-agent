@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "files": [
+    "AGENTS.md",
+    "GPT_Instructions.txt",
+    "Travel_Spreadsheet_Operating_Rules.md",
+    "website/STYLE-GUIDE.md",
+    "docs/travel-rules-sync.md",
+    "docs/instruction-authority.md",
+    "docs/website-design-rules.md",
+    "docs/low-friction-operations.md",
+    "docs/instruction-manifest.json"
+  ]
+}

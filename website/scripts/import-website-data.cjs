@@ -14,7 +14,7 @@ const dataFile = path.join(output, 'trips.json');
 const registrySpreadsheet = '10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M';
 const registryColumns = ['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Time zone', 'Spreadsheet ID'];
 const archiveColumns = ['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Month', 'Planner filename'];
-const reservedSlugs = new Set(['images', 'assets', 'constructor', 'prototype', 'registry', 'pastTrips', 'retrievedAt', 'updated']);
+const reservedSlugs = new Set(['images', 'assets', 'constructor', 'prototype', 'registry', 'pastTrips', 'sourceRouting', 'retrievedAt', 'updated']);
 const slugPattern = /^[a-z][a-z0-9-]*$/;
 const columns = ['Date', 'Day', 'City', 'Overview', 'Stay', 'Order', 'Time', 'Stop', 'Type', 'Details'];
 const sectionNames = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'planning', 'itineraryRules']);
@@ -63,10 +63,30 @@ function readArchive(rows, entries) {
   });
 }
 
+function snapshotRouting(sheets) {
+  if(sheets.sourceRouting===undefined)return require('./sheet-source-routing.json');
+  const value=sheets.sourceRouting;
+  assert.ok(value&&Object.keys(value).sort().join()==='registryId,rows,tripRows,v'&&value.v===1&&value.registryId===registrySpreadsheet,'Invalid Registry source-routing snapshot');
+  const combined=require('./registry-trips.cjs'),records=combined.read(combined.canonicalRows(value.tripRows)),legacy=combined.legacyRows(records);
+  assert.deepEqual(sheets.registry,legacy.registry,'Registry projection differs from canonical Trips');assert.deepEqual(sheets.pastTrips,legacy.pastTrips,'Archive projection differs from canonical Trips');
+  const prepared=require('./registry-service-routes.cjs').read(value.rows,value.tripRows,{registryId:value.registryId,kind:'website'});
+  for(const entry of readRegistry(sheets.registry))assert.ok(Object.hasOwn(prepared.routes,entry.key),'Registered trip needs a reviewed source route: '+entry.key);
+  return prepared.routes;
+}
 function sourceDigest(sheets) {
+  const routing=snapshotRouting(sheets);
   const entries = readRegistry(sheets.registry);
-  const parts = [['registry', sheets.registry], ['pastTrips', sheets.pastTrips ?? []], ...entries.map(({ key }) => {
-    assert.ok(Array.isArray(sheets[key]) && sheets[key].length, 'Missing Website Data for ' + key);
+  const parts = [['registry', sheets.registry], ['pastTrips', sheets.pastTrips ?? []], ...(sheets.sourceRouting===undefined?[]:[['sourceRouting',sheets.sourceRouting]]), ...entries.map(({ key, spreadsheet }) => {
+    const route=routing[key];
+    if(route){
+      const entity=require('./entity-sheet-source.cjs');entity.config(route,spreadsheet,registrySpreadsheet);
+      assert.equal(sheets[key]?.sourceFormat,route.sourceFormat,'Snapshot uses retired trip source: '+key);
+      const pin=sheets[key].scheduling;
+      if(pin){assert.equal(pin.rootManifest,route.manifestDigest,'Scheduling evidence has a different reviewed root');require('./entity-schedule-authority.cjs').validate(pin,sheets[key].manifest);}
+      else assert.equal(require('./itinerary-diff.cjs').digest(sheets[key].manifest),route.manifestDigest,'Snapshot layout differs from reviewed routing');
+    }
+    if(sheets[key]?.sourceFormat==='normalized-entity-tables-v1') require('./entity-sheet-source.cjs').compile(sheets[key]);
+    else assert.ok(Array.isArray(sheets[key]) && sheets[key].length, 'Missing trip source for ' + key);
     return [key, sheets[key]];
   })];
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
@@ -75,21 +95,24 @@ function sourceDigest(sheets) {
 function freshReadTime(value) {
   assert.match(value ?? '', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/, 'Expected an ISO UTC retrievedAt timestamp');
   const timestamp = Date.parse(value);
-  assert.ok(Number.isFinite(timestamp) && timestamp >= Date.now() - 15 * 60_000 && timestamp <= Date.now() + 60_000,
+  assert.ok(Number.isFinite(timestamp) && timestamp >= Date.now() - 15 * 60000 && timestamp <= Date.now() + 60000,
     'Sheets read is stale or has an invalid timestamp');
   return timestamp;
 }
 
-async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetchImpl = fetch } = {}) {
+async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetchImpl = fetch,
+  sources = require('./sheet-source-routing.json'), sourceMode = process.env.EMILIE_SOURCE_MODE || 'static',
+  schedulingEditors = process.env.EMILIE_SCHEDULING_EDITORS ? JSON.parse(process.env.EMILIE_SCHEDULING_EDITORS) : undefined } = {}) {
   assert.ok(token, 'Set GOOGLE_SHEETS_ACCESS_TOKEN or pass a Sheets snapshot file');
+  assert.ok(['static','registry'].includes(sourceMode),'Unknown source-routing mode');
 
-  async function getRows(spreadsheet, range, label) {
+  async function getRows(spreadsheet, range, label, render='UNFORMATTED_VALUE') {
     const endpoint = new URL('https://sheets.googleapis.com');
     endpoint.pathname = '/v4/spreadsheets/' + spreadsheet + '/values/' + encodeURIComponent(range);
-    endpoint.searchParams.set('valueRenderOption', 'UNFORMATTED_VALUE');
+    endpoint.searchParams.set('valueRenderOption', render);
     const response = await fetchImpl(endpoint, {
       headers: { Authorization: 'Bearer ' + token },
-      signal: AbortSignal.timeout(30_000)
+      signal: AbortSignal.timeout(30000)
     });
     assert.ok(response.ok, 'Cannot read ' + label + ' from Google Sheets (HTTP ' + response.status + ')');
     const { values } = await response.json();
@@ -97,18 +120,49 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
     return values;
   }
 
-  const [registry, pastTrips] = await Promise.all([
-    getRows(registrySpreadsheet, "'Trip Registry'!A:G", 'Trip Registry'),
-    getRows(registrySpreadsheet, "'Past Trips'!A:G", 'Past Trips')
+  async function getRanges(spreadsheet,ranges,render) {
+    const endpoint=new URL('https://sheets.googleapis.com');endpoint.pathname='/v4/spreadsheets/'+spreadsheet+'/values:batchGet';
+    ranges.forEach(range=>endpoint.searchParams.append('ranges',range));endpoint.searchParams.set('valueRenderOption',render);
+    const response=await fetchImpl(endpoint,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
+    assert.ok(response.ok,'Cannot read entity source batch (HTTP '+response.status+')');const result=await response.json();
+    assert.equal(result.valueRanges?.length,ranges.length,'Incomplete entity source response');
+    return result.valueRanges.map(value=>{assert.ok(Array.isArray(value.values)&&value.values.length,'Missing entity source table');return value.values;});
+  }
+  async function getMetadata(spreadsheet){
+    const endpoint=new URL('https://sheets.googleapis.com');endpoint.pathname='/v4/spreadsheets/'+spreadsheet;
+    endpoint.searchParams.set('fields','sheets(properties(sheetId,title),protectedRanges(range,description,warningOnly,unprotectedRanges,editors))');
+    const response=await fetchImpl(endpoint,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
+    assert.ok(response.ok,'Cannot verify scheduling protection metadata');return response.json();
+  }
+
+  let registry,pastTrips,sourceRouting;
+  if(sourceMode==='registry'){
+    const [tripRows,rows]=await Promise.all([getRows(registrySpreadsheet,"'Trips'!A:P",'canonical Trips','FORMATTED_VALUE'),getRows(registrySpreadsheet,"'Service routes'!A:K",'reviewed source routes','FORMATTED_VALUE')]);
+    sourceRouting={v:1,registryId:registrySpreadsheet,tripRows,rows};
+    const combined=require('./registry-trips.cjs'),legacy=combined.legacyRows(combined.read(combined.canonicalRows(tripRows)));registry=legacy.registry;pastTrips=legacy.pastTrips;
+    sources=snapshotRouting({registry,pastTrips,sourceRouting});
+  }else [registry,pastTrips]=await Promise.all([
+    getRows(registrySpreadsheet, "'Trip Registry'!A:G", 'Trip Registry'),getRows(registrySpreadsheet, "'Past Trips'!A:G", 'Past Trips')
   ]);
   const itineraries = await Promise.all(readRegistry(registry).map(async ({ key, spreadsheet }) => {
+    if(Object.hasOwn(sources,key)) {
+      const entity=require('./entity-sheet-source.cjs'),route=entity.config(sources[key],spreadsheet,registrySpreadsheet);
+      return [key,await entity.load(route,{getRows,getRanges,getMetadata,trip:key,schedulingEditors})];
+    }
+    assert.notEqual(sourceMode,'registry','Registered source cannot fall back to Website Data');
     const rows = await getRows(spreadsheet, "'Website Data'!A:AF", key + ' Website Data');
     return [key, rows];
   }));
-  return { registry, pastTrips, ...Object.fromEntries(itineraries), retrievedAt: new Date().toISOString() };
+  if(sourceRouting){
+    const [tripRows,rows]=await Promise.all([getRows(registrySpreadsheet,"'Trips'!A:P",'canonical Trips','FORMATTED_VALUE'),getRows(registrySpreadsheet,"'Service routes'!A:K",'reviewed source routes','FORMATTED_VALUE')]);
+    assert.deepEqual({tripRows,rows},{tripRows:sourceRouting.tripRows,rows:sourceRouting.rows},'Registry routing changed during source read');
+  }
+  return { registry, pastTrips, ...(sourceRouting?{sourceRouting}:{}), ...Object.fromEntries(itineraries), retrievedAt: new Date().toISOString() };
 }
 
 function importTrip(rows, key) {
+  if(rows?.sourceFormat==='normalized-entity-tables-v1'){assert.equal(rows.manifest.trip,key,'Wrong entity source trip');return require('./entity-sheet-source.cjs').compile(rows).source;}
+  if (rows && !Array.isArray(rows)) rows = require('./source-workbook.cjs').compile(rows);
   assert.deepEqual(rows[0].slice(0, 10), columns, 'Unexpected itinerary headers for ' + key);
   assert.deepEqual(rows[0].slice(11, 13), ['Website field', 'Configuration (JSON)'], 'Unexpected configuration headers for ' + key);
   assert.deepEqual(rows[0].slice(24, 28), imageHeaders, 'Unexpected image headers for ' + key);
@@ -147,7 +201,7 @@ function importTrip(rows, key) {
       const dailySection = section === 'arrival' || section === 'route';
       const quizSection = section === 'quiz';
       assert.ok(dailySection || quizSection ? sectionDate && !extra : sectionNames.has(section) && !sectionDate, 'Unknown configuration field: ' + field);
-      const target = dailySection ? sections[section] : quizSection ? (sections.quiz ??= Object.create(null)) : sections;
+      const target = dailySection ? sections[section] : quizSection ? (sections.quiz ?? (sections.quiz = Object.create(null))) : sections;
       const id = dailySection || quizSection ? sectionDate : section;
       assert.ok(!Object.hasOwn(target, id), 'Duplicate configuration field: ' + field);
       let value;
@@ -185,7 +239,7 @@ function importTrip(rows, key) {
       assert.match(start, /^(?:[01]\d|2[0-3]):[0-5]\d$/);
       const minutes = Number(duration);
       assert.ok(Number.isInteger(minutes) && minutes > 0, 'Invalid duration on ' + scheduleDate);
-      const stops = schedules[scheduleDate] ??= [];
+      const stops = schedules[scheduleDate] ?? (schedules[scheduleDate] = []);
       assert.equal(Number(scheduleOrder), stops.length + 1, 'Invalid schedule order on ' + scheduleDate);
       stops.push([start, minutes]);
     }
@@ -200,7 +254,7 @@ function importTrip(rows, key) {
     assert.ok(Number.isFinite(+timestamp) && timestamp.toISOString().slice(0, 10) === date, 'Invalid itinerary date ' + date);
     assert.ok(title && time && stop && type && note, 'Incomplete itinerary row on ' + date);
     if (days.at(-1)?.date !== date) {
-      assert.ok(!days.length || +timestamp - Date.parse(days.at(-1).date) === 86_400_000,
+      assert.ok(!days.length || +timestamp - Date.parse(days.at(-1).date) === 86400000,
         'Trip dates must be chronological and consecutive: ' + date);
       assert.equal(Number(dayNumber), days.length + firstDay, dayZero ? 'Declared red-eye itinerary must start at Day 0' : 'Day numbering must start at 1');
       if (!days.length && dayZero) assert.equal(date, dayZero.date, 'Day 0 declaration must match the first itinerary date');
@@ -232,6 +286,7 @@ function importTrip(rows, key) {
   for (const date of Object.keys(estimates?.perStopByDate ?? {})) {
     assert.ok(dates.has(date), 'Per-stop estimate date is outside the trip: ' + date);
   }
+  for (const [date,route] of Object.entries(sections.route))for(const stop of route.stops??[])if(stop.scheduleState){assert.ok(dates.has(stop.scheduleState.originDate),'Original scheduling day outside trip: '+date);}
   for (const day of days) reconcileDay(day, sections.route[day.date], schedules, estimates);
   const imported = { days, sections, images, schedules };
   schema.timelineTiming(imported, key);
@@ -456,6 +511,12 @@ async function main() {
     enforcePreservation(report, approval);
     const exportOptions = { restrictedAudience: Boolean(options.audienceEvidence) };
     data = projectExport(sourceData, exportOptions);
+    // Shared portraits are display projections; retain original trip media in
+    // the full-source preservation audit rather than overwriting its evidence.
+    for(const {key} of registry) if(sheets[key]?.sourceFormat==='normalized-entity-tables-v1') {
+      const result=require('./entity-sheet-source.cjs').compile(sheets[key]);
+      for(const id of result.sharedAssetProjectionChanges)data.trips[key].images[id]=result.model.images[id];
+    }
     // Source preservation is authoritative, including its digest-bound approvals.
     // The release wrapper audits output against the identically projected baseline.
     if (confirmation) checkPrivacy(data, {
@@ -482,7 +543,7 @@ function renderPages(data, template) {
   assert.ok(template.includes('<!--TRIP_LINKS-->') && template.includes('<!--TRIP_DATA-->') &&
     template.includes('<!--FALLBACK-->'), 'Missing page template placeholders');
   const json = JSON.stringify(data).replaceAll('<', '\\u003c');
-  const navigation = data.registry.map(entry => '<a href="' + entry.href + '" class="trip-link">' +
+  const navigation = data.registry.map(entry => '<a href="' + (entry.href === '/' ? '/?trip=' + encodeURIComponent(entry.key) : entry.href) + '" class="trip-link">' +
     '<span aria-hidden="true">' + escapeHtml(entry.flag) + '</span><span>' + escapeHtml(entry.name) +
     '</span><span class="trip-code">#' + escapeHtml(entry.code) + '</span></a>').join('\n');
   return new Map(data.registry.map(entry => [path.join(output, entry.href, 'index.html'), template
@@ -500,4 +561,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { loadSheets, importArguments, importTrip, readRegistry, renderPages, sourceDigest, writeGeneratedFiles };
+module.exports = { loadSheets, importArguments, importTrip, readRegistry, readArchive, renderPages, sourceDigest, writeGeneratedFiles };
