@@ -23,6 +23,24 @@ reconnect without evidence supporting that remedy. Necessary source writes still
 require inspection, preservation and read-back; do not use arbitrary writes as
 permission probes.
 
+## Workbook presentation
+
+Use a consistent, restrained workbook style: Arial 10-point body text, muted
+green headers with white bold labels, pale green section bands, readable widths,
+wrapped descriptive text and frozen table headings. Keep spacing compact without
+clipping labels. Preserve financial number formats, conditional formatting,
+validations, hyperlinks, formulas, charts and hidden/system tabs.
+
+Mandarin-only columns default to collapsed native column groups, with Sheets'
+`+` outline control for reopening. Inspect every section header before grouping:
+a physical column shared with an English/operational field must stay visible.
+Report that mixed-column limitation rather than hiding useful fields or changing
+source layout without coordinated migration. Reuse existing groups; do not nest
+duplicates on repeated formatting runs. The formatting-only planner is
+`website/scripts/workbook-format-plan.cjs`; its proposed groups require existing
+group inspection/update before creation. Formatting must never write source
+values or reorder columns. Verify values/formulas after applying it.
+
 ## Formula Preservation
 If nearby rows contain formulas, copy/adapt the formula pattern. Never replace calculated cells with values just because the visible output looks correct.
 
