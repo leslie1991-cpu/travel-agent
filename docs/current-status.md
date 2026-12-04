@@ -15,9 +15,12 @@ headers only. No synthetic participant score or vote was created.
 
 The flexible/compact planner now preserves explicitly fixed embedded transfer
 cards while moving or skipping neighbours through verified alternative routes.
-Transfer clocks, duration, date and leg content cannot change. Movable embedded
-legs, rich arrival/split/parallel structural layouts and retained journey-meal
-structural editing remain unfinished. Both real Planning tabs still lack
+Transfer clocks, duration, date and leg content cannot change. Explicitly fixed
+parallel branches and fixed split-card clusters now preserve their independent
+cards, clocks and routes while neighbouring flexible visits change. Synthetic
+planner and generated authenticated coordinator tests cover both forms.
+Movable embedded legs, arrival presentation, flexible split/parallel layouts
+and retained journey-meal structural editing remain unfinished. Both real Planning tabs still lack
 Schedule fields; actual opening/city/transport constraints must be prepared from
 evidence, not invented to enable the controls. The source/readiness audit now
 checks lunch separately, and the full-integration handover requires separate
@@ -30,6 +33,29 @@ workspace; no Apps Script update or Google service activation was performed.
 The previously recorded browser policy block remains in effect. Full
 integration, the complete handover and publication remain unverified/blocked;
 this checkpoint must not be presented as complete.
+
+The compact reader now supports an optional reusable restaurant pool in five
+typed logical sections within Food choices. Canonical restaurant definitions
+and explicit old-choice aliases feed the same city/meal/date/verified-area
+projection in public export and the voting catalog; 30 minutes qualifies and
+31 does not by default. Full source retains excluded options and evidence.
+Existing 104-section sources remain unchanged when the pool is absent. This is
+implementation evidence, not real-trip pool preparation or Google activation.
+The schema now correctly accepts one combined Food Votes endpoint for both
+isolated meal scopes. See [the compact pool contract](dinner-voting.md#optional-compact-restaurant-pool).
+
+Resumed validation: all 92 discovered Node 24 test files and release-wrapper
+checks passed. Independent review covered source/private/public food ownership,
+stable aliases, fixed branch/split preservation and the generated coordinator;
+its scalar-title finding was corrected with a focused regression. New paired
+complete reads of both 14-domain workbooks, Source layouts, shared Registry and
+evaluated finance matched and passed schema/privacy/preservation with zero
+populated-field losses. Real scheduling readiness still reports 12 issues for
+Japan and 5 for China; passing code tests does not remove those source/activation
+gaps. The shared Schema was updated/read back at C88 and A93:C95; appended body
+cells use Arial 10 with wrapped text. No trip content or result records changed.
+Official clasp reports Not logged in; there is no configured Apps Script owner
+deployment connection here. No Google upgrade or live write was performed.
 
 | Area | Current boundary |
 | --- | --- |
@@ -45,7 +71,7 @@ this checkpoint must not be presented as complete.
 | Quiz | Local progress and v2 acknowledged service code exist. Earlier-fingerprint summaries now have a separate Previous versions disclosure and never enter current standings. A source-owned reset epoch rejects stale uploads and isolates local progress. Both real result tabs were read directly and contain headers only; zero score rows needed deletion after Leslie's reset authorization. Six-theme/epoch candidates are staged privately, not written to active catalogs. Shared Schema A81:C82 was appended/read back. Existing endpoints alone do not prove the new service/client upgrade, reset activation or cross-device behavior; rendered QA remains pending. |
 | Food choices | Shared lunch/dinner UI and isolated result writers exist. Explicit per-meal trip aliases now preserve existing ballots during compact-source cutover; owner routing helpers and a combined one-file Food Votes package are implemented/tested; legacy single-meal packages remain available. No new endpoint or vote was written. Google activation/browser verification remain pending. |
 | Flight check-in | Split per-passenger control: Sheet-owned airline link before completion, prepared ticket PDF after completion or inactive if absent; adjacent manual tick with device-local persistence. Airline URLs were read back in both M5 cells; dummy Flight services and Schema A71:C73 are prepared. No automatic airline action or completion write-back; browser QA remains pending. |
-| Scheduling | Demo/legacy and compact same-day adapters retain their tests. The optional compact structural coordinator now supports source-prepared moves, reorder and reversible skips with bounded v2 history, retries/cancellation and guarded server Undo. Separate dinner widgets preserve choices, stay on their own day and update their return journey with meal timing. Generated authenticated RPC tests exercise actual physical section resizing plus source/layout/history in one batch for two fictional editor accounts, including separate dinners. Optional downstream readers retain the reviewed root and derive protected journal pins; the feed independently replays operations, and the build importer verifies authority/protection/history. All remain unactivated. Fresh live Planning reads confirm both trips lack Schedule fields. Rich arrival/split/parallel structural layouts, actual constraints, Google and browser verification remain pending. Backup selection/swapping stays disabled. |
+| Scheduling | Demo/legacy and compact same-day adapters retain their tests. The optional compact structural coordinator now supports source-prepared moves, reorder and reversible skips with bounded v2 history, retries/cancellation and guarded server Undo. Separate dinner widgets preserve choices, stay on their own day and update their return journey with meal timing. Generated authenticated RPC tests exercise actual physical section resizing plus source/layout/history in one batch for two fictional editor accounts, including separate dinners. Optional downstream readers retain the reviewed root and derive protected journal pins; the feed independently replays operations, and the build importer verifies authority/protection/history. All remain unactivated. Fresh live Planning reads confirm both trips lack Schedule fields. Arrival, flexible split/parallel layouts, actual constraints, Google and browser verification remain pending; explicitly fixed split/parallel forms have synthetic planner/coordinator coverage. Backup selection/swapping stays disabled. |
 | Japan migration | All 104 logical content tables and the structural layout passed complete paginated Google read-back and exact literal comparison. The standalone reader reconstructs all 7,998 source leaves, with no legacy itinerary/cache reads. A final Website Data read still matched the original paired source. Finance export!B2 now preserves the exact original M20 formula, with identical evaluated values. Legacy M20 remains unchanged for compatibility. Registry changes four public portrait projections while original trip media remain preserved. The actual normalized envelope passes the feed adapter; two independent final compact reads and an additional whole-domain read match exactly. Deployment, automatic refresh, browser QA and coordinated production source cutover remain pending. The development importer now selects compact sections. See the later consolidation record. |
 | China migration | All eight days remain in 104 typed sections across 14 compact domains. The approved 1–1–5 itinerary is saved; the deployed reviewed-migration reader accepted paired complete reads and returns the exact candidate. Confirmed bookings/finance/media remain protected. Private Preferences and Plan history bring the total to 29 tabs; temporary staging tabs were removed. Legacy Website Data remains frozen for other service dependencies and M17 finance. Sites publication and browser QA are pending. |
 | Japan cleanup | Eighteen Prototype tabs were previously deleted. Subsequently renamed all 107 Migration-prefixed tabs, added the query-linked Finance export, and deleted five obsolete view/template/local Registry tabs after checking dependencies and shared Registry equality. That intermediate 115-tab state was superseded by the compact consolidation below; the Dashboard chart is retained. Website Data stays unchanged for deployed legacy readers; no false complete-retirement claim. |

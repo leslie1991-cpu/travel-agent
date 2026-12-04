@@ -20,6 +20,7 @@ function desc(value,required,optional={}){assert.ok(plain(value),'Invalid struct
 const bool=v=>assert.equal(typeof v,'boolean','Invalid structural flag');
 const anchors=value=>map(value,v=>assert.ok(typeof v==='string'||typeof v==='number'&&Number.isFinite(v),'Invalid structural anchor'));
 function validate(name,stage,module){
+ if(name==='foodPool')return module.validateStructure(stage);
  desc(stage,{version:v=>assert.equal(v,1),scope:text,trip:text,sourceRevision:v=>assert.match(v,/^[a-f0-9]{64}$/),bindings:v=>assert.ok(plain(v)),tables:v=>assert.ok(plain(v))});
  const b=stage.bindings;
  if(name==='plan')desc(b,{days:v=>map(v,x=>assert.equal(x,true)),stops:v=>map(v,x=>desc(x,{day:text,row:index})),times:v=>map(v,x=>assert.equal(x,true)),cells:v=>array(v,x=>desc(x,{row:index,column:index,table:text,id:text,field:text,type}))});

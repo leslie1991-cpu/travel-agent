@@ -13,8 +13,9 @@ the service selects the flexible adapter only when the source explicitly supplie
 In the existing itineraryRules JSON cell in Website Data column M, add the
 optional source-only `schedulingRoutes` array alongside reviewed `scheduling`.
 Each entry has exactly `{date, from, to, journey}`. Stable endpoint/stop IDs and
-the date identify one unique directed edge. `journey` has required `id`, `title`
-and `legs`, optional `note` and `sources`. Titles/notes and leg `from`, `to`,
+the date and optional branch identify one unique directed edge. `journey` has
+required `id`, `title` and `legs`, optional `note`, `sources` and `parallelGroup`.
+Titles/notes and leg `from`, `to`,
 `mode`, `duration`, optional `note` are English/Chinese pairs. Each leg has a
 credential-free HTTPS `map`; sources are bounded HTTPS URLs. Maps follow the
 trip provider rule, including Amap for China. Internal legs must connect, and
@@ -65,8 +66,9 @@ Other linked stop changes can be submitted in the same batch.
 
 This adapter requires one source row per bound route stop, complete repeated day
 metadata, plain bilingual clock aliases and source evidence. Separate arrival
-journeys or route.dinner, parallel/split stops and embedded transfer legs are not
-yet integrated. It refuses those structures explicitly; do not flatten or delete
+journeys, flexible split/parallel stops and movable embedded transfer legs
+are not yet integrated. Separate dinner and fixed split/parallel/transfer cards follow
+the narrower contracts below. It refuses unsupported structures; do not flatten or delete
 unique content to enable it. Current JP3/CN4 are not ready for immediate writes.
 Source structural integration remains Codex work after exact bindings/evidence
 are available, not a task disguised as publication.
@@ -141,7 +143,7 @@ dinner cannot skip or change dates. A separate dinner follows the day's active
 cards; changes that would put a card after it require a supported presentation
 and currently fail. Synthetic coverage includes actual generated authenticated
 RPCs, atomic physical writes, journal acceptance and Undo for this shape.
-Rich arrival/split/parallel structural layouts remain Codex work, and both real trips still
+Rich arrival/flexible-split/flexible-parallel structural layouts remain Codex work, and both real trips still
 lack prepared verified constraints. No structural transaction was saved to a
 real trip. Do not flatten source content or treat these tests as release approval.
 
@@ -151,3 +153,41 @@ content remain immutable while neighbouring activities move or skip through
 prepared replacement routes. A leg on a flexible card remains unsupported;
 its presence never establishes a verified connection. Synthetic full compact
 reconstruction and tampering tests cover this narrower supported shape.
+
+Fixed parallel cards are supported when their explicit constraints use `fixed`
+or `transfer` and the card and constraint agree on `parallelGroup`. Their dates,
+clocks, durations and complete source content remain immutable. Whole-group
+flexible visits around them can move or skip through prepared replacement routes.
+The planner checks each branch separately, including its hotel return. A branch
+recipe must name a branch present on that date; a fixed branch endpoint requires
+the matching tag. Unknown, cross-branch and unlabelled branch evidence fails.
+
+Recipes are unique by date, endpoints and optional branch; journey IDs remain
+globally unique. An explicit branch recipe takes precedence over a neutral one.
+Neutral shared travel is emitted once only when every branch uses it with the
+same placement and clocks. A shortcut used by only some branches needs explicit
+branch recipes instead of being presented as whole-group travel. Synthetic
+coverage includes complete compact reconstruction and actual generated
+authenticated RPCs, atomic source/layout/journal writes, downstream replay,
+retry and server Undo. Real source preparation, Google activation and browser
+verification remain separate requirements.
+
+Fixed split cards sharing one source row are supported only as an immutable,
+contiguous, nonparallel cluster. The primary uses its existing source ID; each
+following part uses the established `sourceId-part-sourcePart` scheduling ID and
+its own fixed constraint. Primary and parts retain their original date, clocks,
+duration, content and shared physical source row. An explicit zero-minute link
+between adjacent parts is required; nonzero interior travel needs a richer
+presentation adapter and is refused. Neighboring flexible visits can move or
+skip around the cluster, but cannot split it. Physical source order counts
+primary rows; optional timing aliases count all displayed cards and rebind
+atomically. Preservation uses a distinct schedule-state identity for each part,
+leaving unsplit historical identities unchanged. Synthetic compact and generated
+coordinator tests cover these paths without changing real source or activation.
+
+Arrival remains a distinct presentation gate: the current arrival renderer
+replaces the route panel rather than extending it. Retaining arrival metadata
+alone would therefore hide neighboring edits. An explicit source-owned boundary
+binding and a renderer that presents both the fixed arrival and the editable
+route are required before enabling this shape; no boundary is inferred from
+prose or coincident clock values.

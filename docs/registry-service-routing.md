@@ -142,14 +142,65 @@ At the coordinated owner step, preserve existing deployment URLs, private
 properties, original result identities/history and feed state. Upgrade the
 existing feed and quiz projects together; independently identify any existing
 food projects before using their packages. A missing verified food endpoint is
-still a blocker, not permission to invent a connection. Lunch requires its own
-project with `MEAL_KIND=lunch`. Review the routing rows and private baseline
+still a blocker, not permission to invent a connection. Use one combined Food
+Votes project for lunch and dinner; retain a separately deployed legacy meal
+service only where compatibility requires its existing URL/history. Review the routing rows and private baseline
 evidence, then run each result project's matching `connectShared…Registry`
 wrapper once and deploy new versions of the existing web apps. Do not rerun
 initialization, clear results or enable scheduling through this bundle.
 Check actual capabilities, catalog parity and acknowledged save/read-back before
 switching the website. Keep legacy tabs until the last dependent reader and
 finance reference has switched.
+
+### One owner connection, then direct service updates
+
+An authorized local Google-owner connection can replace repeated manual code
+copies. It is separate from the working Sheets connector. Use the official
+Google CLI once:
+
+```sh
+npx --yes @google/clasp login
+npx --yes @google/clasp show-authorized-user
+```
+
+The owner completes sign-in directly; never paste credentials or tokens into
+chat, the repository or a release packet. Keep credential storage outside Git.
+If the status is `Not logged in.`, report that exact deployment-access blocker;
+do not describe it as a Sheets failure or repeatedly request code uploads.
+
+After authorization, use `clasp --json list-scripts` and
+`clasp --json list-deployments <scriptId>` read-only to discover projects. Match
+the deployment ID in each latest Sheet-owned stable `/exec` URL to the actual
+deployment inventory. A project title is only a search hint, never identity
+evidence. Duplicate or missing matches require investigation before any push.
+Preserve the existing feed and quiz script/deployment IDs. Discover any food or
+editor project before creating one; an absent endpoint does not prove an absent
+project. Future trips continue to come from the Registry, not more code IDs.
+
+Before an authorized update, privately retain current source, manifest,
+deployment IDs and immutable version numbers for rollback. Stage only that
+service's verified deployment files in an isolated private directory; never
+push a repository root, source capture, credential file or evidence packet.
+Review the staged file inventory before the code push. Updating project content
+is distinct from creating a version and updating the existing deployment; a
+successful push alone does not change the published `/exec` version. Preserve
+properties, result tabs, feed state and histories throughout. Never initialize
+an existing service again or delete its old deployment to upgrade it.
+
+CLI login does not establish permission to execute setup functions remotely.
+Verify the existing project's API-executable/OAuth support before using
+`clasp run`. If that path is unavailable, the owner runs each prepared
+`connectShared…Registry` wrapper once in the matching Apps Script project and
+authorizes its scopes. Do not add an anonymous setup endpoint or misrepresent
+a failed remote run as a completed setup. Registration triggers and the editor's
+two authenticated identities retain their separate checks.
+
+Complete the independent source/baseline review and prepare the intended
+Reviewed Service routes before owner setup. Keep website endpoint/source
+switches inactive until the new deployment probes and fresh source catalogs
+match the exact package and the required acknowledged saves/read-back and
+browser checks pass. This process does not authorize Sites publication or
+enable unfinished scheduling.
 
 Code tests cover discovery, strict pins, metadata races, aliases, rollback,
 prepared/paused/disabled states, fixed result headers and a second fictional trip

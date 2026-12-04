@@ -16,7 +16,8 @@ function inspect(envelope,{now=Date.now(),publicFlightDetails=false}={}){
  for(const date of Object.keys(trip.sections.arrival??{}))add('code','arrival_adapter_pending',{date,section:'arrival'},'arrival.'+date,'Arrival layouts still need a source-preserving scheduling adapter; do not remove or flatten them to activate saves.');
  for(const [date,route]of Object.entries(trip.sections.route??{})){
   if(route.journey?.some(group=>group.meals?.length))add('code','journey_meals_structural_pending',{date,section:'route'},'route.'+date+'.journey','Retained journey meals still need structural integration; same-day time support does not establish safe moves or skips.');
-  if(route.stops?.some(stop=>stop.sourcePart||stop.parallelGroup||stop.leg&&!['fixed','transfer'].includes(rules?.scheduling?.stops.find(rule=>rule.id===stop.sourceId)?.kind)))add('code','rich_structural_pending',{date,section:'route'},'route.'+date+'.stops','Split, parallel and movable embedded-transfer structural integration remains unfinished; retain all source records.');
+  const fixed=stop=>['fixed','transfer'].includes(rules?.scheduling?.stops.find(rule=>rule.id===(stop.sourcePart?stop.sourceId+'-part-'+stop.sourcePart:stop.sourceId))?.kind);
+  if(route.stops?.some(stop=>stop.sourcePart?(!fixed(stop)||stop.parallelGroup||!fixed({sourceId:stop.sourceId})):(stop.parallelGroup||stop.leg)&&!fixed(stop)))add('code','rich_structural_pending',{date,section:'route'},'route.'+date+'.stops','Flexible split/parallel and movable embedded-transfer structural integration remains unfinished; retain all source records.');
  }
  const capabilities={sameDayTime:false,crossDay:false,skipRestore:false};
  let diagnostic=null;

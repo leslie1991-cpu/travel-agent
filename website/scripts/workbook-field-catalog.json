@@ -286,6 +286,7 @@
     "itineraryRules.dayZero.longHaulRedEye": ["Trip Rules","structure"],
     "itineraryRules.dayZero.reason": ["Trip Rules","structure"],
     "itineraryRules.dayZero.source": ["Trip Rules","structure"],
+    "itineraryRules.foodPool": ["Food pool","source-only"],
     "itineraryRules.scheduling": ["Constraints","source-only"],
     "itineraryRules.schedulingJourneys": ["Journey Bindings","source-only"],
     "itineraryRules.schedulingRoutes": ["Route Catalog","source-only"],

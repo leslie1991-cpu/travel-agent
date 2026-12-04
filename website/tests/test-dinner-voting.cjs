@@ -5,6 +5,10 @@ const dinner={city:'Example City',from:'hotel',directionLabel:pair('Directions',
 dinner.groups.push([pair('Japanese','日式'),dinner.groups[0][1].splice(1)]);
 const trip={days:[],images:{},sections:{overview:{participants:[{id:'alpha',name:pair('Alex','艾力')},{id:'beta',name:pair('Sam','小森')}],dinnerVoting:{endpoint}},route:{[date]:{dinner}},points:{hotel:['Example hotel','示例酒店',[1,1]]}}};
 schema.sectionKeys(trip.sections,'example');
+const combinedPolicy=copy(trip);combinedPolicy.sections.overview.lunchVoting={endpoint};
+schema.sectionKeys(combinedPolicy.sections,'example');
+const combinedExport=projectExport({trips:{example:combinedPolicy}});checkPrivacy(combinedExport);
+assert.equal(combinedExport.trips.example.sections.overview.lunchVoting.endpoint,combinedExport.trips.example.sections.overview.dinnerVoting.endpoint,'Strict source and export validation must permit the shared Food Votes endpoint');
 for(const mutate of [t=>{t.sections.overview.dinnerVoting.extra=true;},t=>{t.sections.overview.dinnerVoting.endpoint=endpoint+'?token=secret';},t=>{t.sections.overview.dinnerVoting.endpoint='https://example.org/exec';},t=>{delete t.sections.overview.participants;},t=>{t.sections.overview.participants[0].id='device';},t=>{t.sections.overview.dinnerVoting=null;}]){const bad=copy(trip);mutate(bad);assert.throws(()=>schema.sectionKeys(bad.sections,'example'));}
 const exported=projectExport({registry:[],trips:{example:trip}});checkPrivacy(exported);assert.equal(exported.trips.example.sections.overview.dinnerVoting.endpoint,endpoint);
 const headers=['Trip ID','Dinner date','Fingerprint','Player ID','Choice ID','Revision','Request ID','Payload hash','Updated at'],writes=[],reads=[];

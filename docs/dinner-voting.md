@@ -334,3 +334,45 @@ an alias or retiring legacy content requires coordinated old-client/outbox revie
 Real Google setup, actual ACK/read-back, two-browser tests and existing-site
 activation remain pending. No endpoints or personal votes are invented by this
 implementation.
+
+## Optional compact restaurant pool
+
+Compact entity workbooks can opt into `itineraryRules.foodPool` version 1.
+The shared reader reconstructs it from five optional logical tables, packed in
+the existing Food choices worksheet:
+
+| Table | Owns |
+| --- | --- |
+| Food restaurants | Stable restaurant, city/place identities, bilingual cuisine/details, source/image and meal/date eligibility |
+| Food areas | Stable dining-area identity, city/place anchor and bilingual label |
+| Food bindings | Existing meal/date, explicit opt-in, area, optional positive travel limit and bilingual introduction |
+| Food access | Exact date/area/restaurant, one-way minutes/mode, evidence status and source URL |
+| Food aliases | Exact old meal/date/Choice ID to canonical restaurant, plus explicitly retained contextual details |
+
+Use the exported headers in `workbook-food-pool.cjs` as the executable column
+contract. The family is absent from old manifests unless the pool is prepared;
+existing 104-table sources gain no mandatory empty tables. Adding it requires
+the ordinary coordinated, reviewed source-layout migration, including result
+readers. Do not activate it by editing a pin alone.
+
+Restaurant details have one authority. Original meal options remain retained
+as compatibility/preservation records; an explicit alias or an exact canonical
+Choice ID binds each old option. Never fuzzy-match names or discard conflicting
+duplicate detail. Preserve eligible old Choice IDs so existing ballot identity
+survives. Cuisine grouping comes from the canonical restaurant. Contextual
+rating/dish/queue/image overrides must be explicit in Food aliases.
+
+Both public export and the narrow voting catalog derive the same eligible set:
+matching city, meal/date window and area, using verified one-way travel at or
+below the source limit (30 minutes by default), or exact same-place identity.
+Unverified, expired and unknown access does not qualify. Keep the full pool and
+all excluded original choices in private source; omit the pool/evidence from
+public output. Projection never writes results or consumes a restaurant.
+
+An empty lunch poll is hidden only when its retained lunch stop still exists.
+An empty separate dinner widget keeps its meal/time; only the zero-option
+voting catalog entry is omitted. Bookings, finance, meal obligations and vote
+history remain untouched. Compact tests cover literal Sheet-cell edits through
+physical sections, exact full-source roundtrip, export/privacy, stable ballots
+and old-source compatibility. Actual real-trip pool preparation, Google
+acknowledged saves/read-back and browser/host activation remain separate.

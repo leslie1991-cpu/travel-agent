@@ -122,7 +122,7 @@ function inventory(data) {
           const source = stop.sourceId ? day?.stops?.find(item => item.id === stop.sourceId) :
             day?.stops?.[stop.sourceOrder - 1];
           const { sourceOrder, sourceId, scheduleState, ...content } = stop;
-          if(source?.id&&(scheduleState||sections.itineraryRules?.schedulingRoutes))add(trip,'schedule-state',scheduleState??{originDate:date,skipped:false},{id:source.id});
+          if(source?.id&&(scheduleState||sections.itineraryRules?.schedulingRoutes))add(trip,'schedule-state',scheduleState??{originDate:date,skipped:false},{id:source.id+(stop.sourcePart?':'+stop.sourcePart:'')});
           // A source-only overlay adds no independent requirement.
           if (!Object.keys(content).length) continue;
           add(trip, 'route-stop', content, {

@@ -1,4 +1,4 @@
-// Shared Registry discovery for the separate quiz/lunch/dinner projects.
+// Shared Registry discovery for quiz and meal-scoped food result services.
 // No public registration route. A reviewed Registry pin is not inferred from
 // the trip workbook; protected source/release approvals remain independent.
 function resultKind_(){return typeof qTrips==='function'?'quiz':dMeal();}

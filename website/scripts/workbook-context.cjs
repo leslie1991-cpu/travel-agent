@@ -50,12 +50,12 @@ const specs={
  'Backup Dates':{date:S('Date')}
 };
 const headers=Object.fromEntries(Object.entries(specs).map(([table,fields])=>[table,['Row ID','Context','Order',...Object.values(fields).flatMap(({label,width})=>width===2?[label,label+' (中文)']:[label])]]));
-const excluded={overview:['quiz','participants'],arrival:['cityGuide','regionGuide','topicGuides','journey'],route:['cityGuide','regionGuide','topicGuides','journey','stops','lunch','dinner','pendingAlternatives']};
+const excluded={overview:['quiz','participants'],arrival:['cityGuide','regionGuide','topicGuides','journey'],route:['cityGuide','regionGuide','topicGuides','journey','stops','lunch','dinner','pendingAlternatives'],itineraryRules:['foodPool']};
 const fieldCoverage={overview:[...Object.keys(tripFields),'artwork','scheduleEditor','dinnerVoting','lunchVoting','dataFeed','routeMap','backupOptions'],arrival:[...Object.keys(dayFields).filter(k=>k!=='scheduleAdjusted'),'direction','fallback','legs','map','agentRecommendation','artwork'],route:[...Object.keys(dayFields).filter(k=>!['start','end','note','image'].includes(k)),'actions','locations','map','walkingPlan','agentRecommendation','artwork']};
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const list=v=>Array.isArray(v)?v:[];
 function coverage(){
- for(const section of Object.keys(excluded))assert.deepEqual(shapes[section].split(' ').sort(),[...fieldCoverage[section],...excluded[section]].sort(),'Review '+section+' context ownership after schema change');
+ for(const section of Object.keys(fieldCoverage))assert.deepEqual(shapes[section].split(' ').sort(),[...fieldCoverage[section],...excluded[section]].sort(),'Review '+section+' context ownership after schema change');
  for(const section of ['arrival','route']){
   assert.deepEqual(shapes[section+'.map'].split(' ').sort(),['fit','label','loading','markers','walk','walkSummary'].sort());
   assert.deepEqual(shapes[section+'.agentRecommendation'].split(' ').sort(),[...Object.keys(recommendationFields),'sources'].sort());
@@ -91,7 +91,7 @@ function prepare(rows,trip){
  function walks(root){fields('Walking Context',root,['walkingPlan']);values('Walking Optional Stops',root,['walkingPlan','optionalSourceOrders'],'sourceOrder');list(root.value.walkingPlan?.schedule).forEach((item,i)=>fields('Walking Schedule',root,['walkingPlan','schedule',i],undefined,i+1));}
  for(const [r,row]of rows.entries())if(r&&row[11]){
   const name=row[11],section=name.split(' ')[0];if(!['overview','arrival','route','points','weather','weatherHistory','estimatedSteps','itineraryRules'].includes(section))continue;
-  const config=JSON.parse(row[12]),partial=Object.hasOwn(excluded,section),value=partial?Object.fromEntries(Object.entries(config).filter(([k])=>!excluded[section].includes(k))):config;
+  const config=JSON.parse(row[12]),partial=Object.hasOwn(excluded,section)&&(section!=='itineraryRules'||Object.hasOwn(config,'foodPool')),value=partial?Object.fromEntries(Object.entries(config).filter(([k])=>!excluded[section].includes(k))):config;
   const root={name,row:r,section,value};bindings.roots[name]={row:r,section,partial,shape:shape(value)};
   if(section==='itineraryRules'){
    // Source-only scheduling evidence remains editable as typed scalar cells.

@@ -7,9 +7,9 @@ const registry=require('./registry-trips.cjs');
 const profiles=require('./registry-users.cjs');
 const schema=require('./website-schema.cjs');
 const {digest}=require('./itinerary-diff.cjs');
-const quizzes=require('./workbook-quizzes.cjs'),cards=require('./workbook-cards.cjs');
+const quizzes=require('./workbook-quizzes.cjs'),cards=require('./workbook-cards.cjs'),foodPool=require('./workbook-food-pool.cjs');
 const dependencies={quiz:Object.keys(quizzes.headers),food:['Food Meals','Food Timing','Food Groups','Food Options','Cards','Card Timing']};
-function describe(kind){assert.ok(Object.hasOwn(dependencies,kind),'Unknown result catalog kind');return [...dependencies[kind],'Participants'];}
+function describe(kind,manifest){assert.ok(Object.hasOwn(dependencies,kind),'Unknown result catalog kind');return [...dependencies[kind],...(kind==='food'&&manifest?.families?.foodPool?Object.keys(foodPool.headers):[]),'Participants'];}
 const integer=value=>{if(typeof value==='string'&&/^[1-9]\d*$/.test(value))value=Number(value);assert.ok(Number.isSafeInteger(value)&&value>0,'Invalid participant order');return value;};
 function participants(table,manifest,shared){
  assert.ok(manifest.participants,'Missing catalog participants');const directory=profiles.directory(shared),users=new Set(),orders=new Set();assert.ok(Array.isArray(table)&&same(table[0],profiles.headers.Participants)&&table.length<=5001,'Invalid catalog participant columns');
@@ -37,10 +37,10 @@ function quizSchema(sections,manifest){
  }
 }
 function read(envelope,{kind,trip,workbook,manifestDigest}){
- const wanted=describe(kind);assert.ok(envelope&&same(Object.keys(envelope).sort(),['manifestTable','tabs','registryTrips','sharedProfiles'].sort()),'Unexpected result source envelope');
- const manifest=reader.readManifest(envelope.manifestTable);assert.equal(digest(manifest),manifestDigest,'Changed result source layout');assert.equal(manifest.trip,trip,'Wrong result source trip');
+ assert.ok(envelope&&same(Object.keys(envelope).sort(),['manifestTable','tabs','registryTrips','sharedProfiles'].sort()),'Unexpected result source envelope');
+ const manifest=reader.readManifest(envelope.manifestTable),wanted=describe(kind,manifest);assert.equal(digest(manifest),manifestDigest,'Changed result source layout');assert.equal(manifest.trip,trip,'Wrong result source trip');
  const record=registry.read(registry.canonicalRows(envelope.registryTrips)).find(r=>r.key===trip);assert.ok(record?.recordType==='trip'&&record.spreadsheet===workbook,'Changed result Registry binding');
- assert.ok(same(Object.keys(envelope.tabs).sort(),wanted.slice().sort()),'Missing or extra result dependency tables');const sections={overview:{participants:participants(envelope.tabs.Participants,manifest,envelope.sharedProfiles)},quiz:{},route:{}};
+ assert.ok(same(Object.keys(envelope.tabs).sort(),wanted.slice().sort()),'Missing or extra result dependency tables');let sections={overview:{participants:participants(envelope.tabs.Participants,manifest,envelope.sharedProfiles)},quiz:{},route:{}};
  const family=kind==='quiz'?'quizzes':'cards',module=kind==='quiz'?quizzes:cards,structure=manifest.families[family];assert.ok(structure,'Missing result family mapping');require('./workbook-structure-validation.cjs').validate(family,structure,module);
  let stage=structuredClone(structure);stage.tables=Object.fromEntries(Object.entries(module.headers).map(([name,header])=>[name,envelope.tabs[name]??[header.slice()]]));
  if(kind==='food'){for(const name of Object.keys(module.headers))if(!['Food Meals','Food Timing','Food Groups','Food Options'].includes(name)){stage.bindings[name]={};stage.tables[name]=[module.headers[name].slice()];}stage.bindings.sections=Object.fromEntries(Object.entries(stage.bindings.sections).map(([r,fields])=>[r,Object.fromEntries(Object.entries(fields).filter(([k])=>['lunch','dinner'].includes(k)))]));}
@@ -50,6 +50,7 @@ function read(envelope,{kind,trip,workbook,manifestDigest}){
   // imagery or transport descendants of every attraction card.
   const indexed={};for(const name of ['Cards','Card Timing']){const header=cards.headers[name],table=envelope.tabs[name];assert.ok(Array.isArray(table)&&table.length<=20000&&same(table[0],header),'Invalid food anchor columns');const seen=new Set();indexed[name]=table.slice(1).map(cells=>{assert.ok(Array.isArray(cells)&&cells.length<=header.length&&cells.every(v=>typeof v==='string'||typeof v==='number'),'Invalid food anchor row');const row=Object.fromEntries(header.map((h,i)=>[h,cells[i]??''])),id=row['Card ID'],binding=structure.bindings[name][id];assert.ok(binding&&!seen.has(id),'Invalid food anchor identity');seen.add(id);if(name==='Cards'){assert.equal(row.Date,binding.date);assert.equal(String(row.Order),String(binding.index+1));for(const[key,label]of [['sourceOrder','Source order'],['sourceId','Source ID'],['sourcePart','Source part'],['parallelGroup','Parallel group']])assert.equal(String(row[label]),String(binding.anchors[key]));}return row;});assert.ok(same([...seen].sort(),Object.keys(structure.bindings[name]).sort()),'Missing food anchor identity');}
   for(const card of indexed.Cards){const timing=indexed['Card Timing'].find(t=>t['Card ID']===card['Card ID']);if(!['lunch','dinner'].includes(card.Meal))continue;assert.ok(timing,'Missing meal anchor timing');const minutes=typeof timing.Minutes==='string'&&/^[1-9]\d*$/.test(timing.Minutes)?Number(timing.Minutes):timing.Minutes;const stop={sourceId:card['Source ID'],meal:card.Meal,timing:{start:timing.Start,minutes}};const route=sections.route[card.Date]??(sections.route[card.Date]={});(route.stops??(route.stops=[])).push(stop);}
+  if(manifest.families.foodPool){const trusted=manifest.families.foodPool;const stage={...structuredClone(trusted),tables:Object.fromEntries(Object.keys(foodPool.headers).map(name=>[name,envelope.tabs[name]]))};const patches=foodPool.decodeTables(stage,trusted);assert.equal(patches.length,1);sections.itineraryRules={foodPool:patches[0].value};sections=foodPool.project(sections,{catalog:true});delete sections.itineraryRules;}
   schema.sectionKeys(sections,trip,{source:true});
  }
  return {data:{sections},revision:digest(envelope)};

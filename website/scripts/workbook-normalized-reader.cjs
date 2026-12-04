@@ -12,7 +12,7 @@ const {checkPrivacy}=require('./privacy-check.cjs');
 const {applyPatches}=require('./workbook-table-assembly.cjs');
 const profile=require('./registry-users.cjs');
 const mediaHeaders=['Asset ID','URL','Alt','替代文字','Credit','Source URL'];
-const defaultFamilies=()=>({plan:require('./workbook-plan.cjs'),flights:require('./workbook-flights.cjs'),stays:require('./workbook-stays.cjs'),quizzes:require('./workbook-quizzes.cjs'),reading:require('./workbook-reading.cjs'),journeys:require('./workbook-journeys.cjs'),guides:require('./workbook-guides.cjs'),cards:require('./workbook-cards.cjs'),context:require('./workbook-context.cjs'),bookingRecords:require('./workbook-booking-records.cjs')});
+const defaultFamilies=()=>({plan:require('./workbook-plan.cjs'),flights:require('./workbook-flights.cjs'),stays:require('./workbook-stays.cjs'),quizzes:require('./workbook-quizzes.cjs'),reading:require('./workbook-reading.cjs'),journeys:require('./workbook-journeys.cjs'),guides:require('./workbook-guides.cjs'),cards:require('./workbook-cards.cjs'),context:require('./workbook-context.cjs'),bookingRecords:require('./workbook-booking-records.cjs'),foodPool:require('./workbook-food-pool.cjs')});
 const exact=(value,keys,label)=>assert.ok(value&&typeof value==='object'&&!Array.isArray(value)&&isDeepStrictEqual(Object.keys(value).sort(),keys.slice().sort()),'Unexpected '+label);
 const sentinel=id=>({'$unresolvedSourceLeaf':id});
 function shape(value,state){
@@ -23,6 +23,8 @@ function shape(value,state){
 }
 function prepare(rows,trip,stages,{families=defaultFamilies()}={}){
  inventory(rows,trip,{includePublicFlightDetails:true});assert.ok(stages&&typeof stages==='object','Missing normalized families');
+ // Optional families never add empty mandatory tables to existing manifests.
+ stages=Object.fromEntries(Object.entries(stages).filter(([name,stage])=>{if(stage!==undefined)return true;assert.ok(name==='foodPool'&&families[name],'Missing normalized family stage');return false;}));
  const state={leaves:0},layout=rows.map((row,r)=>r===0?row.slice():row.map((v,c)=>c===11?v:c===12&&row[11]?JSON.stringify(shape(JSON.parse(v),state)):v===''||v===null?v:sentinel(++state.leaves)));
  const structures={};for(const [name,stage]of Object.entries(stages)){
   assert.ok(families[name]&&typeof families[name].structure==='function','Missing family structural encoder: '+name);

@@ -1,0 +1,37 @@
+const assert=require('node:assert/strict');
+const {fixture}=require('./fixtures/fixed-parallel-schedule.cjs'),{factory}=require('../scripts/schedule-flex.cjs'),{patch}=require('../scripts/schedule-transactions.cjs');
+const reader=require('../scripts/workbook-normalized-reader.cjs'),compact=require('../scripts/workbook-compact.cjs'),feed=require('../scripts/entity-table-feed.cjs'),planner=require('../scripts/entity-structural-schedule.cjs');
+const {digest}=require('../scripts/itinerary-diff.cjs'),{fixture:entityFixture,now}=require('./fixtures/entity-schedule.cjs');
+const rows=fixture(),frozen=structuredClone(rows),adapter=factory('example',true,now),model=adapter.describe(rows),date=model.plan[0].date,flexible=model.plan.find(stop=>stop.id==='stop-1-0');
+const route=source=>JSON.parse(source.find(row=>row[11]==='route '+date)[12]);
+const apply=(source,operations)=>patch(source,adapter.prepare(source,operations).writes);
+const current=route(rows);assert.equal(current.journey.filter(group=>group.placement==='start').length,2);assert.deepEqual(current.journey.filter(group=>group.placement==='start').map(group=>group.parallelGroup),['branch-a','branch-b']);
+assert.equal(new Set(current.journey.map(group=>group.id)).size,current.journey.length,'Shared paths render exactly once');
+assert.equal(current.journey.filter(group=>group.placement==='end').length,1,'Shared hotel return is one common group');
+const moved=apply(rows,[{id:flexible.id,kind:'time',date,start:'15:00',minutes:60}]);
+for(const id of ['stop-0-0','parallel-stop'])assert.deepEqual(adapter.describe(moved).plan.find(stop=>stop.id===id),model.plan.find(stop=>stop.id===id),'Both parallel fixed appointments stay intact');
+for(const group of current.journey.filter(group=>group.parallelGroup))assert.deepEqual(route(moved).journey.find(next=>next.id===group.id),group,'Branch routes, notes and clocks survive the neighbor move');
+const sharedBefore=route(moved).journey.filter(group=>group.placement==='before'&&group.sourceOrder===4);assert.equal(sharedBefore.length,1);assert.equal(sharedBefore[0].parallelGroup,undefined,'Rejoined group travels to its new visit together');
+const skipped=apply(moved,[{id:flexible.id,kind:'skip'}]),restored=apply(skipped,[{id:flexible.id,kind:'restore'}]);assert.equal(adapter.describe(restored).plan.find(stop=>stop.id===flexible.id).skipped,false);
+const routes=require('../scripts/schedule-routes.cjs'),config=JSON.parse(rows.find(row=>row[11]==='itineraryRules')[12]);
+const asymmetric=structuredClone(model.plan);asymmetric.find(stop=>stop.id==='parallel-stop').start='14:00';
+assert.throws(()=>routes.journeys(asymmetric,config.scheduling,config.schedulingRoutes),/own prepared journey/,'A shared shortcut used by one lane cannot be rendered for everyone');
+const recipes=structuredClone(config.schedulingRoutes);
+for(const[from,to,lane]of [['hotel','stop-0-1','branch-b'],['stop-0-1','stop-0-2','branch-a']]){const value=structuredClone(recipes.find(item=>item.date===date&&item.from===from&&item.to===to&&!item.journey.parallelGroup));value.journey.id+='-'+lane;value.journey.parallelGroup=lane;recipes.push(value);}
+routes.validate(recipes);assert.ok(routes.journeys(asymmetric,config.scheduling,recipes).get(date).some(group=>group.parallelGroup==='branch-b'&&group.placement==='start'),'Explicit branch-only alternatives support an asymmetric route');
+const endings=structuredClone(model.plan);for(const id of ['stop-0-0','parallel-stop'])endings.find(stop=>stop.id===id).start='20:00';
+const returns=routes.journeys(endings,config.scheduling,config.schedulingRoutes).get(date).filter(group=>group.placement==='end');assert.deepEqual(returns.map(group=>group.parallelGroup),['branch-a','branch-b']);assert.ok(returns.every(group=>group.suggestedArrival==='21:10'),'Both fixed branches receive their own verified hotel return');
+for(const id of ['stop-0-0','parallel-stop'])for(const operation of [{id,kind:'skip'},{id,kind:'time',date,start:'09:30',minutes:60}])assert.throws(()=>apply(rows,[operation]),/Fixed/);
+assert.deepEqual(rows,frozen);
+function invalid(mutate,pattern){const copy=structuredClone(rows),r=copy.find(row=>row[11]==='itineraryRules'),config=JSON.parse(r[12]);mutate(config);r[12]=JSON.stringify(config);assert.throws(()=>adapter.describe(copy),pattern);}
+invalid(c=>{c.schedulingRoutes.find(item=>item.journey.parallelGroup==='branch-a').journey.parallelGroup='unknown-branch';},/unknown parallel branch|omits its constrained/);
+invalid(c=>{c.schedulingRoutes.find(item=>item.journey.parallelGroup==='branch-a').journey.parallelGroup='branch-b';},/crosses or omits/);
+invalid(c=>{delete c.schedulingRoutes.find(item=>item.journey.parallelGroup==='branch-a').journey.parallelGroup;},/crosses or omits/);
+invalid(c=>{c.scheduling.stops.find(stop=>stop.id==='parallel-stop').kind='flexible';},/Flexible parallel/);
+const base=entityFixture().e,families=reader.defaultFamilies(),stages=Object.fromEntries(Object.keys(reader.readManifest(base.manifestTable).families).map(name=>[name,families[name].prepare(rows,'example')]));
+const prepared=reader.prepare(rows,'example',stages),packed=compact.pack(prepared.tables),manifest={...prepared.manifest,physical:packed.physical},envelope={...base,manifestDigest:digest(manifest),manifestTable:reader.manifestTable(manifest),tabs:prepared.tables},options={now,publicFlightDetails:true};
+assert.equal(require('../scripts/entity-schedule-readiness.cjs').inspect(envelope,options).remainingCode.length,0,'Explicit fixed parallel cards are a supported compact shape');
+const candidate=planner.plan(envelope,{v:1,before:feed.read(envelope,options).sourceRevision,operations:[{id:flexible.id,kind:'time',date,start:'15:00',minutes:60}]},options);
+assert.deepEqual(compact.split(reader.readManifest(candidate.candidate.manifestTable),candidate.physical),candidate.candidate.tabs);assert.equal(candidate.comparison.changes.filter(change=>change.destructive).length,0);
+for(const field of ['bookings','finances','stays','bookingChecklist'])assert.deepEqual(feed.read(candidate.candidate,options).data.sections[field],feed.read(envelope,options).data.sections[field]);
+console.log('Fixed parallel structural scheduling passed: explicit lane evidence, independently checked branches, shared travel deduplication, immutable branch appointments/routes, neighboring moves/skips/restores, complete compact reconstruction, missing/unknown/cross-lane evidence refusal and preserved protected content.');

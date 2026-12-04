@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 // These fields are recognized only in source Sheets, never in export schemas.
 // Keep one path-scoped definition for validation and export omission.
 const sourceFields = {
-  itineraryRules: {scheduling:'scheduling',schedulingJourneys:'schedulingJourneys',schedulingRoutes:'schedulingRoutes'},
+  itineraryRules: {scheduling:'scheduling',schedulingJourneys:'schedulingJourneys',schedulingRoutes:'schedulingRoutes',foodPool:'foodPool'},
   'bookings.hotel': {
     roomCount: 'positiveInteger', roomType: 'string', totalPaid: 'number',
     currency: 'string', paymentMethod: 'string', specialRequests: 'strings'
@@ -35,6 +35,7 @@ const requiredMileageReceiptFields = ['bookingCode', 'currency', 'total', 'sourc
 
 function validate(value, type, location) {
   const expected = 'Invalid source metadata shape: ' + location + ' (expected ' + type + ')';
+  if (type === 'foodPool') return require('./workbook-food-pool.cjs').validate(value);
   if (type === 'schedulingRoutes') return require('./schedule-routes.cjs').validate(value);
   if (type === 'schedulingJourneys') return require('./schedule-constraints.cjs').validateJourneys(value);
   if (type === 'scheduling') return require('./schedule-constraints.cjs').validate(value);

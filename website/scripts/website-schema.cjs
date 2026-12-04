@@ -330,7 +330,7 @@ function sectionKeys(sections, trip, options) {
   if(options?.source&&sections.itineraryRules?.schedulingRoutes){
     require('./schedule-routes.cjs').validate(sections.itineraryRules.schedulingRoutes);
     const rules=sections.itineraryRules.scheduling;assert.ok(rules,'Prepared route alternatives need scheduling constraints');
-    assert.ok(!rules.stops.some(stop=>stop.parallelGroup!==undefined),'Flexible parallel routes need explicit integration: '+trip);
+    assert.ok(!rules.stops.some(stop=>stop.parallelGroup!==undefined&&!['fixed','transfer'].includes(stop.kind)),'Flexible parallel routes need explicit integration: '+trip);
     const provider=sections.overview?.mapProvider??'google';
     for(const item of sections.itineraryRules.schedulingRoutes){
       assert.ok(rules.links.some(link=>link.date===item.date&&link.from===item.from&&link.to===item.to),'Prepared route lacks a verified travel allowance: '+trip);
@@ -338,14 +338,16 @@ function sectionKeys(sections, trip, options) {
       journey([{...item.journey,placement:'start'}],trip+'/prepared-route',0,provider);
     }
     const plan=Object.entries(sections.route??{}).flatMap(([day,route])=>[
-      ...(route.stops??[]).map(stop=>({id:stop.sourceId,date:day,start:stop.timing?.start,minutes:stop.timing?.minutes,skipped:stop.scheduleState?.skipped??false})),
+      ...(route.stops??[]).map(stop=>({id:stop.sourcePart?stop.sourceId+'-part-'+stop.sourcePart:stop.sourceId,date:day,start:stop.timing?.start,minutes:stop.timing?.minutes,skipped:stop.scheduleState?.skipped??false})),
       ...(route.dinner?[{id:route.dinner.id,date:day,start:route.dinner.timing?.start,minutes:route.dinner.timing?.minutes,skipped:false}]:[])
     ]);
+    for(const route of Object.values(sections.route??{}))for(const stop of route.stops??[])assert.equal(stop.parallelGroup,rules.stops.find(rule=>rule.id===(stop.sourcePart?stop.sourceId+'-part-'+stop.sourcePart:stop.sourceId))?.parallelGroup,'Parallel card and constraint groups disagree: '+trip);
     // Historical/source feasibility is checked at its recorded evidence time;
     // actual edit application separately requires unexpired evidence now.
     require('./schedule-constraints.cjs').validatePlan(plan,rules,Date.parse(rules.verifiedAt));
     const separateDinners=Object.values(sections.route??{}).filter(route=>route.dinner).map(route=>route.dinner.id);
-    const expected=require('./schedule-routes.cjs').journeys(plan,rules,sections.itineraryRules.schedulingRoutes,{separateDinners});
+    const fixedParts=Object.fromEntries(Object.values(sections.route??{}).flatMap(route=>(route.stops??[]).filter(stop=>stop.sourcePart).map(stop=>[stop.sourceId+'-part-'+stop.sourcePart,stop.sourceId])));
+    const expected=require('./schedule-routes.cjs').journeys(plan,rules,sections.itineraryRules.schedulingRoutes,{separateDinners,fixedParts});
     for(const [day,route]of Object.entries(sections.route??{}))assert.ok(require('./itinerary-diff.cjs').digest(route.journey)===require('./itinerary-diff.cjs').digest(expected.get(day)),'Active journeys do not follow the prepared schedule: '+trip);
     for(const [day,route]of Object.entries(sections.route??{}))for(const group of route.journey??[]){
       const prepared=sections.itineraryRules.schedulingRoutes.find(item=>item.date===day&&item.journey.id===group.id);
@@ -465,11 +467,12 @@ function sectionKeys(sections, trip, options) {
       }
       for(const kind of ['lunch','dinner'])if(name==='overview'&&value[kind+'Voting']!==undefined){
         const policy=value[kind+'Voting'];
-        assert.ok(policy&&typeof policy==='object'&&!Array.isArray(policy),'Expected dinner voting configuration: '+trip);
-        assert.match(policy.endpoint??'',/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed dinner voting endpoint: '+trip);
-        assert.ok(value.participants?.length>0&&value.participants.every(person=>typeof person.id==='string'&&person.id.length<=80&&person.id!=='device'),'Dinner voting requires prepared participant IDs: '+trip);
+        assert.ok(policy&&typeof policy==='object'&&!Array.isArray(policy),'Expected '+kind+' voting configuration: '+trip);
+        assert.match(policy.endpoint??'',/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed '+kind+' voting endpoint: '+trip);
+        assert.ok(value.participants?.length>0&&value.participants.every(person=>typeof person.id==='string'&&person.id.length<=80&&person.id!=='device'),kind+' voting requires prepared participant IDs: '+trip);
       }
-      if(name==='overview'&&value.lunchVoting&&value.dinnerVoting)assert.notEqual(value.lunchVoting.endpoint,value.dinnerVoting.endpoint,'Lunch and dinner require separate narrow vote services');
+      // A combined Food Votes deployment keeps its meal contracts isolated in
+      // the request/result protocol; distinct URLs are not a privacy boundary.
       if (name === 'overview' && value.participants !== undefined) {
         assert.ok(Array.isArray(value.participants), 'Expected participants array: ' + trip + '/overview.participants');
         const ids = new Set();
