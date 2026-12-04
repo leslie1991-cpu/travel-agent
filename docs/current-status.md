@@ -103,6 +103,24 @@ information remain unverified; old Jiuyi Street details must not be relabelled
 as that property. The reviewed decision/delta is recorded privately; no source
 save or publication of the new itinerary is claimed.
 
+## Whole-trip Overview map, 4 December
+
+The shared local preview now derives overnight-city labels/night counts and
+mapped visits from current Sheet-backed locations, with schematic blue
+connections and a small lower-left regional locator. Explicit prepared
+`overview.routeMap` data takes precedence. City-centre markers do not claim
+hotel addresses; adjusted original day maps are excluded and incomplete
+coverage is disclosed. Penang retains an honest unplanned-route empty state.
+No Sheet content changed: CN4 still reflects the saved 1–1–5 plan, with the
+approved 1–2–4 revision awaiting source preparation as recorded above.
+
+The three local pages were refreshed from fresh Google feeds with unchanged
+trip-content digests. Focused derivation, labels, map teardown, bilingual,
+renderer, source-feed and design checks passed, plus independent code review.
+The complete Node 24 suite passed all 118 regressions. Managed browser policy
+blocks rendered QA; no screenshot or mobile visual pass is
+claimed. This Overview change is local only, not published to Cloudflare.
+
 ## Three-workbook validation, 4 December
 
 The [validation record](three-workbook-validation.md) lists the workbooks, exact

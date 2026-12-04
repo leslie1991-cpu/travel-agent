@@ -279,7 +279,7 @@ function checkTripWeatherRange() {
  assert.match(sourceForFunction('overview'), /lineIcon\('pin'\)[\s\S]*overview-weather[\s\S]*lineIcon\('thermometer'\)/);
  assert.doesNotMatch(sourceForFunction('overview'), /Weather: |天气：/, 'Trip weather shows only the icon and temperature range');
  const todayPanel={innerHTML:'',querySelectorAll:()=>[],querySelector:()=>null};
- const overview=renderer(['overview','overviewRouteMap','mountOverviewRouteMap','tripWeatherRange','daytimeRange'],{
+ const overview=renderer(['overview','overviewRouteConfig','overviewRouteMap','mountOverviewRouteMap','tripWeatherRange','daytimeRange'],{
   map:null,panel:{},todayPanel,dateNav:{},dayHeading:{},selectView:()=>{},window:{scrollTo:()=>{}},
   activeTrip:{name:'Example',nameZh:'示例'},tripData:{sections:{overview:{places:['River · Coast','河畔 · 海岸']},route:{},arrival:{}}},
   trip:[{date:'2099-01-01',title:'Example',label:'Thu 1 Jan',summary:'Walk'}],localDate:'2098-01-01',
