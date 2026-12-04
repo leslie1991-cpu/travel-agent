@@ -101,7 +101,9 @@ function dOutput(fn){
  let result;try{result=fn();}catch(error){const allowed=['invalid_request','not_configured','unknown_trip','source_unavailable','invalid_source','votes_not_ready','votes_full','invalid_votes','unknown_player_or_dinner','source_changed','unknown_choice','revision_conflict','request_conflict','write_not_verified','busy'];result={v:2,ok:false,error:allowed.includes(error.message)?error.message:'service_unavailable'};}
  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }
-function doGet(event){return dOutput(()=>{
+function doGet(event){
+ if(typeof emilieDeploymentProbe_==='function'&&event&&event.parameter&&event.parameter.deployment!==undefined)return emilieDeploymentProbe_(event);
+ return dOutput(()=>{
  const params=event?.parameter;dObject(params,['v','trip','meal']);if(params.v!=='2')dFail('invalid_request');
  return dWithMeal_(params.meal===undefined?dMeal():params.meal,()=>{const catalog=dCatalog(params.trip),result=dResult(params.trip,catalog,dRows(dTab(catalog.book)));return params.meal===undefined?result:{...result,meal:dMeal()};});
 });}

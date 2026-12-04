@@ -147,6 +147,7 @@ function qOutput(fn) {
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }
 function doGet(event) {
+  if(typeof emilieDeploymentProbe_==='function'&&event&&event.parameter&&event.parameter.deployment!==undefined)return emilieDeploymentProbe_(event);
   return qOutput(() => {
     const params = event && event.parameter; qObject(params, ['v', 'trip']);
     if (!['1', '2'].includes(params.v)) qFail('invalid_request');

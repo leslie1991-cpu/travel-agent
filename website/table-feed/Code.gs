@@ -6,6 +6,7 @@ function tableFeedFile_(trip){
  return file;
 }
 function doGet(event){
+ if(typeof emilieDeploymentProbe_==='function'&&event&&event.parameter&&event.parameter.deployment!==undefined)return emilieDeploymentProbe_(event);
  let reply;
  try{
   const p=event?.parameter;

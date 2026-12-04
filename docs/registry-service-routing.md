@@ -90,6 +90,25 @@ reviewed private baseline, as described in entity-table-source.md.
 
 ## Activation and proof
 
+New entity-service packages contain a read-only deployment identity probe. Before
+changing Registry switches or endpoint fields, request `?deployment=1` on each
+stable public feed/quiz/food `/exec` URL and compare the exact reply to that
+package's `upgrade.json` deployment descriptor. The descriptor binds the service
+profile to the packaged code bytes. It contains no trip IDs, source values,
+participants, credentials or private state. The probe accesses no Google storage
+and changes no settings, sources, results or histories. An old handler, wrong
+profile, mismatched artifact, login page or failed request is a failed preflight.
+
+Use `node website/scripts/service-deployment.cjs --package <private-bundle>
+--endpoints <private-endpoints.json>`, where the JSON object supplies only the
+stable `feed`, `quiz` and `food` URLs actually deployed. Missing endpoints are
+reported explicitly; never invent them. The command first verifies the immutable
+package inventory and stamps, then performs bounded GETs. It does not probe the
+authenticated editor, write data, activate a service or certify a release. A
+matching stamp confirms installed package identity only; normal catalog,
+acknowledged save/read-back, authentication, CORS/CSP and browser checks remain
+required. Old immutable bundles still verify but have no probe capability.
+
 Prepare one coherent Google upgrade bundle instead of copying individual packages
 from different checkpoints. Keep the explicit configuration in a private JSON
 file with `registryId` and `aliases` containing separate `quiz`, `dinner` and

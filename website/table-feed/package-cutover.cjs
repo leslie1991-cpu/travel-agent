@@ -35,6 +35,8 @@ function verify(directory){
   check(source,'Cutover '+kind);
   const upgrade=JSON.parse(fs.readFileSync(path.join(folder,kind==='editor'?'package.json':'upgrade.json'),'utf8'));
   assert.equal(upgrade.codeSha256,hash(source),'Stale upgrade receipt');
+  const deployment=require('../scripts/service-deployment.cjs');
+  if(upgrade.deployment||deployment.hasProbe(source))deployment.verify(source,upgrade.deployment,kind);
   assert.equal(upgrade.format,kind==='editor'?'authenticated-editor-package-v1':kind==='feed'?'entity-feed-upgrade-v1':kind==='quiz'?'entity-quiz-upgrade-v1':'entity-food-upgrade-v1');
   const manifest=JSON.parse(fs.readFileSync(path.join(folder,'appsscript.json'),'utf8'));
   if(kind==='editor'){

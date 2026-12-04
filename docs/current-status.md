@@ -36,7 +36,7 @@ this checkpoint must not be presented as complete.
 | Production | v74 is the user-reported release. This cleanup has not reverified the live site or published changes. |
 | Shared Registry | Trips, Users and Profile media were written/read back. Old Trip Registry and Past Trips remain hidden formula-only compatibility views. Metadata and named-tab reads work; an isolated tab-list failure is not a workbook access blocker. |
 | Trip source routing | JP3/CN4 development importer/sync selects the compact entity sections in 14 functional tabs by default; deployed legacy services still use Website Data. Both legacy content copies are retained unchanged for those service dependencies, not independently editable. The new Google feed uses compact sources; no Sites source switch is claimed. |
-| Dummy foundation | 35 normalized tabs, 37 Plan events, four days, shared Registry profiles, four optional backup choices, and prepared lunch/dinner polls. See the foundation record for source evidence. |
+| Dummy foundation | 37 normalized tabs after adding Food shortlist/Food meals, 37 Plan events, four days, shared Registry profiles, four optional backup choices, and prepared lunch/dinner polls. See the foundation record and later food checkpoint for source evidence. |
 | Dummy preview | Shared rendering and synthetic regression checks are implemented. The local preview includes an explicitly unsaved itinerary rehearsal on the actual demo page; it is not a live Sheets connection. Two final independent reads of all 35 tabs and the shared profile directory matched and passed schema/privacy/preservation; this does not establish deployed sync or browser QA. |
 | Trip registration | Registry-driven entity-feed registration and an optional owner-installed 15-minute trigger are implemented/tested. It recovers shared setup, discovers prepared baseline files by slug and preserves existing state; no future per-trip IDs need pasting into code. Reviewed baseline preparation/upload remains separate. Actual Google install, trigger authorization and deployment are unverified. |
 | Result/website onboarding | Service routes!A1:K3 was created/read back in the existing Registry with both trips Prepared; exact pins/finance references matched complete live manifest reads and existing Trips stayed unchanged. Schema A83:C85 was appended/read back. Explicit Registry-mode imports and quiz and meal-scoped food registration now discover new trips without per-trip code/property rewrites. Synthetic tests cover a second fictional trip, aliases, metadata races, activation rollback, service isolation and retained histories. Registry mode, Google registration and result service deployment are not active. See registry-service-routing.md. |
@@ -225,3 +225,23 @@ fictional. Day 2's museum anchor yields two nearby choices; other enabled meal
 areas retain three. No original Plan, booking, document or result cells changed.
 The earlier city-only seven-by-three checkpoint is superseded by this area-aware
 preview; actual Google/real-trip activation and browser review stay pending.
+
+Deployment preflight (4 December 2026): new feed, quiz and combined food packages
+now carry byte-bound public deployment descriptors. The bounded read-only
+`deployment=1` probe returns only service/code/protocol identity, touches no
+Google storage and cannot certify configuration, saves or release readiness.
+The immutable package verifier validates each descriptor against its original
+code bytes. A separate GET-only preflight detects old handlers, wrong packages,
+login pages and absent endpoints before routing changes. Existing unstamped
+bundles still verify; they are not overwritten or represented as upgraded.
+Generated-handler tests reject extra/duplicate parameters without touching
+Sheets, Drive, properties, locks or result state. Actual deployment remains
+an external Google-owner step; no service was installed by this code change.
+
+Fresh named-tab reads in the same continuation found nine existing JP3 dinner
+options on 6 March and no CN4 Food Meals/Food Options data rows. Both Planning
+tabs still contain no Schedule fields section. No source value, service switch
+or result history was written. Existing Osaka recommendations do not establish
+verified 30-minute routes or lunch service. Real area eligibility and scheduling
+constraints must be prepared rather than guessed; the dummy's synthetic routes
+cannot certify them.
