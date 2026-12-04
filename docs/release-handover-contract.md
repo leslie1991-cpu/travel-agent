@@ -15,6 +15,49 @@ explicitly scoped release must not be described as completing the whole feature.
 External access/source-evidence blockers remain real; consolidate them rather
 than hiding them behind a generic "publish" instruction.
 
+## Small, resumable publisher runs
+
+The publisher should execute a prepared release, not repeat the development
+investigation. Use a short entry prompt pointing to the PR, immutable candidate,
+CI result and existing private packet. Keep the scope and remaining gates clear;
+the canonical contracts supply the standing rules. An archive is file input for
+tools, not text to load wholesale into the model context.
+
+Before browser work or a long rebuild, verify candidate identity, publishing
+access, private packet readability, required baseline provenance and the actual
+authorization. If any prerequisite is unavailable, report all known blockers in
+one concise response. Do not spend a browser run discovering a prerequisite that
+could have been checked first. Missing evidence is never a passing check.
+
+Verify archive/file hashes with tools. Read the small evidence index and relevant
+reports first; open raw source snapshots or historical logs only for a specific
+comparison or finding. Retain full private evidence without repeatedly narrating
+or reconstructing it. Reuse same-candidate CI, dependency and regression evidence
+under the reuse table below. Source freshness and affected browser checks still
+apply. A changed commit needs an explicit impact assessment, not an automatic
+assumption that every earlier check is invalid or reusable.
+
+Store one private publisher checkpoint beside the existing release evidence.
+After each phase record candidate SHA, source/baseline digests, evidence locations,
+completed checks and coverage, unresolved gates and the exact next action. After
+merge/publication record the actual merge SHA, Sites commit, live version and
+rollback. Save the checkpoint before lengthy browser work and before ending a
+turn; do not rely on conversational memory alone. Keep private values out of Git.
+
+On resume, read that checkpoint and check whether its code, source and host facts
+still hold. Continue only pending or invalidated work. Do not repeat uploads,
+completed browser states or full tests solely because a turn ended. A stopped
+task resumes in the same publisher conversation where possible. Checkpoints do
+not waive release gates, establish missing baseline provenance or promise that
+an agent can continue after usage is exhausted. Quota interruption is not proof
+of a failed website or a completed publication.
+
+Keep ordinary content delivery separate from code releases. Once the compatible
+hosted feed passes live refresh and recovery checks, supported Sheet edits use
+the read-only feed and do not require another Work Chat publication. UI/schema/
+reader changes still need the applicable release process. Do not claim this
+reduced-friction path is live until the existing hosted app proves it.
+
 ## Prerequisite client compatibility release
 
 An already published client may lack the Sheet-owned endpoints or support for a
@@ -275,32 +318,22 @@ Replace bracketed fields before sending. This template does not itself authorize
 publication or claim any current candidate has passed.
 
 ```text
-Publish the verified Emilie Travel candidate described by release packet
-[packet ID/location], PR [number], exact commit [SHA]. My authorization is
-[reference and exact scope]. Use the existing project only:
+Resume/publish Emilie Travel PR [number], candidate [SHA], scope [scope].
+Authorization: [reference and exact scope]. Use the existing project only:
 appgprj_6b0bcbe570c08191a5a73132f58478d5
 https://leslie-emily-travel.wildalto8.chatgpt.site/
 
-First validate the packet and private evidence hashes, baseline provenance,
-approval scope and your actual access. Use its pinned Node 24 setup. Reuse valid
-same-commit test evidence; perform the listed remaining checks and required fresh
-Registry/Schema/JP3/CN4 reads, strict schema/privacy and full-source preservation.
-Keep original full-source records protected even when the public export omits
-private fields. Do not change Sheets merely to pass the gate.
-
-Do not seek a second decision for an already authorized change just because a
-digest changed. Review the fresh diff and correctly bind only that scope.
-Resolve stable identities without reintroducing intentional duplicate widgets.
-If new destructive changes or missing evidence remain, stop and report all
-blockers together with exact fields/paths and no private values.
-
-After every gate passes, complete candidate browser QA, merge only if authorized,
-run required post-merge checks, and publish to the existing site. Preserve the
-known rollback [version/commit]. Verify live source content, core functions,
-phone/desktop, English/Chinese and light/dark. Report the actual live version,
-merged SHA, Sites commit, rollback and any remaining nonblocking limitations.
-Keep restricted-access review paused and external plugin sync pending unless
-independently verified. Do not create another site or database.
+Use private packet [ID/location and hash] and checkpoint [location]. Verify access,
+hashes, authorization and required baseline provenance before long-running work.
+Reuse completed checks from [exact-candidate CI/evidence]. Follow
+docs/release-handover-contract.md; read the index first, not the entire archive.
+Remaining: [only actual outstanding gates]. Save a checkpoint after each phase;
+on resume continue pending/invalidated work. Complete required fresh-source,
+privacy, preservation and affected browser checks. Merge/publish only when all
+applicable gates pass; retain verified rollback [version/commit]. Verify the live
+build and report version, merge SHA, Sites commit and rollback. If blocked, give
+one concise list of exact blockers. Keep the agreed scope and existing privacy,
+restricted-review and external-plugin boundaries.
 ```
 
 Lunch/dinner preference evidence remains required independently even when both

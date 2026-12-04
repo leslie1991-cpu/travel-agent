@@ -189,6 +189,17 @@ project `appgprj_6b0bcbe570c08191a5a73132f58478d5`. The local sync's verified re
 timestamp does not waive release freshness or prove live parity. Keep rollback
 and the previous good production version available.
 
+That static-snapshot limitation describes the published checkpoint, not the
+desired steady-state workflow. After the compatible client is published and its
+configured read-only feed passes actual hosted refresh, privacy, preservation
+and last-good recovery checks, ordinary supported Sheet content edits should
+reach the app through that feed without a code release. UI, source-schema and
+reader changes retain their release requirements. Keep activation claims tied to
+the actual hosted build; backend installation alone does not establish this path.
+For code releases, use the short entry prompt and private resume checkpoint in
+[the handover contract](release-handover-contract.md#small-resumable-publisher-runs)
+to reuse completed evidence and avoid restarting a paused publisher run.
+
 The strict executable schema is the reviewed repository schema. This job does
 not interpret arbitrary instructions in Sheet cells or dynamically execute a
 new shared Schema definition. Shared Schema access/documentation and browser QA
