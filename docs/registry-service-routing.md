@@ -91,6 +91,38 @@ reviewed private baseline, as described in entity-table-source.md.
 
 ## Activation and proof
 
+Prepare one coherent Google upgrade bundle instead of copying individual packages
+from different checkpoints. Keep the explicit configuration in a private JSON
+file with `registryId` and `aliases` containing separate `quiz`, `dinner` and
+`lunch` maps. Include only independently verified aliases; an empty map does not
+certify that an existing deployment has no history.
+
+```sh
+node website/table-feed/package-cutover.cjs --config /private/registry-config.json --output /private/new-cutover
+node website/table-feed/package-cutover.cjs --verify /private/new-cutover
+```
+
+The builder freshly generates all four isolated services, their manifests,
+licenses, upgrade receipts and guarded result Setup.gs files. It records the
+checkout SHA and dirty state, hashes every deployment file and refuses to replace
+an existing bundle. Verification catches stale receipts, changed files and a
+setup copied into the wrong service package. It performs no Google operations.
+A dirty-checkout package is preparation only; regenerate from the clean tested
+candidate for owner transfer. This package is not a certified release packet.
+
+At the coordinated owner step, preserve existing deployment URLs, private
+properties, original result identities/history and feed state. Upgrade the
+existing feed and quiz projects together; independently identify any existing
+food projects before using their packages. A missing verified food endpoint is
+still a blocker, not permission to invent a connection. Lunch requires its own
+project with `MEAL_KIND=lunch`. Review the routing rows and private baseline
+evidence, then run each result project's matching `connectShared…Registry`
+wrapper once and deploy new versions of the existing web apps. Do not rerun
+initialization, clear results or enable scheduling through this bundle.
+Check actual capabilities, catalog parity and acknowledged save/read-back before
+switching the website. Keep legacy tabs until the last dependent reader and
+finance reference has switched.
+
 Code tests cover discovery, strict pins, metadata races, aliases, rollback,
 prepared/paused/disabled states, fixed result headers and a second fictional trip
 with no per-trip code. These are not real Google saves or browser evidence.

@@ -34,6 +34,13 @@ Private local capture paths are not evidence access for Work Chat. A completed
 release handover needs an exact candidate SHA, fresh source checks, trusted
 baseline/approval provenance, publisher access and actual verification outcomes.
 
+Coordinated upgrade packaging now freshly builds the feed plus isolated quiz,
+dinner and lunch projects in one immutable, byte-verified private bundle. Its
+checks reject stale receipts and mismatched Setup.gs service profiles; the
+checkout SHA/dirty state is explicit. It does not deploy Google projects, review
+Service routes, switch sources or certify the full integration release. See
+[shared routing](registry-service-routing.md#activation-and-proof).
+
 Superseded plans and status reports are indexed in [history](history.md), with
 immutable full text in Git and short compatibility pointers at their old URLs.
 They are not independently maintained instructions. The former local
