@@ -4,6 +4,34 @@ This is the status entry point for PR #11 development, updated 4 December 2026.
 Implementation, installed Google services, real source preparation and published
 website behavior are separate checkpoints. None alone proves full integration.
 
+## Automatic Cloudflare publication verified, 5 December
+
+The existing native Git integration automatically built pushes to
+`feat/cloudflare-pages`. The corrected release `17cae6081f793a602ec77872c701d7487980d38c`
+passed [GitHub regression checks](https://github.com/leslie1991-cpu/travel-agent/actions/runs/47441498166)
+and Cloudflare build `79da94d2-7e6f-4b81-b4f8-ecc067e310c2`. No new token,
+deployment workflow, manual dashboard trigger or Google upload was required.
+The earlier candidate failed its regression gate and did not publish; its
+synthetic-location accessibility label was corrected without restoring visible
+map captions. The unvalidated parallel-runner experiment was saved privately
+and excluded from the release; the original complete runner remains active.
+
+At 07:04 Singapore time, read-only checks verified the live build receipt at
+https://go.emilie-travel.workers.dev/ against that exact code SHA, the complete
+public snapshot digest, strict public schema/privacy, all three trip routes and
+the served banner, reading-button, map and weather changes. This publishes the
+previously local Overview map/profile/flight improvements plus the full-width
+Bookings banner, three-control reading rows retaining extra articles, removed
+map captions, 25% shorter Overview map and compact weather label. Source content
+remains Sheet-owned. Rendered-browser geometry was not verified under the
+existing policy restriction. The missing Kinmen/Tulou artwork, CN4 1–2–4 source
+revision and real-trip editing prerequisites remain separate unfinished work.
+
+Future routine requested website changes follow the standing publication rule:
+validate, commit/push to the connected production branch, then verify the actual
+live result without another confirmation. This confirms automation, not a
+sub-60-second build optimisation; the existing full-suite build remains slow.
+
 ## China day-banner and reading recheck, 5 December
 
 A fresh CN4 feed checked at `2026-12-04T22:22:33.225Z` passed the public response,
