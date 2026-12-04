@@ -693,9 +693,10 @@
 #user-profile .profile-choice{display:flex;align-items:center;padding-left:10px;gap:0}
 #user-profile .profile-choice .profile-option{min-width:0;flex:1}
 #user-profile .profile-choice:has([aria-pressed=true]){background:var(--paper)}
-.trip-participants.is-interactive{gap:4px}
-.trip-participants.is-interactive .trip-avatar+.trip-avatar{margin-inline-start:0}
+.trip-participants.is-interactive{gap:0}
+.trip-participants.is-interactive .trip-avatar+.trip-avatar{margin-inline-start:-6px}
 .trip-participants.is-interactive .trip-avatar{min-width:24px;min-height:24px;padding:0}
+.trip-participants.is-interactive .trip-avatar:is(:hover,:focus-visible){z-index:6}
 #trip-menu .trip-menu-row{display:flex;align-items:center;gap:2px}
 #trip-menu .trip-menu-row>a.trip-link{min-width:0;flex:1;padding-right:2px}
 #trip-menu .trip-menu-row:has([aria-current=page]){background:#e4e9d9;border-radius:7px}

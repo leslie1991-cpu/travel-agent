@@ -13,6 +13,11 @@ Portraits beside names in flights, seat popups, quiz rankings/results and dinner
 voters open the same details dialog directly. Trip-menu portrait actions are
 siblings of the navigation link, never buttons nested inside a link. Keep this
 inspection behavior independent of quizzes, votes, outboxes and editor identity.
+Portrait stacks retain the compact 24px circles and 6px overlap, including when
+portraits are clickable. Use no inter-circle gap; preserve the background rim
+and black photo outline. Hovered or keyboard-focused portraits rise above their
+neighbours so the full circle and focus indicator remain visible. Individual
+portrait/name rows and the account chooser keep their existing spacing.
 The detail dialog contains a larger portrait and the person's available source-
 linked information; it contains no identity chooser. Unknown booking IDs with an
 explicit source portrait may show that portrait/name but never borrow a roster

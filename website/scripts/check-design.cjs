@@ -199,6 +199,9 @@ function auditSource(html) {
   for (const property of ['inline-size','block-size','min-inline-size','max-inline-size','min-block-size','max-block-size']) binding('.trip-avatar', property, 'var(--avatar-size,24px)');
   binding('.trip-avatar', 'aspect-ratio', '1');
   binding('.trip-avatar', 'flex', '0 0 var(--avatar-size,24px)');
+  binding('.trip-avatar+.trip-avatar', 'margin-inline-start', '-6px');
+  binding('.trip-participants.is-interactive', 'gap', '0');
+  binding('.trip-participants.is-interactive .trip-avatar+.trip-avatar', 'margin-inline-start', '-6px');
   for (const rule of rules) if (rule.selectors.includes('.popup button') && rule.declarations.some(item => ['width','inline-size'].includes(item.property) && item.value === '100%')) fail('avatar-layout', 'Full-width popup actions must not target nested portrait buttons');
   binding('.attraction-guide .guide-section>summary', 'font-size', 'var(--text-main)');
   binding('.attraction-guide .guide-section>summary', 'font-weight', 'var(--weight-medium)');
