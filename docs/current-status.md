@@ -69,10 +69,24 @@ session. Explicit trip queries and direct trip pages remain pinned; the root-own
 Japan menu link uses `/?trip=japan`. If every dated trip has ended, home uses the
 most recently ended trip. Focused date-boundary/routing, renderer and Cloudflare
 checks plus independent review cover the change. Full GitHub CI passed at
-`2d540e6`; Cloudflare has not reported its build yet. Quiz preflight explicitly
-selects the root-owned trip, preserving its per-trip checks after home becomes
-dynamic. Deployment verification is separate; rendered-browser QA remains
-blocked by the existing managed policy.
+`2d540e6` and final code `3bb98a8`. Quiz preflight explicitly selects the root-owned
+trip, preserving its per-trip checks after home becomes dynamic. Cloudflare build
+`4dca7878-c10d-4b07-be63-4d1e1055bd9f` failed at 14:32:52 UTC after approximately
+15 minutes. Its GitHub check exposes no failure reason; the final Cloudflare
+error lines are required before a further repair or deployment attempt. The live
+site still identifies `af465b6`, so automatic home selection is **not live**.
+Do not infer the cause from duration alone. Rendered-browser QA remains blocked
+by the existing managed policy.
+
+Leslie subsequently finalized CN4 at 1 Fuzhou / 2 Quanzhou / 4 Xiamen nights.
+A fresh public feed at 14:17:34 UTC still had the previous 1–1–5 plan. Source
+preparation must update 27/28 December activities, hotel dates/selected property,
+linked journeys and booking requirements together, preserving guides, meals,
+media and confirmed bookings. The provisional 27 December Xiamen extra night is
+superseded. Exact early-train timings and the new Quanzhou property's practical
+information remain unverified; old Jiuyi Street details must not be relabelled
+as that property. The reviewed decision/delta is recorded privately; no source
+save or publication of the new itinerary is claimed.
 
 ## Three-workbook validation, 4 December
 
