@@ -11,7 +11,7 @@ const shapes = {
   'overview.lunchVoting': 'endpoint',
   'overview.dataFeed': 'endpoint',
   'overview.scheduleEditor': 'endpoint',
-  'overview.quiz': 'id title questions versionIds themes archivedThemes sync',
+  'overview.quiz': 'id title questions versionIds themes archivedThemes sync resultsEpoch',
   'overview.quiz.sync': 'endpoint',
   'overview.quiz.themes[]': 'id title icon questionIds',
   'overview.quiz.archivedThemes[]': 'id title icon questionIds',
@@ -852,6 +852,7 @@ function quizVersions(sections, trip) {
     return;
   }
   tripQuiz(primary, sections, trip + '/overview.quiz');
+  if(primary.resultsEpoch!==undefined)assert.ok(Number.isSafeInteger(primary.resultsEpoch)&&primary.resultsEpoch>0,'Expected positive quiz results epoch: '+trip);
   if (primary.sync !== undefined) {
     assert.ok(primary.sync && typeof primary.sync === 'object' && !Array.isArray(primary.sync), 'Expected quiz sync configuration: ' + trip);
     assert.match(primary.sync.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed Google Apps Script quiz endpoint: ' + trip);

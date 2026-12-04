@@ -17,7 +17,7 @@ function coverage(){
  same(['section','path','label'],shapes['overview.quiz.questions[].source'],'Review reading reference columns');
  assert.equal(shapes['overview.quiz.questions[].source'],shapes['quiz.*.questions[].source']);
  same(['id','title','questions'],shapes['quiz.*'],'Review quiz bank columns');
- same(['id','title','questions','versionIds','themes','archivedThemes','sync'],shapes['overview.quiz'],'Review overview quiz columns');
+ same(['id','title','questions','versionIds','themes','archivedThemes','sync','resultsEpoch'],shapes['overview.quiz'],'Review overview quiz columns');
  for(const p of ['overview.quiz.themes[]','overview.quiz.archivedThemes[]'])same(['id','title','icon','questionIds'],shapes[p],'Review theme columns');
  same(['endpoint'],shapes['overview.quiz.sync'],'Review quiz endpoint columns');
 }
@@ -44,6 +44,7 @@ function prepare(rows,trip){
   }
   (quiz.versionIds??[]).forEach((version,n)=>tables['Quiz Links'].push(['version',id,n+1,version]));
   if(quiz.sync)tables['Quiz Settings'].push(['Results endpoint',quiz.sync.endpoint]);
+  if(quiz.resultsEpoch!==undefined)tables['Quiz Settings'].push(['Results epoch',quiz.resultsEpoch]);
  }
  assert.ok(Object.keys(bindings.banks).length,'No prepared quiz banks');
  return {version:1,scope:'quiz-table-staging',trip,sourceRevision:digest(rows),bindings,tables};
@@ -70,7 +71,7 @@ assert.deepEqual(stage.bindings,baseline.bindings,'Quiz bindings changed');asser
   assert.equal(typeof row.Value,'string');const key=row.Kind+'\0'+parent,list=links.get(key)??[];list.push(row);links.set(key,list);
  }
  const list=(kind,parent)=>ordered(links.get(kind+'\0'+parent)??[]).map(r=>r.Value);
- const settings=new Map();for(const row of data['Quiz Settings']){assert.equal(row.Setting,'Results endpoint','Unknown quiz setting');assert.ok(!settings.has(row.Setting),'Duplicate quiz setting');assert.equal(typeof row.Value,'string');settings.set(row.Setting,row.Value);}
+ const settings=new Map();for(const row of data['Quiz Settings']){assert.ok(['Results endpoint','Results epoch'].includes(row.Setting),'Unknown quiz setting');assert.ok(!settings.has(row.Setting),'Duplicate quiz setting');if(row.Setting==='Results endpoint')assert.equal(typeof row.Value,'string');else assert.ok(integer(row.Value)>0,'Expected positive quiz results epoch');settings.set(row.Setting,row.Value);}
  assert.ok(!settings.size||stage.bindings.overview,'Quiz settings require an overview quiz');
  const patches=[];
  for(const [bid,bank]of banks){
@@ -95,6 +96,8 @@ assert.deepEqual(stage.bindings,baseline.bindings,'Quiz bindings changed');asser
    }
    if(settings.has('Results endpoint'))quiz.sync={endpoint:settings.get('Results endpoint')};
    else assert.ok(!present.includes('sync'),'Prepared quiz results endpoint cannot silently disappear');
+   if(settings.has('Results epoch'))quiz.resultsEpoch=integer(settings.get('Results epoch'));
+   else assert.ok(!present.includes('resultsEpoch'),'Prepared quiz results epoch cannot silently disappear');
   }
   patches.push({row:binding.row,path:binding.source==='overview'?['quiz']:[],value:quiz});
  }

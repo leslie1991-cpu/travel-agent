@@ -179,6 +179,41 @@ async function main(){
  assert.ok(![...archivedClient.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'Archived attempts still require and receive exact persisted ACKs');
  assert.equal(archivedClient.quizLeaderboard(archivedClient.currentQuiz()).find(p=>p.id==='alpha').score,10);
  sourceRows.splice(0,sourceRows.length,...savedRows);
+ // Historical fingerprints retain their recorded scores without being relabelled
+ // as today's questions, replayed as answers or added to current standings.
+ const resultsTab=tabs.get('Quiz Results'),savedResults=structuredClone(resultsTab.rows),historyWrites=writes.length;
+ const oldFingerprint=server.qFingerprint({...quiz,title:pair('Previous source','以前的来源')}),historyRow=(attempt,score,date,id='theme-0')=>['example','alpha',id,oldFingerprint,attempt,1,10,true,score,date,'a'.repeat(64)];
+ resultsTab.rows.push(historyRow('old-source-attempt-000001',8,'2026-12-01T01:00:00Z'),historyRow('old-source-attempt-000002',5,'2026-12-02T01:00:00Z'),historyRow('retired-source-attempt-0001',4,'2026-12-01T02:00:00Z','retired-theme'));
+ const recorded=JSON.stringify(resultsTab.rows),v2History=response(server.doGet({parameter:{v:'2',trip:'example'}}));
+ assert.equal(get('example').history,undefined,'Earlier v1 replies retain their original contract');
+ assert.equal(v2History.history.length,2);assert.equal(v2History.history.find(row=>row.quiz==='theme-0').best,8);assert.equal(v2History.history.find(row=>row.quiz==='theme-0').last,5);
+ assert.ok(v2History.rows.every(row=>row.fingerprint!==oldFingerprint));
+ await otherPhone.quizSyncRefresh();assert.equal(otherPhone.quizLeaderboard().find(p=>p.id==='alpha').score,10,'Historical scores do not inflate current standings');
+ const historyMarkup=otherPhone.quizHistoryMarkup();assert.match(historyMarkup,/Previous versions/);assert.match(historyMarkup,/8\/10/);assert.match(historyMarkup,/Previous quiz/);assert.match(historyMarkup,/separate from current standings/);assert.match(historyMarkup,/traveller-identity|participant-avatar/,'Shared identity styling accompanies historical scores');
+ otherPhone.document.documentElement.lang='zh-Hans';assert.match(otherPhone.quizHistoryMarkup(),/以前版本的成绩/);otherPhone.document.documentElement.lang='en';
+ assert.match(otherPhone.quizChooserMarkup(),/quiz-history/);assert.equal(JSON.stringify(resultsTab.rows),recorded);assert.equal(writes.length,historyWrites,'History reads never rewrite or rescore saved rows');
+ const decodeContext=otherPhone.quizSyncContext();
+ for(const corrupt of [
+  data=>data.history.push(structuredClone(data.history[0])),data=>data.history[0].fingerprint=fingerprint,
+  data=>data.history[0].player='unknown',data=>data.history[0].best=11,data=>data.history[0].updatedAt='2026-99-99T00:00:00Z',
+  data=>data.history[0].receipt='private',data=>data.history=Array(2001).fill(data.history[0])
+ ]){const invalid=structuredClone(v2History);corrupt(invalid);assert.throws(()=>otherPhone.quizSyncDecode(invalid,decodeContext),/sync_unavailable/);}
+ const olderV2={...v2History};delete olderV2.history;assert.equal(otherPhone.quizSyncDecode(olderV2,decodeContext).history,null,'Missing history capability never fabricates an empty historical record');
+ assert.equal(post({...payload(),v:2,fingerprint:oldFingerprint}).error,'source_changed','Old scores are not writable with the new source');
+ resultsTab.rows.push(structuredClone(resultsTab.rows.at(-1)));assert.equal(response(server.doGet({parameter:{v:'2',trip:'example'}})).error,'invalid_results','Duplicate historical attempts fail instead of double counting');resultsTab.rows.pop();
+ resultsTab.rows=savedResults;
+ // A reviewed reset uses a source-owned epoch and an authorized result clear.
+ // Old device answers/outboxes cannot recreate the removed shared scores.
+ const resetSource=structuredClone(source);resetSource.sections.overview.quiz.resultsEpoch=1;schema.sectionKeys(resetSource.sections,'example');
+ const sourceBeforeReset=sourceRows.slice(),resultBeforeReset=structuredClone(resultsTab.rows);
+ sourceRows.splice(0,sourceRows.length,config('overview',resetSource.sections.overview),...Object.entries(resetSource.sections.quiz).map(([id,q])=>config('quiz '+id,q)),sourceBeforeReset.at(-1));resultsTab.rows=[HEADER.slice()];
+ const resetStore=new Map(phone.store),staleOutbox={...payload({attempt:'reset-stale-attempt-000001',submitted:10}),v:2};resetStore.set(phone.quizSyncPendingKey(staleOutbox),JSON.stringify(staleOutbox));
+ const resetClient=browser(resetStore,resetSource);choose(resetClient);assert.notEqual(resetClient.quizFingerprint(resetClient.currentQuiz()),fingerprint);assert.equal(resetClient.quizState().best,null);assert.equal(resetClient.quizState().checked.filter(Boolean).length,0,'Reset ignores old local completion and answers');
+ const resetRequestCount=requests.filter(r=>r.options.method==='POST').length;await resetClient.quizSyncRefresh();assert.equal(requests.filter(r=>r.options.method==='POST').length,resetRequestCount,'Stale queued answers are never replayed after a reset');assert.equal(resetClient.quizLeaderboard().find(p=>p.id==='alpha').completed,0);assert.equal(resetClient.quizHistoryMarkup(),'');
+ assert.equal(post(staleOutbox).error,'source_changed');assert.equal(resultsTab.rows.length,1,'Old clients cannot recreate cleared scores');
+ answer(resetClient);await resetClient.quizSyncFlush();assert.equal(resultsTab.rows.length,2);assert.equal(resultsTab.rows[1][6],1);assert.equal(resetClient.quizFingerprint(resetClient.currentQuiz()),server.qFingerprint(server.qCatalog('example').quizzes[0]),'New client and server agree on reset fingerprints');
+ for(const epoch of [0,-1,1.5,Number.MAX_SAFE_INTEGER+1]){const invalid=structuredClone(resetSource);invalid.sections.overview.quiz.resultsEpoch=epoch;assert.throws(()=>schema.sectionKeys(invalid.sections,'example'));}
+ sourceRows.splice(0,sourceRows.length,...sourceBeforeReset);resultsTab.rows=resultBeforeReset;
  const frozen=JSON.stringify(source);await otherPhone.quizSyncRefresh();assert.equal(JSON.stringify(source),frozen,'No itinerary/config data is modified by sync');
  assert.ok(writes.every(([name,r,c,n,m])=>name==='Quiz Results'&&r>=2&&c===1&&n===1&&m===11));
  console.log('Quiz sync passed: strict endpoint/schema and payloads, server scoring, fixed-tab writes, idempotency/locks, two independent browser stores, shared progress/completion/rankings, durable offline replay, unverified-reply rejection, stale-source guard and local-only fallback. Actual Google deployment/CORS/browser validation remains required.');

@@ -18,6 +18,9 @@ const formatted=structuredClone(stage);for(const table of Object.values(formatte
 assert.equal(digest(source(compile(formatted,rows,'example'))),digest(source(rows)));
 const sorted=structuredClone(stage);for(const table of Object.values(sorted.tables))table.splice(1,table.length-1,...table.slice(1).reverse());assert.equal(digest(source(compile(sorted,rows,'example'))),digest(source(rows)));
 const edited=structuredClone(stage),header=edited.tables['Quiz Questions'][0];edited.tables['Quiz Questions'][1][header.indexOf('Question')]='An edited source question';
+const epoch=structuredClone(stage);epoch.tables['Quiz Settings'].push(['Results epoch','1']);const epochRows=compile(epoch,rows,'example');assert.equal(source(epochRows).sections.overview.quiz.resultsEpoch,1);assert.deepEqual(source(epochRows).sections.overview.quiz.questions,source(rows).sections.overview.quiz.questions);
+const epochStage=prepare(epochRows,'example');assert.equal(digest(source(compile(epochStage,epochRows,'example'))),digest(source(epochRows)));epochStage.tables['Quiz Settings']=epochStage.tables['Quiz Settings'].filter(row=>row[0]!=='Results epoch');assert.throws(()=>compile(epochStage,epochRows,'example'),/epoch cannot silently disappear/);
+for(const value of [0,-1,1.5,'01','1e2',Number.MAX_SAFE_INTEGER+1]){const invalid=structuredClone(stage);invalid.tables['Quiz Settings'].push(['Results epoch',value]);assert.throws(()=>compile(invalid,rows,'example'));}
 const changed=compile(edited,rows,'example');assert.equal(JSON.parse(changed[r][12]).quiz.questions[0].prompt[0],'An edited source question');
 for(let i=0;i<rows.length;i++)if(i!==r&&!String(rows[i][11]).startsWith('quiz '))assert.deepEqual(changed[i],rows[i],'No unrelated/finance/source-only change');
 for(const mutate of [

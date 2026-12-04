@@ -617,6 +617,8 @@
  .quiz-leaderboard tbody tr:last-child>*{border-bottom:0}
  .quiz-leaderboard .is-player{background:color-mix(in srgb,var(--primary) 8%,var(--card))}
  .quiz-leaderboard .is-player th{font-weight:var(--weight-medium)}
+ .quiz-history tr>:first-child{width:38%}
+ .quiz-history time{display:block;font-size:var(--text-label);color:var(--muted)}
  .quiz-leaderboard-empty{margin:8px 0 0;color:var(--muted);font-size:var(--text-support)}
  .quiz-header>div:first-child{min-width:0}
  .quiz-header .quiz-back{min-height:var(--action-size-compact);padding:4px 0;border:0;background:transparent;color:var(--muted);font-size:var(--text-label);font-weight:var(--weight-normal)}
@@ -2252,14 +2254,14 @@ function quizVersions(includeArchived=false){
  const primary=tripData.sections.overview?.quiz;
  if(!primary)return [];
  const bank=[primary,...(primary.versionIds??[]).map(id=>tripData.sections.quiz?.[id]).filter(Boolean)];
- if(!primary.themes)return bank;
+ if(!primary.themes)return bank.map(quiz=>primary.resultsEpoch===undefined?quiz:{...quiz,resultsEpoch:primary.resultsEpoch});
  const questions=new Map(bank.flatMap(quiz=>quiz.questions).map(question=>[question.id,question]));
- return [...primary.themes,...(includeArchived?primary.archivedThemes??[]:[])].map(theme=>({id:theme.id,title:theme.title,icon:theme.icon,questions:theme.questionIds.map(id=>questions.get(id))}));
+ return [...primary.themes,...(includeArchived?primary.archivedThemes??[]:[])].map(theme=>({id:theme.id,title:theme.title,icon:theme.icon,questions:theme.questionIds.map(id=>questions.get(id)),...(primary.resultsEpoch===undefined?{}:{resultsEpoch:primary.resultsEpoch})}));
 }
 function currentQuiz(){return quizVersions(true).find(quiz=>quiz.id===tripQuizSelections.get(activeTrip.key))??quizVersions()[0];}
 function quizPlayers(){return [{id:'device',name:["Guest","访客"]},...(tripData.sections.overview?.participants??[]).filter(person=>person.id!=='device')];}
 function quizPlayer(){return userProfile()||'device';}
-function quizStateKey(quiz,player=quizPlayer()){return JSON.stringify([activeTrip.key,player,quiz.id]);}
+function quizStateKey(quiz,player=quizPlayer()){return JSON.stringify([activeTrip.key,player,quiz.id,...(quiz.resultsEpoch===undefined?[]:[quiz.resultsEpoch])]);}
 function quizStorageKey(quiz,player=quizPlayer()){return 'emilie-quiz:v1:'+quizStateKey(quiz,player);}
 function quizCanPersist(){
  if(quizStorageWorks!==null)return quizStorageWorks;
@@ -2322,7 +2324,7 @@ function quizSyncContext(){
 function quizSyncBox(context){
  const signature=context.endpoint+JSON.stringify(context.quizzes.map(quiz=>[quiz.id,quizFingerprint(quiz)]))+JSON.stringify(context.players);
  let box=tripQuizSync.get(context.trip);
- if(!box||box.signature!==signature){box={signature,rows:[],loaded:false,status:'loading'};tripQuizSync.set(context.trip,box);}
+ if(!box||box.signature!==signature){box={signature,rows:[],history:null,loaded:false,status:'loading'};tripQuizSync.set(context.trip,box);}
  return box;
 }
 function quizSharedResult(quiz,player=quizPlayer()){
@@ -2347,7 +2349,7 @@ function quizSyncEnqueue(quiz,state,player){
  clearTimeout(tripQuizSyncTimers.get(context.trip));tripQuizSyncTimers.set(context.trip,setTimeout(()=>quizSyncFlush(context),350));
 }
 function quizSyncDecode(data,context,payload,hash){
- if(!data||data.v!==2||data.ok!==true||Object.keys(data).some(key=>!['v','ok','trip','rows','catalog','ack'].includes(key))||data.trip!==context.trip||!Array.isArray(data.rows)||data.rows.length>context.players.length*context.quizzes.length||!Array.isArray(data.catalog)||data.catalog.some(item=>!item||typeof item!=='object'||Object.keys(item).some(key=>!['id','fingerprint'].includes(key))||typeof item.id!=='string'||typeof item.fingerprint!=='string'))throw Error(data?.error==='source_changed'?'source_changed':'sync_unavailable');
+ if(!data||data.v!==2||data.ok!==true||Object.keys(data).some(key=>!['v','ok','trip','rows','history','catalog','ack'].includes(key))||data.trip!==context.trip||!Array.isArray(data.rows)||data.rows.length>context.players.length*context.quizzes.length||!Array.isArray(data.catalog)||data.catalog.some(item=>!item||typeof item!=='object'||Object.keys(item).some(key=>!['id','fingerprint'].includes(key))||typeof item.id!=='string'||typeof item.fingerprint!=='string'))throw Error(data?.error==='source_changed'?'source_changed':'sync_unavailable');
  if(data.catalog.length!==context.quizzes.length||new Set(data.catalog.map(item=>item.id)).size!==context.quizzes.length||context.quizzes.some(quiz=>!data.catalog.some(item=>item.id===quiz.id&&item.fingerprint===quizFingerprint(quiz))))throw Error('source_changed');
  const seen=new Set();
  for(const row of data.rows){
@@ -2356,11 +2358,21 @@ function quizSyncDecode(data,context,payload,hash){
   if(!context.players.includes(row.player)||!quiz||row.fingerprint!==quizFingerprint(quiz)||seen.has(key)||!Number.isInteger(row.answered)||row.answered<1||row.answered>10||!score(row.best)||!score(row.last)||(row.best===null)!==(row.last===null)||(row.answered===10)!==(row.best!==null)||row.best!==null&&row.best<row.last||typeof row.updatedAt!=='string'||!/^\d{4}-\d\d-\d\dT.*Z$/.test(row.updatedAt)||!Number.isFinite(Date.parse(row.updatedAt)))throw Error('sync_unavailable');
   seen.add(key);
  }
+ if(data.history!==undefined){
+  if(!Array.isArray(data.history)||data.history.length>2000)throw Error('sync_unavailable');
+  const previous=new Set();
+  for(const row of data.history){
+   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==7||Object.keys(row).some(key=>!['player','quiz','fingerprint','answered','best','last','updatedAt'].includes(key)))throw Error('sync_unavailable');
+   const quiz=context.quizzes.find(quiz=>quiz.id===row.quiz),key=JSON.stringify([row.player,row.quiz,row.fingerprint]),score=value=>value===null||Number.isInteger(value)&&value>=0&&value<=10;
+   if(!context.players.includes(row.player)||typeof row.quiz!=='string'||!/^[a-z][a-z0-9-]{0,79}$/.test(row.quiz)||typeof row.fingerprint!=='string'||!/^[1-9]\d{0,6}:[a-z0-9]{1,7}:[a-z0-9]{1,7}$/.test(row.fingerprint)||quiz&&row.fingerprint===quizFingerprint(quiz)||previous.has(key)||!Number.isInteger(row.answered)||row.answered<1||row.answered>10||!score(row.best)||!score(row.last)||(row.best===null)!==(row.last===null)||(row.answered===10)!==(row.best!==null)||row.best!==null&&row.best<row.last||typeof row.updatedAt!=='string'||!/^\d{4}-\d\d-\d\dT.*Z$/.test(row.updatedAt)||!Number.isFinite(Date.parse(row.updatedAt)))throw Error('sync_unavailable');
+   previous.add(key);
+  }
+ }
  if(payload){
   const ack=data.ack,keys=['trip','player','quiz','fingerprint','attempt','revision','hash'];
   if(!ack||typeof ack!=='object'||Array.isArray(ack)||Object.keys(ack).length!==keys.length||Object.keys(ack).some(key=>!keys.includes(key))||keys.some(key=>ack[key] !== (key==='hash'?hash:payload[key])))throw Error('sync_unavailable');
  }else if(data.ack!==undefined)throw Error('sync_unavailable');
- return data.rows;
+ return {rows:data.rows,history:data.history??null};
 }
 async function quizSyncRequest(context,payload){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
@@ -2394,7 +2406,7 @@ function quizSyncFlush(context=quizSyncContext()){
   let wrote=false;
   for(const [key,payload]of [...tripQuizOutbox]){
    if(payload.trip!==context.trip||!quizSyncPayloadValid(payload,context))continue;
-   const rows=await quizSyncRequest(context,payload),box=quizSyncBox(context);box.rows=rows;box.loaded=true;wrote=true;
+   const result=await quizSyncRequest(context,payload),box=quizSyncBox(context);box.rows=result.rows;box.history=result.history;box.loaded=true;wrote=true;
    if(tripQuizOutbox.get(key)===payload){tripQuizOutbox.delete(key);try{if(localStorage.getItem(key)===JSON.stringify(payload))localStorage.removeItem(key);}catch{quizStorageWorks=false;}}
   }
   if(wrote)quizSyncBox(context).status=[...tripQuizOutbox.values()].some(payload=>payload.trip===context.trip&&quizSyncPayloadValid(payload,context))?'pending':'synced';
@@ -2409,7 +2421,7 @@ function quizSyncRefresh(){
   const state=quizState(quiz,player);if(!state.syncAttempt&&state.checked.some(Boolean))quizPersist(quiz,state,player);
  }
  return quizSyncRun(context,async()=>{
-  const rows=await quizSyncRequest(context),box=quizSyncBox(context);box.rows=rows;box.loaded=true;box.status=[...tripQuizOutbox.values()].some(payload=>payload.trip===context.trip&&quizSyncPayloadValid(payload,context))?'pending':'synced';quizSyncRender(context);
+  const result=await quizSyncRequest(context),box=quizSyncBox(context);box.rows=result.rows;box.history=result.history;box.loaded=true;box.status=[...tripQuizOutbox.values()].some(payload=>payload.trip===context.trip&&quizSyncPayloadValid(payload,context))?'pending':'synced';quizSyncRender(context);
  }).then(()=>quizSyncFlush(context));
 }
 function quizLeaderboard(quiz=null){
@@ -2430,6 +2442,15 @@ function quizLeaderboardMarkup(quiz=null){
 function quizHeader(title,back=false){
  return '<header class="quiz-header"><div>'+(back?'<button type="button" class="quiz-back" data-quiz-action="choose">'+local('← Themes','← 主题')+'</button>':'')+'<h2 id="trip-quiz-title">'+esc(text(title))+'</h2></div><div class="quiz-controls"><button type="button" data-quiz-action="language" aria-label="'+local('Switch to Chinese','切换至英语')+'">'+local('中文','English')+'</button><button type="button" data-quiz-action="theme" aria-label="'+local('Switch colour theme','切换主题')+'">'+lineIcon('appearance')+'</button><button type="button" data-quiz-action="close" aria-label="'+local('Close quiz','关闭测验')+'">×</button></div></header>';
 }
+function quizHistoryMarkup(){
+ const context=quizSyncContext(),history=context?quizSyncBox(context).history:null;
+ if(!history?.length)return '';
+ const players=quizPlayers(),rows=history.slice().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.player.localeCompare(b.player)||a.quiz.localeCompare(b.quiz)||a.fingerprint.localeCompare(b.fingerprint));
+ return '<details class="quiz-leaderboard quiz-history"><summary>'+local('Previous versions','以前版本的成绩')+'</summary><table><caption>'+local('Earlier scores · separate from current standings','旧版成绩 · 不计入当前排行')+'</caption><thead><tr><th scope="col">'+local('Player','答题者')+'</th><th scope="col">'+local('Theme','主题')+'</th><th scope="col">'+local('Best','最高分')+'</th></tr></thead><tbody>'+rows.map(row=>{
+  const player=players.find(player=>player.id===row.player),quiz=context.quizzes.find(quiz=>quiz.id===row.quiz),date=new Intl.DateTimeFormat(document.documentElement.lang==='en'?'en-SG':'zh-CN',{day:'numeric',month:'short',year:'numeric'}).format(new Date(row.updatedAt));
+  return '<tr'+(row.player===quizPlayer()?' class="is-player"':'')+'><th scope="row">'+travellerIdentity(player.id,player.name)+'</th><td>'+esc(quiz?text(quiz.title):local('Previous quiz','以前的测验'))+'<time datetime="'+esc(row.updatedAt)+'">'+esc(date)+'</time></td><td>'+(row.best===null?esc(local(row.answered+' answered','已答 '+row.answered+' 题')):row.best+'/10')+'</td></tr>';
+ }).join('')+'</tbody></table></details>';
+}
 function quizChooserMarkup(){
  if(!quizVersions().length)return '';
  const cards=quizzes=>quizzes.map((quiz,index)=>{
@@ -2439,7 +2460,7 @@ function quizChooserMarkup(){
  }).join('');
  const archived=quizVersions(true).filter(quiz=>!quizVersions().some(active=>active.id===quiz.id));
  return quizHeader(tripData.sections.overview.quiz.title)+'<div class="quiz-body"><h3 class="quiz-choose-title">'+local('Choose a theme','选择主题')+'</h3><div class="quiz-theme-grid">'+cards(quizVersions())+'</div>'+
-  (archived.length?'<details class="quiz-archive"><summary>'+local('Previous quizzes','以前的测验')+'</summary><div class="quiz-theme-grid">'+cards(archived)+'</div></details>':'')+quizLeaderboardMarkup()+quizStorageNote()+'</div>';
+  (archived.length?'<details class="quiz-archive"><summary>'+local('Previous quizzes','以前的测验')+'</summary><div class="quiz-theme-grid">'+cards(archived)+'</div></details>':'')+quizLeaderboardMarkup()+quizHistoryMarkup()+quizStorageNote()+'</div>';
 }
 function quizAction(action,value){
  if(action==='choose'){tripQuizScreen='choose';return;}
@@ -2483,9 +2504,9 @@ function quizMarkup(){
 }
 function quizDialogMarkup(){return tripQuizScreen==='choose'?quizChooserMarkup():quizMarkup();}
 function renderQuizDialog(dialog,focus=false){
- const board=dialog.querySelector('.quiz-leaderboard'),wasOpen=board?.open;
+ const disclosures=['.quiz-leaderboard:not(.quiz-history)','.quiz-history','.quiz-archive'].map(selector=>({selector,open:dialog.querySelector(selector)?.open}));
  dialog.innerHTML=quizDialogMarkup();
- if(wasOpen!==undefined){const next=dialog.querySelector('.quiz-leaderboard');if(next)next.open=wasOpen;}
+ for(const disclosure of disclosures)if(disclosure.open!==undefined){const next=dialog.querySelector(disclosure.selector);if(next)next.open=disclosure.open;}
  if(focus)(tripQuizScreen==='choose'?dialog.querySelector('[data-quiz-open]'):dialog.querySelector('.quiz-question legend')??dialog.querySelector('[data-quiz-action="restart"]'))?.focus();
 }
 function openTripQuiz(){

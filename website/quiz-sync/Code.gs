@@ -45,6 +45,7 @@ function qCatalog(trip) {
   }
   const overview = config('overview'), primary = overview.quiz;
   if (!primary || !Array.isArray(overview.participants)) qFail('invalid_source');
+  if(primary.resultsEpoch!==undefined&&(!Number.isSafeInteger(primary.resultsEpoch)||primary.resultsEpoch<=0))qFail('invalid_source');
   const players = overview.participants.map(person => person.id);
   if (!players.length || players.some(id => !qId(id) || id === 'device') || new Set(players).size !== players.length) qFail('invalid_source');
   const bank = [primary, ...(primary.versionIds || []).map(id => config('quiz ' + id))];
@@ -53,7 +54,7 @@ function qCatalog(trip) {
     if (!qId(question.id) || questions.has(question.id) || !Number.isInteger(question.answer) || question.answer < 0 || question.answer > 3) qFail('invalid_source');
     questions.set(question.id, question);
   }
-  const quizzes = primary.themes ? [...primary.themes,...(primary.archivedThemes||[])].map(theme => ({ id: theme.id, title: theme.title, icon: theme.icon, questions: theme.questionIds.map(id => questions.get(id)) })) : bank;
+  const quizzes = (primary.themes ? [...primary.themes,...(primary.archivedThemes||[])].map(theme => ({ id: theme.id, title: theme.title, icon: theme.icon, questions: theme.questionIds.map(id => questions.get(id)) })) : bank).map(quiz=>primary.resultsEpoch===undefined?quiz:{...quiz,resultsEpoch:primary.resultsEpoch});
   if (!quizzes.length || new Set(quizzes.map(quiz => quiz.id)).size !== quizzes.length) qFail('invalid_source');
   for (const quiz of quizzes) if (!qId(quiz.id) || !Array.isArray(quiz.questions) || quiz.questions.length !== 10 || quiz.questions.some(question => !question)) qFail('invalid_source');
   return { book, players, quizzes };
@@ -67,13 +68,14 @@ function qTab(book) {
 function qRows(tab) {
   return tab.getLastRow() > 1 ? tab.getRange(2, 1, tab.getLastRow() - 1, QUIZ_HEADERS.length).getValues() : [];
 }
-function qSummary(trip, catalog, rows) {
-  const current = new Map(catalog.quizzes.map(quiz => [quiz.id, qFingerprint(quiz)])), summaries = new Map(), tripIds=qTripIdentity(trip).ids;
+function qSummary(trip, catalog, rows, historical = false) {
+  const current = new Map(catalog.quizzes.map(quiz => [quiz.id, qFingerprint(quiz)])), summaries = new Map(), tripIds=qTripIdentity(trip).ids, attempts=new Set();
   for (const row of rows) {
     const [rowTrip, player, quiz, fingerprint, attempt, revision, answered, complete, score, updatedAt, hash] = row;
-    if (!tripIds.includes(rowTrip) || !catalog.players.includes(player) || current.get(quiz) !== fingerprint) continue;
-    if (typeof attempt !== 'string' || !/^[A-Za-z0-9-]{16,80}$/.test(attempt) || !Number.isSafeInteger(revision) || revision < 1 || !Number.isInteger(answered) || answered < 1 || answered > 10 || complete !== (answered === 10) || (complete ? !Number.isInteger(score) || score < 0 || score > 10 : score !== '') || typeof updatedAt !== 'string' || !/^\d{4}-\d\d-\d\dT.*Z$/.test(updatedAt) || typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) qFail('invalid_results');
-    const key = player + ':' + quiz;
+    if (!tripIds.includes(rowTrip) || !catalog.players.includes(player) || (current.get(quiz) !== fingerprint) !== historical) continue;
+    if (!qId(quiz) || typeof fingerprint !== 'string' || !/^[1-9]\d{0,6}:[a-z0-9]{1,7}:[a-z0-9]{1,7}$/.test(fingerprint) || typeof attempt !== 'string' || !/^[A-Za-z0-9-]{16,80}$/.test(attempt) || !Number.isSafeInteger(revision) || revision < 1 || !Number.isInteger(answered) || answered < 1 || answered > 10 || complete !== (answered === 10) || (complete ? !Number.isInteger(score) || score < 0 || score > 10 : score !== '') || typeof updatedAt !== 'string' || !/^\d{4}-\d\d-\d\dT.*Z$/.test(updatedAt) || !Number.isFinite(Date.parse(updatedAt)) || typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) qFail('invalid_results');
+    const key = JSON.stringify([player,quiz,fingerprint]),attemptKey=JSON.stringify([player,quiz,fingerprint,attempt]);
+    if(attempts.has(attemptKey))qFail('invalid_results');attempts.add(attemptKey);
     let summary = summaries.get(key);
     if (!summary) { summary = { player, quiz, fingerprint, answered: 0, best: null, last: null, updatedAt }; summaries.set(key, summary); }
     summary.answered = Math.max(summary.answered, answered);
@@ -86,7 +88,7 @@ function qSummary(trip, catalog, rows) {
   return [...summaries.values()].map(({ completedAt, ...summary }) => summary);
 }
 function qResult(trip, catalog, rows, version = 1, ack) {
-  return { v: version, ok: true, trip, catalog: catalog.quizzes.map(quiz => ({ id: quiz.id, fingerprint: qFingerprint(quiz) })), rows: qSummary(trip, catalog, rows), ...(ack ? {ack} : {}) };
+  return { v: version, ok: true, trip, catalog: catalog.quizzes.map(quiz => ({ id: quiz.id, fingerprint: qFingerprint(quiz) })), rows: qSummary(trip, catalog, rows), ...(version===2?{history:qSummary(trip,catalog,rows,true)}:{}), ...(ack ? {ack} : {}) };
 }
 function qAck(body, row) {
   return {trip: body.trip, player: body.player, quiz: body.quiz, fingerprint: body.fingerprint,

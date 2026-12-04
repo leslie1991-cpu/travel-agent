@@ -39,7 +39,45 @@ data, documents or credentials. The payload hash supports idempotency; it is not
 identity verification. Current progress and completion are written to that row;
 a retake gets a new attempt ID, preserving earlier completed results. The server
 aggregates best/latest scores across attempts from the current question version.
-Old-source rows stay in Sheets but do not affect current standings.
+Old-source rows stay in Sheets but do not affect current standings. Protocol v2
+also returns a separate bounded `history` summary for earlier fingerprints,
+including retired theme IDs. It retains recorded scores; it never recalculates
+them with the current answer key. The chooser shows these in a collapsed
+Previous versions table, with prepared profile identity, theme (or a neutral
+Previous quiz label when unavailable), date and score/progress. No raw attempts,
+hashes or answer arrays are exported. Current standings/completion never consume
+history. Archived themes whose fingerprints still match remain ordinary
+archived catalogs, not historical results. Malformed or duplicated historical
+attempts fail; aliases share the existing identity group without rewriting rows.
+
+The updated v2 client accepts replies without `history` as an unavailable
+historical capability, never as evidence of an empty history. Older strict v2
+clients do not accept the additive history field: coordinate this service/client
+upgrade. Published v1 replies retain their original shape.
+
+## Authorized score resets
+
+Never clear scores as part of a source migration or deployment without explicit
+user authorization. A reset preserves Quiz Results!A1:K1, quiz questions, themes,
+participants and other trip data. Read the current results, clear only authorized
+result values where present and reread. An already empty tab needs no mutation.
+
+Optional `overview.quiz.resultsEpoch` is a positive safe integer, stored as
+Results epoch in the compact Quiz Settings section. Missing preserves existing
+fingerprints. A reviewed increase becomes part of every derived quiz/theme
+fingerprint and local state namespace. Old-source devices and stored outboxes
+cannot re-upload earlier answers to the upgraded service; new attempts still
+need the normal exact write ACK. Do not roll an epoch backwards or reuse one
+after a later reset. Changing it requires the reviewed source/client/service
+cutover, not just deleting score rows while old writers remain active. Current
+browser instances can retain their old display until refreshed; code generation
+does not remotely erase browser storage or activate a reset.
+
+On 4 December Leslie authorized clearing all current scores. Fresh direct reads
+of both real-trip Quiz Results tabs found headers only, so zero result rows were
+deleted. A reset epoch is staged privately alongside the six-theme candidates;
+it is not active. Shared Website Schema!A81:C82 was appended and verified for
+the epoch and historical-summary contracts, preserving existing documentation.
 
 Strict payload checks, fixed headers, bounded inputs, script-level write locking,
 monotonic revisions, read-back verification and idempotent retries prevent broad

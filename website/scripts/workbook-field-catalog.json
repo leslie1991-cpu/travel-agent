@@ -329,6 +329,7 @@
     "overview.quiz.questions[].source.path": ["Reading References","content"],
     "overview.quiz.questions[].source.section": ["Reading References","content"],
     "overview.quiz.sync": ["Service Settings","structure"],
+    "overview.quiz.resultsEpoch": ["Quiz Settings","content"],
     "overview.quiz.sync.endpoint": ["Service Settings","structure"],
     "overview.quiz.themes": ["Quiz Themes","content"],
     "overview.quiz.themes[].icon": ["Quiz Themes","content"],
