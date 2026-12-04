@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {digest}=require('./itinerary-diff.cjs');
 const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 const checks=['dependencies','regression','ci','historicalCompatibility','sourceSchema','privacy','preservation'];
-const requiredFeatures=['quiz-saves','dinner-preferences','automatic-trip-refresh','two-editor-access','same-day-rescheduling','group-skip-restore','cross-day-stop-moves','six-quiz-themes'];
+const requiredFeatures=['quiz-saves','dinner-preferences','lunch-preferences','automatic-trip-refresh','two-editor-access','same-day-rescheduling','group-skip-restore','cross-day-stop-moves','six-quiz-themes'];
 const allowedRemaining=new Set(['google_activation','candidate_browser_qa','merge','post_merge_checks','publication','live_verification']);
 const hash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const commit=value=>typeof value==='string'&&/^[a-f0-9]{40}$/.test(value);

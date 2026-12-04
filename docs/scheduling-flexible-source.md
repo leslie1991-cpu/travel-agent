@@ -144,3 +144,10 @@ RPCs, atomic physical writes, journal acceptance and Undo for this shape.
 Rich arrival/split/parallel structural layouts remain Codex work, and both real trips still
 lack prepared verified constraints. No structural transaction was saved to a
 real trip. Do not flatten source content or treat these tests as release approval.
+
+Fixed embedded-transfer cards are supported when their explicit constraint kind
+is `fixed` or `transfer`. Their original date, clock, duration and complete leg
+content remain immutable while neighbouring activities move or skip through
+prepared replacement routes. A leg on a flexible card remains unsupported;
+its presence never establishes a verified connection. Synthetic full compact
+reconstruction and tampering tests cover this narrower supported shape.

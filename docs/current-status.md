@@ -4,6 +4,33 @@ This is the status entry point for the PR #11 development work, updated
 4 December 2026. It records implementation evidence, not a live deployment claim.
 Keep this summary current when new evidence supersedes an older blocker.
 
+Latest resumed integration check (4 December): two new complete reads of each
+trip's 14 compact domains matched, as did the shared Registry/profile/routing
+reads. Current schema, public privacy, full-source preservation against the
+retained checkpoint and populated-field-loss checks passed. Actual feed replies
+match these fresh public revisions. Both actual quiz v2 requests still return
+the legacy `v:1 / invalid_request` reply. Lunch/dinner/editor endpoints remain
+absent, Service routes remain Prepared, and both Quiz Results tabs contain
+headers only. No synthetic participant score or vote was created.
+
+The flexible/compact planner now preserves explicitly fixed embedded transfer
+cards while moving or skipping neighbours through verified alternative routes.
+Transfer clocks, duration, date and leg content cannot change. Movable embedded
+legs, rich arrival/split/parallel structural layouts and retained journey-meal
+structural editing remain unfinished. Both real Planning tabs still lack
+Schedule fields; actual opening/city/transport constraints must be prepared from
+evidence, not invented to enable the controls. The source/readiness audit now
+checks lunch separately, and the full-integration handover requires separate
+lunch-preference evidence as well as dinner. The already implemented separate
+dinner adapter no longer appears as missing code in that audit.
+
+These are source, HTTP and synthetic-code checks. No Google Apps Script
+deployment connection or configured local clasp identity is available in this
+workspace; no Apps Script update or Google service activation was performed.
+The previously recorded browser policy block remains in effect. Full
+integration, the complete handover and publication remain unverified/blocked;
+this checkpoint must not be presented as complete.
+
 | Area | Current boundary |
 | --- | --- |
 | Production | v74 is the user-reported release. This cleanup has not reverified the live site or published changes. |

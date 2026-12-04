@@ -25,5 +25,20 @@ const back=apply(moved.candidate,[{id:first.id,kind:'time',date:first.date,start
 assert.throws(()=>planner.plan(e,{v:1,before:'0'.repeat(64),operations:[{id:first.id,kind:'skip'}]},options),/Source changed/);
 assert.throws(()=>apply(e,[{id:'stop-0-1',kind:'skip'}]),/meal|Meal/);assert.throws(()=>apply(base.e,[{id:first.id,kind:'skip'}]),/route alternatives/);
 assert.deepEqual(e,frozen,'Pure planning never mutates source or fabricates an approval');
+{
+ const fixedRows=structuredClone(rows),config=fixedRows.find(row=>row[11]==='itineraryRules'),rules=JSON.parse(config[12]);
+ rules.scheduling.stops.find(stop=>stop.id===first.id).kind='transfer';config[12]=JSON.stringify(rules);
+ const rr=fixedRows.find(row=>row[11]==='route '+first.date),route=JSON.parse(rr[12]);
+ const leg={title:['Booked transfer','已订接送'],preview:['Keep the original transport details','保留原交通详情']};route.stops[0].leg=leg;rr[12]=JSON.stringify(route);
+ const stages=Object.fromEntries(Object.keys(reader.readManifest(e.manifestTable).families).map(name=>[name,families[name].prepare(fixedRows,'example')]));
+ const p=reader.prepare(fixedRows,'example',stages),packed=compact.pack(p.tables),m={...p.manifest,physical:packed.physical};
+ const fixed={...e,manifestDigest:digest(m),manifestTable:reader.manifestTable(m),tabs:p.tables};
+ const moved=apply(fixed,[{id:other.id,kind:'time',date:first.date,start:'15:00',minutes:60}]);
+ const value=feed.read(moved.candidate,options).data;
+ assert.deepEqual(value.sections.route[first.date].stops.find(stop=>stop.sourceId===first.id).leg,leg);
+ assert.equal(require('../scripts/entity-schedule-readiness.cjs').inspect(fixed,options).remainingCode.length,0,'Fixed embedded transfers no longer block otherwise supported compact moves');
+ assert.throws(()=>apply(fixed,[{id:first.id,kind:'skip'}]),/Fixed/);
+ assert.throws(()=>apply(fixed,[{id:first.id,kind:'time',date:other.date,start:'15:00',minutes:60}]),/Fixed/);
+}
 const formatted={...structuredClone(e),tabs:Object.fromEntries(Object.entries(e.tabs).map(([name,table])=>[name,table.map(row=>row.map(String))]))};const formattedMove=apply(formatted,[{id:first.id,kind:'time',date:other.date,start:'15:00',minutes:60}]);assert.ok(Object.values(formattedMove.candidate.tabs).every(table=>table.every(row=>row.every(cell=>typeof cell==='string'))),'Google formatted read-back retains the exact candidate representation');
 console.log('Compact structural planner passed: both-direction moves, reordering, retained skips/restores, stable original-day references, complete rebinding and physical reconstruction, preserved guide/media/bookings/finance, strict source constraints and no write/approval claims. Authenticated structural transactions remain separate.');

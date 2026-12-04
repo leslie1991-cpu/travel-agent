@@ -31,6 +31,10 @@ function fixture(){
  return {packet,records,context:{now,head,lockDigest,evidenceIndexDigest:packet.privateEvidence.indexDigest,readEvidence:id=>{assert.ok(records[id]);return copy(records[id]);}}};
 }
 const ready=fixture();assert.deepEqual(validate(ready.packet,ready.context),{ready:true,errors:[]});
+{
+ const f=fixture();f.packet.implementation=f.packet.implementation.filter(feature=>feature.id!=='lunch-preferences');
+ assert.ok(validate(f.packet,f.context).errors.some(error=>error.code==='requested_scope_is_incomplete'),'Dinner evidence alone cannot certify lunch preference integration');
+}
 for(const mutate of [
  f=>delete f.records[f.packet.source.baselineFileId],
  f=>f.records[f.packet.source.candidateFileId].trips.synthetic.days.push({modified:true}),

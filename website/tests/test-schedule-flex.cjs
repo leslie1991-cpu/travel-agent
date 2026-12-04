@@ -57,6 +57,18 @@ if(require.main===module){
  const newOrigin=copy(moved),newRouteRow=newOrigin.find(row=>row[11]==='route '+other.date),newRoute=JSON.parse(newRouteRow[12]);newRoute.stops.find(stop=>stop.sourceId===first.id).scheduleState.originDate=other.date;newRouteRow[12]=JSON.stringify(newRoute);
  assert.throws(()=>adapter.validate(moved,newOrigin),/immutable/);assert.throws(()=>enforcePreservation(compareItineraries(movedSource,source(newOrigin))),/Unapproved/,'An original-day reference cannot be rewritten');
  const fixed=copy(rows),fixedRow=fixed.find(row=>row[11]==='itineraryRules'),fixedRules=JSON.parse(fixedRow[12]);fixedRules.scheduling.stops[0].kind='fixed';fixedRow[12]=JSON.stringify(fixedRules);
+ const fixedRouteRow=fixed.find(row=>row[11]==='route '+first.date),fixedRoute=JSON.parse(fixedRouteRow[12]);
+ fixedRoute.stops[0].leg={title:['Booked transfer','已订接送'],preview:['Retained transfer instructions','保留接送说明']};fixedRouteRow[12]=JSON.stringify(fixedRoute);
+ const retainedLeg=copy(fixedRoute.stops[0].leg),fixedPlan=factory('example',true).describe(fixed).plan[0];
+ const movedAroundFixed=apply(fixed,[{id:other.id,kind:'time',date:first.date,start:'15:00',minutes:60}]);
+ assert.deepEqual(source(movedAroundFixed).trips.example.sections.route[first.date].stops.find(stop=>stop.sourceId===first.id).leg,retainedLeg);
+ assert.deepEqual(factory('example',true).describe(movedAroundFixed).plan.find(stop=>stop.id===first.id),fixedPlan,'Neighbor moves must retain fixed transfer date, clock and duration');
+ const skippedAroundFixed=apply(movedAroundFixed,[{id:other.id,kind:'skip'}]);
+ assert.deepEqual(source(skippedAroundFixed).trips.example.sections.route[first.date].stops.find(stop=>stop.sourceId===first.id).leg,retainedLeg);
+ const forgedFixed=copy(skippedAroundFixed),forgedRow=forgedFixed.find(row=>row[11]==='route '+first.date),forgedRoute=JSON.parse(forgedRow[12]);forgedRoute.stops.find(stop=>stop.sourceId===first.id).leg.preview=['Changed transfer','修改接送'];forgedRow[12]=JSON.stringify(forgedRoute);
+ assert.throws(()=>factory('example',true).validate(skippedAroundFixed,forgedFixed),/immutable/);
+ const unsafeLeg=copy(rows),unsafeRow=unsafeLeg.find(row=>row[11]==='route '+first.date),unsafeRoute=JSON.parse(unsafeRow[12]);unsafeRoute.stops[0].leg=retainedLeg;unsafeRow[12]=JSON.stringify(unsafeRoute);
+ assert.throws(()=>factory('example',true).describe(unsafeLeg),/Movable embedded transfer/,'An embedded leg does not make flexible transport safe');
  assert.throws(()=>apply(fixed,[{id:first.id,kind:'skip'}]),/Fixed/);assert.throws(()=>apply(fixed,[{id:first.id,kind:'time',date:first.date,start:'09:30',minutes:60}]),/Fixed/);
  // Actual transaction engine: move and scoped Undo, preserving a newer finance
  // edit outside the affected cells. All state stays in the original source.

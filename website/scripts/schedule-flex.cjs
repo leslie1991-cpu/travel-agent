@@ -34,7 +34,11 @@ function load(rows,trip,policy,now){
   for(const [i,item]of dated.entries()){
    const stop=route.stops[i],id=item.row[10],constraint=rules.stops.find(stop=>stop.id===id);
    assert.ok(id&&stop.sourceId===id&&stop.sourceOrder===i+1&&Number(item.row[5])===i+1&&!stop.sourcePart,'Every flexible source record needs one explicit binding');
-   assert.ok(!stop.parallelGroup&&!stop.leg,'Parallel or embedded transfer content needs source integration');assert.ok(constraint,'Missing stop constraints');
+   assert.ok(!stop.parallelGroup,'Parallel content needs source integration');assert.ok(constraint,'Missing stop constraints');
+   // Retain an embedded fixed transfer verbatim. Its verified duration/window
+   // and all adjacent prepared routes remain subject to the ordinary engine.
+   // A flexible card carrying transport cannot safely change its own leg.
+   assert.ok(!stop.leg||['fixed','transfer'].includes(constraint.kind),'Movable embedded transfer content needs source integration');
    const type=[item.row[8],item.row[29],stop.type].flat().join(' ');
    if(/flight|transit|transfer|hotel|stay|航班|交通|接送|酒店|住宿/i.test(type))assert.ok(['fixed','transfer'].includes(constraint.kind),'Transport and hotel anchors must be fixed by source constraints');
    if(stop.meal)assert.equal(constraint.kind,stop.meal,'Meal kind differs from source constraints');

@@ -4,8 +4,8 @@ function audit(rows,trip){
  const data=importTrip(rows,trip),find=key=>{const i=rows.findIndex(r=>r[11]===key);return i<0?'Website Data!L:M':'Website Data!M'+(i+1);};
  const findings=[],add=(code,path,source,owner='source')=>findings.push({code,path,source,owner});
  const overview=data.sections.overview,rules=data.sections.itineraryRules??{};
- for(const [name,config]of [['quiz',overview.quiz?.sync],['dinner',overview.dinnerVoting],['feed',overview.dataFeed],['editor',overview.scheduleEditor]])
-  if(!config?.endpoint)add(name+'-endpoint-missing','sections.overview.'+({quiz:'quiz.sync',dinner:'dinnerVoting',feed:'dataFeed',editor:'scheduleEditor'}[name]),find('overview'),'google-activation');
+ for(const [name,config]of [['quiz',overview.quiz?.sync],['dinner',overview.dinnerVoting],['lunch',overview.lunchVoting],['feed',overview.dataFeed],['editor',overview.scheduleEditor]])
+  if(!config?.endpoint)add(name+'-endpoint-missing','sections.overview.'+({quiz:'quiz.sync',dinner:'dinnerVoting',lunch:'lunchVoting',feed:'dataFeed',editor:'scheduleEditor'}[name]),find('overview'),'google-activation');
  if(overview.quiz?.themes?.length!==6)add('six-active-themes-required','sections.overview.quiz.themes',find('overview'));
  if(overview.timelineTiming!=='planned')add('complete-timeline-required','sections.overview.timelineTiming',find('overview'));
  for(const name of ['scheduling','schedulingJourneys','schedulingRoutes'])if(!rules[name])add('verified-'+name+'-missing','sections.itineraryRules.'+name,find('itineraryRules'));
@@ -19,7 +19,6 @@ function audit(rows,trip){
   const route=data.sections.route?.[day.date],path='sections.route['+day.date+']',cell=find('route '+day.date);
   if(!route){add('route-source-integration-required',path,cell,'implementation');continue;}
   if(route.dinner&&(!route.dinner.id||!route.dinner.timing))add('separate-dinner-preparation-required',path+'.dinner',cell);
-  if(route.dinner&&rules.schedulingRoutes)add('flexible-separate-dinner-source-integration',path+'.dinner',cell,'implementation');
   if(data.sections.arrival?.[day.date])add('arrival-source-integration','sections.arrival['+day.date+']',find('arrival '+day.date),'implementation');
   if(!day.stops.every((_,i)=>route.stops?.some(stop=>stop.sourceOrder===i+1)))add('unbound-source-integration',path+'.stops',cell,'implementation');
   for(const [i,stop]of (route.stops??[]).entries()){

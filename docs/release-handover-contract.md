@@ -137,7 +137,7 @@ is not accepted. Required root keys:
 | `id`, `repo`, `pr` | Opaque packet ID, existing repository, positive PR number |
 | `codeSha` | Full exact HEAD SHA |
 | `nodeVersion`, `lockDigest` | Node 24 version and SHA-256 of the actual lockfile bytes |
-| `implementation` | All eight required feature IDs, each exact `{id,complete,sourceReady,evidenceId}`; true is required for both readiness flags |
+| `implementation` | All nine required feature IDs, including separate `lunch-preferences` and `dinner-preferences`, each exact `{id,complete,sourceReady,evidenceId}`; true is required for both readiness flags |
 | `checks` | Required named checks, each exact `{status,codeSha,evidenceId}`; all must pass at the candidate SHA |
 | `source` | Exact `{candidateDigest,baselineDigest,candidateFileId,baselineFileId,readDigests,readAt,provenanceId,approvalIds}`; two distinct matching current evaluated reads |
 | `privateEvidence` | Exact `{indexDigest,publisherReceiptId}`; byte digest of the private index and real publisher-access evidence |
