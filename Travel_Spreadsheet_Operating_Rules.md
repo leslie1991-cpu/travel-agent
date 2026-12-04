@@ -179,3 +179,27 @@ preserves the exact original query-linked formula. Do not edit retained JP3/CN4
 Website Data content independently; it remains solely for deployed legacy dependencies.
 CN4’s unchanged finance value remains Website Data!M17; its query binding is unverified. Quiz/food catalog edits wait for matching deployed
 readers. Both compact consolidations are complete: each trip has 104 logical tables in 14 functional tabs. Japan has 25 tabs total; China has 27, including retained dependencies. Follow docs/compact-trip-layout.md; preserve section labels, column headings and stable IDs. Google deployment/automatic refresh remain separate.
+
+### Reusable restaurant candidates
+
+Store a restaurant once in the trip's Places catalog and reference it from the
+reusable Food shortlist. Food meals controls which existing lunch/dinner events
+use the pool; a candidate not selected once remains available on later days or
+at another meal. Keep airport/fixed meals explicitly scoped. Cuisine/default
+notes, lunch/dinner eligibility and optional day bounds belong to the shortlist,
+not copies in every day. Preserve existing meal Choice IDs, contextual notes and
+vote histories during migration. Preference votes never schedule a restaurant.
+Follow docs/dinner-voting.md for the optional normalized table contract and
+coordinated compact-source migration requirements. Existing finance formulas,
+booking source records and privacy exclusions remain unchanged. Format new tabs
+with the standard header, no frozen columns and collapsed Mandarin-only groups.
+External Travel Agent plugin synchronization remains pending.
+
+Food suggestions must also match the meal's practical dining area. Store the area
+anchor as a Place ID in Food meals and use existing Travel links for that origin,
+restaurant and day. Default one-way limit is 30 minutes, inclusive; 31 is outside
+unless an explicit source exception raises the limit. Unknown/unverified/expired
+journeys do not qualify; never estimate driving from a geometric radius or assume
+reverse-route times. Retain excluded restaurants for other areas/days. Only the
+fictional demo may opt into explicitly synthetic example routes; never label them
+verified or reuse them as real scheduling evidence.

@@ -5,10 +5,10 @@ const path=require('node:path');
 const {renderPages}=require('./import-website-data.cjs');
 const compiler=require('./compile-trip-workbook.cjs');
 function compile(tabs,options={}){
- if(!tabs.Participants&&!tabs['Place coordinates']&&!tabs['Plan origins']&&!tabs['Backup options']&&!tabs['Lunch Choices']&&!tabs['Flight services'])return compiler.compile(tabs,options);
+ if(!tabs.Participants&&!tabs['Place coordinates']&&!tabs['Plan origins']&&!tabs['Backup options']&&!tabs['Lunch Choices']&&!tabs['Flight services']&&!tabs['Food shortlist']&&!tabs['Food meals'])return compiler.compile(tabs,options);
  const input=require('./trip-template-contract.cjs').inspect(tabs,options);
  const {sharedProfiles,...compileOptions}=options;
- const result=compiler.compile(input.base,{...compileOptions,coordinates:input.coordinates,origins:input.origins,backupOptions:input.backupOptions,lunchChoices:input.lunchChoices,flightServices:input.flightServices});
+ const result=compiler.compile(input.base,{...compileOptions,coordinates:input.coordinates,origins:input.origins,backupOptions:input.backupOptions,lunchChoices:input.lunchChoices,foodShortlist:input.foodShortlist,flightServices:input.flightServices});
  result.report.profileSource=input.profileSource;
  if(input.profileSource==='registry')result.report.limitations[0]='Registry profile join active in this preview; production trips remain on their existing readers';
  return {...result,members:input.members};

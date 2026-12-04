@@ -4,6 +4,7 @@ const {order,layouts,demo}=require('./trip-workbook-demo.cjs');
 const {headers:profileHeaders}=require('./registry-users.cjs');
 const version='trip-tables-preview-1';
 const extensions={
+ ...require('./food-shortlist.cjs').headers,
  'Meal exceptions':['Event ID','Reason','原因','Evidence status','Source URL'],
  'Schedule days':['Day ID','Start','End','Start place','End place'],
  'Schedule policy':['Setting','Value'],
@@ -17,6 +18,7 @@ const extensions={
 };
 const identities={Plan:[12],Days:[7],Places:[8],Flights:[6],'Flight Groups':[2],Passengers:[4,5],Stays:[13],Reservations:[8],Reading:[7],Media:[0],Photos:[0,2],People:[3],Groups:[0,1],'Dinner Choices':[7],'Quiz Questions':[0],Documents:[0],Availability:[0,1],'Travel links':[0,1,2],'Trip setup':[0],Participants:[0],'Place coordinates':[0],'Plan origins':[0],'Backup options':[0]};
 identities['Lunch Choices']=[7];
+identities['Food shortlist']=[0];identities['Food meals']=[0];
 identities['Flight services']=[0];
 Object.assign(identities,{'Meal exceptions':[0],'Schedule days':[0],'Schedule policy':[0],'Schedule followers':[0]});
 const sourceTables=Object.keys(identities);
@@ -97,7 +99,8 @@ function inspect(tabs,{sharedProfiles}={}){
   assert.ok(['Cuisine','菜系'].every(key=>typeof choice[key]==='string'&&choice[key].trim()),'Missing bilingual lunch cuisine');
   assert.ok(['Note','备注'].every(key=>typeof choice[key]==='string'),'Invalid lunch notes');
  }
- return {version,source,base,model,members,coordinates,origins,backupOptions,lunchChoices,flightServices,profileSource:shared?'registry':'legacy-trip',sharedProfiles:shared?sharedProfiles:undefined};
+ const foodShortlist=require('./food-shortlist.cjs').prepare(tables,model,{allowSynthetic:tables['Trip setup']?.some(row=>row[0]==='Food travel evidence'&&row[1]==='synthetic-demo')});
+ return {version,source,base,model,members,coordinates,origins,backupOptions,lunchChoices,foodShortlist,flightServices,profileSource:shared?'registry':'legacy-trip',sharedProfiles:shared?sharedProfiles:undefined};
 }
 function ownership(){
  return {version,tables:Object.fromEntries([...order,...Object.keys(extensions)].map(name=>[name,{role:name==='People'?'legacy-profile-or-derived-cache':sourceTables.includes(name)?'authoritative':'derived-or-documentation',keyColumns:identities[name]??[],columns:extensions[name]??demo().tabs[name][0]}])),

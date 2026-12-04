@@ -195,3 +195,33 @@ meal requests, hashes and histories remain compatible. New tests cover combined
 endpoint isolation, offline retry, cross-meal rejection, two-scope setup rollback
 and future-trip discovery. No Google deployment, endpoint configuration, personal
 vote or Sheet cell was changed by this code update. Activation remains pending.
+
+Reusable food-shortlist implementation (4 December 2026): the optional normalized
+reader/compiler and Google-target table reader now consume Food shortlist and
+Food meals. The actual dummy workbook received Food shortlist!A1:J4 and
+Food meals!A1:D9, reread exactly; all 35 pre-existing tabs and their values were
+retained. Three existing synthetic restaurant records produce seven meal polls
+across four days; the terminal dinner opts out. Header styling, yes/no dropdowns,
+Mandarin-only collapsed column groups and zero frozen columns were applied.
+Shared Website Schema!C85 was updated for the combined service, and A89:C92 was
+appended/read back for service, shortlist, meal-binding and activation contracts.
+
+The refreshed loopback preview is http://127.0.0.1:8082/demo/ . HTTP checks confirm
+seven three-option polls and the existing local scheduling model; this remains
+a Sheet snapshot/local rehearsal, not an automatically refreshed Google save.
+Tests cover one Place edit updating several days/meals, scoped eligibility,
+unchanged existing ballot identities, exact server ACK/retry and preserved Plan,
+bookings/media/history. Compact real-trip source migration, actual Google and
+browser verification remain pending; no JP3/CN4 content or result rows changed.
+External plugin synchronization remains pending.
+
+Dining-area refinement in the same task: Food meals now extends through F with
+Area place and Max travel minutes. The default 30-minute catchment includes 30
+and excludes 31, using exact prepared origin/destination/day Travel links; no
+unverified/expired/missing route is treated as nearby. The isolated dummy explicitly
+uses synthetic-demo travel evidence. Food meals!C2:F9/E1:F1, Trip setup!A12:C12
+and Travel links!A290:G299 were updated/read back; the ten added routes are clearly
+fictional. Day 2's museum anchor yields two nearby choices; other enabled meal
+areas retain three. No original Plan, booking, document or result cells changed.
+The earlier city-only seven-by-three checkpoint is superseded by this area-aware
+preview; actual Google/real-trip activation and browser review stay pending.

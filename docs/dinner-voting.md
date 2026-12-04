@@ -192,12 +192,59 @@ lunch and dinner or is reachable on every day. Unknown eligibility must remain
 unverified. Keep candidates available for reconsideration, including a repeat
 visit, without automatically scheduling a restaurant or changing the meal plan.
 
-This is the data-model rule. The current compact trip sources still contain
-meal-bound choice records; introducing a new shared shortlist source requires a
-reviewed schema/reader migration and preservation of existing choices and votes.
-Do not claim automatic cross-day shortlist propagation from the combined service
-alone. No live source migration or result-history rewrite is authorized by an
-implementation status claim.
+The optional normalized-template implementation uses two human-editable tables:
+
+| Table | Columns |
+| --- | --- |
+| Food shortlist | Choice ID, Place ID, Cuisine, 菜系, Note, 备注, Lunch, Dinner, From day, Until day |
+| Food meals | Event ID, Use shortlist, Intro, 简介, Area place, Max travel minutes |
+
+Shortlist rows own restaurant candidates and reference Places for the name,
+address and map link. Lunch/Dinner accept yes/no, with at least one yes. Day bounds
+are either both blank or ordered existing Day IDs. The city comes from Places,
+never from translated labels. City membership alone never establishes nearby eligibility. Food meals explicitly opts scheduled whole-group
+meal events in or out; airport/fixed meals need not use the city pool. Its bilingual
+intro supplies widget context where Plan notes are empty. Names and information
+remain Sheet-owned; the compiler never chooses a final restaurant or changes Plan.
+
+Area place references an existing Place ID around which that meal is planned.
+Max travel minutes is a positive safe integer (up to a day); blank defaults to 30.
+The default is a prepared one-way journey of **30 minutes or less**, not a city,
+political district or guessed kilometre radius. The same dining catchment may
+be used on different days. Different meal origins produce different nearby sets,
+and nearby catchments may naturally overlap. An explicit source limit can express
+a deliberate longer journey; do not silently make that exception.
+
+Use existing Travel links by exact origin, restaurant and day. Verified routes
+within the limit qualify; 30 passes and 31 fails by default. An exact same-place
+identity needs no journey. Missing/unverified/expired routes do not qualify;
+never infer reverse-direction times, opening hours or straight-line drive times.
+Keep excluded restaurants saved for a later meal/area. Food travel evidence may
+be synthetic-demo only for the isolated fictional demo; this never certifies a
+real route or enables scheduling. Default evidence policy is verified.
+
+The shared compiler merges eligible candidates into each opted-in meal, deduping
+by Place ID and retaining the exact old Choice IDs, contextual notes and source
+ordering for eligible entries. The area filter also applies to old meal choices
+when their meal opts in; retain the unfiltered source rows and vote history.
+A fixed/special meal can opt out explicitly. Candidate-only entries follow shortlist order. A new candidate changes
+that meal's option fingerprint normally: previous vote rows remain historical,
+never copied/reassigned. An unchanged existing option set keeps its fingerprint.
+The actual table-service reader discovers these optional tables and compiles the
+same catalog for vote validation. No second list is hardcoded into the frontend.
+
+The live dummy now has three shared restaurant candidates, seven opted-in meals
+and one opted-out airport dinner. Day 2 uses a different source-owned area place
+and excludes the fictional 35-minute grill; other nearby meal areas retain it. All original Lunch Choices/Dinner Choices rows
+are retained for old-reader compatibility and contextual history. Do not edit
+legacy and shared records as competing restaurant-detail owners; Places owns
+identity/details, shortlist owns reusable defaults, and explicit old rows retain
+only their existing per-meal overrides during this migration.
+
+The compact JP3/CN4 sources still use their existing meal-bound tables. Their
+shared-source migration requires a coordinated reader/pin/schema and preservation
+review; the normalized demo feature does not switch them. Google deployment,
+actual ACK/read-back and browser/host activation remain separate from local tests.
 
 ## Lunch uses the same poll
 

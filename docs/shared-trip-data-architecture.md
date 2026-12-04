@@ -37,12 +37,15 @@ mode needs metadata and reviewed source preparation, not per-trip code edits.
 | Participants, Groups | References to shared person IDs, trip membership/order and trip-specific groups |
 | Places, Reading, Media, Photos | Trip places, prepared guide text, asset references, captions, sources and rights |
 | Flights, Flight Groups, Passengers, Stays, Reservations, Documents | Booked clocks, booking identities, passenger assignments, stay costs and document references |
-| Lunch Choices, Dinner Choices, Quiz Questions | Trip-specific preferences/options, question banks, themes and reading references |
+| Food shortlist, Food meals; legacy Lunch Choices / Dinner Choices | Reusable restaurant candidates referencing Places, explicit meal participation and retained legacy meal-specific choices/history |
+| Quiz Questions | Trip-specific question banks, themes and reading references |
 | Availability, Travel links | Evidence-backed scheduling constraints and travel allowances |
 | Existing finance query | Actual expenditure; original formulas and adjustments remain authoritative |
 | Separate service-owned results/history | Quiz results, dinner votes and authenticated reversible scheduling history, under their existing narrow service scopes |
 
-Restaurant candidates belong to the reusable trip place catalog. Meal-choice
+Restaurant candidates belong to the reusable trip place catalog. Nearby meal
+suggestions use a prepared area place and a default inclusive 30-minute one-way
+travel limit; sharing a city alone is insufficient. Meal-choice
 rows reference the same restaurant across lunches, dinners and dates; not choosing
 it once never removes it from later consideration. Keep restaurant details owned
 once and existing per-meal ballot histories separate. See

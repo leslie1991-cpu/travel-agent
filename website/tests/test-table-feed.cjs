@@ -244,3 +244,21 @@ console.log('Table connector: strict ownership/version, Registry join, paired fr
   assert.throws(()=>require('../scripts/trip-template-contract.cjs').inspect(changed,{sharedProfiles:shared}));
  }
 }
+
+// The deployed table-reader contract must discover the shared shortlist too;
+// testing only the Node compiler could leave the website and vote server apart.
+const foodHeaders=require('../scripts/food-shortlist.cjs').headers;
+tripTabs.set('Food shortlist',new Tab('Food shortlist',[foodHeaders['Food shortlist'],['choice-cafe','example-cafe','Local','本地菜','Noodles','面食','yes','yes','',''],['choice-grill','example-grill','Grill','烧烤','Grilled dishes','烧烤菜品','yes','yes','','']]));
+tripTabs.set('Food meals',new Tab('Food meals',[foodHeaders['Food meals'],['event-1-4-all','yes','Choose from the shared shortlist.','从共享备选中挑选。','example-cafe',30],['event-1-6-all','yes','Choose from the shared shortlist.','从共享备选中挑选。','example-cafe',30]]));
+for(const day of ['day-1'])tripTabs.get('Travel links').rows.push(['example-cafe','example-grill',day,15,'taxi','verified','https://example.org/synthetic-test-evidence']);
+const shortlistCatalog=decode(lunchContext.doGet({parameter:{v:'2',trip:'demo',meal:'lunch'}}));
+assert.equal(shortlistCatalog.ok,true);assert.equal(shortlistCatalog.catalog.length,2);assert.equal(shortlistCatalog.catalog[0].date,'2099-04-01');
+const shortlistBallot=shortlistCatalog.catalog[0],sharedVote={...lunchVote,date:shortlistBallot.date,fingerprint:shortlistBallot.fingerprint,choice:['choice-cafe'],request:'synthetic-shared-food-request-123456',meal:'lunch'};
+const mealBefore=copy(tripTabs.get('Plan').rows),sharedSaved=decode(lunchContext.doPost({postData:{contents:JSON.stringify(sharedVote)}}));
+assert.equal(sharedSaved.ok,true);assert.equal(sharedSaved.meal,'lunch');assert.equal(sharedSaved.ack.revision,1);
+const dinnerShared=decode(lunchContext.doGet({parameter:{v:'2',trip:'demo',meal:'dinner'}}));
+assert.equal(dinnerShared.ok,true);assert.equal(dinnerShared.catalog.length,3);assert.equal(dinnerShared.catalog[0].date,'2099-04-01');
+assert.ok(!dinnerShared.votes.some(row=>row.date===sharedVote.date&&row.player===sharedVote.player),'Reusing a restaurant never copies another meal vote');
+assert.deepEqual(copy(tripTabs.get('Plan').rows),mealBefore,'A preference does not select or reschedule dinner');
+assert.equal(decode(lunchContext.doPost({postData:{contents:JSON.stringify(sharedVote)}})).ack.revision,1);
+console.log('Shared shortlist Google-target reader passed: optional table discovery, compiler/service catalog parity, reusable restaurant at lunch and dinner, exact scoped ACK/retry and unchanged Plan. Actual Google deployment remains separate.');

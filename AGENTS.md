@@ -275,3 +275,10 @@ Not being selected for one meal never consumes or removes a candidate. Keep one
 Sheet-owned restaurant identity/details and reference it from meal choices;
 respect verified city/service/travel constraints. See the reusable shortlist rule
 in docs/dinner-voting.md. Existing meal ballot histories remain independent.
+
+Restaurant suggestions follow the meal's local area, not its whole city. Leslie's
+usual one-way travel limit is 30 minutes: include 30, exclude 31 by default. Use
+the prepared meal-area place and source travel evidence, never an invented radius
+or guessed drive time. Keep out-of-area candidates for later meals/days; unknown
+travel times are not nearby. A deliberate longer-trip exception belongs in
+source data. See docs/dinner-voting.md for the area and evidence contract.
