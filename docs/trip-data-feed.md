@@ -5,8 +5,9 @@
 
 Implemented behind optional `overview.dataFeed: {endpoint}`. The compact entity
 feed was deployed and both trips returned validated `ok:true` responses on
-4 December 2026. Website endpoint configuration, browser/host verification and
-production activation remain pending. This updates data on the existing Emilie Travel site;
+4 December 2026. Both Trip / Services endpoints were configured and read back after the
+sheet-services-v1 deployment check. Browser/host verification and production
+activation remain pending. This updates data on the existing Emilie Travel site;
 it does not publish code or create another website/database.
 
 ## Boundaries and recovery
@@ -160,6 +161,11 @@ compact domains and shared Registry, using the reviewed pinned structural
 manifest. Its public digest matched a separate live feed response for both
 trips. A virtual service insertion changed only overview.dataFeed.endpoint.
 This was a current-content/schema/privacy comparison, not a fresh paired release
-capture or a source write. The old live code cannot accept the new rows until
-the one-file upgrade is deployed. Quiz/food/editor projects still have separate
-activation and source-cutover requirements.
+capture or a source write. The owner then deployed the one-file upgrade; both capability probes passed.
+After fresh target inspection, the dataFeed rows and moved End section markers
+were written/read back at JP3 Trip!A67:E68 and CN4 Trip!A55:E56. The actual feed
+returned each configured endpoint and every other public field remained identical.
+Both responses pass the actual client decoder; unchanged-revision responses
+retain the expected protocol. Updated local previews include this source setting.
+Quiz/food/editor projects still have separate activation and source-cutover
+requirements; no production publication or browser verification is implied.

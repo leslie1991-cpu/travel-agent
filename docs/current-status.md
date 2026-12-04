@@ -8,11 +8,11 @@ Keep this summary current when new evidence supersedes an older blocker.
 | --- | --- |
 | Production | v74 is the user-reported release. This cleanup has not reverified the live site or published changes. |
 | Shared Registry | Trips, Users and Profile media were written/read back. Old Trip Registry and Past Trips remain hidden formula-only compatibility views. Metadata and named-tab reads work; an isolated tab-list failure is not a workbook access blocker. |
-| Trip source routing | JP3/CN4 development importer/sync selects the compact entity sections in 14 functional tabs by default; deployed legacy services still use Website Data. Both legacy content copies are retained unchanged for those service dependencies, not independently editable. No live Google/Sites source switch is claimed. |
+| Trip source routing | JP3/CN4 development importer/sync selects the compact entity sections in 14 functional tabs by default; deployed legacy services still use Website Data. Both legacy content copies are retained unchanged for those service dependencies, not independently editable. The new Google feed uses compact sources; no Sites source switch is claimed. |
 | Dummy foundation | 35 normalized tabs, 37 Plan events, four days, shared Registry profiles, four optional backup choices, and prepared lunch/dinner polls. See the foundation record for source evidence. |
 | Dummy preview | Shared rendering and synthetic regression checks are implemented. The local preview includes an explicitly unsaved itinerary rehearsal on the actual demo page; it is not a live Sheets connection. Two final independent reads of all 35 tabs and the shared profile directory matched and passed schema/privacy/preservation; this does not establish deployed sync or browser QA. |
 | Trip registration | Registry-driven entity-feed registration and an optional owner-installed 15-minute trigger are implemented/tested. It recovers shared setup, discovers prepared baseline files by slug and preserves existing state; no future per-trip IDs need pasting into code. Reviewed baseline preparation/upload remains separate. Actual Google install, trigger authorization and deployment are unverified. |
-| Runtime refresh | Existing read-only feed and explicit normalized entity-feed implementation exist. The normalized path requires a reviewed structural manifest, complete current entity tables, the original evaluated finance query and shared Registry; it has no silent Website Data/cache fallback. Actual Google service deployment/configuration, automatic refresh, browser verification and production cutover remain pending. |
+| Runtime refresh | Existing read-only feed and explicit normalized entity-feed implementation exist. The normalized path requires a reviewed structural manifest, complete current entity tables, the original evaluated finance query and shared Registry; it has no silent Website Data/cache fallback. The compact Google feed is deployed and its endpoint is configured/read back in both Trip / Services sections. Actual feed responses and the client decoder agree; local previews include this source configuration. Browser/host automatic-refresh verification and production cutover remain pending. |
 | Quiz | Local progress and v2 acknowledged service code exist. Existing real-trip endpoints alone do not prove this branch's service upgrade or cross-device activation. |
 | Food choices | Shared lunch/dinner UI and isolated result writers exist. No dummy lunch endpoint is configured; Google activation/browser verification remain pending. |
 | Flight check-in | Split per-passenger control: Sheet-owned airline link before completion, prepared ticket PDF after completion or inactive if absent; adjacent manual tick with device-local persistence. Airline URLs were read back in both M5 cells; dummy Flight services and Schema A71:C73 are prepared. No automatic airline action or completion write-back; browser QA remains pending. |
@@ -92,10 +92,15 @@ and all content/privacy/preservation checks remain protected.
 
 A one-file existing-feed upgrade and a value-free sheet-services-v1 capability
 probe are prepared. They retain registration and private state, require no new
-IDs or reinitialization and do not deploy themselves. The active Sheets endpoint
-rows remain absent until the compatible Google version is verified. Proposed
-ranges at this check: JP3 Trip!A67:E68; CN4 Trip!A55:E56; reread live markers and
-spacer immediately before any write rather than trusting these coordinates.
+IDs or reinitialization and do not deploy themselves. The owner subsequently upgraded the existing Google deployment. Both trip
+capability probes verified sheet-services-v1. After fresh target inspection,
+JP3 Trip!A67:E68 and CN4 Trip!A55:E56 were written/read back: one dataFeed row
+and the moved End section marker, with following content retained. Both actual
+feed responses include the Sheet endpoint; all other public content digests
+remain identical. The shipped client decoder accepts both responses, and
+unchanged-revision requests return unchanged:true. Local Japan/China previews
+serve these actual source settings with HTTP 200. This is server/client-contract
+evidence, not browser geometry, CORS execution or production activation.
 Shared Website Schema documentation C1, C3 and A78:C80 was updated/read back.
 Browser/Sites activation, result-service cutover, real-trip authenticated editing
 and publication remain separate unfinished integration work.

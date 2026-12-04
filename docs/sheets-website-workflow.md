@@ -228,11 +228,11 @@ The separate [owner scheduling editor](schedule-editor.md) may also save pending
 ## Optional runtime data feed
 
 [The validated read-only feed](trip-data-feed.md) and browser refresh are now
-implemented behind `overview.dataFeed.endpoint`. Both compact-trip Google feeds return validated responses, but website endpoint
-configuration and live-site activation remain pending. The initially empty
-Services sections require the documented one-file feed upgrade before inserting
-new service rows; retain existing baselines/state. They remain unverified on the
-live site. Activation requires trusted private baseline
+implemented behind `overview.dataFeed.endpoint`. Both compact-trip Google feeds return validated responses. Their Sheet-owned
+endpoints are configured/read back, and local Japan/China previews include them.
+The initially empty Services reader was upgraded at the same existing URL before
+the new rows were inserted; existing baselines/state remain intact. Actual
+browser/host checks and live-site activation remain pending. Activation requires trusted private baseline
 transfer, Google deployment, strict fresh-source checks and real host/browser
 verification. Without it the static publication and local watcher behavior above
 remains unchanged. It never grants the browser arbitrary Sheet writes.
