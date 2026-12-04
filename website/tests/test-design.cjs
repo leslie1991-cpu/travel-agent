@@ -30,6 +30,8 @@ for (const [changed, id] of [
   [appended('.popup button{inline-size:100%}'), 'avatar-layout'],
   [appended('.trip-avatar{max-inline-size:none}'), 'component-binding'],
   [appended('.trip-avatar{block-size:auto}'), 'component-binding'],
+  [appended('.trip-avatar img{transform:none}'), 'component-binding'],
+  [appended('.trip-avatar img{border:1px solid white}'), 'component-binding'],
   [appended('.trip-participants.is-interactive{gap:4px}'), 'component-binding'],
   [appended('.trip-participants.is-interactive .trip-avatar+.trip-avatar{margin-inline-start:0}'), 'component-binding'],
   [html.replace('--card-action-inset:12px', '--card-action-inset:40px'), 'token-bounds'],

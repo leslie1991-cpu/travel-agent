@@ -199,6 +199,12 @@ function auditSource(html) {
   for (const property of ['inline-size','block-size','min-inline-size','max-inline-size','min-block-size','max-block-size']) binding('.trip-avatar', property, 'var(--avatar-size,24px)');
   binding('.trip-avatar', 'aspect-ratio', '1');
   binding('.trip-avatar', 'flex', '0 0 var(--avatar-size,24px)');
+  binding('.trip-avatar', 'overflow', 'hidden');
+  binding('.trip-avatar img', 'object-fit', 'cover');
+  binding('.trip-avatar img', 'transform', 'scale(1.04)');
+  binding('.trip-avatar img', 'border', '0');
+  binding('.trip-avatar:not(.is-empty):not(.is-more)::before', 'border', '1px solid #000');
+  binding('.trip-avatar:not(.is-empty):not(.is-more)::before', 'pointer-events', 'none');
   binding('.trip-avatar+.trip-avatar', 'margin-inline-start', '-6px');
   binding('.trip-participants.is-interactive', 'gap', '0');
   binding('.trip-participants.is-interactive .trip-avatar+.trip-avatar', 'margin-inline-start', '-6px');

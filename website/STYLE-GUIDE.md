@@ -328,6 +328,9 @@ by color or infer the aircraft layout from these symbolic cabin icons.
 Shared avatars use one square `--avatar-size` for both axes and their min/max
 bounds, with a fixed flex basis and circular crop. Use the same component for
 menu/profile/flight/voter portraits; adjust the size variable for each context.
+Portrait images use a restrained uniform 4% enlargement under a fixed 1px black
+outline, clipped inside the avatar to remove baked-in white edge gaps. The
+outline overlay must not intercept clicks; preserve empty/Guest indicators.
 Full-width popup action rules must target direct row actions, never nested avatar
 buttons. Trip-menu portraits retain their compact spacing, circular rim and
 separate profile-inspection action. The design gate rejects the original broad

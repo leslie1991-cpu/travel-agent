@@ -121,7 +121,9 @@ a separate portrait row, initials or a repeated accessible name. Portraits are
 decorative when adjacent to text. Missing/broken photos retain a blank circle,
 including inside modals.
 Every prepared portrait photo has a thin 1px black circular outline inside its
-existing bounds. Apply it through the shared avatar image rule, preserving
+existing bounds. Apply the outline as a fixed, noninteractive overlay inside
+the shared avatar. Enlarge the image uniformly by 4% beneath that outline and
+clip to the circle so baked-in white photo edges do not leave a gap. Preserve
 portrait sizes, stack spacing and the existing empty/Guest indicators.
 
 Resolve an exact current `overview.participants[].id`, or an explicit prepared
