@@ -5,7 +5,7 @@
     "registry": "10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M",
     "manifestSheet": "Source layout",
     "tablePrefix": "",
-    "manifestDigest": "92328df8b689b24649e43992ce9c2b6c3588368c0b73d3dc7d8f66e3131639e3",
+    "manifestDigest": "8f0cc42c1c71c0cf1da929cc170349f1daf63e5dff70ae826a138f993762afe7",
     "finance": {
       "sheet": "Finance export",
       "cell": "B2"
@@ -17,7 +17,7 @@
     "registry": "10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M",
     "manifestSheet": "Source layout",
     "tablePrefix": "",
-    "manifestDigest": "528ea6d3e93f505173996708249092cde2947603b92081aff0e5074928eb0873",
+    "manifestDigest": "3f9d85f96d621e1d6b0d9b7922e7a9ed8f9fb67980411bb0362dcec2c3bf3b4b",
     "finance": {
       "sheet": "Website Data",
       "cell": "M17"

@@ -154,8 +154,13 @@ and Quiz Results remain intact.
 
 Each trip now has 14 functional data tabs after deleting its 104 superseded
 individual tables. Japan has 27 tabs total, China 31 after adding the isolated lunch/dinner result stores (China includes two source-only planning/history tabs). The reviewed Japan compact manifest digest is
-`92328df8b689b24649e43992ce9c2b6c3588368c0b73d3dc7d8f66e3131639e3`.
-China’s current digest is `528ea6d3e93f505173996708249092cde2947603b92081aff0e5074928eb0873`.
+`8f0cc42c1c71c0cf1da929cc170349f1daf63e5dff70ae826a138f993762afe7`.
+China’s current digest is `3f9d85f96d621e1d6b0d9b7922e7a9ed8f9fb67980411bb0362dcec2c3bf3b4b`.
+These pins include the reviewed six-theme quiz migration: only Quiz Themes and
+Quiz Links changed. Both feeds accepted the exact private reviews; all prior
+questions, fingerprints and saved results remain intact. Temporary staging tabs
+were removed after read-back and preservation validation. See
+[current status](current-status.md) for preview and publication boundaries.
 Node reads complete quoted sheets and Google reads populated bounds; labelled
 section parsing preserves strict unknown-field validation and survives row
 insertion/section reordering without fixed ranges. Existing entity IDs/joins

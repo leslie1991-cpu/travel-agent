@@ -78,8 +78,9 @@ does not remotely erase browser storage or activate a reset.
 
 On 4 December Leslie authorized clearing all current scores. Fresh direct reads
 of both real-trip Quiz Results tabs found headers only, so zero result rows were
-deleted. A reset epoch is staged privately alongside the six-theme candidates;
-it is not active. Shared Website Schema!A81:C82 was appended and verified for
+deleted. The earlier staged reset-epoch plan is superseded by the reviewed
+six-theme migration with no reset: both trips retain their existing epoch
+absence and every subsequently recorded real result. Shared Website Schema!A81:C82 was appended and verified for
 the epoch and historical-summary contracts, preserving existing documentation.
 
 Strict payload checks, fixed headers, bounded inputs, script-level write locking,
@@ -281,7 +282,12 @@ its exact player/theme/fingerprint/progress/score/timestamp match the service
 summary. No synthetic result was inserted. The browser acknowledgement was not
 observed. A later China browser test reported Sync unavailable while its
 completed attempt was already persisted and matched the service summary.
-Preserve this new history during the pending compatibility/six-theme cutover.
+The later six-theme source cutover preserved all three real result rows in each
+trip exactly. Six active themes and unchanged Mixed under Previous quizzes are
+now configured in Sheets and the validated local preview. Both deployed service
+catalogs pass the served-client preflight with all five original fingerprints
+retained. Production publication and a browser save after this source cutover
+remain separate checks.
 
 The old client's 12-second request deadline was reproduced aborting a real GET.
 Successful read-only responses subsequently measured 13.1 seconds for China and
