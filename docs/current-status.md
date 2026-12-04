@@ -245,3 +245,12 @@ or result history was written. Existing Osaka recommendations do not establish
 verified 30-minute routes or lunch service. Real area eligibility and scheduling
 constraints must be prepared rather than guessed; the dummy's synthetic routes
 cannot certify them.
+
+The full Node 24 suite passed all 87 regression files and application wrapper
+checks for the preflight work. The package and probe tests were then rerun after
+fixing the actual CLI's module-export ordering; the executable CLI regression
+now checks the full inventory path, not only imported functions. Fresh GETs to
+the Sheet-owned public feed and quiz URLs both rejected the new deployment
+probe; no Food Votes endpoint is configured. These results establish that the
+current packages have not been installed there, not that the existing read-only
+feed is broken. No Google write or activation occurred.

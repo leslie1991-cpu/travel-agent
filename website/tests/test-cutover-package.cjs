@@ -11,6 +11,9 @@ try{
  const inspect=require('../scripts/service-deployment.cjs').inspect;
  const missing=await inspect(directory,{}, {fetchImpl:()=>assert.fail('Missing URLs must not initiate requests')});
  assert.ok(missing.checks.every(check=>check.status==='endpoint_missing'&&!check.verified));assert.equal(missing.writesPerformed,false);assert.equal(missing.releaseCertified,false);
+ const noEndpoints=path.join(scratch,'endpoints.json');fs.writeFileSync(noEndpoints,'{}');
+ const cli=require('node:child_process').spawnSync(process.execPath,[path.resolve(__dirname,'../scripts/service-deployment.cjs'),'--package',directory,'--endpoints',noEndpoints],{encoding:'utf8'});
+ assert.equal(cli.status,1);assert.equal(cli.stderr,'');assert.deepEqual(JSON.parse(cli.stdout),missing,'The actual CLI must verify packages without a circular module failure');
  let requests=0;
  const endpoint='https://script.google.com/macros/s/synthetic-deployment-1234567890/exec';
  const installed=await inspect(directory,{feed:endpoint,quiz:endpoint,food:endpoint},{fetchImpl:async(url,options)=>{assert.equal(options.method,'GET');return{ok:true,text:async()=>JSON.stringify(probeReceipts[requests++].deployment)};}});

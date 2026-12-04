@@ -56,8 +56,8 @@ async function inspect(directory,endpoints,options){
  }
  return {checks:await Promise.all(checks),writesPerformed:false,releaseCertified:false,remaining:['Authenticated editor identity and save/read-back','Actual service saves/read-back, offline/conflict and two-browser checks','Fresh schema/privacy/preservation and host/browser release checks']};
 }
+module.exports={stamp,verify,probe,inspect,hasProbe:source=>source.includes(marker)};
 if(require.main===module){
  const args=process.argv.slice(2);assert.ok(args.length===4&&args[0]==='--package'&&args[2]==='--endpoints','Usage: --package <private-bundle> --endpoints <private-public-endpoints.json>');
  const fs=require('node:fs');inspect(args[1],JSON.parse(fs.readFileSync(args[3],'utf8'))).then(result=>{console.log(JSON.stringify(result,null,2));if(result.checks.some(check=>!check.verified))process.exitCode=1;}).catch(()=>{console.error('Deployment preflight failed; no writes performed.');process.exitCode=1;});
 }
-module.exports={stamp,verify,probe,inspect,hasProbe:source=>source.includes(marker)};
