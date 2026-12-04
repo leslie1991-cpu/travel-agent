@@ -4,6 +4,26 @@ This is the status entry point for PR #11 development, updated 4 December 2026.
 Implementation, installed Google services, real source preparation and published
 website behavior are separate checkpoints. None alone proves full integration.
 
+## Cloudflare hosting preparation, 4 December
+
+PR #12 prepares the existing `travel-agent` Cloudflare Worker for static assets;
+see [the build settings](cloudflare-pages.md). Implementation commit `c12addc`
+passed independent review and the full local Node 24 suite. A build from the
+actual public Google feeds produced 256 files for Japan and China, with schema,
+privacy, digest, freshness, Registry and referenced-asset checks passing. PNG7
+remains a draft excluded from production discovery.
+
+The existing Google feed is now version 11 with a read-only public Registry
+catalog. Exact deployed-source readback verified the replacement Code and all
+five project files, preserving the manifest and owner helpers. The same endpoint
+serves both trips with unchanged public revisions before/after the upgrade. No
+Sheet writes, initialization, result resets or permission changes were performed.
+
+Cloudflare deployment is pending the existing project's migration-branch/build
+settings and retry. Its actual host, receipt, browser behavior and shared saves
+remain unverified. The current Sites deployment remains unchanged. This hosting
+preparation does not complete real-trip itinerary editing or PNG7 activation.
+
 ## Three-workbook validation, 4 December
 
 The [validation record](three-workbook-validation.md) lists the workbooks, exact
