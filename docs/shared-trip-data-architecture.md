@@ -154,12 +154,19 @@ the same unchanged attempt after a confirmed recoverable failure; do not submit
 another request to create a replacement workbook. An uncertain create outcome
 stops for reconciliation rather than duplicating the workbook or overwriting
 newer edits. Existing trips, histories, results and source pins remain untouched.
+After a draft is fully committed, an exact retry uses the current valid shared
+profiles. Later name or portrait edits are preserved, rather than restored from
+the creation request. Unfinished creation retries keep their stricter checks.
 
 Formatting follows the shared palette, readable headers/wrapped text and zero
 frozen columns. Collapse Mandarin columns only where all relevant section
 headers agree; mixed English/Chinese columns remain visible. Formatting is a
 best-effort follow-up, and a successful creation may report `formatting: pending`.
 A cosmetic failure must not rerun provisioning or invalidate verified content.
+The creator applies these styles through the existing authenticated native
+Google service and verifies equivalent whole-sheet protection bounds. A separate
+connector's inability to find a newly created file does not invalidate that
+successful native creation/read-back or require another workbook.
 See [the blank compact template](compact-trip-layout.md#blank-template-for-new-trips).
 
 ## Registry trips

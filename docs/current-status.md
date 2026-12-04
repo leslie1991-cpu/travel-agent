@@ -65,12 +65,41 @@ New people remain shared Registry Users. Trips reserves the new identity as a
 draft, outside live menus/discovery; no Service routes, source pins, result rows
 or itinerary activation are created by provisioning.
 
-Installed public Registry readers must support and exclude drafts before the
-first append. PNG7's actual workbook creation and read-back are pending; this
-implementation checkpoint does not claim that the trip exists or is renderable.
-Formatting is a retryable cosmetic follow-up. Content preparation, independent
-source review, service enrollment, real saves/browser checks and existing-site
-build/publication remain separate. See the
+The installed-reader prerequisite passed before creation: feed v7, quiz v3 and
+combined Food Votes v2 were deployed to the same URLs, preserving manifests and
+private files. Exact package probes and all eight before/after feed, catalog and
+result checks passed. Existing routes, profiles and records remain unchanged;
+draft records are excluded from public discovery.
+
+[PNG7's blank workbook](https://docs.google.com/spreadsheets/d/1GbvDqpmHxzrY831KYxLAcXEwSmRW6FGj_vfTtpqUzx0/edit)
+was created for 14–18 January 2027 with four planned participant references:
+`leslie`, `emily`, `dad` and `mom`. Registry Trips!A7:P7 reserves its draft
+identity; Users!A10:D11 contains the newly supplied shared people. Website
+Schema!A100:C102 documents provisioning. The creator's editor v8 passed native
+blank-workbook verification. No itinerary, booking, quiz question, source pin,
+Service routes row, result record or website activation was invented or created.
+
+The complete 111-file Node 24 suite and GitHub CI passed at `b2519f6` and
+`9de8d9c`. The final creator passed 21 focused orchestration groups and an
+independent syntax/source-preservation review. Editor v12 is installed at the
+same URL and permissions. Its actual native read-back verifies all 15 tabs and
+110 sections, 23 collapsed safe Mandarin column groups, zero frozen columns and
+the protected Start summary. Formatting is complete. Whole-sheet protection
+comparison accepts Google's equivalent normalized bounds without replacing any
+existing protection. Completed retries also preserve valid later shared-profile
+changes; Dad's current Chinese label, 阿老, remains intact. Exact retry reuses
+the same workbook and never appends duplicate people or Registry records.
+
+Connector access remains operation-specific. MCP metadata and direct named-tab
+reads of this new workbook returned `notFound`, while the owner-authenticated
+native Apps Script reader successfully verified it. A direct Sheets API request
+through the clasp connection returned 403 because that API is disabled for the
+request path. Neither error establishes missing workbook sharing; no permissions
+were changed and no user setup step is required for the working native path.
+
+PNG7 remains a nonrenderable draft. Content preparation, independent source
+review, service enrollment, real saves/browser checks and existing-site
+build/publication remain separate; the published website is unchanged. See the
 [new-trip lifecycle](shared-trip-data-architecture.md#blank-new-trip-lifecycle).
 
 ## Earlier six-theme checkpoint

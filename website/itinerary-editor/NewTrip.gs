@@ -29,14 +29,16 @@ function newTripWorkbookExact_(book,tabs,rows){
 // Cosmetic only. Native formatting never writes values, changes routes or
 // blocks creation. Inspect live groups first so an uncertain response can retry
 // without duplicate outlines or clearing somebody else's protections.
+var newTripFormattingDiagnostic_=null;
 function newTripFormat_(book,prepared){
+ newTripFormattingDiagnostic_=null;let formatStage='planning',formatRequests=[],protectionIssue=null;
  try{
   const props=editorOwner_(),id=book.getId(),sheets=book.getSheets(),byName=Object.fromEntries(sheets.map(sheet=>[sheet.getName(),sheet.getSheetId()]));
   const binding=tripCreationBinding_(),operations=prepared.formatOperations,groups=prepared.columnGroups;
   if(id===binding.registry||!Array.isArray(operations)||!Array.isArray(groups)||JSON.stringify(prepared.readOnlySheets)!==JSON.stringify(['Start'])||!Object.hasOwn(byName,'Start'))return 'pending';
   const key='TRIP_FORMAT_V1_'+id,stamp=ImmediateSchedule.digest({operations,groups,readOnlySheets:prepared.readOnlySheets,byName,startWidths:[180,600]});if(props.getProperty(key)===stamp)return 'complete';
-  const metadata=()=>Sheets.Spreadsheets.get(id,{fields:'sheets(properties(sheetId,gridProperties(frozenRowCount,frozenColumnCount)),columnGroups(range,depth,collapsed),protectedRanges(range,description,warningOnly,editors,unprotectedRanges))'}).sheets||[];
-  const before=metadata(),requests=[],integer=value=>Number.isSafeInteger(value)&&value>=0;
+  const metadata=()=>Sheets.Spreadsheets.get(id,{fields:'sheets(properties(sheetId,gridProperties(rowCount,columnCount,frozenRowCount,frozenColumnCount)),columnGroups(range,depth,collapsed),protectedRanges(range,description,warningOnly,editors,unprotectedRanges))'}).sheets||[];
+  formatStage='metadata';const before=metadata();formatStage='planning';const requests=formatRequests,integer=value=>Number.isSafeInteger(value)&&value>=0;
   const color=value=>{if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value))throw Error('format_invalid');return {red:parseInt(value.slice(1,3),16)/255,green:parseInt(value.slice(3,5),16)/255,blue:parseInt(value.slice(5,7),16)/255};};
   for(const operation of operations){
    const sheetId=byName[operation.sheet_title];if(!Number.isSafeInteger(sheetId))throw Error('format_invalid');
@@ -60,15 +62,26 @@ function newTripFormat_(book,prepared){
    if(overlaps.length!==exact.length||exact.length>1)throw Error('format_existing_group');if(!exact.length)requests.push({addDimensionGroup:{range}});requests.push({updateDimensionGroup:{dimensionGroup:{range,depth:1,collapsed:true},fields:'collapsed'}});expectedGroups.push(range);
   }
   for(const [column,width]of [[0,180],[1,600]])requests.push({updateDimensionProperties:{range:{sheetId:byName.Start,dimension:'COLUMNS',startIndex:column,endIndex:column+1},properties:{pixelSize:width},fields:'pixelSize'}});
-  const description='Emilie Travel draft summary',safeProtection=value=>value.description===description&&value.range&&Object.keys(value.range).length===1&&value.range.sheetId===byName.Start&&value.warningOnly!==true&&!(value.unprotectedRanges||[]).length&&!(value.editors&&value.editors.domainUsersCanEdit)&&!(value.editors&&value.editors.groups||[]).length&&(value.editors&&value.editors.users||[]).every(email=>email===binding.administrator);
-  const start=before.find(value=>value.properties.sheetId===byName.Start);if(!start)throw Error('format_invalid');const ours=(start.protectedRanges||[]).filter(value=>value.description===description);if(ours.length>1||ours.length&&!safeProtection(ours[0]))throw Error('format_existing_protection');
+  const description='Emilie Travel draft summary',start=before.find(value=>value.properties.sheetId===byName.Start);if(!start)throw Error('format_invalid');
+  const protectionProblem=value=>{
+   const range=value.range,grid=start.properties.gridProperties||{};
+   if(value.description!==description||!range||Object.keys(range).some(key=>!['sheetId','startRowIndex','endRowIndex','startColumnIndex','endColumnIndex'].includes(key))||(range.sheetId??0)!==byName.Start||(range.startRowIndex??0)!==0||(range.startColumnIndex??0)!==0||range.endRowIndex!==undefined&&range.endRowIndex!==grid.rowCount||range.endColumnIndex!==undefined&&range.endColumnIndex!==grid.columnCount)return 'range';
+   if(value.warningOnly===true)return 'warning';if((value.unprotectedRanges||[]).length)return 'holes';if(value.editors&&value.editors.domainUsersCanEdit)return 'domain';if((value.editors&&value.editors.groups||[]).length)return 'groups';if(!(value.editors&&value.editors.users||[]).every(email=>email===binding.administrator))return 'editors';return null;
+  },safeProtection=value=>protectionProblem(value)===null;
+  const ours=(start.protectedRanges||[]).filter(value=>value.description===description);protectionIssue=ours.length>1?'duplicate':ours.length?protectionProblem(ours[0]):null;if(protectionIssue)throw Error('format_existing_protection');
   if(!ours.length)requests.push({addProtectedRange:{protectedRange:{range:{sheetId:byName.Start},description,warningOnly:false,editors:{users:[binding.administrator],domainUsersCanEdit:false}}}});
-  Sheets.Spreadsheets.batchUpdate({requests},id);
-  const after=metadata();for(const sheetId of Object.values(byName)){const sheet=after.find(value=>value.properties.sheetId===sheetId);if(!sheet||(sheet.properties.gridProperties.frozenColumnCount||0)!==0)throw Error('format_unverified');}
+  formatStage='batch';Sheets.Spreadsheets.batchUpdate({requests},id);
+  formatStage='readback';const after=metadata();for(const sheetId of Object.values(byName)){const sheet=after.find(value=>value.properties.sheetId===sheetId);if(!sheet||(sheet.properties.gridProperties.frozenColumnCount||0)!==0)throw Error('format_unverified');}
   for(const range of expectedGroups){const sheet=after.find(value=>value.properties.sheetId===range.sheetId),matches=(sheet.columnGroups||[]).filter(value=>value.depth===1&&value.range.startIndex===range.startIndex&&value.range.endIndex===range.endIndex&&value.collapsed===true);if(matches.length!==1)throw Error('format_unverified');}
   const protectedStart=after.find(value=>value.properties.sheetId===byName.Start);if(!(protectedStart.protectedRanges||[]).some(safeProtection))throw Error('format_unverified');
-  props.setProperty(key,stamp);return 'complete';
- }catch(_){return 'pending';}
+  formatStage='receipt';props.setProperty(key,stamp);return 'complete';
+ }catch(error){
+  const message=error&&typeof error.message==='string'?error.message:'',diagnostic={stage:formatStage,code:['format_invalid','format_existing_group','format_existing_protection','format_unverified'].includes(message)?message:'google_api_error'};
+  if(message==='format_existing_protection'&&['range','editors','groups','domain','warning','holes','duplicate'].includes(protectionIssue))diagnostic.protectionIssue=protectionIssue;
+  if(formatStage==='batch'){const match=message.match(/requests\[(\d{1,5})\]/),index=match?Number(match[1]):-1,request=formatRequests[index],type=request&&Object.keys(request)[0];if(Number.isSafeInteger(index)&&index>=0&&index<formatRequests.length&&['repeatCell','updateSheetProperties','updateDimensionProperties','addDimensionGroup','updateDimensionGroup','addProtectedRange'].includes(type)){diagnostic.requestIndex=index;diagnostic.requestType=type;}}
+  if(formatStage==='metadata'||formatStage==='readback'){const match=message.match(/(?:Invalid field selection|Unknown field|Unknown name)[: ]+["']?([A-Za-z]+)/i);if(match&&['sheets','properties','sheetId','gridProperties','frozenRowCount','frozenColumnCount','columnGroups','range','depth','collapsed','protectedRanges','description','warningOnly','editors','unprotectedRanges'].includes(match[1]))diagnostic.field=match[1];}
+  newTripFormattingDiagnostic_=diagnostic;return 'pending';
+ }
 }
 
 function createTrip(request){
@@ -92,8 +105,9 @@ function createTrip(request){
   const proposed=NewTripWorkbook.registryRow(request.spec,receipt&&receipt.workbook||'pending-'+hash,Date.now());
   if(matching.length){if(proposed.length!==matching[0].length||proposed.some((value,index)=>![5,6].includes(index)&&String(value)!==matching[0][index]))throw Error('new_trip_registry_conflict');}
   else NewTripWorkbook.validateRegistry(snapshot.tables.Trips.concat([proposed]));
+  const completedRetry=!!(receipt&&receipt.state==='draft'&&matching.length===1);
   const shared={'Users':snapshot.tables.Users.map(row=>row.slice()),'Profile media':snapshot.tables['Profile media'].map(row=>row.slice())};
-  for(const user of request.newUsers){const matches=shared.Users.slice(1).filter(row=>row[0]===user.id);if(matches.length){if(!receipt||matches.length!==1||matches[0][1]!==user.name||matches[0][2]!==user.nameZh||matches[0][3]!=='')throw Error('new_trip_user_conflict');}else shared.Users.push([user.id,user.name,user.nameZh,'']);}
+  for(const user of request.newUsers){const matches=shared.Users.slice(1).filter(row=>row[0]===user.id);if(completedRetry){if(matches.length!==1)throw Error('new_trip_user_conflict');}else if(matches.length){if(!receipt||matches.length!==1||matches[0][1]!==user.name||matches[0][2]!==user.nameZh||matches[0][3]!=='')throw Error('new_trip_user_conflict');}else shared.Users.push([user.id,user.name,user.nameZh,'']);}
    const prepared=NewTripWorkbook.prepare(request.spec,shared),rows=newTripRows_(prepared.sheets);
   if(prepared.provisioningTag!=='blank-compact-trip-v1'||prepared.state!=='draft'||prepared.renderable!==false)throw Error('new_trip_template_invalid');
   if(!receipt){receipt={v:1,attempt:request.attempt,digest:hash,slug:request.spec.slug,state:'creating',workbook:'',tabs:[]};props.setProperty(slugKey,request.attempt);props.setProperty(key,JSON.stringify(receipt));}
@@ -124,8 +138,9 @@ function createTrip(request){
    const requests=[];if(users.length)requests.push({updateCells:{start:{sheetId:snapshot.sheets.Users.getSheetId(),rowIndex:snapshot.sheets.Users.getLastRow(),columnIndex:0},rows:users.map(user=>literal([user.id,user.name,user.nameZh,''])),fields:'userEnteredValue'}});requests.push({updateCells:{start:{sheetId:snapshot.sheets.Trips.getSheetId(),rowIndex:rowNumber-1,columnIndex:0},rows:[tripCells],fields:'userEnteredValue'}});
    receipt.state='registry_pending';props.setProperty(key,JSON.stringify(receipt));Sheets.Spreadsheets.batchUpdate({requests},binding.registry);SpreadsheetApp.flush();
   }
-  const after=newTripRegistry_(binding.registry),records=after.tables.Trips.slice(1).filter(row=>row[9]===request.spec.slug),expected=NewTripWorkbook.registryRow(request.spec,receipt.workbook,Date.now());if(records.length!==1||expected.some((value,index)=>![5,6].includes(index)&&records[0][index]!==String(value))||request.newUsers.some(user=>after.tables.Users.slice(1).filter(row=>row[0]===user.id&&row[1]===user.name&&row[2]===user.nameZh&&row[3]==='').length!==1))throw Error('new_trip_registry_unverified');
+  const after=newTripRegistry_(binding.registry),records=after.tables.Trips.slice(1).filter(row=>row[9]===request.spec.slug),expected=NewTripWorkbook.registryRow(request.spec,receipt.workbook,Date.now());if(records.length!==1||expected.some((value,index)=>![5,6].includes(index)&&records[0][index]!==String(value))||request.newUsers.some(user=>after.tables.Users.slice(1).filter(row=>row[0]===user.id&&(completedRetry||row[1]===user.name&&row[2]===user.nameZh&&row[3]==='')).length!==1))throw Error('new_trip_registry_unverified');
+  NewTripWorkbook.validate(request.spec,{Users:after.tables.Users,'Profile media':after.tables['Profile media']});
   if(!newTripWorkbookExact_(book,receipt.tabs,rows))throw Error('new_trip_workbook_unverified');
-  receipt.state='draft';props.setProperty(key,JSON.stringify(receipt));const formatting=newTripFormat_(book,prepared);return {v:1,attempt:request.attempt,trip:request.spec.slug,status:'draft',workbook:receipt.workbook,url:'https://docs.google.com/spreadsheets/d/'+receipt.workbook+'/edit',formatting,sourceVerified:true,sheetCount:receipt.tabs.length,sectionCount:prepared.sections.length,servicesEnabled:false};
+  receipt.state='draft';props.setProperty(key,JSON.stringify(receipt));const formatting=newTripFormat_(book,prepared);return {v:1,attempt:request.attempt,trip:request.spec.slug,status:'draft',workbook:receipt.workbook,url:'https://docs.google.com/spreadsheets/d/'+receipt.workbook+'/edit',formatting,...(formatting==='pending'&&newTripFormattingDiagnostic_?{formattingDiagnostic:newTripFormattingDiagnostic_}:{}),sourceVerified:true,sheetCount:receipt.tabs.length,sectionCount:prepared.sections.length,servicesEnabled:false};
  }finally{lock.releaseLock();}
 }
