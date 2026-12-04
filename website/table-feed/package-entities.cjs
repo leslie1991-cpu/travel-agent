@@ -19,7 +19,7 @@ function packageFeed(generated,directory,{migrationReview}={}){
  return receipt;
 }
 function packageQuiz(generated,directory){
- const files=['Validators.gs','TableSources.gs','EntityCatalogs.gs','Code.gs','QuizSetup.gs'];
+ const files=['Validators.gs','TableSources.gs','EntityCatalogs.gs','Code.gs','QuizSetup.gs','ResultRegistration.gs'];
  const source=files.map(file=>fs.readFileSync(path.join(generated,'quiz',file),'utf8')).join('\n\n');
  check(source,'Combined table quiz');
  fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'Code.gs'),source);
@@ -29,7 +29,7 @@ function packageQuiz(generated,directory){
 }
 function packageFood(generated,directory,meal){
  if(!['lunch','dinner'].includes(meal))throw Error('Invalid food-service profile');
- const files=['Validators.gs','TableSources.gs','EntityCatalogs.gs','Code.gs','FoodSetup.gs'];
+ const files=['Validators.gs','TableSources.gs','EntityCatalogs.gs','Code.gs','FoodSetup.gs','ResultRegistration.gs'];
  const source=files.map(file=>fs.readFileSync(path.join(generated,meal,file),'utf8')).join('\n\n');
  check(source,'Combined table '+meal);
  fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'Code.gs'),source);

@@ -231,6 +231,13 @@ holds stable references, order and explicit participation; do not infer identity
 or attendance. Past, Current and Upcoming derive from canonical trip dates in the
 trip timezone, with Unknown for missing dates. Old Trip Registry/Past Trips tabs
 are formula-only compatibility views; preserve their rows and reader compatibility.
+Follow [shared routing](docs/registry-service-routing.md) for Registry-owned
+Service routes. New-trip workbook IDs come from Trips; reviewed source pins and
+per-service switches belong in that operational table, not new per-trip code.
+Prepared rows are inactive. Mark Reviewed only after independent source/baseline
+review; never infer approval from current content or retire a dependent legacy
+reader merely because metadata exists. Activate Registry-mode imports and the
+separate result projects together after their documented Google/release gates.
 
 CN4's approved 4 December itinerary revision is active in the compact Sheets and
 read-only Google feed. Preferences and Plan history are private supporting tabs,

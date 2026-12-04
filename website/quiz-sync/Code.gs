@@ -10,7 +10,8 @@ function qObject(value, fields) {
 }
 function qId(value) { return typeof value === 'string' && /^[a-z][a-z0-9-]{0,79}$/.test(value); }
 function qTrips() {
-  const trips = JSON.parse(PropertiesService.getScriptProperties().getProperty('QUIZ_TRIPS') || '{}');
+  const registered=typeof resultRegistryTrips_==='function'?resultRegistryTrips_('quiz'):undefined;
+  const trips = registered===undefined?JSON.parse(PropertiesService.getScriptProperties().getProperty('QUIZ_TRIPS') || '{}'):registered;
   if (!trips || Array.isArray(trips) || typeof trips !== 'object' || !Object.keys(trips).length) qFail('not_configured');
   for (const [id, workbook] of Object.entries(trips)) if (!qId(id) || typeof workbook !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(workbook)) qFail('not_configured');
   return trips;

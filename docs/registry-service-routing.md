@@ -1,0 +1,101 @@
+# Shared routing for new trips
+
+The Registry owns workbook mappings in Trips and reviewed source connections in
+Service routes. Trip content, questions, restaurant options and media references
+stay in each trip workbook. This is shared connection metadata in the existing
+Registry, not another itinerary source. Image files remain GitHub assets.
+
+## Service routes
+
+| Column | Meaning |
+| --- | --- |
+| Trip slug | Exact stable Trips slug; workbook ID is joined from Trips |
+| Source format | `normalized-entity-tables-v1` |
+| Manifest sheet | Normally Source layout |
+| Table prefix | Empty for the compact template |
+| Manifest digest | Independently reviewed structural pin |
+| Finance sheet, Finance cell | Original evaluated finance binding, both present or both empty |
+| Quiz, Dinner, Lunch | Explicit Enabled or Disabled for each separate result service |
+| Review state | Prepared, Reviewed or Paused |
+
+Only Reviewed rows can be used. Prepared preserves an unactivated candidate;
+Paused stops that source without restoring legacy content. Duplicate/unknown
+slugs, incomplete finance references, unknown columns and malformed pins fail.
+Changing a service flag never changes its result-table ownership or moves votes.
+State is an operator review outcome, never derived from a matching current Sheet.
+Protect these operational rows from casual trip-content editing. The authorized
+operator verifies independent source/baseline evidence before changing a pin or
+marking a row Reviewed. This does not replace the feed's private full-source
+baseline or the release preservation/approval checks.
+
+## Website importer
+
+`EMILIE_SOURCE_MODE=registry` makes `loadSheets` read canonical Trips and Service
+routes, derive the menu/archive views and load every registered trip through its
+reviewed entity route. It does not read Trip Registry, Past Trips or Website Data
+as itinerary fallback. A missing/unreviewed route blocks the refresh, retaining
+the existing last-good output. Routing is read again after all trips load; source
+snapshots retain and hash the exact Registry metadata. Snapshot validation checks
+the canonical list projection and the selected manifest pins.
+
+Static routing remains the default until the coordinated Google/source cutover.
+An explicit Registry-mode build needs no per-trip entry in
+sheet-source-routing.json. Legacy snapshots retain their existing digest behavior.
+
+On 4 December, Service routes!A1:K3 was created in the existing shared Registry
+and reread exactly. Japan/China pins and finance bindings matched complete,
+paginated live Source layout reads. Both rows are Prepared; no consumer has been
+switched to this table. Trips!A1:P20 still matches the pre-write read. Shared
+Website Schema!A83:C85 was appended and reread. No trip content, results or
+finance cells were changed. China's existing finance input remains the literal
+Website Data!M17; a fresh formula read reconfirmed that dependency. Its original
+query/export binding still needs resolution before that legacy tab can retire.
+
+## Result services
+
+Generated entity quiz, dinner and lunch packages include ResultRegistration.gs.
+Each remains its own Google project with its own fixed writable result tab and
+existing aliases/history. Set up the shared Registry once with the generated
+owner wrapper. It calls `connectRegistryResults_` with the Registry ID and
+separately verified legacy aliases, then `installResultRegistration`.
+
+The owner helper preserves existing trip/property mappings for rollback, rejects
+workbook/alias conflicts, checks paired Registry reads and current source catalogs,
+and restores exact prior root/alias properties on failure. It writes no content
+or result cells. With RESULT_REGISTRY_ID active, Registry routes are authoritative;
+a missing, paused or disabled route cannot fall back to TABLE_TRIPS or legacy
+Website Data. Unrelated existing mappings cannot silently disappear at cutover.
+
+The optional owner trigger scans every 15 minutes. It validates prepared active
+catalogs and creates only that service's missing fixed result tab/header. Existing
+headers/history are verified and never reset. Repeated installs/scans are
+idempotent. The trigger has no public HTTP route and does not create personal
+scores/votes, publish a trip or grant scheduling access. New questions/options
+are still validated on result reads and immediately before saves.
+
+Generate the one-time owner setup with:
+
+```sh
+node website/table-feed/package-setup.cjs --registry quiz <registry-id> <verified-aliases.json> <private-output>
+```
+
+Use dinner/lunch for their separate projects. Generated result manifests include
+script.scriptapp for the owner trigger; initial authorization is still needed.
+Subsequent trips need Registry rows and reviewed workbook preparation, not new
+code or pasted per-trip IDs. The separate feed registration still needs its
+reviewed private baseline, as described in entity-table-source.md.
+
+## Activation and proof
+
+Code tests cover discovery, strict pins, metadata races, aliases, rollback,
+prepared/paused/disabled states, fixed result headers and a second fictional trip
+with no per-trip code. These are not real Google saves or browser evidence.
+The current session cannot deploy Apps Script, and browser QA remains blocked by
+the existing session policy. Keep activation claims separate from preparation.
+
+Before switching: validate fresh sources, preserve baselines/approvals and result
+history, upgrade the existing projects, review the operational rows, run the owner
+wrappers and verify actual source responses and acknowledged results. Then verify
+the existing host, browser behavior and rollback. Do not delete old tabs until
+every dependent service and the original finance binding have switched. A new trip
+can be prepared while activation is pending, but must not be called fully live.

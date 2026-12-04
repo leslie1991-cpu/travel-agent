@@ -1,6 +1,7 @@
 // Explicit opt-in entity reader. No Sheet writes and no legacy content fallback.
 function tableConfig_(trip){
- const value=JSON.parse(PropertiesService.getScriptProperties().getProperty('TABLE_TRIPS')||'{}')[trip];if(!value)return null;
+ const registered=typeof resultRegistryConfig_==='function'?resultRegistryConfig_(trip):undefined;
+ const value=registered===undefined?JSON.parse(PropertiesService.getScriptProperties().getProperty('TABLE_TRIPS')||'{}')[trip]:registered;if(!value)return null;
  if(value.sourceFormat!=='normalized-entity-tables-v1'||Object.keys(value).sort().join()!=='finance,manifestDigest,manifestSheet,registry,sourceFormat,tablePrefix,workbook'||![value.registry,value.workbook].every(v=>typeof v==='string'&&/^[A-Za-z0-9_-]{20,100}$/.test(v))||!/^[a-f0-9]{64}$/.test(value.manifestDigest)||typeof value.tablePrefix!=='string'||value.tablePrefix.length>50||/[\[\]*?:/\\\x00-\x1f]/.test(value.tablePrefix)||typeof value.manifestSheet!=='string'||!value.manifestSheet||value.manifestSheet.length>100||/[\[\]*?:/\\\x00-\x1f]/.test(value.manifestSheet))throw Error('table_source_not_ready');
  if(value.finance!==null&&(!value.finance||Object.keys(value.finance).sort().join()!=='cell,sheet'||!/^[A-Z]{1,3}[1-9]\d*$/.test(value.finance.cell)||typeof value.finance.sheet!=='string'||!value.finance.sheet||value.finance.sheet.length>100||/[\[\]*?:/\\\x00-\x1f]/.test(value.finance.sheet)))throw Error('table_source_not_ready');
  return value;

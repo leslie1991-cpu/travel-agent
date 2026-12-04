@@ -17,11 +17,17 @@ registry. Inspect existing tables and preserve their records before any migratio
 | App settings | Site-wide content/settings, such as branding and home-airport identity, where the setting genuinely applies across trips |
 | Travel history | User-supplied completed visits, person references and precise supplied geographic granularity; geography files remain assets |
 | Schema reference | Generated/reviewed documentation of the GitHub schema contract, not another independently editable schema definition |
+| Service routes | Reviewed source pins and per-service switches joined to Trips; no duplicate workbook mapping or trip content |
 
 The [Trips contract below](#registry-trips) defines date/status derivation,
 compatibility views and migration evidence. The [Users contract](#registry-users)
 defines shared display identity and explicit trip membership. Editor permissions
 remain server-owned and separate from both public tables.
+
+[Shared service routing](registry-service-routing.md) adds an explicit Registry
+mode for website imports and isolated quiz/lunch/dinner projects. Prepared pins
+remain inactive until coordinated review/activation. New-trip discovery in that
+mode needs metadata and reviewed source preparation, not per-trip code edits.
 
 ## Each trip workbook
 

@@ -14,7 +14,7 @@ const dataFile = path.join(output, 'trips.json');
 const registrySpreadsheet = '10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M';
 const registryColumns = ['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Time zone', 'Spreadsheet ID'];
 const archiveColumns = ['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Month', 'Planner filename'];
-const reservedSlugs = new Set(['images', 'assets', 'constructor', 'prototype', 'registry', 'pastTrips', 'retrievedAt', 'updated']);
+const reservedSlugs = new Set(['images', 'assets', 'constructor', 'prototype', 'registry', 'pastTrips', 'sourceRouting', 'retrievedAt', 'updated']);
 const slugPattern = /^[a-z][a-z0-9-]*$/;
 const columns = ['Date', 'Day', 'City', 'Overview', 'Stay', 'Order', 'Time', 'Stop', 'Type', 'Details'];
 const sectionNames = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'planning', 'itineraryRules']);
@@ -63,10 +63,21 @@ function readArchive(rows, entries) {
   });
 }
 
+function snapshotRouting(sheets) {
+  if(sheets.sourceRouting===undefined)return require('./sheet-source-routing.json');
+  const value=sheets.sourceRouting;
+  assert.ok(value&&Object.keys(value).sort().join()==='registryId,rows,tripRows,v'&&value.v===1&&value.registryId===registrySpreadsheet,'Invalid Registry source-routing snapshot');
+  const combined=require('./registry-trips.cjs'),records=combined.read(combined.canonicalRows(value.tripRows)),legacy=combined.legacyRows(records);
+  assert.deepEqual(sheets.registry,legacy.registry,'Registry projection differs from canonical Trips');assert.deepEqual(sheets.pastTrips,legacy.pastTrips,'Archive projection differs from canonical Trips');
+  const prepared=require('./registry-service-routes.cjs').read(value.rows,value.tripRows,{registryId:value.registryId,kind:'website'});
+  for(const entry of readRegistry(sheets.registry))assert.ok(Object.hasOwn(prepared.routes,entry.key),'Registered trip needs a reviewed source route: '+entry.key);
+  return prepared.routes;
+}
 function sourceDigest(sheets) {
+  const routing=snapshotRouting(sheets);
   const entries = readRegistry(sheets.registry);
-  const parts = [['registry', sheets.registry], ['pastTrips', sheets.pastTrips ?? []], ...entries.map(({ key, spreadsheet }) => {
-    const route=require('./sheet-source-routing.json')[key];
+  const parts = [['registry', sheets.registry], ['pastTrips', sheets.pastTrips ?? []], ...(sheets.sourceRouting===undefined?[]:[['sourceRouting',sheets.sourceRouting]]), ...entries.map(({ key, spreadsheet }) => {
+    const route=routing[key];
     if(route){
       const entity=require('./entity-sheet-source.cjs');entity.config(route,spreadsheet,registrySpreadsheet);
       assert.equal(sheets[key]?.sourceFormat,route.sourceFormat,'Snapshot uses retired trip source: '+key);
@@ -88,8 +99,9 @@ function freshReadTime(value) {
 }
 
 async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetchImpl = fetch,
-  sources = require('./sheet-source-routing.json') } = {}) {
+  sources = require('./sheet-source-routing.json'), sourceMode = process.env.EMILIE_SOURCE_MODE || 'static' } = {}) {
   assert.ok(token, 'Set GOOGLE_SHEETS_ACCESS_TOKEN or pass a Sheets snapshot file');
+  assert.ok(['static','registry'].includes(sourceMode),'Unknown source-routing mode');
 
   async function getRows(spreadsheet, range, label, render='UNFORMATTED_VALUE') {
     const endpoint = new URL('https://sheets.googleapis.com');
@@ -114,19 +126,29 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
     return result.valueRanges.map(value=>{assert.ok(Array.isArray(value.values)&&value.values.length,'Missing entity source table');return value.values;});
   }
 
-  const [registry, pastTrips] = await Promise.all([
-    getRows(registrySpreadsheet, "'Trip Registry'!A:G", 'Trip Registry'),
-    getRows(registrySpreadsheet, "'Past Trips'!A:G", 'Past Trips')
+  let registry,pastTrips,sourceRouting;
+  if(sourceMode==='registry'){
+    const [tripRows,rows]=await Promise.all([getRows(registrySpreadsheet,"'Trips'!A:P",'canonical Trips','FORMATTED_VALUE'),getRows(registrySpreadsheet,"'Service routes'!A:K",'reviewed source routes','FORMATTED_VALUE')]);
+    sourceRouting={v:1,registryId:registrySpreadsheet,tripRows,rows};
+    const combined=require('./registry-trips.cjs'),legacy=combined.legacyRows(combined.read(combined.canonicalRows(tripRows)));registry=legacy.registry;pastTrips=legacy.pastTrips;
+    sources=snapshotRouting({registry,pastTrips,sourceRouting});
+  }else [registry,pastTrips]=await Promise.all([
+    getRows(registrySpreadsheet, "'Trip Registry'!A:G", 'Trip Registry'),getRows(registrySpreadsheet, "'Past Trips'!A:G", 'Past Trips')
   ]);
   const itineraries = await Promise.all(readRegistry(registry).map(async ({ key, spreadsheet }) => {
     if(Object.hasOwn(sources,key)) {
       const entity=require('./entity-sheet-source.cjs'),route=entity.config(sources[key],spreadsheet,registrySpreadsheet);
       return [key,await entity.load(route,{getRows,getRanges,trip:key})];
     }
+    assert.notEqual(sourceMode,'registry','Registered source cannot fall back to Website Data');
     const rows = await getRows(spreadsheet, "'Website Data'!A:AF", key + ' Website Data');
     return [key, rows];
   }));
-  return { registry, pastTrips, ...Object.fromEntries(itineraries), retrievedAt: new Date().toISOString() };
+  if(sourceRouting){
+    const [tripRows,rows]=await Promise.all([getRows(registrySpreadsheet,"'Trips'!A:P",'canonical Trips','FORMATTED_VALUE'),getRows(registrySpreadsheet,"'Service routes'!A:K",'reviewed source routes','FORMATTED_VALUE')]);
+    assert.deepEqual({tripRows,rows},{tripRows:sourceRouting.tripRows,rows:sourceRouting.rows},'Registry routing changed during source read');
+  }
+  return { registry, pastTrips, ...(sourceRouting?{sourceRouting}:{}), ...Object.fromEntries(itineraries), retrievedAt: new Date().toISOString() };
 }
 
 function importTrip(rows, key) {

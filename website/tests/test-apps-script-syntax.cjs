@@ -35,14 +35,14 @@ try{
  assert.equal(fs.readFileSync(path.join(reviewedTarget,'Code.gs'),'utf8'),reviewedSource,'Invalid review must retain the usable package');
  const quizGenerated=path.join(generated,'quiz'),quizTarget=path.join(temp,'quiz-upgrade');fs.mkdirSync(quizGenerated);
  for(const file of ['Validators.gs','TableSources.gs','URL-LICENSE.txt'])fs.copyFileSync(path.join(generated,file),path.join(quizGenerated,file));
- for(const file of ['EntityCatalogs.gs','QuizSetup.gs'])fs.copyFileSync(path.resolve(__dirname,'../table-feed',file),path.join(quizGenerated,file));
+ for(const file of ['EntityCatalogs.gs','QuizSetup.gs','ResultRegistration.gs'])fs.copyFileSync(path.resolve(__dirname,'../table-feed',file),path.join(quizGenerated,file));
  for(const file of ['Code.gs','appsscript.json'])fs.copyFileSync(path.resolve(__dirname,'../quiz-sync',file),path.join(quizGenerated,file));
  const quizReceipt=packageQuiz(generated,quizTarget),quizSource=fs.readFileSync(path.join(quizTarget,'Code.gs'),'utf8');
  assert.equal((quizSource.match(/function doGet\(/g)||[]).length,1);assert.equal((quizSource.match(/function doPost\(/g)||[]).length,1);assert.doesNotMatch(quizSource,/function installTripRegistration\(/);assert.match(quizSource,/function configureTableQuiz_\(/);assert.match(quizSource,/function qTripIdentity\(/);
  for(const meal of ['lunch','dinner']){
   const mealGenerated=path.join(generated,meal),mealTarget=path.join(temp,meal+'-upgrade');fs.mkdirSync(mealGenerated);
   for(const file of ['Validators.gs','TableSources.gs','URL-LICENSE.txt'])fs.copyFileSync(path.join(generated,file),path.join(mealGenerated,file));
-  for(const file of ['EntityCatalogs.gs','FoodSetup.gs'])fs.copyFileSync(path.resolve(__dirname,'../table-feed',file),path.join(mealGenerated,file));
+  for(const file of ['EntityCatalogs.gs','FoodSetup.gs','ResultRegistration.gs'])fs.copyFileSync(path.resolve(__dirname,'../table-feed',file),path.join(mealGenerated,file));
   for(const file of ['Code.gs','appsscript.json'])fs.copyFileSync(path.resolve(__dirname,'../dinner-voting',file),path.join(mealGenerated,file));
   const mealReceipt=packageFood(generated,mealTarget,meal),mealSource=fs.readFileSync(path.join(mealTarget,'Code.gs'),'utf8');
   assert.equal(mealReceipt.meal,meal);assert.equal(mealReceipt.codeSha256,crypto.createHash('sha256').update(mealSource).digest('hex'));

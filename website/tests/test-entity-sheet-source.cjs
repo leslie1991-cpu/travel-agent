@@ -21,6 +21,23 @@ async function main(){
  broken=true;requests=[];await assert.rejects(importer.loadSheets({token:'synthetic-token',fetchImpl,sources}),/Missing entity source table/);assert.ok(!requests.some(r=>r.includes('Website Data')));
  const retiredRegistry=structuredClone(registryRows);retiredRegistry[1][0]='japan';retiredRegistry[1][6]=require('../scripts/sheet-source-routing.json').japan.workbook;assert.throws(()=>importer.sourceDigest({registry:retiredRegistry,pastTrips,japan:rows}),/retired trip source/,'Connector snapshots cannot silently restore a retired content route');
  broken=false;await assert.rejects(importer.loadSheets({token:'synthetic-token',fetchImpl,sources:{example:{...route,manifestDigest:'0'.repeat(64)}}}),/reviewed routing/);
+ const combined=require('../scripts/registry-trips.cjs'),serviceRoutes=require('../scripts/registry-service-routes.cjs'),islandBook='synthetic-island-workbook-123456';
+ const canonicalTrips=[combined.headers,...[['example',workbook],['island7',islandBook]].map(([slug,book])=>[slug.toUpperCase(),slug,'示例','2099-01-01','2099-01-03','Upcoming','Sheet linked',book,'',slug,'','Asia/Singapore','','trip'])];
+ const islandStages=Object.fromEntries(Object.keys(stages).map(name=>[name,families[name].prepare(rows,'island7')])),island=reader.prepare(rows,'island7',islandStages);island.manifest.finance.sourceTab='Finance export';island.manifest.finance.sourceCell='B2';
+ const routeRows=[serviceRoutes.headers,...[['example',prepared],['island7',island]].map(([slug,p])=>[slug,entity.format,'Source layout','',digest(p.manifest),'Finance export','B2','Enabled','Enabled','Enabled','Reviewed'])];
+ let metadataReads=0,metadataRace=false;
+ async function registryFetch(url,request){
+  assert.equal(request.headers.Authorization,'Bearer synthetic-token');const book=url.pathname.split('/spreadsheets/')[1].split('/')[0],ranges=url.searchParams.getAll('ranges');
+  const result=range=>{requests.push(range);assert.ok(!/Trip Registry|Past Trips|Website Data/.test(range),'Registry mode never reads retired trip/list tabs');const name=range.match(/^'([^']+)'(?:!|$)/)[1];if(name==='Trips')return canonicalTrips;if(name==='Service routes'){metadataReads++;const result=structuredClone(routeRows);if(metadataRace&&metadataReads>1)result[1][4]='b'.repeat(64);return result;}if(sharedProfiles[name])return sharedProfiles[name];const p=book===islandBook?island:prepared;if(name==='Source layout')return reader.manifestTable(p.manifest);if(name==='Finance export')return [[JSON.stringify(finance)]];assert.ok(p.tables[name]);return p.tables[name];};
+  return {ok:true,json:async()=>ranges.length?{valueRanges:ranges.map(range=>({values:result(range)}))}:{values:result(decodeURIComponent(url.pathname.split('/values/')[1]))}};
+ }
+ requests=[];const registryLive=await importer.loadSheets({token:'synthetic-token',fetchImpl:registryFetch,sourceMode:'registry'});
+ assert.ok(registryLive.example&&registryLive.island7,'New Registry trips render without any per-trip route code');assert.equal(registryLive.island7.manifest.trip,'island7');assert.ok(registryLive.sourceRouting);assert.equal(importer.sourceDigest(registryLive),importer.sourceDigest(structuredClone(registryLive)));
+ const wrongPin=structuredClone(registryLive);wrongPin.sourceRouting.rows[1][4]='0'.repeat(64);assert.throws(()=>importer.sourceDigest(wrongPin),/reviewed routing/);
+ const legacyFallback=structuredClone(registryLive);legacyFallback.island7=rows;assert.throws(()=>importer.sourceDigest(legacyFallback),/retired trip source/);
+ const paused=structuredClone(registryLive);paused.sourceRouting.rows[2][10]='Paused';assert.throws(()=>importer.sourceDigest(paused),/reviewed source route/);
+ const wrongRegistry=structuredClone(registryLive);wrongRegistry.sourceRouting.tripRows[1][1]='Changed projection';assert.throws(()=>importer.sourceDigest(wrongRegistry),/projection differs/);
+ metadataReads=0;metadataRace=true;await assert.rejects(importer.loadSheets({token:'synthetic-token',fetchImpl:registryFetch,sourceMode:'registry'}),/Registry routing changed/);
  console.log('Entity snapshot routing passed: short-name current tables, separately evaluated relocated finance, strict pinned layout, Sheet-only content changes, full-source hashing, and no retired-source fallback. No deployment.');
 }
 main().catch(error=>{console.error(error.message);process.exitCode=1;});

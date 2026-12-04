@@ -19,7 +19,8 @@ function dVoteTable(){return dMeal()==='lunch'?'Lunch Votes':DINNER_TAB;}
 function dHeaders(){return dMeal()==='lunch'?DINNER_HEADERS.map(value=>value==='Dinner date'?'Lunch date':value):DINNER_HEADERS;}
 function dFingerprint(options){return dHash(dMeal()==='lunch'?['lunch',options.slice().sort()]:options.slice().sort());}
 function dTrips(){
- const trips=JSON.parse(PropertiesService.getScriptProperties().getProperty(dMeal()==='lunch'?'LUNCH_TRIPS':'DINNER_TRIPS')||'{}');
+ const registered=typeof resultRegistryTrips_==='function'?resultRegistryTrips_(dMeal()):undefined;
+ const trips=registered===undefined?JSON.parse(PropertiesService.getScriptProperties().getProperty(dMeal()==='lunch'?'LUNCH_TRIPS':'DINNER_TRIPS')||'{}'):registered;
  if(!trips||Array.isArray(trips)||!Object.keys(trips).length)dFail('not_configured');
  for(const [trip,book]of Object.entries(trips))if(!dId(trip)||typeof book!=='string'||!/^[A-Za-z0-9_-]{20,100}$/.test(book))dFail('not_configured');
  return trips;

@@ -22,9 +22,22 @@ function setupSource(meal,routes,aliases){
 function writeSetup(directory,meal,routes,aliases){
  const source=setupSource(meal,routes,aliases);fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'Setup.gs'),source);return source;
 }
+function registrySetupSource(meal,registryId,aliases){
+ assert.ok(['quiz','lunch','dinner'].includes(meal),'Unknown result service');assert.match(registryId??'',/^[A-Za-z0-9_-]{20,100}$/,'Shared Registry required');
+ assert.ok(aliases&&typeof aliases==='object'&&!Array.isArray(aliases),'Explicit aliases required');
+ for(const [alias,target]of Object.entries(aliases))assert.ok(/^[a-z][a-z0-9-]{0,79}$/.test(alias)&&/^[a-z][a-z0-9-]{0,79}$/.test(target)&&alias!==target&&!Object.hasOwn(aliases,target),'Invalid legacy alias');
+ const title=meal[0].toUpperCase()+meal.slice(1),source='// One-time owner setup; future trips come from the reviewed shared Registry.\nfunction connectShared'+title+'Registry(){\n connectRegistryResults_('+JSON.stringify(registryId)+','+JSON.stringify(aliases)+');\n return installResultRegistration();\n}\n';
+ check(source,'Shared '+meal+' Registry setup');return source;
+}
+function writeRegistrySetup(directory,meal,registryId,aliases){const source=registrySetupSource(meal,registryId,aliases);fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'Setup.gs'),source);return source;}
 if(require.main===module){
- const args=process.argv.slice(2);if(args.length!==4)throw Error('Usage: node website/table-feed/package-setup.cjs <quiz|lunch|dinner> <routing.json> <verified-aliases.json> <private-directory>');
- writeSetup(path.resolve(args[3]),args[0],JSON.parse(fs.readFileSync(args[1],'utf8')),JSON.parse(fs.readFileSync(args[2],'utf8')));
+ const args=process.argv.slice(2);
+ if(args[0]==='--registry'){
+  assert.equal(args.length,5,'Usage: --registry <quiz|lunch|dinner> <registry-id> <verified-aliases.json> <private-directory>');writeRegistrySetup(path.resolve(args[4]),args[1],args[2],JSON.parse(fs.readFileSync(args[3],'utf8')));
+ }else{
+  if(args.length!==4)throw Error('Usage: node website/table-feed/package-setup.cjs <quiz|lunch|dinner> <routing.json> <verified-aliases.json> <private-directory>');
+  writeSetup(path.resolve(args[3]),args[0],JSON.parse(fs.readFileSync(args[1],'utf8')),JSON.parse(fs.readFileSync(args[2],'utf8')));
+ }
  console.log('Owner setup regenerated from explicit reviewed routing; no Google changes performed.');
 }
-module.exports={setupSource,writeSetup};
+module.exports={setupSource,writeSetup,registrySetupSource,writeRegistrySetup};
