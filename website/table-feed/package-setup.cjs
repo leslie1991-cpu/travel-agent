@@ -26,7 +26,7 @@ function registrySetupSource(meal,registryId,aliases){
  assert.ok(['quiz','lunch','dinner'].includes(meal),'Unknown result service');assert.match(registryId??'',/^[A-Za-z0-9_-]{20,100}$/,'Shared Registry required');
  assert.ok(aliases&&typeof aliases==='object'&&!Array.isArray(aliases),'Explicit aliases required');
  for(const [alias,target]of Object.entries(aliases))assert.ok(/^[a-z][a-z0-9-]{0,79}$/.test(alias)&&/^[a-z][a-z0-9-]{0,79}$/.test(target)&&alias!==target&&!Object.hasOwn(aliases,target),'Invalid legacy alias');
- const title=meal[0].toUpperCase()+meal.slice(1),source='// One-time owner setup; future trips come from the reviewed shared Registry.\nfunction connectShared'+title+'Registry(){\n connectRegistryResults_('+JSON.stringify(registryId)+','+JSON.stringify(aliases)+');\n return installResultRegistration();\n}\n';
+ const title=meal[0].toUpperCase()+meal.slice(1),source='// One-time owner setup; future trips come from the reviewed shared Registry.\nfunction connectShared'+title+'Registry(){\n if(resultKind_()!=='+JSON.stringify(meal)+')throw Error("wrong_result_service");\n connectRegistryResults_('+JSON.stringify(registryId)+','+JSON.stringify(aliases)+');\n return installResultRegistration();\n}\n';
  check(source,'Shared '+meal+' Registry setup');return source;
 }
 function writeRegistrySetup(directory,meal,registryId,aliases){const source=registrySetupSource(meal,registryId,aliases);fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'Setup.gs'),source);return source;}

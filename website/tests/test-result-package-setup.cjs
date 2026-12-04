@@ -9,9 +9,10 @@ for(const meal of ['quiz','lunch','dinner']){
  assert.match(setupSource(meal,changed,aliases),new RegExp('b'.repeat(64)));assert.doesNotMatch(setupSource(meal,changed,aliases),new RegExp('a'.repeat(64)),'Regeneration cannot retain a stale manifest pin');
  assert.throws(()=>setupSource(meal,routes,{example:'example'}),/alias/);assert.throws(()=>setupSource(meal,routes,{previous:'missing'}),/alias/);
  assert.throws(()=>setupSource(meal,{example:{...route,manifestDigest:'old'}},{}),/manifest digest/);
- const registryCalls=[],registryContext=vm.createContext({connectRegistryResults_:(...args)=>registryCalls.push(args),installResultRegistration:()=>registryCalls.push('install')});
+ const registryCalls=[],registryContext=vm.createContext({resultKind_:()=>meal,connectRegistryResults_:(...args)=>registryCalls.push(args),installResultRegistration:()=>registryCalls.push('install')});
  const registrySource=registrySetupSource(meal,route.registry,aliases);vm.runInContext(registrySource,registryContext);assert.equal(registryCalls.length,0);registryContext['connectShared'+meal[0].toUpperCase()+meal.slice(1)+'Registry']();
  assert.deepEqual(JSON.parse(JSON.stringify(registryCalls)),[[route.registry,aliases],'install']);assert.ok(!registrySource.includes(route.workbook)&&!registrySource.includes(route.manifestDigest),'Shared setup has no per-trip workbook IDs or pins');
+ registryContext.resultKind_=()=>meal==='quiz'?'dinner':'quiz';const beforeCalls=registryCalls.length;assert.throws(()=>registryContext['connectShared'+meal[0].toUpperCase()+meal.slice(1)+'Registry'](),/wrong_result_service/);assert.equal(registryCalls.length,beforeCalls,'Pasting a wrapper into the wrong project cannot activate a different writer');
 }
 assert.throws(()=>setupSource('feed',{example:route},{}),/Unknown/);
 console.log('Result-service setup passed: exact explicit routing/aliases, fresh manifest pins, no copy-time initialization or activation and rejected stale/ambiguous mappings.');

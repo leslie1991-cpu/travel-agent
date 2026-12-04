@@ -81,6 +81,10 @@ node website/table-feed/package-setup.cjs --registry quiz <registry-id> <verifie
 
 Use dinner/lunch for their separate projects. Generated result manifests include
 script.scriptapp for the owner trigger; initial authorization is still needed.
+The wrapper refuses the wrong service profile. Set MEAL_KIND=lunch in the
+separate lunch project's private properties before running its wrapper; do not
+change an existing dinner project into a lunch writer. The quiz and dinner
+projects retain their existing profiles and unrelated properties.
 Subsequent trips need Registry rows and reviewed workbook preparation, not new
 code or pasted per-trip IDs. The separate feed registration still needs its
 reviewed private baseline, as described in entity-table-source.md.
