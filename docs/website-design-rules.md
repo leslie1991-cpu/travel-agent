@@ -3,6 +3,8 @@
 These permanent rules are required by [AGENTS.md](../AGENTS.md).
 Component contracts and shared style tokens supply the implementation details.
 
+- Trip-menu past-trip entries use the smaller micro text role and label weight. About and the Light/Dark mode action use the same label-size font, family and weight across trips, languages and themes. Preserve existing clickable row sizes.
+
 - Photo attribution belongs in the collapsed Image licenses disclosure at the bottom of About. Do not render repeated Photo source rows, separators or reserved source-link spacing beneath photo captions. Preserve all prepared image/gallery/highlight source links, creators, licences and modification notes there; keep useful captions and practical/research references intact.
 
 - Profile inspection and account selection are separate. Leslie clarified: “only on the main top bar ... allow you to change user” and requires a second click into a profile to open its details. The top-bar control opens only Guest and the source account choices; name/tick rows select a user. Each chooser portrait closes the dropdown and opens the separate larger portrait/info dialog without selecting that person. All other prepared portrait actions (flights, seats, dinner voters, quiz results and trip menus) inspect the person directly without changing the active user, quiz progress, votes or permissions. No account chooser belongs inside the details dialog. Use exact prepared identities/portrait links, accessible sibling controls, native modal close/focus return, and the shared component. Never infer a score identity from a booking name or photo. Follow user-profile-standard.md. External plugin synchronization remains pending.
