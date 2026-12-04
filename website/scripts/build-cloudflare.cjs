@@ -29,16 +29,24 @@ function validateTrip(reply,key,url){
  schema.participantImages(reply.data,key,{release:true});schema.bookingRecords(reply.data,key,{release:true});
  return reply.data;
 }
-async function load(url,{fetchImpl=fetch,timeoutMs=180000,onStage=()=>{}}={}){
+async function load(url,{fetchImpl=fetch,timeoutMs=180000,onStage=()=>{},delayImpl=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
  const base=endpoint(url);
  const request=async params=>{
   const target=new URL(base);for(const [key,value]of Object.entries(params))target.searchParams.set(key,value);
-  const response=await fetchImpl(target.href,{headers:{accept:'application/json'},signal:AbortSignal.timeout(timeoutMs)});
-  assert.ok(response.ok,'Public Google feed is unavailable');
-  // Cap responses before JSON parsing; errors never include their body or URL.
-  assert.ok(!response.headers?.get('content-length')||Number(response.headers.get('content-length'))<=16*1024*1024,'Public feed response too large');
-  const body=await response.text();assert.ok(Buffer.byteLength(body)<=16*1024*1024,'Public feed response too large');
-  try{return JSON.parse(body);}catch{throw Error('Public Google feed did not return JSON');}
+  for(let attempt=0;attempt<5;attempt++){
+   const response=await fetchImpl(target.href,{headers:{accept:'application/json'},signal:AbortSignal.timeout(timeoutMs)});
+   assert.ok(response.ok,'Public Google feed is unavailable');
+   // Cap responses before JSON parsing; errors never include their body or URL.
+   assert.ok(!response.headers?.get('content-length')||Number(response.headers.get('content-length'))<=16*1024*1024,'Public feed response too large');
+   const body=await response.text();assert.ok(Buffer.byteLength(body)<=16*1024*1024,'Public feed response too large');
+   let reply;try{reply=JSON.parse(body);}catch{throw Error('Public Google feed did not return JSON');}
+   // The read-only service can be briefly locked by another reader. Retry only
+   // its exact busy envelope, never validation/source errors or unknown fields.
+   const busy=reply&&Object.keys(reply).sort().join()==='error,ok,v'&&reply.v===1&&reply.ok===false&&reply.error==='busy';
+   if(!busy)return reply;
+   assert.ok(attempt<4,'Public Google feed remained busy after five attempts');
+   await delayImpl(2000*2**attempt);
+  }
  };
  onStage('reading public trip catalog');
  const first=validateCatalog(await request({v:'1',catalog:'1'}));fresh(first.checkedAt);

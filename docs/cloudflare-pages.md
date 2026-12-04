@@ -68,6 +68,8 @@ required tests again using build compute rather than a model conversation.
 The Cloudflare command uses `--quiet`: each regression reports its name and
 status, and failures retain a bounded output tail. Feed retrieval/rendering logs
 identify their stage without printing private source data or endpoint values.
+Only the exact feed `busy` envelope receives bounded read retries (five attempts,
+2/4/8/16-second waits); source/schema/privacy failures still stop immediately.
 No paid plan, custom domain purchase or new Google project is required by this
 implementation. Existing external services retain their own quotas.
 

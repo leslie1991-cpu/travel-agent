@@ -40,6 +40,12 @@ activation changed only the visibility property; it performed no source or resul
 writes. Cloudflare publication is pending; do not describe Penang as live until
 its public build receipt and route have been verified.
 It enables no itinerary editor or result writer and invents no itinerary.
+Actual Google catalog and trip reads plus the Cloudflare builder subsequently
+passed for Japan, China and Penang (257 files); both active trip revisions stayed
+unchanged. This proves current feed/rendering readiness, not public deployment.
+The public site still needs its exact new receipt and Penang route checked.
+Build diagnostics now identify named regressions and feed stages while retaining
+all existing checks. The earlier Cloudflare failure cause remains unproven.
 
 ## Three-workbook validation, 4 December
 

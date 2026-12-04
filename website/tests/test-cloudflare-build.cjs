@@ -20,6 +20,25 @@ function mock({badTrip,badCatalog,changedCatalog,drafts=false,changedDrafts=fals
 };}
 (async()=>{
  const good=await load(endpoint,{fetchImpl:mock()});assert.equal(good.data.registry.length,1);assert.equal(good.data.trips.example.sections.overview.dataFeed.endpoint,endpoint);
+ // Retry only the documented read-only lock response, with a bounded delay.
+ const busy={v:1,ok:false,error:'busy'},response=body=>({ok:true,headers:{get:()=>null},text:async()=>JSON.stringify(body)});
+ for(const scope of ['catalog','example']){
+  const waits=[],seenBusy=[],normal=mock();let attempts=0;
+  const retried=await load(endpoint,{delayImpl:async ms=>waits.push(ms),fetchImpl:async url=>{
+   const p=new URL(url).searchParams,key=p.has('catalog')?'catalog':p.get('trip');
+   if(key===scope&&attempts++<2){seenBusy.push(url);return response(busy);}
+   return normal(url);
+  }});
+  assert.equal(retried.data.registry.length,1);assert.deepEqual(waits,[2000,4000]);assert.equal(seenBusy[0],seenBusy[1]);
+ }
+ let busyCalls=0;const exhaustedWaits=[];
+ await assert.rejects(load(endpoint,{delayImpl:async ms=>exhaustedWaits.push(ms),fetchImpl:async()=>{busyCalls++;return response(busy);}}),/busy after five attempts/);
+ assert.equal(busyCalls,5);assert.deepEqual(exhaustedWaits,[2000,4000,8000,16000]);
+ for(const body of [{v:1,ok:false,error:'source_changed'},{v:1,ok:false,error:'validation_blocked'},{...busy,unexpected:true},null]){
+  let calls=0;
+  await assert.rejects(load(endpoint,{delayImpl:async()=>assert.fail('Invalid responses must not retry'),fetchImpl:async()=>{calls++;return response(body);}}));
+  assert.equal(calls,1);
+ }
  await assert.rejects(load('https://example.org/feed',{fetchImpl:mock()}),/stable Google/);
  await assert.rejects(load(endpoint,{fetchImpl:mock({html:true})}),/JSON/);
  await assert.rejects(load(endpoint,{fetchImpl:mock({badTrip:{v:1,ok:false,error:'validation_blocked'}})}));
@@ -54,6 +73,8 @@ function mock({badTrip,badCatalog,changedCatalog,drafts=false,changedDrafts=fals
   assert.ok(fs.existsSync(path.join(output,'index.html')));assert.ok(fs.existsSync(path.join(output,'trips.json')));
   assert.equal(fs.existsSync(path.join(output,'scripts')),false);assert.equal(fs.existsSync(path.join(output,'.private')),false);
   const before=fs.readFileSync(path.join(output,'trips.json'),'utf8');
+  await assert.rejects(build({url:endpoint,output,assets,delayImpl:async()=>{},fetchImpl:async()=>response(busy)}),/busy after five attempts/);
+  assert.equal(fs.readFileSync(path.join(output,'trips.json'),'utf8'),before,'Exhausted busy retries preserve the last good output');
   assert.throws(()=>write(good,path.resolve(__dirname,'..'),{assets}),/Output must/);
   assert.throws(()=>write(good,path.resolve(__dirname,'../..'),{assets}),/Output must/);
   const unowned=path.join(dir,'personal');fs.mkdirSync(unowned);fs.writeFileSync(path.join(unowned,'keep.txt'),'keep');
