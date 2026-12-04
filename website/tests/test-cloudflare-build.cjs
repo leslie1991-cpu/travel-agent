@@ -1,15 +1,21 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {load,write}=require('../scripts/build-cloudflare.cjs'),{digest}=require('../scripts/itinerary-diff.cjs');
+const {load,write,build}=require('../scripts/build-cloudflare.cjs'),{digest}=require('../scripts/itinerary-diff.cjs');
 const {snapshot}=require('./fixtures/site.cjs'),{importTrip}=require('../scripts/import-website-data.cjs');
 const endpoint='https://script.google.com/macros/s/synthetic_cloudflare_feed_1234567890/exec';
 const now=()=>new Date().toISOString();
 const trip=require('../scripts/export-policy.cjs').projectExport({trips:{example:importTrip(snapshot().example,'example')}}).trips.example;trip.sections.overview.dataFeed={endpoint};
 const catalog=()=>({v:1,ok:true,checkedAt:now(),registry:[{key:'example',code:'TEST1',name:'Example',nameZh:'示例',flag:'',timezone:'Asia/Tokyo',href:'/'}],pastTrips:[]});
-const reply=data=>({v:1,ok:true,contract:1,trip:'example',revision:digest(data),checkedAt:now(),changedAt:now(),data});
-function mock({badTrip,badCatalog,changedCatalog,html=false}={}){let catalogs=0;return async url=>{
- const params=new URL(url).searchParams;let body;
- if(params.get('catalog')){catalogs++;body=badCatalog??catalog();if(changedCatalog&&catalogs===2)body.registry[0].name='New name';}
- else body=badTrip??reply(structuredClone(trip));
+const reply=(data,key='example')=>{const stamp=now();return {v:1,ok:true,contract:1,trip:key,revision:digest(data),checkedAt:stamp,changedAt:stamp,data};};
+const blankEntry={key:'blank',code:'BLANK',name:'Blank draft',nameZh:'草稿',flag:'',timezone:'Asia/Singapore',href:'/blank/'};
+const workbook=require('../scripts/new-trip-workbook.cjs'),profiles=require('../scripts/registry-users.cjs');
+const blankSpec={slug:'blank',code:'BLANK',name:'Blank draft',nameZh:'草稿',start:'2099-01-01',end:'2099-01-05',timezone:'Asia/Singapore',flag:'',participants:['avery']};
+const sharedProfiles={Users:[profiles.headers.Users,['avery','Avery','艾维','']],'Profile media':[profiles.headers['Profile media']]};
+const retrievedAt=now(),draftInput={trip:'blank',registry:[require('../scripts/registry-sheet.cjs').headers,workbook.registryRow(blankSpec,'synthetic-private-draft-workbook',retrievedAt)],sharedProfiles,sheets:workbook.prepare(blankSpec,sharedProfiles).sheets,retrievedAt};
+const blankTrip=require('../scripts/public-draft-trip.cjs').compile(draftInput,{endpoint,allowed:['blank']}).data;
+function mock({badTrip,badCatalog,changedCatalog,drafts=false,changedDrafts=false,badDraft,seen=[],html=false}={}){let catalogs=0;return async url=>{
+ const params=new URL(url).searchParams;seen.push(params.get('catalog')?'catalog':params.get('trip'));let body;
+ if(params.get('catalog')){catalogs++;body=badCatalog??catalog();if(drafts)body.drafts=[{...blankEntry}];if(changedCatalog&&catalogs===2)body.registry[0].name='New name';if(changedDrafts&&catalogs===2)body.drafts[0].name='Changed draft';}
+ else body=params.get('trip')==='blank'?(badDraft??reply(structuredClone(blankTrip),'blank')):(badTrip??reply(structuredClone(trip)));
  return {ok:true,headers:{get:()=>null},text:async()=>html?'<html>Sign in</html>':JSON.stringify(body)};
 };}
 (async()=>{
@@ -30,6 +36,15 @@ function mock({badTrip,badCatalog,changedCatalog,html=false}={}){let catalogs=0;
  const stale=reply(structuredClone(trip));stale.checkedAt='2020-01-01T00:00:00Z';
  await assert.rejects(load(endpoint,{fetchImpl:mock({badTrip:stale})}),/stale/);
  await assert.rejects(load(endpoint,{fetchImpl:mock({changedCatalog:true})}),/Registry changed/);
+ const seen=[];const withDraft=await load(endpoint,{fetchImpl:mock({drafts:true,seen})});
+ assert.deepEqual(seen,['catalog','example','blank','catalog']);
+ assert.deepEqual(withDraft.data.registry.map(e=>[e.key,e.href]),[['example','/'],['blank','/blank/']]);
+ assert.equal(withDraft.data.trips.blank.days.length,5);assert.ok(withDraft.data.trips.blank.days.every(d=>d.stops.length===0));
+ assert.equal(withDraft.data.trips.blank.sections.overview.quiz,undefined);assert.equal(withDraft.data.trips.blank.sections.overview.scheduleEditor,undefined);
+ await assert.rejects(load(endpoint,{fetchImpl:mock({drafts:true,changedDrafts:true})}),/Registry changed/);
+ await assert.rejects(load(endpoint,{fetchImpl:mock({drafts:true,badDraft:{v:1,ok:false,error:'not_ready'}})}));
+ const privateDraft=structuredClone(blankTrip);privateDraft.privateUsers=[{email:'private@example.invalid'}];
+ await assert.rejects(load(endpoint,{fetchImpl:mock({drafts:true,badDraft:reply(privateDraft,'blank')})}),/Unknown public trip/);
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'emilie-pages-'));
  try{
   const source=path.join(dir,'asset');fs.writeFileSync(source,'synthetic image');
@@ -48,6 +63,12 @@ function mock({badTrip,badCatalog,changedCatalog,html=false}={}){let catalogs=0;
   assert.throws(()=>write(good,output,{assets:[{source,relative:'../secret'}]}),/Unsafe/);
   assert.throws(()=>write(good,output,{assets:[{source,relative:'trips.json'}]}),/Generated/);
   assert.equal(fs.readFileSync(path.join(output,'trips.json'),'utf8'),before);
+  await assert.rejects(build({url:endpoint,output,assets,fetchImpl:mock({drafts:true,badDraft:{v:1,ok:false,error:'not_ready'}})}));
+  assert.equal(fs.readFileSync(path.join(output,'trips.json'),'utf8'),before,'Failed draft feed preserves the last good active-trip output');
+  const draftReceipt=write(withDraft,output,{assets,commit:'1'.repeat(40)});
+  assert.deepEqual(draftReceipt.trips,['example','blank']);
+  assert.ok(fs.existsSync(path.join(output,'blank/index.html')));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output,'trips.json'),'utf8')).trips.blank,blankTrip);
  }finally{fs.rmSync(dir,{recursive:true});}
  console.log('Cloudflare build: public feed/schema/privacy/identity/freshness validation, changing Registry refusal, isolated assets, and atomic last-good output passed. No deployment.');
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

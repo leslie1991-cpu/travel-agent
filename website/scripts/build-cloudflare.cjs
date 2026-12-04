@@ -43,15 +43,15 @@ async function load(url,{fetchImpl=fetch,timeoutMs=180000}={}){
  const first=validateCatalog(await request({v:'1',catalog:'1'}));fresh(first.checkedAt);
  const trips={},reads=[];
  // Existing Google service has a shared lock: keep requests sequential.
- for(const entry of first.registry){
+ for(const entry of [...first.registry,...(first.drafts??[])]){
   const reply=await request({v:'1',trip:entry.key});
   trips[entry.key]=validateTrip(reply,entry.key,base.href);reads.push({trip:entry.key,checkedAt:reply.checkedAt,revision:reply.revision});
  }
  const second=validateCatalog(await request({v:'1',catalog:'1'}));fresh(second.checkedAt);
- const content=c=>({registry:c.registry,pastTrips:c.pastTrips});
+ const content=c=>({registry:c.registry,pastTrips:c.pastTrips,...(c.drafts?{drafts:c.drafts}:{})});
  assert.equal(digest(content(first)),digest(content(second)),'Public Registry changed during build');
  const sourceVerifiedAt=reads.map(r=>r.checkedAt).sort()[0];
- const data={registry:second.registry,pastTrips:second.pastTrips,trips,
+ const data={registry:[...second.registry,...(second.drafts??[])],pastTrips:second.pastTrips,trips,
   updated:sourceVerifiedAt.slice(0,10),sourceVerified:true,sourceVerifiedAt,lastSuccessfulRefreshAt:sourceVerifiedAt,
   sourceDigest:digest({catalog:content(second),reads})};
  checkPrivacy(data,{includePublicFlightDetails:true});return {data,reads};

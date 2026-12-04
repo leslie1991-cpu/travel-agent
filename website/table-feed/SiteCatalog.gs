@@ -10,5 +10,5 @@ function tableSiteCatalog_(){
  // read Users, Profile media, service routes or source/state file contents.
  const rows=tableBatch_(registryId,['Trips']).Trips;
  for(const key of Object.keys(configs))if(key!=='demo'&&Object.prototype.hasOwnProperty.call(files,key))tableConfig_(key);
- return TableFeed.siteCatalog({rows,configs,files,registryId,checkedAt:new Date().toISOString()});
+ return TableFeed.siteCatalog({rows,configs,files,registryId,checkedAt:new Date().toISOString(),publicDrafts:typeof tablePublicDrafts_==='function'?tablePublicDrafts_():[]});
 }

@@ -41,6 +41,27 @@ for(const mutate of [
  x=>x.checkedAt='2026-12-04',
 ]){const invalid=structuredClone(result);mutate(invalid);assert.throws(()=>validateCatalog(invalid));}
 assert.equal(validateCatalog(result),result);
+const draftEntry={key:'draft',code:'DRAFT',name:'draft trip',nameZh:'示例行程',flag:'',timezone:'Asia/Singapore',href:'/draft/'};
+const withDrafts={...structuredClone(result),drafts:[draftEntry]};
+assert.equal(validateCatalog(withDrafts),withDrafts);
+for(const mutate of [
+ x=>{x.drafts[0].key='first';x.drafts[0].href='/first/';},
+ x=>x.drafts[0].code=x.registry[0].code,
+ x=>x.drafts[0].href='/',
+ x=>x.drafts[0].href='/../draft/',
+ x=>{x.drafts[0].key='demo';x.drafts[0].href='/demo/';},
+ x=>x.drafts[0].spreadsheet='private-workbook',
+ x=>x.drafts.push({...x.drafts[0]}),
+ x=>{x.drafts[0].key=x.pastTrips[0].key;x.drafts[0].href='/'+x.drafts[0].key+'/';},
+ x=>x.drafts=null,
+]){const invalid=structuredClone(withDrafts);mutate(invalid);assert.throws(()=>validateCatalog(invalid));}
+const draftInput=structuredClone(input);draftInput.rows[0]=require('../scripts/registry-sheet.cjs').headers;draftInput.rows=draftInput.rows.map((row,index)=>index?[...row,'','']:row);draftInput.rows[2][3]='2099-01-01';draftInput.rows[2][4]='2099-01-05';draftInput.rows[2][14]='2098-12-31T16:00:00Z';draftInput.rows[2][15]='2099-01-05T16:00:00Z';
+const opted=project({...draftInput,publicDrafts:['draft']});
+assert.deepEqual(opted.drafts,[draftEntry]);assert.deepEqual(opted.registry,result.registry);
+assert.ok(!Object.hasOwn(project(input),'drafts'),'Default discovery remains unchanged');
+assert.throws(()=>project({...input,publicDrafts:['unregistered']}));
+assert.throws(()=>project({...input,publicDrafts:['demo']}));
+assert.throws(()=>project({...input,publicDrafts:['missing']}));
 // Exercise the actual Apps Script helper: no write API or user/source reads exist
 // in this VM. Any attempted write or extra table read fails the check.
 const reads=[],validated=[];
@@ -51,6 +72,7 @@ const reply=context.tableSiteCatalog_();assert.deepEqual(reply.registry,result.r
 // runtime; Node-only success must not hide missing bundle exports/dependencies.
 const bundled={};vm.createContext(bundled);vm.runInContext(require('../scripts/apps-script-bundle.cjs').bundle('entity-table-feed','TableFeed',{discover:true}),bundled);
 assert.deepEqual(JSON.parse(JSON.stringify(bundled.TableFeed.siteCatalog(input))),result);
+assert.deepEqual(JSON.parse(JSON.stringify(bundled.TableFeed.siteCatalog({...draftInput,publicDrafts:['draft']}))),opted);
 console.log('Public site catalog: registered-only canonical trips, drafts/demo excluded, stable routes, archive path rejection, private metadata exclusion and actual read-only Apps Script helper passed.');
 // Actual generated validator + Google adapters + dispatcher, with read-only
 // synthetic Google boundaries. Catalog requests never touch state or locks.

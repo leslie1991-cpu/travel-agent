@@ -9,11 +9,13 @@ function safeFilename(filename){
 }
 function exact(value,keys){assert.ok(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===keys.slice().sort().join(),'Unknown catalog fields');}
 function validateCatalog(reply){
- exact(reply,['v','ok','checkedAt','registry','pastTrips']);assert.equal(reply.v,1);assert.equal(reply.ok,true);
+ exact(reply,['v','ok','checkedAt','registry','pastTrips',...(own(reply,'drafts')?['drafts']:[])]);assert.equal(reply.v,1);assert.equal(reply.ok,true);
  assert.ok(typeof reply.checkedAt==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(reply.checkedAt)&&Number.isFinite(Date.parse(reply.checkedAt)),'Invalid catalog read time');
  assert.ok(Array.isArray(reply.registry)&&reply.registry.length>0&&reply.registry.length<=5000&&Array.isArray(reply.pastTrips)&&reply.pastTrips.length<=5000,'Invalid catalog entries');
  const strings=(entry,keys)=>{for(const key of keys)assert.ok(typeof entry[key]==='string'&&entry[key].length<=1000&&!/[\x00-\x1f\x7f]/.test(entry[key]),'Invalid catalog metadata');};
- const registryRows=[['Slug','Trip code','Name (EN)','Name (中文)','Flag','Time zone','Spreadsheet ID'],...reply.registry.map((entry,index)=>{
+ const drafts=own(reply,'drafts')?reply.drafts:[];
+ assert.ok(Array.isArray(drafts)&&reply.registry.length+drafts.length<=5000,'Invalid draft catalog entries');
+ const registryRows=[['Slug','Trip code','Name (EN)','Name (中文)','Flag','Time zone','Spreadsheet ID'],...[...reply.registry,...drafts].map((entry,index)=>{
   exact(entry,['key','code','name','nameZh','flag','timezone','href']);strings(entry,['key','code','name','nameZh','flag','timezone','href']);
   assert.notEqual(entry.key,'demo','Demo is not public trip discovery');assert.equal(entry.href,index?'/'+entry.key+'/':'/','Invalid catalog route');
   return [entry.key,entry.code,entry.name,entry.nameZh,entry.flag,entry.timezone,'catalog-validation-'+index];
@@ -25,7 +27,7 @@ function validateCatalog(reply){
  })];
  readArchive(archiveRows,entries);return reply;
 }
-function project({rows,configs,files,registryId,checkedAt}){
+function project({rows,configs,files,registryId,checkedAt,publicDrafts=[]}){
  assert.ok(id(registryId),'Invalid shared Registry');
  assert.ok(typeof checkedAt==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(checkedAt)&&Number.isFinite(Date.parse(checkedAt)),'Invalid catalog read time');
  for(const value of [configs,files])assert.ok(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length<=5000,'Invalid catalog registration');
@@ -48,6 +50,8 @@ function project({rows,configs,files,registryId,checkedAt}){
   safeFilename(filename);
   return {key,code,name,nameZh,flag,month,filename};
  });
- return validateCatalog({v:1,ok:true,checkedAt,registry:activeTrips,pastTrips});
+ assert.ok(Array.isArray(publicDrafts),'Invalid public draft allowlist');
+ const drafts=publicDrafts.length?require('./public-draft-trip.cjs').catalog(rows,{allowed:publicDrafts,now:Date.parse(checkedAt)}):[];
+ return validateCatalog({v:1,ok:true,checkedAt,registry:activeTrips,pastTrips,...(drafts.length?{drafts}:{})});
 }
 module.exports={project,validateCatalog};

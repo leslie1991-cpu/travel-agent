@@ -30,6 +30,13 @@ Rendered browser QA and real shared saves on this origin remain unverified.
 The current Sites deployment remains unchanged. Hosting does not complete
 real-trip itinerary editing or PNG7 activation.
 
+Leslie subsequently requested visible PNG7 access. Optional public blank-draft
+projection is implemented with an explicit visibility allowlist, paired complete
+source reads, approved shared profiles and the existing renderer/release checks.
+Its Google activation and Cloudflare publication are pending; do not describe
+Penang as live until its public build receipt and route have been verified.
+It enables no itinerary editor or result writer and invents no itinerary.
+
 ## Three-workbook validation, 4 December
 
 The [validation record](three-workbook-validation.md) lists the workbooks, exact

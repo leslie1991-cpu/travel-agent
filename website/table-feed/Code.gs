@@ -15,6 +15,7 @@ function doGet(event){
    if(p.v!=='1'||p.catalog!=='1'||Object.keys(p).sort().join()!=='catalog,v'||all&&(Object.keys(all).sort().join()!=='catalog,v'||Object.keys(all).some(key=>!Array.isArray(all[key])||all[key].length!==1||all[key][0]!==p[key])))throw Error('invalid_request');
    return ContentService.createTextOutput(JSON.stringify(tableSiteCatalog_())).setMimeType(ContentService.MimeType.JSON);
   }
+  if(p?.trip&&typeof tablePublicDrafts_==='function'&&tablePublicDrafts_().includes(p.trip))return tablePublicDraft_(event);
   if(!p||Object.keys(p).some(k=>!['v','trip','revision','capabilities'].includes(k))||p.v!=='1'||p.revision!==undefined&&!/^[a-f0-9]{64}$/.test(p.revision)||!tableConfig_(p.trip)||p.capabilities!==undefined&&(p.capabilities!=='1'||p.revision!==undefined))throw Error('invalid_request');
   if(p.capabilities==='1'){
    reply={v:1,ok:true,trip:p.trip,capabilities:{sheetServices:typeof tableServiceCapability_==='function'?tableServiceCapability_():false}};

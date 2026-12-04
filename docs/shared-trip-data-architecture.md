@@ -108,6 +108,13 @@ through the existing authenticated editor. This creates a draft workbook, not a
 renderable trip or a new website. It needs no new Apps Script project, service
 deployment per trip or trip-specific code constant.
 
+Leslie's 4 December request to show PNG7 permits an explicit read-only blank
+draft exception: [public draft visibility](cloudflare-pages.md#explicit-blank-draft-visibility).
+It projects the actual calendar and approved participants through the shared
+renderer, retaining `Record type = draft` and leaving all write services off.
+Drafts remain excluded by default; an explicit visibility opt-in is separate
+from prepared source enrollment and cannot discard subsequently added content.
+
 1. **Check reader compatibility first.** Before appending any draft to Trips,
    verify that the installed feed, quiz and food Registry readers understand
    `Record type = draft` and exclude it from public menus and automatic service

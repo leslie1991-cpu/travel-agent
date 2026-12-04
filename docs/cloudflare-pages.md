@@ -94,6 +94,28 @@ Acknowledged shared results remain in Google; unsynced local progress, preferenc
 and check-in state do not automatically move between origins. Keep the old host
 available while users finish pending saves. Do not claim local-state migration.
 
+## Explicit blank-draft visibility
+
+Leslie requested that PNG7 appear on the site on 4 December. A separately opted-in
+blank draft may now be displayed without becoming a prepared trip or joining any
+write service. The feed's private `TABLE_PUBLIC_DRAFTS` list is the visibility
+switch; the Registry still owns its identity, dates and workbook mapping. The
+public catalog's optional `drafts` array contains public display metadata only.
+Unselected drafts and the fictional demo remain excluded.
+
+Each selected draft is read twice from its current compact workbook and shared
+profile directory. The existing blank-source compiler checks every section and
+refuses populated content that needs the full prepared-trip reader. Only the
+calendar, approved participant portraits and generic empty-state messages are
+rendered. There are no invented stops, bookings, restaurants or quiz questions.
+The normal public response digest/privacy/release and static-asset checks still
+apply. A draft does not acquire result writers or itinerary editing. Preparing
+real content requires the ordinary reviewed source enrollment; no future source
+content may be silently discarded by this blank-calendar projection.
+
+This is an explicit exception for read-only visibility, not a change to the
+default provisioning lifecycle or authorization to publish every draft.
+
 Record the actual Cloudflare deployment URL, code SHA, public source digest,
 hosting QA and previous successful deployment in the existing status/evidence
 record. `build-info.json` exposes the public build identity; it is not a browser
