@@ -3,6 +3,10 @@
 Leslie approved this principle: **make routine changes easy, make changes
 reversible, and ask only when there is a meaningful unresolved decision.**
 
+Follow [orchestration and continuous execution](../AGENTS.md#orchestration-and-continuous-execution):
+delegate independent work in parallel and continue unblocked work while resolving
+a genuine fork. Routine checkpoints are not reasons to stop.
+
 ## Decisions and approvals
 
 - Apply routine changes within the authorized task without another permission

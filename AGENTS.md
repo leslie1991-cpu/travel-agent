@@ -5,6 +5,30 @@ Read [instruction authority](docs/instruction-authority.md) for ownership, requi
 
 This repository contains travel-agent knowledge and the Emilie Travel application under `website/`. Treat reviewed GitHub commits as the application code source and Google Sheets as the travel data source. Verify that a GitHub commit is deployed before claiming it is live. Read GPT_Instructions.txt, Travel_Spreadsheet_Operating_Rules.md and relevant travel memory before trip work. Resolve current trips through the live Registry. Normal Chat reconciles booking evidence into Sheets; Codex renders the prepared Sheets data. Do not replace existing memory automation.
 
+## Orchestration and continuous execution
+
+Leslie's standing rule: the main agent is the orchestration and chat layer,
+delegating substantial independent work to subagents in parallel. Give each
+worker a bounded task, clear file/data ownership and acceptance criteria. Use
+independent review for substantial changes; avoid pointless delegation for small
+tasks. The main agent owns integration, conflict resolution, final validation
+and user communication. Coordinate overlapping edits, Sheet writes and
+deployments sequentially; parallelism never permits conflicting mutations.
+
+Continue until the full requested work is complete or a genuine unresolved fork
+blocks every remaining useful authorized path. A fork requires a user decision,
+unavailable access, missing source evidence or approval that cannot be resolved
+within existing authorization. One blocked lane is not a global blocker: ask the
+smallest necessary question and keep independent workers moving. Do not end a
+turn at routine checkpoints, passing tests, commits or pushes while useful work
+remains. Respect an explicit user request to pause; never imply work continues
+after the turn has ended.
+
+Delegation preserves the existing source responsibilities, privacy, preservation,
+authentication and publication limits. A release gate blocks the affected
+publication or write, not unrelated implementation. Do not bypass a gate, invent
+data, attempt Gmail access or resume restricted-access review to keep moving.
+
 ## Standing Sheets authorization
 
 Leslie's standing instruction: "u shuld go ahead and change sheets if deem fit". Make necessary Google Sheets edits within the active task without asking for routine confirmation or deferring edits to Work chat. Inspect current cells, preserve newer edits and existing itinerary requirements, reread every write, and run the relevant schema/privacy/preservation checks. Report the exact cells changed. A later explicit task-specific restriction takes precedence. This authorization does not waive the itinerary-removal rules below or authorize merging or publishing; publishing still requires an explicit instruction.
