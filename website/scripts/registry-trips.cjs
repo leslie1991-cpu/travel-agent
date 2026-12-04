@@ -26,7 +26,7 @@ function read(rows,{now=Date.now()}={}){
  const records=rows.slice(1).filter(row=>row.some(value=>value!==''&&value!=null)).map(row=>{
   assert.ok(row.length<=headers.length&&row.every(value=>value==null||typeof value==='string'),'Invalid combined Registry row');
   const [code,name,nameZh,start,end,storedStatus,websiteState,spreadsheet,filename,key,flag,timezone,month,recordType]=headers.map((_,i)=>row[i]??'');
-  assert.ok(['trip','archive'].includes(recordType),'Unknown Registry record type');
+  assert.ok(['trip','archive','draft'].includes(recordType),'Unknown Registry record type');
   assert.ok(['Past','Current','Upcoming','Unknown'].includes(storedStatus),'Invalid derived Registry status');
   assert.equal(websiteState,spreadsheet?'Sheet linked':filename?'Planner only':'Not added','Conflicting website availability summary');
   assert.ok(Boolean(start)===Boolean(end),'Incomplete trip date range');
@@ -36,8 +36,10 @@ function read(rows,{now=Date.now()}={}){
  });
  // Reuse the existing strict identity/duplicate rules. Runtime lists are views
  // of one source table, never two separately editable data owners.
- const legacy=legacyRows(records);
- const entries=readRegistryAllowEmpty(legacy.registry);readArchive(legacy.pastTrips,entries);
+ // Drafts reserve the same identity/workbook namespace as active trips. Only
+ // their public projection is withheld; they cannot bypass normal validation.
+ const identities=legacyRows(records.map(record=>record.recordType==='draft'?{...record,recordType:'trip'}:record));
+ const entries=readRegistryAllowEmpty(identities.registry);readArchive(identities.pastTrips,entries);
  return records;
 }
 function readRegistryAllowEmpty(rows){return rows.length===1?[]:readRegistry(rows);}

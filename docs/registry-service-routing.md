@@ -5,6 +5,21 @@ Service routes. Trip content, questions, restaurant options and media references
 stay in each trip workbook. This is shared connection metadata in the existing
 Registry, not another itinerary source. Image files remain GitHub assets.
 
+## Draft creation before service enrollment
+
+The existing authenticated editor can provision a blank trip with `createTrip`;
+the complete [new-trip lifecycle](shared-trip-data-architecture.md#blank-new-trip-lifecycle)
+owns that contract. It creates a reserved draft in Trips and an authoring workbook,
+not a Service routes row, source pin, feed baseline or result tab. Drafts are
+excluded from public menus and feed/quiz/food discovery while their identities
+remain reserved. Verify this compatibility in every installed public Registry
+reader before appending the first draft; rebuilding local code is not proof.
+
+After content preparation, enroll the trip through the reviewed source and
+service workflow below. The normal shared triggers can then discover it without
+per-trip code or another Google project. Draft creation must never auto-mark a
+route Reviewed, reset existing histories, enable scheduling or publish Sites.
+
 ## Service routes
 
 | Column | Meaning |
@@ -31,8 +46,9 @@ baseline or the release preservation/approval checks.
 ## Website importer
 
 `EMILIE_SOURCE_MODE=registry` makes `loadSheets` read canonical Trips and Service
-routes, derive the menu/archive views and load every registered trip through its
-reviewed entity route. It does not read Trip Registry, Past Trips or Website Data
+routes, derive the menu/archive views and load every active registered trip through
+its reviewed entity route. Reserved drafts do not enter this discovery. It does
+not read Trip Registry, Past Trips or Website Data
 as itinerary fallback. A missing/unreviewed route blocks the refresh, retaining
 the existing last-good output. Routing is read again after all trips load; source
 snapshots retain and hash the exact Registry metadata. Snapshot validation checks

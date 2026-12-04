@@ -100,6 +100,68 @@ Then verify that fresh Sheet edits render through the existing app, with real
 Google/service and browser checks. Keep PR #11 draft and external plugin sync
 pending; this design decision authorizes no merge or publication.
 
+## Blank new-trip lifecycle
+
+`website/scripts/new-trip-workbook.cjs` prepares the reusable authoring template;
+`website/itinerary-editor/NewTrip.gs` exposes its narrow `createTrip` operation
+through the existing authenticated editor. This creates a draft workbook, not a
+renderable trip or a new website. It needs no new Apps Script project, service
+deployment per trip or trip-specific code constant.
+
+1. **Check reader compatibility first.** Before appending any draft to Trips,
+   verify that the installed feed, quiz and food Registry readers understand
+   `Record type = draft` and exclude it from public menus and automatic service
+   discovery. Local parser support alone is insufficient. Drafts still reserve
+   their code, slug and workbook identity; they cannot collide with active or
+   historical records. Do not append a draft that an installed reader will reject.
+2. **Create one blank authoring workbook.** Supply the confirmed bilingual trip
+   name, code, slug, date range, timezone, optional flag and participant IDs. The
+   template creates Start plus the 14 standard functional tabs, containing 110
+   typed logical sections. Only dated Days records and ordered `planned`
+   participant references are populated. Cities, meals, flights, hotels, stops,
+   guides, quiz questions and asset choices stay unprepared; no dummy itinerary
+   is copied. There is no Source layout, reviewed manifest pin, Service routes
+   entry, result store or publication route yet. Start is a read-only orientation
+   summary, not another metadata or itinerary authority.
+3. **Keep identity shared.** Existing participants reference Registry Users.
+   Newly supplied people are added there once, with blank portrait references
+   until prepared, rather than creating a local People directory. A draft Trips
+   row records the new workbook and date summaries/verified UTC boundaries.
+   Travel status can be Upcoming, Current or Past independently of draft state;
+   dates do not activate the trip or certify attendance.
+4. **Prepare and review content.** Normal Chat supplies verified travel content
+   in the typed sections; assets remain GitHub files with Sheet references.
+   Complete the required bilingual records, daily meals/endpoints and source
+   evidence. Codex validates the complete source, builds its Source layout and
+   independently reviews the baseline and route pins. Follow the normal
+   [source activation sequence](entity-table-source.md#activation-sequence) and
+   [service routing contract](registry-service-routing.md#service-routes).
+   Changing a draft to an active trip record is part of that coordinated
+   enrollment, not a shortcut around review. Do not add a guessed finance query,
+   route or source digest merely to make the blank workbook render.
+5. **Activate only prepared capabilities.** Reviewed registration enables the
+   existing shared services without another per-trip code edit. Result headers
+   remain service-owned. Source readiness, actual acknowledged saves/read-back,
+   scheduling authentication/constraints and browser checks retain their own
+   gates. Building and publishing the existing Sites application is a separate
+   release step; a created workbook alone does not add a published page.
+
+Creation checks the actual Google administrator, not the selected public profile,
+and accepts only the bounded new-trip specification and explicitly supplied new
+users. It does not provide a generic Sheet writer. A durable attempt ID binds
+the exact request, reserves the slug and supports safe retries/read-back. Retry
+the same unchanged attempt after a confirmed recoverable failure; do not submit
+another request to create a replacement workbook. An uncertain create outcome
+stops for reconciliation rather than duplicating the workbook or overwriting
+newer edits. Existing trips, histories, results and source pins remain untouched.
+
+Formatting follows the shared palette, readable headers/wrapped text and zero
+frozen columns. Collapse Mandarin columns only where all relevant section
+headers agree; mixed English/Chinese columns remain visible. Formatting is a
+best-effort follow-up, and a successful creation may report `formatting: pending`.
+A cosmetic failure must not rerun provisioning or invalidate verified content.
+See [the blank compact template](compact-trip-layout.md#blank-template-for-new-trips).
+
 ## Registry trips
 
 Trips is the single editable trip list in the existing shared workbook. Menu
@@ -120,6 +182,8 @@ sections and filtered views derive from it, never from another editable owner.
 Keep supporting Slug, Flag, Time zone, Month and Record type columns to the
 right. They preserve routing, identity and existing historical provenance. They
 can be grouped/hidden in the human-facing Sheet, without deleting their data.
+Record type distinguishes active trip, historical archive and reserved draft;
+it is separate from date-derived travel status and website availability.
 
 Dates stay authoritative in each trip workbook. Status is derived in that trip's
 timezone: before its first date is Upcoming, its first through last dates are

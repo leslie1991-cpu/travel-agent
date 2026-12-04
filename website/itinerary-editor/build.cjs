@@ -6,6 +6,7 @@ const output=require('../scripts/apps-script-bundle.cjs').bundle('itinerary-edit
 fs.writeFileSync(path.join(directory,'Validators.gs'),output);
 fs.writeFileSync(path.join(directory,'Schedule.gs'),require('../scripts/apps-script-bundle.cjs').bundle('schedule-service','ImmediateSchedule'));
 fs.writeFileSync(path.join(directory,'TableSchedule.gs'),require('../scripts/apps-script-bundle.cjs').bundle('table-schedule','TableSchedule'));
+fs.writeFileSync(path.join(directory,'NewTripWorkbook.gs'),require('../scripts/apps-script-bundle.cjs').bundle('new-trip-workbook','NewTripWorkbook',{discover:true}));
 fs.writeFileSync(path.join(directory,'EntityTimeSchedule.gs'),require('../scripts/apps-script-bundle.cjs').bundle('entity-time-schedule','EntityTimeSchedule',{discover:true}));
 fs.writeFileSync(path.join(directory,'EntityStructural.gs'),require('../scripts/apps-script-bundle.cjs').bundle('entity-structural-service','EntityStructural',{discover:true}));
 const transitionSource=fs.readFileSync(path.join(root,'table-feed/ScheduleTransitions.gs'),'utf8').replace(/\btable([A-Z][A-Za-z0-9]*_)\b/g,'entityTable$1').replace(/\bTableFeed\b/g,'EntityStructural.source');
@@ -18,5 +19,5 @@ require('../scripts/apps-script-syntax.cjs').check(editorSources,'Authenticated 
 fs.writeFileSync(path.join(directory,'EntitySources.gs'),editorSources);
 fs.copyFileSync(path.join(root,'table-feed/TableSources.gs'),path.join(directory,'TableSources.gs'));
 fs.copyFileSync(require.resolve('core-js-pure/LICENSE'),path.join(directory,'URL-LICENSE.txt'));
-for(const file of ['Enrollment.gs','Activation.gs','EditorChoices.gs','DemoSnapshot.gs','Code.gs','Editor.html','ImmediateEditor.html','appsscript.json']) fs.copyFileSync(path.join(__dirname,file),path.join(directory,file));
+for(const file of ['Enrollment.gs','Activation.gs','EditorChoices.gs','DemoSnapshot.gs','NewTrip.gs','Code.gs','Editor.html','ImmediateEditor.html','appsscript.json']) fs.copyFileSync(path.join(__dirname,file),path.join(directory,file));
 console.log('Built owner editor with unchanged schema, importer, export and preservation modules.');

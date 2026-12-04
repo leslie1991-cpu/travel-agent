@@ -55,6 +55,24 @@ or published the Sites application. Google installation and local preview do not
 update the published build. Browser/host QA, real preference saves and the missing
 real scheduling facts remain separate requirements. Restricted review stays paused.
 
+## Blank new-trip provisioning
+
+The reusable blank-workbook builder and narrow `createTrip` handler are
+implemented in `new-trip-workbook.cjs` and the existing authenticated editor's
+NewTrip.gs. They prepare Start plus 14 domains/110 typed sections, dated Days
+and planned Registry participant references without inventing travel content.
+New people remain shared Registry Users. Trips reserves the new identity as a
+draft, outside live menus/discovery; no Service routes, source pins, result rows
+or itinerary activation are created by provisioning.
+
+Installed public Registry readers must support and exclude drafts before the
+first append. PNG7's actual workbook creation and read-back are pending; this
+implementation checkpoint does not claim that the trip exists or is renderable.
+Formatting is a retryable cosmetic follow-up. Content preparation, independent
+source review, service enrollment, real saves/browser checks and existing-site
+build/publication remain separate. See the
+[new-trip lifecycle](shared-trip-data-architecture.md#blank-new-trip-lifecycle).
+
 ## Earlier six-theme checkpoint
 
 The final local rerun after the six-theme cutover passed all 97 Node 24

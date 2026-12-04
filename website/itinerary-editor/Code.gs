@@ -82,10 +82,14 @@ function editorHttpRequest_(e) {
   const text=e.postData.contents;
   if(text.length<2||text.length>32768||Utilities.newBlob(text).getBytes().length>65536)throw Error('invalid_request');
   const value=JSON.parse(text);
-  if(value.v!==1||!['getEditor','choices','apply','undo','configureDemo','prepareDemo','activateDemo','timeChoices','getDemoSnapshot'].includes(value.action))throw Error('invalid_request');
+  if(value.v!==1||!['getEditor','choices','apply','undo','configureDemo','prepareDemo','activateDemo','timeChoices','getDemoSnapshot','createTrip'].includes(value.action))throw Error('invalid_request');
   if(value.action==='getEditor'||value.action==='choices'){
     editorHttpExact_(value,['v','action','trip']);
     if(typeof value.trip!=='string'||!(/^[a-z][a-z0-9-]{0,79}$/).test(value.trip))throw Error('invalid_request');
+  }else if(value.action==='createTrip'){
+    editorHttpExact_(value,['v','action','request']);
+    editorHttpExact_(value.request,['v','attempt','spec','newUsers']);
+    if(value.request.v!==1||typeof value.request.attempt!=='string'||!(/^[A-Za-z0-9-]{16,80}$/).test(value.request.attempt)||!Array.isArray(value.request.newUsers)||value.request.newUsers.length>4)throw Error('invalid_request');
   }else if(value.action==='getDemoSnapshot'){
     editorHttpExact_(value,['v','action','request']);
     editorHttpExact_(value.request,['v','trip']);
@@ -129,7 +133,8 @@ function doPost(e) {
   try{input=editorHttpRequest_(e);}catch(_){return editorHttpJson_({v:1,ok:false,error:'invalid_request'});}
   try{
     let result;
-    if(input.action==='configureDemo')result=configureDemoEnrollment(input.request);
+    if(input.action==='createTrip')result=createTrip(input.request);
+    else if(input.action==='configureDemo')result=configureDemoEnrollment(input.request);
     else if(input.action==='prepareDemo')result=prepareDemoEnrollment(input.request);
     else if(input.action==='activateDemo')result=activateDemoEnrollment(input.request);
     else if(input.action==='getDemoSnapshot')result=getDemoSnapshot(input.request);
@@ -143,6 +148,12 @@ function doPost(e) {
     return editorHttpJson_({v:1,ok:true,result});
   }catch(error){
     // Narrow administrative diagnostics use fixed codes, never raw source text.
+    if(input.action==='createTrip'){
+      const message=String(error&&error.message||'');
+      const known=['new_trip_not_configured','new_trip_administrator_required','new_trip_invalid_request','new_trip_invalid_user','new_trip_busy','new_trip_binding_changed','new_trip_attempt_conflict','new_trip_reservation_uncertain','new_trip_slug_reserved','new_trip_registry_invalid','new_trip_registry_conflict','new_trip_user_conflict','new_trip_template_invalid','new_trip_creation_uncertain','new_trip_workbook_changed','new_trip_workbook_unverified','new_trip_registry_changed','new_trip_registry_unverified'];
+      const code=known.includes(message)?message:/Specified permissions are not sufficient|Authorization is required|Required permissions:|does not have permission to perform/i.test(message)?'google_authorization_required':'operation_failed';
+      return editorHttpJson_({v:1,ok:false,error:code,retrySameRequest:true});
+    }
     if(['configureDemo','prepareDemo','activateDemo'].includes(input.action)){
       const message=String(error&&error.message||'');
       const known=['enrollment_not_configured','enrollment_administrator_required','enrollment_configuration_conflict','enrollment_policy_changed','enrollment_binding_changed','enrollment_source_changed','enrollment_source_not_ready','enrollment_existing_history_or_protection','enrollment_receipt_conflict','enrollment_history_changed','enrollment_protection_changed','activation_other_trip_enabled','activation_not_prepared','activation_receipt_conflict','activation_incomplete','activation_readiness_changed'];

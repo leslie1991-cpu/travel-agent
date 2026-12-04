@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {check}=require('../scripts/apps-script-syntax.cjs');
 function packageEditor(generated,directory){
- const files=['Validators.gs','Schedule.gs','TableSchedule.gs','EntityTimeSchedule.gs','EntityStructural.gs','TableSources.gs','EntitySources.gs','EntityTransitions.gs','Enrollment.gs','Activation.gs','EditorChoices.gs','DemoSnapshot.gs','Code.gs'];
+ const files=['Validators.gs','Schedule.gs','TableSchedule.gs','NewTripWorkbook.gs','EntityTimeSchedule.gs','EntityStructural.gs','TableSources.gs','EntitySources.gs','EntityTransitions.gs','Enrollment.gs','Activation.gs','EditorChoices.gs','DemoSnapshot.gs','NewTrip.gs','Code.gs'];
  const source=files.map(file=>fs.readFileSync(path.join(generated,file),'utf8')).join('\n\n');
  check(source,'Consolidated authenticated editor');
  if((source.match(/function doGet\(/g)||[]).length!==1||(source.match(/function doPost\(/g)||[]).length!==1)throw Error('Unexpected editor HTTP handlers');

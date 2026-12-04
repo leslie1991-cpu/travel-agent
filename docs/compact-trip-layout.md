@@ -28,6 +28,23 @@ excluded from website compilation.
 | Planning | Backups, deferred items and references |
 | Media | Asset URLs, captions, credits and sources |
 
+## Blank template for new trips
+
+New blank workbooks use the same 14 functional tabs plus a Start orientation
+sheet. The reusable template currently provides 110 typed sections, including
+optional supported families absent from the migrated 104-section Japan/China
+sources. This does not require rewriting those existing sources or their pins.
+Only the confirmed calendar and ordered `planned` Registry participant references
+are populated; all other sections begin with headings only. A blank template has
+no Source layout, active service route or renderable itinerary.
+
+Follow the [new-trip lifecycle](shared-trip-data-architecture.md#blank-new-trip-lifecycle)
+for authenticated retry-safe creation, Registry-only users, installed-reader draft
+compatibility, content review and later activation. Use the standard header
+palette, wrapped text, no frozen columns and safe default-collapsed Mandarin
+groups. Mixed-language columns stay visible. Cosmetic formatting can finish
+after creation; never create another workbook to retry formatting.
+
 ## Editing safely
 
 Each tab starts with its domain and editing instructions. Each table has a
