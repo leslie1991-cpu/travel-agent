@@ -51,7 +51,7 @@ Component contracts and shared style tokens supply the implementation details.
 
 Every recorded flight seat uses the same compact clickable seat control in both day and Bookings views, regardless of airline or layout availability. A verified layout opens the diagram; otherwise the same popup lists recorded assignments with a bilingual diagram-unavailable notice. Never infer a layout or turn known seats into plain text because layout metadata is missing. Missing seats retain the dotted Missing indicator. Follow flight-widget-standard.md.
 
-- Trip Overview includes one shared, north-up geographic route map with readable place labels, overnight-city night counts and a small zoomed-out regional locator at the lower left. Use existing licensed OpenStreetMap tiles as Leslie selected; retain visible attribution. Prepared `overview.routeMap` takes precedence. Otherwise derive city centres, overnight counts and mapped stops only from the current Sheet-backed weather locations, lodging dates and daily map references; city-centre markers never claim exact hotel addresses. Keep unverified connectors schematic, exclude stale original maps after schedule changes, label incomplete coverage and show an honest empty state for unplanned trips. Preserve all source records and handle labels, inset sizing and teardown through the shared renderer in both languages and themes. This replaces the earlier 156–228px map-only presentation for the requested whole-trip geographic overview: give labels and the locator enough room (280–390px, 320px on narrow phones), with a section title and a compact map legend/context. Keep duplicate stop-button lists and outer card borders absent.
+- Trip Overview includes one shared, north-up geographic route map with readable place labels, overnight-city night counts and a small zoomed-out regional locator at the lower left. Use existing licensed OpenStreetMap tiles as Leslie selected; retain visible attribution. Prepared `overview.routeMap` takes precedence. Otherwise derive city centres, overnight counts and mapped stops only from the current Sheet-backed weather locations, lodging dates and daily map references; city-centre markers never claim exact hotel addresses. Keep unverified connectors schematic, exclude stale original maps after schedule changes, label incomplete coverage and show an honest empty state for unplanned trips. Preserve all source records and handle labels, inset sizing and teardown through the shared renderer in both languages and themes. This replaces the earlier 156–228px map-only presentation for the requested whole-trip geographic overview: give labels and the locator enough room (210–292.5px, 240px on narrow phones, reduced 25% at Leslie’s request), with a section title and a compact map legend/context. Keep duplicate stop-button lists and outer card borders absent.
 
 - Leslie's instruction: “ban this sort of ranodm lines from happenign again”.
   Do not append loose helper/status sentences or implementation/storage captions
@@ -62,6 +62,12 @@ Every recorded flight seat uses the same compact clickable seat control in both 
   control and retain genuinely useful, unique itinerary exceptions. This is not
   permission to hide failures or remove source data. Apply the shared rule across
   trips, languages and views; cover known offenders with component regressions.
+
+The Overview route map keeps its title, compact legend and map attribution, without
+explanatory captions about north-up orientation, straight connectors, city-centre
+markers or a list of unmapped days. Retain internal coverage diagnostics and
+actionable map-loading errors. This explicit presentation choice supersedes the
+earlier requirement to display incomplete-coverage prose under the map.
 
 Cabin icons use distinct shapes: a basic angular upright seat for Economy,
 wider Premium Economy, a plush rounded lounge chair with broad arms for Business,

@@ -1066,6 +1066,12 @@ function checkCityGuide() {
   const region = { ...guide, id:'example-region', name:['Example Region','示例地区'], icon:'overview' };
   const topic = { ...guide, id:'example-craft', name:['Local craft','本地工艺'], shortName:['Craft','工艺'], icon:'pottery' };
   const config = { cityGuide:guide, regionGuide:region, topicGuides:[topic] }, before=JSON.stringify(config);
+  const extra = { ...guide, id:'example-food', name:['Local food','本地饮食'], icon:'food',
+    overview:['A fourth prepared article.','第四篇已准备文章。'], history:['The recipe has a regional history.','食谱具有地方历史。'],
+    culture:['Families share this dish.','家人共享这道菜。'], significance:['Its ingredients reflect the region.','食材体现当地特色。'],
+    knownFor:[['A local recipe','当地食谱']], facts:[['Traditions vary between towns.','各城镇传统有所不同。']],
+    sources:[{url:'https://example.org/food-history',label:['Food history','饮食历史']}] };
+  const extraConfig={...config,topicGuides:[topic,extra]},extraBefore=JSON.stringify(extraConfig);
   assert.equal(ctx.renderPlaceGuides(undefined),''); assert.equal(ctx.renderCityGuide(undefined),'');
   for(const language of ['en','zh-Hans']) {
     ctx.document.documentElement.lang=language;
@@ -1103,9 +1109,35 @@ function checkCityGuide() {
     assert.match(firstDay,/class="city-guide-extra"[^>]*aria-labelledby="place-guide-title-example-craft"/,'The third source article remains inside the second reading panel');
     for(const item of [guide,region,topic])assert.ok(firstDay.includes(item.name[language==='en'?0:1]),'All prepared reading content is retained');
     assert.equal((ctx.renderPlaceGuides(config).match(/ data-place-guide /g)??[]).length,3,'Later days keep three reading buttons');
+    const assertExtraContent=output=>{
+      const index=language==='en'?0:1;
+      assert.match(output,/class="city-guide-extra"[^>]*id="place-guide-panel-example-food"/,'A fourth article remains an accessible inline region, not a fourth button');
+      for(const field of ['name','overview','history','culture','significance'])assert.ok(output.includes(extra[field][index]),'Extra reading retains '+field+' in '+language);
+      for(const field of ['knownFor','facts'])assert.ok(output.includes(extra[field][0][index]),'Extra reading retains '+field+' in '+language);
+      assert.match(output,/https:\/\/example.org\/food-history/,'The additional article retains its own evidence link');
+      assert.ok(output.lastIndexOf('</button>')<output.indexOf('<section'),'Extra readings never interrupt the controls');
+      assert.doesNotMatch(output,/id="place-guide-trigger-example-food"/,'The fourth article does not create an unmatched or overflowing control');
+    };
+    const middleWithExtra=ctx.renderPlaceGuides(extraConfig);
+    assert.equal((middleWithExtra.match(/ data-place-guide /g)??[]).length,3,'A normal day with four source articles still has exactly three reading buttons');
+    assert.ok(middleWithExtra.indexOf('id="place-guide-panel-example-food"')>middleWithExtra.indexOf('id="place-guide-panel-example-craft"'),'Extra content follows the third article inside its panel');
+    assertExtraContent(middleWithExtra);
+    for(const boundary of [{firstDay:true},{lastDay:true}]){
+      const boundaryWithExtra=ctx.renderPlaceGuides(extraConfig,boundary);
+      assert.equal((boundaryWithExtra.match(/ data-place-guide /g)??[]).length,2,'A boundary day keeps two reading controls even with four source articles');
+      assert.equal((boundaryWithExtra.match(/data-launch-quiz/g)??[]).length,1,'The boundary quiz retains its first control');
+      for(const retained of [topic,extra])assert.ok(boundaryWithExtra.includes('class="city-guide-extra" id="place-guide-panel-'+retained.id+'"'),'Both additional boundary articles remain inline');
+      assertExtraContent(boundaryWithExtra);
+    }
     delete ctx.tripData.sections.overview.quiz;
     assert.equal((ctx.renderPlaceGuides(config,{firstDay:true}).match(/ data-place-guide /g)??[]).length,3,'Trips without a quiz retain every reading button');
     assert.equal((ctx.renderPlaceGuides(config,{lastDay:true}).match(/ data-place-guide /g)??[]).length,3,'Last-day no-quiz fallback retains the full reading row');
+    for(const boundary of [{},{firstDay:true},{lastDay:true}]){
+      const withoutQuiz=ctx.renderPlaceGuides(extraConfig,boundary);
+      assert.equal((withoutQuiz.match(/ data-place-guide /g)??[]).length,3,'No-quiz fallback has three buttons and retains additional source articles');
+      assert.doesNotMatch(withoutQuiz,/data-launch-quiz/);
+      assertExtraContent(withoutQuiz);
+    }
     assert.match(markup,/aria-controls="place-guide-panel-example-craft"/);
     assert.match(markup,/aria-labelledby="place-guide-trigger-example-craft"/);
     assert.doesNotMatch(markup,/<details class="city-guide"/, 'Expanded native details must not resize a button in the shared row');
@@ -1119,6 +1151,7 @@ function checkCityGuide() {
     ctx.togglePlaceGuide(buttons[2]); assert.ok(panels.every(item=>item.hidden));
   }
   assert.equal(JSON.stringify(config),before);
+  assert.equal(JSON.stringify(extraConfig),extraBefore,'Grouping additional reading articles never changes source content or ordering');
   ctx.document.documentElement.lang='en';
   assert.match(ctx.renderPlaceGuides({cityGuide:{...guide,name:['City <script>','示例城市']}}),/City &lt;script&gt;/);
   assert.match(sourceForFunction('show'), /renderPlaceGuides\(header,\{firstDay:/);

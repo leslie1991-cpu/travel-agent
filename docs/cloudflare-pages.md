@@ -15,6 +15,25 @@ respect explicit preview/draft/no-deployment limits, isolate unrelated work and
 verify the actual live receipt/routes. This permission does not make a local
 preview a deployment or waive missing release checks.
 
+## Automatic deployment route
+
+Use the existing native Cloudflare Workers Git integration as the single
+deployment route. After validating a routine requested change, commit and push
+it to the configured production branch (`feat/cloudflare-pages` during migration).
+Cloudflare then executes the guarded Wrangler build and publishes only if it
+succeeds. No Work Chat handover, manual Code.gs upload or second GitHub deployment
+workflow is needed for these website changes. Native Git credentials already
+belong to the existing integration; a local Cloudflare API token is not required
+to trigger a Git build.
+
+Verify that the push creates a Workers Builds check for the exact commit, then
+verify the actual live `build-info.json`, routes and affected served client.
+Do not infer automatic activation from historical manually retried builds alone.
+If the Git integration fails, retain the last successful deployment and report
+the actual build/check error. Do not create a duplicate deployment authority as
+a workaround. Switching production tracking to `main` still requires the
+coordinated branch-setting change described below.
+
 ## Data and build
 
 `node website/scripts/build-cloudflare.cjs` fetches the public Registry catalog

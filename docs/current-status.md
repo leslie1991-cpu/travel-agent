@@ -4,6 +4,28 @@ This is the status entry point for PR #11 development, updated 4 December 2026.
 Implementation, installed Google services, real source preparation and published
 website behavior are separate checkpoints. None alone proves full integration.
 
+## China day-banner and reading recheck, 5 December
+
+A fresh CN4 feed checked at `2026-12-04T22:22:33.225Z` passed the public response,
+digest, schema and privacy validators. All eight day headers were inspected.
+25–28 December, 30 December and 1 January reference existing full-width watercolor
+banner files. 29 December (Kinmen) and 31 December (Tulou) have neither a banner
+reference nor an approved matching day-banner asset; these remain unfinished.
+The direct image generator is unavailable in this session, and the imagegen
+skill's API/CLI fallback requires explicit user confirmation before use.
+
+27 December contains four retained articles. The shared local renderer now limits
+normal days to three reading buttons and places extra articles inside the final
+reading panel; first/final days keep the quiz plus two readings. No source article
+or source field was removed or changed. All eight days passed both-language
+render checks with exactly three controls per day and every article/title/source
+retained. Focused renderer, daily-topic, design and documentation checks passed.
+These are source/VM checks, not rendered-browser verification or publication.
+
+The fresh feed still places 27 December in Xiamen. The previously approved 1–2–4
+revision therefore remains source-preparation work, distinct from this display
+repair. No Sheet write, artwork generation or deployment occurred in this recheck.
+
 ## Cloudflare hosting preparation, 4 December
 
 PR #12 prepares the existing `travel-agent` Cloudflare Worker for static assets;
@@ -71,14 +93,15 @@ most recently ended trip. Focused date-boundary/routing, renderer and Cloudflare
 checks plus independent review cover the change. Full GitHub CI passed at
 `2d540e6` and final code `3bb98a8`. Quiz preflight explicitly selects the root-owned
 trip, preserving its per-trip checks after home becomes dynamic. Cloudflare build
-`4dca7878-c10d-4b07-be63-4d1e1055bd9f` failed at 14:32:52 UTC after approximately
-15 minutes. Its GitHub check exposes no failure reason. A subsequent direct audit at
+`4dca7878-c10d-4b07-be63-4d1e1055bd9f` succeeded at 14:32:03 UTC. A distinct
+short retry, `0be89fc9-421c-4324-8a39-d0c23bcade4f`, failed at 14:32:52 UTC;
+its GitHub check exposes no failure reason. A subsequent direct audit at
 14:37 UTC verified that the public receipt and served client actually identify
-`3bb98a8`: the deployment reached the live site despite the failed check status.
+`3bb98a8`, matching the successful build rather than the later failed retry.
 Automatic home selection **is live**, selecting China now, Penang from 2 January,
 and Japan after Penang ends. Explicit Japan selection and direct trip routes
 passed against the actual served code. Treat the public receipt/client as
-publication evidence and investigate the inconsistent Cloudflare check separately;
+publication evidence and investigate the separate failed retry;
 do not infer the failure cause from duration alone. Rendered-browser QA remains
 blocked by the existing managed policy.
 

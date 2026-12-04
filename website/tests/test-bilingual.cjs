@@ -36,7 +36,9 @@ for(const [index,day]of boundaryTrip.days.entries()){
  config.cityGuide=guide('city');config.regionGuide=guide('region');config.topicGuides=[guide('craft')];
 }
 const boundaryData=projectExport(boundaries);assert.equal(auditBilingual(boundaryData,template).findings.length,0,'Quiz plus two controls keeps all extra articles on the first and last days');
-assert.throws(()=>auditBilingual(boundaryData,template.replace('allGuides.slice(2)','[]')),/Daily topic panel absent/,'Retained nested articles remain mandatory');
+const droppedExtraReadings=template.replace('allGuides.slice(buttonLimit)','[]');
+assert.notEqual(droppedExtraReadings,template,'The retained-article mutation must change the current renderer');
+assert.throws(()=>auditBilingual(boundaryData,droppedExtraReadings),/Daily topic panel absent/,'Retained nested articles remain mandatory');
 assert.throws(()=>auditBilingual(boundaryData,template.replace('const quiz=firstDay||lastDay?','const quiz=firstDay?')),/Quiz launcher/,'The last-day quiz remains mandatory');
 
 // Mutation proof: returning translated stops instead of canonical source stops
