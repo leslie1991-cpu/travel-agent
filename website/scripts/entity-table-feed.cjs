@@ -72,12 +72,22 @@ function validateSourceState(value){
 // Explicitly installed, digest-bound source revisions are distinct from routine
 // refreshes. The owner reviews the exact comparison before installing a review;
 // current source can never authorize itself or reset the previous baseline.
-function reviewedMigration(first,second,baseline,review,{now=Date.now(),publicFlightDetails=false}={}){
+function validateMigrationReview(review){
  const keys=['version','trip','beforeManifest','afterManifest','beforeDigest','afterDigest','approval'];
- assert.ok(review&&Object.keys(review).sort().join()===keys.sort().join(),'Invalid migration review');
- assert.equal(review.version,1);assert.equal(review.trip,baseline.trip);
- assert.ok(review.approval&&review.approval.beforeDigest===review.beforeDigest&&review.approval.afterDigest===review.afterDigest&&typeof review.approval.approvedBy==='string'&&review.approval.approvedBy.trim()&&Number.isFinite(Date.parse(review.approval.approvedAt))&&Array.isArray(review.approval.changes),'Explicit migration authorization required');
+ assert.ok(review&&typeof review==='object'&&!Array.isArray(review)&&Object.keys(review).sort().join()===keys.sort().join(),'Invalid migration review');
+ assert.equal(review.version,1);assert.match(review.trip??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid migration trip');
  for(const key of ['beforeManifest','afterManifest','beforeDigest','afterDigest'])assert.match(review[key]??'',/^[a-f0-9]{64}$/,'Invalid migration digest');
+ const approval=review.approval;
+ assert.ok(approval&&Object.keys(approval).sort().join()===['beforeDigest','afterDigest','approvedBy','approvedAt','changes'].sort().join(),'Invalid migration approval fields');
+ assert.ok(approval.beforeDigest===review.beforeDigest&&approval.afterDigest===review.afterDigest&&typeof approval.approvedBy==='string'&&approval.approvedBy.trim()&&approval.approvedBy.length<=200&&typeof approval.approvedAt==='string'&&Number.isFinite(Date.parse(approval.approvedAt))&&Array.isArray(approval.changes)&&approval.changes.length<=2000,'Explicit migration authorization required');
+ const ids=new Set();
+ for(const change of approval.changes){
+  assert.ok(change&&Object.keys(change).sort().join()==='id,reason'&&typeof change.id==='string'&&change.id.trim()&&change.id.length<=500&&!ids.has(change.id)&&typeof change.reason==='string'&&change.reason.trim()&&change.reason.length<=4000,'Invalid or duplicate migration decision');ids.add(change.id);
+ }
+ return review;
+}
+function reviewedMigration(first,second,baseline,review,{now=Date.now(),publicFlightDetails=false}={}){
+ validateMigrationReview(review);assert.equal(review.trip,baseline.trip);
  validateSourceState(baseline);
  assert.equal(baseline.source.manifestDigest,review.beforeManifest,'Migration baseline layout changed');
  assert.equal(digest(baseline.source.tripSource),review.beforeDigest,'Migration baseline content changed');
@@ -95,4 +105,4 @@ function reviewedMigration(first,second,baseline,review,{now=Date.now(),publicFl
  enforcePreservation(report,review.approval);return b;
 }
 function response(value,trip,revision){if(value.source?.version===format)reader.validatePublic({trips:{[trip]:value.data}},{includePublicFlightDetails:value.publicFlightDetails===true});return legacy.response(value,trip,revision);}
-module.exports={format,describe,read,sourceLosses,prepare,reviewedMigration,validateSourceState,registrationTrips:require('./entity-feed-registration.cjs').trips,registrationPlan:require('./entity-feed-registration.cjs').plan,state:legacy.state,response,catalogDescribe:catalogs.describe,catalogRead:catalogs.read,manifestDigest:table=>digest(reader.readManifest(table)),compactGroups:(manifest,names)=>require('./workbook-compact.cjs').groupsFor(manifest.physical,names),compactRead:(manifest,sheets,names)=>require('./workbook-compact.cjs').split(manifest,sheets,names)};
+module.exports={format,describe,read,sourceLosses,prepare,reviewedMigration,validateMigrationReview,reviewDigest:review=>digest(validateMigrationReview(review)),tripSourceDigest:value=>digest(value.source.tripSource),validateSourceState,registrationTrips:require('./entity-feed-registration.cjs').trips,registrationPlan:require('./entity-feed-registration.cjs').plan,state:legacy.state,response,catalogDescribe:catalogs.describe,catalogRead:catalogs.read,manifestDigest:table=>digest(reader.readManifest(table)),compactGroups:(manifest,names)=>require('./workbook-compact.cjs').groupsFor(manifest.physical,names),compactRead:(manifest,sheets,names)=>require('./workbook-compact.cjs').split(manifest,sheets,names)};

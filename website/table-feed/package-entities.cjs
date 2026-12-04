@@ -5,8 +5,7 @@ function packageFeed(generated,directory,{migrationReview}={}){
  const files=['Validators.gs','TableSources.gs','Code.gs','Registration.gs','SourceMigration.gs'];
  let source=files.map(file=>fs.readFileSync(path.join(generated,file),'utf8')).join('\n\n');
  if(migrationReview){
-  const review=migrationReview,keys=['version','trip','beforeManifest','afterManifest','beforeDigest','afterDigest','approval'];
-  if(Object.keys(review).sort().join()!==keys.sort().join()||review.version!==1||!/^[a-z][a-z0-9-]{0,79}$/.test(review.trip)||!['beforeManifest','afterManifest','beforeDigest','afterDigest'].every(key=>/^[a-f0-9]{64}$/.test(review[key]??''))||!review.approval||review.approval.beforeDigest!==review.beforeDigest||review.approval.afterDigest!==review.afterDigest)throw Error('Invalid explicit migration review');
+  const review=require('../scripts/entity-table-feed.cjs').validateMigrationReview(migrationReview);
   source+='\n\n// Owner-installed exact source revision; contains no trip content.\nfunction tableInstalledMigration_(trip){const review='+JSON.stringify(review).replace(/</g,'\\u003c')+';return trip===review.trip?review:null;}\n';
  }
  check(source,'Combined entity feed');

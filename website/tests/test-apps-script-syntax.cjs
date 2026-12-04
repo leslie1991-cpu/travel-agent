@@ -22,6 +22,7 @@ try{
  assert.equal((source.match(/function doGet\(/g)||[]).length,1);
  assert.match(source,/function installTripRegistration\(/);assert.match(source,/function tableServiceCapability_\(/);
  assert.match(source,/function tableReviewedMigration_\(/);assert.doesNotMatch(source,/function tableInstalledMigration_\(/,'No approval is installed by default');
+ assert.match(source,/private-source-reviews-v1/);assert.match(source,/function tablePrivateReview_\(/,'Reusable review discovery is included without embedding a revision');
  assert.equal(receipt.codeSha256,crypto.createHash('sha256').update(source).digest('hex'));
  assert.equal(fs.readFileSync(path.join(target,'Setup.gs'),'utf8'),'Owner setup remains unchanged');assert.equal(fs.readFileSync(path.join(target,'baseline.json'),'utf8'),'Private baseline remains unchanged');
  assert.doesNotMatch(source,/PASTE_PRIVATE_FOLDER_ID|EMILIE_JAPAN_BASELINE_ID/,'Upgrade cannot include private initialization settings');
@@ -30,7 +31,7 @@ try{
  assert.equal((reviewedSource.match(/function tableInstalledMigration_\(/g)||[]).length,1);
  assert.match(reviewedSource,/reviewed-source-migration-v1/);check(reviewedSource,'Explicitly reviewed feed');
  assert.equal(reviewedReceipt.codeSha256,crypto.createHash('sha256').update(reviewedSource).digest('hex'));
- assert.throws(()=>packageFeed(generated,reviewedTarget,{migrationReview:{...review,approval:null}}),/Invalid explicit migration review/);
+ assert.throws(()=>packageFeed(generated,reviewedTarget,{migrationReview:{...review,approval:null}}),/Invalid migration approval fields/);
  assert.equal(fs.readFileSync(path.join(reviewedTarget,'Code.gs'),'utf8'),reviewedSource,'Invalid review must retain the usable package');
  const quizGenerated=path.join(generated,'quiz'),quizTarget=path.join(temp,'quiz-upgrade');fs.mkdirSync(quizGenerated);
  for(const file of ['Validators.gs','TableSources.gs','URL-LICENSE.txt'])fs.copyFileSync(path.join(generated,file),path.join(quizGenerated,file));

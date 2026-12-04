@@ -166,6 +166,55 @@ the original day/route records as immutable evidence. Neither competes with Plan
 This Google feed migration does not establish Sites publication, browser QA or
 matching quiz/food-service deployments. Plugin synchronization remains pending.
 
+## Reusable reviewed revisions
+
+The next reader upgrade implements `private-source-reviews-v1`. This capability
+is code-tested, not yet verified on the deployed Google endpoint. The prior
+owner-installed embedded review remains supported for the current installation.
+After this one reader upgrade, further reviewed itinerary revisions do not need
+their own Code.gs upload. Ordinary supported, non-destructive value edits keep
+using the existing strict refresh path without an approval file.
+
+For a structural or destructive revision, the authorized operator prepares the
+exact comparison and its existing user authorization, then places
+`table-feed-<slug>-migration-review.json` beside that trip's existing private
+feed-state file. This is operational approval evidence, not another trip-data
+source. All itinerary content still comes from the active Sheet. The review has
+exactly `version`, `trip`, `beforeManifest`, `afterManifest`, `beforeDigest`,
+`afterDigest` and `approval`; `version` is 1. The approval has exactly
+`beforeDigest`, `afterDigest`, `approvedBy`, `approvedAt` and `changes`, with unique
+`{id,reason}` decisions bound to the actual comparison. Never generate an approval
+merely by reading the current Sheet or invent an authorization.
+
+The reader discovers the folder from existing state. It requires one matching
+review file, PRIVATE sharing, the same individual owner for state/folder/review,
+and no other editors on those resources. Shared-drive ownership or collaborative
+approval editing is not supported by this path. File IDs are never public and
+there is no public migration-write endpoint or extra OAuth scope. The publisher
+must establish actual private-folder access; a local path is not a transfer.
+
+The reader validates two independent complete source reads against the review's
+exact before/after content and manifest digests, protects bookings, actual finance
+and existing media, and enforces the scoped preservation approval. Equal manifest
+digests are allowed for reviewed content-only changes. Pending reviews leave the
+old state intact while the source still matches the before version. Changed
+reviews, duplicate filenames, wrong owners and stale baseline digests fail closed.
+
+Before changing configuration/state, it rereads approval authority/content and
+archives both the original full state and approval in the private folder. A
+per-trip applied-review fingerprint prevents replay and allows subsequent routine
+refreshes while the consumed review remains in place. A caught write failure
+restores configuration, state and the previous fingerprint. Process termination
+across separate Drive/property writes still requires operator diagnosis; do not
+claim those APIs provide an atomic transaction or reset state to recover.
+
+For the next revision replace the pending review with a freshly reviewed exact
+comparison, retain all existing private archives, and update only the active
+Sheet source. The normal feed request applies a matching review under the same
+script lock. Google permission behavior, actual archive/read-back and host/browser
+refresh must be verified after deployment. This mechanism does not activate
+authenticated scheduling, result writers or Sites publication.
+
 ## Registry-driven trip registration
 
 The entity-feed package includes owner-only `registerPreparedTrips()` and

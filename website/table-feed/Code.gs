@@ -13,6 +13,7 @@ function doGet(event){
   if(p.capabilities==='1'){
    reply={v:1,ok:true,trip:p.trip,capabilities:{sheetServices:typeof tableServiceCapability_==='function'?tableServiceCapability_():false}};
    if(typeof tableInstalledMigration_==='function'&&tableInstalledMigration_(p.trip))reply.capabilities.reviewedSourceMigration='reviewed-source-migration-v1';
+   if(typeof tablePrivateReview_==='function')reply.capabilities.privateSourceReviews='private-source-reviews-v1';
    return ContentService.createTextOutput(JSON.stringify(reply)).setMimeType(ContentService.MimeType.JSON);
   }
   const lock=LockService.getScriptLock();if(!lock.tryLock(1000))throw Error('busy');

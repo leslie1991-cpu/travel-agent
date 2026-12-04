@@ -19,15 +19,47 @@ assert.throws(()=>feed.reviewedMigration(first,second,baseline,review,{...option
 const altered=clone(second);altered.tabs.Plan[1][altered.tabs.Plan[0].indexOf('Note')]='Unreviewed concurrent edit';assert.throws(()=>feed.reviewedMigration(first,altered,baseline,review,options),/content changed/);
 const finance=clone(first);finance.linkedFinance.byCategory.Flights+=1;const financeAfter=feed.read(finance,options),financeReview=reviewFor(financeAfter);assert.throws(()=>feed.reviewedMigration(finance,{...clone(finance),retrievedAt:second.retrievedAt},baseline,financeReview,options),/Protected booking\/finance/);
 const source=fs.readFileSync(require.resolve('../table-feed/SourceMigration.gs'),'utf8');
-function runtime({failStateWrite=false,archivePrivate=true,layout=first.manifestTable}={}){
- const config={manifestDigest:before.manifestDigest,workbook:book,manifestSheet:'Source layout'},props={TABLE_TRIPS:JSON.stringify({example:config})},initial=JSON.stringify(feed.state(baseline)),state={text:initial,archives:[],reads:0};
- const folder={getSharingAccess:()=> 'private',createFile:(name,text)=>{state.archives.push({name,text});return {getSharingAccess:()=>archivePrivate?'private':'public',getBlob:()=>({getDataAsString:()=>text})};}};
- let failed=false;const file={getBlob:()=>({getDataAsString:()=>state.text}),getParents:()=>({hasNext:()=>true,next:()=>folder}),setContent:text=>{if(failStateWrite&&!failed){failed=true;throw Error('write failed');}state.text=text;}};
- const context=vm.createContext({TableFeed:{...feed,reviewedMigration:(a,b,old,r,o)=>feed.reviewedMigration(a,b,old,r,{...o,now})},tableInstalledMigration_:()=>clone(review),PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v})},tableConfig_:()=>JSON.parse(props.TABLE_TRIPS).example,tableBatch_:()=>({'Source layout':layout}),tableReadConfig_:()=>clone(state.reads++===0?first:second),tablePolicy_:()=>true,DriveApp:{Access:{PRIVATE:'private'}},MimeType:{PLAIN_TEXT:'text/plain'}});vm.runInContext(source,context);
- return {state,props,initial,run:()=>context.tableReviewedMigration_('example',file,clone(feed.state(baseline)))};
+function runtime({failStateWrite=false,failMarkerWrite=false,archivePrivate=true,layout=first.manifestTable,privateReview=false,staleStateCapture=false,duplicate=false,reviewOwner='owner@example.test',reviewEditors=[],reviewAccess='private',raceReview=false,mutateReview=r=>r,storedBaseline=baseline,installed=true,sourceFirst=first,sourceSecond=second}={}){
+ const chosen=mutateReview(clone(review)),config={manifestDigest:storedBaseline.source.manifestDigest,workbook:book,manifestSheet:'Source layout'},props={TABLE_TRIPS:JSON.stringify({example:config})},initial=JSON.stringify(feed.state(storedBaseline)),state={text:initial,archives:[],reads:0,reviewReads:0};
+ const iterator=items=>{let index=0;return {hasNext:()=>index<items.length,next:()=>items[index++]};};
+ const owner=email=>({getEmail:()=>email}),authority={getOwner:()=>owner('owner@example.test'),getEditors:()=>[]};
+ const pending={...authority,getId:()=> 'pending-review',getOwner:()=>owner(reviewOwner),getEditors:()=>reviewEditors.map(owner),getSharingAccess:()=>reviewAccess,getBlob:()=>({getDataAsString:()=>{state.reviewReads++;return JSON.stringify(raceReview&&state.reviewReads>1?{...chosen,approval:{...chosen.approval,approvedBy:'A changed valid review'}}:chosen);}})};
+ const folder={...authority,getSharingAccess:()=> 'private',getFilesByName:()=>iterator(privateReview?duplicate?[pending,pending]:[pending]:[]),createFile:(name,text)=>{state.archives.push({name,text});return {getSharingAccess:()=>archivePrivate?'private':'public',getBlob:()=>({getDataAsString:()=>text})};}};
+ let failed=false,markerFailed=false;const file={...authority,getSharingAccess:()=> 'private',getBlob:()=>({getDataAsString:()=>{if(staleStateCapture)state.text=JSON.stringify({...JSON.parse(state.text),checkedAt:'2026-12-04T01:00:00Z'});return state.text;}}),getParents:()=>iterator([folder]),setContent:text=>{if(failStateWrite&&!failed){failed=true;throw Error('write failed');}state.text=text;}};
+ const properties={getProperty:k=>props[k]??null,setProperty:(k,v)=>{if(failMarkerWrite&&k.startsWith('TABLE_REVIEW_APPLIED_')&&!markerFailed){markerFailed=true;throw Error('marker failed');}props[k]=v;},deleteProperty:k=>delete props[k]};
+ const context=vm.createContext({TableFeed:{...feed,reviewedMigration:(a,b,old,r,o)=>feed.reviewedMigration(a,b,old,r,{...o,now})},...(installed?{tableInstalledMigration_:()=>clone(review)}:{}),PropertiesService:{getScriptProperties:()=>properties},tableConfig_:()=>JSON.parse(props.TABLE_TRIPS).example,tableBatch_:()=>({'Source layout':layout}),tableReadConfig_:()=>clone(state.reads++%2===0?sourceFirst:sourceSecond),tablePolicy_:()=>true,DriveApp:{Access:{PRIVATE:'private'}},MimeType:{PLAIN_TEXT:'text/plain'}});vm.runInContext(source,context);
+ return {state,props,initial,run:()=>context.tableReviewedMigration_('example',file,clone(JSON.parse(state.text)))};
 }
-const good=runtime();assert.equal(good.run().revision,after.revision);assert.equal(good.state.archives.length,1);assert.equal(good.state.archives[0].text,good.initial);assert.equal(JSON.parse(good.props.TABLE_TRIPS).example.manifestDigest,review.afterManifest);
+const good=runtime();assert.equal(good.run().revision,after.revision);assert.equal(good.state.archives.length,2);assert.equal(good.state.archives[0].text,good.initial);assert.deepEqual(JSON.parse(good.state.archives[1].text),review);assert.equal(JSON.parse(good.props.TABLE_TRIPS).example.manifestDigest,review.afterManifest);assert.equal(good.run(),null,'Installed review is idempotent');
 const waiting=runtime({layout:before.manifestTable});assert.equal(waiting.run(),null);assert.equal(waiting.state.text,waiting.initial);assert.equal(waiting.state.reads,0);
-const failure=runtime({failStateWrite:true});assert.throws(failure.run,/write failed/);assert.equal(failure.state.text,failure.initial);assert.equal(JSON.parse(failure.props.TABLE_TRIPS).example.manifestDigest,review.beforeManifest);
-const publicArchive=runtime({archivePrivate:false});assert.throws(publicArchive.run,/archive_unverified/);assert.equal(publicArchive.state.text,publicArchive.initial);assert.equal(JSON.parse(publicArchive.props.TABLE_TRIPS).example.manifestDigest,review.beforeManifest);
-console.log('Reviewed source migration: exact authorization/digests, fresh independent reads, strict current schema, concurrent-edit rejection, protected bookings/finance/media, private rollback archive and transactional failure recovery passed.');
+for(const [settings,message]of [[{failStateWrite:true},/write failed/],[{failMarkerWrite:true},/marker failed/],[{archivePrivate:false},/archive_unverified/]]){
+ const failure=runtime(settings);assert.throws(failure.run,message);assert.equal(failure.state.text,failure.initial);assert.equal(JSON.parse(failure.props.TABLE_TRIPS).example.manifestDigest,review.beforeManifest);assert.equal(failure.props.TABLE_REVIEW_APPLIED_example,undefined);
+}
+const dynamic=runtime({privateReview:true,installed:false});assert.equal(dynamic.run().revision,after.revision);assert.equal(dynamic.state.archives.length,2);assert.equal(dynamic.run(),null,'Consumed private review does not replay or block ordinary refresh');assert.equal(dynamic.state.reads,2);
+for(const [settings,message]of [
+ [{duplicate:true},/ambiguous_migration_review/],
+ [{reviewOwner:'other@example.test'},/authority_invalid/],
+ [{reviewEditors:['other@example.test']},/authority_invalid/],
+ [{reviewAccess:'public'},/state_not_private/],
+ [{raceReview:true},/review_changed/],
+ [{mutateReview:r=>({...r,trip:'other'})},/wrong_trip/],
+ [{mutateReview:r=>({...r,beforeDigest:'e'.repeat(64),approval:{...r.approval,beforeDigest:'e'.repeat(64)}})},/baseline_changed/],
+ [{mutateReview:r=>({...r,unexpected:true})},/Invalid migration review/]
+]){
+ const bad=runtime({privateReview:true,installed:false,...settings});assert.throws(bad.run,message);assert.equal(bad.state.text,bad.initial);assert.equal(JSON.parse(bad.props.TABLE_TRIPS).example.manifestDigest,review.beforeManifest);assert.equal(bad.state.archives.length,0);
+}
+const staleCapture=runtime({privateReview:true,installed:false,staleStateCapture:true});assert.throws(staleCapture.run,/baseline_changed/);assert.equal(staleCapture.state.archives.length,0,'A saved state changed before capture cannot be overwritten');
+for(const mutate of [r=>r.approval.force=true,r=>r.approval.changes=[{id:'x',reason:'reason'},{id:'x',reason:'duplicate'}],r=>r.approval.changes=[{id:'x',reason:''}],r=>r.approval.changes=[{id:'x',reason:'valid',force:true}],r=>r.trip='../wrong']){
+ const bad=clone(review);mutate(bad);assert.throws(()=>feed.validateMigrationReview(bad));
+}
+// Reuse an existing optional leaf: a destructive content edit can retain the
+// exact source layout, so manifest equality must not suppress review handling.
+const sameFirst=clone(before);sameFirst.retrievedAt=first.retrievedAt;
+sameFirst.tabs.Guides[2][5]='';sameFirst.tabs.Guides[2][6]='';
+const sameSecond={...clone(sameFirst),retrievedAt:second.retrievedAt},sameAfter=feed.read(sameFirst,options),sameReview=reviewFor(sameAfter);
+assert.equal(sameReview.beforeManifest,sameReview.afterManifest);
+assert.throws(()=>feed.prepare(sameFirst,sameSecond,baseline,options),/Unapproved/);
+const same=runtime({privateReview:true,installed:false,layout:before.manifestTable,sourceFirst:sameFirst,sourceSecond:sameSecond,mutateReview:()=>sameReview});
+assert.equal(same.run().revision,sameAfter.revision,'Same-layout reviewed content changes apply');assert.equal(same.run(),null);
+const sameWaiting=runtime({privateReview:true,installed:false,layout:before.manifestTable,sourceFirst:{...clone(before),retrievedAt:first.retrievedAt},sourceSecond:{...clone(before),retrievedAt:second.retrievedAt},mutateReview:()=>sameReview});assert.equal(sameWaiting.run(),null);assert.equal(sameWaiting.state.archives.length,0,'Pending content review does not rewrite unchanged state');
+console.log('Reviewed source migration passed: independent strict reads, digest-bound owner-only private reviews, unchanged-layout edits, installed compatibility, review/state archives, idempotency, stale/wrong/duplicate/racing reviews, protected bookings/finance/media and transactional rollback. Google activation remains separate.');
