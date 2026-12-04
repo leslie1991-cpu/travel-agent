@@ -64,6 +64,17 @@ External source changes still require fresh final checks; never promise that a
 prompt alone guarantees an external service will succeed.
 
 ## Itinerary rules
+Follow [attraction preferences and revisions](docs/attraction-preference-workflow.md):
+retain individual explicit scores and separate must-dos privately in Sheets,
+derive statistics from the raw ratings, compare night allocations by feasibility
+and marginal benefit, and preserve displaced records. Leslie prefers a
+highlights-and-photographs visit rather than an automatic two or three hours at
+ordinary sights. Use the documented initial durations, allow longer for interest
+or companions, and never shorten meals or transport/border buffers to fit more.
+Structural itinerary changes require a coordinated reviewed source migration;
+keep active source/feed bindings unchanged until the installed reader supports it.
+External plugin synchronization remains pending until verified.
+
 Keep backup attractions in the trip Sheet's separate optional pool, with stable
 identities, source-owned candidate city/day windows, visit lengths, bilingual
 notes and evidence. They stay outside the active timeline until chosen through
@@ -220,6 +231,12 @@ holds stable references, order and explicit participation; do not infer identity
 or attendance. Past, Current and Upcoming derive from canonical trip dates in the
 trip timezone, with Unknown for missing dates. Old Trip Registry/Past Trips tabs
 are formula-only compatibility views; preserve their rows and reader compatibility.
+
+CN4's approved 4 December itinerary revision is active in the compact Sheets and
+read-only Google feed. Preferences and Plan history are private supporting tabs,
+excluded from the source manifest/public projection. Keep selected itinerary
+content in the functional sections; history is evidence, not an editable copy.
+Quiz/food result-reader compatibility and Sites publication remain separate.
 
 ## Lunch and dinner preferences
 

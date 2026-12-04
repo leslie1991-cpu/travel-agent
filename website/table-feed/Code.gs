@@ -12,6 +12,7 @@ function doGet(event){
   if(!p||Object.keys(p).some(k=>!['v','trip','revision','capabilities'].includes(k))||p.v!=='1'||p.revision!==undefined&&!/^[a-f0-9]{64}$/.test(p.revision)||!tableConfig_(p.trip)||p.capabilities!==undefined&&(p.capabilities!=='1'||p.revision!==undefined))throw Error('invalid_request');
   if(p.capabilities==='1'){
    reply={v:1,ok:true,trip:p.trip,capabilities:{sheetServices:typeof tableServiceCapability_==='function'?tableServiceCapability_():false}};
+   if(typeof tableInstalledMigration_==='function'&&tableInstalledMigration_(p.trip))reply.capabilities.reviewedSourceMigration='reviewed-source-migration-v1';
    return ContentService.createTextOutput(JSON.stringify(reply)).setMimeType(ContentService.MimeType.JSON);
   }
   const lock=LockService.getScriptLock();if(!lock.tryLock(1000))throw Error('busy');
@@ -19,6 +20,8 @@ function doGet(event){
    const file=tableFeedFile_(p.trip),old=JSON.parse(file.getBlob().getDataAsString());
    TableFeed.response(old,p.trip);
    TableFeed.validateSourceState(old);
+   const migrated=typeof tableReviewedMigration_==='function'?tableReviewedMigration_(p.trip,file,old):null;
+   if(migrated)return ContentService.createTextOutput(JSON.stringify(TableFeed.response(migrated,p.trip,p.revision))).setMimeType(ContentService.MimeType.JSON);
    const age=Date.now()-Date.parse(old.checkedAt);
    if(Number.isFinite(age)&&age>=0&&age<60000&&old.publicFlightDetails===tablePolicy_())return ContentService.createTextOutput(JSON.stringify(TableFeed.response(old,p.trip,p.revision))).setMimeType(ContentService.MimeType.JSON);
    const first=tableRead_(p.trip),second=tableRead_(p.trip);

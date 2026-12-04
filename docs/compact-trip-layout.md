@@ -3,10 +3,12 @@
 Japan and China each now use **14 functional data tabs**, containing all 104 typed logical
 tables as labelled sections. Each trip’s 104 superseded individual table tabs were
 removed after complete read-back, exact source/public/finance comparison and
-dependency checks. Japan has **25 tabs total** and China **27**, including retained finance, results,
+dependency checks. Japan has **25 tabs total** and China **29**, including retained finance, results,
 supplemental planning, status and compatibility tabs.
-This is a verified Sheets change and development-reader change, not a deployed
-Google service or live-site source switch. Both development importers use compact sections.
+Both development importers use compact sections. The Google read-only feed now
+uses them too; Sites publication and browser refresh verification remain separate.
+China's two additional tabs, Preferences and Plan history, are source-only and
+excluded from website compilation.
 
 | Editing tab | Related content |
 | --- | --- |
@@ -76,6 +78,8 @@ External plugin instruction synchronization remains pending.
 
 ## China verification
 
+The following consolidation evidence is historical, from 3 December.
+
 China uses the same 14 domains and section parser. Its latest Website Data and
 staged tables matched before migration. Both independent final reads preserve
 full-source `51d47e7daf75af167e3036b3e4166d3fa906e52d7fca2d3a198b338be6941901`
@@ -83,10 +87,25 @@ and public `412eb7de16355b96e1cab96e01fded318bb868fb798451c14d892c844054c208`.
 A temporary summary edit reached the renderer model, then was restored/read back.
 See [the China range audit](china-compact-ranges.json).
 
-China’s 13 supporting tabs include the same financial/planning/results/system
+China’s original 13 supporting tabs include the same financial/planning/results/system
 roles plus the existing Website Guide, Website Days and Website Stops views; it
 has no separate Finance export tab. Existing Website Data!M17 is retained exactly
 as literal finance JSON. Its original Finance Summary binding is unverified:
 consolidation does not establish automatic finance refresh. The original chart,
 source content, result history and formulas remain intact. Source layout!B23 and
 Status!A1:B40 were updated/read back; Data issues retains its existing findings.
+
+## Reviewed China itinerary revision · 4 December
+
+The approved itinerary revision keeps the same 104 logical sections across 14
+functional tabs. Preferences and Plan history bring the supporting count to 15.
+Ratings and the full preceding day/route records were saved and reread in those
+private tabs; they never enter the website model. Temporary transfer/rollback
+tabs were removed after the deployed reader accepted the exact revision.
+
+The current value-free range audit replaces the earlier consolidation ranges.
+Source layout!A1:B23 and the affected functional sections were copied together in
+one atomic operation. The feed's strict paired source reads, protected booking/
+finance/media checks and digest-bound preservation approval passed. Its returned
+public trip matches the reviewed renderer model exactly. Operational verification,
+quiz-service compatibility, browser QA and Sites publication remain separate.

@@ -142,9 +142,9 @@ the redundant local Trip Registry. Financial source tabs, supplemental planning
 and Quiz Results remain intact.
 
 Each trip now has 14 functional data tabs after deleting its 104 superseded
-individual tables. Japan has 25 tabs total, China 27. The reviewed Japan compact manifest digest is
+individual tables. Japan has 25 tabs total, China 29 (including two source-only planning/history tabs). The reviewed Japan compact manifest digest is
 `92328df8b689b24649e43992ce9c2b6c3588368c0b73d3dc7d8f66e3131639e3`.
-China’s digest is `d282775e0d3df68aada9e9fe63e406777f9bc7aaa5528f3e316d77a9a61aeefc`.
+China’s current digest is `528ea6d3e93f505173996708249092cde2947603b92081aff0e5074928eb0873`.
 Node reads complete quoted sheets and Google reads populated bounds; labelled
 section parsing preserves strict unknown-field validation and survives row
 insertion/section reordering without fixed ranges. Existing entity IDs/joins
@@ -152,9 +152,19 @@ still require reviewed structural changes. The deployed feed must migrate its
 reviewed baseline before adopting a new manifest; never reset history or bypass
 this check. See [the completed compact layout](compact-trip-layout.md).
 
-Apps Script deployment credentials and actual browser verification are external
-gates in the current development session. Source reads/writes work. Neither gate
-means the Sheets connector is unavailable. Plugin synchronization remains pending.
+The owner deployed the reviewed-source-migration reader on 4 December 2026.
+CN4's approved revision was copied atomically from temporary staging into the
+active sections and Source layout. The deployed reader accepted two complete
+source reads against the exact old/new full-source and manifest digests, archived
+its original private state and returned the exact reviewed public projection.
+Temporary staging tabs were removed. Normal refresh still rejects unreviewed
+structural changes; never initialize or reset an existing feed.
+
+The source-only Preferences and Plan history tabs are excluded from the manifest
+and public exports. The former retains individual ratings; the latter retains
+the original day/route records as immutable evidence. Neither competes with Plan.
+This Google feed migration does not establish Sites publication, browser QA or
+matching quiz/food-service deployments. Plugin synchronization remains pending.
 
 ## Registry-driven trip registration
 

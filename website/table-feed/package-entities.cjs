@@ -1,9 +1,14 @@
 // One-file upgrade for an existing feed. No setup, source data or saved state.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {check}=require('../scripts/apps-script-syntax.cjs');
-function packageFeed(generated,directory){
- const files=['Validators.gs','TableSources.gs','Code.gs','Registration.gs'];
- const source=files.map(file=>fs.readFileSync(path.join(generated,file),'utf8')).join('\n\n');
+function packageFeed(generated,directory,{migrationReview}={}){
+ const files=['Validators.gs','TableSources.gs','Code.gs','Registration.gs','SourceMigration.gs'];
+ let source=files.map(file=>fs.readFileSync(path.join(generated,file),'utf8')).join('\n\n');
+ if(migrationReview){
+  const review=migrationReview,keys=['version','trip','beforeManifest','afterManifest','beforeDigest','afterDigest','approval'];
+  if(Object.keys(review).sort().join()!==keys.sort().join()||review.version!==1||!/^[a-z][a-z0-9-]{0,79}$/.test(review.trip)||!['beforeManifest','afterManifest','beforeDigest','afterDigest'].every(key=>/^[a-f0-9]{64}$/.test(review[key]??''))||!review.approval||review.approval.beforeDigest!==review.beforeDigest||review.approval.afterDigest!==review.afterDigest)throw Error('Invalid explicit migration review');
+  source+='\n\n// Owner-installed exact source revision; contains no trip content.\nfunction tableInstalledMigration_(trip){const review='+JSON.stringify(review).replace(/</g,'\\u003c')+';return trip===review.trip?review:null;}\n';
+ }
  check(source,'Combined entity feed');
  const manifest=JSON.parse(fs.readFileSync(path.join(generated,'appsscript.json'),'utf8'));
  if(!manifest.oauthScopes.includes('https://www.googleapis.com/auth/spreadsheets.readonly')||manifest.oauthScopes.includes('https://www.googleapis.com/auth/spreadsheets'))throw Error('Unexpected feed spreadsheet permissions');

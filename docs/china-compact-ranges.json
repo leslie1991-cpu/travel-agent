@@ -1,13 +1,13 @@
 {
   "version": 1,
   "trip": "cn4",
-  "date": "2026-12-03",
+  "date": "2026-12-04",
   "physicalDataTabs": 14,
-  "totalWorkbookTabs": 27,
+  "totalWorkbookTabs": 29,
   "logicalTables": 104,
   "manifestSheet": "Source layout",
-  "manifestCellChanged": "B23",
-  "manifestDigest": "d282775e0d3df68aada9e9fe63e406777f9bc7aaa5528f3e316d77a9a61aeefc",
+  "manifestCellChanged": "A1:B23",
+  "manifestDigest": "528ea6d3e93f505173996708249092cde2947603b92081aff0e5074928eb0873",
   "sectionRangesAreAuditOnly": true,
   "runtimeBinding": "Section / End section labels; no fixed row offsets",
   "sections": [
@@ -34,70 +34,70 @@
       "table": "Artwork",
       "startRow": 17,
       "headerRow": 18,
-      "endRow": 28,
+      "endRow": 26,
       "columns": 10,
-      "dataRows": 9
+      "dataRows": 7
     },
     {
       "sheet": "Trip",
       "table": "Points",
-      "startRow": 30,
-      "headerRow": 31,
-      "endRow": 51,
+      "startRow": 28,
+      "headerRow": 29,
+      "endRow": 49,
       "columns": 8,
       "dataRows": 19
     },
     {
       "sheet": "Trip",
       "table": "Services",
-      "startRow": 53,
-      "headerRow": 54,
-      "endRow": 55,
+      "startRow": 51,
+      "headerRow": 52,
+      "endRow": 54,
       "columns": 5,
-      "dataRows": 0
+      "dataRows": 1
     },
     {
       "sheet": "Trip",
       "table": "Map Context",
-      "startRow": 57,
-      "headerRow": 58,
-      "endRow": 67,
+      "startRow": 56,
+      "headerRow": 57,
+      "endRow": 64,
       "columns": 9,
-      "dataRows": 8
+      "dataRows": 6
     },
     {
       "sheet": "Trip",
       "table": "Map Frame",
-      "startRow": 69,
-      "headerRow": 70,
-      "endRow": 88,
+      "startRow": 66,
+      "headerRow": 67,
+      "endRow": 84,
       "columns": 4,
-      "dataRows": 17
+      "dataRows": 16
     },
     {
       "sheet": "Trip",
       "table": "Route Map Points",
-      "startRow": 90,
-      "headerRow": 91,
-      "endRow": 92,
+      "startRow": 86,
+      "headerRow": 87,
+      "endRow": 88,
       "columns": 11,
       "dataRows": 0
     },
     {
       "sheet": "Trip",
       "table": "Route Point Dates",
-      "startRow": 94,
-      "headerRow": 95,
-      "endRow": 96,
+      "startRow": 90,
+      "headerRow": 91,
+      "endRow": 92,
       "columns": 4,
       "dataRows": 0
     },
     {
       "sheet": "Trip",
       "table": "Route Map Links",
-      "startRow": 98,
-      "headerRow": 99,
-      "endRow": 100,
+      "startRow": 94,
+      "headerRow": 95,
+      "endRow": 96,
       "columns": 8,
       "dataRows": 0
     },
@@ -178,259 +178,259 @@
       "table": "Climate Hours",
       "startRow": 68,
       "headerRow": 69,
-      "endRow": 76,
+      "endRow": 74,
       "columns": 28,
-      "dataRows": 6
+      "dataRows": 4
     },
     {
       "sheet": "Days",
       "table": "Step Context",
-      "startRow": 78,
-      "headerRow": 79,
-      "endRow": 81,
+      "startRow": 76,
+      "headerRow": 77,
+      "endRow": 79,
       "columns": 9,
       "dataRows": 1
     },
     {
       "sheet": "Days",
       "table": "Step Days",
-      "startRow": 83,
-      "headerRow": 84,
-      "endRow": 93,
+      "startRow": 81,
+      "headerRow": 82,
+      "endRow": 91,
       "columns": 6,
       "dataRows": 8
     },
     {
       "sheet": "Days",
       "table": "Step Stops",
-      "startRow": 95,
-      "headerRow": 96,
-      "endRow": 127,
+      "startRow": 93,
+      "headerRow": 94,
+      "endRow": 136,
       "columns": 8,
-      "dataRows": 30
+      "dataRows": 41
     },
     {
       "sheet": "Days",
       "table": "Step Parallel Dates",
-      "startRow": 129,
-      "headerRow": 130,
-      "endRow": 131,
+      "startRow": 138,
+      "headerRow": 139,
+      "endRow": 140,
       "columns": 4,
       "dataRows": 0
     },
     {
       "sheet": "Days",
       "table": "Step Aggregation",
-      "startRow": 133,
-      "headerRow": 134,
-      "endRow": 135,
+      "startRow": 142,
+      "headerRow": 143,
+      "endRow": 144,
       "columns": 9,
       "dataRows": 0
     },
     {
       "sheet": "Days",
       "table": "Walking Context",
-      "startRow": 137,
-      "headerRow": 138,
-      "endRow": 147,
+      "startRow": 146,
+      "headerRow": 147,
+      "endRow": 150,
       "columns": 12,
-      "dataRows": 8
+      "dataRows": 2
     },
     {
       "sheet": "Days",
       "table": "Walking Optional Stops",
-      "startRow": 149,
-      "headerRow": 150,
-      "endRow": 159,
+      "startRow": 152,
+      "headerRow": 153,
+      "endRow": 155,
       "columns": 4,
-      "dataRows": 8
+      "dataRows": 1
     },
     {
       "sheet": "Days",
       "table": "Walking Schedule",
-      "startRow": 161,
-      "headerRow": 162,
-      "endRow": 189,
+      "startRow": 157,
+      "headerRow": 158,
+      "endRow": 164,
       "columns": 6,
-      "dataRows": 26
+      "dataRows": 5
     },
     {
       "sheet": "Days",
       "table": "Map Walk",
-      "startRow": 191,
-      "headerRow": 192,
-      "endRow": 193,
+      "startRow": 166,
+      "headerRow": 167,
+      "endRow": 168,
       "columns": 4,
       "dataRows": 0
     },
     {
       "sheet": "Days",
       "table": "Map Markers",
-      "startRow": 195,
-      "headerRow": 196,
-      "endRow": 214,
+      "startRow": 170,
+      "headerRow": 171,
+      "endRow": 184,
       "columns": 6,
-      "dataRows": 17
+      "dataRows": 12
     },
     {
       "sheet": "Plan",
       "table": "Plan",
       "startRow": 4,
       "headerRow": 5,
-      "endRow": 36,
+      "endRow": 47,
       "columns": 12,
-      "dataRows": 30
+      "dataRows": 41
     },
     {
       "sheet": "Plan",
       "table": "Event Times",
-      "startRow": 38,
-      "headerRow": 39,
-      "endRow": 40,
+      "startRow": 49,
+      "headerRow": 50,
+      "endRow": 51,
       "columns": 5,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Cards",
-      "startRow": 42,
-      "headerRow": 43,
-      "endRow": 74,
+      "startRow": 53,
+      "headerRow": 54,
+      "endRow": 96,
       "columns": 21,
-      "dataRows": 30
+      "dataRows": 41
     },
     {
       "sheet": "Plan",
       "table": "Card Timing",
-      "startRow": 76,
-      "headerRow": 77,
-      "endRow": 108,
+      "startRow": 98,
+      "headerRow": 99,
+      "endRow": 141,
       "columns": 3,
-      "dataRows": 30
+      "dataRows": 41
     },
     {
       "sheet": "Plan",
       "table": "Card State",
-      "startRow": 110,
-      "headerRow": 111,
-      "endRow": 112,
+      "startRow": 143,
+      "headerRow": 144,
+      "endRow": 145,
       "columns": 3,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Card Walking",
-      "startRow": 114,
-      "headerRow": 115,
-      "endRow": 116,
+      "startRow": 147,
+      "headerRow": 148,
+      "endRow": 149,
       "columns": 32,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Card Walk Estimate",
-      "startRow": 118,
-      "headerRow": 119,
-      "endRow": 150,
+      "startRow": 151,
+      "headerRow": 152,
+      "endRow": 163,
       "columns": 4,
-      "dataRows": 30
+      "dataRows": 10
     },
     {
       "sheet": "Plan",
       "table": "Card Leg",
-      "startRow": 152,
-      "headerRow": 153,
-      "endRow": 154,
+      "startRow": 165,
+      "headerRow": 166,
+      "endRow": 167,
       "columns": 8,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Card Suggestions",
-      "startRow": 156,
-      "headerRow": 157,
-      "endRow": 158,
+      "startRow": 169,
+      "headerRow": 170,
+      "endRow": 171,
       "columns": 3,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Card Images",
-      "startRow": 160,
-      "headerRow": 161,
-      "endRow": 173,
+      "startRow": 173,
+      "headerRow": 174,
+      "endRow": 190,
       "columns": 4,
-      "dataRows": 11
+      "dataRows": 15
     },
     {
       "sheet": "Plan",
       "table": "Card Leg Icons",
-      "startRow": 175,
-      "headerRow": 176,
-      "endRow": 177,
+      "startRow": 192,
+      "headerRow": 193,
+      "endRow": 194,
       "columns": 4,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Card Leg Steps",
-      "startRow": 179,
-      "headerRow": 180,
-      "endRow": 181,
+      "startRow": 196,
+      "headerRow": 197,
+      "endRow": 198,
       "columns": 5,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Card Choices",
-      "startRow": 183,
-      "headerRow": 184,
-      "endRow": 185,
+      "startRow": 200,
+      "headerRow": 201,
+      "endRow": 202,
       "columns": 9,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Arrival Direction",
-      "startRow": 187,
-      "headerRow": 188,
-      "endRow": 189,
+      "startRow": 204,
+      "headerRow": 205,
+      "endRow": 206,
       "columns": 8,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Arrival Legs",
-      "startRow": 191,
-      "headerRow": 192,
-      "endRow": 193,
+      "startRow": 208,
+      "headerRow": 209,
+      "endRow": 210,
       "columns": 10,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Arrival Fallback",
-      "startRow": 195,
-      "headerRow": 196,
-      "endRow": 197,
+      "startRow": 212,
+      "headerRow": 213,
+      "endRow": 214,
       "columns": 5,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Day Actions",
-      "startRow": 199,
-      "headerRow": 200,
-      "endRow": 201,
+      "startRow": 216,
+      "headerRow": 217,
+      "endRow": 218,
       "columns": 8,
       "dataRows": 0
     },
     {
       "sheet": "Plan",
       "table": "Action Via",
-      "startRow": 203,
-      "headerRow": 204,
-      "endRow": 205,
+      "startRow": 220,
+      "headerRow": 221,
+      "endRow": 222,
       "columns": 4,
       "dataRows": 0
     },
@@ -439,36 +439,36 @@
       "table": "Journeys",
       "startRow": 4,
       "headerRow": 5,
-      "endRow": 40,
+      "endRow": 39,
       "columns": 14,
-      "dataRows": 34
+      "dataRows": 33
     },
     {
       "sheet": "Journeys",
       "table": "Journey Legs",
-      "startRow": 42,
-      "headerRow": 43,
-      "endRow": 95,
+      "startRow": 41,
+      "headerRow": 42,
+      "endRow": 83,
       "columns": 14,
-      "dataRows": 51
+      "dataRows": 40
     },
     {
       "sheet": "Journeys",
       "table": "Journey Meals",
-      "startRow": 97,
-      "headerRow": 98,
-      "endRow": 108,
+      "startRow": 85,
+      "headerRow": 86,
+      "endRow": 92,
       "columns": 12,
-      "dataRows": 9
+      "dataRows": 5
     },
     {
       "sheet": "Journeys",
       "table": "Journey Sources",
-      "startRow": 110,
-      "headerRow": 111,
-      "endRow": 147,
+      "startRow": 94,
+      "headerRow": 95,
+      "endRow": 106,
       "columns": 4,
-      "dataRows": 35
+      "dataRows": 10
     },
     {
       "sheet": "Flights",
@@ -538,43 +538,43 @@
       "table": "Stays",
       "startRow": 4,
       "headerRow": 5,
-      "endRow": 9,
+      "endRow": 10,
       "columns": 19,
-      "dataRows": 3
+      "dataRows": 4
     },
     {
       "sheet": "Stays",
       "table": "Stay Addresses",
-      "startRow": 11,
-      "headerRow": 12,
-      "endRow": 17,
+      "startRow": 12,
+      "headerRow": 13,
+      "endRow": 18,
       "columns": 3,
       "dataRows": 4
     },
     {
       "sheet": "Stays",
       "table": "Booking Hotel",
-      "startRow": 19,
-      "headerRow": 20,
-      "endRow": 22,
+      "startRow": 20,
+      "headerRow": 21,
+      "endRow": 23,
       "columns": 17,
       "dataRows": 1
     },
     {
       "sheet": "Stays",
       "table": "Hotel Private",
-      "startRow": 24,
-      "headerRow": 25,
-      "endRow": 27,
+      "startRow": 25,
+      "headerRow": 26,
+      "endRow": 28,
       "columns": 6,
       "dataRows": 1
     },
     {
       "sheet": "Stays",
       "table": "Hotel Requests",
-      "startRow": 29,
-      "headerRow": 30,
-      "endRow": 34,
+      "startRow": 30,
+      "headerRow": 31,
+      "endRow": 35,
       "columns": 3,
       "dataRows": 3
     },
@@ -583,126 +583,126 @@
       "table": "Guides",
       "startRow": 4,
       "headerRow": 5,
-      "endRow": 26,
+      "endRow": 29,
       "columns": 14,
-      "dataRows": 20
+      "dataRows": 23
     },
     {
       "sheet": "Attractions",
       "table": "Guide Sources",
-      "startRow": 28,
-      "headerRow": 29,
-      "endRow": 62,
+      "startRow": 31,
+      "headerRow": 32,
+      "endRow": 71,
       "columns": 6,
-      "dataRows": 32
+      "dataRows": 38
     },
     {
       "sheet": "Attractions",
       "table": "Guide Gallery",
-      "startRow": 64,
-      "headerRow": 65,
-      "endRow": 124,
+      "startRow": 73,
+      "headerRow": 74,
+      "endRow": 138,
       "columns": 8,
-      "dataRows": 58
+      "dataRows": 63
     },
     {
       "sheet": "Attractions",
       "table": "Guide Highlights",
-      "startRow": 126,
-      "headerRow": 127,
-      "endRow": 188,
+      "startRow": 140,
+      "headerRow": 141,
+      "endRow": 199,
       "columns": 14,
-      "dataRows": 60
+      "dataRows": 57
     },
     {
       "sheet": "Attractions",
       "table": "Highlight Assets",
-      "startRow": 190,
-      "headerRow": 191,
-      "endRow": 192,
+      "startRow": 201,
+      "headerRow": 202,
+      "endRow": 203,
       "columns": 8,
       "dataRows": 0
     },
     {
       "sheet": "Attractions",
       "table": "Guide Visits",
-      "startRow": 194,
-      "headerRow": 195,
-      "endRow": 203,
+      "startRow": 205,
+      "headerRow": 206,
+      "endRow": 214,
       "columns": 20,
       "dataRows": 7
     },
     {
       "sheet": "Attractions",
       "table": "Guide Booking",
-      "startRow": 205,
-      "headerRow": 206,
-      "endRow": 208,
+      "startRow": 216,
+      "headerRow": 217,
+      "endRow": 219,
       "columns": 14,
       "dataRows": 1
     },
     {
       "sheet": "Attractions",
       "table": "Guide Restaurants",
-      "startRow": 210,
-      "headerRow": 211,
-      "endRow": 212,
+      "startRow": 221,
+      "headerRow": 222,
+      "endRow": 223,
       "columns": 28,
       "dataRows": 0
     },
     {
       "sheet": "Attractions",
       "table": "Guide Shops",
-      "startRow": 214,
-      "headerRow": 215,
-      "endRow": 218,
+      "startRow": 225,
+      "headerRow": 226,
+      "endRow": 229,
       "columns": 8,
       "dataRows": 2
     },
     {
       "sheet": "Attractions",
       "table": "Guide Alternatives",
-      "startRow": 220,
-      "headerRow": 221,
-      "endRow": 223,
+      "startRow": 231,
+      "headerRow": 232,
+      "endRow": 234,
       "columns": 7,
       "dataRows": 1
     },
     {
       "sheet": "Attractions",
       "table": "Guide Notes",
-      "startRow": 225,
-      "headerRow": 226,
-      "endRow": 309,
+      "startRow": 236,
+      "headerRow": 237,
+      "endRow": 317,
       "columns": 6,
-      "dataRows": 82
+      "dataRows": 79
     },
     {
       "sheet": "Reading",
       "table": "Reading",
       "startRow": 4,
       "headerRow": 5,
-      "endRow": 30,
+      "endRow": 31,
       "columns": 19,
-      "dataRows": 24
+      "dataRows": 25
     },
     {
       "sheet": "Reading",
       "table": "Article Notes",
-      "startRow": 32,
-      "headerRow": 33,
-      "endRow": 115,
+      "startRow": 33,
+      "headerRow": 34,
+      "endRow": 122,
       "columns": 5,
-      "dataRows": 81
+      "dataRows": 87
     },
     {
       "sheet": "Reading",
       "table": "Article Sources",
-      "startRow": 117,
-      "headerRow": 118,
-      "endRow": 148,
+      "startRow": 124,
+      "headerRow": 125,
+      "endRow": 156,
       "columns": 6,
-      "dataRows": 29
+      "dataRows": 30
     },
     {
       "sheet": "Food choices",
@@ -790,97 +790,97 @@
       "table": "Checklist Items",
       "startRow": 4,
       "headerRow": 5,
-      "endRow": 19,
+      "endRow": 21,
       "columns": 26,
-      "dataRows": 13
+      "dataRows": 15
     },
     {
       "sheet": "Bookings",
       "table": "Checklist",
-      "startRow": 21,
-      "headerRow": 22,
-      "endRow": 24,
+      "startRow": 23,
+      "headerRow": 24,
+      "endRow": 26,
       "columns": 5,
       "dataRows": 1
     },
     {
       "sheet": "Bookings",
       "table": "Checklist Records",
-      "startRow": 26,
-      "headerRow": 27,
-      "endRow": 34,
+      "startRow": 28,
+      "headerRow": 29,
+      "endRow": 37,
       "columns": 5,
-      "dataRows": 6
+      "dataRows": 7
     },
     {
       "sheet": "Bookings",
       "table": "Checklist Documents",
-      "startRow": 36,
-      "headerRow": 37,
-      "endRow": 38,
+      "startRow": 39,
+      "headerRow": 40,
+      "endRow": 41,
       "columns": 7,
       "dataRows": 0
     },
     {
       "sheet": "Bookings",
       "table": "Checklist Restaurants",
-      "startRow": 40,
-      "headerRow": 41,
-      "endRow": 42,
+      "startRow": 43,
+      "headerRow": 44,
+      "endRow": 45,
       "columns": 28,
       "dataRows": 0
     },
     {
       "sheet": "Bookings",
       "table": "Checklist Categories",
-      "startRow": 44,
-      "headerRow": 45,
-      "endRow": 46,
+      "startRow": 47,
+      "headerRow": 48,
+      "endRow": 49,
       "columns": 3,
       "dataRows": 0
     },
     {
       "sheet": "Bookings",
       "table": "Checklist Rules",
-      "startRow": 48,
-      "headerRow": 49,
-      "endRow": 50,
+      "startRow": 51,
+      "headerRow": 52,
+      "endRow": 53,
       "columns": 4,
       "dataRows": 0
     },
     {
       "sheet": "Bookings",
       "table": "Booking Documents",
-      "startRow": 52,
-      "headerRow": 53,
-      "endRow": 54,
+      "startRow": 55,
+      "headerRow": 56,
+      "endRow": 57,
       "columns": 7,
       "dataRows": 0
     },
     {
       "sheet": "Bookings",
       "table": "Booking Receipts",
-      "startRow": 56,
-      "headerRow": 57,
-      "endRow": 62,
+      "startRow": 59,
+      "headerRow": 60,
+      "endRow": 65,
       "columns": 18,
       "dataRows": 4
     },
     {
       "sheet": "Bookings",
       "table": "Receipt Payments",
-      "startRow": 64,
-      "headerRow": 65,
-      "endRow": 70,
+      "startRow": 67,
+      "headerRow": 68,
+      "endRow": 73,
       "columns": 4,
       "dataRows": 4
     },
     {
       "sheet": "Bookings",
       "table": "Receipt Inclusions",
-      "startRow": 72,
-      "headerRow": 73,
-      "endRow": 78,
+      "startRow": 75,
+      "headerRow": 76,
+      "endRow": 81,
       "columns": 4,
       "dataRows": 4
     },
@@ -889,52 +889,52 @@
       "table": "Planning Items",
       "startRow": 4,
       "headerRow": 5,
-      "endRow": 6,
+      "endRow": 9,
       "columns": 10,
-      "dataRows": 0
+      "dataRows": 3
     },
     {
       "sheet": "Planning",
       "table": "Planning Sources",
-      "startRow": 8,
-      "headerRow": 9,
-      "endRow": 10,
+      "startRow": 11,
+      "headerRow": 12,
+      "endRow": 13,
       "columns": 4,
       "dataRows": 0
     },
     {
       "sheet": "Planning",
       "table": "Deferred Items",
-      "startRow": 12,
-      "headerRow": 13,
-      "endRow": 15,
+      "startRow": 15,
+      "headerRow": 16,
+      "endRow": 17,
       "columns": 11,
-      "dataRows": 1
+      "dataRows": 0
     },
     {
       "sheet": "Planning",
       "table": "Deferred Sources",
-      "startRow": 17,
-      "headerRow": 18,
-      "endRow": 19,
+      "startRow": 19,
+      "headerRow": 20,
+      "endRow": 21,
       "columns": 4,
       "dataRows": 0
     },
     {
       "sheet": "Planning",
       "table": "Backup Options",
-      "startRow": 21,
-      "headerRow": 22,
-      "endRow": 23,
+      "startRow": 23,
+      "headerRow": 24,
+      "endRow": 25,
       "columns": 15,
       "dataRows": 0
     },
     {
       "sheet": "Planning",
       "table": "Backup Dates",
-      "startRow": 25,
-      "headerRow": 26,
-      "endRow": 27,
+      "startRow": 27,
+      "headerRow": 28,
+      "endRow": 29,
       "columns": 4,
       "dataRows": 0
     },
@@ -943,9 +943,9 @@
       "table": "Media",
       "startRow": 4,
       "headerRow": 5,
-      "endRow": 96,
+      "endRow": 100,
       "columns": 6,
-      "dataRows": 90
+      "dataRows": 94
     }
   ],
   "deletedSupersededTabs": [
@@ -1054,5 +1054,9 @@
     "Migration Backup Dates",
     "Migration Media"
   ],
-  "retainedCompatibility": "Website Data unchanged for deployed dependencies and existing M17 finance value; not independently editable trip content"
+  "retainedCompatibility": "Website Data unchanged for deployed dependencies and existing M17 finance value; not independently editable trip content",
+  "privateSupportingTabs": [
+    "Preferences",
+    "Plan history"
+  ]
 }

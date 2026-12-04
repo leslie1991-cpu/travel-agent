@@ -5,6 +5,7 @@ fs.writeFileSync(path.join(directory,'Validators.gs'),require('../scripts/apps-s
 for(const file of ['Code.gs','appsscript.json'])fs.copyFileSync(path.join(__dirname,file),path.join(directory,file));
 fs.copyFileSync(path.join(__dirname,'EntitySources.gs'),path.join(directory,'TableSources.gs'));
 fs.copyFileSync(path.join(__dirname,'EntityRegistration.gs'),path.join(directory,'Registration.gs'));
+fs.copyFileSync(path.join(__dirname,'SourceMigration.gs'),path.join(directory,'SourceMigration.gs'));
 const feedManifest=JSON.parse(fs.readFileSync(path.join(directory,'appsscript.json')));
 feedManifest.oauthScopes.push('https://www.googleapis.com/auth/script.scriptapp');
 fs.writeFileSync(path.join(directory,'appsscript.json'),JSON.stringify(feedManifest,null,2)+'\n');

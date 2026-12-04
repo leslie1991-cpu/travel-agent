@@ -38,6 +38,7 @@ status notices everywhere.
 - [Attraction guide reading flow](attraction-guide-standard.md)
 - [Attraction photo standard](attraction-photo-standard.md)
 - [Complete-day itinerary review](itinerary-flow-review.md)
+- [Attraction preferences and itinerary revisions](attraction-preference-workflow.md)
 - [Shared traveller profile](user-profile-standard.md)
 - [About-page travel atlas](travel-atlas.md)
 - [Trip knowledge quizzes](trip-quiz-standard.md)

@@ -59,6 +59,13 @@ This is an EXAMPLE only. Confirm the actual current sheet.
 If evidence is pending rather than confirmed, do not falsely mark it confirmed. Put the precise state in Comments when a binary booking field cannot represent it.
 
 ## Daily meal planning
+Use [the attraction preference workflow](docs/attraction-preference-workflow.md)
+for private stable-ID ratings and coherent itinerary revisions. Keep a dated
+source-only history of displaced records and one active selected plan. A new
+hotel night is a separate unbooked requirement until confirmed. Rebind moved
+reading citations without changing their original text; preserve quiz result
+rows and coordinate fingerprint/catalog changes with deployed readers.
+
 Follow the canonical [daily lunch and dinner rule](docs/itinerary-flow-review.md#daily-lunch-and-dinner): preserve both meals on every day and branch, normally sit-down. Lunch and dinner each default to 90 minutes; users may shorten or lengthen either. A shorter meal gets nonblocking guidance, without a blanket 45-minute minimum or required exception evidence. Preserve genuine prepared booking/service/travel constraints and disclose changed durations. An explicit quick/takeaway lunch is a rare exception when an unavoidable short break prevents a proper meal. Unbooked meal times are flexible; coordinate connected schedule changes rather than dropping meals or activities. Use prepared source evidence, report missing arrangements, and preserve existing itinerary records and newer edits. Do not infer that a flight or tour provides a meal. External plugin synchronization remains pending until verified.
 
 ## Cost
