@@ -90,8 +90,13 @@ be outside the selected participants. Paying for someone else is valid. Profile
 selection does not grant permission to save financial records.
 
 Show the final amount for each included person before Save. Percentage entries
-must total exactly 100%; exact amounts must equal the bill. Shares support
-weights such as adult 1 and child 0.5. Zero-weight people have no allocation.
+use sliders that rebalance the other selected people/families proportionally,
+keeping an exact 100% total at two-decimal precision. Shares use +/− controls
+in half-share steps, with calculated percentages totaling 100%; existing
+fractional weights remain supported when editing. Participant controls use two compact boxes per row to reduce scrolling.
+Save is disabled with no
+participants or all-zero shares. Exact amounts must equal the bill. Zero-weight
+people have no allocation.
 For custom modes offer Enter by person / Enter by family. A family amount,
 percentage or weight is allocated equally across its selected members, with
 the resulting personal amounts visible before saving. Internal member shares

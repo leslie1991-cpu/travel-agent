@@ -82,7 +82,42 @@ function createExpenseUI(options) {
   preview();
  }
  function payerFields(){if(!modal.draft.multiple)return '';return state.people.map(p=>input(esc(personLabel(p.id)),'paid_'+p.id,modal.draft.payers[p.id]||'','inputmode="decimal"')).join('');}
- function splitFields(){const d=modal.draft;if(d.mode==='equal')return '<p class="expense-muted">'+tr('Each selected person or family gets one equal share.','每位已选成员或每个已选家庭各占相等的一份。')+'</p>';const units=d.basis==='person'?d.included:[...new Set(d.included.map(id=>state.people.find(p=>p.id===id).accountId))];return units.map(id=>input(esc(d.basis==='person'?personLabel(id):accountLabel(id))+(d.mode==='percent'?' (%)':''),'split_'+id,d.values[id]??(d.mode==='shares'?'1':''),'inputmode="decimal" required')).join('');}
+ function splitUnits(){const d=modal.draft;return d.basis==='person'?d.included:[...new Set(d.included.map(id=>state.people.find(p=>p.id===id).accountId))];}
+ function portions(total,weights){
+  const sum=weights.reduce((n,w)=>n+BigInt(w),BigInt(0)),denominator=sum||BigInt(weights.length||1);
+  const numerators=weights.map(w=>BigInt(total)*(sum?BigInt(w):BigInt(1))),base=numerators.map(n=>Number(n/denominator));
+  const order=numerators.map((n,i)=>({i,remainder:n%denominator})).sort((a,b)=>a.remainder===b.remainder?a.i-b.i:a.remainder>b.remainder?-1:1);
+  for(let n=total-base.reduce((a,b)=>a+b,0),i=0;i<n;i++)base[order[i].i]++;
+  return base;
+ }
+ function balancePercent(changed){
+  const d=modal.draft,units=splitUnits();if(!units.length)return;
+  const weights=units.map(id=>Math.max(0,Math.round(Number(d.values[id]||0)*100)));
+  if(changed&&units.includes(changed)){
+   const index=units.indexOf(changed),value=units.length===1?10000:Math.min(10000,weights[index]);
+   const others=portions(10000-value,weights.filter((_,i)=>i!==index));let next=0;
+   units.forEach((id,i)=>{d.values[id]=String((i===index?value:others[next++])/100);});
+  }else if(weights.reduce((a,b)=>a+b,0)!==10000){const values=portions(10000,weights);units.forEach((id,i)=>{d.values[id]=String(values[i]/100);});}
+ }
+ function splitFields(){
+  const d=modal.draft;if(d.mode==='equal')return '<p class="expense-muted">'+tr('Each selected person or family gets one equal share.','每位已选成员或每个已选家庭各占相等的一份。')+'</p>';
+  const units=splitUnits();if(d.mode==='percent')balancePercent();
+  if(d.mode==='exact')return units.map(id=>input(esc(d.basis==='person'?personLabel(id):accountLabel(id)),'split_'+id,d.values[id]??'','inputmode="decimal" required')).join('');
+  return '<p class="expense-muted">'+(d.mode==='percent'?tr('Move a slider; the others adjust to keep the total at 100%.','拖动滑块，其他比例会自动调整，合计始终为100%。'):tr('Use + or − to adjust shares. Percentages are calculated automatically.','用＋或－调整份数，百分比会自动计算。'))+'</p>'+units.map(id=>{
+   if(d.values[id]===undefined)d.values[id]='1';const name=esc(d.basis==='person'?personLabel(id):accountLabel(id));
+   return '<div class="expense-split-control">'+(d.mode==='percent'?'<label><span>'+name+'</span><input type="range" name="split_'+esc(id)+'" min="0" max="100" step="0.01" value="'+esc(d.values[id])+'"'+(units.length===1?' disabled':'')+'></label>':'<span>'+name+'</span><div class="expense-share-stepper">'+button('share-down','−','data-id="'+esc(id)+'" aria-label="'+esc(tr('Decrease shares for ','减少份数：')+(d.basis==='person'?personLabel(id):accountLabel(id)))+'"')+'<input type="hidden" name="split_'+esc(id)+'" value="'+esc(d.values[id])+'"><output data-share-count="'+esc(id)+'"></output>'+button('share-up','+','data-id="'+esc(id)+'" aria-label="'+esc(tr('Increase shares for ','增加份数：')+(d.basis==='person'?personLabel(id):accountLabel(id)))+'"')+'</div>')+'<output data-split-output="'+esc(id)+'"></output></div>';
+  }).join('')+'<p data-split-total role="status" aria-live="polite"></p>';
+ }
+ function updateSplitControls(){
+  const d=modal.draft;if(!['percent','shares'].includes(d.mode)){dialog.querySelector('[type="submit"]').disabled=busy;return;}
+  const units=splitUnits(),weights=units.map(id=>Math.round(Number(d.values[id]||0)*100)),total=weights.reduce((a,b)=>a+b,0),values=total?portions(10000,weights):units.map(()=>0);
+  for(const node of dialog.querySelectorAll('[name^="split_"]'))node.value=d.values[node.name.slice(6)];
+  for(const node of dialog.querySelectorAll('[data-split-output]')){const i=units.indexOf(node.dataset.splitOutput);node.textContent=(d.mode==='percent'?Number(d.values[units[i]]):values[i]/100).toFixed(2)+'%';}
+  for(const node of dialog.querySelectorAll('[data-share-count]'))node.textContent=d.values[node.dataset.shareCount];
+  for(const node of dialog.querySelectorAll('[data-expense-action="share-down"]'))node.disabled=busy||Number(d.values[node.dataset.id])<=0;
+  const host=dialog.querySelector('[data-split-total]');if(host)host.textContent=!units.length?tr('Select at least one participant.','请至少选择一位参与者。'):!total?tr('Add at least one share to continue.','请至少添加一份以继续。'):tr('Total: 100.00%','合计：100.00%');
+  dialog.querySelector('[type="submit"]').disabled=busy||!units.length||!total;
+ }
  function capture(){
   if(!modal||!dialog)return;const data=new FormData(dialog.querySelector('form')),d=modal.draft;
   if(modal.type==='expense'){
@@ -98,12 +133,13 @@ function createExpenseUI(options) {
  }
  function preview(){
   if(!dialog)return;
+  if(modal.type==='expense')updateSplitControls();
   if(modal.type==='expense'){const host=dialog.querySelector('[data-expense-preview]');try{const p=expensePayload(),a=api.allocate(state,p.total,p.split);host.innerHTML='<dl class="expense-breakdown">'+a.map(x=>'<div><dt>'+identity(x.personId)+'</dt><dd>'+esc(api.money(x.amount,p.currency,tr('en','zh-Hans')))+'</dd></div>').join('')+'</dl>';}catch(error){host.textContent=message(error);}}
   if(modal.type==='group'){const host=dialog.querySelector('[data-group-preview]');try{const d=modal.draft,group={id:d.id,name:[d.name,d.name],members:d.members,contactId:d.contactId},next=api.apply(state,{id:modal.requestId,revision:modal.revision,type:'group',payload:group});host.textContent=tr('Combined balance: ','合并余额：')+netLabel(api.balances(next,currency).accounts[d.id].net);}catch(error){host.textContent=message(error);}}
  }
- function onInput(){capture();preview();}
- function onChange(event){capture();if(modal.type==='expense'&&['mode','basis','included','multiple'].includes(event.target.name)){dialog.querySelector('[data-split-values]').innerHTML=splitFields();dialog.querySelector('[data-payers]').innerHTML=payerFields();}preview();}
- function onDialogClick(event){const control=event.target.closest('[data-expense-action]');if(!control)return;const action=control.dataset.expenseAction;if(action==='close'){close();return;}if(action==='reload'){reloadLedger();return;}if(action.startsWith('select-')){capture();const nodes=dialog.querySelectorAll('[name="included"]'),members=action==='select-group'?state.people.filter(p=>p.accountId===control.dataset.id).map(p=>p.id):[];const all=members.every(id=>modal.draft.included.includes(id));for(const input of nodes){if(action==='select-all')input.checked=true;if(action==='select-none')input.checked=false;if(members.includes(input.value))input.checked=!all;}capture();dialog.querySelector('[data-split-values]').innerHTML=splitFields();preview();}}
+ function onInput(event){capture();if(modal.type==='expense'&&modal.draft.mode==='percent'&&event.target.name?.startsWith('split_'))balancePercent(event.target.name.slice(6));preview();}
+ function onChange(event){if(event.target.type==='range'){onInput(event);return;}capture();if(modal.type==='expense'&&['mode','basis'].includes(event.target.name))modal.draft.values={};if(modal.type==='expense'&&['mode','basis','included','multiple'].includes(event.target.name)){dialog.querySelector('[data-split-values]').innerHTML=splitFields();dialog.querySelector('[data-payers]').innerHTML=payerFields();}preview();}
+ function onDialogClick(event){const control=event.target.closest('[data-expense-action]');if(!control)return;const action=control.dataset.expenseAction;if(action==='close'){close();return;}if(action==='reload'){reloadLedger();return;}if(action==='share-up'||action==='share-down'){if(busy)return;capture();const d=modal.draft,id=control.dataset.id;if(d.mode!=='shares'||!splitUnits().includes(id))return;d.values[id]=String(Math.max(0,Math.round(Number(d.values[id])*100)+(action==='share-up'?50:-50))/100);preview();return;}if(action.startsWith('select-')){capture();const nodes=dialog.querySelectorAll('[name="included"]'),members=action==='select-group'?state.people.filter(p=>p.accountId===control.dataset.id).map(p=>p.id):[];const all=members.every(id=>modal.draft.included.includes(id));for(const input of nodes){if(action==='select-all')input.checked=true;if(action==='select-none')input.checked=false;if(members.includes(input.value))input.checked=!all;}capture();dialog.querySelector('[data-split-values]').innerHTML=splitFields();preview();}}
  async function reloadLedger(){
   if(busy)return;capture();notice='';const savedRequest=modal?.requestId;if(!await load())return;
   if(modal){const recorded=state.requests.find(r=>r.id===savedRequest);let currentPayload;try{currentPayload=JSON.stringify(mutation());}catch{}if(recorded&&recorded.payload===currentPayload){close();notice=tr('Your previous save is already recorded.','上次保存的记录已存在。');render();return;}modal.revision=state.revision;modal.requestId=uid();renderDialog();dialog.querySelector('.expense-error').textContent=recorded?tr('Your previous save is recorded. Your newer edits are still here; review them before saving again.','上次保存的记录已存在，较新的修改仍保留在此，请检查后再保存。'):tr('Ledger reloaded. Review your entry before saving again.','账本已重新加载，请检查输入后再保存。');}
@@ -128,7 +164,7 @@ function createExpenseUI(options) {
   try{
    const {type,payload}=mutation(),request={id:modal.requestId,revision:modal.revision,type,payload};api.apply(state,request);busy=true;dialog.querySelectorAll('button').forEach(b=>b.disabled=true);
    await commit(request);if(type==='expense')currency=d.currency;busy=false;close();notice=tr('Saved.','已保存。');render();
-  }catch(error){busy=false;if(dialog){dialog.querySelectorAll('button').forEach(b=>b.disabled=false);dialog.querySelector('.expense-error').textContent=message(error);}}
+  }catch(error){busy=false;if(dialog){dialog.querySelectorAll('button').forEach(b=>b.disabled=false);dialog.querySelector('.expense-error').textContent=message(error);if(modal.type==='expense')updateSplitControls();}}
  }
  function newExpense(existing){
   const d=existing?{id:existing.id,description:existing.description,note:existing.note,currency:existing.currency,total:api.decimal(existing.total,existing.currency),date:existing.date,payer:existing.payers[0].personId,multiple:existing.payers.length>1,payers:Object.fromEntries(existing.payers.map(p=>[p.personId,api.decimal(p.amount,existing.currency)])),included:existing.allocations.map(a=>a.personId),mode:'exact',basis:'person',values:Object.fromEntries(existing.allocations.map(a=>[a.personId,api.decimal(a.amount,existing.currency)]))}:{id:uid(),description:'',note:'',currency,total:'',date:today(),payer:options.profile?.()||state.people[0]?.id,multiple:false,payers:{},included:state.people.map(p=>p.id),mode:'equal',basis:'person',values:{}};

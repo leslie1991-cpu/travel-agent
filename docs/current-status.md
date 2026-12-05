@@ -2,6 +2,14 @@
 
 ## Shared trip expenses, 5 December 2026
 
+Local preview follow-up: percentage entry now uses sliders that keep an exact
+100% total; shares use half-share +/− controls and calculated percentages, with
+all-zero saves blocked. Participant controls and selections use two columns to
+reduce phone scrolling. All 38 updated DOM workflows, 34 engine checks, renderer,
+bilingual, service and design contracts pass. Managed-browser navigation still
+returns ERR_ABORTED; rendered geometry remains unverified. These follow-up
+changes are local only, with preview at http://localhost:8093/.
+
 Active feature branch: `feat/shared-expenses`, integrating the current
 `feat/cloudflare-pages` app and compact workbook authority. Leslie requested
 expense entry, family/couple grouping and consolidated repayments within the app.
