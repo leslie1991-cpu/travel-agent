@@ -5,7 +5,9 @@
 Local preview follow-up: percentage entry now uses sliders that keep an exact
 100% total; shares use half-share +/− controls and calculated percentages, with
 all-zero saves blocked. Participant controls and selections use two columns to
-reduce phone scrolling. All 38 updated DOM workflows, 34 engine checks, renderer,
+reduce phone scrolling. The participant picker now omits singleton account headings so each name
+appears once in the shared two-column grid; real family toggles remain.
+All 39 updated DOM workflows, 34 engine checks, renderer,
 bilingual, service and design contracts pass. Managed-browser navigation still
 returns ERR_ABORTED; rendered geometry remains unverified. These follow-up
 changes are local only, with preview at http://localhost:8093/.

@@ -834,7 +834,10 @@
 .expense-split-control>output{grid-column:2;grid-row:1;text-align:end;font-variant-numeric:tabular-nums;font-size:var(--text-label)}
 .expense-share-stepper{grid-column:1/-1;grid-row:2;display:flex;align-items:center;justify-content:space-between;gap:2px}.expense-share-stepper output{min-width:24px;text-align:center;font-size:var(--text-support)}
 .expense-share-stepper button{min-width:44px;min-height:44px;padding:0}.expense-share-stepper button:disabled{cursor:default;opacity:.45}
-.expense-participant-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
+.expense-participant-grid,.expense-participant-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
+.expense-participant-grid>.expense-check,.expense-participant-group>.expense-check{margin:0;padding:6px;border:1px solid var(--border);border-radius:8px;min-width:0}
+.expense-participant-grid>.expense-participant-group{grid-column:1/-1}
+.expense-participant-grid .traveller-identity{min-width:0}
 .expense-participant-group>button{grid-column:1/-1}
 [data-split-total]{font-size:var(--text-support);font-weight:var(--weight-medium)}
 /* End shared expenses */
