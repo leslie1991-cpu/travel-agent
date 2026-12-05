@@ -62,6 +62,14 @@ Map-load failures retain the place buttons. It does not rotate, scrape Google
 tiles or claim verified navigation. A transport-mode legend remains unfinished;
 the dummy coordinates remain explicitly fictional.
 
+The pending overview update removes the inset caption and displays prepared HSR,
+ferry and other transport modes in its legend and on route lines. Derived city
+connections use matching journey legs or an unambiguous prepared intercity mode;
+unknown modes remain generic. Explicit `overview.routeMap` links own prepared
+summary connections; daily-map points stay on their day instead of being added
+as overview dots. Unverified geometry stays dashed, with a distinct ferry pattern.
+This renderer/source update remains pending the next requested publication batch.
+
 The top-bar profile opens only the account chooser. Name rows select an
 account; their separate portrait buttons close it and open a larger portrait
 and current-trip quiz summary in a details dialog. Portraits elsewhere open

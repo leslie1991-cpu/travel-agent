@@ -29,6 +29,18 @@ authentication and publication limits. A release gate blocks the affected
 publication or write, not unrelated implementation. Do not bypass a gate, invent
 data, attempt Gmail access or resume restricted-access review to keep moving.
 
+## Concurrent chat ownership
+
+Follow [the cross-chat workflow](docs/chat-workflow.md). One release-owner chat
+coordinates shared Sheets/App Script writes and deployment. A second Codex chat
+uses a separate worktree/feature branch with explicit file ownership and returns
+a commit for integration; it does not push the production branch or mutate shared
+Google state. Check `docs/current-status.md` before writing overlapping sections.
+Fetch before pushing, inspect newer commits and never force-push over another
+chat. Work Chat prepares Gmail-backed booking values in existing active Sheet
+fields, with exact-range read-back; structural/layout/routing changes belong to
+the release owner. A Gmail tool being listed is not a connected-account claim.
+
 ## Evidence and low-friction delivery
 
 This is a four-person family app. Prefer straightforward workflows, small shared
@@ -75,12 +87,15 @@ rules; they do not authorize automatic publication or extra setup confirmations.
 
 ## Standing website publication authorization
 
-On 5 December 2026, Leslie requested changing the repeated publication-confirmation
-rule. A request for a routine website/UI change includes authorization to commit,
-push and publish that scoped change to the existing Cloudflare Worker `go` after
-the relevant checks pass. This also covers the routine UI changes already queued
-in this conversation. Do not ask for an additional “publish now” confirmation.
-Use the normal repository review/merge path when needed; do not bypass protections.
+On 5 December 2026, Leslie replaced automatic publication after each request
+with batched releases: collect requested website/UI changes locally and publish
+the batch when Leslie says “publish” or “deploy”. Do not push pending changes to
+the production branch before that instruction, because a push triggers Cloudflare.
+Do not wait through a full deployment between ordinary editing requests. Run the
+required release checks for the batch, then publish to the existing Cloudflare
+Worker `go` and verify it live. An explicit publication request needs no additional
+confirmation. Supported Sheets content refresh remains independent of code
+deployment. Use the normal review/merge path when needed; do not bypass protections.
 
 Keep unrelated experiments out of the release. Preserve schema, privacy,
 preservation, regression, hosting and rollback checks, verify the actual live

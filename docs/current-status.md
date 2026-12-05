@@ -4,6 +4,200 @@ This is the status entry point for PR #11 development, updated 4 December 2026.
 Implementation, installed Google services, real source preparation and published
 website behavior are separate checkpoints. None alone proves full integration.
 
+## Active release owner and source freeze, 5 December
+
+The Codex chat responding to “solve that issue, then deploy” owns the CN4
+integration/release batch. Base advanced safely from `f147da0` to `870a2ed` by
+fast-forward, preserving local changes and both newer artwork commits. No
+force-push or release push has occurred. The second Codex chat should use the
+bounded-worker workflow in [chat-workflow.md](chat-workflow.md), with separate
+branches/worktrees and no shared source/deployment writes. Work Chat retains
+Gmail booking reconciliation; this Codex Gmail connector reports not connected.
+
+Planned Google write scope: CN4 compact source/layout plus reviewed source pins
+and associated quiz/food source acceptance only, preserving actual result stores,
+finance formulas, tickets and payments. CN4 Bookings!G12 and C34 were corrected from 2026-12-27 to the actual booking-start date 2026-12-26. Native fresh read and read-back matched; all other Bookings cells remained exact. The two-cell edit window is closed. No other Google cells or services have been changed by this release chat yet.
+Before an actual transaction, reread and freeze only the affected source sections;
+refuse a stale snapshot. Normal booking edits can resume after verified read-back.
+
+The requested release must reconcile cleared hotel amenities as unknown without
+waiving preservation, correct the superseded extra-night booking link, retain
+approved itinerary/UI edits and new artwork, and verify real feed/host outputs.
+Known photo and source-activation gates remain explicit until resolved.
+
+Release progress, 5 December: the CN4 compact source and Source layout were
+updated together through one owner-authenticated atomic batch after two matching
+fresh before-reads. Registry Service routes!E3 now selects the exact reviewed
+layout. The source window is closed; ordinary booking edits may resume through
+the active sections. All 16 outside-source tabs, including quiz results, both
+food vote tables and finance formulas, reread byte-equivalent; no source errors.
+The public feed returned the exact reviewed 1–2–4 candidate, including the
+confirmed Quanzhou stay, SQ138 post-trip widget, licensed Zhonggu photo and all
+watercolor headings. Independent source/schema/privacy/preservation review passed.
+Feed Code v15 contains the reader correction and digest-bound appended-flight
+review; original manifest/scopes, owner setup, properties and private state were
+preserved. Temporary owner helpers are being removed without resetting history.
+All 118 Node 24 regressions and release-wrapper checks passed in 273 seconds;
+focused source-routing/map/renderer checks and repository documentation checks
+also passed. Browser automation remains unavailable under the previously observed
+Remote Debugging Not Permitted restriction; no new visual-browser pass is claimed.
+Three quiz version fingerprints change solely from citation relocation; original
+results remain under Previous versions, with no inferred score transfer.
+Cloudflare publication/verification follows this source acceptance. Verify the
+actual deployed SHA at https://go.emilie-travel.workers.dev/build-info.json before
+calling this code batch live. Local preview is http://127.0.0.1:8082/china/.
+
+## Confirmed Quanzhou booking read-back, 5 December
+
+Leslie reported the CN4 booking update. A native Stays read and a fresh private
+XLSX independently confirm JI Hotel Quanzhou Xijie Zhongshan Road, 39 Yanzhi
+Lane: two prepaid Business Queen rooms, 26–28 December, S$319.12 total for four
+travellers. The current Bookings checklist records free cancellation before
+18:00 on 25 December local time, check-in 14:00, checkout 12:00 and no meals.
+The local 8082 draft now reflects those exact prepared values, both nights as
+confirmed/prepaid, and the morning 28 December rail as unbooked. Xiamen city
+sights remain moved to 28 December in the draft. Existing flight/document,
+finance, quiz and food-result records were not changed by this reconciliation.
+
+The actual Sheet still uses its older stable hotel key internally for the newly
+confirmed branch. The draft’s explicit branch key refers to the current address
+and prepared booking, without copying the old shortlist’s amenities. Unknown
+amenities remain omitted. Native values are readable, but reconstructing the
+entire new workbook through its current layout fails in `workbook-stays.cjs`:
+`Amenity must be yes/no; only originally unknown amenities may stay blank`.
+Cleared fields still have old non-null presence bindings. Do not fill them with
+unverified amenities or claim the full feed/schema passed. A coordinated layout
+refresh remains required; fresh snapshot and decoded booking evidence are kept
+under `.private/map-transport-batch/latest-cn4/`. No Google cells, layout pins,
+source services, Git commits or deployments were changed by this run.
+
+The local public draft passes focused source/timing/bilingual/privacy and
+protected-record checks and exact served hotel/train/day-placement assertions.
+The separate cable-car photo gate and strict migration output remain pending.
+Earlier entries describing Quanzhou as unbooked are superseded by this read-back.
+
+## Overview map simplification, 5 December
+
+The latest local draft shows four overview places only: Fuzhou, Quanzhou,
+Xiamen and Kinmen, with the corrected 1–2–4 night allocation. Kinmen is a
+single named destination; Shuitou is not part of its label. Wutong and Gulangyu
+are omitted from the overview, while their source geography and daily-map
+information remain intact. The Xiamen–Kinmen line remains explicitly a ferry;
+city changes remain HSR. Routine transport tooltips are no longer permanent.
+
+The generic renderer treats a prepared routeMap as curated and does not add
+secondary daily-map dots back to it. Automatic overview fallback shows overnight
+bases only. Important excursions belong in the Sheet-owned explicit overview;
+there is no Kinmen-specific renderer branch. This supersedes the older secondary
+overview-dot behavior below. Focused overview-map tests, public privacy/source
+checks and served local data checks passed. Browser visual QA remains unavailable
+under the recorded browser policy restriction. No Sheets write, commit, push or
+deployment occurred for this change. Refresh `http://127.0.0.1:8082/china/`.
+
+## Final CN4 1–2–4 draft, 5 December
+
+Leslie supplied the final eight-day itinerary and confirmed **1–2–4**: Fuzhou
+25–26 December, Quanzhou 26–28 December, Xiamen 28 December–1 January. The local
+preview at `http://127.0.0.1:8082/china/` now renders that complete draft. Chongwu
+and Xunpu are on 27 December; the early HSR and Xiamen city sights are on 28
+December. The existing SQ869 return on 1 January is preserved. Didi/Mimi’s
+2 January SQ138 is grouped with the last day as an explicitly scoped post-trip
+flight, without invented seats, times or booking documents.
+
+**This is local only. No Google cells changed and no push or deployment occurred.**
+The live source still needs a fresh, coordinated compact-layout/routing and
+result-reader cutover. Publication remains batched until Leslie says “publish”
+or “deploy”. The old 8081 checkout is not this preview.
+
+Private preparation and exact before/after evidence are in
+`website/.private/map-transport-batch/`: `prepare-final.cjs`, the three bounded
+itinerary transformations, `final-history.json`, `final-draft-source.json`,
+`final-draft-preservation-review.json`, `final-draft-revision-approval.json`,
+`final-preview-public.json` and `final-draft-readiness.json`. The preview uses
+its own validated public projection and disables live-feed replacement locally;
+it never serves raw source or private bookings. The full original source is
+retained. The draft’s ordinary source shapes, timing order, bilingual headings,
+reading coverage, participant references, booking joins, public privacy and
+explicit itinerary preservation comparison pass focused checks. All existing
+bookings, flight records, documents, finance, hotel costs, artwork metadata and
+quiz question/answer text are preserved. Quiz citations follow retained guides
+by stable identity; result-service source pins still need coordinated activation,
+and no quiz results or food votes were written.
+
+The new Quanzhou West Street/Zhongshan Road branch is separate from the old
+Jiuyi Street shortlist, without borrowing its address or amenities. Its two
+nights are now confirmed/prepaid following the latest Sheet read-back above. The obsolete, unbooked Xiamen extra-night task
+is explicitly superseded; no real reservation was cancelled. South Putuo and
+Ba Shi guides remain accessible in reversible inactive optional cards. The
+South Putuo WeChat reservation task remains. Verified Fuzhou cost stays
+S$167.40; the attachment’s reported S$161 is an unresolved evidence difference.
+
+Fourteen licensed photographs were added locally for Chongwu, Dongjiekou,
+Quanzhou Zhongshan Road and Gulangyu mansion streets; their references and source
+metadata are in the draft. All fourteen files and the revised served trip data
+returned successfully over loopback HTTP. **The separate Zhonggu Cable Car card
+still needs a relevant reusable photograph.** The photo policy stays enabled;
+strict source compilation, compact migration output and release acceptance are
+blocked at that exact card. `prepare-draft-preview.cjs` records this known gap
+while allowing a privacy-checked local draft for discussion; it grants no release
+or source-write acceptance. Dedicated day watercolor gaps remain for 27 December Quanzhou, Kinmen and
+Tulou; the old 27 December Shapowei banner is not used for Quanzhou. No full suite or browser interaction QA was run for
+this draft; do not describe this as completed source migration or a live release.
+
+## Pending publication batch: overview transport, 5 December
+
+Leslie now requests batched publication: retain edits locally until “publish” or
+“deploy”; do not trigger a build for every chat request. The previously published
+Day 1 pre-trip flight change is live at `f147da0`.
+
+Pending renderer changes remove the Region inset caption and replace the generic
+planned-connection label with source-specific HSR/ferry legends, line labels and
+distinct styles. Explicit overview routes retain active daily-map secondary dots.
+Regression coverage and integration mocks are updated, but the release suite has
+not run and no push/deployment is claimed.
+
+The CN4 source addition is prepared privately in
+`website/.private/map-transport-batch/`: a fresh workbook/Registry reconstruction,
+HSR links between existing overnight cities, Wutong–Shuitou return ferry links,
+and retained Gulangyu ferry links. Wutong/Shuitou geographic coordinates come
+from OpenStreetMap relation 20597442 and way 151020664. The candidate passed
+source/schema/privacy/preservation compilation with zero destructive changes or
+identity conflicts; only `overview.routeMap` changes. No Sheet cells were written.
+Before publication, reread current source and apply the addition through the
+coordinated Trip/layout/routing-pin workflow, preserving newer edits. The private
+summary and preparation script identify that activation step. Do not publish code
+alone and claim the Kinmen source has been activated. This addition does not
+complete the separate approved CN4 1–2–4 itinerary migration or verify sailings.
+
+The same pending batch adds final-day display of explicitly scoped post-trip
+flights. Local preview `http://127.0.0.1:8082/china/` includes staged SQ138 on
+2 January for Didi/Mimi, after SQ869 on 1 January. The existing source note
+records that onward flight but Flights has no structured record; its addition
+is staged with the map source migration, preserving the original traveller
+identities/portraits. Times, seats, cabin and documents remain absent rather
+than borrowed from the unrelated March Japan connection. No Google cells or
+production deployment changed. Preview serves the latest template on reload
+with a pinned public snapshot and staged additions; its feed refresh is disabled
+so live data cannot overwrite the rehearsal. Full release checks remain pending.
+
+The pending quiz launch styling uses the shared heading weight and a filled
+primary-green background with white text, including the compact first/final-day
+Start quiz button. Reading-button geometry and the shared row remain unchanged.
+The local preview reads this template on reload; no deployment has been made.
+
+Adjusted-day maps also have a pending correction: stable stop IDs in prepared
+Map Markers bind coordinates to current activities. Reordering/transfers retain
+their pins, skipped stops are excluded, current bounds are rebuilt and stale
+walking geometry is omitted. Bound maps open expanded; only legacy unbound maps
+retain the original-route disclosure. CN4 source candidates for 26–29 December
+include these bindings, with geographic additions for South Putuo and Xunpu
+(OSM ways 151181439 and 538404620). Three obsolete numeric marker sets are
+replaced under the user's requested map update, with exact digest-bound approval
+stored privately; all itinerary stops/content remain unchanged. Source validation
+passes, with no identity conflicts or unapproved itinerary losses. The restarted
+8082 preview serves the staged bindings and latest renderer. Its four current-map
+configs were checked directly; full regression and browser checks remain pending.
+
 ## Continuation: source preparation and build measurements, 5 December
 
 Fresh native China reads still show the superseded 1–1–5 allocation. Complete

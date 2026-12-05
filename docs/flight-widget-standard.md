@@ -8,7 +8,10 @@ Day 1 also shows prepared flights with `scope: "pre-trip"` dated before that
 day, in date order before its same-day flights. Keep their actual dates and
 the shared passenger controls. Other days retain exact-date filtering, and
 Bookings retains every flight without duplication. Do not include post-trip or
-unscoped earlier flights as pre-trip connections.
+unscoped earlier flights as pre-trip connections. The final day likewise shows
+later prepared `scope: "post-trip"` flights after its same-day flights, keeping
+their real dates and passenger controls. Other trips' records are never borrowed
+to fill a missing connection.
 
 Each passenger row keeps this order:
 

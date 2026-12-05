@@ -3,6 +3,8 @@
 These permanent rules are required by [AGENTS.md](../AGENTS.md).
 Component contracts and shared style tokens supply the implementation details.
 
+- Trip overview maps show overnight bases by default. Keep local day trips, attraction dots and transfer terminals on daily maps; do not automatically add them back into a curated overview. Explicit Sheet-owned overview points may retain an important excursion, such as CN4 Kinmen. CN4’s overview uses Fuzhou, Quanzhou, Xiamen and Kinmen only: no Wutong, Shuitou or Gulangyu label. Transport remains visible through route styling and the legend; line tooltips appear on interaction instead of adding permanent labels. This controls overview density without removing itinerary content, source coordinates or daily maps.
+
 - Trip-menu past-trip entries use the smaller micro text role and label weight. About and the Light/Dark mode action use the same label-size font, family and weight across trips, languages and themes. Preserve existing clickable row sizes.
 
 - Photo attribution belongs in the collapsed Image licenses disclosure at the bottom of About. Do not render repeated Photo source rows, separators or reserved source-link spacing beneath photo captions. Preserve all prepared image/gallery/highlight source links, creators, licences and modification notes there; keep useful captions and practical/research references intact.

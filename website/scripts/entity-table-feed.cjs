@@ -75,6 +75,7 @@ function validateSourceState(value){
 // current source can never authorize itself or reset the previous baseline.
 function validateMigrationReview(review){
  const keys=['version','trip','beforeManifest','afterManifest','beforeDigest','afterDigest','approval'];
+ if(review&&Object.hasOwn(review,'flightAdditions'))keys.push('flightAdditions');
  assert.ok(review&&typeof review==='object'&&!Array.isArray(review)&&Object.keys(review).sort().join()===keys.sort().join(),'Invalid migration review');
  assert.equal(review.version,1);assert.match(review.trip??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid migration trip');
  for(const key of ['beforeManifest','afterManifest','beforeDigest','afterDigest'])assert.match(review[key]??'',/^[a-f0-9]{64}$/,'Invalid migration digest');
@@ -84,6 +85,18 @@ function validateMigrationReview(review){
  const ids=new Set();
  for(const change of approval.changes){
   assert.ok(change&&Object.keys(change).sort().join()==='id,reason'&&typeof change.id==='string'&&change.id.trim()&&change.id.length<=500&&!ids.has(change.id)&&typeof change.reason==='string'&&change.reason.trim()&&change.reason.length<=4000,'Invalid or duplicate migration decision');ids.add(change.id);
+ }
+ if(Object.hasOwn(review,'flightAdditions')){
+  assert.ok(Array.isArray(review.flightAdditions)&&review.flightAdditions.length>0&&review.flightAdditions.length<=100,'Invalid reviewed flight additions');
+  const identities=new Set();
+  for(const addition of review.flightAdditions){
+   assert.ok(addition&&typeof addition==='object'&&!Array.isArray(addition)&&Object.keys(addition).sort().join()==='date,digest,number','Invalid reviewed flight addition fields');
+   assert.match(addition.date??'',/^\d{4}-\d\d-\d\d$/,'Invalid reviewed flight date');
+   assert.equal(new Date(addition.date+'T00:00:00Z').toISOString().slice(0,10),addition.date,'Invalid reviewed flight date');
+   assert.ok(typeof addition.number==='string'&&addition.number.trim()===addition.number&&addition.number.length>0&&addition.number.length<=40,'Invalid reviewed flight number');
+   assert.match(addition.digest??'',/^[a-f0-9]{64}$/,'Invalid reviewed flight digest');
+   const identity=JSON.stringify([addition.date,addition.number]);assert.ok(!identities.has(identity),'Duplicate reviewed flight addition');identities.add(identity);
+  }
  }
  return review;
 }
@@ -100,7 +113,21 @@ function reviewedMigration(first,second,baseline,review,{now=Date.now(),publicFl
  const before=baseline.source.tripSource.trips[review.trip],after=b.source.tripSource.trips[review.trip];
  // An itinerary migration cannot silently rewrite documents, receipts, passenger
  // assignments or the independently sourced expenditure query.
- for(const field of ['bookings','finances'])assert.equal(digest(before.sections[field]),digest(after.sections[field]),'Protected booking/finance data changed');
+ assert.equal(digest(before.sections.finances),digest(after.sections.finances),'Protected booking/finance data changed');
+ if(review.flightAdditions===undefined)assert.equal(digest(before.sections.bookings),digest(after.sections.bookings),'Protected booking/finance data changed');
+ else{
+  const {flights:previous=[],...oldBookings}=before.sections.bookings??{}, {flights:current=[],...newBookings}=after.sections.bookings??{};
+  assert.equal(digest(oldBookings),digest(newBookings),'Protected nonflight booking data changed');
+  assert.ok(Array.isArray(previous)&&Array.isArray(current)&&current.length===previous.length+review.flightAdditions.length,'Reviewed flights must be exact appended additions');
+  assert.equal(digest(previous),digest(current.slice(0,previous.length)),'Protected existing flight data changed');
+  const identities=new Set(previous.map(flight=>JSON.stringify([flight.date,flight.number])));
+  for(const[index,addition]of review.flightAdditions.entries()){
+   const flight=current[previous.length+index],identity=JSON.stringify([flight.date,flight.number]);
+   assert.ok(!identities.has(identity),'Reviewed flight duplicates an existing identity');identities.add(identity);
+   assert.equal(flight.date,addition.date,'Reviewed flight date changed');assert.equal(flight.number,addition.number,'Reviewed flight number changed');
+   assert.equal(digest(flight),addition.digest,'Reviewed appended flight content changed');
+  }
+ }
  for(const[id,image]of Object.entries(before.images??{}))assert.equal(digest(image),digest(after.images?.[id]),'Existing media changed');
  const report=compareItineraries(baseline.source.tripSource,b.source.tripSource);
  enforcePreservation(report,review.approval);return b;
