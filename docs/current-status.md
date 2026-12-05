@@ -23,7 +23,11 @@ never adopt later default rates.
 
 All 61 current DOM workflows, 42 engine checks and focused rate/service tests pass;
 independent engine, UI and rate-service reviews found no remaining blockers.
-The expanded 130-test Node24 suite is running. Managed-browser navigation still
+The expanded Node24 suite passed all 130 regression files and release-wrapper
+checks in 316 seconds; the final compact-form polish also passes DOM61 and design
+checks. Independent reviews approved frozen code `791d2d8` and the two-file
+layout follow-up. The main app has subsequently advanced to `a873c01`; its
+newer hotel/photo/meal changes must be preserved during main-chat integration. Managed-browser navigation still
 returns ERR_ABORTED; geometry and real Google/two-browser saves remain unverified.
 No shared project/ledger deployment, production push or trip-source change was
 performed in this batch. Main release chat owns integration/publication.
