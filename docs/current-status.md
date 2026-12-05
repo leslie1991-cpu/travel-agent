@@ -1,5 +1,22 @@
 # Current integration status
 
+## Photo pairs/quartets without surplus links, 5 December 2026
+
+The shared attraction gallery shows two photos when three are available, or four
+when four or more are available. Surplus photos no longer become View photo
+links or detached photo-only caption rows. All source photos/records/credits
+remain; useful highlight descriptions, reasons and closure warnings still render
+as structured reading content. This supersedes the earlier captioned-link rule
+in AGENTS.md, the style guide and attraction/design contracts. Honest single-photo
+fallbacks and source-photo coverage checks remain unchanged. Local batch only;
+external Travel Agent plugin rule synchronization remains pending.
+Renderer and repository-document regressions passed. A focused real-source
+Sanfang Qixiang check confirms two images and no third-photo link in both
+languages, with source unchanged. The broader all-trip audit encounters an
+existing skipped-card timeline-detection assertion on China26Dec/stopIndex9;
+that audit limitation remains open, not a claimed full-trip pass. Browser review
+remains policy-blocked. The Chat2 checkpoint found no new unreviewed patches.
+
 ## Blanket planning disclaimer removed, 5 December 2026
 
 Removed the shared public “Planning times · opening hours and travel unverified”

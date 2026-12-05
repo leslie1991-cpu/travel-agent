@@ -90,8 +90,12 @@ Archived scenery does not verify future seasonal conditions or exhibit operation
 The shared `guideHighlights` renderer groups verified highlight and gallery
 images into one grid before unpictured highlights. Use two columns at every
 width. Three distinct images display the first two; four or more display the
-first four, preserving source order. Additional images remain accessible through
-compact View photo links with their full captions and unique context. One image
+first four, preserving source order. Do not show additional images as View photo
+links or leave their detached captions below the grid. Omit their photo-only
+presentation while keeping every source record, asset and credit. Retain useful
+highlight descriptions, reasons and closure warnings as structured text highlights;
+a bare photo label needs no replacement row. This supersedes the earlier extra-
+photo link requirement (Leslie, 5 December 2026). One image
 uses an honest single-photo fallback; never duplicate or invent a second image.
 Preserve every source record, asset, credit, caption and unique supporting fact.
 Source-photo coverage audits are separate from this bounded display selection.
@@ -108,7 +112,7 @@ and image attribution. Do not leave repeated Photo source rows or reserved
 source-link padding under the photographs. Count only the
 distinct photographs rendered inside the grid for A/B coverage. Two distinct
 verified photographs satisfy Layout A; four satisfy Layout B. Additional source
-photographs remain accessible through captioned links. A guide without a rendered
+photographs stay in the source without public fallback links. A guide without a rendered
 summary thumbnail retains its photographs.
 
 Group exact asset-path aliases and derivatives explicitly linked to the same
@@ -126,7 +130,7 @@ Do not duplicate, invent or substitute unrelated images to fill a grid. The
 mockups may show explicit pending-photo tiles; production requires verified
 source image references and must preserve all existing content and sources.
 
-The Node 24 suite enforces 2/4-photo grids, single-photo fallbacks and extra-photo links, exact asset-alias grouping,
+The Node 24 suite enforces 2/4-photo grids, single-photo fallbacks, no surplus-photo links or detached captions, exact asset-alias grouping,
 missing-photo fallbacks, responsive column contracts and shared caption roles,
 as well as populated/empty groups, bilingual placement, retained
 content, optional caveats, safe escaping and shared typography role bindings.

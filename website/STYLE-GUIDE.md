@@ -45,8 +45,10 @@ use the body role with heading weight.
 Attraction photo captions use `--text-support` (14px), with medium-weight titles
 and normal-weight supporting copy. Full guide prose and text-only highlight
 headings keep their body roles. Use two photos in one row or four in a 2 × 2 grid at every width.
-Extra photos retain their captions and compact photo links; a lone verified
-photo is an honest fallback, never a reason to duplicate an image.
+With three photos, show two; with four or more, show four. Do not turn surplus
+photos into links or detached captions. Keep their records and credits in source;
+retain useful highlight facts/warnings. A lone verified photo is an honest
+fallback, never a reason to duplicate an image.
 
 The masthead language toggle keeps the shared heading weight (`--weight-heading`)
 in both languages and themes; generic form-control font resets must not demote it.

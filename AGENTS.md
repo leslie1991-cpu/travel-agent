@@ -88,8 +88,9 @@ adding an overlapping framework.
   useful access/safety guidance in visitor notes rather than forcing a photo tip.
 - Attraction photo grids show two photos in one row or four in two rows of
   two at every viewport width; never a three-photo grid that leaves an orphan
-  image on phones. Keep surplus photos accessible through captioned links and
-  preserve all source records/credits. A lone verified image remains an honest
+  image on phones. Do not show surplus photos as links or leave their standalone
+  captions below the grid. Preserve all source records/assets/credits and useful
+  highlight facts or closure warnings. A lone verified image remains an honest
   fallback; do not duplicate or invent a photograph to fill a row.
 - No repeated information within a widget: show each fact once in its standard
   field, checking the headline, metadata, body, nested disclosures and footer.

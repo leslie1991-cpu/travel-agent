@@ -60,7 +60,10 @@ function auditAttractionWidgets(data, template) {
           const displayed = photoCount >= 4 ? 4 : photoCount >= 2 ? 2 : photoCount;
           assert.equal((card.match(/class="guide-photo"/g) ?? []).length, displayed, 'Photo grid must show a complete pair or four, with a single-photo fallback');
           const accessible = new Set([...card.matchAll(/(?:src|href)="([^"]+)"/g)].map(match => identity(match[1])));
-          for (const asset of expectedPaths) assert.ok(accessible.has(asset), 'Every source photo remains available as an image or photo link');
+          for (const [photoIndex,asset] of [...expectedPaths].entries()) {
+            if (photoIndex < displayed) assert.ok(accessible.has(asset), 'The selected photo pair/quartet must retain its source images');
+            else assert.ok(!accessible.has(asset), 'Surplus photos must not become extra images or fallback photo links');
+          }
           if (photoCount) assert.match(card, new RegExp('guide-photo-grid ' + (displayed === 1 ? 'is-single' : 'is-pair')));
           cards[language] = card;
         }
