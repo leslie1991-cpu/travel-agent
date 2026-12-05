@@ -1,5 +1,15 @@
 # Current integration status
 
+## Empty highlight research rows hidden locally, 5 December 2026
+
+Yantai Hill’s Shicuo Church, Former US Consulate and Wanchun Lane rows were
+label-only photo-research placeholders without a verified image or explanatory
+copy. Shared highlight rendering now omits such empty rows and their separators;
+useful descriptions, reasons, available photos and closure warnings remain.
+No Sheet records or research evidence removed. Node 24 bilingual renderer checks
+pass, including empty-section suppression and source immutability. Queued locally
+on 8082, not deployed; no visual browser QA claim.
+
 ## Two-or-four photo layout queued locally, 5 December 2026
 
 Replaced the three-photo grid with complete two-column rows at every width.

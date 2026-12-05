@@ -3343,8 +3343,9 @@ function guideRestaurants(restaurants){
   (item.reservationUrl?documentLink(local('Reservation','预约'),item.reservationUrl):'')+'</li>').join('')+'</ul>';
 }
 function highlightCards(highlights,{heading=true}={}){
- if(!highlights.length)return '';
- return (heading?'<h4>'+local('Must-see highlights','必看亮点')+'</h4>':'')+'<div class="highlight-grid">'+highlights.map(item=>{
+ const visible=highlights.filter(item=>(item.image&&Object.hasOwn(tripData.images,item.image))||item.availability==='closed'||readableParagraph(item.description)||readableParagraph(item.why));
+ if(!visible.length)return '';
+ return (heading?'<h4>'+local('Must-see highlights','必看亮点')+'</h4>':'')+'<div class="highlight-grid">'+visible.map(item=>{
   const available=item.image&&Object.hasOwn(tripData.images,item.image);
   const photo=available?image(item.image):'';
   return '<article class="highlight-card'+(available?'':' text-only')+'"><figure>'+photo+'<figcaption>'+esc(text(item.label))+'</figcaption></figure>'+

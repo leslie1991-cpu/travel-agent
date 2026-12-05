@@ -32,6 +32,11 @@ do not put another rounded bordered box around every paragraph. Highlights may
 flow into columns when space permits and reflow at narrow widths. No clipped
 text, horizontal prose scrolling or fixed content heights.
 
+Bare research placeholders (a label/image search with no verified photo,
+explanation or closure warning) do not render as standalone highlight rows or
+empty disclosures. Keep their source records for follow-up; retain text-only
+highlights when they contain useful description, context or a closure warning.
+
 ## Approved photo layouts and captions
 
 Leslie’s current layout rule is two photos in one row or four photos in two
