@@ -98,7 +98,8 @@ a bank transfer occurred.
 
 The financial ledger remains separate from the existing Bookings finance query,
 hotel booking costs, itinerary source, result tables and public export. No
-automatic currency conversion or money-transfer initiation is implemented.
+money-transfer initiation is implemented. Foreign expenses may explicitly save a
+rate and fee snapshot for SGD settlement; later rate refreshes never alter it.
 
 ## Verification
 
@@ -153,8 +154,8 @@ trigger or obtain fresh source data itself. **It cannot maintain automatic daily
 network quotes without a separately verified provider feed populating staging.**
 
 Until approved provider access or a trusted daily import feed is available, the
-app must show that the card average is unavailable and accept an explicitly
-entered per-expense rate. Local device pages cannot call the authenticated
+app must keep the card average unavailable. It can instead prefill the distinct
+ECB reference described below, or accept an explicitly entered per-expense rate. Local device pages cannot call the authenticated
 Google RPC; adding a shared endpoint does not publish private ledgers or rates
 through an anonymous API.
 
@@ -163,3 +164,24 @@ Run `node website/tests/test-expense-rates.cjs` and
 same-date/direction averaging, precision, stale/missing rejection, trip isolation,
 organizer imports and scheduled-staging validation. These use synthetic quotes;
 they do not establish live provider access or daily maintenance.
+
+## Automatic ECB reference fallback
+
+The client can fetch an explicitly labelled ECB reference from
+`https://api.frankfurter.dev/v2/rates?base=JPY&quotes=SGD&providers=ECB&date=YYYY-MM-DD`
+(and equivalently CNY or MYR). The `providers=ECB` filter avoids blended providers.
+This is an indicative reference, not a Mastercard/Visa rate or a promise of the
+card issuer's charge. Card averages take precedence when a valid pair is available.
+Both the rate and 3.25% processing fee remain editable; the saved snapshot records
+the actual reference date/source and preserves the original foreign amount.
+
+Live HTTP calls for all three currencies returned 200 with the expected pair and
+4 December 2026 source date for a 5 December request; a browser Origin request
+returned `Access-Control-Allow-Origin: *`. Values are fetched, never hardcoded.
+The client uses an eight-second timeout and six-hour in-memory cache, refreshing
+on day rollover. It rejects malformed, future or over-seven-day-old observations.
+Weekend/holiday and future-expense lookups retain the actual available source date.
+Failed lookups leave manual entry available without relabelling an old rate as fresh.
+Only currency/date are sent to this public API, with no ledger or participant data.
+No API credential, Apps Script deployment or owner-staged card import is needed
+for this reference fallback. Real rendered-browser operation remains unverified.

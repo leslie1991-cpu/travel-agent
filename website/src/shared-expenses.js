@@ -20,8 +20,13 @@ function createExpenseLedger() {
  function decimal(value,currency){return (amount(value,true)/10**digits(currency)).toFixed(digits(currency));}
  function money(value,currency,language='en'){return new Intl.NumberFormat(language,{style:'currency',currency,currencyDisplay:'code'}).format(value/10**digits(currency));}
  function fxSnapshot(fx,currency){
-  fields(fx,'rate1e8 feeBps source date quotes');requireValue(currency!=='SGD','fx');digits(currency);
-  requireValue(Number.isSafeInteger(fx.rate1e8)&&fx.rate1e8>0&&Number.isInteger(fx.feeBps)&&fx.feeBps>=0&&fx.feeBps<=10000&&['manual','card-average'].includes(fx.source),'fx');date(fx.date);
+  fields(fx,'rate1e8 feeBps source date quotes reference');requireValue(currency!=='SGD','fx');digits(currency);
+  requireValue(Number.isSafeInteger(fx.rate1e8)&&fx.rate1e8>0&&Number.isInteger(fx.feeBps)&&fx.feeBps>=0&&fx.feeBps<=10000&&['manual','card-average','reference'].includes(fx.source),'fx');date(fx.date);
+  if(fx.source==='reference'){
+   const q=fx.reference;fields(q,'provider from to date rate1e8 sourceUrl quotedAt');
+   requireValue(fx.quotes===undefined&&q.provider==='ECB'&&q.from===currency&&q.to==='SGD'&&q.date===fx.date&&q.rate1e8===fx.rate1e8&&q.sourceUrl==='https://api.frankfurter.dev/v2/rates','fx');
+   requireValue(typeof q.quotedAt==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(q.quotedAt)&&Number.isFinite(Date.parse(q.quotedAt))&&new Date(q.quotedAt).toISOString()===q.quotedAt,'fx');
+  }else requireValue(fx.reference===undefined,'fx');
   if(fx.quotes!==undefined){
    requireValue(Array.isArray(fx.quotes)&&fx.quotes.length>0&&fx.quotes.length<=2&&new Set(fx.quotes.map(q=>q?.provider)).size===fx.quotes.length,'fx');
    for(const q of fx.quotes){

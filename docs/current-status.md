@@ -18,14 +18,21 @@ returned HTTP403 from this environment; Visa's documented API is restricted.
 No live daily provider fetching is active. The separate authenticated service
 supports dated paired quote imports, freshness checks, fixed private cache and
 an optional scheduled staging validator. It does not manufacture missing quotes.
-The local page shows unavailable until a manual rate is entered; saved expenses
-never adopt later default rates.
+The local page now prefills a distinct ECB reference through the live
+Frankfurter v2 API (verified HTTP200/CORS for JPY/CNY/MYR), with actual source
+date, six-hour/day-rollover cache and strict pair/date/freshness checks. This is
+not a card-network average. Manual rate/fee overrides remain available and saved
+expenses never adopt later defaults. Rates below one, including `.009`, validate.
+People now use compact cards without repeated singleton/contact names. New groups
+default to Group1; the synthetic preview seeds FamilyA and Couple using audited
+mutations without deleting entries or regrouping active-payment ledgers.
 
-All 61 current DOM workflows, 42 engine checks and focused rate/service tests pass;
+All 68 current DOM workflows, 43 engine checks and focused rate/service tests pass;
 independent engine, UI and rate-service reviews found no remaining blockers.
 The expanded Node24 suite passed all 130 regression files and release-wrapper
-checks in 316 seconds; the final compact-form polish also passes DOM61 and design
-checks. Independent reviews approved frozen code `791d2d8` and the two-file
+checks in 316 seconds at the `9c4b221` batch. Subsequent reference-rate and
+compact-People changes pass their focused engine43/DOM68/rates/service/renderer/
+bilingual/design checks; the unrelated scheduling suites were not repeated. Independent reviews approved frozen code `791d2d8` and the two-file
 layout follow-up. The main app has subsequently advanced to `a873c01`; its
 newer hotel/photo/meal changes must be preserved during main-chat integration. Managed-browser navigation still
 returns ERR_ABORTED; geometry and real Google/two-browser saves remain unverified.

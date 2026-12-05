@@ -1,9 +1,10 @@
-/* Dated card-network quotes. Saved expense snapshots keep their original rate. */
+/* Dated card-network and ECB reference quotes. Saved expense rates stay fixed. */
 function createExpenseRates() {
  'use strict';
  const scale=100000000,maxAgeMs=36*60*60*1000;
  const supported='AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VED VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL'.split(' ');
  const hosts={mastercard:['www.mastercard.com','developer.mastercard.com'],visa:['www.visa.com.sg','www.visa.com','usa.visa.com','www.visa.co.uk','developer.visa.com']};
+ const referenceUrl='https://api.frankfurter.dev/v2/rates',referenceCache=new Map(),referenceCacheMs=6*60*60*1000;
  function check(ok){if(!ok)throw Error('rate_quote');}
  function currency(value){check(typeof value==='string'&&/^[A-Z]{3}$/.test(value)&&(typeof Intl.supportedValuesOf==='function'?Intl.supportedValuesOf('currency'):supported).includes(value));return value;}
  function date(value){check(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value);return value;}
@@ -33,7 +34,53 @@ function createExpenseRates() {
   const rate1e8=Number((BigInt(pair[0].rate1e8)+BigInt(pair[1].rate1e8)+BigInt(1))/BigInt(2));
   return {...result,status:'available',rate1e8,quotes:pair};
  }
- return {scale,maxAgeMs,currency,date,timestamp,rate,rateFromDecimal,validateQuote,average};
+ function referenceRate(value){
+  check(typeof value==='number'&&Number.isFinite(value)&&value>0);
+  const match=value.toString().match(/^(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/);check(match);
+  const integer=BigInt(match[1]+(match[2]||'')),exponent=8+Number(match[3]||0)-(match[2]||'').length;
+  if(exponent>=0)return rate(Number(integer*BigInt(10)**BigInt(exponent)));
+  const denominator=BigInt(10)**BigInt(-exponent);
+  return rate(Number((integer+denominator/BigInt(2))/denominator));
+ }
+ function reference(from,requestedDate,reply,options={}){
+  const result={from,to:'SGD',date:requestedDate,source:'reference'};
+  try{
+   currency(from);date(requestedDate);const now=options.now===undefined?new Date().toISOString():timestamp(options.now),today=now.slice(0,10),asOf=requestedDate<today?requestedDate:today;
+   if(from==='SGD')return {...result,status:'base',rate1e8:scale};
+   check(Array.isArray(reply)&&reply.length===1);const value=reply[0];
+   check(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===4&&Object.keys(value).every(key=>['date','base','quote','rate'].includes(key))&&value.base===from&&value.quote==='SGD');date(value.date);
+   if(value.date>asOf)return {...result,status:'unavailable',reason:'future_date'};
+   if(Date.parse(asOf)-Date.parse(value.date)>7*24*60*60*1000)return {...result,status:'unavailable',reason:'stale'};
+   const rate1e8=referenceRate(value.rate),provenance={provider:'ECB',from,to:'SGD',date:value.date,rate1e8,sourceUrl:referenceUrl,quotedAt:now};
+   return {...result,status:'available',date:value.date,rate1e8,reference:provenance};
+  }catch(_){return {...result,status:'unavailable',reason:'invalid'};}
+ }
+ async function fetchReference(from,requestedDate,options={}){
+  const unavailable=reason=>({status:'unavailable',reason,source:'reference',from,to:'SGD',date:requestedDate});
+  let timeout;
+  try{
+   currency(from);date(requestedDate);const now=options.now===undefined?new Date().toISOString():timestamp(options.now),today=now.slice(0,10),asOf=requestedDate<today?requestedDate:today;
+   if(from==='SGD')return {status:'base',source:'reference',from,to:'SGD',date:asOf,rate1e8:scale};
+   const key=from+'|'+asOf+'|'+today,cached=referenceCache.get(key),age=cached?Date.parse(now)-cached.at:Infinity;
+   if(cached&&age>=0&&age<referenceCacheMs)return JSON.parse(JSON.stringify(cached.value));
+   const fetchImpl=options.fetchImpl||globalThis.fetch;if(typeof fetchImpl!=='function')return unavailable('transport');
+   let signal;
+   if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')signal=AbortSignal.timeout(8000);
+   else if(typeof AbortController!=='undefined'){const controller=new AbortController();signal=controller.signal;timeout=setTimeout(()=>controller.abort(),8000);}
+   else return unavailable('transport');
+   const url=referenceUrl+'?base='+encodeURIComponent(from)+'&quotes=SGD&providers=ECB&date='+encodeURIComponent(asOf);
+   const response=await fetchImpl(url,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',headers:{Accept:'application/json'},signal});
+   if(!response||!response.ok)return unavailable('network');
+   const value=reference(from,requestedDate,await response.json(),{now});
+   if(value.status==='available'){
+    if(referenceCache.size>=64)referenceCache.delete(referenceCache.keys().next().value);
+    referenceCache.set(key,{at:Date.parse(now),value:JSON.parse(JSON.stringify(value))});
+   }
+   return value;
+  }catch(_){return unavailable('network');}
+  finally{if(timeout!==undefined)clearTimeout(timeout);}
+ }
+ return {scale,maxAgeMs,currency,date,timestamp,rate,rateFromDecimal,validateQuote,average,reference,fetchReference};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=createExpenseRates;
 else globalThis.EmilieExpenseRates=createExpenseRates();

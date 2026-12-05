@@ -164,9 +164,14 @@ offers SGD only. Historical unsupported-currency entries remain readable.
 Foreign entries record the original amount and a frozen FCY → SGD rate, effective
 date and processing fee (default 3.25%, overridable including 0%). Use the average
 of both dated Mastercard/Visa quotes only when both matching, fresh observations
-are actually available; otherwise show unavailable and require a manual rate.
+are actually available; otherwise use the separately labelled daily ECB reference fallback or allow
+a manual rate. Rates below one, including shorthand `.009`, are accepted.
 The official converter links are visible in a compact disclosure. The tested
-public pages returned HTTP403; no automatic daily provider access is active.
+card-provider pages returned HTTP403; no automatic daily card-rate access is active.
+The ECB reference is fetched live through Frankfurter v2 with `providers=ECB`,
+showing its actual business-day date. It is an estimate of the conversion, not a
+network quote. Freshness validation, an eight-second timeout and a daily cache
+keep defaults current; manual edits are protected from delayed responses.
 The separate authenticated service supports organizer-maintained quote imports,
 a dated cache and a scheduled staging validator, as described in the service
 contract. A cache job does not fetch new provider quotes or certify their origin.

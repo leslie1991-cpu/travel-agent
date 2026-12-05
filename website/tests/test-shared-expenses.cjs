@@ -143,6 +143,15 @@ test('stored card-average snapshots require both matching official quotes and pr
  assert.throws(()=>expense(initial(2),{currency:'SGD',fx:snapshot(100000000)}),/fx/);
  assert.throws(()=>expense(initial(2),{currency:'CNY',fx:{...snapshot(19500000),source:'card-average'}}),/fx/);
 });
+test('ECB reference snapshots preserve their actual source date and immutable quote through edits and refunds',()=>{
+ const fx={...snapshot(900000),source:'reference',date:'2098-12-31',reference:{provider:'ECB',from:'JPY',to:'SGD',date:'2098-12-31',rate1e8:900000,sourceUrl:'https://api.frankfurter.dev/v2/rates',quotedAt:day+'T12:00:00.000Z'}};
+ let state=expense(initial(2),{id:'reference-fx',total:1000,currency:'JPY',fx});const saved=clone(state.expenses[0].fx);fx.reference.rate1e8=1;
+ assert.deepEqual(state.expenses[0].fx,saved,'Provider metadata cannot remain aliased to caller input');assert.equal(api.converted(state.expenses[0]).total,929);assert.doesNotThrow(()=>api.validate(state),'Historical source dates never expire saved snapshots');
+ const edited=expense(state,{id:'reference-fx',total:1001,currency:'JPY',fx:saved});assert.deepEqual(JSON.parse(edited.audit.at(-1).before).fx,saved);
+ state=apply(state,'refund',{id:'reference-refund',originalId:'reference-fx',amount:1000,date:day});assert.deepEqual(state.expenses[1].fx,saved);assert.ok(Object.values(accountNet(state)).every(n=>n===0));
+ for(const mutate of [x=>{delete x.reference;},x=>{x.reference=null;},x=>{x.reference.provider='Mastercard';},x=>{x.reference.from='CNY';},x=>{x.reference.to='USD';},x=>{x.reference.date=day;},x=>{x.reference.rate1e8++;},x=>{x.reference.sourceUrl+='?token=secret';},x=>{x.reference.sourceUrl='https://api.frankfurter.dev.evil.invalid/v2/rates';},x=>{x.reference.quotedAt=day;},x=>{x.reference.quotedAt='2099-02-30T12:00:00.000Z';},x=>{x.reference.extra='private';},x=>{x.quotes=cardQuotes();},x=>{x.source='manual';},x=>{x.source='card-average';}]){const bad=clone(saved);mutate(bad);assert.throws(()=>expense(initial(2),{currency:'JPY',total:1000,fx:bad}));}
+ const manual={...saved,source:'manual'};delete manual.reference;assert.doesNotThrow(()=>expense(initial(2),{currency:'JPY',total:1000,fx:manual}),'Manual override explicitly drops reference provenance');
+});
 test('converted and unconverted entries consolidate only in their actual settlement currencies',()=>{
  let state=expense(initial(3),{total:1000,currency:'SGD'});state=expense(state,{currency:'MYR',total:10000,fx:snapshot(30000000,0),payer:'blair'});state=expense(state,{currency:'JPY',total:300,payer:'casey'});
  assert.deepEqual(accountNet(state),{a_alex:-334,a_blair:1667,a_casey:-1333});assert.deepEqual(accountNet(state,'MYR'),{a_alex:0,a_blair:0,a_casey:0});assert.deepEqual(accountNet(state,'JPY'),{a_alex:-100,a_blair:-100,a_casey:200});

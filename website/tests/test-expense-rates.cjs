@@ -17,4 +17,34 @@ assert.throws(()=>api.average('ZZQ',date,quotes,{now}),/rate_quote/);assert.thro
 const before=JSON.stringify(quotes);api.average('JPY',date,[...quotes].reverse(),{now});assert.equal(JSON.stringify(quotes),before,'Quote validation and sorting must preserve input');
 const source=fs.readFileSync(path.join(__dirname,'../src/expense-rates.js'),'utf8').replace(/\nif\(typeof module!==[\s\S]*$/,'');require('../scripts/apps-script-syntax.cjs').check(source,'FX pure module');
 const ctx=vm.createContext({Intl:{NumberFormat:Intl.NumberFormat,supportedValuesOf:undefined}});vm.runInContext(source+'\nvar rates=createExpenseRates();',ctx);assert.equal(ctx.rates.average('JPY',date,quotes,{now}).rate1e8,855001);
-console.log('Expense rates: official provenance, same-date/direction card average, half-up precision, missing/stale rejection and Apps Script runtime checks passed.');
+async function referenceChecks(){
+ const reply=[{date:'2099-01-02',base:'JPY',quote:'SGD',rate:0.00855001}],options={now};
+ const value=api.reference('JPY',date,reply,options);assert.equal(value.status,'available');assert.equal(value.source,'reference');assert.equal(value.rate1e8,855001);assert.equal(value.date,date);
+ assert.deepEqual(value.reference,{provider:'ECB',from:'JPY',to:'SGD',date,rate1e8:855001,sourceUrl:'https://api.frankfurter.dev/v2/rates',quotedAt:now});assert.equal(Object.hasOwn(value,'quotes'),false,'ECB references must never masquerade as card quotes');
+ assert.equal(api.reference('JPY','2099-01-09',reply,{now:'2099-01-09T00:00:00.000Z'}).status,'available','Seven-day source lag is permitted');
+ assert.equal(api.reference('JPY','2099-01-10',reply,{now:'2099-01-10T00:00:00.000Z'}).reason,'stale');
+ assert.equal(api.reference('JPY','2099-01-01',reply,options).reason,'future_date','A quote after the requested historical date is invalid');
+ assert.equal(api.reference('JPY','2100-01-01',reply,options).date,'2099-01-02','Future expense dates retain the actual current source date');
+ assert.equal(api.reference('JPY','2100-01-01',[{...reply[0],date:'2099-01-03'}],options).reason,'future_date','Future expense dates cannot authorize a future source quote');
+ assert.equal(api.reference('JPY',date,[{...reply[0],rate:0.123456785}],options).rate1e8,12345679,'Reference scaling rounds decimal ties exactly');
+ assert.equal(api.reference('JPY',date,[{...reply[0],rate:5e-8}],options).rate1e8,5,'Reference scaling accepts small scientific notation');
+ for(const bad of [[],[reply[0],reply[0]],{},[{...reply[0],base:'SGD',quote:'JPY'}],[{...reply[0],date:'2099-02-30'}],[{...reply[0],rate:0}],[{...reply[0],rate:-1}],[{...reply[0],rate:Infinity}],[{...reply[0],rate:NaN}],[{...reply[0],rate:'0.0085'}],[{...reply[0],secret:'unexpected'}]])assert.equal(api.reference('JPY',date,bad,options).status,'unavailable');
+ const fallback=ctx.rates.reference('JPY',date,reply,options);assert.equal(fallback.rate1e8,855001);
+
+ const fetchApi=createRates(),requests=[];
+ const fetchImpl=async(url,request)=>{requests.push({url,request});return {ok:true,json:async()=>reply};};
+ const first=await fetchApi.fetchReference('JPY','2100-01-01',{now,fetchImpl});assert.equal(first.status,'available');
+ const url=new URL(requests[0].url);assert.equal(url.origin,'https://api.frankfurter.dev');assert.equal(url.pathname,'/v2/rates');assert.equal(url.searchParams.get('base'),'JPY');assert.equal(url.searchParams.get('quotes'),'SGD');assert.equal(url.searchParams.get('providers'),'ECB');assert.equal(url.searchParams.get('date'),date);assert.equal(requests[0].request.credentials,'omit');assert.ok(requests[0].request.signal);assert.equal(requests[0].request.method,'GET');
+ first.reference.rate1e8=1;
+ const second=await fetchApi.fetchReference('JPY','2100-01-01',{now:'2099-01-02T01:00:00.000Z',fetchImpl});assert.equal(second.reference.rate1e8,855001);assert.equal(second.reference.quotedAt,now,'Cached quotes retain their real retrieval timestamp');assert.equal(requests.length,1);
+ await fetchApi.fetchReference('JPY','2100-01-01',{now:'2099-01-02T06:00:00.000Z',fetchImpl});assert.equal(requests.length,2,'A six-hour-old quote is refreshed');
+ await fetchApi.fetchReference('JPY','2100-01-01',{now:'2099-01-03T00:00:00.000Z',fetchImpl});assert.equal(requests.length,3,'A new day refreshes the daily cache');
+ const missing=await fetchApi.fetchReference('USD',date,{now,fetchImpl:async()=>({ok:false})});assert.equal(missing.status,'unavailable');assert.equal(Object.hasOwn(missing,'rate1e8'),false);
+ assert.equal((await createRates().fetchReference('JPY',date,{now,fetchImpl:async()=>{throw Error('Network unavailable');}})).status,'unavailable');
+ assert.equal((await createRates().fetchReference('JPY',date,{now,fetchImpl:async()=>({ok:true,json:async()=>[]})})).status,'unavailable');
+ assert.equal((await createRates().fetchReference('JPY',date,{now,fetchImpl:async()=>({ok:true,json:async()=>{throw Error('Not JSON');}})})).status,'unavailable');
+ const stale=await fetchApi.fetchReference('JPY',date,{now:'2099-01-03T07:00:00.000Z',fetchImpl:async()=>({ok:false})});assert.equal(stale.status,'unavailable','Expired cache must not hide a failed refresh');
+ assert.equal((await fetchApi.fetchReference('SGD',date,{now,fetchImpl:()=>{throw Error('No network for SGD');}})).status,'base');
+ console.log('Expense rates: official card provenance/averages and live-reference validation, precision, missing/stale rejection, timeout and daily cache checks passed.');
+}
+referenceChecks().catch(error=>{console.error(error);process.exitCode=1;});
