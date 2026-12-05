@@ -21,6 +21,28 @@ assert.throws(()=>planner.verify(e,{...moveRequest,operations:[{id:first.id,kind
 assert.equal(movedData.days.flatMap(day=>day.stops).filter(stop=>stop.id===first.id).length,1);
 const overlay=movedData.sections.route[other.date].stops.find(stop=>stop.sourceId===first.id);assert.equal(overlay.scheduleState.originDate,first.date);assert.deepEqual(overlay.guide,original.data.sections.route[first.date].stops[0].guide);
 const skipped=apply(e,[{id:first.id,kind:'skip'}]),restored=apply(skipped.candidate,[{id:first.id,kind:'restore'}]);assert.equal(planner.describe(restored.candidate,options).plan.find(stop=>stop.id===first.id).skipped,false);
+const available=planner.choices(skipped.candidate,first.id,60,options);
+assert.equal(available.sourceRevision,skipped.transition.afterSourceRevision,'Choices bind the entire compact source, not only decoded rows');
+assert.ok(available.dates.find(day=>day.date===other.date).times.includes('15:00'));
+assert.ok(!available.dates.find(day=>day.date===other.date).times.includes('12:00'),'Whole-plan meal overlap is unavailable');
+const added=apply(skipped.candidate,[{id:first.id,kind:'restore',date:other.date,start:'15:00',minutes:60}]);
+const addedModel=planner.describe(added.candidate,options),addedStop=addedModel.plan.find(stop=>stop.id===first.id);
+assert.equal(addedStop.date,other.date);assert.equal(addedStop.skipped,false);assert.equal(addedModel.plan.filter(stop=>stop.id===first.id).length,1);
+assert.deepEqual(feed.read(added.candidate,options).data.sections.route[other.date].stops.find(stop=>stop.sourceId===first.id).guide,original.data.sections.route[first.date].stops[0].guide,'Atomic add-back moves retained content');
+assert.deepEqual(planner.choices(e,'stop-0-1',90,options).dates.map(day=>day.date),[first.date],'Meals remain on their own day');
+assert.ok(planner.choices(e,first.id,1,options).dates.every(day=>day.times.length===0&&day.blocked==='duration'));
+assert.throws(()=>planner.choices(e,first.id,0,options),/positive/);
+assert.throws(()=>planner.choices(e,'unknown-stop',60,options),/read-only/);
+// Numeric travel allowances alone never make an unprepared replacement path
+// available. The current plan still loads; the skipped alternative stays blocked.
+const missingRows=structuredClone(rows),missingConfig=missingRows.find(row=>row[11]==='itineraryRules'),missingRules=JSON.parse(missingConfig[12]);
+missingRules.schedulingRoutes=missingRules.schedulingRoutes.filter(route=>!(route.date===other.date&&route.to===first.id));missingConfig[12]=JSON.stringify(missingRules);
+const missingStages=Object.fromEntries(Object.keys(reader.readManifest(e.manifestTable).families).map(name=>[name,families[name].prepare(missingRows,'example')]));
+const missingPrepared=reader.prepare(missingRows,'example',missingStages),missingPacked=compact.pack(missingPrepared.tables),missingManifest={...missingPrepared.manifest,physical:missingPacked.physical};
+const missingEnvelope={...e,manifestDigest:digest(missingManifest),manifestTable:reader.manifestTable(missingManifest),tabs:missingPrepared.tables};
+const missingChoices=planner.choices(missingEnvelope,first.id,60,options);
+assert.deepEqual(missingChoices.dates.find(day=>day.date===other.date).times,[],'Missing replacement route content cannot be advertised as safe');
+assert.deepEqual(e,frozen,'Availability reads never change the source');
 const back=apply(moved.candidate,[{id:first.id,kind:'time',date:first.date,start:first.start,minutes:first.minutes}]);assert.equal(planner.describe(back.candidate,options).stops.find(stop=>stop.id===first.id).originDate,first.date);
 assert.throws(()=>planner.plan(e,{v:1,before:'0'.repeat(64),operations:[{id:first.id,kind:'skip'}]},options),/Source changed/);
 assert.throws(()=>apply(e,[{id:'stop-0-1',kind:'skip'}]),/meal|Meal/);assert.throws(()=>apply(base.e,[{id:first.id,kind:'skip'}]),/route alternatives/);

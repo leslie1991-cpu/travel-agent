@@ -24,6 +24,9 @@ function fixture(){
 }
 if(require.main===module){
  const rows=fixture(),frozen=structuredClone(rows),adapter=flex.factory('example',true,now),model=adapter.describe(rows),first=model.plan[0],date=first.date,other=model.plan.find(p=>p.date!==date).date;
+ const choices=require('../scripts/schedule-flex-choices.cjs').choices(rows,'example',first.id,60,{now,publicFlightDetails:true});
+ assert.ok(choices.dates.find(day=>day.date===date).times.includes('15:00'));
+ assert.ok(!choices.dates.find(day=>day.date===date).times.includes('20:00'),'Availability must not offer a source card after the separate dinner widget');
  const section=source=>importTrip(source,'example').sections.route[date];
  const apply=(source,operations)=>patch(source,adapter.prepare(source,operations).writes);
  const next=apply(rows,[{id:'stop-0-2',kind:'time',date,start:'20:00',minutes:1}]);

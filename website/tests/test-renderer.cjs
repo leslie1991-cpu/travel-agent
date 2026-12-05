@@ -67,7 +67,7 @@ function renderer(functions, additions = {}, language = 'en') {
   context.dinnerVoteStates=new Map();
   context.flightCheckInStates=new Map();
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['scheduleEditorUrl','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -1428,6 +1428,31 @@ function checkTimelineIcons() {
   ctx.tripData.sections.overview.scheduleEditor.endpoint='https://example.org/untrusted';assert.equal(ctx.scheduleEditorAction(),'');
   delete ctx.tripData.sections.overview.scheduleEditor;assert.equal(ctx.scheduleEditorAction(),'');
  }
+}
+
+// Prepared endpoints expose only conservative per-stop navigation to the real
+// authenticated editor. Public controls never write source or create a mock save.
+{
+ const endpoint='https://script.google.com/macros/s/synthetic-owner-editor-deployment/exec',date='2099-01-01';
+ const stop={sourceId:'stable-stop-1',sourceOrder:1,type:['Attraction','景点'],title:['Retained garden','保留花园'],time:['15:00','15:00'],timing:{start:'15:00',minutes:30},photo:'photo',note:['Original note','原始备注']};
+ const day={date,stops:[{id:stop.sourceId,type:'Attraction',title:'Retained garden'}]},data={days:[day],sections:{overview:{scheduleEditor:{endpoint}},route:{[date]:{stops:[stop]}}},images:{photo:{path:'/images/example.jpg'}},schedules:{}};
+ for(const language of ['en','zh-Hans']){
+  const ctx=renderer(['routeStop','timedStop','scheduleStopActions','activityIcon','lineIcon','timelineMarker','timelineIcon','formatTimes','readableParagraph','bookedFlightForStop','bookedHotelForStop'],{activeTrip:{key:'sample'},tripData:data,trip:[day],image:()=>'<img src="/images/example.jpg">',walkingDetails:()=>'',attractionGuide:()=>'',journeyGroups:()=>'',routeLeg:()=>''},language),before=JSON.stringify(data);
+  const actions=ctx.scheduleStopActions(stop),links=[...actions.matchAll(/href="([^"]+)"/g)].map(match=>new URL(match[1].replaceAll('&amp;','&')));
+  assert.deepEqual(links.map(url=>url.searchParams.get('intent')),['time','skip']);
+  for(const url of links){assert.equal(url.origin,'https://script.google.com');assert.equal(url.searchParams.get('trip'),'sample');assert.equal(url.searchParams.get('stop'),stop.sourceId);assert.equal(url.searchParams.get('lang'),language==='en'?'en':'zh');assert.equal(url.searchParams.has('date'),false);}
+  assert.match(actions,/target="_blank" rel="noopener"/);assert.match(actions,language==='en'?/Change day or time/:/调整日期或时间/);assert.match(actions,language==='en'?/Skip for everyone/:/全组跳过/);
+  const active=ctx.routeStop(stop,0,day);assert.match(active,/class="schedule-card"/);assert.ok(active.indexOf('schedule-stop-tools')<active.indexOf('<details class="timed-stop-card">'),'Inset controls are siblings before the disclosure, not nested in its summary');assert.match(active,/Original note|原始备注/);
+  const skipped=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:true}},0,day);assert.match(skipped,/schedule-card schedule-skipped-card/);assert.match(skipped,language==='en'?/Add to day/:/加入当天/);assert.match(skipped,/intent=restore/);assert.doesNotMatch(skipped,/intent=skip|intent=time/);assert.match(skipped,/images\/example.jpg/);assert.match(skipped,/Original note|原始备注/);assert.ok(skipped.indexOf('schedule-stop-tools')<skipped.indexOf('<details class="skipped-stop">'));
+  for(const meal of ['lunch','dinner']){const tools=ctx.scheduleStopActions({...stop,type:'Food',meal});assert.match(tools,/intent=time/);assert.doesNotMatch(tools,/intent=skip|intent=restore/);assert.match(tools,language==='en'?/Change time/:/调整时间/);}
+  for(const invalid of [{...stop,sourceId:undefined},{...stop,sourceId:'bad&intent=skip'},{...stop,timing:undefined},{...stop,type:'Unknown'},{...stop,type:'Flight'},{...stop,type:'Transit'},{...stop,type:'Transfer'},{...stop,type:'Accommodation'},{...stop,type:'Hotel'},{...stop,sourcePart:1},{...stop,leg:{}},{...stop,guide:{bookingInfo:{status:'confirmed'}}},{...stop,type:'Food',meal:'lunch',scheduleState:{skipped:true}}])assert.equal(ctx.scheduleStopActions(invalid),'','Missing identities, unknown/fixed/booked activities and skipped meals never get false enabled tools');
+  delete data.sections.overview.scheduleEditor;assert.equal(ctx.scheduleStopActions(stop),'');const readOnly=ctx.routeStop(stop,0,day);assert.doesNotMatch(readOnly,/schedule-stop-tools|class="schedule-card"/);data.sections.overview.scheduleEditor={endpoint};
+  assert.equal(JSON.stringify(data),before,'Rendering controls never rewrites source data');
+ }
+ assert.match(html,/\.schedule-stop-tools\{[^}]*top:8px;right:8px/);assert.match(html,/\.schedule-stop-action\{[^}]*min-width:32px;min-height:32px/);assert.match(html,/\.schedule-stop-action svg\{width:16px;height:16px/);assert.match(html,/\.schedule-stop-action:focus-visible\{outline-offset:-3px/);
+ assert.match(sourceForFunction('dinnerOptions'),/editorStop:\{sourceId:dinner.id,type:'Food',meal:dinner.meal\?\?'dinner',timing:dinner.timing\}/,'Both full and missing-choice meal cards reuse time-only editor controls');
+ assert.doesNotMatch(sourceForFunction('scheduleStopActions'),/fetch\(|iframe|postMessage|localStorage|saveImmediateEditor/);
+ console.log('Prepared per-stop editor links passed: stable identities, bilingual time/skip/Add to day, inset sibling controls, source-only endpoint gate, meal time-only rules and conservative fixed/booked/unknown exclusions. Browser layout remains unverified.');
 }
 
 function checkTravelAtlasAbout() {

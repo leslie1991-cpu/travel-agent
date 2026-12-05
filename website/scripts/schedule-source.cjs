@@ -22,8 +22,9 @@ function read(rows,trip,policy,now){
  const originalRules=imported.sections.itineraryRules?.scheduling,originalBindings=imported.sections.itineraryRules?.schedulingJourneys,scope=scopeHelper.partition(imported);
  let rules=originalRules,bindings=originalBindings;
  assert.ok(rules&&bindings,'Verified constraints and explicit journey bindings are required');kernel.validateJourneys(bindings);
+ if(imported.sections.itineraryRules.schedulingScope?.v===2)assert.ok(bindings.every(binding=>scope.supportedDates.includes(binding.date)&&[binding.from,binding.to,...(binding.through??[])].every(id=>!scope.protectedIds.includes(id))),'Journey binding references a read-only date or stop');
  const records=[],routes=[],presentations=new Map();
- assert.equal(imported.days.length,rules.days.length,'Constraints must cover every day');
+ scopeHelper.assertCoverage(imported,rules);
  for(const day of imported.days.filter(day=>scope.supportedDates.includes(day.date))){
   const matches=rows.map((row,index)=>({row,index})).filter(item=>item.row[11]==='route '+day.date);
   assert.equal(matches.length,1,'Missing unique route configuration');

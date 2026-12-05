@@ -59,7 +59,8 @@ route/map references and suppresses outdated aggregate walking estimates.
 The bilingual Google editor exposes candidate dates only for flexible stops,
 meal time inputs without date/skip controls, and compact accessible skip/restore
 icons. Dates are candidate source windows, not a promise that travel/time checks
-will pass. Restore is saved before further timing edits to the restored stop.
+will pass. Restore can include a complete target day, start and duration in the
+same transaction, so an unusable original slot need not be restored first.
 Other linked stop changes can be submitted in the same batch.
 
 ## Remaining structural and activation gates
@@ -229,6 +230,15 @@ while allowing prepared later days to use the normal time/move/skip workflow.
 Every other trip date must remain supported; unknown/duplicate dates and making
 an arrival presentation editable are rejected. Without this policy, the existing
 complete-trip rules and arrival refusal remain unchanged.
+
+Version 2 uses the same exact shape, `{v: 2, supportedDates: [...]}`, and may
+freeze any unprepared whole date. Constraints must cover exactly the supported
+dates; windows, route templates, journey bindings and travel edges cannot point
+into a frozen date or its stop IDs. Arrival presentations remain read-only.
+This allows preparing a complete single-city day without inventing constraints
+for an unrelated train/flight day. Both reader and editor bundles must support
+v2 before adopting it in a real Sheet. It does not solve a multi-city editable
+day: the current kernel still requires one verified city per supported date.
 
 Both adapters retain the full original rules, source rows, arrival/route
 configuration, artwork and timing aliases. Only their independent planning view

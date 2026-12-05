@@ -78,7 +78,12 @@ function prepare(plan,rules,request,now=Date.now()){
     const stop=after.find(stop=>stop.id===operation.id),constraint=rules.stops.find(stop=>stop.id===operation.id);assert.ok(stop&&constraint,'Unknown scheduling identity');
     assert.ok(!['fixed','transfer'].includes(constraint.kind),'Fixed booking or essential transfer cannot change');
     if(operation.kind==='skip'||operation.kind==='restore'){
-      exact(operation,['id','kind']);assert.equal(constraint.kind,'flexible','Meals cannot be skipped');stop.skipped=operation.kind==='skip';
+      // Complete skip targets are used by the trusted structural Undo inverse.
+      // Public command validators still reject caller-supplied targeted skips.
+      const target=['date','start','minutes'].some(key=>Object.hasOwn(operation,key));
+      exact(operation,target?['id','kind','date','start','minutes']:['id','kind']);assert.equal(constraint.kind,'flexible','Meals cannot be skipped');
+      if(target){stop.date=operation.date;stop.start=operation.start;stop.minutes=operation.minutes;}
+      stop.skipped=operation.kind==='skip';
     }else{
       exact(operation,['id','kind','date','start','minutes']);assert.equal(operation.kind,'time','Unknown scheduling operation');
       if(operation.date!==stop.date)assert.equal(constraint.kind,'flexible','Meals remain on their own day');

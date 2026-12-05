@@ -21,7 +21,7 @@ function load(rows,trip,policy,now){
  let rules=imported.sections.itineraryRules?.scheduling,templates=imported.sections.itineraryRules?.schedulingRoutes;
  const scope=scopeTools.partition(imported);
  assert.ok(rules&&templates,'Verified scheduling constraints and route alternatives are required');validateRoutes(templates);
- assert.equal(imported.days.length,rules.days.length,'Scheduling must cover every day');
+ scopeTools.assertCoverage(imported,rules);
  const records=[],routes=[],slots=[],days=new Map(),fixedParts={};
  for(const day of imported.days){
   if(!scope.supportedDates.includes(day.date))continue;
@@ -115,8 +115,8 @@ function factory(trip,policy=false,now=Date.now()){
   }
   enforcePreservation(compareItineraries(old.source,next.source));
  }
- return {describe(rows){const state=load(rows,trip,policy,now);return {v:1,mode:'flexible',sourceRevision:digest(rows),plan:state.plan,warnings:state.warnings,
-  stops:state.records.map(record=>{const rule=state.rules.stops.find(rule=>rule.id===record.id);return {id:record.id,date:record.date,originDate:record.origin,title:record.separateDinner?['Dinner','晚餐']:Array.isArray(record.overlay.title)?record.overlay.title:typeof record.overlay.title==='string'?[record.overlay.title,record.overlay.title]:[record.row[7],record.row[20]],kind:rule.kind,minimumMinutes:rule.minimumMinutes,mealException:rule.mealException,windows:rule.windows};}),fixed:state.rules.stops.filter(rule=>['fixed','transfer'].includes(rule.kind)).map(rule=>rule.id)};},
+ return {describe(rows){const state=load(rows,trip,policy,now);return {v:1,mode:'flexible',sourceRevision:digest(rows),...(state.scope.scoped?{supportedDates:state.scope.supportedDates,protectedDates:state.scope.protectedDates}:{}),plan:state.plan,warnings:state.warnings,
+  stops:state.records.map(record=>{const rule=state.rules.stops.find(rule=>rule.id===record.id);return {id:record.id,date:record.date,originDate:record.origin,title:record.separateDinner?['Dinner','晚餐']:Array.isArray(record.overlay.title)?record.overlay.title:typeof record.overlay.title==='string'?[record.overlay.title,record.overlay.title]:[record.row[7],record.row[20]],kind:rule.kind,canEdit:!['fixed','transfer'].includes(rule.kind),minimumMinutes:rule.minimumMinutes,mealException:rule.mealException,windows:rule.windows};}),fixed:state.rules.stops.filter(rule=>['fixed','transfer'].includes(rule.kind)).map(rule=>rule.id)};},
   prepare(rows,operations){
    const state=load(rows,trip,policy,now);scopeTools.assertOperations(state.scope,operations);
    const result=kernel.prepare(state.plan,state.rules,{v:1,before:digest({plan:state.plan,rules:state.rules}),operations},now),next=copy(rows);
@@ -150,4 +150,4 @@ function factory(trip,policy=false,now=Date.now()){
   },validate,validateUndo(before,after){validate(before,after);}
  };
 }
-module.exports={factory,journeys,core};
+module.exports={factory,journeys,core,readState:load};

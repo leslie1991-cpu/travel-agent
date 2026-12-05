@@ -32,13 +32,21 @@ function harness(){
    }
    Object.assign(tables,copy);state.commits.push(clone(requests));if(state.timeout==='after')throw Error('Synthetic timeout after atomic commit');
   }}}});
- for(const name of ['Schedule.gs','EntityTimeSchedule.gs','EntityStructural.gs','EntitySources.gs','EntityTransitions.gs','Code.gs'])vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../itinerary-editor/generated',name),'utf8'),context);
+ for(const name of ['Schedule.gs','EntityTimeSchedule.gs','EntityStructural.gs','EntitySources.gs','EntityTransitions.gs','Code.gs','EditorChoices.gs'])vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../itinerary-editor/generated',name),'utf8'),context);
  return {context,state};
 }
 let count=0;
 function command(h,operations){return {v:1,trip:'example',attempt:'synthetic-structural-rpc-'+String(++count).padStart(6,'0'),before:h.context.getImmediateEditor('example').sourceRevision,action:{kind:'apply',operations}};}
 const h=harness(),first=h.context.getImmediateEditor('example'),id=fixedParallel||fixedSplit?'stop-1-0':first.plan[0].id,originDate=first.plan.find(stop=>stop.id===id).date,target=fixedParallel||fixedSplit?first.plan[0].date:first.plan.find(stop=>stop.date!==first.plan[0].date).date,move={id,kind:'time',date:target,start:journeyMeals?'15:30':'15:00',minutes:60};
 if(journeyMeals){const raw=reader.compile(manifest,prepared.tables,{sharedProfiles:base.e.sharedProfiles,linkedFinance:base.e.linkedFinance}).rows;assert.equal(h.context.ImmediateSchedule.factory('example',true).describe(clone(raw)).plan.length,8,'Explicit Schedule.gs bundle includes scope and food-pool source validators');}
+// Run the real generated choices handler on the native compact envelope. Keep
+// minute enumeration to the default fixture; all other modes exercise commits.
+const defaultFixture=!separateDinner&&!fixedParallel&&!fixedSplit&&!journeyMeals;
+if(defaultFixture){
+ const before=clone(h.state.tables),slots=h.context.getImmediateChoices({v:1,trip:'example',before:first.sourceRevision,id,minutes:move.minutes});
+ assert.equal(slots.sourceRevision,first.sourceRevision);assert.ok(slots.dates.find(day=>day.date===target).times.includes(move.start),'Real structural choices include the independently expected move slot');
+ assert.equal(h.state.commits.length,0,'Availability checks never commit');assert.deepEqual(h.state.tables,before,'Availability checks leave every source and journal cell intact');
+}
 const trustedBefore=clone(h.context.editorRows_(h.context.editorBook_('example'))),trustedState=feed.state(feed.read(trustedBefore,{publicFlightDetails:true}));
 assert.equal(first.mode,'flexible');const request=command(h,[move,...(separateDinner?[{id:'stop-0-2',kind:'time',date:first.plan[0].date,start:'19:00',minutes:1}]:[])]),ack=h.context.saveImmediateEditor(clone(request));assert.equal(ack.status,'committed');assert.equal(h.state.commits.length,1);
 const batch=h.state.commits[0];assert.ok(batch.some(r=>r.insertDimension)&&batch.some(r=>r.deleteDimension),'Actual generated RPC resizes both affected sections');assert.equal(batch.at(-1).updateCells.range.sheetId,[...Object.keys(initial)].indexOf(historyName)+1,'Journal marker shares the physical source/layout batch');
@@ -58,5 +66,22 @@ for(const timeout of ['before','after']){
 }
 const blocked=harness(),skip=command(blocked,[{id,kind:'skip'}]);blocked.state.formula=true;assert.throws(()=>blocked.context.saveImmediateEditor(clone(skip)),/outcome unknown/);assert.equal(blocked.state.commits.length,0);assert.equal(blocked.context.cancelImmediateEditor(clone(skip)).status,'aborted');
 blocked.state.formula=false;blocked.state.protected=false;assert.throws(()=>blocked.context.getImmediateEditor('example'),/protection/);blocked.state.protected=true;delete blocked.state.props.EDITOR_STRUCTURAL_READER_READY;assert.throws(()=>blocked.context.getImmediateEditor('example'),/not reviewed/);
+if(defaultFixture){
+ const restored=harness(),source=()=>feed.read(clone(restored.context.editorRows_(restored.context.editorBook_('example'))),{publicFlightDetails:true}).source.tripSource.trips.example;
+ const original=clone(source()),content=trip=>Object.values(trip.sections.route).flatMap(route=>route.stops).find(stop=>stop.sourceId===id),retained=stop=>{const value=clone(stop);delete value.timing;delete value.scheduleState;delete value.sourceOrder;return value;};
+ const skipped=command(restored,[{id,kind:'skip'}]);assert.equal(restored.context.saveImmediateEditor(clone(skipped)).status,'committed');
+ const skippedPlan=clone(restored.context.getImmediateEditor('example').plan.find(stop=>stop.id===id));assert.equal(skippedPlan.skipped,true);
+ const afterSkip=clone(restored.state.tables),skipModel=restored.context.getImmediateEditor('example'),slots=restored.context.getImmediateChoices({v:1,trip:'example',before:skipModel.sourceRevision,id,minutes:move.minutes});
+ assert.ok(slots.dates.find(day=>day.date===target).times.includes(move.start),'Skipped record can be restored into the checked other-day slot');assert.equal(restored.state.commits.length,1);assert.deepEqual(restored.state.tables,afterSkip);
+ const restore=command(restored,[{...move,kind:'restore'}]);restored.state.timeout='after';assert.throws(()=>restored.context.saveImmediateEditor(clone(restore)),/outcome unknown/);assert.equal(restored.state.commits.length,2,'Restore target and retained identity commit together once');
+ restored.state.timeout='';assert.equal(restored.context.saveImmediateEditor(clone(restore)).status,'committed');assert.equal(restored.context.saveImmediateEditor(clone(restore)).status,'committed');assert.equal(restored.state.commits.length,2,'Retry never duplicates the restored record');
+ const active=restored.context.getImmediateEditor('example').plan.find(stop=>stop.id===id);assert.equal(active.skipped,false);assert.equal(active.date,target);assert.equal(active.start,move.start);assert.equal(active.minutes,move.minutes);
+ assert.deepEqual(retained(content(source())),retained(content(original)),'Restore keeps all original guide, notes, photo and other stop metadata');assert.equal(Object.values(source().sections.route).flatMap(route=>route.stops).filter(stop=>stop.sourceId===id).length,1,'Restore reuses the existing source ID exactly once');
+ for(const section of ['bookings','finances','stays','bookingChecklist','quiz','overview'])assert.deepEqual(source().sections[section],original.sections[section],'Restore preserves unrelated source content: '+section);
+ const undoRestore={v:1,trip:'example',attempt:'synthetic-targeted-restore-undo',before:restored.context.getImmediateEditor('example').sourceRevision,action:{kind:'undo',transaction:restore.attempt}};
+ assert.equal(restored.context.saveImmediateEditor(clone(undoRestore)).status,'committed');assert.equal(restored.state.commits.length,3);
+ assert.deepEqual(clone(restored.context.getImmediateEditor('example').plan.find(stop=>stop.id===id)),skippedPlan,'Undo restores the exact skipped date, start and duration');assert.deepEqual(retained(content(source())),retained(content(original)),'Undo retains all original stop content');
+ console.log('Generated compact Add to day passed: read-only real choices, checked other-day target, single retained identity, atomic unknown-outcome retry, preserved trip content and Undo to skipped state. Synthetic Google only.');
+}
 console.log('Generated compact structural Google RPCs passed: both authenticated editors, physical section resize/source/layout/journal atomic batch, retained root pin, history-derived current read, exact timeout retry, server Undo, formula/protection guards and disabled unreviewed cutover. Real Google deployment remains separate.');
-if(!separateDinner&&!fixedParallel&&!fixedSplit&&!journeyMeals){execFileSync(process.execPath,[__filename,'--separate-dinner'],{stdio:'inherit'});execFileSync(process.execPath,[__filename,'--fixed-parallel'],{stdio:'inherit'});execFileSync(process.execPath,[__filename,'--fixed-split'],{stdio:'inherit'});execFileSync(process.execPath,[__filename,'--journey-meals'],{stdio:'inherit'});}
+if(defaultFixture&&!process.argv.includes('--single')){execFileSync(process.execPath,[__filename,'--separate-dinner'],{stdio:'inherit'});execFileSync(process.execPath,[__filename,'--fixed-parallel'],{stdio:'inherit'});execFileSync(process.execPath,[__filename,'--fixed-split'],{stdio:'inherit'});execFileSync(process.execPath,[__filename,'--journey-meals'],{stdio:'inherit'});}

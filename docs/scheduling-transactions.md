@@ -320,6 +320,14 @@ cancellation cannot undo a committed save. Undo is a new constrained transaction
 never a browser-provided inverse, and conservatively blocks any changed affected
 table. Unrelated changes outside those tables survive.
 
+Retained optional attractions may use `{id, kind: "restore", date, start,
+minutes}` atomically. All three target fields are required together; legacy
+`{id, kind: "restore"}` remains supported. Undo of a restore that also changed
+position must restore the original skipped date, time and duration. Only the
+server-generated inverse may carry a complete targeted skip; external Apply
+commands and HTTP handlers reject targeted skips. Journal validation and
+independent downstream replay retain that boundary.
+
 The reviewed Registry/private root pin stays unchanged during a schedule edit.
 Optional reader authority is the private `TABLE_SCHEDULING_EDITORS` JSON allowlist
 (maximum two actual Google emails), not a public profile or Sheet-provided name.

@@ -34,6 +34,14 @@ function run(){
  assert.equal(post({v:1,action:'apply',request}).result.transaction,request.attempt,'Identical retry forwards identical transaction identity');
  const undo={...copy(request),attempt:'synthetic-request-0002',action:{kind:'undo',transaction:request.attempt}};
  assert.equal(post({v:1,action:'undo',request:undo}).ok,true);assert.deepEqual(state.calls.at(-1),['save',undo]);
+ // Restore targets are optional only as one complete strict group; identity stays unchanged.
+ for(const operation of [{id:'museum',kind:'restore'},{id:'museum',kind:'restore',date:'2099-01-02',start:'11:00',minutes:1}]){
+  const restored={...copy(request),action:{kind:'apply',operations:[operation]}};assert.equal(post({v:1,action:'apply',request:restored}).ok,true);assert.deepEqual(state.calls.at(-1),['save',restored]);
+ }
+ const restoreBase={id:'museum',kind:'restore',date:'2099-01-02',start:'11:00',minutes:1};
+ for(const change of [r=>delete r.date,r=>delete r.start,r=>delete r.minutes,r=>r.minutes=0,r=>r.minutes=1.5,r=>r.minutes=1440,r=>r.date=12,r=>r.start='24:00',r=>r.kind='skip',r=>r.workbook='forged']){
+  const operation={...restoreBase};change(operation);const before=state.calls.length;assert.equal(post({v:1,action:'apply',request:{...copy(request),action:{kind:'apply',operations:[operation]}}}).error,'invalid_request');assert.equal(state.calls.length,before);
+ }
  // Unknown fields/actions and forged identity/source selectors never dispatch.
  const baseline=state.calls.length;
  const bad=[null,[],{}, {v:2,action:'getEditor',trip:'demo'}, {v:1,action:'setup',trip:'demo'}, {v:1,action:'getEditor',trip:'demo',actor:'owner@example.invalid'}, {v:1,action:'getEditor',trip:'demo',workbook:'injected'}, {v:1,action:'getEditor',trip:'../japan'}, {v:1,action:'apply',request:undo}, {v:1,action:'undo',request}, {v:1,action:'apply',request:{...request,email:'owner@example.invalid'}}, {v:1,action:'apply',request:{...request,before:'invalid'}}, {v:1,action:'apply',request:{...request,attempt:'short'}}];
@@ -82,10 +90,10 @@ module.exports={run};if(require.main===module)run();
 }
 {
  const ctx=vm.createContext({Utilities:{newBlob:text=>({getBytes:()=>Array.from(Buffer.from(text))})},ContentService:{MimeType:{JSON:'application/json'},createTextOutput:text=>({setMimeType:()=>({text})})}});vm.runInContext(source,ctx);ctx.editorOwner_=()=>({});let calls=0;
- const request={v:1,trip:'demo',before:'a'.repeat(64),id:'synthetic-lunch',minutes:1};ctx.getImmediateChoices=r=>{calls++;assert.deepEqual(copy(r),request);return {v:1,dates:[]};};
+ const request={v:1,trip:'demo',before:'a'.repeat(64),id:'synthetic-lunch',minutes:1};ctx.getImmediateChoices=r=>{calls++;assert.ok(['demo','china'].includes(r.trip));assert.deepEqual(copy(r),{...request,trip:r.trip});return {v:1,dates:[]};};
  const post=r=>JSON.parse(ctx.doPost({postData:{type:'application/json',contents:JSON.stringify({v:1,action:'timeChoices',request:r})}}).text);
- assert.equal(post(request).ok,true);assert.equal(calls,1);
- for(const r of [{v:1,trip:'demo',attempt:'synthetic-admin-attempt'}, {...request,trip:'japan'},{...request,minutes:0},{...request,workbook:'forged'}])assert.equal(post(r).error,'invalid_request');assert.equal(calls,1);
+ assert.equal(post(request).ok,true);assert.equal(post({...request,trip:'china'}).ok,true);assert.equal(calls,2);
+ for(const r of [{v:1,trip:'demo',attempt:'synthetic-admin-attempt'}, {...request,trip:'../japan'},{...request,trip:12},{...request,minutes:0},{...request,workbook:'forged'}])assert.equal(post(r).error,'invalid_request');assert.equal(calls,2);
 }
 {
  const ctx=vm.createContext({Utilities:{newBlob:text=>({getBytes:()=>Array.from(Buffer.from(text))})},ContentService:{MimeType:{JSON:'application/json'},createTextOutput:text=>({setMimeType:()=>({text})})}});vm.runInContext(source,ctx);ctx.editorOwner_=()=>({});let calls=0;ctx.getDemoSnapshot=r=>{calls++;assert.deepEqual(copy(r),{v:1,trip:'demo'});return {v:1,trip:'demo',data:{trips:{demo:{}}}};};

@@ -97,7 +97,7 @@ function editorHttpRequest_(e) {
   }else if(value.action==='timeChoices'){
     editorHttpExact_(value,['v','action','request']);
     editorHttpExact_(value.request,['v','trip','before','id','minutes']);
-    const r=value.request;if(r.v!==1||r.trip!=='demo'||typeof r.before!=='string'||!(/^[a-f0-9]{64}$/).test(r.before)||typeof r.id!=='string'||r.id.length<1||r.id.length>160||!Number.isSafeInteger(r.minutes)||r.minutes<1||r.minutes>1439)throw Error('invalid_request');
+    const r=value.request;if(r.v!==1||typeof r.trip!=='string'||!(/^[a-z][a-z0-9-]{0,79}$/).test(r.trip)||typeof r.before!=='string'||!(/^[a-f0-9]{64}$/).test(r.before)||typeof r.id!=='string'||r.id.length<1||r.id.length>160||!Number.isSafeInteger(r.minutes)||r.minutes<1||r.minutes>1439)throw Error('invalid_request');
   }else if(['configureDemo','prepareDemo','activateDemo'].includes(value.action)){
     editorHttpExact_(value,['v','action','request']);
     editorHttpExact_(value.request,['v','trip','attempt']);
@@ -114,10 +114,11 @@ function editorHttpRequest_(e) {
       if(request.action.kind!=='apply'||!Array.isArray(request.action.operations)||!request.action.operations.length||request.action.operations.length>100)throw Error('invalid_request');
       const ids=[];
       for(const operation of request.action.operations){
-        editorHttpExact_(operation,operation&&operation.kind==='time'?['id','kind','date','start','minutes']:['id','kind']);
+        const targeted=operation&&(operation.kind==='time'||operation.kind==='restore'&&['date','start','minutes'].some(key=>Object.prototype.hasOwnProperty.call(operation,key)));
+        editorHttpExact_(operation,targeted?['id','kind','date','start','minutes']:['id','kind']);
         if(typeof operation.id!=='string'||operation.id.length<1||operation.id.length>160||ids.includes(operation.id)||!['time','skip','restore'].includes(operation.kind))throw Error('invalid_request');
         ids.push(operation.id);
-        if(operation.kind==='time'&&(typeof operation.date!=='string'||!(/^\d{4}-\d{2}-\d{2}$/).test(operation.date)||typeof operation.start!=='string'||!(/^(?:[01]\d|2[0-3]):[0-5]\d$/).test(operation.start)||!Number.isSafeInteger(operation.minutes)||operation.minutes<1||operation.minutes>1439))throw Error('invalid_request');
+        if(targeted&&(typeof operation.date!=='string'||!(/^\d{4}-\d{2}-\d{2}$/).test(operation.date)||typeof operation.start!=='string'||!(/^(?:[01]\d|2[0-3]):[0-5]\d$/).test(operation.start)||!Number.isSafeInteger(operation.minutes)||operation.minutes<1||operation.minutes>1439))throw Error('invalid_request');
       }
     }
   }

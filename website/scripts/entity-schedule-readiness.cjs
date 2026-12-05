@@ -24,7 +24,7 @@ function inspect(envelope,{now=Date.now(),publicFlightDetails=false}={}){
  let diagnostic=null;
  try{schedule.factory(now,{publicFlightDetails}).describe(schedule.encode(envelope));capabilities.sameDayTime=true;}
  catch(error){diagnostic=error.message;}
- try{structural.describe(envelope,{now,publicFlightDetails});capabilities.crossDay=true;capabilities.skipRestore=true;capabilities.sameDayTime=true;}catch(error){if(!diagnostic)diagnostic=error.message;}
+ try{structural.describe(envelope,{now,publicFlightDetails});capabilities.crossDay=true;capabilities.skipRestore=true;capabilities.sameDayTime=true;diagnostic=null;}catch(error){if(!diagnostic)diagnostic=error.message;}
  if(diagnostic&&!issues.length)add('source_or_adapter','constraint_or_shape_check_failed',{sheet:'Planning',section:'Schedule fields'},'scheduling',diagnostic);
  return {v:1,trip:envelope.trip,sourceRevision:validated.sourceRevision,manifestDigest:envelope.manifestDigest,supportedDates:scope.supportedDates,protectedDates:scope.protectedDates,capabilities,writesEnabled:false,issues,remainingCode:[...new Set(issues.filter(issue=>issue.owner==='code').map(issue=>issue.message))],activation:['Verified current source constraints and supported source layouts','Reviewed stored baseline layout and all downstream scheduling authority/pin readers','Google authentication for every configured editor, protection and actual save/read-back','Existing host refresh and approved browser verification']};
 }

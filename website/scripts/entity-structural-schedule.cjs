@@ -17,6 +17,11 @@ function describe(envelope,options){
  const value=load(envelope,options),model=value.adapter.describe(value.source.rows);
  return {...model,sourceRevision:value.current.sourceRevision,sourceFormat:feed.format,mode:'compact_structural_candidate',writesEnabled:false};
 }
+function choices(envelope,id,minutes,options){
+ const value=load(envelope,options);
+ const result=require('./schedule-flex-choices.cjs').choices(value.source.rows,envelope.trip,id,minutes,options);
+ return {...result,sourceRevision:value.current.sourceRevision};
+}
 function plan(envelope,request,options){
  assert.ok(request&&Object.keys(request).sort().join()==='before,operations,v'&&request.v===1,'Invalid structural scheduling request');
  const value=load(envelope,options);assert.equal(request.before,value.current.sourceRevision,'Source changed; reload before planning');
@@ -56,4 +61,4 @@ function verify(before,request,candidate,options){
  assert.equal(candidate.manifestDigest,expected.transition.afterManifest,'Structural candidate layout changed');
  return {trip:expected.trip,transition:expected.transition,changedTables:expected.changedTables};
 }
-module.exports={describe,plan,verify};
+module.exports={describe,choices,plan,verify};

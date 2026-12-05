@@ -11,7 +11,11 @@ function command(value){
  assert.match(value.trip??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid trip');assert.match(value.attempt??'',/^[A-Za-z0-9-]{16,80}$/,'Invalid transaction identity');revision(value.before);
  assert.ok(value.action&&typeof value.action==='object','Missing schedule action');
  if(value.action.kind==='undo'){exact(value.action,['kind','transaction']);assert.match(value.action.transaction??'',/^[A-Za-z0-9-]{16,80}$/,'Invalid Undo identity');}
- else {exact(value.action,['kind','operations']);assert.equal(value.action.kind,'apply','Unknown transaction action');assert.ok(Array.isArray(value.action.operations)&&value.action.operations.length>0&&value.action.operations.length<=100,'Expected bounded operations');}
+ else {exact(value.action,['kind','operations']);assert.equal(value.action.kind,'apply','Unknown transaction action');assert.ok(Array.isArray(value.action.operations)&&value.action.operations.length>0&&value.action.operations.length<=100,'Expected bounded operations');
+  // Targeted skips exist only as server-generated structural Undo inverses.
+  // google.script.run reaches this coordinator without the HTTP validator.
+  for(const operation of value.action.operations)if(operation?.kind==='skip')exact(operation,['id','kind']);
+ }
 }
 function patch(rows,writes){
  assert.ok(Array.isArray(writes)&&writes.length>0&&writes.length<=200,'Expected bounded source patch');const next=clone(rows),seen=new Set();

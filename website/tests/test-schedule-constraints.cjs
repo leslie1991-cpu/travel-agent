@@ -22,6 +22,19 @@ const skip=prepare(plan,rules,request([{id:'visit-0',kind:'skip'}]),now);
 assert.equal(skip.plan.length,plan.length);assert.equal(skip.plan[0].skipped,true);assert.deepEqual(plan,original);
 assert.deepEqual(undo(skip.plan,rules,skip,now),plan);
 const restored=prepare(skip.plan,rules,{v:1,before:skip.afterRevision,operations:[{id:'visit-0',kind:'restore'}]},now);assert.deepEqual(restored.plan,plan);
+const restoreRequest=operation=>({v:1,before:skip.afterRevision,operations:[operation]});
+const restoreTarget={id:'visit-0',kind:'restore',date:'2099-01-02',start:'14:00',minutes:60};
+const restoredElsewhere=prepare(skip.plan,rules,restoreRequest(restoreTarget),now);
+assert.deepEqual(restoredElsewhere.plan[0],{id:'visit-0',date:'2099-01-02',start:'14:00',minutes:60,skipped:false});
+assert.deepEqual(undo(restoredElsewhere.plan,rules,restoredElsewhere,now),skip.plan,'Undo restores the exact skipped record and original slot');
+for(const changes of [{date:undefined},{start:undefined},{minutes:undefined},{minutes:0},{minutes:1.5},{start:'24:00'},{date:'2099-01-03'},{start:'12:00'},{extra:true}]){
+ const operation={...restoreTarget,...changes};for(const key of Object.keys(operation))if(operation[key]===undefined)delete operation[key];
+ assert.throws(()=>prepare(skip.plan,rules,restoreRequest(operation),now),'Malformed, partial, unknown or conflicting restores must fail');
+}
+assert.throws(()=>prepare(skip.plan,rules,restoreRequest({...restoreTarget,id:'lunch-0'}),now),/Meals/);
+const inverseSkip=prepare(restoredElsewhere.plan,rules,{v:1,before:restoredElsewhere.afterRevision,operations:[{id:'visit-0',kind:'skip',date:plan[0].date,start:plan[0].start,minutes:plan[0].minutes}]},now);
+assert.deepEqual(inverseSkip.plan,skip.plan,'Trusted targeted skip restores the original retained slot for structural Undo');
+assert.throws(()=>prepare(skip.plan,rules,{...restoreRequest(restoreTarget),before:'0'.repeat(64)},now),/changed/);
 const move=prepare(plan,rules,request([{id:'visit-0',kind:'time',date:'2099-01-02',start:'14:00',minutes:60}]),now);assert.equal(move.plan.filter(stop=>stop.id==='visit-0').length,1);assert.equal(move.plan[0].date,'2099-01-02');
 const shifted=prepare(plan,rules,request([{id:'dinner-0',kind:'time',date:'2099-01-01',start:'19:00',minutes:90},{id:'visit-0',kind:'time',date:'2099-01-01',start:'16:00',minutes:60}]),now);assert.equal(shifted.plan[0].start,'16:00');
 for(const operation of [

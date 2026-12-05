@@ -13,13 +13,14 @@ function command(request){
  if(request.action.kind==='undo'){exact(request.action,['kind','transaction']);identity(request.action.transaction);}
  else{exact(request.action,['kind','operations']);assert.equal(request.action.kind,'apply');operations(request.action.operations);}
 }
-function operations(values){
+function operations(values,{inverse=false}={}){
  assert.ok(Array.isArray(values)&&values.length>0&&values.length<=100,'Expected bounded operations');const ids=new Set();
  for(const item of values){
   assert.ok(item&&['time','skip','restore'].includes(item.kind),'Invalid structural operation');
-  exact(item,item.kind==='time'?['id','kind','date','start','minutes']:['id','kind']);
+  const targeted=item.kind==='time'||(item.kind==='restore'||inverse&&item.kind==='skip')&&['date','start','minutes'].some(key=>Object.hasOwn(item,key));
+  exact(item,targeted?['id','kind','date','start','minutes']:['id','kind']);
   assert.match(item.id??'',/^[a-z][a-z0-9-]{0,79}$/);assert.ok(!ids.has(item.id),'Duplicate operation identity');ids.add(item.id);
-  if(item.kind==='time'){assert.match(item.date??'',/^\d{4}-\d\d-\d\d$/);assert.equal(new Date(item.date).toISOString().slice(0,10),item.date,'Invalid date');assert.match(item.start??'',/^(?:[01]\d|2[0-3]):[0-5]\d$/);assert.ok(Number.isSafeInteger(item.minutes)&&item.minutes>0&&item.minutes<1440,'Invalid duration');}
+  if(targeted){assert.match(item.date??'',/^\d{4}-\d\d-\d\d$/);assert.equal(new Date(item.date).toISOString().slice(0,10),item.date,'Invalid date');assert.match(item.start??'',/^(?:[01]\d|2[0-3]):[0-5]\d$/);assert.ok(Number.isSafeInteger(item.minutes)&&item.minutes>0&&item.minutes<1440,'Invalid duration');}
  }
 }
 function validRecord(record){
@@ -31,7 +32,7 @@ function validRecord(record){
  assert.ok(typeof record.createdAt==='string'&&/^\d{4}-\d\d-\d\dT.*Z$/.test(record.createdAt)&&Number.isFinite(Date.parse(record.createdAt)),'Invalid history timestamp');
  exact(record.transition,['beforeSourceRevision','afterSourceRevision','beforeManifest','afterManifest','beforeDigest','afterDigest']);Object.values(record.transition).forEach(revision);
  assert.equal(record.transition.beforeSourceRevision,record.request.before);assert.equal(record.requestHash,digest({request:record.request,actor:record.actor}));
- operations(record.operations);operations(record.inverse);
+ operations(record.operations,{inverse:record.request.action.kind==='undo'});operations(record.inverse,{inverse:true});
  if(record.request.action.kind==='apply')assert.deepEqual(record.operations,record.request.action.operations);
  assert.ok(Array.isArray(record.guards)&&record.guards.length>0&&record.guards.length<=200,'Invalid Undo guards');const tables=new Set();
  for(const guard of record.guards){exact(guard,['table','after']);assert.ok(typeof guard.table==='string'&&guard.table.length>0&&guard.table.length<=100&&!tables.has(guard.table),'Invalid table guard');tables.add(guard.table);revision(guard.after);}
@@ -45,7 +46,7 @@ function read(storage,trip,options){const envelope=storage.read();assert.equal(e
 function inverse(before,after,ops){
  return ops.map(op=>{
   const old=before.plan.find(p=>p.id===op.id),next=after.plan.find(p=>p.id===op.id);assert.ok(old&&next,'Missing retained scheduling identity');
-  if(old.skipped!==next.skipped)return {id:op.id,kind:old.skipped?'skip':'restore'};
+  if(old.skipped!==next.skipped)return {id:op.id,kind:old.skipped?'skip':'restore',...(old.date!==next.date||old.start!==next.start||old.minutes!==next.minutes?{date:old.date,start:old.start,minutes:old.minutes}:{})};
   return {id:op.id,kind:'time',date:old.date,start:old.start,minutes:old.minutes};
  });
 }

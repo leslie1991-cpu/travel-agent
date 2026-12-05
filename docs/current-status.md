@@ -1,5 +1,31 @@
 # Current integration status
 
+## Active two-release batch, 5 December 2026
+
+Leslie requested the current widget batch first, followed by the completed and
+tested itinerary editor in a second release. `83e5e37` was pushed, but its native
+Cloudflare build failed: CN4's feed rejected the explicitly requested empty
+TR174 note. No successful publication of that commit is claimed. A minimal
+paired-empty-note importer repair retains one-sided bilingual validation and
+independent preservation approvals. The existing feed deployment has the minimal
+reader repair. Exact source review is accepted: all three public feeds pass
+schema/privacy/digest validation; the temporary helpers are removed and permanent
+feed v18 is verified. Replacement release `60709dd` is pushed to the native
+Cloudflare integration. Native build `b38817e9-e477-4aeb-953b-e037dc42be98`
+started at 02:19:53 UTC; its deployment is not yet verified. Historical “pending local” entries below describe their
+original checkpoint and are superseded by this release receipt when verified.
+
+The local editor supports targeted optional-stop restore, checked availability,
+cross-day moves and compensating Undo. All 118 Node 24 regressions and the release
+wrapper passed with the note repair (1–31 in the full run, the corrected legacy
+assertion in test 32 independently, then 33–118 and the release wrapper using
+the existing runner). Independent code review found no blocker. Real CN4 editing remains inactive: every date has
+unverified route/opening constraints, and the user decision between explicit
+planning warnings and strict blocking is pending. No estimated constraint has
+been labelled verified. Browser QA remains unavailable under the existing Remote
+Debugging Not Permitted restriction. No real save, activation or second release
+is claimed. Original Google source/history, result stores and rollback are retained.
+
 This is the status entry point for PR #11 development, updated 4 December 2026.
 Implementation, installed Google services, real source preparation and published
 website behavior are separate checkpoints. None alone proves full integration.
@@ -879,3 +905,188 @@ and [food pools](dinner-voting.md#optional-compact-restaurant-pool).
 Superseded plans are indexed in [history](history.md); Git retains their complete
 text. Canonical instructions, approved artwork, private evidence and memory
 automation remain intact.
+
+## Pending local quiz latency batch, 5 December
+
+Client refresh now sends durable pending answers before reading and reuses the
+exact acknowledged save's full summary. Concurrent refresh calls for the same
+trip/catalog are coalesced; later manual refreshes remain fresh. Synthetic tests
+verify one POST instead of GET + POST for a pending save and one GET for three
+concurrent empty-queue refreshes. Completed local cards explicitly say Awaiting
+sync before acknowledgement. Exact ACK, offline retry, newer-revision retention,
+server scoring and historical-version boundaries remain enforced. Focused quiz
+sync and renderer tests plus diff whitespace checks passed. No Google code,
+result rows, fingerprint protocol or production deployment changed. Live latency
+and visual browser behavior are unverified; the existing Remote Debugging Not
+Permitted restriction remains in effect. Citation-only fingerprint churn remains
+a separate coordinated compatibility task; historical scores were not promoted.
+
+## Pending local booking-filter clarity, 5 December
+
+Replaced the action-changing Needs attention / Show all bookings button with one
+fixed-label switch: Only show bookings needing attention. Off shows all; on filters
+the list, with accessible checked state and restored focus after activation.
+Attention view omits categories without tasks and shows visible-record counts;
+source records, waiting-window summary and per-trip/disclosure state are retained.
+Removed the filter strip's decorative borders. Booking-section and renderer
+regressions passed in English/Chinese; diff whitespace check passed. No deployment
+or Google writes. Visual verification remains unavailable under the existing
+Remote Debugging Not Permitted restriction; no new browser pass is claimed.
+
+## Pending local profile chooser alignment, 5 December
+
+Guest and named chooser rows now share a 44px portrait column and matching
+horizontal padding. Separate portrait inspection retains a 44px click target;
+name selection and inspection behavior are unchanged. Profile regressions and
+diff whitespace checks passed. Not deployed; browser geometry remains unverified
+under the existing Remote Debugging Not Permitted restriction.
+
+## Pending local single-location daily map treatment, 5 December
+
+Released CN4 candidate has only Sanfang Qixiang bound on 25 December. Shared daily
+map rendering now uses a compact named location link for one prepared point and
+a full map only with at least two distinct location keys. Empty maps stay absent;
+single-point panels do not initialize Leaflet. Source values and journey links
+are preserved. Renderer regressions and diff whitespace checks passed. No Sheets
+writes or deployment; rendered browser verification remains restricted.
+
+## Approved CN4 airport-note removal, 5 December
+
+Leslie explicitly requested removing the TR174 Target Changi arrival / airport
+reporting allowance sentence. Cleared only Plan!G6 and J6 (English and Chinese)
+in CN4, retaining H6:I6 and all other event fields; native read-back confirmed
+both notes empty. The private final-preview-public mirror matches this removal
+and served localhost 8082 JSON confirms it. Published release baselines remain
+untouched. No code deployment; fresh feed acceptance/preservation review for these
+two authorized removals remains part of the next release batch, not yet verified.
+
+## Pending local hotel-activity template correction, 5 December
+
+The legacy hotel matcher only handled bookings.hotel, leaving Fuzhou/Quanzhou
+activities as generic cards; legacy linked hotels could also be forced through
+the generic path. Added exact active-stay resolution using canonical bilingual
+names and prepared display names. The first matched non-skipped hotel activity
+now renders accommodationWidget, preserving planned timing/duration and unique
+luggage/access notes. Repeat matched activities and the evening endpoint link
+back without a duplicate full disclosure. Unmatched stays retain the full
+standard endpoint widget; names are never fuzzily joined. Current CN4 preview
+resolves 25 and 26 December; Xiamen's 28 December activity title differs from all
+prepared exact stay aliases, so its identity remains unresolved by this path.
+Renderer tests cover renamed displays, canonical Chinese titles, nonlegacy and
+legacy stays, skipped/duplicate activities, time/duration, retained notes and
+source immutability. Booking, profile, quiz and renderer regressions passed.
+Independent review's duplicate-activity finding was fixed and covered. No Sheets
+changes or deployment for this fix; visual geometry remains unverified under the
+existing browser restriction.
+
+## Approved transport-note cleanup, 5 December
+
+Removed the repeated JI Hotel booked/prepaid/check-in-from-14:00 sentence from
+CN4 Journeys!M6:N6 in English and Chinese. Native read-back matched exactly.
+Preserved immigration/baggage/transfer/storage allowances, uncertainty and
+breakfast guidance; hotel source fields and hotel notes were untouched. Private
+preview mirror and served localhost JSON match the removal. No publication or
+feed acceptance claim; include these approved note removals in the next batch's
+fresh source/preservation review alongside Plan!G6/J6.
+
+## Pending local journey-meal Food Choices integration, 5 December
+
+CN4 Food choices native read found only empty logical table headers. The first
+day's lunch and dinner are retained journey meals, previously rendered as generic
+activities. Journey lunch/dinner now use the shared Food Choices component,
+retaining meal title/notes/timing; missing restaurants are explicit and generate
+no fake ballot. Breakfast retains its original renderer. Strict lunch validation
+accepts exactly one same-ID/same-time journey meal or Plan meal. Dinner journey
+binding avoids a second separate dinner card. Empty pool projection accepts the
+retained journey lunch. Independent review found breakfast, arrival-date lookup
+and empty-pool issues; these were fixed.
+
+Local preview CN4 lunch on 25 December has three researched candidates:
+Juchunyuan Sanyouzhai, Lao Fuzhou Fuyan (Sanfang Qixiang), Zuideyi (Dongjiekou).
+Sources and proposal are private at food-choices-batch/fuzhou-lunch-proposal.json.
+Antai Lou was excluded for its listed 14:00 cutoff; Danfu Lou was excluded for a
+closed listing. No Google ratings, queue times or travel minutes were invented.
+Current Dec25 lunch service and hotel access remain unverified; candidates are
+not verified pool-eligible restaurants. Proposal is NOT saved to Sheets. Local
+preview lunchVoting endpoint is deliberately absent so these unactivated choices
+use labelled browser-local voting rather than the live service's empty catalog.
+Do not claim shared votes or Sheet/live activation. Next release requires
+coordinated accepted Food choices source/layout and matching result catalogs.
+
+Focused renderer, dinner-voting, timeline, food-pool source/catalog and transport
+regressions passed. Served localhost JSON validates three options at13:30/60min.
+Browser appearance/click verification remains restricted; no deployment.
+
+## Standing 30-minute inactivity publication rule, 5 December
+
+Leslie explicitly authorized deploying pending changes after 30 minutes without
+a new user message. Every new user message resets the deadline; explicit
+pause/preview/draft/no-deploy limits and all required release checks remain.
+Updated AGENTS.md, instruction authority and cross-chat workflow to supersede
+the previous publish/deploy-only trigger. This records permission, not an active
+background timer: no durable message-aware scheduler is configured or verified
+in this session. Do not promise a stopped chat will wake and publish. External
+Travel Agent plugin synchronization remains pending.
+
+## Required optional-attraction add-back, 5 December
+
+Leslie explicitly requires Add to day for South Putuo and other retained options.
+Current private preview source keeps South Putuo (stop-2026-12-29-01) on28Dec,
+optional:true and scheduleState.skipped:true, with retained guide/photo and
+15:00/30min timing. No attraction was deleted. Required action must reactivate
+the same ID through the authenticated restore/move path, checking both adjacent
+journeys, city/stay/opening windows, meal/fixed-booking conflicts and reservation
+requirements. Current real-trip editor remains inactive: no working Add to day
+UI/save is claimed. Captured the requirement in AGENTS.md and the canonical
+schedule editor contract; no Sheets/content/UI/deployment mutation in this step.
+
+## Optional add-back implementation and real-source blocker, 5 December
+
+The subsequent implementation adds Add to day / 加入行程 in the authenticated
+editor's existing date/time popup. Complete-target restore is one operation on
+the retained ID. The compact structural backend now supplies read-only checked
+choices, retaining authentication, enabled-trip/protection gates, exact full
+source revision checks and a second source read. It compiles once per request;
+minute choices validate both whole-plan feasibility and prepared replacement
+journeys, including the separate-dinner presentation order. Missing alternative
+route content never becomes an advertised slot. Undo restores the exact previous
+skipped date/start/duration, with targeted skip restricted to server-generated
+inverse operations and rejected from external Apply commands.
+
+Source-only schedulingScope v2 can freeze arbitrary whole dates while preparing
+others. Constraints must exactly cover supported dates, with no windows, links,
+templates or bindings into frozen dates/IDs. V1 arrival behavior is retained.
+Both feed and editor bundles must support v2 before any real source uses it.
+A failed same-day adapter diagnostic no longer falsely blocks a successfully
+validated structural adapter. These are code capabilities, not trip activation.
+
+No actual CN4 scheduling constraints were written or fabricated. The fresh
+Planning inspection has no complete Schedule fields/Availability, and the live
+trip configuration lacks scheduleEditor. Dec28 contains Quanzhou checkout and
+unbooked HSR/station-transfer targets before Xiamen; the current scheduling
+kernel supports one verified city per editable date. South Putuo's retained
+15:00/30min overlaps the adjacent Hulishan/Shapowei chain unless both travel
+connections and the schedule are revised. Current official temple admission,
+passport support and those route allowances remain unverified. A third-party
+28March2026 reservation article is research context, not verified future
+availability. Real source preparation, owner activation and acknowledged
+save/read-back remain unfinished. Browser verification remains restricted.
+
+The existing editor head/deployment listing was backed up privately before
+read-only diagnostics. No Google code/properties/deployment/source write or
+Cloudflare release occurred in this implementation step. Existing local batch
+and preview remain intact. Focused kernel, scope, source-scope, flexible,
+structural planning/transaction, dinner, readiness, HTTP and popup checks passed;
+the real generated structural handler's synthetic Google test also passed
+read-only choices, atomic other-day restore, after-commit timeout/retry, retained
+content and exact-position Undo. Apps Script ES2020 syntax/combined-feed package,
+authenticated editor package, repository documentation and diff checks passed.
+These focused runs used local Node26; no new full Node24 release-suite pass is
+claimed for this still-unpublished batch. Independent review reproduced and
+verified the dinner-slot repair, command/inverse boundaries and downstream
+restore/Undo replay. No new visual-browser pass was possible.
+
+An authenticated read-only `getEditor` request for China returned HTTP200 with
+`operation_failed`; that bounded service error does not identify the underlying
+permission/configuration cause and is not an actual save. Do not replace the
+known source gaps with an unsupported broad account-access claim.

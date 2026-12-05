@@ -1,0 +1,36 @@
+// Read-only availability for the same constrained plan and route graph used by
+// flexible Apply. Load/compile once; never rebuild a workbook for each minute.
+const assert=require('node:assert/strict');
+const flexible=require('./schedule-flex.cjs'),kernel=require('./schedule-constraints.cjs');
+const {digest}=require('./itinerary-diff.cjs');
+const clone=value=>JSON.parse(JSON.stringify(value));
+const minute=value=>Number(value.slice(0,2))*60+Number(value.slice(3));
+const clock=value=>String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');
+function choices(rows,trip,id,minutes,{now=Date.now(),publicFlightDetails=false}={}){
+ const state=flexible.readState(rows,trip,publicFlightDetails,now),rule=state.rules.stops.find(stop=>stop.id===id),original=state.plan.find(stop=>stop.id===id);
+ assert.ok(rule&&original&&!['fixed','transfer'].includes(rule.kind),'Fixed arrangement or unprepared stop is read-only');
+ assert.ok(Number.isSafeInteger(minutes)&&minutes>0&&minutes<1440,'Enter a positive whole-minute duration');
+ const dates=state.rules.days.filter(day=>rule.kind==='flexible'||day.date===original.date).map(day=>{
+  const windows=rule.windows.filter(window=>window.date===day.date),times=[];
+  if(!windows.length)return {date:day.date,times,blocked:'city'};
+  if(minutes<rule.minimumMinutes)return {date:day.date,times,blocked:'duration'};
+  const plan=clone(state.plan),stop=plan.find(stop=>stop.id===id);
+  Object.assign(stop,{date:day.date,minutes,skipped:false});
+  for(let start=0;start+minutes<1440;start++){
+   if(!windows.some(window=>minute(window.start)<=start&&start+minutes<=minute(window.end)))continue;
+   stop.start=clock(start);
+   try{
+    kernel.validatePlan(plan,state.rules,now);
+    // Separate food-choice widgets render after the day's source cards. Apply
+    // preserves that layout, so a numerically valid later attraction is not a
+    // usable slot unless this presentation constraint also holds.
+    for(const id of state.separateDinners){const dinner=plan.find(stop=>stop.id===id);assert.ok(plan.filter(stop=>stop.date===dinner.date&&!stop.skipped&&stop.id!==id).every(stop=>minute(stop.start)<minute(dinner.start)),'Separate dinner must follow the active source cards');}
+    flexible.journeys(plan,state.rules,state.templates,{separateDinners:state.separateDinners,fixedParts:state.fixedParts,journeyMeals:state.journeyMeals});
+    times.push(stop.start);
+   }catch(error){if(error.code!=='ERR_ASSERTION')throw error;}
+  }
+  return {date:day.date,times,blocked:times.length?null:'conflict'};
+ });
+ return {v:1,trip,id,minutes,sourceRevision:digest(rows),dates};
+}
+module.exports={choices};
