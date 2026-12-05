@@ -14,6 +14,29 @@ function editorOwner_() {
   if (!active || active !== effective || !allowed.includes(active)) throw new Error('Owner Google sign-in required: authorized editor account');
   return properties;
 }
+// Family-link access is deployment-local, never supplied by browser input.
+// Owner/admin authorization above remains unchanged. The family package removes
+// admin handlers and only exposes the existing bounded scheduling coordinator.
+function editorFamily_(){return typeof EDITOR_FAMILY_DEPLOYMENT!=='undefined'&&EDITOR_FAMILY_DEPLOYMENT===true;}
+function editorScheduleAccess_(trip){
+  if(!editorFamily_())return editorOwner_();
+  const props=PropertiesService.getScriptProperties();
+  let editors,trips,history;
+  try{
+    editors=JSON.parse(props.getProperty('EDITOR_EDITORS')||'[]');
+    trips=JSON.parse(props.getProperty('FAMILY_EDITOR_WRITE_TRIPS')||'[]');
+    history=JSON.parse(props.getProperty('FAMILY_EDITOR_HISTORY_TRIPS')||'[]');
+  }catch(_){throw Error('family_editor_unavailable');}
+  const valid=value=>Array.isArray(value)&&value.length<=100&&new Set(value).size===value.length&&value.every(slug=>typeof slug==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(slug));
+  const effective=(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
+  if(!Array.isArray(editors)||editors.length<1||editors.length>2||editors.some(email=>typeof email!=='string'||email!==email.trim().toLowerCase()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))||new Set(editors).size!==editors.length||!effective||!editors.includes(effective)||!valid(trips)||!valid(history)||trips.some(slug=>!history.includes(slug)))throw Error('family_editor_unavailable');
+  if(trip!==undefined&&(!trips.includes(trip)||!editorImmediateEnabled_(props,trip)))throw Error('family_trip_unavailable');
+  return props;
+}
+function editorActor_(trip){
+  editorScheduleAccess_(trip);
+  return editorFamily_()?ImmediateSchedule.digest({trip,kind:'family-link',v:1}):ImmediateSchedule.digest({trip,email:Session.getActiveUser().getEmail().trim().toLowerCase()});
+}
 // Scoped overrides preserve every other trip's legacy flight-detail policy.
 function editorPublicFlightDetails_(properties,trip,legacyDemo) {
   const raw=properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS_TRIPS');
@@ -34,7 +57,7 @@ function editorStructuralScope_(properties) {
   return {trips,enabled};
 }
 function editorBook_(trip) {
-  const properties = editorOwner_();
+  const properties = editorScheduleAccess_(trip);
   const allowed = JSON.parse(properties.getProperty('EDITOR_TRIPS') || '[]'),scope=editorStructuralScope_(properties);
   if (!Array.isArray(allowed) || !(allowed.includes(trip)||scope?.trips.includes(trip)) || !/^[a-z][a-z0-9-]{0,79}$/.test(trip)) throw new Error('Trip is not enabled for scheduling');
   const configured=JSON.parse(properties.getProperty('TABLE_TRIPS')||'{}')[trip];
@@ -60,7 +83,7 @@ function editorBook_(trip) {
 }
 function editorAdapter_(book){return book.structural?{describe:source=>Object.assign({},EntityStructural.planner.describe(source,{now:Date.now(),publicFlightDetails:book.policy}),{mode:'flexible'})}:book.entity?EntityTimeSchedule.factory(Date.now(),{publicFlightDetails:book.policy}):book.table?TableSchedule.factory(Date.now(),{publicFlightDetails:book.policy}):ImmediateSchedule.factory(book.trip||'',book.policy);}
 function editorRows_(book) {
-  if(book.structural){const context=book.book.getSheetByName('Schedule History')?entityTableScheduleContext_(book.trip,book.rootConfig,JSON.parse(editorOwner_().getProperty('EDITOR_EDITORS')||'[]')):null;return entityTableReadConfig_(book.trip,context?context.config:book.rootConfig);}
+  if(book.structural){const context=book.book.getSheetByName('Schedule History')?entityTableScheduleContext_(book.trip,book.rootConfig,JSON.parse(editorScheduleAccess_(book.trip).getProperty('EDITOR_EDITORS')||'[]')):null;return entityTableReadConfig_(book.trip,context?context.config:book.rootConfig);}
   if(book.entity)return EntityTimeSchedule.encode(entityTableRead_(book.trip));
   if(book.table)return TableSchedule.encode(tableRead_(book.trip));
   return Sheets.Spreadsheets.Values.get(book.id,"'Website Data'!A:AF",{
@@ -240,7 +263,7 @@ function editorImmediateEnabled_(props,trip) {
   return !!enabled&&typeof enabled==='object'&&!Array.isArray(enabled)&&Object.keys(enabled).every(key=>/^[a-z][a-z0-9-]{0,79}$/.test(key))&&Object.values(enabled).every(value=>typeof value==='boolean')&&enabled[trip]===true;
 }
 function editorImmediateGuard_(book) {
-  const props=editorOwner_();
+  const props=editorScheduleAccess_(book.trip);
   if(!editorImmediateEnabled_(props,book.trip)||props.getProperty('EDITOR_GRID_POLICY')!=='coordinator-only')throw new Error('Immediate scheduling is not activated; source coordination is required');
   if(book.trip==='demo'&&props.getProperty('EDITOR_IMMEDIATE_TRIPS')){
     if(typeof demoEnrollmentActivationGuard_!=='function')throw Error('Reviewed demo activation is required');
@@ -315,17 +338,18 @@ function getImmediateEditor(trip) {
   const book=editorBook_(trip);editorImmediateGuard_(book);
   const rows=editorRows_(book),adapter=editorAdapter_(book);
   const result=adapter.describe(rows);
-  result.actorKey=ImmediateSchedule.digest({trip,email:Session.getActiveUser().getEmail().trim().toLowerCase()});
+  result.actorKey=editorActor_(trip);
+  if(editorFamily_())result.actorType='family-link';
   const historyRows=book.entity&&!book.structural?editorRows_(book):null;
   result.history=editorHistory_(book).filter(item=>item.record.trip===trip&&item.record.state==='committed'&&(book.structural?item.record.v===2:item.record.v===1)).map(item=>({id:item.record.id,createdAt:item.record.createdAt,undoOf:item.record.undoOf,cells:book.structural?item.record.guards.map(guard=>guard.table):book.entity?EntityTimeSchedule.labels(historyRows,item.record.writes):item.record.writes.map(write=>editorCell_(write.row,write.column))}));
   return result;
 }
 function saveImmediateEditor(request) {
-  editorOwner_();const lock=LockService.getScriptLock();
+  editorScheduleAccess_(request&&request.trip);const lock=LockService.getScriptLock();
   if(!lock.tryLock(10000))throw new Error('Another scheduling save is in progress. Retry the same request.');
   try{
     const book=editorBook_(request&&request.trip),storage=book.structural?editorStructuralStorage_(book):editorStorage_(book);
-    const actor=ImmediateSchedule.digest({trip:request.trip,email:Session.getActiveUser().getEmail().trim().toLowerCase()});
+    const actor=editorActor_(request.trip);
     return book.structural?EntityStructural.transactions.run(storage,request,actor,{now:Date.now(),publicFlightDetails:book.policy}):ImmediateSchedule.run(storage,editorAdapter_(book),request,actor);
   }finally{lock.releaseLock();}
 }
@@ -352,11 +376,11 @@ function setupImmediateScheduling_(trip) {
 // Cancel only an uncommitted preparation. A committed save is returned as such;
 // discarding browser state is never represented as undoing an applied edit.
 function cancelImmediateEditor(request) {
-  editorOwner_();const lock=LockService.getScriptLock();
+  editorScheduleAccess_(request&&request.trip);const lock=LockService.getScriptLock();
   if(!lock.tryLock(10000))throw new Error('Another save is in progress. Retry cancellation.');
   try{
     const book=editorBook_(request&&request.trip);
-    const actor=ImmediateSchedule.digest({trip:request.trip,email:Session.getActiveUser().getEmail().trim().toLowerCase()});
+    const actor=editorActor_(request.trip);
     return book.structural?EntityStructural.transactions.cancel(editorStructuralStorage_(book),request,actor,{now:Date.now(),publicFlightDetails:book.policy}):ImmediateSchedule.cancel(editorStorage_(book),request,actor);
   }finally{lock.releaseLock();}
 }

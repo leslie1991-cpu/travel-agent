@@ -102,7 +102,8 @@ function freshReadTime(value) {
 
 async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetchImpl = fetch,
   sources = require('./sheet-source-routing.json'), sourceMode = process.env.EMILIE_SOURCE_MODE || 'static',
-  schedulingEditors = process.env.EMILIE_SCHEDULING_EDITORS ? JSON.parse(process.env.EMILIE_SCHEDULING_EDITORS) : undefined } = {}) {
+  schedulingEditors = process.env.EMILIE_SCHEDULING_EDITORS ? JSON.parse(process.env.EMILIE_SCHEDULING_EDITORS) : undefined,
+  familyEditorHistoryTrips = process.env.EMILIE_FAMILY_EDITOR_HISTORY_TRIPS ? JSON.parse(process.env.EMILIE_FAMILY_EDITOR_HISTORY_TRIPS) : [] } = {}) {
   assert.ok(token, 'Set GOOGLE_SHEETS_ACCESS_TOKEN or pass a Sheets snapshot file');
   assert.ok(['static','registry'].includes(sourceMode),'Unknown source-routing mode');
 
@@ -147,7 +148,7 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
   const itineraries = await Promise.all(readRegistry(registry).map(async ({ key, spreadsheet }) => {
     if(Object.hasOwn(sources,key)) {
       const entity=require('./entity-sheet-source.cjs'),route=entity.config(sources[key],spreadsheet,registrySpreadsheet);
-      return [key,await entity.load(route,{getRows,getRanges,getMetadata,trip:key,schedulingEditors})];
+      return [key,await entity.load(route,{getRows,getRanges,getMetadata,trip:key,schedulingEditors,familyEditorHistoryTrips})];
     }
     assert.notEqual(sourceMode,'registry','Registered source cannot fall back to Website Data');
     const rows = await getRows(spreadsheet, "'Website Data'!A:AF", key + ' Website Data');

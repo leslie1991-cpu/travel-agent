@@ -1,4 +1,36 @@
-# Owner scheduling editor
+# Itinerary scheduling editor
+
+## Family-link editing — 5 December 2026
+
+Leslie explicitly removed Google sign-in for ordinary itinerary editing. Everyone
+with the family editor link may make the same supported time/day/skip/restore
+changes. This supersedes the owner-only requirement for those actions; it does
+not enable general content editing, trip creation, enrollment or administration.
+
+The separate family package runs as the deployment owner with anonymous access,
+in the existing editor project so both deployments share ScriptLock and history.
+The original authenticated deployment remains the administration route. Build
+`family-package.cjs --output <private-directory>` after `build.cjs`; upload only
+its Code, ImmediateEditor and manifest into a separate version/deployment, then
+restore the authenticated project head. Never copy private setup bindings into
+the family version. Its six public functions expose only HTTP handlers and
+get/choices/save/cancel scheduling RPCs; direct calls validate and sanitize errors.
+
+`FAMILY_EDITOR_WRITE_TRIPS` is an explicit array of enabled supported trip slugs.
+Existing immediate activation, constraints, protection and source checks remain
+mandatory. The server derives `digest({trip,kind:'family-link',v:1})`; anonymous
+changes are shared-family edits, never attributed to Leslie or a selected profile.
+`FAMILY_EDITOR_HISTORY_TRIPS` separately authorizes that actor for historical
+replay in editor/feed/quiz/food. Install reader support and this history scope in
+all four services before the first shared edit. Retain historical authorization
+when disabling future writes. Native Sheet protection editors remain Google
+accounts; anonymous visitors receive no Sheet access. The existing coordinator
+still controls atomic writes, conflict detection, retries, fixed bookings, meals,
+endpoints and Undo. The Sheet-owned editor endpoint selects the family deployment.
+
+Older authenticated-only descriptions below document the retained owner route.
+Actual deployed versions and verification are recorded in current status.
+
 
 The approved product target is updated by
 [low-friction travel changes](low-friction-operations.md#approved-synchronization-target--not-implemented-by-this-document):
@@ -442,8 +474,7 @@ Replies use `{v:1, ok, result}` or fixed error codes, without raw Google/source
 errors, emails, tokens or stacks. An unsuccessful write response can follow a
 commit: retain the exact request ID/body for retry and require the coordinator's
 acknowledgement before clearing it. A transport success is not proof of a save.
-Owner-consent failures remain authorization failures, never a reason to use
-owner execution for anonymous users. For official OAuth command-line tests,
+Owner-consent failures on the authenticated administration route remain authorization failures. The explicitly authorized family deployment above has its own anonymous access contract. For official OAuth command-line tests,
 follow Google's ContentService redirect to its expected content host using GET;
 never forward a bearer credential across origins. This tests authenticated
 backend behavior, not browser layout, CSP, sign-in interaction or a published app.

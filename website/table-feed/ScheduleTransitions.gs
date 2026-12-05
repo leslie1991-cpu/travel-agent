@@ -5,6 +5,14 @@ function tableScheduleEditors_(){
  if(!raw)return null;let editors;try{editors=JSON.parse(raw);}catch(_){throw Error('schedule_authority_invalid');}
  if(!Array.isArray(editors)||!editors.length||editors.length>2||new Set(editors).size!==editors.length||editors.some(email=>typeof email!=='string'||email!==email.trim().toLowerCase()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw Error('schedule_authority_invalid');return editors;
 }
+// Append a distinct shared-link actor without granting it native Sheet access.
+// FAMILY_EDITOR_HISTORY_TRIPS survives disabling the public write deployment.
+function tableScheduleActors_(trip,editors){
+ const raw=PropertiesService.getScriptProperties().getProperty('FAMILY_EDITOR_HISTORY_TRIPS');let trips=[];
+ if(raw!==null){try{trips=JSON.parse(raw);}catch(_){throw Error('schedule_family_authority_invalid');}}
+ if(!Array.isArray(trips)||trips.length>100||new Set(trips).size!==trips.length||trips.some(value=>typeof value!=='string'||!/^[a-z][a-z0-9-]{0,79}$/.test(value)))throw Error('schedule_family_authority_invalid');
+ return editors.map(email=>TableFeed.digest({trip,email})).concat(trips.includes(trip)?[TableFeed.digest({trip,kind:'family-link',v:1})]:[]);
+}
 function tableScheduleHistory_(workbook){
  const rows=Sheets.Spreadsheets.Values.get(workbook,"'Schedule History'!A:F",{valueRenderOption:'UNFORMATTED_VALUE'}).values||[];
  if(rows.length>1001||JSON.stringify(rows[0])!==JSON.stringify(['Transaction ID','Trip','Request hash','Created at','State','Record (JSON)']))throw Error('schedule_history_invalid');
@@ -32,7 +40,7 @@ function tableScheduleContext_(trip,config,explicitEditors){
   if(!trips.includes(trip))return null;
  }
  const editors=explicitEditors||tableScheduleEditors_();if(!editors)return null;
- const actors=editors.map(email=>TableFeed.digest({trip,email})),records=tableScheduleHistory_(config.workbook),pin=TableFeed.schedulePin(config.manifestDigest,records,trip,actors);
+ const actors=tableScheduleActors_(trip,editors),records=tableScheduleHistory_(config.workbook),pin=TableFeed.schedulePin(config.manifestDigest,records,trip,actors);
  const layout=tableBatch_(config.workbook,[config.manifestSheet])[config.manifestSheet],description=TableFeed.describe(layout,pin);
  if(!description.manifest.physical)throw Error('schedule_layout_invalid');
  tableScheduleGuard_(config.workbook,[...Object.keys(description.manifest.physical.groups).map(name=>config.tablePrefix+name),config.manifestSheet,'Schedule History'],editors);

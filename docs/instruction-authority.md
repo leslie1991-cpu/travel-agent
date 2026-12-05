@@ -61,7 +61,7 @@ receipt, loyalty and other private metadata; preserve them privately in source.
 | Dinner service | Fixed Dinner Votes tab, reversible preferences | Separate deployed service; preferences are not bookings |
 | Lunch service | Fixed Lunch Votes tab, isolated meal profile | Separate deployment/configuration; never reuse dinner storage |
 | Default owner editor | Fixed Schedule Requests review queue | Real Google identities for Leslie/Emily; requests are not applied changes |
-| Optional immediate editor | Narrow coordinated source/history transactions under the scheduling contracts | Disabled until verified constraints, authenticated coordinated writes, Google/read-back and browser checks pass |
+| Optional immediate editor | Narrow coordinated source/history transactions under the scheduling contracts | Existing source/constraint and preservation gates; ordinary edits may use the explicitly authorized family-link deployment without sign-in; administration stays authenticated |
 
 See [quiz sync](quiz-results-sync.md), [food voting](dinner-voting.md),
 [default scheduling](schedule-editor.md), [transactions](scheduling-transactions.md)

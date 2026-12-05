@@ -5,7 +5,13 @@ function editors(values){
  assert.ok(Array.isArray(values)&&values.length>0&&values.length<=2&&new Set(values).size===values.length,'Reviewed scheduling editors required');
  for(const email of values)assert.ok(typeof email==='string'&&email===email.trim().toLowerCase()&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),'Invalid scheduling editor');return values;
 }
-function actors(trip,values){return editors(values).map(email=>digest({trip,email}));}
+// Historical authority is separate from the public writer's enable switch.
+// Retain this trip after disabling link editing so old records still replay.
+function familyHistoryTrips(values=[]){
+ assert.ok(Array.isArray(values)&&values.length<=100&&new Set(values).size===values.length&&values.every(trip=>typeof trip==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(trip)),'Invalid family scheduling history scope');return values;
+}
+function familyActor(trip){assert.match(trip,/^[a-z][a-z0-9-]{0,79}$/);return digest({trip,kind:'family-link',v:1});}
+function actors(trip,values,familyTrips=[]){return [...editors(values).map(email=>digest({trip,email})),...(familyHistoryTrips(familyTrips).includes(trip)?[familyActor(trip)]:[])];}
 function history(rows){
  assert.ok(Array.isArray(rows)&&rows.length<=1001,'Bounded scheduling history required');assert.deepEqual(rows[0],headers,'Scheduling history headers changed');
  return rows.slice(1).map(row=>{
@@ -28,4 +34,4 @@ function packet(root,manifest,records,trip,allowed){
 function validate(value,manifest){
  assert.ok(value&&Object.keys(value).sort().join()==='actors,records,rootManifest','Invalid scheduling source evidence');packet(value.rootManifest,manifest,value.records,manifest.trip,value.actors);return value;
 }
-module.exports={editors,actors,history,protection,packet,validate};
+module.exports={editors,familyHistoryTrips,familyActor,actors,history,protection,packet,validate};

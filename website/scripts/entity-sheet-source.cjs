@@ -19,13 +19,13 @@ function compile(packet){
  if(!packet.manifest.finance)assert.equal(packet.linkedFinance,null,'Unexpected finance input');
  return require('./workbook-normalized-reader.cjs').compile(packet.manifest,packet.tables,{sharedProfiles:packet.sharedProfiles,...(packet.manifest.finance?{linkedFinance:packet.linkedFinance}:{})});
 }
-async function load(route,{getRows,getRanges,getMetadata,trip,schedulingEditors}){
+async function load(route,{getRows,getRanges,getMetadata,trip,schedulingEditors,familyEditorHistoryTrips=[]}){
  const reader=require('./workbook-normalized-reader.cjs'),manifestTable=await getRows(route.workbook,range(route.manifestSheet),'entity source layout','FORMATTED_VALUE');
  assert.ok(manifestTable.length<=1000,'Oversized entity layout');const manifest=reader.readManifest(manifestTable);assert.equal(manifest.trip,trip,'Wrong entity trip');let scheduling;
  if(digest(manifest)!==route.manifestDigest){
   const authority=require('./entity-schedule-authority.cjs');assert.ok(getMetadata&&schedulingEditors,'Entity layout differs from reviewed routing; coordinated scheduling authority is not configured');authority.editors(schedulingEditors);
   const rows=await getRows(route.workbook,range('Schedule History','A:F'),'private scheduling history','UNFORMATTED_VALUE'),records=authority.history(rows);
-  scheduling=authority.packet(route.manifestDigest,manifest,records,trip,authority.actors(trip,schedulingEditors));
+  scheduling=authority.packet(route.manifestDigest,manifest,records,trip,authority.actors(trip,schedulingEditors,familyEditorHistoryTrips));
   assert.ok(manifest.physical,'Structural scheduling needs a compact source');
   authority.protection(await getMetadata(route.workbook),[...Object.keys(manifest.physical.groups).map(name=>route.tablePrefix+name),route.manifestSheet,'Schedule History'],schedulingEditors);
  }

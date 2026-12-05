@@ -12,6 +12,9 @@ async function main(){
   if(name(range)===route.finance.sheet)return [[JSON.stringify(after.linkedFinance)]];throw Error('Unexpected source read');
  },getRanges=async(book,ranges)=>ranges.map(range=>book===route.registry?clone(after.sharedProfiles[name(range)]):clone(physical[name(range)])),getMetadata=async()=>clone(metadata);
  const packet=await entity.load(route,{getRows,getRanges,getMetadata,trip:'example',schedulingEditors:editors});
+ const familyPacket=await entity.load(route,{getRows,getRanges,getMetadata,trip:'example',schedulingEditors:editors,familyEditorHistoryTrips:['example']});
+ assert.deepEqual(familyPacket.scheduling.actors,authority.actors('example',editors,['example']),'Native importer supports explicit shared-link historical authority');
+ assert.deepEqual(entity.compile(familyPacket).public,entity.compile(packet).public,'Historical actor scope does not alter public trip content');
  assert.equal(packet.scheduling.rootManifest,before.manifestDigest);assert.deepEqual(packet.scheduling.actors,authority.actors('example',editors));assert.ok(!JSON.stringify(packet.scheduling).includes('@example.invalid'),'Private Google editor emails are not copied into snapshots');
  const compiled=entity.compile(packet);assert.equal(compiled.source.sections.route[compiled.source.days[0].date].stops[0].scheduleState.skipped,true);
  const registry=require('../scripts/registry-trips.cjs'),legacy=registry.legacyRows(registry.read(registry.canonicalRows(after.registryTrips))),headers=require('../scripts/registry-service-routes.cjs').headers;
@@ -24,6 +27,13 @@ async function main(){
  const domain=clone(metadata);domain.sheets[0].protectedRanges[0].editors.domainUsersCanEdit=true;assert.throws(()=>authority.protection(domain,names,editors),/protection unavailable/);
  const strangers=clone(metadata);strangers.sheets[0].protectedRanges[0].editors.users.push('other@example.invalid');assert.throws(()=>authority.protection(strangers,names,editors),/protection unavailable/);
  const removed=clone(packet);removed.scheduling.extra=true;assert.throws(()=>entity.compile(removed),/Invalid scheduling source evidence/);
+ race=false;reads=0;
+ const familyChange=tx.prepare(before,request,authority.familyActor('example'),[],{now,publicFlightDetails:true}),familyRecord={...familyChange.record,state:'committed'},ownerHistoryRow=history[1];
+ history[1]=[familyRecord.id,familyRecord.trip,familyRecord.requestHash,familyRecord.createdAt,familyRecord.state,JSON.stringify(familyRecord)];
+ await assert.rejects(()=>entity.load(route,{getRows,getRanges,getMetadata,trip:'example',schedulingEditors:editors}),/not authorized/,'A shared-link record cannot authorize itself');
+ const familyHistoryPacket=await entity.load(route,{getRows,getRanges,getMetadata,trip:'example',schedulingEditors:editors,familyEditorHistoryTrips:['example']});
+ assert.deepEqual(entity.compile(familyHistoryPacket).public,compiled.public,'Reviewed family history compiles the same constrained edit without changing native protection editors');
+ history[1]=ownerHistoryRow;
  console.log('Scheduled compact importer passed: protected Google metadata, private authority, retained root pin, journal-bound layout acceptance, complete compilation, source-digest integration, missing-authority/protection guards and in-flight history races.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

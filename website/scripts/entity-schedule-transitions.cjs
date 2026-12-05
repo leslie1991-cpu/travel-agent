@@ -2,7 +2,7 @@
 // current layout authorizing itself or a digest/actor label alone. No I/O.
 const assert=require('node:assert/strict'),feed=require('./entity-table-feed.cjs'),tx=require('./entity-structural-transactions.cjs'),{digest}=require('./itinerary-diff.cjs');
 function records(values,trip,actors){
- assert.ok(Array.isArray(values)&&values.length<=1000&&Array.isArray(actors)&&actors.length>0&&actors.length<=2,'Reviewed scheduling authority required');actors.forEach(actor=>assert.match(actor,/^[a-f0-9]{64}$/));
+ assert.ok(Array.isArray(values)&&values.length<=1000&&Array.isArray(actors)&&actors.length>0&&actors.length<=3&&new Set(actors).size===actors.length,'Reviewed scheduling authority required');actors.forEach(actor=>assert.match(actor,/^[a-f0-9]{64}$/));
  const seen=new Set();return values.map(value=>{
   const record=tx.validRecord(value);assert.ok(!seen.has(record.id),'Duplicate scheduling history');seen.add(record.id);assert.equal(record.trip,trip,'Foreign scheduling history');
   if(record.v===2)assert.ok(actors.includes(record.actor),'Scheduling actor is not authorized');return record;

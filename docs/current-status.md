@@ -1,5 +1,53 @@
 # Current integration status
 
+## Family itinerary editor without Google sign-in, 5–6 December 2026
+
+Leslie explicitly authorized open-link ordinary itinerary editing. The separate
+anonymous owner-executed family deployment v43 is active in the same editor
+project; the authenticated administration route stays separate. CN4 Trip!E79 was
+switched to that deployment and reread: every other Trip cell, the five original
+history entries, native protections and activation gates remained exact. The
+normal feed accepted the endpoint change. Its existing browser refresh can pick
+up this Sheet-owned endpoint without a static website rebuild.
+
+Only existing constrained scheduling RPCs are exposed. Administrative/setup,
+legacy request queue and new-trip code are absent from the family package.
+Anonymous edits use a distinct shared-family actor; native Sheet access remains
+limited to configured accounts. FAMILY_EDITOR_WRITE_TRIPS enables China only,
+matching current real-trip activation; no unsupported Japan/Penang scheduling
+was enabled. Persistent FAMILY_EDITOR_HISTORY_TRIPS is installed in editor,
+feed42, quiz9 and food7. Keep it, and compatible history readers, after disabling
+future family writes; do not downgrade to a reader that rejects committed family
+history. The earlier owner-only statements describe the retained administration
+route and are superseded for ordinary scheduling by this explicit user decision.
+
+Anonymous structured model read and editor HTML load passed with no credentials;
+administrative HTTP requests were denied. Real anonymous one-minute meal change
+committed; exact retry acknowledged the same transaction after the first HTTP
+request timed out. Undo committed and restored the complete editor plan/stops.
+The five original history records, native protections, activation gates and all
+Trip cells after the single endpoint change reread exact; two genuine verification
+records were added under the shared-family actor. The public feed after Undo is byte-for-byte equivalent to the pre-test public
+dataset (revision e5dd428e0d2535e3f57e87e713a03e0cedb91290edd13ccf0e1d96f6d14890d9).
+The complete compiled semantic trip is also unchanged. The full storage-source
+revision differs only because Undo canonicalizes row order in Journey Legs and
+Journey Sources; all row IDs, contents and counts remain exact.
+an exact local replay reproduces all three real source revisions. This is not
+an audit-history-only hash change. Authenticated administration is upgraded to v45 with the
+temporary helper removed; the family deployment remains v43. Private exact receipts/backups:
+website/.private/family-editor-20261205/. Browser interaction remains blocked by
+the previously established policy; HTTP evidence is not a browser visual pass.
+
+Focused family/owner package, HTTP RPC, choices, real generated structural and
+compact adapter, trip gates, reader scope, authority/import/transition, service
+cutover and repository-document regressions passed. Current source-level code is
+local for the next batch; the Apps Script service activation is separate from
+static Cloudflare publication. The warmed feed refresh returned unchanged within
+the published client’s 20-second budget (9.336 seconds); this is structured
+transport evidence, not browser-interaction certification. External plugin rule
+synchronization is pending.
+
+
 ## Photo pairs/quartets without surplus links, 5 December 2026
 
 The shared attraction gallery shows two photos when three are available, or four

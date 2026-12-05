@@ -389,6 +389,20 @@ question pending as though it still blocks progress after the asset is found.
 When Leslie explicitly gives a standing travel rule, capture the exact rule and its exceptions, check for conflicts with existing instructions, and verify whether the change was saved to the plugin. If it hasn't been saved, report it as pending.
 Use the [versioned plugin synchronization procedure](docs/travel-rules-sync.md); preserve existing memory automation and do not mark external synchronization complete without read-back and behavioral verification.
 
+## Family itinerary editing
+
+On 5 December 2026 Leslie explicitly removed Google login for ordinary itinerary
+editing: keep it open to everyone with the family site link for now. Follow the
+family-link section of [the scheduling contract](docs/schedule-editor.md).
+This supersedes older authenticated-only requirements for supported scheduling
+RPCs, including optional add-back. Administrative/setup/new-trip operations stay
+authenticated and absent from the public family package. Keep separate deployed
+versions in the same project for the shared ScriptLock; retain all constraints,
+source protections, conflict checks, journal, exact retries and Undo. Use the
+server-derived shared-family actor, not a person's email/profile identity. Update
+all scheduling-history readers before enabling writes; preserve historical actor
+authority when disabling the link. Never widen native Sheet access.
+
 ## Owner scheduling requests
 
 Editing covers dates/times of individual existing stops; names and information
