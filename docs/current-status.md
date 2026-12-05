@@ -1,5 +1,46 @@
 # Current integration status
 
+## Shared trip expenses, 5 December 2026
+
+Active feature branch: `feat/shared-expenses`, integrating the current
+`feat/cloudflare-pages` app and compact workbook authority. Leslie requested
+expense entry, family/couple grouping and consolidated repayments within the app.
+The feature has its own private ledger and never feeds the existing finance
+query. Implementation includes the in-trip Expenses view, pure ledger engine,
+local durable saves/backups, optional typed configuration and a separate
+Google-authenticated private-Drive service package. No real ledger, shared
+deployment or expense endpoint has been created or activated. Trip source data
+and the reference expense spreadsheet remain unchanged.
+
+The Node 24 app regression suite and release-wrapper fixture checks passed at
+the implementation checkpoint. Final focused checks cover 34 engine cases,
+31 DOM journeys (including the actual shipped page), strict schema/optional
+source round-trips and the generated authenticated service. Node/DOM evidence
+does not establish rendered browser geometry or actual Google saves. The
+managed browser initially loaded the synthetic Expenses view, then interactions
+timed out and navigation returned to about:blank; visual verification remains
+incomplete. No screenshot or cross-browser pass is claimed.
+
+Live Registry Website Schema!A103:C105 was appended and exactly reread; A1:C3
+and the previous final rows were retained. No trip source/layout, original
+finance query, booking document, quiz/vote history or reference expense record
+was changed. Draft PR #13 targets the Cloudflare app branch. Independent review identified two
+recovery defects: session-only entries vanished across view changes, and reload
+after an uncertain save discarded newer draft edits. Both have repairs and
+regression coverage, including blocked storage writes, trip isolation and
+authenticated-ledger separation. Independent review approved repaired commit `e2fc968` and the current-app
+integration `f5bcdd30af947016b698b023ab32b5449fa67cb5`. All 34 engine checks,
+31 DOM workflows and six schema/workbook suites pass on the integrated source.
+The full Node 24 suite passed all 128 regressions and release-wrapper checks
+in 324 seconds. GitHub regression remains pending at this receipt. Cloudflare check
+`d1c6aad9-1920-4717-a301-9416b36b21c2` failed; GitHub exposes no failure log.
+A separate guarded public-feed build stopped with `Public Google feed remained
+busy after five attempts`; this does not establish the Cloudflare failure cause.
+This chat has not pushed the production branch or changed shared services.
+The existing release-owner chat retains publication ownership. See
+[the feature proposal](shared-expenses-design.md) and
+[shared-service setup](shared-expenses-service.md). Publication and real
+Google/two-browser save/read-back remain separate steps.
 ## Daily itinerary maps: source saved, renderer awaiting publication, 5 December 2026
 
 Release owner: this chat. Code base `6d9228f`; the batch also includes the prior

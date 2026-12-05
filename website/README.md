@@ -2,6 +2,30 @@
 
 The standalone [Trip Registry](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit) lists each trip and its own Google spreadsheet. See the shared [Website Schema](https://docs.google.com/spreadsheets/d/10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M/edit#gid=786202617) tab for supported fields and authoring examples. The importer uses the per-trip routing in `scripts/sheet-source-routing.json` through `src/index.html`: JP3 and CN4 each read typed sections in 14 compact domain tabs. Finance is separately bound to JP3 Finance export!B2 and unchanged CN4 Website Data!M17; the latter’s original query binding remains unverified. Deployed services still require their coordinated switch. It generates the trip switcher, fallback itineraries, and pages in `dist/`. The first Registry row is the home page and each subsequent slug gets a route.
 
+## Shared expenses
+
+Every trip has an Expenses view for individual/family grouping, equal/percentage/
+exact/weighted allocation, multiple payers, refunds and consolidated repayments.
+Device storage is labelled and supports JSON backup export/import. Currency
+balances settle separately. The ledger never changes the existing finance query.
+The importer embeds `src/shared-expenses.js` and `src/shared-expenses-ui.js` in
+each generated page; there are no additional hosted script dependencies.
+
+Optional `overview.sharedExpenses` contains only a supported `currency` and an
+optional verified Google Apps Script `endpoint`. The latter opens the separately
+authenticated shared ledger; the public trip page never fetches private expenses.
+Compact source uses an optional reviewed `Expense settings` section in `Trip`;
+the normalized template accepts `Shared expenses currency` / `Shared expenses
+endpoint` in `Trip setup`. Existing unconfigured source layouts stay unchanged.
+See [the feature contract](../docs/shared-expenses-design.md) and
+[shared-service setup](../docs/shared-expenses-service.md).
+
+Run `node website/scripts/preview-shared-expenses.cjs` from the repository root
+for a private synthetic preview of the actual app. Its default output is
+`/private/tmp/emilie-expenses-preview/index.html`. Node and DOM checks are part of
+`node website/scripts/test-website.cjs`; real browser and Google checks remain
+separate release evidence.
+
 ## Add or edit a trip
 
 For the legacy format, use the documented Website Data headers to create a `Website Data` tab. JP3’s obsolete Website Data Template was retired; do not refer users to that deleted tab. JP3 uses [the completed compact domain layout](../docs/compact-trip-layout.md); these A:J instructions apply only to the legacy format. Fill A:J with the itinerary, starting on Day 1. Each day begins with its overview and its stops are numbered in order. Add the spreadsheet ID to one row in the Registry. The overview, day, and bookings tabs use the same renderer for every trip. Add content in both languages. Keep trip data, map provider selections and archive entries in Sheets.

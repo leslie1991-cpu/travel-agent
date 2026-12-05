@@ -1,0 +1,206 @@
+# Shared trip expenses
+
+Status: implemented feature contract. The in-trip device ledger and authenticated
+shared-service package are built; deployment and publication remain separate.
+Live Website Schema documentation was extended at A103:C105 and verified. No real
+expense records, trip source data or reference-sheet entries were changed.
+
+## Purpose and placement
+
+Let travellers record shared purchases, allocate costs to the people involved,
+combine couples or families for repayment, and receive a concrete settlement
+plan. The feature lives within each trip. Its calculations and ledger should
+remain independent of itinerary rendering so they can support a standalone app
+later.
+
+Expenses / 分账 is a fourth bottom-navigation view beside Overview, Day and
+Bookings. On narrow screens retain four labelled targets without horizontal
+scrolling. The trip selector, language, theme and shared traveller profile stay
+in the existing header. Expenses is available on every trip, including when
+optional shared-service settings are absent.
+
+The current Bookings Trip spending report continues to represent the existing
+finance query. Shared-expense totals describe only the entries in this ledger;
+they do not replace that report or automatically feed into its totals.
+
+## Main screen
+
+Use the app's shared typography, restrained cards, line icons, portraits,
+English/Chinese labels and light/dark palettes.
+
+Reading order:
+
+1. Expenses heading and a primary Add expense / 添加支出 action.
+2. Selected person's settlement account summary: “Your family owes SGD 85.00”,
+   “Your family receives SGD 40.00” or “Settled up”. A Guest sees the overall
+   ledger summary. An individual account says “You owe/receive”.
+3. Expenses / 支出, Balances / 余额 and People / 成员 section controls. On a phone
+   these occupy one row; only the selected section's content is displayed.
+4. Expense list, newest expense date first, with stable creation order within
+   a date. Each row shows description, amount/currency, payer and split summary.
+   Expand to inspect exact allocations, notes and change history.
+
+Empty state: “Add the people sharing costs, then record your first expense.”
+Offer Set up people / 设置成员 and Add expense. An incomplete saved draft never
+contributes to balances. Distinguish loading, empty, offline and failed saves.
+
+## People and settlement groups
+
+Reuse the trip's stable participant IDs and existing portraits. Allow a prepared
+expense-only participant, including a child, without requiring their own login.
+Use opaque stable IDs rather than matching names. Participants are retained in
+history when removed from future selection.
+
+Each person belongs to exactly one settlement account in a trip: either their
+own account or a named couple/family account. A settlement account can contain
+one or more people and has a designated payment contact. It is separate from
+the trip itself. Membership is trip-specific.
+
+The People section lists accounts with their members and an Edit grouping
+action. Ungrouped people have individual accounts automatically. Selecting a
+family in an expense participant picker selects its members; deselecting one
+member keeps the other selections intact. Children may be included in expenses
+and are represented by their family's settlement contact.
+
+Grouping does not change anyone's expense allocations. The individual view
+always explains those allocations; the account view combines them for repayment.
+Before any settlement, a regrouping preview shows the resulting account balances.
+After a recorded settlement, lock account membership in the first version and
+explain that the settlement must be reversed before regrouping. Retain the
+historical account and payer/recipient identities on every payment.
+
+## Add or edit an expense
+
+Use a full-height dialog on phones, with a readable bounded dialog on desktop.
+Keep the same fields and behavior at both sizes:
+
+| Field | Behavior |
+| --- | --- |
+| Description | Required, such as Dinner or Airport taxi. |
+| Amount and currency | Required; original currency always visible. |
+| Paid by | One trip participant by default; optional multiple payers with amounts that sum to the expense total. |
+| Date | Defaults to today; editable for advance bookings and later entry. |
+| Who is included? | Individual checkboxes grouped by family, with Select all and per-family selection. |
+| Split | Equal / 平均, Percentage / 百分比, Exact amounts / 指定金额, or Shares / 份数. |
+| Split basis | For Equal, explicitly choose Per person or Per family/account; default Per person. |
+| Optional details | A free-text note. Booking linkage is a future extension. |
+
+Selecting a profile may prefill Paid by, but the payer remains editable and may
+be outside the selected participants. Paying for someone else is valid. Profile
+selection does not grant permission to save financial records.
+
+Show the final amount for each included person before Save. Percentage entries
+must total exactly 100%; exact amounts must equal the bill. Shares support
+weights such as adult 1 and child 0.5. Zero-weight people have no allocation.
+For custom modes offer Enter by person / Enter by family. A family amount,
+percentage or weight is allocated equally across its selected members, with
+the resulting personal amounts visible before saving. Internal member shares
+can then be edited in person mode without changing the bill total.
+
+Example: a family of four and a couple share SGD 120. Per person gives the
+family SGD 80 and the couple SGD 40. Per family gives each account SGD 60;
+the family members receive SGD 15 each and the couple SGD 30 each.
+
+Use integer currency minor units and deterministic rounding. Allocate remaining
+minor units by largest fractional remainder, breaking ties by stable participant
+ID. Every payer total and allocation total must exactly match the expense total.
+Do not round a displayed equal share and multiply it back into the ledger.
+
+Use a separate Refund entry linked to the original expense. Default to its
+original allocation, show the reversed shares and limit cumulative refunds to
+the original amount. A repayment is a different record type and is never a
+negative expense. Editing and voiding retain an audit history and recalculate
+balances; reopening a settled balance is shown before confirmation.
+
+## Balances and settlement
+
+Default to By family / 按家庭, with a By person / 按个人 toggle. Individual accounts
+appear alongside family accounts. Show Paid, Share of costs and Remaining to
+pay/receive in expanded detail; use explicit wording rather than color alone.
+
+For an account, net balance equals payments for expenses minus allocated costs
+plus settlements sent minus settlements received. Positive means receives;
+negative means owes. Refunds reverse the corresponding expense contributions.
+Individual cost attribution remains visible; account settlements are not
+arbitrarily assigned to a child or another member. Personal detail therefore
+labels personal cost contribution separately from the account's remaining debt.
+
+Settle up / 结清 computes transfers between debtor and creditor accounts,
+netting obligations across all included expenses. Match the largest debtor with
+the largest creditor, transfer the smaller remaining amount and repeat, with
+stable ID tie-breaking. This produces at most n−1 transfers for n nonzero
+accounts, but does not claim a globally minimum transfer count.
+
+Show each recommendation as “Family B pays Family A SGD 85.00”, with the
+respective contacts and an explanation of the net balances. Internal family
+debts are omitted from this plan. Suggestions may redirect payments between
+people who did not directly share a purchase; disclose that the plan nets all
+accounts. Offer Original balances to inspect the calculation.
+
+Each suggested transfer has Record payment / 记录还款. Enter actual sender,
+recipient, amount and date; partial payments are valid. Revalidate against the
+latest ledger before saving and recompute suggestions afterward. A suggestion
+does not mean money moved. Recording a payment does not initiate a bank transfer.
+Allow reversing an incorrectly recorded payment with retained history.
+
+Synthetic example: A owes B SGD 60 and B owes C SGD 40. The simplified plan is
+A pays B SGD 20 and A pays C SGD 40. After those payments all accounts are zero.
+
+## Currency behavior
+
+First version: calculate and settle each currency separately. A trip can contain
+SGD and JPY, but the UI never adds them together or offsets their balances.
+Filter Balances by currency and label every transfer. Respect currency-specific
+minor units, including zero-decimal JPY. Mixed-currency bills require separate
+entries. Explicit exchange rates and conversion into a settlement currency are
+a later extension, with recorded rate/date and no silent live-rate changes.
+
+## Data, privacy and implementation boundary
+
+The reference spreadsheet was reviewed read-only for its participation,
+percentage, reimbursement and individual/family balance behavior. It remains a
+reference; this proposal does not migrate or publish its entries or identities.
+All examples in this document are synthetic.
+
+Proposed records are Expense, Payer contribution, Allocation, Settlement account,
+Membership and Settlement payment. Use stable record IDs, revision checks and
+idempotency keys for retried writes. Balances and recommendations are derived,
+never independently editable stored totals. A settlement plan references a
+ledger revision so concurrent changes cannot silently save an obsolete plan.
+
+Settings use the active compact authority (optional Expense settings in Trip)
+or normalized Trip setup keys; frozen Website Data is not an independent editing
+source. Participant identities remain source-linked. The shared financial ledger
+uses a separate authenticated service and fixed private Drive JSON file; see
+[the service contract](shared-expenses-service.md). Public trip exports contain no raw
+expenses, balances, payment records or private notes. Do not put this ledger
+into the public Website Data export or extend the quiz, dinner-vote or scheduling
+services to accept financial writes. Publish only explicitly allowlisted feature
+configuration; retain the existing finance-query boundary.
+
+A browser-only prototype must say “Saved on this device” and cannot claim shared
+sync. The existing traveller profile is self-identification, not authentication.
+In the shared version, the organizer grants access, viewers inspect, and editors
+add or amend entries under an auditable actor identity. Grouping, participant
+management and payment reversal are organizer actions. Manual payer selection
+does not impersonate that payer as the actor who made the change.
+
+## Delivery and acceptance
+
+The calculation module, shared application UI and authenticated service package
+are implemented. Device storage works without a service deployment; Google-backed
+sharing requires the setup and verification in the service contract. The modules
+accept a trip/ledger ID without itinerary objects, allowing standalone reuse.
+
+Meaningful calculation checks cover unequal family sizes, subset participation,
+payers outside the split, multiple payers, exact/percentage/weighted allocations,
+minor-unit rounding, refunds, partial/reversed repayments, zero-sum invariants,
+currency separation, grouping locks and stale/concurrent writes. Verify that
+each suggested plan clears all balances exactly and cannot include a transfer
+within the same account. Verify privacy exclusions and trip access isolation.
+
+Review rendered UI at 320/390px and desktop in both languages/themes, with long
+names, keyboard focus, dialog dismissal/return, 200% text resize and preserved
+trip/view state. Node/DOM checks and browser evidence are reported separately in
+[current integration status](current-status.md). Publication uses the existing
+release workflow; synthetic tests do not establish live shared activation.

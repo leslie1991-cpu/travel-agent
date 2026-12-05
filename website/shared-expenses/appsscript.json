@@ -1,0 +1,10 @@
+{
+  "timeZone": "Asia/Singapore",
+  "exceptionLogging": "NONE",
+  "runtimeVersion": "V8",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/userinfo.email"
+  ],
+  "webapp": { "access": "ANYONE", "executeAs": "USER_ACCESSING" }
+}
