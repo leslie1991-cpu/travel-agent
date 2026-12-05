@@ -1,5 +1,18 @@
 # Current integration status
 
+## Widget-only edit icons, 6 December 2026
+
+Leslie wants only a pencil and × inside widgets’ top-right corners. Removed the
+separate day/About Adjust schedule action and its unused helper. Existing active
+attractions retain the inset pencil/×; meals/rest retain pencil-only timing and
+fixed commitments stay protected. Skipped attractions now use an icon-only pencil
+for Add to day, preserving its translated title/accessible label, checked target
+chooser and restore action. Their heading reserves only one icon’s width.
+Renderer regression checks and the served localhost template check pass; browser
+visual review remains unavailable under the established policy. This is a local
+batch change, available at http://127.0.0.1:8082/china/; no new Cloudflare push.
+
+
 ## Family itinerary editor without Google sign-in, 5–6 December 2026
 
 Leslie explicitly authorized open-link ordinary itinerary editing. The separate

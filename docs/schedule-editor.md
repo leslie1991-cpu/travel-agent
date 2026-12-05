@@ -250,8 +250,10 @@ node build.cjs
 7. Only after these checks, narrow-merge the deployed `/exec` URL into the
    authoritative Services section (`overview.scheduleEditor.endpoint`) and reread
    it. Do not write a second editable legacy Website Data copy. Do not add a placeholder endpoint or private owner email to source data.
-   The shared About view then provides a bilingual **Adjust schedule**
-   link. A visible URL is not an access control; server authentication is.
+   Eligible widgets show only inset pencil and × icons at the top right.
+   Meals/rest show a pencil only; skipped attractions retain Add to day through
+   a pencil with a translated accessible label. No separate day/About editing
+   button. The server still enforces the selected deployment’s access contract.
 
 These setup instructions do not establish deployment or activated Google access.
 Current Registry/Schema access must work; the editor fails closed if it does not.

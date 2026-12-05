@@ -1461,20 +1461,8 @@ function checkTimelineIcons() {
   console.log('Timeline markers show activity icons and one main transport; existing scheduled time pills remain intact.');
 }
 
-{
- for(const language of ['en','zh-Hans']){
-  const endpoint='https://script.google.com/macros/s/synthetic-owner-editor-deployment/exec';
-  const ctx=renderer(['scheduleEditorAction','lineIcon'],{activeTrip:{key:'sample'},tripData:{sections:{overview:{scheduleEditor:{endpoint}}}}},language);
-  const out=ctx.scheduleEditorAction();
-  assert.match(out,/\?trip=sample/);assert.match(out,/target="_blank" rel="noopener"/);
-  assert.match(out,language==='en'?/Adjust schedule/:/调整时间与日期/);
-  ctx.tripData.sections.overview.scheduleEditor.endpoint='https://example.org/untrusted';assert.equal(ctx.scheduleEditorAction(),'');
-  delete ctx.tripData.sections.overview.scheduleEditor;assert.equal(ctx.scheduleEditorAction(),'');
- }
-}
-
 // Prepared endpoints expose only conservative per-stop navigation to the real
-// authenticated editor. Public controls never write source or create a mock save.
+// scheduling editor. Public controls never write source or create a mock save.
 {
  const endpoint='https://script.google.com/macros/s/synthetic-owner-editor-deployment/exec',date='2099-01-01';
  const stop={sourceId:'stable-stop-1',sourceOrder:1,type:['Attraction','景点'],title:['Retained garden','保留花园'],time:['15:00','15:00'],timing:{start:'15:00',minutes:30},photo:'photo',note:['Original note','原始备注']};
@@ -1485,6 +1473,7 @@ function checkTimelineIcons() {
   assert.deepEqual(links.map(url=>url.searchParams.get('intent')),['time','skip']);
   for(const url of links){assert.equal(url.origin,'https://script.google.com');assert.equal(url.searchParams.get('trip'),'sample');assert.equal(url.searchParams.get('stop'),stop.sourceId);assert.equal(url.searchParams.get('lang'),language==='en'?'en':'zh');assert.equal(url.searchParams.has('date'),false);}
   assert.match(actions,/target="_blank" rel="noopener"/);assert.match(actions,language==='en'?/Change day or time/:/调整日期或时间/);assert.match(actions,language==='en'?/Skip for everyone/:/全组跳过/);
+  assert.equal((actions.match(/<svg /g)||[]).length,2,'Editable attraction uses exactly pencil and X');assert.doesNotMatch(actions,/<\/svg>[^<]+<\/a>/,'Action labels stay accessible without visible text');
   const active=ctx.routeStop(stop,0,day);assert.match(active,/class="schedule-card"/);assert.ok(active.indexOf('schedule-stop-tools')<active.indexOf('<details class="timed-stop-card">'),'Inset controls are siblings before the disclosure, not nested in its summary');assert.match(active,/Original note|原始备注/);
   const skipped=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:true}},0,day);assert.match(skipped,/schedule-card schedule-skipped-card/);assert.match(skipped,language==='en'?/Add to day/:/加入当天/);assert.match(skipped,/intent=restore/);assert.doesNotMatch(skipped,/intent=skip|intent=time/);assert.match(skipped,/images\/example.jpg/);assert.match(skipped,/Original note|原始备注/);assert.ok(skipped.indexOf('schedule-stop-tools')<skipped.indexOf('<details class="skipped-stop">'));
   for(const meal of ['lunch','dinner']){const tools=ctx.scheduleStopActions({...stop,type:'Food',meal});assert.match(tools,/intent=time/);assert.doesNotMatch(tools,/intent=skip|intent=restore/);assert.match(tools,language==='en'?/Change time/:/调整时间/);}
@@ -1504,23 +1493,21 @@ function checkTimelineIcons() {
  const endpoint='https://script.google.com/macros/s/synthetic-owner-editor-deployment/exec',date='2099-01-01',frozen='2099-01-02';
  for(const language of ['en','zh-Hans']){
   const stop={sourceId:'stable-visit',type:['Visit','游览'],title:['Garden','花园'],timing:{start:'15:00',minutes:30}},meal={id:'journey-lunch',type:'Food',meal:'lunch',timing:{start:'12:00',minutes:90}},data={days:[{date,stops:[{id:stop.sourceId}]}],sections:{overview:{scheduleEditor:{endpoint,evidenceMode:'planning',supportedDates:[date]}},route:{[date]:{stops:[stop],journey:[{meals:[meal]}]}}}};
-  const ctx=renderer(['scheduleEditorAction','scheduleStopActions','lineIcon'],{activeTrip:{key:'sample'},tripData:data},language),before=JSON.stringify(data),notice=ctx.scheduleEditorAction(date);
-  assert.doesNotMatch(notice,/Planning times|opening hours and travel unverified|规划时间|开放时间及交通尚未核实|schedule-planning-note|<p\b/);assert.match(notice,/Adjust schedule|调整时间与日期/);assert.doesNotMatch(notice,/weather|border|<aside/);
-  const frozenNotice=ctx.scheduleEditorAction(frozen);assert.equal(frozenNotice,'','Frozen days expose neither an edit action nor an empty disclaimer row');
-  assert.equal(ctx.scheduleEditorAction(),notice,'About and day views share the action without blanket planning captions');
+  const ctx=renderer(['scheduleStopActions','lineIcon'],{activeTrip:{key:'sample'},tripData:data},language),before=JSON.stringify(data);
   assert.match(ctx.scheduleStopActions(stop),/intent=time/,'Stable canonical identity resolves its supported date');assert.match(ctx.scheduleStopActions(meal),/intent=time/,'Journey meal identity resolves its supported date');
   assert.equal(ctx.scheduleStopActions(stop,frozen),'');assert.equal(ctx.scheduleStopActions({...stop,scheduleState:{skipped:true}},frozen),'');assert.equal(ctx.scheduleStopActions({...meal,id:'missing-meal'}),'','Unknown date does not bypass a declared date boundary');
   data.sections.overview.scheduleEditor.supportedDates=[frozen];assert.equal(ctx.scheduleStopActions(stop),'');assert.equal(ctx.scheduleStopActions(meal),'');data.sections.overview.scheduleEditor.supportedDates=[date];
-  data.sections.overview.scheduleEditor.evidenceMode='verified';assert.doesNotMatch(ctx.scheduleEditorAction(date),/schedule-planning-note/);data.sections.overview.scheduleEditor.evidenceMode='planning';assert.equal(JSON.stringify(data),before);
+  data.sections.overview.scheduleEditor.evidenceMode='verified';assert.match(ctx.scheduleStopActions(stop),/intent=time/);data.sections.overview.scheduleEditor.evidenceMode='planning';assert.equal(JSON.stringify(data),before);
  }
- assert.match(sourceForFunction('show'),/scheduleEditorAction\(current.date\)/,'Day view retains the same source-owned edit action as About');
+ assert.doesNotMatch(sourceForFunction('show'),/scheduleEditorAction|Adjust schedule|调整时间与日期/,'Day view exposes only per-widget edit icons');
+ assert.doesNotMatch(sourceForFunction('about'),/scheduleEditorAction|Adjust schedule|调整时间与日期/,'About has no separate editing button');
 }
 
 function checkTravelAtlasAbout() {
   for (const language of ['en', 'zh-Hans']) {
     const panel = { innerHTML: '' }, menu = { open: true }, visibility = {};
     let selected, credits = 0;
-    const ctx = renderer(['travelAtlas', 'about', 'snapshotAge', 'snapshotAgeMarkup', 'scheduleEditorAction', 'lineIcon'], {
+    const ctx = renderer(['travelAtlas', 'about', 'snapshotAge', 'snapshotAgeMarkup', 'lineIcon'], {
       document: { documentElement: { lang: language }, getElementById: () => menu },
       panel, todayPanel: visibility, dateNav: {}, dayHeading: {}, map: null,
       snapshotDate: '2099-01-01', snapshotVersion: 'synthetic-preview', sourceVerifiedAt: null,

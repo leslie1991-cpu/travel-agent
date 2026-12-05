@@ -538,8 +538,7 @@
  .schedule-skipped-card{border-style:dotted}
  .schedule-skipped-card>.skipped-stop{padding:0 12px}
  .schedule-skipped-card>.skipped-stop>summary{margin-inline:-12px}
- .schedule-skipped-card>.skipped-stop>summary{padding:12px 132px 12px 12px;min-height:52px}
- .schedule-add-action{font-size:var(--text-support);padding-inline:8px;border-radius:8px}
+ .schedule-skipped-card>.skipped-stop>summary{padding:12px 52px 12px 12px;min-height:52px}
  .skipped-stop{border-style:dotted}.schedule-reference{font-size:var(--text-support);color:var(--muted)}
  .walking-summary{margin:8px 0 12px;padding:0;color:var(--muted);font-size:var(--text-support);white-space:nowrap;overflow-x:auto}
  .walking-details{color:var(--muted);font-size:var(--text-label)}
@@ -1967,7 +1966,7 @@ function about(){
  const formatter=new Intl.DateTimeFormat(local('en-GB','zh-CN'),{dateStyle:'medium',timeStyle:'short',timeZone:activeTrip.timezone});
  const date=formatter.format(new Date(snapshotDate));
  panel.innerHTML='<section class="about-page"><h2 class="view-title">'+local('About','关于')+'</h2>'+
-  travelAtlas()+'<p>'+local('Emilie Travel keeps trip plans, bookings and maps in one place.','Emilie Travel 汇集行程、预订和地图。')+'</p>'+scheduleEditorAction()+
+  travelAtlas()+'<p>'+local('Emilie Travel keeps trip plans, bookings and maps in one place.','Emilie Travel 汇集行程、预订和地图。')+'</p>'+
   '<p id="snapshot-date">'+local('Sheet snapshot','行程表快照')+' · '+esc(date)+snapshotAgeMarkup(snapshotDate)+(snapshotVersion?' · '+esc(snapshotVersion):'')+'</p>'+
   '<p>'+local('Last verified Sheets refresh','最近验证的表格同步')+' · '+(sourceVerifiedAt?esc(formatter.format(new Date(sourceVerifiedAt))):
    local('Unverified preview snapshot','未经验证的预览快照'))+'<span id="trip-feed-status" role="status">'+esc(feedStatus())+'</span></p>'+
@@ -2003,13 +2002,9 @@ function scheduleStopActions(stop,date){
  if([stop.guide?.bookingInfo?.status].flat().some(value=>/^(confirmed(?:_paid|_unpaid)?|booked|prepaid|paid|已预订|已確認|已确认|已付款)$/i.test(value??'')))return '';
  const meal=Boolean(stop.meal)||/food|meal|lunch|dinner|用餐|餐饮|餐飲|午餐|晚餐/i.test(types),attraction=!meal&&/attraction|visit|sightseeing|shopping|景点|景點|参观|參觀|游览|遊覽|观光|觀光|购物|購物/i.test(types),rest=!meal&&!attraction&&/(?:^|\s)(rest|休息)(?:$|\s)/i.test(types);
  if(!meal&&!attraction&&!rest||stop.scheduleState?.skipped&&!attraction)return '';
- const link=(intent,label,icon)=>{const name=label+' · '+text(stop.title??local('Food choices','美食选择'));return '<a class="schedule-stop-action'+(intent==='restore'?' schedule-add-action':'')+'" href="'+esc(scheduleEditorUrl(id,intent))+'" target="_blank" rel="noopener" title="'+esc(name)+'" aria-label="'+esc(name)+'">'+(icon?lineIcon(icon):esc(label))+'</a>';};
- const actions=stop.scheduleState?.skipped?link('restore',local('Add to day','加入当天')):link('time',meal||rest?local('Change time','调整时间'):local('Change day or time','调整日期或时间'),'edit')+(attraction?link('skip',local('Skip for everyone','全组跳过'),'close'):'');
+ const link=(intent,label,icon)=>{const name=label+' · '+text(stop.title??local('Food choices','美食选择'));return '<a class="schedule-stop-action" href="'+esc(scheduleEditorUrl(id,intent))+'" target="_blank" rel="noopener" title="'+esc(name)+'" aria-label="'+esc(name)+'">'+(icon?lineIcon(icon):esc(label))+'</a>';};
+ const actions=stop.scheduleState?.skipped?link('restore',local('Add to day','加入当天'),'edit'):link('time',meal||rest?local('Change time','调整时间'):local('Change day or time','调整日期或时间'),'edit')+(attraction?link('skip',local('Skip for everyone','全组跳过'),'close'):'');
  return '<div class="schedule-stop-tools" data-schedule-tools="'+(stop.scheduleState?.skipped?'restore':attraction?'attraction':'time')+'">'+actions+'</div>';
-}
-function scheduleEditorAction(date){
- const href=scheduleEditorUrl();if(!href)return '';
- return date!==undefined&&!scheduleDateSupported(date)?'':'<div class="doc-actions"><a class="action compact-row" href="'+esc(href)+'" target="_blank" rel="noopener">'+lineIcon('clock')+local('Adjust schedule','调整时间与日期')+'</a></div>';
 }
 function photoCreditEntries(){
  const entries=new Map();
@@ -3895,7 +3890,7 @@ function show(day){
  if(arrival)panel.innerHTML=mapPanel(mapConfig)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival,entry)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current,mapConfig)+recommendation+cards;
  else panel.innerHTML=mapPanel(mapConfig)+simpleDay(day)+cards+recommendation;
- panel.insertAdjacentHTML('afterbegin',scheduleEditorAction(current.date)+renderPlaceGuides(header,{firstDay:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),lastDay:day===trip.length-1})+flightCards(current.date,undefined,'',{includePreTrip:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),includePostTrip:day===trip.length-1}));
+ panel.insertAdjacentHTML('afterbegin',renderPlaceGuides(header,{firstDay:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),lastDay:day===trip.length-1})+flightCards(current.date,undefined,'',{includePreTrip:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),includePostTrip:day===trip.length-1}));
  panel.insertAdjacentHTML('beforeend',backupOptionsPanel(current.date)+planningItems(current.date));
  fitPlaceGuideLabels(panel.querySelector('.place-guide-actions'));
  for(const meal of ['lunch','dinner'])if(route?.[meal]){mountDinnerVotes(route[meal],current.date);if(tripData.sections.overview?.[meal+'Voting'])syncDinnerVotes(route[meal],current.date);}

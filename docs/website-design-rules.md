@@ -153,3 +153,9 @@ by color or infer the aircraft layout from these symbolic cabin icons.
   does not claim a verified road route. A blank trip retains the map's empty
   state until real locations are prepared. This supersedes the old two-location
   minimum and singleton-link rule (Leslie, 5 December 2026).
+
+Itinerary editing uses only the compact pencil and × icons inside the widget’s
+top-right border. Do not add a separate Adjust schedule button in day or About
+views. Meals/rest retain pencil-only timing; fixed commitments remain protected.
+Skipped attractions use a pencil to open Add to day, with translated accessible
+labels and tooltips; no visible editing text row.
