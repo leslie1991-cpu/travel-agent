@@ -47,3 +47,13 @@ for(const mutate of [
 const conflicting=structuredClone(stage);conflicting.tables.Services.push(['service-data-feed','overview',1,'dataFeed',endpoint]);assert.throws(()=>decode(conflicting),/Duplicate service/);
 const removedService=structuredClone(stage);removedService.tables.Services.pop();assert.throws(()=>decode(removedService),/Missing context record/,'Existing bound service records retain preservation');
 console.log('Optional Services setup passed without a manifest change; unknown, duplicate, conflicting, unsafe and removed bound services rejected.');
+// Optional planning metadata uses existing typed scalar cells; old Services
+// headers and endpoint-only source remain readable without a forced migration.
+const planningRows=structuredClone(rows),planningOverview=JSON.parse(planningRows[overviewRow][12]);
+planningOverview.scheduleEditor.evidenceMode='planning';planningOverview.scheduleEditor.supportedDates=[days[1]];
+planningRows[overviewRow][12]=JSON.stringify(planningOverview);
+const planningStage=prepare(planningRows,'example');
+assert.deepEqual(planningStage.tables.Services[0],stage.tables.Services[0]);
+assert.ok(planningStage.tables['Schedule fields'].length>1);
+assert.deepEqual(importTrip(compile(planningStage,planningRows,'example'),'example').sections.overview.scheduleEditor,planningOverview.scheduleEditor);
+assert.deepEqual(stage.tables.Services,prepare(rows,'example').tables.Services,'Existing service rows retain exact endpoint representation');

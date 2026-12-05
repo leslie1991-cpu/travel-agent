@@ -39,11 +39,25 @@ Sheets, initialization or activation settings were written. Authenticated CN4
 getEditor returns the same `operation_failed` response before and after; code
 installation is not proof of working editing. Exact v12 rollback backups remain
 private. Real CN4 editing remains inactive: every date has
-unverified route/opening constraints, and the user decision between explicit
-planning warnings and strict blocking is pending. No estimated constraint has
-been labelled verified. Browser QA remains unavailable under the existing Remote
+unverified route/opening constraints. Leslie has now approved explicit planning
+edits: finish early or skip a visit, then add a retained optional attraction into
+the freed time. Planning mode is being integrated with visible unknown/estimated
+warnings, fixed transport and meal protection, overlap checks and Undo. Actual
+CN4 pure-adapter checks pass the early-finish/add-back sequence; cross-day walking
+estimate and scoped quiz-reference integration are still in progress. No
+estimated constraint has been labelled verified. Browser QA remains unavailable under the existing Remote
 Debugging Not Permitted restriction. No real save, activation or second release
 is claimed. Original Google source/history, result stores and rollback are retained.
+
+Planning implementation checkpoint: all 124 Node 24 regressions and the release
+wrapper pass in 339.4 seconds. Actual CN4 local proofs cover finishing early,
+retained add-back, skip/restore, cross-day moves and Undo, with unchanged quiz
+JSON/readings, protected transport and preserved step amounts. Shared result
+readers use stable reading bindings, and explicit per-trip public scheduling
+scope prevents CN4 activation from requesting JP3/PNG7 journals. These are code
+and source-candidate checks, not real Google saves or browser evidence. A
+temporary owner-only read-only inspection is checking the current Registry and
+editor configuration before any source, property or activation writes.
 
 This is the status entry point for PR #11 development, updated 4 December 2026.
 Implementation, installed Google services, real source preparation and published

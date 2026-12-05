@@ -30,7 +30,13 @@ stop and its content in a compact dotted card, with an explicit skipped state
 and a reversible action; it is not deletion. Moving must preserve its identity
 and offer only days still within that city's stay, with sufficient verified
 opening/visit and connecting-travel time around fixed commitments and meals.
-Unknown constraints block application rather than suggesting a feasible slot.
+Unknown constraints block application in verified mode. Leslie’s 5 December
+clarification also authorizes explicit planning mode: finishing early or skipping
+a visit must allow a retained optional attraction to be added into spare time.
+Planning times carry visible opening/travel uncertainty and never claim verified
+feasibility. Known closures, activity overlap, fixed bookings/essential transfers,
+same-day meals and hotel/airport endpoints remain protected; Undo is retained.
+See [planning constraints](scheduling-flexible-source.md#explicit-planning-mode).
 
 Moving works in both directions: an energetic traveller can bring a later
 day's flexible sightseeing into today under the same constraints. The local

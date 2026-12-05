@@ -51,7 +51,7 @@ const specs={
 };
 const headers=Object.fromEntries(Object.entries(specs).map(([table,fields])=>[table,['Row ID','Context','Order',...Object.values(fields).flatMap(({label,width})=>width===2?[label,label+' (中文)']:[label])]]));
 const excluded={overview:['quiz','participants'],arrival:['cityGuide','regionGuide','topicGuides','journey'],route:['cityGuide','regionGuide','topicGuides','journey','stops','lunch','dinner','pendingAlternatives'],itineraryRules:['foodPool']};
-const fieldCoverage={overview:[...Object.keys(tripFields),'artwork','scheduleEditor','dinnerVoting','lunchVoting','dataFeed','routeMap','backupOptions'],arrival:[...Object.keys(dayFields).filter(k=>k!=='scheduleAdjusted'),'direction','fallback','legs','map','agentRecommendation','artwork'],route:[...Object.keys(dayFields).filter(k=>!['start','end','note','image'].includes(k)),'actions','locations','map','walkingPlan','agentRecommendation','artwork']};
+const fieldCoverage={overview:[...Object.keys(tripFields),'artwork','scheduleEditor','readingBindings','dinnerVoting','lunchVoting','dataFeed','routeMap','backupOptions'],arrival:[...Object.keys(dayFields).filter(k=>k!=='scheduleAdjusted'),'direction','fallback','legs','map','agentRecommendation','artwork'],route:[...Object.keys(dayFields).filter(k=>!['start','end','note','image'].includes(k)),'actions','locations','map','walkingPlan','agentRecommendation','artwork']};
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const list=v=>Array.isArray(v)?v:[];
 function coverage(){
@@ -85,6 +85,14 @@ function prepare(rows,trip){
  }
  function fields(table,root,path,map=Object.keys(specs[table]),order=1,anchors={}){if(at(root.value,path)==null)return null;const r=record(table,root,path,order,anchors);for(const field of Array.isArray(map)?map:Object.keys(map))r.bind(field,[...path,field]);return r;}
  function values(table,root,path,field){list(at(root.value,path)).forEach((value,i)=>record(table,root,[...path,i],i+1).bind(field,[...path,i]));}
+ const scalarOrders=new Map();
+ function scalarFields(root,item,path=[]){
+  if(item===null||item===undefined)return;
+  if(Array.isArray(item)){item.forEach((value,i)=>scalarFields(root,value,[...path,i]));return;}
+  if(object(item)){for(const [key,value]of Object.entries(item))scalarFields(root,value,[...path,key]);return;}
+  const pointer='/'+path.map(k=>String(k).replace(/~/g,'~0').replace(/\//g,'~1')).join('/'),order=(scalarOrders.get(root.name)??0)+1;scalarOrders.set(root.name,order);
+  record('Schedule fields',root,path,order,{path:pointer}).bind('value',path);
+ }
  function art(root){fields('Artwork',root,['artwork']);}
  function recommendations(root){fields('Recommendations',root,['agentRecommendation']);values('Recommendation Sources',root,['agentRecommendation','sources'],'url');}
  function maps(root){const value=root.value.map;if(!object(value))return;const r=fields('Map Context',root,['map'],['label','loading']);r.bind('km',['map','walkSummary','km']);r.bind('minutes',['map','walkSummary','minutes']);for(const [key,table]of [['fit','Map Frame'],['walk','Map Walk']])values(table,root,['map',key],'point');list(value.markers).forEach((marker,i)=>{assert.ok(Array.isArray(marker)&&marker.length===2,'Unmapped map marker tuple');const r=record('Map Markers',root,['map','markers',i],i+1);r.bind('point',['map','markers',i,0]);r.bind('label',['map','markers',i,1]);});}
@@ -96,17 +104,11 @@ function prepare(rows,trip){
   if(section==='itineraryRules'){
    // Source-only scheduling evidence remains editable as typed scalar cells.
    // Field paths and shapes are structural; no rules/prose are cached in layout.
-   let order=0;
-   const visit=(item,path)=>{
-    if(item===null)return;
-    if(Array.isArray(item)){item.forEach((value,i)=>visit(value,[...path,i]));return;}
-    if(object(item)){for(const [key,value]of Object.entries(item))visit(value,[...path,key]);return;}
-    const pointer='/'+path.map(k=>String(k).replace(/~/g,'~0').replace(/\//g,'~1')).join('/');
-    record('Schedule fields',root,path,++order,{path:pointer}).bind('value',path);
-   };
-   visit(value,[]);
+   scalarFields(root,value);
   }else if(section==='overview'){
    fields('Trip Context',root,[],Object.keys(tripFields));art(root);
+   for(const key of ['evidenceMode','supportedDates'])scalarFields(root,value.scheduleEditor?.[key],['scheduleEditor',key]);
+   scalarFields(root,value.readingBindings,['readingBindings']);
    for(const service of ['scheduleEditor','dinnerVoting','lunchVoting','dataFeed'])if(object(value[service])){const rec=record('Services',root,[service],1,{kind:service});rec.bind('endpoint',[service,'endpoint']);}
    list(value.routeMap?.points).forEach((item,i)=>{fields('Route Map Points',root,['routeMap','points',i],undefined,i+1);values('Route Point Dates',root,['routeMap','points',i,'dates'],'date');});
    list(value.routeMap?.links).forEach((item,i)=>fields('Route Map Links',root,['routeMap','links',i],undefined,i+1));
@@ -132,7 +134,7 @@ function prepare(rows,trip){
    for(const [date,stops]of Object.entries(value.perStopByDate??{}))list(stops).forEach((item,i)=>{fields('Step Stops',root,['perStopByDate',date,i],['parallelGroup','sourceId','sourceOrder','steps'],i+1,{date});});values('Step Parallel Dates',root,['parallelDates'],'date');
   }
  }
- if(!Object.hasOwn(bindings.roots,'itineraryRules'))delete tables['Schedule fields'];
+ if(!Object.hasOwn(bindings.roots,'itineraryRules')&&tables['Schedule fields'].length===1)delete tables['Schedule fields'];
  const stage={version:1,scope:'context-table-staging',trip,sourceRevision:digest(rows),bindings,tables};
  const actual=decode(stage);for(const patch of actual){const original=JSON.parse(rows[patch.row][12]);assert.ok(isDeepStrictEqual(at(original,patch.path),patch.value),'Context field missing an explicit column mapping');}
  return stage;

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed routeMap backupOptions lunchVoting',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed routeMap backupOptions lunchVoting readingBindings',
   'overview.backupOptions[]': 'id placeId name city dates minutes setting note evidence source',
   'overview.routeMap': 'points links',
   'overview.routeMap.points[]': 'id name latitude longitude status kind nights dates',
@@ -10,7 +10,8 @@ const shapes = {
   'overview.dinnerVoting': 'endpoint',
   'overview.lunchVoting': 'endpoint',
   'overview.dataFeed': 'endpoint',
-  'overview.scheduleEditor': 'endpoint',
+  'overview.scheduleEditor': 'endpoint evidenceMode supportedDates',
+  'overview.readingBindings[]': 'section path sourceId sourcePart relativePath',
   'overview.quiz': 'id title questions versionIds themes archivedThemes sync resultsEpoch',
   'overview.quiz.sync': 'endpoint',
   'overview.quiz.themes[]': 'id title icon questionIds',
@@ -302,6 +303,7 @@ function historicalText(value, historicalBaseline) {
 
 function sectionKeys(sections, trip, options) {
   const historicalBaseline = options?.historicalBaseline;
+  require('./reading-bindings.cjs').validate(sections.overview?.readingBindings,sections);
   quizVersions(sections, trip);
   for (const [index, flight] of (sections.bookings?.flights ?? []).entries()) {
     const at = trip + '/bookings.flights[' + index + ']';
@@ -347,7 +349,7 @@ function sectionKeys(sections, trip, options) {
     assert.ok(!rules.stops.some(stop=>stop.parallelGroup!==undefined&&!['fixed','transfer'].includes(stop.kind)),'Flexible parallel routes need explicit integration: '+trip);
     // Historical/source feasibility is checked at its recorded evidence time;
     // actual edit application separately requires unexpired evidence now.
-    require('./schedule-constraints.cjs').validatePlan(plan,rules,Date.parse(rules.verifiedAt));
+    require('./schedule-constraints.cjs').validatePlan(plan,rules,Date.parse(require('./schedule-constraints.cjs').referenceAt(rules)));
     const separateDinners=Object.entries(sections.route??{}).filter(([date,route])=>scoped.scope.supportedDates.includes(date)&&route.dinner).map(([,route])=>route).map(route=>route.dinner.id);
     const fixedParts=Object.fromEntries(Object.entries(sections.route??{}).filter(([date])=>scoped.scope.supportedDates.includes(date)).flatMap(([,route])=>(route.stops??[]).filter(stop=>stop.sourcePart).map(stop=>[stop.sourceId+'-part-'+stop.sourcePart,stop.sourceId])));
     const journeyMeals=Object.entries(sections.route??{}).filter(([date])=>scoped.scope.supportedDates.includes(date)).flatMap(([,route])=>(route.journey??[]).flatMap(group=>(group.meals??[]).map(meal=>meal.id)));
@@ -465,6 +467,9 @@ function sectionKeys(sections, trip, options) {
       if (name === 'overview' && value.scheduleEditor !== undefined) {
         assert.ok(value.scheduleEditor && typeof value.scheduleEditor === 'object' && !Array.isArray(value.scheduleEditor), 'Expected schedule editor configuration: '+trip);
         assert.match(value.scheduleEditor.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed owner schedule editor endpoint: '+trip);
+        if(value.scheduleEditor.evidenceMode!==undefined)assert.ok(['planning','verified'].includes(value.scheduleEditor.evidenceMode),'Unknown editor evidence mode: '+trip);
+        if(value.scheduleEditor.supportedDates!==undefined){const dates=value.scheduleEditor.supportedDates;assert.ok(Array.isArray(dates)&&dates.length>0&&dates.length<=2000&&new Set(dates).size===dates.length,'Invalid editor supported dates: '+trip);for(const date of dates){assert.match(date??'',/^\d{4}-\d\d-\d\d$/,'Invalid editor date');assert.equal(new Date(date).toISOString().slice(0,10),date,'Invalid editor calendar date');assert.ok(sections.route?.[date]||sections.arrival?.[date],'Editor date outside trip: '+trip);}}
+        if(value.scheduleEditor.evidenceMode==='planning')assert.ok(value.scheduleEditor.supportedDates?.length,'Planning editor needs explicit supported dates: '+trip);
       }
       if(name==='overview'&&value.dataFeed!==undefined){
         assert.ok(value.dataFeed&&typeof value.dataFeed==='object'&&!Array.isArray(value.dataFeed),'Expected data feed configuration: '+trip);
@@ -937,20 +942,7 @@ function tripQuiz(quiz, sections, label) {
     const ref = question.source;
     assert.ok(ref && typeof ref === 'object' && !Array.isArray(ref), 'Expected quiz reading reference: ' + field);
     pair(ref.label, field + '.source.label');
-    let target;
-    if (ref.section === 'overview') target = sections.overview;
-    else {
-      const match = /^(arrival|route) (\d{4}-\d{2}-\d{2})$/.exec(ref.section ?? '');
-      assert.ok(match, 'Expected prepared reading section: ' + field + '.source.section');
-      date(match[2], field + '.source.section'); target = sections[match[1]]?.[match[2]];
-    }
-    assert.ok(target, 'Quiz reading section missing: ' + field + '.source.section');
-    assert.match(ref.path ?? '', /^(?:\/(?:[^~\/]|~[01])+)+$/, 'Expected JSON pointer to reading text: ' + field + '.source.path');
-    assert.ok(!(ref.section === 'overview' && ref.path.startsWith('/quiz')), 'Quiz cannot cite itself: ' + field);
-    for (const token of ref.path.slice(1).split('/').map(token => token.replace(/~1/g, '/').replace(/~0/g, '~'))) {
-      assert.ok(target && Object.hasOwn(target, token), 'Quiz reading field missing: ' + field + '.source.path'); target = target[token];
-    }
-    assert.ok(typeof target === 'string' && target.trim() || Array.isArray(target) && target.length && target.every(part => typeof part === 'string' && part.trim()), 'Quiz must cite reading text: ' + field + '.source.path');
+    require('./reading-bindings.cjs').resolve(sections,ref);
   }
 }
 module.exports.tripQuiz = tripQuiz;

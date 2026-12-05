@@ -21,7 +21,7 @@ function read(rows,trip,policy,now){
  assert.equal(imported.sections.overview?.timelineTiming,'planned','Prepare the full day timeline before direct saves');
  const originalRules=imported.sections.itineraryRules?.scheduling,originalBindings=imported.sections.itineraryRules?.schedulingJourneys,scope=scopeHelper.partition(imported);
  let rules=originalRules,bindings=originalBindings;
- assert.ok(rules&&bindings,'Verified constraints and explicit journey bindings are required');kernel.validateJourneys(bindings);
+ assert.ok(rules&&bindings,'Verified constraints and explicit journey bindings are required');assert.ok(!kernel.planning(rules),'Planning edits require the coordinated flexible adapter');kernel.validateJourneys(bindings);
  if(imported.sections.itineraryRules.schedulingScope?.v===2)assert.ok(bindings.every(binding=>scope.supportedDates.includes(binding.date)&&[binding.from,binding.to,...(binding.through??[])].every(id=>!scope.protectedIds.includes(id))),'Journey binding references a read-only date or stop');
  const records=[],routes=[],presentations=new Map();
  scopeHelper.assertCoverage(imported,rules);

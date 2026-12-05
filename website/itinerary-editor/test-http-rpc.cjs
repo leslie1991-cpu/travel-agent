@@ -13,7 +13,7 @@ function run(){
   ContentService:{MimeType:{JSON:'application/json'},createTextOutput:text=>({setMimeType:type=>({type,text})})}
  });
  vm.runInContext(source,context);
- const model={sourceRevision:'a'.repeat(64),mode:'flexible',fixed:['flight'],stops:[{id:'museum',windows:[{date:'2099-01-01',start:'09:00',end:'18:00'}]}],plan:[{id:'museum',date:'2099-01-01',start:'10:00',minutes:60,skipped:false}],actorKey:'server-derived-only',history:[]};
+ const model={sourceRevision:'a'.repeat(64),evidenceMode:'planning',warnings:[{code:'unknown_travel_time',date:'2099-01-01'}],mode:'flexible',fixed:['flight'],stops:[{id:'museum',windows:[{date:'2099-01-01',start:'09:00',end:'18:00'}]}],plan:[{id:'museum',date:'2099-01-01',start:'10:00',minutes:60,skipped:false}],actorKey:'server-derived-only',history:[]};
  context.getImmediateEditor=trip=>{state.calls.push(['get',trip]);if(state.failure)throw state.failure;return copy(model);};
  context.saveImmediateEditor=request=>{state.calls.push(['save',copy(request)]);if(state.failure)throw state.failure;return{v:1,trip:request.trip,status:'committed',transaction:request.attempt};};
  const event=value=>({postData:{type:'application/json; charset=utf-8',contents:JSON.stringify(value)}});
@@ -29,7 +29,7 @@ function run(){
  state.effective=state.active;properties.EDITOR_EDITORS='not json';assert.equal(post({}).error,'unauthorized');properties.EDITOR_EDITORS='["owner@example.invalid"]';assert.deepEqual(state.calls,[]);
  // HTTP getEditor intentionally invokes the immediate adapter, never the queue.
  assert.deepEqual(post({v:1,action:'getEditor',trip:'demo'}),{v:1,ok:true,result:model});
- const choices=post({v:1,action:'choices',trip:'demo'});assert.equal(choices.ok,true);assert.deepEqual(choices.result.stops,model.stops);assert.ok(!('actorKey' in choices.result));assert.ok(!('history' in choices.result));
+ const choices=post({v:1,action:'choices',trip:'demo'});assert.equal(choices.ok,true);assert.deepEqual(choices.result.stops,model.stops);assert.equal(choices.result.evidenceMode,'planning');assert.deepEqual(choices.result.warnings,model.warnings);assert.ok(!('actorKey' in choices.result));assert.ok(!('history' in choices.result));
  assert.equal(post({v:1,action:'apply',request}).ok,true);assert.deepEqual(state.calls.at(-1),['save',request]);
  assert.equal(post({v:1,action:'apply',request}).result.transaction,request.attempt,'Identical retry forwards identical transaction identity');
  const undo={...copy(request),attempt:'synthetic-request-0002',action:{kind:'undo',transaction:request.attempt}};

@@ -144,7 +144,7 @@ function doPost(e) {
     else if(input.action==='choices'){
       const model=getImmediateEditor(input.trip);
       // Prepared windows are candidates, not approval of a move or route.
-      result={sourceRevision:model.sourceRevision,mode:model.mode,fixed:model.fixed,stops:model.stops,plan:model.plan};
+      result={sourceRevision:model.sourceRevision,mode:model.mode,fixed:model.fixed,stops:model.stops,plan:model.plan,...(model.evidenceMode?{evidenceMode:model.evidenceMode}:{}),...(Array.isArray(model.warnings)?{warnings:model.warnings}:{})};
     }else result=saveImmediateEditor(input.request);
     return editorHttpJson_({v:1,ok:true,result});
   }catch(error){

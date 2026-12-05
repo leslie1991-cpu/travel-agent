@@ -338,7 +338,13 @@ restore/move path. Offer a checked target day/time; preserve all content and Und
 A skipped optional record is not usable merely because it still exists in Sheets;
 verify the actual add-back action under the owner scheduling contract. Flights, booked trains and essential airport transfers
 stay fixed; protect lunch, dinner and hotel endpoints, including longer hotel
-rest. Unknown constraints block application.
+rest. Unknown constraints block verified-mode application. On 5 December, Leslie
+clarified that finishing early or skipping an earlier stop must allow a retained
+optional attraction to be added into the spare time. Explicit planning mode may
+save such changes with visible warnings for unverified opening/travel times; it
+must not label estimates verified or treat unknown travel as zero. Preserve actual
+overlaps, known closures/windows, fixed bookings/essential transfers, same-day
+meals and hotel/airport endpoints. Keep verified mode strict and retain Undo.
 
 Follow the mandatory [owner scheduling contract](docs/schedule-editor.md).
 The default Google-authenticated service writes pending requests only to the

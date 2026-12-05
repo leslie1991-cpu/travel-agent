@@ -33,6 +33,24 @@ function plan(envelope,request,options){
  const families=reader.defaultFamilies(),stages={};
  for(const name of Object.keys(value.manifest.families))stages[name]=families[name].prepare(nextRows,envelope.trip);
  const prepared=reader.prepare(nextRows,envelope.trip,stages);
+ // The decoder appends Registry-only portraits so normal source validation can
+ // resolve participant references. They are display dependencies, not newly
+ // trip-owned Media rows. Keep those derived tail rows out of the rebuilt pin.
+ const projected=nextRows.slice(value.manifest.layout.length);
+ if(projected.length){
+  assert.ok(projected.every(row=>row[24]&&!Object.hasOwn(value.manifest.media,row[24])),'Unexpected structural source growth');
+  const ids=new Set(projected.map(row=>row[24]));
+  const removed=prepared.manifest.layout.splice(value.manifest.layout.length),leaves=[];
+  const visit=item=>{if(!item||typeof item!=='object')return;if(Object.hasOwn(item,'$unresolvedSourceLeaf'))leaves.push(item.$unresolvedSourceLeaf);else Object.values(item).forEach(visit);};removed.forEach(visit);
+  assert.deepEqual(leaves.slice().sort((a,b)=>a-b),Array.from({length:leaves.length},(_,i)=>prepared.manifest.leafCount-leaves.length+i+1),'Projected profile media must remain a derived source tail');
+  prepared.manifest.leafCount-=leaves.length;
+  for(const id of ids)delete prepared.manifest.media[id];
+ }
+ // Participation state and the evaluated finance source are independent of
+ // dated itinerary positions; their preparer defaults cannot replace live data.
+ prepared.tables.Participants=clone(envelope.tabs.Participants);
+ prepared.tables.Media=clone(envelope.tabs.Media);
+ prepared.manifest.finance=clone(value.manifest.finance);
  // The Google entity transport uses FORMATTED_VALUE. Keep that representation
  // for an all-text live envelope so the post-commit revision matches read-back,
  // rather than silently substituting the preparer's numeric cell types.
@@ -47,7 +65,11 @@ function plan(envelope,request,options){
  for(const key of ['bookings','finances','stays','bookingChecklist','quiz'])assert.deepEqual(rebuilt.source.sections[key],value.source.source.sections[key],'Scheduling changed protected trip content');
  assert.deepEqual(rebuilt.source.sections.overview,value.source.source.sections.overview,'Scheduling changed the overview');
  assert.deepEqual(rebuilt.source.images,value.source.source.images,'Scheduling changed media');
- const comparison=compareItineraries(value.current.source.tripSource,after.source.tripSource);enforcePreservation(comparison);
+ // The adapter above proves optional walking membership by stable stop ID.
+ // Its numeric source-order aliases may move without changing that membership.
+ // Use the same narrow comparison projection; all estimate amounts, advice and
+ // other source content remain covered by the adapter and full reconstruction.
+ const comparison=compareItineraries(flexible.preservationSource({source:value.current.source.tripSource}),flexible.preservationSource({source:after.source.tripSource}));enforcePreservation(comparison);
  const changedTables=Object.keys(prepared.tables).filter(name=>digest(prepared.tables[name])!==digest(envelope.tabs[name]));
  return {v:1,trip:envelope.trip,mode:'compact_structural_candidate',writesEnabled:false,candidate,physical:packed.sheets,
   transition:{beforeSourceRevision:value.current.sourceRevision,afterSourceRevision:after.sourceRevision,beforeManifest:envelope.manifestDigest,afterManifest:candidate.manifestDigest,beforeDigest:digest(value.current.source.tripSource),afterDigest:digest(after.source.tripSource)},

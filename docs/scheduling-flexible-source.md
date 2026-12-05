@@ -254,3 +254,35 @@ This supports later days without flattening or hiding the arrival layout. It
 does not enable arrival-day rescheduling. Source-owned scope preparation and
 real Google/read-back/browser activation remain separate from the synthetic
 adapter, compact reconstruction and generated coordinator checks.
+
+
+## Explicit planning mode
+
+Leslie approved the finish-early / skip / Add to day behavior on 5 December.
+Verified constraints v1 keep their original strict behavior. Planning constraints
+v2 use `mode: "planning"`, `preparedAt` (source preparation provenance, never
+travel verification), `validUntil`, `sources`, `days`, `stops` and `links`. No
+synthetic `verifiedAt` is accepted. Source preparation still needs fresh reads,
+independent preservation checks and the existing authenticated activation gates.
+
+A planning stop adds `availability: "unknown" | "estimated" | "verified"`.
+Its windows remain explicit source-authored city/day presence bounds; unknown
+opening hours are not converted into verified opening windows. Known closures
+and real sourced windows must remain enforced. A day may list `allowedCities`
+for real intercity travel/excursions while retaining each stop's actual city.
+This list does not create implicit all-day availability: stop windows still bind
+its proposed date/time, and meals remain on their original date.
+
+A planning link adds `certainty: "unknown" | "estimated" | "verified"`.
+Unknown travel requires `minutes: null`, not zero. Known estimated allowances
+come from the prepared plan and are enforced while warning that actual travel
+is unverified. Activity and endpoint overlap always fail, including when the
+intervening travel time is unknown. Fixed commitments and essential transfer
+records remain immutable. Names, notes, photos and all source-only records retain
+the existing preservation and conflict-safe transaction/Undo checks.
+
+Editor models and choices carry derived `evidenceMode` and `warnings`. Planning
+slots say “Possible times · estimates”; the save action says “Save plan”. A Sheet
+acknowledgement proves source read-back, not verified opening/travel facts.
+Source-owned route alternatives still retain unique original guidance and must
+represent changed connections honestly; missing travel is never silently removed.

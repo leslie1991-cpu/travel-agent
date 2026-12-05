@@ -331,6 +331,11 @@ independent downstream replay retain that boundary.
 The reviewed Registry/private root pin stays unchanged during a schedule edit.
 Optional reader authority is the private `TABLE_SCHEDULING_EDITORS` JSON allowlist
 (maximum two actual Google emails), not a public profile or Sheet-provided name.
+New public-service activations additionally set `TABLE_SCHEDULING_TRIPS` to an
+explicit JSON array of reviewed trip slugs, initially `["china"]`. Excluded trips
+retain their normal reader and need no scheduling journal or protections. An
+absent scope retains legacy installed behavior; malformed scopes fail closed.
+The separately gated authenticated coordinator supplies its own explicit authority.
 `ScheduleTransitions.gs` checks the fixed history and whole-sheet coordinator
 protections, including no extra editors/groups/domain exceptions. It derives a
 connected committed journal suffix from that reviewed root. Older prefixes stay
