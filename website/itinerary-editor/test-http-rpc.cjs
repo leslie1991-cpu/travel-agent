@@ -7,7 +7,7 @@ function run(){
  const state={active:'owner@example.invalid',effective:'owner@example.invalid',calls:[],failure:null};
  const properties={EDITOR_EDITORS:'["owner@example.invalid"]'};
  const context=vm.createContext({
-  PropertiesService:{getScriptProperties:()=>({getProperty:key=>properties[key]})},
+  PropertiesService:{getScriptProperties:()=>({getProperty:key=>properties[key]??null})},
   Session:{getActiveUser:()=>({getEmail:()=>state.active}),getEffectiveUser:()=>({getEmail:()=>state.effective})},
   Utilities:{newBlob:text=>({getBytes:()=>Array.from(Buffer.from(text))})},
   ContentService:{MimeType:{JSON:'application/json'},createTextOutput:text=>({setMimeType:type=>({type,text})})}

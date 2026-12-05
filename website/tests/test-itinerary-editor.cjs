@@ -52,7 +52,7 @@ const state={active:'owner@example.invalid',effective:'owner@example.invalid',so
 const props={EDITOR_OWNER:'owner@example.invalid',EDITOR_TRIPS:'["example"]',EDITOR_PUBLIC_FLIGHT_DETAILS:'true'};
 const registry=[['Slug','Trip code','Name (EN)','Name (中文)','Flag','Time zone','Spreadsheet ID'],['example','TEST','Example','示例','','UTC','synthetic-workbook-id-12345']];
 const tab={getLastRow:()=>state.queue.length,getDataRange:()=>({getValues:()=>copy(state.queue)}),getRange:()=>({setValues:values=>{state.queue=copy(values);}})};
-context.PropertiesService={getScriptProperties:()=>({getProperty:k=>props[k]})};context.Session={getActiveUser:()=>({getEmail:()=>state.active}),getEffectiveUser:()=>({getEmail:()=>state.effective})};
+context.PropertiesService={getScriptProperties:()=>({getProperty:k=>props[k]??null})};context.Session={getActiveUser:()=>({getEmail:()=>state.active}),getEffectiveUser:()=>({getEmail:()=>state.effective})};
 context.SpreadsheetApp={openById:()=>({getSheetByName:name=>name==='Website Data'?{}:state.queue.length?tab:null,insertSheet:name=>{assert.equal(name,'Schedule Requests');return tab;}}),flush:()=>{}};
 context.LockService={getScriptLock:()=>({tryLock:()=>{if(state.locked)return false;state.locked=true;return true;},releaseLock:()=>{state.locked=false;}})};
 context.Sheets={Spreadsheets:{Values:{get:(id,range)=>({values:range.includes('Trip Registry')?copy(registry):range.includes('Website Data')?copy(state.source):[copy(state.queue.at(-1))]}),append:({values},id,range,options)=>{assert.equal(range,"'Schedule Requests'!A:G");assert.equal(options.valueInputOption,'RAW');state.writes.push(range);state.queue.push(copy(values[0]));return{updates:{updatedRange:"'Schedule Requests'!A2:G2"}};}}}};

@@ -2,6 +2,34 @@
 
 ## Active two-release batch, 5 December 2026
 
+Current operator checkpoint (03:29 UTC): first release remains live at
+`60709dd`. Planning code `45caf30` passed all 124 Node 24 regressions;
+scoped editor compatibility is receiving an additional bounded repair. Permanent
+compatible readers are installed at feed v20, quiz v4 and food v3, preserving
+URLs, original scopes, setup files and results. Fresh native paired CN4 reads at
+03:28:02 UTC still equal accepted full source `c1511e5c…`; History is absent.
+The temporary read-only inspection was removed and editor v14/head restored.
+The reviewed planning source was subsequently written and exactly read back:
+CN4 Trip, Planning and Source layout, plus Registry Service routes!E3 now use
+manifest `638eb1d…` / full-source `46f586d…`. Only scheduling metadata and
+stable reading bindings were added, with zero destructive differences. The live feed accepted the exact reviewed metadata migration at 03:37:36 UTC;
+public revision `97f6723d…` passed schema/privacy. Feed permanent v20 and editor
+v14 are restored after temporary helpers. No scheduling authority or history has
+been written. The dry-run Undo discrepancy was isolated to retained skipped-card
+ordering, repaired with immutable source rank, and independently reviewed. The
+four-step actual-source dry run now restores full-source `46f586d…` exactly;
+actual Google scheduling writes and browser interaction are still unverified.
+
+The release owner has opened a bounded CN4 source window for Trip, Planning and
+Source layout, plus Registry Service routes!E3. The reviewed candidate adds only
+scheduling metadata and stable reading bindings; existing travel content, Media,
+Participants and finance remain exact. Conditional writes must compare every
+physical source domain immediately before committing and read back exact values.
+Other chats must avoid overlapping changes until this window is closed here.
+Browser access remains blocked by “Remote Debugging Not Permitted”; no browser
+interaction or live editor save is claimed.
+
+
 Leslie requested the current widget batch first, followed by the completed and
 tested itinerary editor in a second release. `83e5e37` was pushed, but its native
 Cloudflare build failed: CN4's feed rejected the explicitly requested empty

@@ -358,6 +358,16 @@ Only after the coordinated downstream review, set `EDITOR_COMPACT_MODE=structura
 and the explicit operator receipt `EDITOR_STRUCTURAL_READER_READY=true`, alongside
 the existing reviewed immediate-enable/protection settings. This receipt records
 an operator check; setting it is not evidence that downstream deployment worked.
+Real-trip activation uses the strict paired `EDITOR_STRUCTURAL_TRIPS` array and
+`EDITOR_STRUCTURAL_IMMEDIATE_TRIPS` boolean map. They add reviewed structural
+trips without changing the legacy `EDITOR_TRIPS` / `EDITOR_IMMEDIATE_TRIPS` raw
+values, which remain bound to the existing demo activation receipt. The master
+immediate gate is still required; malformed scopes fail closed and cannot include
+`demo`. An explicit false structural entry cannot fall back to a legacy true.
+The scoped `EDITOR_PUBLIC_FLIGHT_DETAILS_TRIPS` boolean map changes only named
+trips; other trips retain their original branch-specific policy. None of these
+settings supplies constraints, identity, source acceptance or browser evidence.
+
 The normal default stays time-only. Do not activate against current JP3/CN4:
 fresh Planning reads have no Schedule fields, and arrival/split/parallel source layouts still need
 integration. Complete actual configured-account writes/read-back, expiry/conflict/retry/

@@ -39,7 +39,16 @@ const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3));
 const copy=value=>JSON.parse(JSON.stringify(value));
 const chronological=(a,b)=>minutes(a.start)-minutes(b.start)||a.id.localeCompare(b.id);
 const order=(a,b)=>Number(a.skipped)-Number(b.skipped)||chronological(a,b);
-const orderFor=rules=>rules.v===2&&rules.mode==='planning'?order:chronological;
+const orderFor=rules=>{
+ if(rules.v!==2||rules.mode!=='planning')return chronological;
+ // Retained options have reference clocks, not a place in the active day.
+ // Keep their immutable source rank when an unrelated edit rebuilds a route,
+ // so a subsequent Undo can restore the original card and walking order.
+ const ranks=new Map(rules.stops.map((stop,index)=>[stop.id,index]));
+ return (a,b)=>Number(a.skipped)-Number(b.skipped)||(a.skipped
+  ?(ranks.get(a.id)??Number.MAX_SAFE_INTEGER)-(ranks.get(b.id)??Number.MAX_SAFE_INTEGER)||a.id.localeCompare(b.id)
+  :chronological(a,b));
+};
 function clock(value){assert.ok(Number.isSafeInteger(value)&&value>=0&&value<1440,'Revised journey crosses the day boundary');return String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');}
 function validateBranches(templates,rules,plan){
  for(const item of templates){

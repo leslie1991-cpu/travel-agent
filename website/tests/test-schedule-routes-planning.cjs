@@ -62,4 +62,11 @@ assert.equal(mealGroup.meals[0].id,next.id,'An explicit unknown meal boundary re
 const unsupportedMeal=clone(mealRules);const boundary=unsupportedMeal.links.find(link=>link.date===day.date&&link.from===first.id&&link.to===next.id);boundary.certainty='estimated';boundary.minutes=5;
 assert.throws(()=>routes.journeys(plan,unsupportedMeal,mealTemplates,{journeyMeals:[next.id]}),/Before-journey meal transport/,'Known nonzero meal transport still needs its own integrated source path');
 assert.throws(()=>routes.journeys(plan,mealRules,rules.schedulingRoutes,{journeyMeals:[next.id]}),/Retained journey meals/,'Unknown fallback must never erase the only presentation of a retained meal');
+const retainedOptions=[{id:'later-reference',start:'10:00',skipped:true},{id:'earlier-reference',start:'08:00',skipped:true}],optionRules={v:2,mode:'planning',stops:[...planning.stops,...retainedOptions]};
+const originalPresentation=[{id:'active-later',start:'12:00',skipped:false},{id:'active-earlier',start:'09:00',skipped:false},...retainedOptions].sort(routes.orderFor(optionRules));
+assert.deepEqual(originalPresentation.map(stop=>stop.id),['active-earlier','active-later','later-reference','earlier-reference'],'Unscheduled options keep source order even when their reference clocks run backward');
+const adjustedPresentation=clone(originalPresentation);adjustedPresentation.find(stop=>stop.id==='active-earlier').start='13:00';adjustedPresentation.sort(routes.orderFor(optionRules));
+assert.deepEqual(adjustedPresentation.map(stop=>stop.id),['active-later','active-earlier','later-reference','earlier-reference'],'Active moves remain chronological without reordering retained options');
+adjustedPresentation.find(stop=>stop.id==='active-earlier').start='09:00';adjustedPresentation.sort(routes.orderFor(optionRules));assert.deepEqual(adjustedPresentation,originalPresentation,'An edit and inverse restore the exact retained presentation order');
+assert.deepEqual(retainedOptions.slice().sort(routes.orderFor({v:1})).map(stop=>stop.id),['earlier-reference','later-reference'],'Legacy verified ordering is unchanged');
 console.log('Planning routes passed: no null-to-zero arithmetic, preserved planning boundaries, no invented missing-route widgets, strict v1 refusal, retained fixed transport and source planning buffers.');
