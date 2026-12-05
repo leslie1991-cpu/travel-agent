@@ -1,5 +1,25 @@
 # Current integration status
 
+## About travel passport local preview, 5 December 2026
+
+About now leads with a purple/gold Emilie passport card inspired by Leslie's
+reference. It reuses the validated, owner-supplied all-time atlas:53countries and
+regions,169places and6continents. New SVG presentation retains every source
+country/visit boundary and point; country stamps open the existing explorer.
+Both themes/languages, map zoom/pan, full-size fallback, refresh status and image
+credits remain. No inferred flight connections, yearly history, distance or flight
+hours; existing history has no dates/person/flight ledger. No new dependencies,
+source data, assets or Google writes. Missing totals display an honest unavailable
+state. Independent review caught and fixed alternate-link CSS visibility.
+
+Renderer and atlas focused regressions passed; local8082 serves the new template
+on reload. Rendered visual review remains blocked by the already-established
+Remote Debugging Not Permitted browser policy; no workaround or screenshot claim.
+Open http://127.0.0.1:8082/china/ and select About from the hamburger menu.
+This change is batched locally for the next authorized publication; the earlier
+Cloudflare failure remains unresolved. The Chat2 checkpoint found no new or
+changed unreviewed source patches; known feasibility/UI backlog is unchanged.
+
 ## Automatic Chat 2 pickup checkpoints, 5 December 2026
 
 The canonical producer and owner receipt are defined in docs/chat-workflow.md.
