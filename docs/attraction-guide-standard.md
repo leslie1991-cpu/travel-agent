@@ -100,9 +100,10 @@ as readable text beside the remaining grid. Collect their source links in the
 closed Image licenses disclosure at the bottom of About, together with gallery
 and image attribution. Do not leave repeated Photo source rows or reserved
 source-link padding under the photographs. Count only the
-distinct photographs rendered inside the grid for A/B coverage; a card with
-only two remaining photos stays incomplete until a distinct verified photo is
-prepared. A guide without a rendered summary thumbnail retains its photographs.
+distinct photographs rendered inside the grid for A/B coverage. Two distinct
+verified photographs satisfy Layout A; four satisfy Layout B. Additional source
+photographs remain accessible through captioned links. A guide without a rendered
+summary thumbnail retains its photographs.
 
 Group exact asset-path aliases and derivatives explicitly linked to the same
 Wikimedia Commons File page into one picture. Normalize that file page's encoded

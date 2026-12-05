@@ -1,5 +1,35 @@
 # Current integration status
 
+## Coordinated Chat 2 Sheet batches complete, 5 December 2026
+
+Both frozen private handoffs were applied by the sole release-owner writer with
+fresh original-value guards, atomic source/layout updates, exact physical and
+Registry readback, independent review and normal feed/editor verification.
+The old G255 placeholder was already applied and received a no-op receipt.
+Guanyue is reversibly skipped through the authenticated coordinator; Xunpu keeps
+14:00–15:30 as a casual visit. Charter notes now retain only the approved Trip.com
+and Ctrip active leads; discarded Klook research is preserved privately. All four
+Tulou research links remain parked for human review, with no supplier selected.
+
+The existing28Dec booking to-do now records unconfirmed D9627 Quanzhou08:51→
+Xiamen09:45, hotel departure07:30 and the existing sales reminder. The dependent
+plan is shifted coherently, preserving every visit/meal/rest duration, with hotel
+return22:15 and breakfast arrangement flagged. Other days, inactive alternatives,
+actual bookings, finance, assets and quiz fingerprints are exact. Five committed
+history records and existing protections are retained. Source/public revision:
+259d120fe74dcdac61877fe5be0a9a9d2477b17d1fc22e7052ca02aa61729a8c /
+fdba7a274b03c79289188342d59b0d7db2aef147e0a574cb55a43999d554b0fb.
+Original editorv21/feedv24 heads/deployments restored; temporary helpers removed;
+China editing enabled. Source window closed. Exact private before/after receipts
+and shared Chat2 sidecar are under chat2-patch-integration-20261205/receipt.md.
+Local8082 refreshed from accepted source; no browser visual pass is claimed.
+Unknown actual train availability, station-transfer ETAs, direct Qingjing→West
+Street travel and Xiamen station coordinates remain explicit. No bookings/payment.
+
+The standing30minute inactivity publication trigger became due during this work.
+Source cutover blocked release until these final checks completed; the normal
+checked release of the pending local website batch is now being prepared.
+
 ## Local meal-to-attraction journey labels, 5 December 2026
 
 Journeys with a prepared lunch/dinner before departure now derive their displayed

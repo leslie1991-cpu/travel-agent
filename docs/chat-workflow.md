@@ -40,6 +40,20 @@ Paste this into the second chat:
 > list, focused checks and remaining gaps to the release owner. If ownership or
 > the base commit is unclear, report that before editing.
 
+## Coordinated itinerary patches
+
+Chat 2 prepares approved itinerary changes in shared private handoff files and
+leaves shared Sheets and Apps Script writes to the release owner. Each patch
+names stable record IDs, expected original values, proposed values and its user
+authorization. The owner freezes the input with its hash, reads current source,
+checks original values and merges only the bounded approved fields. Already
+applied changes receive a no-op receipt; conflicting newer edits are preserved.
+Use the existing coordinated owner-write process, retain protections and
+scheduling history, reread exact changed ranges and verify feed acceptance.
+Return a private sidecar receipt naming patch IDs/hash, exact before/after cells,
+source/feed revisions and unresolved items. Do not overwrite a growing shared
+handoff file with a stale copy or confuse research links with confirmed bookings.
+
 ## Work Chat / Gmail
 
 Leslie subsequently authorized Codex’s `sync email!` command and relevant email
