@@ -3,10 +3,11 @@
 ## Shared hotel presentation queued locally, 5 December 2026
 
 Preserved the agreed hotel headline/icons, cost and payment, bilingual addresses,
-Find stay and single-line check-in/out fields. Matched hotel activity durations
-now sit beside the timeline time; complete additional activity guidance appears
-in an initially closed bilingual Stay notes disclosure. Bookings documents and
-checklists remain unchanged. No Sheet data was changed or discarded.
+Find stay and single-line check-in/out fields. Following Leslie’s clarification,
+matched hotel arrivals omit the generic activity duration and full activity
+paragraph entirely, including the proposed Stay notes disclosure. The planned
+start remains on the timeline. Bookings documents and checklists remain unchanged.
+No Sheet data was changed or discarded.
 
 Node 24 renderer and booking-section tests pass. Independent actual-data
 projections pass for Fuzhou, Quanzhou and Nagoya in both languages. The 8082

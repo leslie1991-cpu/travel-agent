@@ -1079,12 +1079,9 @@ function checkSharedHotelArrival(){
    const arrival=ctx.routeStop(overlay,0,localized),endpoint=ctx.hotelEndpoint(localized);
    assert.match(arrival,/class="day-overnight stay-widget"/,'All prepared hotel formats use the shared stay widget at arrival');
    assert.doesNotMatch(arrival,/class="timed-stop-card"/);
-   assert.match(arrival,/datetime="13:20"/);assert.match(arrival,language==='en'?/10m/:/10分钟/);
-   assert.match(arrival,language==='en'?/class="stay-notes"><summary>Stay notes<\/summary>/:/class="stay-notes"><summary>住宿须知<\/summary>/,'Additional guidance uses one initially closed hotel notes disclosure');
-   assert.doesNotMatch(arrival,/<details[^>]*class="stay-notes"[^>]*\bopen\b/);
-   const hotelBody=arrival.slice(arrival.indexOf('<details class="day-overnight stay-widget"'));
-   assert.doesNotMatch(hotelBody,/stop-duration|10m|10分钟/,'Activity duration belongs beside the timeline time, outside the shared hotel template');
-   assert.match(arrival,language==='en'?/Store luggage; early access unconfirmed/:/寄存行李；提前入住待确认/);
+   assert.match(arrival,/datetime="13:20"/);
+   assert.doesNotMatch(arrival,/stay-notes|stop-duration|10m|10分钟/,'Standard hotel arrival omits generic activity duration and notes controls');
+   assert.doesNotMatch(arrival,/Store luggage; early access unconfirmed|寄存行李；提前入住待确认/,'Generic activity prose is not appended to the standard hotel widget');
    assert.match(endpoint,/#hotel-stay-2099-01-01/);assert.doesNotMatch(endpoint,/stay-widget/,'Hotel return links back without duplicating full details');
    assert.equal(ctx.dayStayForStop({...stop,title:'Unrelated Hotel',titleZh:'另一酒店',sourceOrder:undefined,id:undefined},day),null,'Do not guess a hotel from its type alone');
   }

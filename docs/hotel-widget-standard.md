@@ -52,14 +52,12 @@ Local review: use `/hotel-standard/` on the current private preview server.
 Use the same accommodation disclosure at the first non-skipped hotel activity
 that exactly matches the day's prepared overnight stay name or display name.
 Resolve canonical bilingual titles before comparison; never infer identity from
-brand, a partial name or accommodation type alone. Keep planned start and duration
-together on the timeline outside the hotel disclosure. The hotel body retains
-the standard cost/payment, addresses, Find stay and check-in/out fields above.
-Put additional activity guidance in the shared, initially closed Stay notes /
-住宿须知 disclosure, preserving luggage, access, provisional timing and early
-room-access uncertainty. Do not append the generic activity duration and long
-activity body directly after the standard hotel fields. Omit empty notes controls;
-keep the complete source intact rather than guessing which mixed prose to delete.
+brand, a partial name or accommodation type alone. Keep the planned start on
+its timeline. Do not display the generic activity duration or activity paragraph
+in the standard hotel widget, including a collapsed notes section. The hotel
+body retains the standard cost/payment, addresses, Find stay and check-in/out
+fields above. Preserve the underlying Sheet activity text and duration; this is
+a presentation rule, not a source-data deletion.
 Subsequent matched hotel activities and the final return link to this disclosure
 without another full booking widget or generic hotel card. When there is no
 matched activity, retain the full standard hotel widget at the final endpoint.

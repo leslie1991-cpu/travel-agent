@@ -306,8 +306,6 @@
  .stay-widget{border-radius:14px}
  .stay-widget>summary{font-size:var(--text-stop);color:var(--ink)}
  .stay-widget .stay-timing{font-size:var(--text-label);white-space:nowrap;overflow-x:auto}
- .stay-notes{margin:6px 0 0;padding:0;border:0;background:transparent}
- .stay-notes>summary{font-size:var(--text-support);font-weight:var(--weight-normal);color:var(--muted)}
  .stay-cost{font-variant-numeric:tabular-nums;font-size:var(--text-support);white-space:normal}
  .stay-widget .doc-actions .action{min-height:28px;padding:3px 7px;font-size:var(--text-label)}
  .stay-widget>summary::before{content:'';flex:none;border-block:4px solid transparent;border-inline-start:5px solid currentColor}
@@ -2149,10 +2147,10 @@ function stayDetails({name,nameZh,address,bookingHotel,cost,paymentLabel,checkIn
   (hotel?hotelBookingDetails(hotel):(checkIn||checkOut)?hotelBookingDetails({checkIn,checkOut}):'');
 }
 // The only accommodation disclosure template: day endpoints, Bookings and standalone cards.
-function accommodationWidget(stay,headline,{context='day',extra='',notes=''}={}){
+function accommodationWidget(stay,headline,{context='day',extra=''}={}){
  const classes={day:'day-overnight stay-widget',bookings:'booking-group accommodation-card stay-widget',standalone:'travel-doc stay-widget hotel-booking'};
  return '<details class="'+classes[context]+'"><summary class="compact-row">'+headline+
-  '</summary>'+stayDetails(stay)+(notes?'<details class="stay-notes"><summary>'+local('Stay notes','住宿须知')+'</summary>'+notes+'</details>':'')+extra+'</details>';
+  '</summary>'+stayDetails(stay)+extra+'</details>';
 }
 function stayWidget(day,headline){
  return accommodationWidget(stayFor(day),headline);
@@ -2929,11 +2927,7 @@ function timedStop(title,label,body,{schedule,photo,description,flight=false,typ
  const timeLabel=esc(formatTimes(start));
  const time=startTime?timelineTime(start,timingLabel):'';
  if(accommodationReference)return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker('bed')+'<div class="hotel-activity-reference"><a href="#hotel-stay-'+esc(accommodationReference)+'">'+esc(title)+'</a>'+(duration?'<p class="stop-duration">'+lineIcon('clock')+'<span>'+esc(duration)+'</span></p>':'')+body+'</div></div>';
- if(accommodation){
-  const caption=[timingLabel,duration].filter(Boolean).join(' · ');
-  const arrivalTime=startTime?timelineTime(start,caption):duration?'<p class="journey-time">'+esc(duration)+'</p>':time;
-  return '<div class="stop timed-stop" id="hotel-stay-'+esc(accommodation.date)+'"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+arrivalTime+timelineMarker('bed')+accommodationWidget(accommodation.stay,accommodation.headline,{notes:body})+'</div>';
- }
+ if(accommodation)return '<div class="stop timed-stop" id="hotel-stay-'+esc(accommodation.date)+'"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker('bed')+accommodationWidget(accommodation.stay,accommodation.headline)+'</div>';
  const tools=editorStop?scheduleStopActions(editorStop,editorDate):'';
  return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+(tools?'<div class="schedule-card">'+tools:'')+
   '<details class="timed-stop-card"><summary class="compact-row">'+image(photo)+
