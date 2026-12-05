@@ -1,13 +1,18 @@
 # Current integration status
 
-## Pending booking spacing adjustment, 5 December 2026
+## Published booking spacing adjustment, 5 December 2026
 
 Reduced the shared Bookings artwork-to-filter gap: banner bottom margin is zero;
 attention filter top margin/padding are zero, retaining its 44px switch target
 and 8px bottom spacing. Existing booking-section regression and diff checks pass.
 No image/data changes. Browser verification remains blocked by the previously
-observed device policy. Local only, queued for the next authorized batch; live
-release remains `82c60e6`.
+observed device policy. Published commit `6b01ecb7257fdec7db7761e754229fb17e9e44a5`:
+native build `c1824bd1-6be0-4351-83d8-c356d9a4fece` passed at 08:32:52 UTC
+(6m55s). At 08:33:25 UTC, live build-info, all three route renderings, snapshot
+integrity and schema/privacy passed; committed tight-spacing CSS is present.
+Private receipt: editor-add-back-20261205/booking-spacing-live-receipt.json.
+No visual-browser pass is claimed. Release status below is the previous
+itinerary-editor release, retained as dated evidence.
 
 ## Active two-release batch, 5 December 2026
 
