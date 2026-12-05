@@ -526,7 +526,6 @@
  .copy-address .line-icon{width:15px;height:15px}
  .copy-feedback{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 
- .schedule-planning-note{font-size:var(--text-support);color:var(--muted);margin:6px 0;line-height:var(--leading-label)}
  .schedule-card{position:relative;min-width:0;border:1px solid var(--border);border-radius:14px;background:var(--card)}
  .schedule-card>.timed-stop-card,.schedule-card>.skipped-stop{border:0;background:none;margin:0}
  .schedule-card>.timed-stop-card>summary{padding-inline-end:88px;min-height:52px}
@@ -2010,8 +2009,7 @@ function scheduleStopActions(stop,date){
 }
 function scheduleEditorAction(date){
  const href=scheduleEditorUrl();if(!href)return '';
- const notice=tripData.sections.overview.scheduleEditor.evidenceMode==='planning'?'<p class="schedule-planning-note">'+local('Planning times · opening hours and travel unverified','规划时间 · 开放时间及交通尚未核实')+'</p>':'';
- return notice+(date!==undefined&&!scheduleDateSupported(date)?'':'<div class="doc-actions"><a class="action compact-row" href="'+esc(href)+'" target="_blank" rel="noopener">'+lineIcon('clock')+local('Adjust schedule','调整时间与日期')+'</a></div>');
+ return date!==undefined&&!scheduleDateSupported(date)?'':'<div class="doc-actions"><a class="action compact-row" href="'+esc(href)+'" target="_blank" rel="noopener">'+lineIcon('clock')+local('Adjust schedule','调整时间与日期')+'</a></div>';
 }
 function photoCreditEntries(){
  const entries=new Map();

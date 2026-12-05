@@ -1498,21 +1498,22 @@ function checkTimelineIcons() {
  console.log('Prepared per-stop editor links passed: stable identities, bilingual time/skip/Add to day, inset sibling controls, source-only endpoint gate, meal time-only rules and conservative fixed/booked/unknown exclusions. Browser layout remains unverified.');
 }
 
-// Public planning copy is compact and source-owned. A known supported-date
+// Public edit actions have no repeated blanket disclaimer. A known supported-date
 // boundary hides all edit links on frozen days, including meals and add-back.
 {
  const endpoint='https://script.google.com/macros/s/synthetic-owner-editor-deployment/exec',date='2099-01-01',frozen='2099-01-02';
  for(const language of ['en','zh-Hans']){
   const stop={sourceId:'stable-visit',type:['Visit','游览'],title:['Garden','花园'],timing:{start:'15:00',minutes:30}},meal={id:'journey-lunch',type:'Food',meal:'lunch',timing:{start:'12:00',minutes:90}},data={days:[{date,stops:[{id:stop.sourceId}]}],sections:{overview:{scheduleEditor:{endpoint,evidenceMode:'planning',supportedDates:[date]}},route:{[date]:{stops:[stop],journey:[{meals:[meal]}]}}}};
   const ctx=renderer(['scheduleEditorAction','scheduleStopActions','lineIcon'],{activeTrip:{key:'sample'},tripData:data},language),before=JSON.stringify(data),notice=ctx.scheduleEditorAction(date);
-  assert.match(notice,language==='en'?/Planning times · opening hours and travel unverified/:/规划时间 · 开放时间及交通尚未核实/);assert.match(notice,/Adjust schedule|调整时间与日期/);assert.doesNotMatch(notice,/weather|border|<aside/);
-  const frozenNotice=ctx.scheduleEditorAction(frozen);assert.match(frozenNotice,/schedule-planning-note/);assert.doesNotMatch(frozenNotice,/<a/,'Frozen day notice does not expose a day edit action');
+  assert.doesNotMatch(notice,/Planning times|opening hours and travel unverified|规划时间|开放时间及交通尚未核实|schedule-planning-note|<p\b/);assert.match(notice,/Adjust schedule|调整时间与日期/);assert.doesNotMatch(notice,/weather|border|<aside/);
+  const frozenNotice=ctx.scheduleEditorAction(frozen);assert.equal(frozenNotice,'','Frozen days expose neither an edit action nor an empty disclaimer row');
+  assert.equal(ctx.scheduleEditorAction(),notice,'About and day views share the action without blanket planning captions');
   assert.match(ctx.scheduleStopActions(stop),/intent=time/,'Stable canonical identity resolves its supported date');assert.match(ctx.scheduleStopActions(meal),/intent=time/,'Journey meal identity resolves its supported date');
   assert.equal(ctx.scheduleStopActions(stop,frozen),'');assert.equal(ctx.scheduleStopActions({...stop,scheduleState:{skipped:true}},frozen),'');assert.equal(ctx.scheduleStopActions({...meal,id:'missing-meal'}),'','Unknown date does not bypass a declared date boundary');
   data.sections.overview.scheduleEditor.supportedDates=[frozen];assert.equal(ctx.scheduleStopActions(stop),'');assert.equal(ctx.scheduleStopActions(meal),'');data.sections.overview.scheduleEditor.supportedDates=[date];
   data.sections.overview.scheduleEditor.evidenceMode='verified';assert.doesNotMatch(ctx.scheduleEditorAction(date),/schedule-planning-note/);data.sections.overview.scheduleEditor.evidenceMode='planning';assert.equal(JSON.stringify(data),before);
  }
- assert.match(sourceForFunction('show'),/scheduleEditorAction\(current.date\)/,'Day view includes the same source-owned action and planning notice as About');
+ assert.match(sourceForFunction('show'),/scheduleEditorAction\(current.date\)/,'Day view retains the same source-owned edit action as About');
 }
 
 function checkTravelAtlasAbout() {

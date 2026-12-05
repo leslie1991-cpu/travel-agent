@@ -1,5 +1,18 @@
 # Current integration status
 
+## Blanket planning disclaimer removed, 5 December 2026
+
+Removed the shared public “Planning times · opening hours and travel unverified”
+caption and its Chinese equivalent from day/About edit actions, including the
+unused styling. Frozen days return no caption or empty wrapper. Adjust schedule
+and source evidenceMode, authenticated editing, specific item warnings and
+conflict validation remain unchanged. The permanent website design rule now bans
+repeated blanket planning disclaimers and requires concrete relevant uncertainty
+at its affected item/interaction. Local batch only; external Travel Agent plugin
+rule synchronization remains pending.
+Renderer regressions, whitespace checks and the served localhost template check
+passed in both languages; no new/changed unreviewed Chat2 handoff was found.
+
 ## Attraction chevron spacing and Dongjiekou introduction, 5 December 2026
 
 The two existing CN4 Guide About cells for `cn4-dongjiekou-shopping` /

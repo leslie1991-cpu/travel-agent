@@ -33,8 +33,9 @@ opening/visit and connecting-travel time around fixed commitments and meals.
 Unknown constraints block application in verified mode. Leslie’s 5 December
 clarification also authorizes explicit planning mode: finishing early or skipping
 a visit must allow a retained optional attraction to be added into spare time.
-Planning times carry visible opening/travel uncertainty and never claim verified
-feasibility. Known closures, activity overlap, fixed bookings/essential transfers,
+Show specific opening/travel uncertainty at the affected item or actual edit
+validation; do not repeat a blanket planning disclaimer across day/About views.
+Estimates never claim verified feasibility. Known closures, activity overlap, fixed bookings/essential transfers,
 same-day meals and hotel/airport endpoints remain protected; Undo is retained.
 See [planning constraints](scheduling-flexible-source.md#explicit-planning-mode).
 

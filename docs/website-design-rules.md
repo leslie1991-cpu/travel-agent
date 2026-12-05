@@ -1,5 +1,17 @@
 # Website design rules
 
+## No blanket planning disclaimers
+
+Do not show “Planning times · opening hours and travel unverified” or its Chinese
+equivalent anywhere in the public app, or replace it with another generic
+planning disclaimer. Repeating vague uncertainty across days and views adds no
+useful action. Show only concrete, relevant uncertainty beside the affected
+activity or inside its actual edit/validation flow, identifying what is missing
+and what it affects. Preserve source evidence, estimate labels and real conflict
+checks; removing boilerplate never makes estimates verified. This explicit
+presentation rule supersedes generic public planning-caption requirements
+(Leslie: “useless vague line ... ai slop—remove, learn!”, 5 December 2026).
+
 ## Daily walking summary
 
 Every itinerary day in every trip, including arrival, departure and fallback
