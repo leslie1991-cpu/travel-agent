@@ -201,6 +201,13 @@ Keep two independent financial concepts separate. The Booking tab's Finance sect
 
 Each hotel widget instead shows that stay's latest valid booking cost, prepared by Normal Chat from confirmations or user reservation evidence and stored at `stays.<hotel>.cost` through the trip’s active source format (JP3/CN4: the Stays section in the active compact feed; Sites publication remains separately verified). Include active room bookings after booking discounts, intended travellers, verified nights and original currency; exclude cancelled/superseded bookings. Do not deduct gift-card purchase discounts again or perform unsupported currency conversions. Booking costs and actual expenditure need not reconcile. The public cost object contains only `currency`, `totalMinor`, `travellers` and `nights`; payment methods, card/gift-card details, rewards, receipts and source financial transactions retain their existing privacy exclusions. Render dynamically from Sheets with currency-specific minor units and final display rounding (SGD: 2 decimals; JPY: 0). Reject invalid/incomplete/unknown fields; a missing object is valid and renders no cost line or placeholder. Never hardcode trip-specific costs or content. These rules supersede legacy instructions requiring hotel booking costs to match the finance query.
 
+Leslie's 5 December hotel currency rule supersedes the original-currency nightly
+comparison: preserve the original booking total, but render every per-person
+nightly comparison in SGD using a dated prevailing reference rate when prepared.
+Approximate conversion is sufficient. Follow [the hotel widget contract](docs/hotel-widget-standard.md)
+for shared FX reference data, rounding, missing rates and unchanged expenditure;
+the four-field Sheet cost object above remains unchanged.
+
 ## Personal trip email and PDF sync
 
 Leslie explicitly authorized `sync email!` on 5 December 2026 and subsequently

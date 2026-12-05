@@ -1,5 +1,23 @@
 # Current integration status
 
+## SGD hotel nightly comparisons, 5 December 2026
+
+The shared hotel cost renderer retains original-currency totals and shows only
+the per-person nightly comparison in SGD, rounded to two decimals. Non-SGD
+comparisons carry an approximation sign and a dated-rate tooltip. The shared
+Frankfurter reference snapshot retrieved on 5 December is dated 4 December
+(1 SGD = 124.23 JPY); no per-trip booking values, cost schemas, Sheets, finance
+formulas or expenditure changed. The same local reference asset works across
+trips, languages and day/Bookings hotel widgets, without live external FX calls.
+An unavailable rate keeps an explicit missing SGD comparison. The canonical
+rule is saved in AGENTS.md, website-design-rules.md and hotel-widget-standard.md;
+external Travel Agent plugin synchronization remains pending. This is local
+for the next release batch, not part of the in-progress a3c89df deployment.
+Renderer, Cloudflare builder and repository-document regressions passed; the
+local server serves the dated reference asset. Independent read-only review
+found no material issues. Rendered browser review remains policy-blocked and is
+not claimed. The Chat2 checkpoint found no new or changed unreviewed patches.
+
 ## Daily walking summary standing rule, 5 December 2026
 
 Every day now retains its shared distance · steps · moving-minutes row, including

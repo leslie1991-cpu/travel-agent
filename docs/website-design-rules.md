@@ -15,6 +15,16 @@ an itinerary includes reviewing this day's estimates; never reuse stale totals
 as if they describe the changed plan. This deliberate daily summary is part of
 the day layout, not an unsolicited helper caption (Leslie, 5 December 2026).
 
+## Hotel nightly cost currency
+
+Every hotel widget shows its per-person per-night comparison in SGD, including
+hotels booked in JPY or other currencies. Keep the original booking total and
+source currency unchanged. Use a prevailing dated rate when preparing the
+conversion; an approximate comparison is sufficient, without daily live updates.
+Follow [the hotel cost rule](hotel-widget-standard.md) for shared reference rates,
+two-decimal SGD rounding, missing rates and finance separation. This applies to
+both languages and every hotel widget (Leslie, 5 December 2026).
+
 ## Information appears once per widget
 
 - No repeated information within a widget: show each fact once in its standard

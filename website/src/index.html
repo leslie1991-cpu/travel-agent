@@ -2153,6 +2153,32 @@ function stayDisplayLabel(value){
 function stayName(stay){
  return stayDisplayLabel(text(stay.displayName)??bilingual(stay.name,stay.nameZh||stay.lodgingZh?.split(/ — | · /,1)[0]));
 }
+let hotelExchangeRates=null;
+function decodeHotelExchangeRates(data){
+ if(!data||data.base!=='SGD'||data.amount!==1||!/^\d{4}-\d{2}-\d{2}$/.test(data.date??'')||!data.rates||typeof data.rates!=='object'||Array.isArray(data.rates))throw Error('Invalid exchange rates');
+ const supported=new Set(Intl.supportedValuesOf('currency'));
+ for(const [currency,rate]of Object.entries(data.rates))if(!supported.has(currency)||!Number.isFinite(rate)||rate<=0)throw Error('Invalid exchange rate');
+ return {date:data.date,rates:{...data.rates,SGD:1}};
+}
+function hotelNightlySgd(currency,amount){
+ const rate=currency==='SGD'?1:hotelExchangeRates?.rates[currency];
+ if(!Number.isFinite(rate)||rate<=0)return local('SGD estimate missing','新币估算缺失');
+ return (currency==='SGD'?'':'~')+'SGD$'+new Intl.NumberFormat(local('en-SG','zh-CN'),{minimumFractionDigits:2,maximumFractionDigits:2}).format(amount/rate);
+}
+function hotelExchangeRateLabel(currency){
+ return currency==='SGD'?'':hotelExchangeRates?.rates[currency]?local('Approximate exchange rate · ','估算汇率 · ')+hotelExchangeRates.date+' · 1 SGD = '+hotelExchangeRates.rates[currency]+' '+currency:local('SGD conversion unavailable','新币换算暂不可用');
+}
+async function loadHotelExchangeRates(){
+ try{
+  const response=await fetch('/data/hotel-exchange-rates.json',{signal:AbortSignal.timeout(5000)});
+  if(!response.ok)throw Error('Exchange rates unavailable');
+  hotelExchangeRates=decodeHotelExchangeRates(await response.json());
+  for(const node of document.querySelectorAll('[data-hotel-nightly]')){
+   node.textContent=hotelNightlySgd(node.dataset.hotelCurrency,Number(node.dataset.hotelNightly));
+   node.title=hotelExchangeRateLabel(node.dataset.hotelCurrency);
+  }
+ }catch{/* Keep the explicit missing conversion; never substitute the original currency. */}
+}
 function stayCost(cost,payment=''){
  if(!cost)return payment?'<p class="stay-payment">'+esc(payment)+'</p>':'';
  const {currency,totalMinor,travellers,nights}=cost;
@@ -2163,7 +2189,8 @@ function stayCost(cost,payment=''){
  const number=value=>new Intl.NumberFormat(local('en-SG','zh-CN'),{minimumFractionDigits:digits,maximumFractionDigits:digits}).format(value);
  const symbol=new Intl.NumberFormat('en',{style:'currency',currency,currencyDisplay:'narrowSymbol'}).formatToParts(0).find(part=>part.type==='currency').value;
  const prefix=currency+(symbol===currency?' ':symbol);
- return '<p class="stay-cost">'+esc(prefix+number(amount)+' ('+symbol+number(amount/travellers/nights)+local('/pp/night)','/人/晚)'))+(payment?' <span class="stay-payment">· '+esc(payment)+'</span>':'')+'</p>';
+ const nightly=amount/travellers/nights;
+ return '<p class="stay-cost">'+esc(prefix+number(amount))+' (<span data-hotel-currency="'+esc(currency)+'" data-hotel-nightly="'+nightly+'" title="'+esc(hotelExchangeRateLabel(currency))+'">'+esc(hotelNightlySgd(currency,nightly))+'</span>'+local('/pp/night)','/人/晚)')+(payment?' <span class="stay-payment">· '+esc(payment)+'</span>':'')+'</p>';
 }
 function compactStayAddress(address){
  const original=String(address??'').trim();
@@ -4082,6 +4109,7 @@ function pageTrip(data,page,now=new Date()){
 }
 function init(){
  window.addEventListener?.('storage',flightCheckInStorageChanged);
+ loadHotelExchangeRates();
  try{
   const data=JSON.parse(document.getElementById('trip-data').textContent);
   profileTripDirectory={registry:data.registry,trips:data.trips};

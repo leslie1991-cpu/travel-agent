@@ -66,8 +66,9 @@ function renderer(functions, additions = {}, language = 'en') {
   });
   context.dinnerVoteStates=new Map();
   context.flightCheckInStates=new Map();
+  context.hotelExchangeRates = { date: '2099-01-01', rates: { SGD: 1, JPY: 100, KWD: 0.25 } };
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['scheduleEditorUrl','scheduleStopDate','scheduleDateSupported','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['decodeHotelExchangeRates','hotelNightlySgd','hotelExchangeRateLabel','scheduleEditorUrl','scheduleStopDate','scheduleDateSupported','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -437,7 +438,7 @@ function checkHotelWidgetStandard() {
     assert.ok(summaryEnd < output.indexOf('class="stay-cost"'), 'Cost stays inside the collapsed body');
     assert.ok(output.indexOf('class="stay-cost"') < output.indexOf('class="address-line"'), 'One cost line comes before addresses');
     assert.equal((output.match(/class="stay-cost"/g) ?? []).length, 1);
-    assert.ok(output.includes(language === 'en' ? 'SGD$2,000.00 ($250.00/pp/night)' : 'SGD$2,000.00 ($250.00/人/晚)'));
+    assert.ok(output.replace(/<[^>]+>/g,'').includes(language === 'en' ? 'SGD$2,000.00 (SGD$250.00/pp/night)' : 'SGD$2,000.00 (SGD$250.00/人/晚)'));
     assert.match(output, /Example street/); assert.match(output, /示例街/);
     assert.match(output, /15:00|03:00pm/); assert.match(output, /Included/); assert.doesNotMatch(output, /Refundable until deadline|Cancellation|取消政策/);
     assert.doesNotMatch(output, /tel:/);
@@ -473,16 +474,27 @@ function checkHotelWidgetStandard() {
     assert.match(ctx.stayCost(stay.cost,language==='en'?'Pay at hotel':'到店付款'),language==='en'?/· Pay at hotel/:/· 到店付款/);
     assert.equal(ctx.stayCost({ ...stay.cost, travellers: 0 }), '');
     for (const [cost, expected] of [
-      [{ currency: 'SGD', totalMinor: 123457, travellers: 4, nights: 3 }, 'SGD$1,234.57 ($102.88'],
-      [{ currency: 'JPY', totalMinor: 123457, travellers: 4, nights: 3 }, 'JPY¥123,457 (¥10,288'],
-      [{ currency: 'JPY', totalMinor: 901, travellers: 2, nights: 1 }, 'JPY¥901 (¥451'],
+      [{ currency: 'SGD', totalMinor: 123457, travellers: 4, nights: 3 }, 'SGD$1,234.57 (SGD$102.88'],
+      [{ currency: 'JPY', totalMinor: 123457, travellers: 4, nights: 3 }, 'JPY¥123,457 (~SGD$102.88'],
+      [{ currency: 'JPY', totalMinor: 901, travellers: 2, nights: 1 }, 'JPY¥901 (~SGD$4.51'],
       [{ currency: 'KWD', totalMinor: 1001, travellers: 2, nights: 1 }, 'KWD']
     ]) {
       const result = ctx.stayCost(cost);
-      assert.ok(result.includes(expected), 'Use currency-specific minor units and final display precision');
+      assert.ok(result.replace(/<[^>]+>/g,'').includes(expected), 'Keep original-currency totals and convert only the nightly comparison to SGD');
       assert.ok(result.includes(language === 'en' ? '/pp/night)' : '/人/晚)'));
-      if (cost.currency === 'KWD') assert.match(result, /0\.501/, 'Three-decimal currencies retain final precision');
+      if (cost.currency === 'KWD') { assert.match(result, /1\.001/, 'Original total retains three-decimal currency precision'); assert.match(result, /~SGD\$2\.00/, 'SGD comparison always rounds to two decimals'); }
     }
+    const fxBefore=JSON.stringify(stay.cost);
+    const previousFx=ctx.hotelExchangeRates;
+    const jpyCost={currency:'JPY',totalMinor:901,travellers:2,nights:1};
+    ctx.hotelExchangeRates=null;
+    assert.match(ctx.stayCost(jpyCost), language==='en'?/SGD estimate missing/:/新币估算缺失/, 'Missing FX must never show yen as the nightly SGD amount');
+    assert.match(ctx.stayCost(stay.cost), /SGD\$250\.00/, 'SGD source needs no exchange service');
+    ctx.hotelExchangeRates=ctx.decodeHotelExchangeRates({amount:1,base:'SGD',date:'2099-01-01',rates:{JPY:100}});
+    assert.match(ctx.stayCost(jpyCost), /1 SGD = 100 JPY/, 'Approximate conversion retains its dated rate in the cost field tooltip');
+    for(const rate of [0,-1,NaN,Infinity,'100'])assert.throws(()=>ctx.decodeHotelExchangeRates({amount:1,base:'SGD',date:'2099-01-01',rates:{JPY:rate}}));
+    assert.equal(JSON.stringify(stay.cost),fxBefore,'Display conversion does not rewrite source costs or expenditure');
+    ctx.hotelExchangeRates=previousFx;
     assert.equal(ctx.stayCost({ ...stay.cost, currency: 'ZZZ' }), '', 'Never render an unsupported currency');
     assert.equal(ctx.stayFor({ ...day, lodging: '示例酒店 — 已预付' }).name, 'Example Hotel', 'Translated display names retain the original stay identity');
   }
@@ -1565,11 +1577,34 @@ async function checkAtlasSummary() {
   assert.equal(target.innerHTML, '', 'Late responses cannot update a departed About view');
 }
 
+async function checkHotelExchangeRates(){
+ const snapshot=JSON.parse(fs.readFileSync(path.join(__dirname,'../dist/data/hotel-exchange-rates.json'),'utf8'));
+ const node={dataset:{hotelCurrency:'JPY',hotelNightly:'1234'},textContent:'Missing',title:''};
+ const ctx=renderer(['loadHotelExchangeRates'],{fetch:async url=>{
+  assert.equal(url,'/data/hotel-exchange-rates.json','The browser reads a shared same-origin snapshot, not live third-party rates');
+  return {ok:true,json:async()=>snapshot};
+ }});
+ const source=JSON.stringify(snapshot);
+ ctx.document.querySelectorAll=()=>[node];
+ await ctx.loadHotelExchangeRates();
+ const sgd=(1234/snapshot.rates.JPY).toFixed(2);
+ assert.equal(node.textContent,'~SGD$'+sgd);
+ assert.ok(node.title.includes(snapshot.date));
+ assert.equal(JSON.stringify(snapshot),source,'Reference snapshot is not mutated');
+ ctx.fetch=async()=>{throw Error('offline');};
+ const before=JSON.stringify(node);await ctx.loadHotelExchangeRates();
+ assert.equal(JSON.stringify(node),before,'Failed loading never destroys the existing displayed conversion');
+ assert.match(sourceForFunction('init'),/loadHotelExchangeRates\(\)/,'Normal page startup loads the reference snapshot');
+ assert.match(snapshot.source,/^https:\/\/api\.frankfurter\.dev\//);
+ assert.ok(Number.isFinite(Date.parse(snapshot.retrievedAt)));
+}
+
 async function main() {
   checkParticipantStrip();
   checkTravelAtlasAbout();
   await checkAtlasSummary();
   checkHotelWidgetStandard();
+  await checkHotelExchangeRates();
   checkAirlinePassengerStandard();
   checkFlightSeatPopup();
   checkHotelTimelineEndpoint();

@@ -20,10 +20,22 @@ The user's requested reference has:
   conditions and the complete underlying source record. Empty note wrappers
   must not leave a divider or blank band.
 - No Confirmed label and no separate stay-date range.
-- One booking-cost line in the shared font family, retaining the dynamically
-  calculated per-person nightly amount and original currency. Append the recorded
-  payment label on that same line, for example
-  `SGD$2,000.00 ($250.00/pp/night) · Prepaid`. Use the bilingual label and one middle
+- One booking-cost line in the shared font family. Keep the total in its recorded
+  original currency, but always show the per-person nightly comparison in SGD,
+  to two decimal places. For non-SGD totals use a prevailing reference rate when
+  preparing/updating the hotel, mark the result approximate (`~SGD$…/pp/night`),
+  and retain the rate, date and source in the shared public reference snapshot
+  `website/dist/data/hotel-exchange-rates.json`. Refresh that snapshot from its
+  recorded source when preparing new conversions; daily/live FX is unnecessary.
+  The API quotes units of foreign currency per SGD, so divide the original
+  per-person nightly amount by the rate. Keep currency-specific minor units for
+  the original total. Expose the rate/date in the amount tooltip; do not add a
+  loose explanation below the widget. Missing rates show SGD estimate missing /
+  新币估算缺失, never a foreign-currency amount labelled SGD. No conversion changes
+  booking totals, finance formulas or actual expenditure. This supersedes the
+  previous original-currency nightly comparison (Leslie, 5 December 2026).
+  Append the recorded payment label on that same line, for example
+  `SGD$2,000.00 (SGD$250.00/pp/night) · Prepaid`. Use the bilingual label and one middle
   dot. When no cost exists, show only the recorded payment label in the body;
   never invent an amount or a missing-price placeholder.
 - Both English and local-language addresses, with their copy controls. Shorten
