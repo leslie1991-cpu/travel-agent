@@ -1,5 +1,20 @@
 # Current integration status
 
+## Daily walking summary standing rule, 5 December 2026
+
+Every day now retains its shared distance · steps · moving-minutes row, including
+arrival/departure and fallback views. Existing estimates keep the approved
+`~2 km · 3,000 steps · ~47 min` format; missing/stale evidence shows a Missing
+indicator and incomplete totals say Partial estimate, with Chinese equivalents.
+Source values and scheduling history remain unchanged. The canonical rule lives
+in website-design-rules.md and the style guide links to it. External Travel Agent
+plugin synchronization remains pending; repository changes do not update it.
+This change is local for the next batch, separate from the already-running
+Cloudflare release a3c89df. The renderer regression suite and git diff whitespace
+check passed, including bilingual missing/stale, partial and recorded-zero cases;
+rendered review remains unavailable under the existing browser policy. The Chat2
+checkpoint found no new or changed unreviewed patches.
+
 ## About travel passport local preview, 5 December 2026
 
 About now leads with a purple/gold Emilie passport card inspired by Leslie's

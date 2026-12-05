@@ -186,11 +186,23 @@ function checkWalking() {
   assert.equal(incomplete.context.walkingSummaryData(incomplete.day).complete, false);
   assert.doesNotMatch(incomplete.context.dailyWalking(incomplete.day), /data-walking-optional/);
   assert.match(incomplete.context.dailyWalking(incomplete.day), /1,000 steps/);
+  assert.match(incomplete.context.dailyWalking(incomplete.day), /Partial estimate/, 'Incomplete coverage must not look like the full-day total');
   const missing = walkingFixture([{ type: 'Visit' }]);
   assert.equal(missing.context.walkingSummaryData(missing.day), null);
+  for (const language of ['en', 'zh-Hans']) {
+    missing.context.document.documentElement.lang = language;
+    const label = language === 'en' ? 'Walking estimate missing' : '步行估算缺失';
+    assert.ok(missing.context.dailyWalking(missing.day).includes(label), 'Every day retains its walking-summary slot when data is absent');
+    assert.doesNotMatch(missing.context.dailyWalking(missing.day), /~0|0 steps|0 步/, 'Missing estimates must not become zero');
+    missing.tripData.sections.route[missing.day.date] = { scheduleAdjusted: true };
+    assert.ok(missing.context.dailyWalking(missing.day).includes(label), 'Changed schedules keep the row without reusing stale totals');
+    delete missing.tripData.sections.route[missing.day.date];
+  }
+  missing.context.document.documentElement.lang = 'en';
   missing.day.estimatedSteps = 0;
   assert.equal(missing.context.walkingSummaryData(missing.day).total, 0, 'Zero legacy allowance is not missing');
   assert.equal(missing.context.walkingSummaryData(missing.day).complete, false);
+  assert.match(zero.context.dailyWalking(zero.day), /~0 km · 0 steps · ~0 min/, 'Recorded zero remains distinct from missing');
 
   const warning = context.walkingDetails({ distanceKm: 1.2, movingMinutes: 30, measurement: 'verified_route',
     stairs: true, uphill: false, terrain: ['Uneven <stone>', '不平石路'], accessibility: ['Check the side entrance', '请核对侧门'] });

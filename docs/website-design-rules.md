@@ -1,5 +1,20 @@
 # Website design rules
 
+## Daily walking summary
+
+Every itinerary day in every trip, including arrival, departure and fallback
+views, shows exactly one compact walking row in this order:
+`~2 km · 3,000 steps · ~47 min` (Chinese: `~2 公里 · 3,000 步 · ~47 分钟`).
+These are example values, never defaults. Use current Sheet-owned walking
+allowances, retaining the shared conversion of 0.65 m per step and 2.5 km/h;
+minutes mean moving time, excluding stops. Deduplicate split displays and parallel
+alternatives, and exclude skipped stops. Keep the row visible when evidence is
+absent or stale after a schedule change, with the shared Missing / 缺失 indicator
+instead of invented numbers or zero. Label partial coverage explicitly. Updating
+an itinerary includes reviewing this day's estimates; never reuse stale totals
+as if they describe the changed plan. This deliberate daily summary is part of
+the day layout, not an unsolicited helper caption (Leslie, 5 December 2026).
+
 ## Information appears once per widget
 
 - No repeated information within a widget: show each fact once in its standard
