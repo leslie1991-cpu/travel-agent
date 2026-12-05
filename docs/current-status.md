@@ -1,5 +1,27 @@
 # Current integration status
 
+## Attraction chevron spacing and Dongjiekou introduction, 5 December 2026
+
+The two existing CN4 Guide About cells for `cn4-dongjiekou-shopping` /
+`guide-21f5d61891b2665c`, Attractions!F7:G7, now contain the existing bilingual
+descriptive sentence copied from its note. Both were blank in paired native
+reads. Atomic literal write and full readback verified every other source cell,
+formula, photo, gallery, schedule, protection and all five history records exact.
+No structural/layout/routing-pin change. Normal public feed accepted revision
+7beed35256a525e54e08cf8cf14bd5c50d3f65d2931d5f38efdbe426f3c8402f;
+schema/privacy and exact public projection passed. China editor gate is restored
+exactly. The temporary writer is removed; original editor v21 deployment and
+original head are restored exactly. Private receipts live under
+website/.private/dongjiekou-description-20261205/.
+The shared UI now places the chevron after naturally sized copy and suppresses
+only an exactly repeated introduction prefix in the displayed expanded note.
+Remaining operational advice and source bytes stay intact. Renderer regressions
+pass; rendered browser review remains blocked by the existing policy. Local8082
+now uses the exact feed-accepted source; UI changes remain local for the next
+release batch. The description itself is saved in Sheets and the live feed.
+Chat2 was notified directly (queued message01a246d6-250c-7d70-aed5-755dc1393bb4)
+to preserve the added introduction; queue acceptance is not acknowledgement.
+
 ## SGD hotel nightly comparisons, 5 December 2026
 
 The shared hotel cost renderer retains original-currency totals and shows only

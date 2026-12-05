@@ -5,6 +5,12 @@ all prepared bilingual content, optional alternatives, closure/booking caveats,
 images, links and source fields. This is presentation, not a content rewrite.
 
 The closed attraction card shows title, prepared short description and duration.
+Keep the chevron immediately after the naturally sized text area with the shared
+compact gap; do not stretch short copy to push the chevron to the far edge.
+Prepare a concise bilingual introduction, normally one or two lines at typical
+phone widths, without clipping or a forced line limit. If that exact introduction
+also prefixes the source note, display it once in the summary and retain the
+remaining note inside the card; preserve the full source record.
 On opening the card, show useful operational notes and closure warnings first,
 then a compact list of meaningful reading sections. Remove the redundant outer
 Attraction guide disclosure and nested Read More gate.

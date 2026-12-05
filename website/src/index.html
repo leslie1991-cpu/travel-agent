@@ -122,7 +122,7 @@
  .timed-stop-card{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:14px}
  .timed-stop-card>summary{display:flex;align-items:center;gap:.65rem;list-style:none;padding:.6rem;cursor:pointer}
  .timed-stop-card>summary::-webkit-details-marker{display:none}
- .timed-stop-card>summary:after{content:'›';margin-left:auto;font-size:var(--icon-control)}
+ .timed-stop-card>summary:after{content:'›';margin-left:0;font-size:var(--icon-control)}
  .timed-stop-card[open]>summary:after{transform:rotate(90deg)}
  .timed-stop-card>summary img{width:clamp(70px,21vw,110px);aspect-ratio:4/3;object-fit:cover;border-radius:8px;flex:none}
  .timed-stop-card h3{margin:0 0 .2rem}
@@ -283,7 +283,7 @@
   .illustrated-header::after{background:linear-gradient(90deg,color-mix(in srgb,var(--paper) 54%,transparent),color-mix(in srgb,var(--paper) 43%,transparent) 56%,transparent 92%)}
  }
  .grouped-pin{border-radius:13px;font-size:var(--text-micro)}
- .stop-copy{flex:1;min-width:0}
+ .stop-copy{flex:0 1 auto;min-width:0}
  .timed-stop-card>summary .stop-card-time{display:block;margin:0 0 .25rem;color:var(--muted);font-size:var(--text-label);line-height:var(--leading-heading);font-variant-numeric:tabular-nums}
  .timed-stop-card>summary:after{flex:none}
  .timed-stop.stop .timed-stop-card{margin:0;padding:0}
@@ -3567,7 +3567,9 @@ function routeStop(stop,index,day){
  const attraction=Boolean(photo)||/attraction|visit|shopping|景点|参观|购物/i.test([identity.type,stop.type].flat().join(' '));
  const description=attraction&&!flight&&!hotel&&!journeyCoversTransfer?text(guide?.about):undefined;
  const displayGuide=attraction&&!flight&&!hotel&&!journeyCoversTransfer?attractionPhotoGuide(stop):guide;
- const note=String(text(stop.note)??'').trim()===String(text(guide?.about)??'').trim()?'':stop.note;
+ const introduction=String(text(guide?.about)??'').trim(),originalNote=String(text(stop.note)??'').trim();
+ const repeatedIntroduction=introduction&&(originalNote===introduction||originalNote.startsWith(introduction+' ')||/[。！？]$/.test(introduction)&&originalNote.startsWith(introduction));
+ const note=repeatedIntroduction?originalNote.slice(introduction.length).trim():stop.note;
  const photoOptions={primaryPhotoPath:!flight&&!hotel&&!journeyCoversTransfer?tripData.images?.[photo]?.path:undefined};
  const body=readableParagraph(lunch&&text(note)===text(lunch.intro)?null:note)+warnings+(flight?'':walkingDetails(stop.walking))+attractionGuide(description?{...displayGuide,about:undefined}:displayGuide,photoOptions)+
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+
