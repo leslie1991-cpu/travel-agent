@@ -123,6 +123,11 @@ explanatory captions about north-up orientation, straight connectors, city-centr
 markers or a list of unmapped days. Retain internal coverage diagnostics and
 actionable map-loading errors. This explicit presentation choice supersedes the
 earlier requirement to display incomplete-coverage prose under the map.
+Daily maps likewise show located stops only: never add a missing-location count
+or a disclosure listing unlocated meals, rest periods or attractions. Keep
+coverage diagnostics internal; do not invent coordinates. A completely empty
+map may retain its compact empty state. This explicit map exception supersedes
+the generic missing-field indicator rule for unlocated-stop lists.
 
 Cabin icons use distinct shapes: a basic angular upright seat for Economy,
 wider Premium Economy, a plush rounded lounge chair with broad arms for Business,

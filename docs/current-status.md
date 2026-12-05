@@ -1,3 +1,15 @@
+## Daily map missing-stop disclosure removed, 6 December 2026
+
+Removed the public missing-location count and itemized disclosure from the shared
+daily map widget. Located markers, route connections, internal bilingual coverage
+diagnostics and the completely empty map state remain intact. No coordinates or
+Sheet values were invented or changed. The canonical design rule records this
+explicit exception to generic missing-field indicators.
+
+Renderer regressions and the served localhost template check passed. Browser
+visual verification remains unavailable under the established debugging policy.
+This change is in the local batch at http://127.0.0.1:8082/china/; no deployment.
+
 # Current integration status
 
 ## Distinct CN4 day banners, 6 December 2026 — awaiting image API choice
