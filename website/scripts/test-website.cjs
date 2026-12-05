@@ -128,6 +128,8 @@ async function checkReleaseWrapper() {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'emilie-fixture-'));
   try {
     const fixture = snapshot();
+    // Exercise optional paired-empty details through the full release checker.
+    fixture.example[1][9] = ''; fixture.example[1][21] = '';
     const wrongDay = tripRows(0);
     wrongDay[1][1] = 0;
     assert.throws(() => importTrip(wrongDay, 'example'), /Day numbering must start at 1/);

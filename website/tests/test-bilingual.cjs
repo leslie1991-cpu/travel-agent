@@ -6,6 +6,21 @@ const { snapshot } = require('./fixtures/site.cjs');
 const { importTrip, readRegistry } = require('../scripts/import-website-data.cjs');
 const { projectExport } = require('../scripts/export-policy.cjs');
 const { auditBilingual } = require('../scripts/audit-bilingual.cjs');
+const { compareItineraries, enforcePreservation } = require('../scripts/itinerary-diff.cjs');
+
+// Details are optional as a bilingual pair; this never approves losing existing details.
+const blankNotes = snapshot();
+blankNotes.example[1][9] = ''; blankNotes.example[1][21] = '';
+const noNoteTrip = importTrip(blankNotes.example, 'example');
+assert.equal(noNoteTrip.days[0].stops[0].note, '');
+assert.equal(noNoteTrip.days[0].stops[0].noteZh, '');
+assert.equal(noNoteTrip.days[1].stops[0].note, 'Walk through the garden.');
+for (const column of [9, 21]) {
+  const oneSided = snapshot(); oneSided.example[1][column] = '';
+  assert.throws(() => importTrip(oneSided.example, 'example'), /Missing translation/);
+}
+const beforeNotes = { trips: { example: importTrip(snapshot().example, 'example') } };
+assert.throws(() => enforcePreservation(compareItineraries(beforeNotes, { trips: { example: noNoteTrip } })), /Unapproved/);
 
 const rows = snapshot();
 const registry = readRegistry(rows.registry);

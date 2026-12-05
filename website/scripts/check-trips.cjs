@@ -157,11 +157,13 @@ for (const { key, href, flag } of data.registry) {
     const stopNames = new Set();
     for (const stop of day.stops) {
       unique(stopNames, stop.title, 'attraction or stop on ' + day.date + ': ' + stop.title);
-      for (const field of ['title', 'time', 'note', 'type']) {
+      for (const field of ['title', 'time', 'type']) {
         schema.pair([stop[field], stop[field + 'Zh']], key + '/' + day.date + ' stop ' + field);
       }
+      for (const field of ['note', 'noteZh']) assert.ok(stop[field] === undefined || typeof stop[field] === 'string', 'Invalid stop ' + field);
+      if (stop.note || stop.noteZh) schema.pair([stop.note, stop.noteZh], key + '/' + day.date + ' stop note');
       checkSourceLiteral(stop.title, 'stop title for ' + day.date, 18);
-      checkSourceLiteral(stop.note, 'stop details for ' + day.date, 24);
+      if (stop.note) checkSourceLiteral(stop.note, 'stop details for ' + day.date, 24);
     }
     checkSourceLiteral(day.summary, 'overview for ' + day.date, 24);
     if (schedules[day.date]) {

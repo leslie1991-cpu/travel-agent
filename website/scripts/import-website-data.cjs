@@ -252,7 +252,7 @@ function importTrip(rows, key) {
     assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
     const timestamp = new Date(date);
     assert.ok(Number.isFinite(+timestamp) && timestamp.toISOString().slice(0, 10) === date, 'Invalid itinerary date ' + date);
-    assert.ok(title && time && stop && type && note, 'Incomplete itinerary row on ' + date);
+    assert.ok(title && time && stop && type, 'Incomplete itinerary row on ' + date);
     if (days.at(-1)?.date !== date) {
       assert.ok(!days.length || +timestamp - Date.parse(days.at(-1).date) === 86400000,
         'Trip dates must be chronological and consecutive: ' + date);
@@ -264,7 +264,7 @@ function importTrip(rows, key) {
     const day = days.at(-1);
     assert.equal(Number(dayNumber), days.length - 1 + firstDay, 'Incorrect day number for ' + date);
     assert.equal(Number(order), day.stops.length + 1, 'Invalid stop order on ' + date);
-    assert.ok(stopZh && noteZh && timeZh && typeZh, 'Missing translation for stop ' + order + ' on ' + date);
+    assert.ok(stopZh && timeZh && typeZh && Boolean(note) === Boolean(noteZh), 'Missing translation for stop ' + order + ' on ' + date);
     if (id) {
       assert.match(id, slugPattern, 'Invalid Stop ID on ' + date);
       assert.ok(!stopIds.has(id), 'Duplicate Stop ID across itinerary dates in ' + key + ': ' + id);
