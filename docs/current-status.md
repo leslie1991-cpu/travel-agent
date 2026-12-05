@@ -1,3 +1,44 @@
+## PR13 shared-expenses integrated locally, 6 December 2026
+
+Release owner merged exact feature commit b321e258b24a2237b025c22f842fb3e5ff8aa32b
+into local feat/cloudflare-pages from 984f229. The three conflicts were limited
+to the stylesheet and instruction/status docs. Added the expense UI/styles and
+private-service contract while retaining newer family-editor authority and all
+current app changes. Independent review verified unchanged currentDayMap,
+mapPanel, routeStop, dailyWalking, scheduleStopActions, hotelCard and
+attractionGuide function bodies; no existing renderer function was removed.
+
+The menu now includes Expenses. Device ledgers, compact groups, live ECB
+reference defaults, manual rate/fee overrides and frozen SGD settlement are
+integrated. The separate Google-authenticated shared service remains undeployed;
+no real financial records, Google projects/properties, sources or sharing were
+changed by this integration. Its setup guide now follows current Cloudflare
+batched publication instead of the legacy Sites route.
+
+Live JPY/CNY/MYR reference requests passed HTTP200/CORS and returned the actual
+4Dec2026 source date. Local served-page DOM checks passed the default China
+landing, explicit Japan, China and Penang routes: injected bundle, menu placement,
+device-only label and correct currencies. No expense was created. All three
+local preview projections compile. Browser geometry remains unverified under
+the existing debugging-policy restriction. All 131 Node24.22.2 regression files
+passed in the full run (357 seconds including its initially failed wrapper).
+The wrapper hit an obsolete expected diagnostic after the newer photo pair/quartet
+gate correctly rejected a deliberately damaged gallery. Updated only that exact
+message assertion and exported the existing wrapper function for focused reruns;
+all safety, privacy and previous-output preservation assertions stay intact.
+The isolated complete release-wrapper rerun passed in 13.6 seconds. The full
+131-file suite was not repeated after this two-line test-harness correction.
+
+A separate production-input check validated fresh Japan and China feeds, then
+stopped on Penang7: HTTP200 with {v:1,ok:false,error:validation_blocked}. A targeted
+repeat confirmed the same bounded response. This failure comes from the deployed
+Google reader before the merged client runs; do not bypass it, omit the trip,
+clear source content or claim a successful fresh-feed build. Chat2 received a
+queued diagnostic notice (01a24826-474b-7803-8687-c20d3be42ac8); acknowledgement is
+not claimed. Private evidence: website/.private/shared-expenses-integration-20261206/.
+No push or deployment: the current batch waits for the normal publication trigger,
+and the source-feed failure must be resolved before a production build succeeds.
+
 ## Named Quanzhou evening walk completed, 6 December 2026
 
 Replaced CN4’s sole generic evening stroll, 27Dec 19:30–20:00, with Zhongshan
@@ -40,6 +81,86 @@ visual verification remains unavailable under the established debugging policy.
 This change is in the local batch at http://127.0.0.1:8082/china/; no deployment.
 
 # Current integration status
+
+## Shared trip expenses, 5 December 2026
+
+Latest local batch: Expenses now lives in the hamburger menu; the bottom bar
+returns to Overview/Day/Bookings. New entries use trip-roster participants and
+SGD plus the trip's configured/mapped JPY, CNY or MYR. New roster members enter
+through audited ledger registration; former participants and other-currency
+history remain intact. Percentage sliders always total 100%; half-share steppers
+and participant choices use two-column boxes without duplicate singleton headings.
+Owed/receivable amounts use accessible red/green text colors in both themes.
+
+Foreign entries save original amount, immutable FCY→SGD rate/date and processing
+fee (default 3.25%, overridable to 0%). Converted debts consolidate in SGD, with
+bounded cumulative original-currency refunds. Rate/fee controls stay compact.
+Official Mastercard/Visa converter links are included. Both official webpages
+returned HTTP403 from this environment; Visa's documented API is restricted.
+No live daily provider fetching is active. The separate authenticated service
+supports dated paired quote imports, freshness checks, fixed private cache and
+an optional scheduled staging validator. It does not manufacture missing quotes.
+The local page now prefills a distinct ECB reference through the live
+Frankfurter v2 API (verified HTTP200/CORS for JPY/CNY/MYR), with actual source
+date, six-hour/day-rollover cache and strict pair/date/freshness checks. This is
+not a card-network average. Manual rate/fee overrides remain available and saved
+expenses never adopt later defaults. Rates below one, including `.009`, validate.
+People now use compact cards without repeated singleton/contact names. New groups
+default to Group1; the synthetic preview seeds FamilyA and Couple using audited
+mutations without deleting entries or regrouping active-payment ledgers.
+
+All 68 current DOM workflows, 43 engine checks and focused rate/service tests pass;
+independent engine, UI and rate-service reviews found no remaining blockers.
+The expanded Node24 suite passed all 130 regression files and release-wrapper
+checks in 316 seconds at the `9c4b221` batch. Subsequent reference-rate and
+compact-People changes pass their focused engine43/DOM68/rates/service/renderer/
+bilingual/design checks; the unrelated scheduling suites were not repeated. Independent reviews approved frozen code `791d2d8` and the two-file
+layout follow-up. The main app has subsequently advanced to `a873c01`; its
+newer hotel/photo/meal changes must be preserved during main-chat integration. Managed-browser navigation still
+returns ERR_ABORTED; geometry and real Google/two-browser saves remain unverified.
+No shared project/ledger deployment, production push or trip-source change was
+performed in this batch. Main release chat owns integration/publication.
+Preview: http://localhost:8093/.
+
+Active feature branch: `feat/shared-expenses`, integrating the current
+`feat/cloudflare-pages` app and compact workbook authority. Leslie requested
+expense entry, family/couple grouping and consolidated repayments within the app.
+The feature has its own private ledger and never feeds the existing finance
+query. Implementation includes the in-trip Expenses view, pure ledger engine,
+local durable saves/backups, optional typed configuration and a separate
+Google-authenticated private-Drive service package. No real ledger, shared
+deployment or expense endpoint has been created or activated. Trip source data
+and the reference expense spreadsheet remain unchanged.
+
+The Node 24 app regression suite and release-wrapper fixture checks passed at
+the implementation checkpoint. Final focused checks cover 34 engine cases,
+31 DOM journeys (including the actual shipped page), strict schema/optional
+source round-trips and the generated authenticated service. Node/DOM evidence
+does not establish rendered browser geometry or actual Google saves. The
+managed browser initially loaded the synthetic Expenses view, then interactions
+timed out and navigation returned to about:blank; visual verification remains
+incomplete. No screenshot or cross-browser pass is claimed.
+
+Live Registry Website Schema!A103:C105 was appended and exactly reread; A1:C3
+and the previous final rows were retained. No trip source/layout, original
+finance query, booking document, quiz/vote history or reference expense record
+was changed. Draft PR #13 targets the Cloudflare app branch. Independent review identified two
+recovery defects: session-only entries vanished across view changes, and reload
+after an uncertain save discarded newer draft edits. Both have repairs and
+regression coverage, including blocked storage writes, trip isolation and
+authenticated-ledger separation. Independent review approved repaired commit `e2fc968` and the current-app
+integration `f5bcdd30af947016b698b023ab32b5449fa67cb5`. All 34 engine checks,
+31 DOM workflows and six schema/workbook suites pass on the integrated source.
+The full Node 24 suite passed all 128 regressions and release-wrapper checks
+in 324 seconds. GitHub regression remains pending at this receipt. Cloudflare check
+`d1c6aad9-1920-4717-a301-9416b36b21c2` failed; GitHub exposes no failure log.
+A separate guarded public-feed build stopped with `Public Google feed remained
+busy after five attempts`; this does not establish the Cloudflare failure cause.
+This chat has not pushed the production branch or changed shared services.
+The existing release-owner chat retains publication ownership. See
+[the feature proposal](shared-expenses-design.md) and
+[shared-service setup](shared-expenses-service.md). Publication and real
+Google/two-browser save/read-back remain separate steps.
 
 ## Distinct CN4 day banners, 6 December 2026 — awaiting image API choice
 

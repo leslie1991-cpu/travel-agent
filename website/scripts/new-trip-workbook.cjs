@@ -76,6 +76,7 @@ function validateRegistry(rows,options={}){return registry.validate(rows,options
 function prepare(spec,sharedProfiles){
  const checked=validate(spec,sharedProfiles),tables={};
  for(const family of Object.values(reader.defaultFamilies()))for(const [name,header]of Object.entries(family.headers)){
+  if(family.optionalTables?.includes(name))continue;
   assert.ok(!Object.hasOwn(tables,name),'Duplicate template table owner');tables[name]=[header.slice()];
  }
  tables.Media=[reader.mediaHeaders.slice()];tables.Participants=[profiles.headers.Participants.slice(),...checked.participants.map((id,index)=>[id,index+1,'planned'])];

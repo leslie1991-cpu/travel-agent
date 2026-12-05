@@ -209,7 +209,7 @@ async function checkReleaseWrapper() {
           '--baseline', baselineFile, '--include-public-flight-details'], { encoding: 'utf8' });
         assert.equal(incompleteGallery.status, 1, 'A dropped rendered gallery photo must block release promotion');
         const diagnostic = fs.readFileSync(path.join(app, '.private/itinerary-history/last-release-error.txt'), 'utf8');
-        assert.match(diagnostic, /Photo grid loses or duplicates an asset/);
+        assert.match(diagnostic, /The selected photo pair\/quartet must retain its source images/);
         assert.doesNotMatch(diagnostic, /Synthetic gallery subject|Example Traveller|TEST01|synthetic-ticket|private-metadata/,
           'The photo release gate must report counts without private source content');
         assert.deepEqual(files.map(file => fs.readFileSync(path.join(app, 'dist', file), 'utf8')), outputBefore,
@@ -273,4 +273,4 @@ if (require.main === module) {
     }
   }).catch(error => { console.error('Could not write regression timings: ' + error.message); process.exitCode = 1; });
 }
-module.exports = { snapshot, runRegressionTest };
+module.exports = { snapshot, runRegressionTest, checkReleaseWrapper };
