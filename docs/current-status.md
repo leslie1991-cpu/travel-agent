@@ -1,5 +1,16 @@
 # Current integration status
 
+## Trip sync includes relevant booking-email intake, 5 December 2026
+
+Leslie extended the authorized personal email/PDF workflow to trip sync when
+booking changes, missing PDFs or stale confirmation evidence make it useful;
+no separate sync email! command is required. Updated the local emilie-trip-sync
+skill, AGENTS.md and linked authority/workflow guidance. Cosmetic or map-only
+work without booking/document dependencies skips email intake. Account checks,
+trip identity, PDF deduplication/live verification, private state and existing
+Sheet-write/source-window/publication boundaries still apply. This instruction
+update did not access email or change trip data.
+
 ## Map-location follow-up saved and feed-verified, 5 December 2026
 
 Release owner: this chat. Website code remains live at `b0fd285`; this is a

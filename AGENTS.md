@@ -168,18 +168,24 @@ Keep two independent financial concepts separate. The Booking tab's Finance sect
 
 Each hotel widget instead shows that stay's latest valid booking cost, prepared by Normal Chat from confirmations or user reservation evidence and stored at `stays.<hotel>.cost` through the trip’s active source format (JP3/CN4: the Stays section in the active compact feed; Sites publication remains separately verified). Include active room bookings after booking discounts, intended travellers, verified nights and original currency; exclude cancelled/superseded bookings. Do not deduct gift-card purchase discounts again or perform unsupported currency conversions. Booking costs and actual expenditure need not reconcile. The public cost object contains only `currency`, `totalMinor`, `travellers` and `nights`; payment methods, card/gift-card details, rewards, receipts and source financial transactions retain their existing privacy exclusions. Render dynamically from Sheets with currency-specific minor units and final display rounding (SGD: 2 decimals; JPY: 0). Reject invalid/incomplete/unknown fields; a missing object is valid and renders no cost line or placeholder. Never hardcode trip-specific costs or content. These rules supersede legacy instructions requiring hotel booking costs to match the finance query.
 
-## On-demand personal trip email command
+## Personal trip email and PDF sync
 
-Leslie explicitly authorized `sync email!` on 5 December 2026. When requested,
-read `/Users/leslielim/.local/share/personal-gmail-mcp/SYNC_EMAIL.md`, use the local
+Leslie explicitly authorized `sync email!` on 5 December 2026 and subsequently
+made it part of trip sync when booking changes, missing PDFs or stale confirmation
+evidence make it useful. No separate email command is needed in those cases.
+Skip email intake for cosmetic or map-only work without a booking/document
+dependency; explicit read-only limits still apply. Before email access, read
+`/Users/leslielim/.local/share/personal-gmail-mcp/SYNC_EMAIL.md`, use the local
 personal Gmail connector and verify the account first. Read new or changed trip
 messages, resolve trip ownership from booking evidence, and save matching PDFs
 in the correct trip Drive folders with duplicate checks. Report ambiguous
 messages or documents instead of guessing. Keep email, PDFs, credentials and
 private sync state outside Git; verify live results before claiming success.
-This command-specific authorization supersedes older Gmail prohibitions for
-this workflow. It does not change the Sheets source, financial, preservation or
-shared-writer rules, and tool availability alone does not prove a connection.
+This authorization covers the standalone command and relevant email intake
+within trip sync, superseding older Gmail prohibitions for those workflows.
+Email/PDF intake alone does not change itinerary decisions, Sheets finance
+formulas or public website data. Existing Sheets source, financial, preservation
+and shared-writer rules still apply, and tool availability alone does not prove a connection.
 
 ## Completion handover
 

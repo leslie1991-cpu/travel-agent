@@ -41,8 +41,10 @@ Normal Chat / Travel Agent reconciles current booking confirmations and official
 sources into Sheets, verifies writes, and resolves cancellation/supersession.
 The evidence ranking in GPT_Instructions.txt applies to that research process;
 it does not itself authorize Codex to read Gmail or bypass Sheets with booking
-details. Leslie’s explicit `sync email!` exception follows the on-demand personal
-trip email workflow in AGENTS.md; its account must be verified before use.
+details. Leslie’s authorized `sync email!` workflow also applies within trip
+sync when booking/document evidence is relevant, without a separate command.
+Follow AGENTS.md and verify the account before use; existing Sheet-write and
+publication boundaries still apply.
 Codex reports exact trip, record/key, cell and missing/conflicting field.
 
 Actual expenditure comes only from the existing finance query. Hotel booking
