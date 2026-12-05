@@ -42,3 +42,17 @@ for(const [trips,enabled] of [['bad','{}'],['null','{}'],['{}','{}'],['["china",
 values.EDITOR_STRUCTURAL_TRIPS='["china"]';values.EDITOR_STRUCTURAL_IMMEDIATE_TRIPS='{"china":true}';values.EDITOR_IMMEDIATE_ENABLED='false';
 assert.equal(context.editorImmediateEnabled_(props,'china'),false);
 console.log('Separate structural gates passed: scoped real-trip activation preserves legacy raw demo bindings, malformed maps fail closed, master gate required.');
+
+// Run the real metadata validator through the structural guard twice. The
+// second call must observe changed protection metadata rather than a cache.
+vm.runInContext(fs.readFileSync(__dirname+'/../table-feed/ScheduleTransitions.gs','utf8'),context);
+context.entityTableScheduleGuard_=context.tableScheduleGuard_;
+values.EDITOR_IMMEDIATE_ENABLED='true';values.EDITOR_GRID_POLICY='coordinator-only';values.EDITOR_EDITORS='["editor@example.invalid"]';
+context.editorOwner_=()=>props;let metadataReads=0,nativeReads=0,unexpectedEditor=false;
+const titles=['Plan','Trip','Source layout','Schedule History'];
+context.Sheets={Spreadsheets:{get:(workbook)=>{assert.equal(workbook,'synthetic-workbook');metadataReads++;return {sheets:titles.map((title,index)=>({properties:{title,sheetId:index+1},protectedRanges:[{description:'Emilie Travel coordinated scheduling',range:{sheetId:index+1},editors:{users:[unexpectedEditor?'other@example.invalid':'editor@example.invalid']}}]}))};}}};
+const structural={trip:'china',id:'synthetic-workbook',structural:true,entity:true,domains:['Plan','Trip'],config:{tablePrefix:'',manifestSheet:'Source layout'},book:{getSheetByName(){nativeReads++;throw Error('Structural guard must batch metadata');}}};
+context.editorImmediateGuard_(structural);assert.equal(metadataReads,1);assert.equal(nativeReads,0);
+unexpectedEditor=true;assert.throws(()=>context.editorImmediateGuard_(structural),/protection/);assert.equal(metadataReads,2,'Every guard boundary rereads current protection metadata');assert.equal(nativeReads,0);
+unexpectedEditor=false;values.EDITOR_STRUCTURAL_IMMEDIATE_TRIPS='{"china":false}';assert.throws(()=>context.editorImmediateGuard_(structural),/not activated/);assert.equal(metadataReads,2,'Activation gates run before metadata');
+console.log('Structural protection batching passed: one metadata read per guard, current unauthorized editors rejected, no native per-tab reads, activation gates retained.');

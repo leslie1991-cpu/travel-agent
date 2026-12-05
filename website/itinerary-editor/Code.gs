@@ -246,6 +246,14 @@ function editorImmediateGuard_(book) {
     if(typeof demoEnrollmentActivationGuard_!=='function')throw Error('Reviewed demo activation is required');
     demoEnrollmentActivationGuard_();
   }
+  if(book.structural){
+    // Repeat the complete guard at every existing transaction boundary, using
+    // one metadata request instead of fetching each tab's native protections.
+    if(typeof entityTableScheduleGuard_!=='function')throw new Error('Structural protection guard is unavailable');
+    const allowed=JSON.parse(props.getProperty('EDITOR_EDITORS')||JSON.stringify([props.getProperty('EDITOR_OWNER')]));
+    entityTableScheduleGuard_(book.id,editorProtectedTabs_(book),allowed);
+    return;
+  }
   for(const name of editorProtectedTabs_(book)){
     const tab=book.book.getSheetByName(name);
     const protectedSheet=tab&&tab.getProtections(SpreadsheetApp.ProtectionType.SHEET).find(protection=>
