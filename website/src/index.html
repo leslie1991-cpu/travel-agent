@@ -736,7 +736,7 @@
 .expense-heading,.expense-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .expense-heading h2{margin:0;min-width:0;overflow-wrap:anywhere}
 .expenses-view h3{font-size:var(--text-stop);font-weight:var(--weight-heading);margin:8px 0}
-.expenses-view button,.expense-dialog button,.expenses-view a.action{min-height:var(--action-size-compact);padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);font-size:var(--text-label);font-weight:var(--weight-medium);line-height:var(--leading-label)}
+.expenses-view button:not(.profile-photo-action),.expense-dialog button:not(.profile-photo-action),.expenses-view a.action{min-height:var(--action-size-compact);padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);font-size:var(--text-label);font-weight:var(--weight-medium);line-height:var(--leading-label)}
 .expense-heading>button,.expense-dialog button[type=submit]{background:var(--primary);border-color:var(--primary);color:#fff}
 [data-theme=dark] .expense-heading>button,[data-theme=dark] .expense-dialog button[type=submit]{color:var(--paper)}
 .expense-muted{display:block;color:var(--muted);font-size:var(--text-support);line-height:var(--leading-body)}

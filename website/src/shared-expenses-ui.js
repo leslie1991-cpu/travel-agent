@@ -3,8 +3,10 @@ function createExpenseUI(options) {
  'use strict';
  const api=options.api||globalThis.EmilieExpenses,root=options.root,tr=options.local,esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const text=pair=>tr(pair[0],pair[1]),key='emilie-expenses:v1:'+options.tripId;
+ const sessions=createExpenseUI.sessions||(createExpenseUI.sessions=new Map());
+ const sessionOnly=createExpenseUI.sessionOnly||(createExpenseUI.sessionOnly=new Set());
  const uid=()=>globalThis.crypto.randomUUID(),today=()=>new Date().toLocaleDateString('sv-SE');
- let state,tab='expenses',currency=options.currency||'SGD',personal=false,modal=null,dialog=null,trigger=null,notice='',busy=false,storageOK=true,destroyed=false,storageRaw=null;
+ let state,tab='expenses',currency=options.currency||'SGD',personal=false,modal=null,dialog=null,trigger=null,notice='',busy=false,storageOK=!sessionOnly.has(key),destroyed=false,storageRaw=null;
  const errors={invalid:['This record is invalid.','此记录无效。'],amount:['Enter a valid amount with the correct currency precision.','请按币种精度输入有效金额。'],currency:['Choose a supported currency.','请选择支持的币种。'],description:['Add a description (up to 160 characters).','请填写说明（最多160个字符）。'],participants:['Choose the people involved.','请选择参与成员。'],percent:['Percentages must add up to 100%.','百分比合计必须为100%。'],exact:['Amounts must add up to the expense total.','金额合计必须等于支出总额。'],shares:['Enter at least one positive share.','请至少输入一个大于零的份数。'],split:['Check the split values.','请检查分摊数值。'],group:['Choose group members and a payment contact.','请选择组员和收付款联系人。'],name:['Enter a name (up to 120 characters).','请输入姓名或名称（最多120个字符）。'],date:['Enter a valid date.','请输入有效日期。'],refund:['Check the original expense and remaining refundable amount. Reverse its refunds before editing or voiding it.','请检查原支出及可退款余额。编辑或作废前须先作废相关退款。'],payment:['The payment exceeds the current amount owed or received. Refresh the balances.','还款超过当前应付或应收金额，请刷新余额。'],stale:['The ledger changed. Reload it, then review your entry before saving again.','账本已更改，请重新加载并检查输入后再保存。'],conflict:['This save ID was already used for a different change. Reload the ledger.','此保存编号已用于其他更改，请重新加载账本。'],group_locked:['Grouping is locked while payments are recorded. Reverse those payments first.','存在已记录还款时无法更改分组，请先撤销还款。'],group_history:['These accounts appear in payment history. Keep their account IDs when regrouping.','这些账户存在还款历史，重新分组时须保留其账户编号。'],limit:['This ledger has reached its record limit. Export a backup and start a new ledger.','账本已达记录上限，请导出备份并建立新账本。']};
  Object.assign(errors,{access:['Google sign-in and permission for this trip are required.','请使用拥有此行程权限的Google账号登录。'],ledger:['The shared ledger could not be read. Ask its organizer to check the file.','无法读取共享账本，请让组织者检查文件。'],busy:['Someone else is saving. Keep your entry open and retry.','其他人正在保存，请保留输入后重试。'],save_unknown:['This may already be saved. Retry the unchanged entry, or reload and check the ledger before adding it again.','此记录可能已保存。请原样重试，或重新加载并检查账本后再添加。']});
  const message=error=>errors[error.message]?text(errors[error.message]):tr('Unable to save or load. Your entry is still open; retry or reload.','无法保存或加载，输入仍保留，请重试或重新加载。');
@@ -17,12 +19,13 @@ function createExpenseUI(options) {
  const button=(action,label,extra='')=>allowed(action)?'<button type="button" data-expense-action="'+action+'" '+extra+'>'+label+'</button>':'';
  const currencies=()=>[...new Set([options.currency||'SGD',currency,...state.expenses.map(e=>e.currency),...state.payments.map(p=>p.currency)])].sort();
  function localLoad(){
-  let raw;try{raw=localStorage.getItem(key);}catch{storageOK=false;return state||api.initial(options.tripId,options.people);}
+  if(!storageOK)return state||sessions.get(key)||api.initial(options.tripId,options.people);
+  let raw;try{raw=localStorage.getItem(key);}catch{storageOK=false;sessionOnly.add(key);return state||sessions.get(key)||api.initial(options.tripId,options.people);}
   storageRaw=raw;if(!raw)return api.initial(options.tripId,options.people);
   const value=api.validate(JSON.parse(raw));if(value.tripId!==options.tripId)throw new Error('invalid');return value;
  }
  async function load(){
-  try{state=options.adapter?await options.adapter.load():localLoad();api.validate(state);if(state.tripId!==options.tripId)throw new Error('invalid');if(!options.adapter&&storageOK){try{localStorage.setItem(key+':probe','1');localStorage.removeItem(key+':probe');}catch{storageOK=false;}}render();}
+  try{state=options.adapter?await options.adapter.load():localLoad();api.validate(state);if(state.tripId!==options.tripId)throw new Error('invalid');if(!options.adapter){sessions.set(key,state);if(storageOK){try{localStorage.setItem(key+':probe','1');localStorage.removeItem(key+':probe');}catch{storageOK=false;sessionOnly.add(key);}}}render();}
   catch(error){root.innerHTML='<section class="expenses-view"><h2>'+tr('Expenses','分账')+'</h2><p role="alert">'+esc(message(error))+'</p>'+button('reload',tr('Reload ledger','重新加载账本'))+'</section>';return false;}
   return true;
  }
@@ -103,24 +106,27 @@ function createExpenseUI(options) {
  function onDialogClick(event){const control=event.target.closest('[data-expense-action]');if(!control)return;const action=control.dataset.expenseAction;if(action==='close'){close();return;}if(action==='reload'){reloadLedger();return;}if(action.startsWith('select-')){capture();const nodes=dialog.querySelectorAll('[name="included"]'),members=action==='select-group'?state.people.filter(p=>p.accountId===control.dataset.id).map(p=>p.id):[];const all=members.every(id=>modal.draft.included.includes(id));for(const input of nodes){if(action==='select-all')input.checked=true;if(action==='select-none')input.checked=false;if(members.includes(input.value))input.checked=!all;}capture();dialog.querySelector('[data-split-values]').innerHTML=splitFields();preview();}}
  async function reloadLedger(){
   if(busy)return;capture();notice='';const savedRequest=modal?.requestId;if(!await load())return;
-  if(modal){if(state.requests.some(r=>r.id===savedRequest)){close();notice=tr('Your previous save is already recorded.','上次保存的记录已存在。');render();return;}modal.revision=state.revision;modal.requestId=uid();renderDialog();dialog.querySelector('.expense-error').textContent=tr('Ledger reloaded. Review your entry before saving again.','账本已重新加载，请检查输入后再保存。');}
+  if(modal){const recorded=state.requests.find(r=>r.id===savedRequest);let currentPayload;try{currentPayload=JSON.stringify(mutation());}catch{}if(recorded&&recorded.payload===currentPayload){close();notice=tr('Your previous save is already recorded.','上次保存的记录已存在。');render();return;}modal.revision=state.revision;modal.requestId=uid();renderDialog();dialog.querySelector('.expense-error').textContent=recorded?tr('Your previous save is recorded. Your newer edits are still here; review them before saving again.','上次保存的记录已存在，较新的修改仍保留在此，请检查后再保存。'):tr('Ledger reloaded. Review your entry before saving again.','账本已重新加载，请检查输入后再保存。');}
  }
  async function commit(request){
   if(options.adapter){const value=api.validate(await options.adapter.save(request));if(value.tripId!==options.tripId)throw new Error('invalid');state=value;return;}
-  const perform=()=>{const fresh=storageOK?localLoad():state;if(fresh.revision!==state.revision)throw new Error('stale');const next=api.apply(fresh,request);if(storageOK){const raw=JSON.stringify(next);localStorage.setItem(key,raw);if(localStorage.getItem(key)!==raw)throw new Error('stale');storageRaw=raw;}state=next;};
+  const perform=()=>{const fresh=storageOK?localLoad():sessions.get(key)||state;if(fresh.revision!==state.revision)throw new Error('stale');const next=api.apply(fresh,request);if(storageOK){const raw=JSON.stringify(next);localStorage.setItem(key,raw);if(localStorage.getItem(key)!==raw)throw new Error('stale');storageRaw=raw;}state=next;sessions.set(key,state);};
   if(globalThis.navigator?.locks)await navigator.locks.request(key,perform);else perform();
  }
- async function submit(event){
-  event.preventDefault();if(busy)return;capture();const d=modal.draft;
-  let type=modal.type,payload;
-  try{
+ function mutation(){
+   const d=modal.draft,type=modal.type;let payload;
    if(type==='expense')payload=expensePayload();
    else if(type==='person')payload={id:d.id,name:[d.name.trim(),d.name.trim()]};
    else if(type==='group')payload={id:d.id,name:[d.name.trim(),d.name.trim()],members:d.members,contactId:d.contactId};
    else if(type==='payment')payload={id:d.id,from:d.from,to:d.to,amount:api.minor(d.amount,currency),currency,date:d.date};
    else if(type==='refund')payload={id:d.id,originalId:d.originalId,amount:api.minor(d.amount,currency),date:d.date};
    else payload={id:d.id};
-   const request={id:modal.requestId,revision:modal.revision,type,payload};api.apply(state,request);busy=true;dialog.querySelectorAll('button').forEach(b=>b.disabled=true);
+   return {type,payload};
+ }
+ async function submit(event){
+  event.preventDefault();if(busy)return;capture();const d=modal.draft;
+  try{
+   const {type,payload}=mutation(),request={id:modal.requestId,revision:modal.revision,type,payload};api.apply(state,request);busy=true;dialog.querySelectorAll('button').forEach(b=>b.disabled=true);
    await commit(request);if(type==='expense')currency=d.currency;busy=false;close();notice=tr('Saved.','已保存。');render();
   }catch(error){busy=false;if(dialog){dialog.querySelectorAll('button').forEach(b=>b.disabled=false);dialog.querySelector('.expense-error').textContent=message(error);}}
  }
@@ -131,7 +137,7 @@ function createExpenseUI(options) {
  }
  async function backupImport(file){
   if(!file||file.size>3000000)throw new Error('limit');const parsed=api.validate(JSON.parse(await file.text()));if(parsed.tripId!==options.tripId||state.revision!==0||state.expenses.length||state.payments.length)throw new Error('conflict');
-  const perform=()=>{const fresh=localLoad();if(fresh.revision!==0)throw new Error('stale');localStorage.setItem(key,JSON.stringify(parsed));state=parsed;storageRaw=JSON.stringify(parsed);};if(globalThis.navigator?.locks)await navigator.locks.request(key,perform);else perform();notice=tr('Backup imported.','已导入备份。');render();
+  const perform=()=>{const fresh=localLoad();if(fresh.revision!==0)throw new Error('stale');localStorage.setItem(key,JSON.stringify(parsed));state=parsed;sessions.set(key,state);storageRaw=JSON.stringify(parsed);};if(globalThis.navigator?.locks)await navigator.locks.request(key,perform);else perform();notice=tr('Backup imported.','已导入备份。');render();
  }
  async function onClick(event){
   const control=event.target.closest('[data-expense-action]');if(!control)return;const action=control.dataset.expenseAction,id=control.dataset.id;

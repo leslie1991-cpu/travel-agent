@@ -14,7 +14,7 @@ and the reference expense spreadsheet remain unchanged.
 
 The Node 24 app regression suite and release-wrapper fixture checks passed at
 the implementation checkpoint. Final focused checks cover 34 engine cases,
-26 DOM journeys (including the actual shipped page), strict schema/optional
+31 DOM journeys (including the actual shipped page), strict schema/optional
 source round-trips and the generated authenticated service. Node/DOM evidence
 does not establish rendered browser geometry or actual Google saves. The
 managed browser initially loaded the synthetic Expenses view, then interactions
@@ -24,8 +24,12 @@ incomplete. No screenshot or cross-browser pass is claimed.
 Live Registry Website Schema!A103:C105 was appended and exactly reread; A1:C3
 and the previous final rows were retained. No trip source/layout, original
 finance query, booking document, quiz/vote history or reference expense record
-was changed. Independent candidate review and draft-PR preparation are in
-progress. See
+was changed. Draft PR #13 is stacked on #11. Independent review identified two
+recovery defects: session-only entries vanished across view changes, and reload
+after an uncertain save discarded newer draft edits. Both have repairs and
+regression coverage, including blocked storage writes, trip isolation and
+authenticated-ledger separation. The repaired candidate is awaiting final
+independent confirmation and CI. See
 [the feature proposal](shared-expenses-design.md) and
 [shared-service setup](shared-expenses-service.md). Publication and real
 Google/two-browser save/read-back remain separate steps.
