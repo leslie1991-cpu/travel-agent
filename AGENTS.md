@@ -42,6 +42,22 @@ chat. Work Chat prepares Gmail-backed booking values in existing active Sheet
 fields, with exact-range read-back; structural/layout/routing changes belong to
 the release owner. A Gmail tool being listed is not a connected-account claim.
 
+## Chat 2 itinerary pickup while running
+
+Before every shared Sheet write and before finishing any task, check the single
+stable private Chat 2 handoff named in [coordinated itinerary patches](docs/chat-workflow.md#coordinated-itinerary-patches).
+Use `node website/scripts/check-chat2-handoff.cjs` to compare patch IDs and content
+digests with owner receipts. Pick up approved new or changed patches through the
+existing coordinated owner-write process; never treat a matching ID alone as
+completed or a proposal as approval. Preserve newer Sheet values, protections and
+scheduling history; record exact before/after cell readbacks and feed acceptance.
+Recheck the producer after freezing a batch and before committing its Sheet writes;
+changed overlapping inputs require renewed review. Check again before the final
+reply and process remaining approved work or record its concrete blocker.
+Coordinate directly with Chat 2 through its existing thread and shared receipt;
+Leslie need not relay patches. This rule operates at running-agent checkpoints,
+not as a daemon, timer, or promise of monitoring after a chat stops.
+
 ## Evidence and low-friction delivery
 
 This is a four-person family app. Prefer straightforward workflows, small shared

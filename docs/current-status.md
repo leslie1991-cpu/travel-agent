@@ -1,5 +1,33 @@
 # Current integration status
 
+## Automatic Chat 2 pickup checkpoints, 5 December 2026
+
+The canonical producer and owner receipt are defined in docs/chat-workflow.md.
+AGENTS.md requires a read-only patch/digest check before Sheet writes and before
+finishing. The checker recognizes historical verified train/itinerary receipts,
+detects same-ID revisions and never grants write approval. Direct coordination was
+queued to Chat 2 (message01a24696-b04d-79e1-9eb3-12b6f65ba62c); Chat 2 acknowledged
+in the shared producer. No background watcher is installed or implied.
+
+The two new CN4 Kinmen requests were merged into existing Bookings!J19:K19;
+no duplicate booking, supplier selection, payment or timetable change. Prior notes
+are retained, research links remain unverified leads, and status stays booking_required.
+Paired fresh original-value guards, atomic value-only write and exact readback
+passed. Source-layout metadata and Registry Service routes!E3 were updated through
+the existing reviewed source cutover; normal feed accepted manifest48831b3d69…
+and source revisione1cba2ca1b…. Protections, all five scheduling histories, results,
+finance and all unrelated source are exact. China editing reopened.
+Normal feed/client decoding and authenticated editor source/history verification
+passed; original editor21/feed24 heads/deployments restored, temporary helpers
+removed and source window closed. The final checkpoint found no new or revised
+unreviewed patches. South Putuo30Dec remains feasibility-pending;
+the separate booking-status caption request remains a website integration item.
+Exact private receipts remain under website/.private/chat2-patch-integration-20261205/
+and the shared owner sidecar. Historical completed patches are keyed by ID plus
+content/workbook digest, so later same-ID revisions cannot disappear as duplicates.
+Website publication remains independently blocked by the earlier Cloudflare build
+failure; workflow documentation does not require another website deployment.
+
 ## Coordinated Chat 2 Sheet batches complete, 5 December 2026
 
 Both frozen private handoffs were applied by the sole release-owner writer with

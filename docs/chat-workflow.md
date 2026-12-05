@@ -42,17 +42,55 @@ Paste this into the second chat:
 
 ## Coordinated itinerary patches
 
-Chat 2 prepares approved itinerary changes in shared private handoff files and
-leaves shared Sheets and Apps Script writes to the release owner. Each patch
-names stable record IDs, expected original values, proposed values and its user
-authorization. The owner freezes the input with its hash, reads current source,
-checks original values and merges only the bounded approved fields. Already
-applied changes receive a no-op receipt; conflicting newer edits are preserved.
-Use the existing coordinated owner-write process, retain protections and
-scheduling history, reread exact changed ranges and verify feed acceptance.
-Return a private sidecar receipt naming patch IDs/hash, exact before/after cells,
-source/feed revisions and unresolved items. Do not overwrite a growing shared
-handoff file with a stale copy or confuse research links with confirmed bookings.
+Use one stable producer file for all future itinerary patches (including other
+trips; each new patch identifies its workbook and trip):
+
+`/Users/leslielim/travel-agent-watercolors/website/.private/cn4-entire-review-20261205/fz-train-timetable/approved-placeholder-pending.json`
+
+Chat 2 thread: `01a24320-2a6c-7b40-a6b4-a3c31020a049`. Chat 2 alone owns the
+producer JSON. The release owner alone owns the adjacent
+`main-owner-integration-status.json` receipt sidecar. These are private files,
+not alternate trip-data authorities. Keep them outside Git. Do not create another
+queue, write a stale export over the producer, or edit another chat's session logs.
+
+At task start, immediately before any shared Sheet write, and before finishing,
+run `node website/scripts/check-chat2-handoff.cjs`. It only reads these files and
+prints IDs, hashes and dispositions; it never authorizes or performs a write.
+The owner acts on approved pending changes while running, without a user relay.
+Each patch carries a stable ID, explicit user decision, trip/workbook, bounded
+expected original and proposed values, dependencies and evidence gaps. Existing
+legacy blocks retain virtual IDs in the checker. New patches belong in
+`itineraryRequests` or `uiRequests`; do not change the legacy top-level workbook
+when adding a different trip. Replace producer JSON atomically, retaining other
+entries. Duplicate IDs or invalid/partial JSON block pickup until repaired.
+
+Freeze actual input bytes and hash each patch's canonical content. Completion is
+keyed by ID **and digest**, with exact receipt paths and previous versions retained
+in the owner sidecar's `pickup.records`; a whole-file hash or matching ID alone
+never proves completion. Compare against the last verified version, then read
+current Sheet stable IDs and original values immediately before the bounded merge.
+Preserve conflicting newer values; return the conflict directly to Chat 2 rather
+than overwriting or silently choosing a stale proposal. A matching completed patch
+gets a no-repeat disposition; verify current values again if a fresh live claim is
+needed. Proposals, research leads and missing feasibility stay pending, not active.
+
+Use the existing coordinated owner-write process, retaining protections and all
+scheduling history. Reread exact physical cells and Registry pins where affected;
+verify normal feed acceptance. Receipts include patch ID/digest, exact before/after
+ranges, source/feed revisions, preservation checks and unresolved items. A changed
+same-ID patch needs fresh review. Recheck the producer immediately before each
+Sheet commit: changed overlapping inputs invalidate that batch; independent new
+requests wait for the next bounded batch. After readback, recheck for additions
+and process approved work before the final reply or record the concrete blocker.
+
+For direct thread coordination use the supported local CLI:
+`codex queue --thread 01a24320-2a6c-7b40-a6b4-a3c31020a049 --message '…'`.
+Queue acceptance proves queued delivery, not acknowledgement or completed work.
+Chat 2 acknowledges the protocol in `coordinationAck` in the same producer file.
+If the shell wrapper rejects queue-specific options, use the installed underlying
+Codex CLI with the same command; never bypass approval or release hooks for writes.
+A stopped chat is not awakened or monitored by these instructions. No background
+watcher is installed; checks run only while an agent is executing.
 
 ## Work Chat / Gmail
 
