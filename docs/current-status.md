@@ -1,5 +1,14 @@
 # Current integration status
 
+## Pending booking spacing adjustment, 5 December 2026
+
+Reduced the shared Bookings artwork-to-filter gap: banner bottom margin is zero;
+attention filter top margin/padding are zero, retaining its 44px switch target
+and 8px bottom spacing. Existing booking-section regression and diff checks pass.
+No image/data changes. Browser verification remains blocked by the previously
+observed device policy. Local only, queued for the next authorized batch; live
+release remains `82c60e6`.
+
 ## Active two-release batch, 5 December 2026
 
 Current operator checkpoint: second release is LIVE at
