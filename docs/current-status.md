@@ -2,8 +2,20 @@
 
 ## Active two-release batch, 5 December 2026
 
-Current operator checkpoint: first release remains live at `60709dd`. The
-reviewed CN4 metadata migration is saved and exactly read back in Trip, Planning
+Current operator checkpoint: second release is LIVE at
+`82c60e6548c3c51358b5c3cb35be800295c71364`. Native Cloudflare build
+`9fc3e33f-8206-4d1b-9dcd-7efa9199b7cd` passed at 04:27:13 UTC after 10m16s,
+including the full 124-file Node 24 regression suite and strict feed/static build
+checks. At 04:28:03 UTC, live build-info matched the exact commit; `/`, `/china/`
+and `/penang7/` matched deterministic output from that committed renderer and
+published snapshot byte for byte. Public schema/privacy and snapshot integrity
+passed. Receipt: website/.private/editor-add-back-20261205/second-release-live-receipt.json.
+The previous first release `60709dd` remains in Git/history for rollback.
+A second same-commit build `e6cebff3-c9b1-4b25-aa07-6783fcaf0c84` appeared after
+the successful build; its trigger is unverified. This chat issued one push and no
+manual retry. No browser interaction/visual verification is claimed.
+
+The reviewed CN4 metadata migration is saved and exactly read back in Trip, Planning
 and Source layout, plus Registry Service routes!E3. Manifest `638eb1d…` and
 full-source `46f586d…` add only scheduling metadata and stable reading bindings;
 no original travel content was removed. CN4 supports planning edits on 26–31
@@ -39,12 +51,12 @@ manifest, scopes and setup files; no properties or Sheets were written. Fresh
 public acceptance succeeded at 04:15:28 UTC: exact original public CN4 revision
 `97f6723d…`, eight days, schema/privacy passing. The bounded scheduling-test
 source window is closed; ordinary booking edits can resume. The second website
-push follows this accepted source.
+release is now verified live as recorded above.
 
 All 124 Node 24 regressions and the unchanged release wrapper passed before the
-latest focused protection/replay repairs (1–86 in the final run and 87–124 after
-a native-null test-mock correction). Focused generated RPC, gate, protection and
-fifteen demo-activation checks passed. Browser interaction remains unverified
+latest focused protection/replay repairs, and the final native Cloudflare build
+passed its complete regression/build command. Focused generated RPC, gate,
+protection and fifteen demo-activation checks passed. Browser interaction remains unverified
 under “Remote Debugging Not Permitted”; no browser QA claim or bypass is made.
 
 The bounded CN4 scheduling-test source window is closed after public acceptance.
