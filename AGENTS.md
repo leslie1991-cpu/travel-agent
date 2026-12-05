@@ -66,6 +66,12 @@ adding an overlapping framework.
   and both languages before calling the change ready. Fix the shared component
   and add coverage for the missed state; do not make Leslie rediscover the same
   rule violation on another widget or excuse inconsistent UI with missing data.
+- No repeated information within a widget: show each fact once in its standard
+  field, checking the headline, metadata, body, nested disclosures and footer.
+  Check meaning in both English and Chinese, not just identical wording. Do not
+  append generic activity prose that repeats rooms, dates, payment or check-in/out.
+  Approved bilingual address pairs and necessary accessible labels are intentional
+  equivalents. Preserve source data and distinct useful facts.
 - Leslie's missing-data rule: flag missing expected information explicitly as
   Missing / 缺失 rather than silently leaving its displayed field blank or
   removing its slot. Use the component's shared missing indicator and identify

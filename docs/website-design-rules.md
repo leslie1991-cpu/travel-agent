@@ -1,5 +1,15 @@
 # Website design rules
 
+## Information appears once per widget
+
+- No repeated information within a widget: show each fact once in its standard
+  field, checking the headline, metadata, body, nested disclosures and footer.
+  Check meaning in both English and Chinese, not just identical wording. Do not
+  append generic activity prose that repeats rooms, dates, payment or check-in/out.
+  Approved bilingual address pairs and necessary accessible labels are intentional
+  equivalents. Preserve source data and distinct useful facts.
+
+
 These permanent rules are required by [AGENTS.md](../AGENTS.md).
 Component contracts and shared style tokens supply the implementation details.
 

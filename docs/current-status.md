@@ -1,5 +1,14 @@
 # Current integration status
 
+## Widget information deduplication rule, 5 December 2026
+
+Saved Leslie’s rule in AGENTS.md and website-design-rules.md: show each fact once
+within a widget, including collapsed sections, checking both languages. Preserve
+approved bilingual address pairs, accessibility labels, distinct facts and source
+records. Registered the session pre-push review hook
+plugin:emilie-travel/widget-information-deduplication. Repository instructions
+persist across chats; the Nexus hook is session-scoped. No deployment performed.
+
 ## Shared hotel presentation queued locally, 5 December 2026
 
 Preserved the agreed hotel headline/icons, cost and payment, bilingual addresses,
