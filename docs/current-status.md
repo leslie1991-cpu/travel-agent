@@ -1,5 +1,17 @@
 # Current integration status
 
+## Fuzhou luggage correction verified; preview refreshed, 5 December 2026
+
+The fresh accepted China feed already says to request hotel luggage storage after
+breakfast/checkout, visit Yantai Hill without the main bags, then return to collect
+them before the station. Storage availability and train timing remain unverified.
+The journey and map retain the hotel return. No Sheet correction was necessary.
+The 8082 rehearsal had pinned an older candidate with the wrong carry-all-bags
+paragraph. Replaced its China projection with the freshly read, protocol/schema/
+privacy-validated feed, preserving a private before-image. Read back the served
+trips.json and confirmed the corrected text. No deployment or Google mutation.
+Earlier references to stale China rehearsal data are superseded by this entry.
+
 ## Full hotel widget restored at same-day returns, 5 December 2026
 
 Leslie clarified that repeating the complete shared hotel widget at another
