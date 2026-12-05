@@ -30,7 +30,15 @@ wrapper passed with the note repair (1–31 in the full run, the corrected legac
 assertion in test 32 independently, then 33–118 and the release wrapper using
 the existing runner). Independent code review found no blocker. Local editor
 checkpoint `70b0a87` is committed and independently reviewed but NOT pushed;
-the first release remains the sole published batch. Real CN4 editing remains inactive: every date has
+the first release remains the sole published website batch. After that release,
+the existing authenticated editor received the reviewed code-only upgrade v14:
+Code SHA256 `fe46e8fcb97638cf98ef95e3d7818ba8b12d6f77bc03e24f43be50923e407a0b`
+and ImmediateEditor matched exact deployed reads. Manifest/scopes and all five
+other files, including owner/setup bindings, are unchanged. No properties,
+Sheets, initialization or activation settings were written. Authenticated CN4
+getEditor returns the same `operation_failed` response before and after; code
+installation is not proof of working editing. Exact v12 rollback backups remain
+private. Real CN4 editing remains inactive: every date has
 unverified route/opening constraints, and the user decision between explicit
 planning warnings and strict blocking is pending. No estimated constraint has
 been labelled verified. Browser QA remains unavailable under the existing Remote
