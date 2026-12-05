@@ -42,6 +42,13 @@ Paste this into the second chat:
 
 ## Work Chat / Gmail
 
+Leslie subsequently authorized Codex’s `sync email!` command. For that explicit
+command, follow AGENTS.md and the local personal Gmail `SYNC_EMAIL.md`, verify
+the account, deduplicate PDFs into trip Drive folders and confirm live results.
+The earlier disconnected-account observation below is historical evidence,
+not a current connection diagnosis. No email synchronization is implied by an
+ordinary itinerary or map request.
+
 Work Chat remains the booking-evidence lane while its personal Gmail connection
 is the working connection. The personal Gmail tool in this Codex session was
 checked on 5 December and reported not connected. No Gmail authentication or

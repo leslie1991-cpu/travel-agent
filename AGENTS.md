@@ -27,7 +27,8 @@ after the turn has ended.
 Delegation preserves the existing source responsibilities, privacy, preservation,
 authentication and publication limits. A release gate blocks the affected
 publication or write, not unrelated implementation. Do not bypass a gate, invent
-data, attempt Gmail access or resume restricted-access review to keep moving.
+data, attempt Gmail access outside the on-demand email workflow below, or resume
+restricted-access review to keep moving.
 
 ## Concurrent chat ownership
 
@@ -161,11 +162,24 @@ actual source changes. See [the connector diagnostic record](docs/connector-diag
 
 ## Agent responsibilities and financial sources
 
-Google Sheets is the authoritative trip-data interface between Normal Chat and Codex. Normal Chat / Leslie Travel Agent handles Gmail, confirmation retrieval and interpretation, cancellations and superseded bookings, reservation evidence, travel research, itinerary planning, flight/accommodation/insurance data preparation, financial source interpretation, source-data updates and read-back verification. Codex reads the prepared live Sheets and handles application architecture, schemas, reusable rendering, UI/UX, validation, regression tests, privacy/preservation checks and GitHub/PR preparation. Codex must not attempt Gmail access, request email access or independently reconstruct missing bookings. Report missing, malformed or conflicting data to Normal Chat with the exact trip, hotel key, cell and field. Codex handles routine Cloudflare publication under the standing website publication authorization. Work Chat handles the legacy Sites workflow only when specifically requested, after its required checks. Standing Sheets authorization still covers necessary schema/documentation and implementation-related edits; it does not transfer booking research or data-preparation ownership to Codex.
+Google Sheets is the authoritative trip-data interface between Normal Chat and Codex. Normal Chat / Leslie Travel Agent handles Gmail, confirmation retrieval and interpretation, cancellations and superseded bookings, reservation evidence, travel research, itinerary planning, flight/accommodation/insurance data preparation, financial source interpretation, source-data updates and read-back verification. Codex reads the prepared live Sheets and handles application architecture, schemas, reusable rendering, UI/UX, validation, regression tests, privacy/preservation checks and GitHub/PR preparation. Outside Leslie’s explicit on-demand email workflow below, Codex must not attempt Gmail access, request email access or independently reconstruct missing bookings. Report missing, malformed or conflicting data to Normal Chat with the exact trip, hotel key, cell and field. Codex handles routine Cloudflare publication under the standing website publication authorization. Work Chat handles the legacy Sites workflow only when specifically requested, after its required checks. Standing Sheets authorization still covers necessary schema/documentation and implementation-related edits; it does not transfer booking research or data-preparation ownership to Codex.
 
 Keep two independent financial concepts separate. The Booking tab's Finance section shows actual recorded expenditure, sourced solely from the existing Sheets finance query, including its refunds, gift-card purchase discounts and adjustments. Never derive expenditure from booking emails, add hotel widget amounts to the expenditure dashboard, replace formulas/categories, reconstruct transactions, double-count payments or create a parallel receipt dashboard.
 
 Each hotel widget instead shows that stay's latest valid booking cost, prepared by Normal Chat from confirmations or user reservation evidence and stored at `stays.<hotel>.cost` through the trip’s active source format (JP3/CN4: the Stays section in the active compact feed; Sites publication remains separately verified). Include active room bookings after booking discounts, intended travellers, verified nights and original currency; exclude cancelled/superseded bookings. Do not deduct gift-card purchase discounts again or perform unsupported currency conversions. Booking costs and actual expenditure need not reconcile. The public cost object contains only `currency`, `totalMinor`, `travellers` and `nights`; payment methods, card/gift-card details, rewards, receipts and source financial transactions retain their existing privacy exclusions. Render dynamically from Sheets with currency-specific minor units and final display rounding (SGD: 2 decimals; JPY: 0). Reject invalid/incomplete/unknown fields; a missing object is valid and renders no cost line or placeholder. Never hardcode trip-specific costs or content. These rules supersede legacy instructions requiring hotel booking costs to match the finance query.
+
+## On-demand personal trip email command
+
+Leslie explicitly authorized `sync email!` on 5 December 2026. When requested,
+read `/Users/leslielim/.local/share/personal-gmail-mcp/SYNC_EMAIL.md`, use the local
+personal Gmail connector and verify the account first. Read new or changed trip
+messages, resolve trip ownership from booking evidence, and save matching PDFs
+in the correct trip Drive folders with duplicate checks. Report ambiguous
+messages or documents instead of guessing. Keep email, PDFs, credentials and
+private sync state outside Git; verify live results before claiming success.
+This command-specific authorization supersedes older Gmail prohibitions for
+this workflow. It does not change the Sheets source, financial, preservation or
+shared-writer rules, and tool availability alone does not prove a connection.
 
 ## Completion handover
 

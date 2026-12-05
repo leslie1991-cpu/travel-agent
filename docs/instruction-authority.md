@@ -40,7 +40,9 @@ Google Sheets is the sole trip-data interface used by the renderer and Codex.
 Normal Chat / Travel Agent reconciles current booking confirmations and official
 sources into Sheets, verifies writes, and resolves cancellation/supersession.
 The evidence ranking in GPT_Instructions.txt applies to that research process;
-it does not authorize Codex to read Gmail or bypass Sheets with booking details.
+it does not itself authorize Codex to read Gmail or bypass Sheets with booking
+details. Leslie’s explicit `sync email!` exception follows the on-demand personal
+trip email workflow in AGENTS.md; its account must be verified before use.
 Codex reports exact trip, record/key, cell and missing/conflicting field.
 
 Actual expenditure comes only from the existing finance query. Hotel booking

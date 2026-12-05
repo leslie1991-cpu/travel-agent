@@ -1,5 +1,54 @@
 # Current integration status
 
+## Map-location follow-up saved and feed-verified, 5 December 2026
+
+Release owner: this chat. Website code remains live at `b0fd285`; this is a
+source-only update, with no Cloudflare build or push. Both source windows are
+closed and ordinary Sheet editing can resume.
+
+CN4 adds verified Quanzhou Clock Tower at WGS84 24.9153194,118.5865803, bound to
+26 December’s existing West Street/Clock Tower stop. Manifest `7c53e1e4…`, full
+source `f1694ab0…`, source revision `229c64b1…`, public revision `b9dd79de…`.
+Writes/readback: Trip!A1:P170, Days!A1:AB209, Source layout!A1:B112 and Registry
+Service routes!E3. All original non-map data and four prior scheduling records
+are retained. The editor reference and original enabled gate are restored;
+authenticated getEditor at 09:55 returns the new revision and four records.
+Its candidate-model writesEnabled:false field is unchanged from the earlier
+model; server activation is separately proven by the exact gate readback.
+
+JP3 adds the verified Chisun Grand Takayama hotel point and Shirakawa-go bus
+terminal, plus 27 stable marker bindings across twelve groups. Train, luggage,
+village, lookout and return ordering passes; optional-lookout skipping removes
+its pin. The unselected Kyoto tour is not treated as a sequential group route.
+Manifest `35f0d2e0…`, full source `58b328b7…`, source revision `c82232ca…`, public
+revision `d6b45c4f…`. Writes/readback: Trip!A1:P140, Days!A1:AB249,
+Source layout!A1:B28 and Registry Service routes!E2. All old marker pairs and
+non-map typed cells/context structures are exact. Japan’s absent editor
+configuration/history and original sheet protections remain unchanged; no Japan
+editing activation was performed. Penang remains unchanged and honestly blank.
+
+Independent exact-candidate/coordinator reviews and strict production migration,
+schema, privacy and preservation validators pass with zero populated-field
+losses. Permanent Google feed v24/editor v21 heads, manifests/scopes and URLs
+are exactly restored. At 10:00 UTC, actual public feed reads for all three trips
+passed the deployed client’s unchanged decoder and schema/privacy checks.
+The live map/client functions match the trusted source exactly, and Node 24
+map projections pass all 24 dates in both languages: CN4 eight populated maps,
+JP3 eleven, PNG7 five empty states. The site receives these values through its
+runtime feed; static trips.json/initial HTML retain the last build snapshot.
+No visual-browser verification or personal result write is claimed.
+Read-only live quiz preflight passes Japan/China catalog, protocol, deployed
+client and CORS checks. PNG7 has no quiz configured, consistent with its blank
+trip; the whole-site checker therefore reports quiz_sync_missing for PNG7 and
+readyForSaveTest:false. No quiz save or fabricated Penang content was created.
+
+Exact Fuzhou/Quanzhou hotel entrances remain unverified; qualified street-area
+markers are retained. Unselected restaurant/tour/farmhouse locations remain
+explicitly missing. Private evidence: daily-map-followup-20261205, including
+live-readback-proof.json, renderer-acceptance.json and the two guarded source
+candidate/coordinator receipts. Leslie’s new sync email! exception is recorded
+in AGENTS.md and linked workflow guidance; no email sync was requested or run.
+
 ## Daily itinerary maps verified live, 5 December 2026
 
 Release owner: this chat. Live commit `b0fd2852950f825ba4ed97de2367f02b9eb85ec5`;
