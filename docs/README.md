@@ -45,6 +45,8 @@ status notices everywhere.
 - [Trip knowledge quizzes](trip-quiz-standard.md)
 - [Shared quiz results in Google Sheets](quiz-results-sync.md)
 - [Food-choice voting](dinner-voting.md)
+- [Shared trip expenses](shared-expenses-design.md)
+- [Authenticated shared expense ledger](shared-expenses-service.md)
 
 ## Scheduling and coordinated edits
 

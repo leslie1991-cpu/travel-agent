@@ -27,7 +27,7 @@ function compile(input){
  for(let i=start+2;i<participantSheet.length&&participantSheet[i][0]!=='End section';i++)if(!participantSheet[i].every(blank))memberIds.push(participantSheet[i][0]);
  const prepared=workbook.prepare({slug:trip,code:record.code,name:record.name,nameZh:record.nameZh,start:record.start,end:record.end,timezone:record.timezone,flag:record.flag,participants:memberIds},sharedProfiles);
  assert.ok(same(Object.keys(sheets).sort(),Object.keys(prepared.sheets).sort()),'Unexpected or missing draft worksheets');
- const manifest={physical:prepared.physical,families:Object.fromEntries(Object.entries(reader.defaultFamilies()).map(([key,family])=>[key,{tables:Object.fromEntries(Object.entries(family.headers).map(([name,header])=>[name,[header]]))}]))};
+ const manifest={physical:prepared.physical,families:Object.fromEntries(Object.entries(reader.defaultFamilies()).map(([key,family])=>[key,{tables:Object.fromEntries(Object.entries(family.headers).filter(([name])=>Object.hasOwn(prepared.tables,name)).map(([name,header])=>[name,[header]]))}]))};
  const tables=compact.split(manifest,Object.fromEntries(Object.keys(prepared.physical.groups).map(key=>[key,sheets[key]])));
  // Do not silently drop real content when a blank preview becomes outdated.
  for(const [name,rows]of Object.entries(tables))if(!['Days','Participants'].includes(name))assert.equal(rows.length,1,'Draft content requires the full reader: '+name);

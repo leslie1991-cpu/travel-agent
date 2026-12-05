@@ -42,6 +42,7 @@ const specs={
  'Walking Context':Object.fromEntries(Object.entries(walkFields).map(([key,label])=>[key,['method','restRule'].includes(key)?U(label):S(label)])),'Walking Optional Stops':{sourceOrder:N('Source order')},
  'Walking Schedule':{time:S('Time'),activity:U('Activity')},
  Services:{kind:S('Service'),endpoint:S('Endpoint')},
+ 'Expense settings':{currency:S('Currency'),endpoint:S('Endpoint')},
  'Schedule fields':{path:S('Field path'),value:S('Value')},
  'Route Map Points':{id:S('Point ID'),name:U('Name'),latitude:N('Latitude'),longitude:N('Longitude'),status:S('Status'),kind:S('Kind'),nights:N('Nights')},
  'Route Point Dates':{date:S('Date')},
@@ -51,7 +52,7 @@ const specs={
 };
 const headers=Object.fromEntries(Object.entries(specs).map(([table,fields])=>[table,['Row ID','Context','Order',...Object.values(fields).flatMap(({label,width})=>width===2?[label,label+' (中文)']:[label])]]));
 const excluded={overview:['quiz','participants'],arrival:['cityGuide','regionGuide','topicGuides','journey'],route:['cityGuide','regionGuide','topicGuides','journey','stops','lunch','dinner','pendingAlternatives'],itineraryRules:['foodPool']};
-const fieldCoverage={overview:[...Object.keys(tripFields),'artwork','scheduleEditor','dinnerVoting','lunchVoting','dataFeed','routeMap','backupOptions'],arrival:[...Object.keys(dayFields).filter(k=>k!=='scheduleAdjusted'),'direction','fallback','legs','map','agentRecommendation','artwork'],route:[...Object.keys(dayFields).filter(k=>!['start','end','note','image'].includes(k)),'actions','locations','map','walkingPlan','agentRecommendation','artwork']};
+const fieldCoverage={overview:[...Object.keys(tripFields),'artwork','scheduleEditor','dinnerVoting','lunchVoting','dataFeed','routeMap','backupOptions','sharedExpenses'],arrival:[...Object.keys(dayFields).filter(k=>k!=='scheduleAdjusted'),'direction','fallback','legs','map','agentRecommendation','artwork'],route:[...Object.keys(dayFields).filter(k=>!['start','end','note','image'].includes(k)),'actions','locations','map','walkingPlan','agentRecommendation','artwork']};
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const list=v=>Array.isArray(v)?v:[];
 function coverage(){
@@ -108,6 +109,7 @@ function prepare(rows,trip){
   }else if(section==='overview'){
    fields('Trip Context',root,[],Object.keys(tripFields));art(root);
    for(const service of ['scheduleEditor','dinnerVoting','lunchVoting','dataFeed'])if(object(value[service])){const rec=record('Services',root,[service],1,{kind:service});rec.bind('endpoint',[service,'endpoint']);}
+   if(object(value.sharedExpenses))fields('Expense settings',root,['sharedExpenses']);
    list(value.routeMap?.points).forEach((item,i)=>{fields('Route Map Points',root,['routeMap','points',i],undefined,i+1);values('Route Point Dates',root,['routeMap','points',i,'dates'],'date');});
    list(value.routeMap?.links).forEach((item,i)=>fields('Route Map Links',root,['routeMap','links',i],undefined,i+1));
    list(value.backupOptions).forEach((item,i)=>{fields('Backup Options',root,['backupOptions',i],undefined,i+1);values('Backup Dates',root,['backupOptions',i,'dates'],'date');});
@@ -133,6 +135,7 @@ function prepare(rows,trip){
   }
  }
  if(!Object.hasOwn(bindings.roots,'itineraryRules'))delete tables['Schedule fields'];
+ if(tables['Expense settings'].length===1)delete tables['Expense settings'];
  const stage={version:1,scope:'context-table-staging',trip,sourceRevision:digest(rows),bindings,tables};
  const actual=decode(stage);for(const patch of actual){const original=JSON.parse(rows[patch.row][12]);assert.ok(isDeepStrictEqual(at(original,patch.path),patch.value),'Context field missing an explicit column mapping');}
  return stage;
@@ -140,7 +143,7 @@ function prepare(rows,trip){
 function decode(stage){
  assert.ok(stage&&typeof stage==='object'&&!Array.isArray(stage),'Invalid context stage');assert.deepEqual(Object.keys(stage).sort(),['version','scope','trip','sourceRevision','bindings','tables'].sort(),'Unexpected context envelope');assert.match(stage.trip??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid context trip');assert.deepEqual(Object.keys(stage.bindings??{}).sort(),['roots','records','cells'].sort(),'Unexpected context binding sections');
  assert.ok(stage&&stage.version===1&&stage.scope==='context-table-staging','Invalid context stage');
- const tableNames=Object.keys(headers).filter(name=>name!=='Schedule fields'||Object.hasOwn(stage.tables,name));
+ const tableNames=Object.keys(headers).filter(name=>!['Schedule fields','Expense settings'].includes(name)||Object.hasOwn(stage.tables,name));
  assert.deepEqual(Object.keys(stage.tables).sort(),tableNames.sort(),'Unexpected context tables');
  if(Object.hasOwn(stage.bindings.roots,'itineraryRules'))assert.ok(Object.hasOwn(stage.tables,'Schedule fields'),'Missing scheduling evidence table');
  const indexed=new Map(),extraServices=new Map(),serviceKinds=new Set();
@@ -183,4 +186,6 @@ function structure(stage){
  decode(stage);
  const metadata=structuredClone(stage);metadata.tables=Object.fromEntries(Object.keys(stage.tables).map(table=>[table,[headers[table].slice()]]));return metadata;
 }
-module.exports={prepare,compile,decode,structure,headers,coverage};
+// Additional feature sections are opt-in; the blank authoring template keeps
+// its existing section set until a reviewed feature configuration is prepared.
+module.exports={prepare,compile,decode,structure,headers,coverage,optionalTables:['Expense settings']};

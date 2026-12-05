@@ -14,8 +14,10 @@ assert.deepEqual(draft.tables.Participants,[profiles.headers.Participants,['trav
 assert.deepEqual(draft.tables.Days.slice(1).map(row=>row.slice(0,3)),[['day-2096-02-28','2096-02-28',1],['day-2096-02-29','2096-02-29',2],['day-2096-03-01','2096-03-01',3]]);
 assert.ok(draft.tables.Days.slice(1).every(row=>row.slice(3).every(value=>value==='')),'No invented city, lodging or itinerary prose');
 const allHeaders={Media:reader.mediaHeaders,Participants:profiles.headers.Participants},families={};
-for(const [name,family]of Object.entries(reader.defaultFamilies())){families[name]={tables:{}};for(const [table,header]of Object.entries(family.headers)){allHeaders[table]=header;families[name].tables[table]=[header.slice()];}}
+for(const [name,family]of Object.entries(reader.defaultFamilies())){families[name]={tables:{}};for(const [table,header]of Object.entries(family.headers)){if(family.optionalTables?.includes(table))continue;allHeaders[table]=header;families[name].tables[table]=[header.slice()];}}
 assert.deepEqual(Object.keys(draft.tables).sort(),Object.keys(allHeaders).sort());
+assert.equal(draft.summary.logicalTableCount,110,'Optional expense settings do not expand the blank template');
+assert.equal(Object.hasOwn(draft.tables,'Expense settings'),false);
 for(const [name,table]of Object.entries(draft.tables)){assert.deepEqual(table[0],allHeaders[name]);if(!['Days','Participants'].includes(name))assert.equal(table.length,1,'Unprepared '+name+' must stay header-only');}
 const split=compact.split({families,physical:draft.physical},Object.fromEntries(Object.entries(draft.sheets).filter(([name])=>name!=='Start')));
 assert.deepEqual(split,draft.tables,'Blank production sections use the existing compact parser exactly');

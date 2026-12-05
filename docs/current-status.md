@@ -1,5 +1,35 @@
 # Current integration status
 
+## Shared trip expenses, 5 December 2026
+
+Active feature branch: `feat/shared-expenses`, based on the current PR #11 source
+branch so it supports the active compact workbook authority. Leslie requested
+expense entry, family/couple grouping and consolidated repayments within the app.
+The feature has its own private ledger and never feeds the existing finance
+query. Implementation includes the in-trip Expenses view, pure ledger engine,
+local durable saves/backups, optional typed configuration and a separate
+Google-authenticated private-Drive service package. No real ledger, shared
+deployment or expense endpoint has been created or activated. Trip source data
+and the reference expense spreadsheet remain unchanged.
+
+The Node 24 app regression suite and release-wrapper fixture checks passed at
+the implementation checkpoint. Final focused checks cover 34 engine cases,
+26 DOM journeys (including the actual shipped page), strict schema/optional
+source round-trips and the generated authenticated service. Node/DOM evidence
+does not establish rendered browser geometry or actual Google saves. The
+managed browser initially loaded the synthetic Expenses view, then interactions
+timed out and navigation returned to about:blank; visual verification remains
+incomplete. No screenshot or cross-browser pass is claimed.
+
+Live Registry Website Schema!A103:C105 was appended and exactly reread; A1:C3
+and the previous final rows were retained. No trip source/layout, original
+finance query, booking document, quiz/vote history or reference expense record
+was changed. Independent candidate review and draft-PR preparation are in
+progress. See
+[the feature proposal](shared-expenses-design.md) and
+[shared-service setup](shared-expenses-service.md). Publication and real
+Google/two-browser save/read-back remain separate steps.
+
 This is the status entry point for PR #11 development, updated 4 December 2026.
 Implementation, installed Google services, real source preparation and published
 website behavior are separate checkpoints. None alone proves full integration.

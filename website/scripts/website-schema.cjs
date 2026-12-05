@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const { validateSourceField } = require('./source-metadata.cjs');
 
 const shapes = {
-  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed routeMap backupOptions lunchVoting',
+  overview: 'title places image illustratedHeader countryTitle artwork mapProvider compactArtwork timelineTiming dailyTopics participants flightPortraits attractionPhotos quiz scheduleEditor dinnerVoting dataFeed routeMap backupOptions lunchVoting sharedExpenses',
+  'overview.sharedExpenses': 'currency endpoint',
   'overview.backupOptions[]': 'id placeId name city dates minutes setting note evidence source',
   'overview.routeMap': 'points links',
   'overview.routeMap.points[]': 'id name latitude longitude status kind nights dates',
@@ -463,6 +464,12 @@ function sectionKeys(sections, trip, options) {
       if (name === 'overview' && value.scheduleEditor !== undefined) {
         assert.ok(value.scheduleEditor && typeof value.scheduleEditor === 'object' && !Array.isArray(value.scheduleEditor), 'Expected schedule editor configuration: '+trip);
         assert.match(value.scheduleEditor.endpoint ?? '', /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/, 'Expected deployed owner schedule editor endpoint: '+trip);
+      }
+      if(name==='overview'&&value.sharedExpenses!==undefined){
+        const policy=value.sharedExpenses;
+        assert.ok(policy&&typeof policy==='object'&&!Array.isArray(policy),'Expected shared expense configuration: '+trip);
+        assert.ok(typeof policy.currency==='string'&&supportedCurrencies.has(policy.currency),'Expected supported shared expense currency: '+trip);
+        if(policy.endpoint!==undefined)assert.match(policy.endpoint,/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/,'Expected deployed shared expense endpoint: '+trip);
       }
       if(name==='overview'&&value.dataFeed!==undefined){
         assert.ok(value.dataFeed&&typeof value.dataFeed==='object'&&!Array.isArray(value.dataFeed),'Expected data feed configuration: '+trip);
