@@ -863,8 +863,8 @@ function checkContinuousJourney() {
       { from: ['Last Station', '末站'], to: ['Example Garden', '示例花园'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: direction('Last Station', 'Example Garden', 'walking'), note: ['Use the north exit.', '请从北出口出站。'] }
     ] };
   const original = JSON.stringify(group);
-  const ctx = renderer(['journeyGroups', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes'], {
-    mapsButton: (label, href) => '<a class="primary-journey-map" href="'+href+'">'+label+'</a>'
+  const ctx = renderer(['journeyGroups', 'timedStop', 'activityIcon', 'timelineMarker', 'timelineIcon', 'lineIcon', 'journeyMap', 'journeyReferenceLabel', 'readableParagraph', 'externalUrl', 'formatTimes'], {
+    image:()=>'',mapsButton: (label, href) => '<a class="primary-journey-map" href="'+href+'">'+label+'</a>'
   });
   const url = new URL(ctx.journeyMap(group));
   assert.equal(url.searchParams.get('origin'), 'Example Hotel');
@@ -896,6 +896,20 @@ function checkContinuousJourney() {
   ctx.document.documentElement.lang = 'zh-Hans';
   assert.match(ctx.journeyGroups({ journey: [search] }, 'before', 1), /class="journey-leg-map"[^>]*>目的地搜索/);
   assert.equal(ctx.journeyMap({ legs: [{ ...group.legs[0], map: 'https://www.google.com/maps/' }] }), null);
+  const afterLunch={...group,meals:[{id:'meal-before',kind:'lunch',placement:'before',title:['Lunch near the hotel','酒店附近午餐'],timing:{start:'13:00',minutes:60}}]};
+  const retained=JSON.stringify(afterLunch);
+  for(const language of ['en','zh-Hans']){
+    ctx.document.documentElement.lang=language;
+    const rendered=ctx.journeyGroups({journey:[afterLunch]},'before',1);
+    const heading=language==='en'?'Lunch near the hotel → Example Garden':'酒店附近午餐 → 示例花园';
+    assert.ok(rendered.includes('<summary>'+heading+'</summary>'),'The journey starts from its preceding meal');
+    assert.ok(rendered.includes(language==='en'?'Lunch near the hotel → First Station':'酒店附近午餐 → 第一站'),'The first displayed leg uses the meal context');
+    assert.ok(rendered.indexOf('meal-context')<rendered.indexOf('<summary>'+heading),'Lunch renders before the onward journey');
+    assert.doesNotMatch(rendered,/primary-journey-map/,'Do not claim hotel-based directions are from an unselected restaurant');
+    assert.ok(rendered.includes(language==='en'?'Map from Example Hotel':'地图起点：示例酒店'),'Retained directions disclose their actual prepared origin');
+    assert.ok(rendered.includes(language==='en'?'Last Station → Example Garden':'末站 → 示例花园'),'Later legs keep their prepared origins');
+  }
+  assert.equal(JSON.stringify(afterLunch),retained,'Meal-aware labels preserve source records and map references');
   console.log('Continuous journeys use one end-to-end map action, retain transfer references, and keep Amap destination searches labelled.');
 }
 

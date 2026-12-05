@@ -3606,16 +3606,25 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
  const date=[...Object.entries(tripData.sections.arrival??{}),...Object.entries(tripData.sections.route??{})].find(([,route])=>route===config)?.[0];
  return (config?.journey??[]).filter(group=>group.placement===placement&&
   (placement!=='before'||group.sourceOrder===sourceOrder)).map((group,index)=>{
-  const map=journeyMap(group);
+  const priorMeal=(group.meals??[]).filter(meal=>meal.placement==='before'&&['lunch','dinner'].includes(meal.kind)).at(-1);
+  const mealOrigin=priorMeal?text(priorMeal.title):'';
+  const origin=(leg,legIndex)=>legIndex===0&&mealOrigin?mealOrigin:text(leg.from);
+  const title=mealOrigin&&group.legs.length?mealOrigin+' → '+text(group.legs.at(-1).to):text(group.title);
+  // A meal title supplies context, not coordinates for a selected restaurant.
+  // Retain prepared map anchors as explicit references rather than relabelling
+  // their directions as restaurant navigation.
+  const map=mealOrigin?null:journeyMap(group);
+  const mapLabel=(leg,legIndex)=>mealOrigin&&legIndex===0&&journeyReferenceLabel(leg)!==local('Destination search','目的地搜索')?
+   local('Map from ','地图起点：')+text(leg.from):journeyReferenceLabel(leg);
   const references=group.legs.map(leg=>'<li><a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
    esc(journeyReferenceLabel(leg))+' · '+esc(text(leg.from))+' → '+esc(text(leg.to))+'</a></li>').join('');
   return journeyMeals(group,'before',date)+'<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode)))+
   timelineTime(group.suggestedStart,local('Suggested start','建议出发'))+
-  '<details class="journey-group"><summary>'+esc(text(group.title))+'</summary>'+
+  '<details class="journey-group"><summary>'+esc(title)+'</summary>'+
   readableParagraph(group.note)+(index===0?supplementalBody:'')+(map?mapsButton(local('Route','全程'),map):'')+
-  '<ol class="journey-steps">'+group.legs.map(leg=>'<li><p><strong>'+esc(text(leg.mode))+'</strong> · '+esc(text(leg.duration))+'</p>'+
-   '<p class="journey-path">'+esc(text(leg.from))+' → '+esc(text(leg.to))+'</p>'+readableParagraph(leg.note)+
-   (map?'':'<a class="journey-leg-map" href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+esc(journeyReferenceLabel(leg))+'</a>')+'</li>').join('')+'</ol>'+
+  '<ol class="journey-steps">'+group.legs.map((leg,legIndex)=>'<li><p><strong>'+esc(text(leg.mode))+'</strong> · '+esc(text(leg.duration))+'</p>'+
+   '<p class="journey-path">'+esc(origin(leg,legIndex))+' → '+esc(text(leg.to))+'</p>'+readableParagraph(leg.note)+
+   (map?'':'<a class="journey-leg-map" href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+esc(mapLabel(leg,legIndex))+'</a>')+'</li>').join('')+'</ol>'+
   (map?'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+'</details></div>'+journeyMeals(group,'after',date);
  }).join('');
 }

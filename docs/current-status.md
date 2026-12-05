@@ -1,5 +1,19 @@
 # Current integration status
 
+## Local meal-to-attraction journey labels, 5 December 2026
+
+Journeys with a prepared lunch/dinner before departure now derive their displayed
+heading and first leg origin from that meal's title. CN4 Day1 therefore shows
+Lunch near the hotel → Sanfang Qixiang, without inventing a selected restaurant
+or implying a hotel return. Later leg origins and all source records are retained.
+Destination searches remain labelled; prepared directions from a different
+anchor disclose that origin instead of claiming restaurant navigation.
+Both-language renderer regressions passed and served localhost8082 contains the
+new code with lunch13:55–14:55 and Sanfang15:15–17:15. Leslie's pasted14:30/16:30
+times were from the older view. No Sheets writes or deployment for this shared
+presentation change. Rendered browser inspection remains unavailable under the
+existing Remote Debugging Not Permitted restriction; no visual pass is claimed.
+
 ## CN4 airport-arrival timing saved and accepted, 5 December 2026
 
 Researched Fuzhou T2 and the exact booked hotel at28ShangbinRoad. The hotel's

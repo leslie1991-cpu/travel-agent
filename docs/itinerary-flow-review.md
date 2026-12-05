@@ -15,6 +15,9 @@ that night's hotel.**
 Use the actual prior night's hotel as the starting point on city-change days,
 and the new hotel as the endpoint. Account for checkout, luggage storage,
 collection and check-in. A station-to-station journey alone is incomplete.
+When a meal precedes a journey, show the onward connection from that meal's
+place or prepared area, not an implied return to the hotel. Until a restaurant
+is selected, use the existing meal/area label and retain honest map anchors.
 
 The first day can start at the destination arrival airport. The last day can end
 at the destination departure airport. Preserve recorded flights and exceptional
