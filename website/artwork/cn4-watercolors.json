@@ -164,5 +164,51 @@
     "model": "gpt-image-2.5-flare",
     "prompt": "Use case: illustration-story.\nAsset type: a panoramic 3:1 watercolor day-heading illustration for Emilie Travel, matching the approved Japan travel-journal banners.\nStyle: delicate hand-painted transparent watercolor washes, fine pigment variation on warm ivory textured paper, soft blue-grey shadows and muted natural color accents. Airy and elegant rather than cartoonish or photorealistic.\nComposition: concentrate the subject in the lower half of the wide frame. Upper left and upper right remain quiet warm ivory so live title and weather controls can sit there. Feather ALL FOUR edges softly into ivory; no hard rectangle, border or frame. Keep the entire main architectural subject visible, with breathing room around it. Do not fill empty space with unrelated landmarks.\nSeason: late December / early January in coastal Fujian: cool soft light, restrained evergreen foliage where appropriate. No snow, cherry blossoms, autumn-red foliage, spring flower beds or blooming lotus.\nConstraints: artwork only. No text, captions, signs, dates, numbers, logos, watermark, UI, weather symbols or buttons; no portraits or large crowds. Depict the specified place with recognizable architecture; avoid generic invented Chinese palaces or Japanese architecture. A stylized illustration, not a claim of an exact route or future weather.\n\nSubject: Xiamen Gaoqi International Airport Terminal 3 interior, inspired by the documented departure-corridor photograph: a long quiet pale corridor with a repeated row of large distinctive circular porthole-style windows, structural frames and soft floor reflections. Through the windows suggest only pale airfield daylight and a tiny neutral airplane silhouette. Keep architecture airy and painterly across the lower half. No invented terminal exterior, no other airport, no Jewel waterfall, airline logos, readable flight screens or booking details.\nVisual reference (appearance only, not a photograph to reproduce): https://commons.wikimedia.org/wiki/File:Xiamen_Gaoqi_International_Airport_Terminal_3_Interior_05.jpg\n",
     "processing": "Resized proportionally to 1500x500 WebP; original alpha preserved where present. Existing renderer supplies heading mask and theme treatment."
+  },
+  {
+    "filename": "kinmen-military-history-banner.webp",
+    "subject": [
+      "Kinmen granite boat tunnel and jade-green water",
+      "金门花岗岩船道与碧绿水面"
+    ],
+    "place": [
+      "Kinmen",
+      "金门"
+    ],
+    "season": [
+      "Late December / early January coastal winter",
+      "十二月下旬至一月初沿海冬季"
+    ],
+    "visualReference": "https://kinmen.travel/zh-tw/discover/tour/593",
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-sunburst",
+    "figmaFile": "https://www.figma.com/design/6nEhhzAED8WrzPWnpeXKsB",
+    "figmaNode": "1:2",
+    "prompt": "Use case: illustration-story\nAsset type: Emilie Travel panoramic day-header watercolor, 3:1 landscape.\nPrimary request: A refined hand-painted watercolor of Kinmen's Zhaishan Tunnel, an atmospheric granite military boat tunnel with still muted jade-green water, massive rough-hewn rock pillars and a simple walkway and rail along one side. Evoke a calm visit to Kinmen's military history, without soldiers, weapons in use or invented monuments.\nStyle: Fine travel-sketch watercolor on warm ivory paper, delicate architectural pencil lines, transparent layered washes, softly granulating stone, muted sage greens, slate greys and warm stone browns. Quiet and elegant; avoid a polished digital painting or photographic finish.\nComposition: Panoramic 3:1 vignette, with the recognizable rock pillar, tunnel opening, calm water reflection and walkway concentrated across the lower two-thirds. Keep both upper corners pale and quiet for the separately rendered day title and weather. Show the scene as a loose watercolor vignette gently dissolving into clean warm ivory on all four sides. No rectangular frame or hard edge. Do not fill the whole canvas with a dark cave wall. Maintain a readable, spacious composition at banner size.\nLighting: Soft, subdued daylight reflected from the tunnel mouth; restrained contrast, no purple show lighting, no glaring spotlights, no theatrical gold beams.\nText: None. No dates, numbers, banners, slogans, labels, logos or watermark.\nVisual reference consulted: Kinmen County tourism photograph of Zhaishan Tunnel, https://kinmen.travel/zh-tw/discover/tour/593 . Interpret the subject originally; do not copy a photograph pixel for pixel. No implication that this specific visit or transport is booked.\nConstraints: Entire subject comfortably inside the canvas; no collage, generic city skyline or unrelated mainland-China architecture; preserve peaceful watercolor character and abundant breathing space.\n",
+    "processing": "Downloaded original 1920x640 PNG from Figma. Resized proportionally without cropping to 1500x500; added smooth alpha feathering over the outer 65 horizontal / 32 vertical pixels; WebP quality 92. Existing renderer supplies heading mask and theme treatment.",
+    "reviewNote": "Original artistic interpretation of a documented subject; no claim of an exact photographic viewpoint, finalized excursion route or confirmed booking."
+  },
+  {
+    "filename": "fujian-tulou-banner.webp",
+    "subject": [
+      "Fujian earthen communal dwellings on a terraced hillside",
+      "梯田山坡上的福建土楼"
+    ],
+    "place": [
+      "Fujian",
+      "福建"
+    ],
+    "season": [
+      "Late December / early January coastal winter",
+      "十二月下旬至一月初沿海冬季"
+    ],
+    "visualReference": "https://whc.unesco.org/en/documents/209117/",
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-sunburst",
+    "figmaFile": "https://www.figma.com/design/6nEhhzAED8WrzPWnpeXKsB",
+    "figmaNode": "1:3",
+    "prompt": "Use case: illustration-story\nAsset type: Emilie Travel panoramic day-header watercolor, 3:1 landscape.\nPrimary request: A refined hand-painted watercolor of Fujian Tulou: a small group of authentic Hakka earthen communal buildings nestled on a green terraced hillside, viewed obliquely from a nearby slope. Emphasize the broad ochre rammed-earth walls, dark grey tiled ring roofs and open circular courtyards, with a square tulou among the surrounding buildings. This is a general Fujian Tulou day illustration, inspired by the documented Tianluokeng architecture; do not imply a particular cluster has been booked or the excursion route finalized.\nStyle: Fine travel-sketch watercolor on warm ivory paper, delicate architectural pencil lines, transparent layered washes, softly granulating ochre earth and sage-green hills. Quiet, elegant and believable; avoid a polished digital painting, toy-like architecture or photographic finish.\nComposition: Panoramic 3:1 vignette. Concentrate the tulou buildings and their courtyards across the middle-to-lower portion, with softly suggested terraces and misty hills behind. Keep upper-left and upper-right corners pale and quiet for separately rendered title and weather. Watercolor washes and foliage dissolve naturally into clean warm ivory on all four edges, without a rectangular frame. Retain complete roofs and recognizable courtyards; no close cropping of the foreground building.\nLighting and season: Gentle winter daylight in subtropical Fujian, muted vegetation, restrained mist, no snow, no autumn-red forest or dramatic sunset.\nText: None. No dates, labels, numbers, signs, logos or watermark.\nVisual reference consulted: UNESCO Fujian Tulou / Tianluokeng photograph, https://whc.unesco.org/en/documents/209117/ . Interpret architecture originally; do not copy the photograph pixel for pixel.\nConstraints: No unrelated pagodas, palace roofs, Great Wall, mountains from other regions, cartoon houses or invented decorative towers. Spacious calm watercolor consistent with a family travel journal.\n",
+    "processing": "Downloaded original 1920x640 PNG from Figma. Resized proportionally without cropping to 1500x500; added smooth alpha feathering over the outer 65 horizontal / 32 vertical pixels; WebP quality 92. Existing renderer supplies heading mask and theme treatment.",
+    "reviewNote": "Original artistic interpretation of a documented subject; no claim of an exact photographic viewpoint, finalized excursion route or confirmed booking."
   }
 ]

@@ -123,6 +123,44 @@ const alpha=a.ctx.quizState();assert.equal(alpha.index,0);a.ctx.quizAction('answ
   assert.equal(a.store.size,countBefore,'Reading the profile never submits an attempt or writes counters');
   assert.equal(a.ctx.profileSummary(null),'','Guest has no invented personal statistics');
  }
+ // Trip-menu portraits resolve through their explicit source trip, including
+ // people absent from the current roster and distinct families sharing legacy IDs.
+ const chinaFixture=structuredClone(fixture),penangFixture=structuredClone(fixture);
+ chinaFixture.sections.overview.title=pair('Mainland trip','大陆行程');
+ chinaFixture.sections.overview.participants=[{id:'alpha',name:pair('Shared traveller','共同旅伴')},{id:'didi',name:pair('Grandparent A','长辈甲'),image:'grandparent-photo'}];
+ chinaFixture.images={'grandparent-photo':{path:'/images/example/grandparent.webp'}};
+ penangFixture.sections.overview.title=pair('Island trip','海岛行程');
+ penangFixture.sections.overview.participants=[{id:'alpha',name:pair('Shared traveller','共同旅伴')},{id:'dad',name:pair('Parent A','父母甲'),image:'parent-photo'}];
+ penangFixture.images={'parent-photo':{path:'/images/example/parent.webp'}};
+ const scopedDirectory={registry:[{key:'china',name:'Mainland trip',nameZh:'大陆行程'},{key:'penang7',name:'Island trip',nameZh:'海岛行程'}],trips:{china:chinaFixture,penang7:penangFixture}};
+ for(const [current,target,id,imageName]of [['china','penang7','dad','parent'],['penang7','china','didi','grandparent']]){
+  const scoped=runtime(new Map(),false,scopedDirectory.trips[current]);
+  scoped.ctx.directory=structuredClone(scopedDirectory);scoped.ctx.currentEntry=scopedDirectory.registry.find(entry=>entry.key===current);
+  vm.runInContext('profileTripDirectory=directory;activeTrip=currentEntry;',scoped.ctx);scoped.ctx.setUserProfile('alpha');
+  const sourceBefore=JSON.stringify(scoped.ctx.directory),identityBefore=JSON.stringify([...scoped.store]);
+  const person=scopedDirectory.trips[target].sections.overview.participants.find(person=>person.id===id);
+  for(const lang of ['en','zh-Hans']){
+   scoped.document.documentElement.lang=lang;
+   const strip=scoped.ctx.participantStrip([person],scopedDirectory.trips[target].images,undefined,true,target);
+   assert.ok(strip.includes('data-profile-trip="'+target+'"'),'Menu portrait carries its exact source trip');
+   const portrait=node();portrait.dataset={viewProfile:id,profileTrip:target,profileName:JSON.stringify(person.name),profilePortrait:person.image};
+   const originalContains=scoped.menu.contains;scoped.menu.contains=button=>button===portrait||originalContains(button);scoped.menu.open=true;
+   scoped.ctx.openTravellerProfile(portrait);const modal=scoped.document.getElementById('traveller-profile-dialog');
+   assert.ok(modal.open);assert.match(modal.innerHTML,new RegExp('/images/example/'+imageName+'\\.webp'));
+   assert.ok(modal.innerHTML.includes(lang==='en'?'Trips attended: 1':'参加行程：1'));
+   assert.ok(modal.innerHTML.includes(lang==='en'?'Trip · '+scopedDirectory.trips[target].sections.overview.title[0]:'行程 · '+scopedDirectory.trips[target].sections.overview.title[1]));
+   assert.doesNotMatch(modal.innerHTML,/Current trip|当前行程|Completed in this browser|此浏览器已完成|data-user-profile/,'Foreign profile never borrows the current trip or quiz state');
+   assert.equal(scoped.menu.open,false);assert.equal(scoped.ctx.userProfile(),'alpha');modal.close();assert.ok(scoped.menuSummary.focused);scoped.menu.contains=originalContains;
+  }
+  assert.equal(JSON.stringify(scoped.ctx.directory),sourceBefore);assert.equal(JSON.stringify([...scoped.store]),identityBefore);
+  if(current==='china'){
+   const legacy=node();legacy.dataset={viewProfile:'dad',profileName:JSON.stringify(pair('Legacy booking grandparent','旧预订长辈')),profilePortrait:'grandparent-photo'};
+   scoped.ctx.openTravellerProfile(legacy);const modal=scoped.document.getElementById('traveller-profile-dialog');
+   assert.match(modal.innerHTML,/grandparent\.webp/);assert.doesNotMatch(modal.innerHTML,/\/parent\.webp|profile-trips|Completed in this browser|此浏览器已完成/,'A legacy booking dad ID cannot join PNG7 dad without explicit trip context');modal.close();
+   const unknown=node();unknown.dataset={viewProfile:'not-in-roster',profileTrip:'penang7',profileName:JSON.stringify(person.name)};
+   scoped.ctx.openTravellerProfile(unknown);assert.equal(scoped.document.getElementById('traveller-profile-dialog'),undefined,'Explicit source context must resolve a prepared member');
+  }
+ }
  // Memberships include future trips, join exact IDs and never mutate source/state.
  const directory={registry:[
   {key:'example',name:'Current <trip>',nameZh:'当前行程'},

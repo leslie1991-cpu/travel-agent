@@ -30,7 +30,13 @@ stop and its content in a compact dotted card, with an explicit skipped state
 and a reversible action; it is not deletion. Moving must preserve its identity
 and offer only days still within that city's stay, with sufficient verified
 opening/visit and connecting-travel time around fixed commitments and meals.
-Unknown constraints block application rather than suggesting a feasible slot.
+Unknown constraints block application in verified mode. Leslie’s 5 December
+clarification also authorizes explicit planning mode: finishing early or skipping
+a visit must allow a retained optional attraction to be added into spare time.
+Planning times carry visible opening/travel uncertainty and never claim verified
+feasibility. Known closures, activity overlap, fixed bookings/essential transfers,
+same-day meals and hotel/airport endpoints remain protected; Undo is retained.
+See [planning constraints](scheduling-flexible-source.md#explicit-planning-mode).
 
 Moving works in both directions: an energetic traveller can bring a later
 day's flexible sightseeing into today under the same constraints. The local
@@ -76,6 +82,34 @@ Use an 8px inset, 32px transparent circular targets and 16px glyphs; reserve
 heading space for the actual one/two controls. Keep focus rings inside the card,
 retain the photo/description and disclosure affordance, and
 avoid a redundant bottom action row. This remains a local interaction review.
+
+## Optional attractions can be added back
+
+Leslie explicitly requires existing optional/backup attractions, including South
+Putuo Temple, to remain available through an Add to day / 加入当天 action.
+An optional record marked skipped is retained content, not a deleted attraction.
+Reuse its stable identity and the authenticated restore/move path rather than
+creating a second visit or another optional-attraction database. Offer a target
+day and time within the prepared city/stay/availability constraints; for an
+original-day restore, offer its retained slot only if still valid. Check adjacent
+travel, lunch/dinner, fixed bookings and required reservations before saving.
+Show a specific missing constraint or conflict when a slot cannot be established;
+never fabricate availability or claim an unchecked slot is safe. Return the
+attraction to the optional set when removed and preserve notes, photos, guides,
+map links and history. Undo reverses the actual accepted source transaction.
+
+This is part of the required real-trip editor integration. A visible label,
+local mock, pending request or source-only skipped flag does not establish a
+working Add to day action. Until Google activation and real save/read-back pass,
+report the action as unavailable rather than claiming that optional content is
+usable simply because it remains stored.
+
+The authenticated editor now implements this popup and complete-target restore
+in local code. Read-only choices for coordinated compact sources use the same
+whole-plan constraints and prepared replacement journeys as Apply, with fresh
+source revision and protection checks before and after reading. Missing route
+templates or conflicts yield no offered slot; available times never grant write
+authority. This support does not activate a trip or supply missing source facts.
 
 ## Default review-request editor
 

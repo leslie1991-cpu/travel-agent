@@ -14,30 +14,49 @@ function editorOwner_() {
   if (!active || active !== effective || !allowed.includes(active)) throw new Error('Owner Google sign-in required: authorized editor account');
   return properties;
 }
+// Scoped overrides preserve every other trip's legacy flight-detail policy.
+function editorPublicFlightDetails_(properties,trip,legacyDemo) {
+  const raw=properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS_TRIPS');
+  if(raw!==null){
+    let map;try{map=JSON.parse(raw);}catch(_){throw Error('Editor flight policy is not configured');}
+    if(!map||typeof map!=='object'||Array.isArray(map)||Object.keys(map).some(key=>!/^[a-z][a-z0-9-]{0,79}$/.test(key))||Object.values(map).some(value=>typeof value!=='boolean'))throw Error('Editor flight policy is not configured');
+    if(Object.prototype.hasOwnProperty.call(map,trip))return map[trip];
+  }
+  return (legacyDemo&&trip==='demo'?(properties.getProperty('EDITOR_DEMO_PUBLIC_FLIGHT_DETAILS')||properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS')):properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS'))==='true';
+}
+// Real structural trips have separate gates; the legacy demo receipt binds
+// its original raw trip list/map and must never be rewritten to add a real trip.
+function editorStructuralScope_(properties) {
+  const raw=properties.getProperty('EDITOR_STRUCTURAL_TRIPS'),enabledRaw=properties.getProperty('EDITOR_STRUCTURAL_IMMEDIATE_TRIPS');
+  if(raw===null&&enabledRaw===null)return null;
+  let trips,enabled;try{trips=JSON.parse(raw);enabled=JSON.parse(enabledRaw);}catch(_){throw Error('Structural editor scope is not configured');}
+  if(!Array.isArray(trips)||trips.length>100||new Set(trips).size!==trips.length||trips.some(trip=>typeof trip!=='string'||trip==='demo'||!/^[a-z][a-z0-9-]{0,79}$/.test(trip))||!enabled||typeof enabled!=='object'||Array.isArray(enabled)||Object.keys(enabled).some(trip=>!trips.includes(trip))||Object.values(enabled).some(value=>typeof value!=='boolean'))throw Error('Structural editor scope is not configured');
+  return {trips,enabled};
+}
 function editorBook_(trip) {
   const properties = editorOwner_();
-  const allowed = JSON.parse(properties.getProperty('EDITOR_TRIPS') || '[]');
-  if (!Array.isArray(allowed) || !allowed.includes(trip) || !/^[a-z][a-z0-9-]{0,79}$/.test(trip)) throw new Error('Trip is not enabled for scheduling');
+  const allowed = JSON.parse(properties.getProperty('EDITOR_TRIPS') || '[]'),scope=editorStructuralScope_(properties);
+  if (!Array.isArray(allowed) || !(allowed.includes(trip)||scope?.trips.includes(trip)) || !/^[a-z][a-z0-9-]{0,79}$/.test(trip)) throw new Error('Trip is not enabled for scheduling');
   const configured=JSON.parse(properties.getProperty('TABLE_TRIPS')||'{}')[trip];
   if(configured?.sourceFormat==='normalized-entity-tables-v1'){
     if(typeof entityTableConfig_!=='function')throw Error('Compact editor reader upgrade is required');
-    const rootConfig=entityTableConfig_(trip),book=SpreadsheetApp.openById(rootConfig.workbook),structural=properties.getProperty('EDITOR_COMPACT_MODE')==='structural';
+    const rootConfig=entityTableConfig_(trip),book=SpreadsheetApp.openById(rootConfig.workbook),structural=properties.getProperty('EDITOR_COMPACT_MODE')==='structural'&&(!scope||scope.trips.includes(trip));
     if(structural&&(typeof EntityStructural==='undefined'||typeof entityTableScheduleContext_!=='function'||properties.getProperty('EDITOR_STRUCTURAL_READER_READY')!=='true'))throw Error('Structural reader/coordinator cutover is not reviewed');
     const context=structural&&book.getSheetByName('Schedule History')?entityTableScheduleContext_(trip,rootConfig,JSON.parse(properties.getProperty('EDITOR_EDITORS')||'[]')):null;
     const config=context?context.config:rootConfig,manifestTable=entityTableBatch_(config.workbook,[config.manifestSheet])[config.manifestSheet];
     const description=EntityTimeSchedule.source.describe(manifestTable,config.manifestDigest);
     if(!description.manifest.physical||description.manifest.trip!==trip)throw Error('Compact editor source is not prepared');
-    return {id:config.workbook,book,trip,table:true,entity:true,structural,rootConfig,config,domains:Object.keys(description.manifest.physical.groups),policy:properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS')==='true'};
+    return {id:config.workbook,book,trip,table:true,entity:true,structural,rootConfig,config,domains:Object.keys(description.manifest.physical.groups),policy:editorPublicFlightDetails_(properties,trip)};
   }
   const config=typeof tableConfig_==='function'?tableConfig_(trip):null;
-  if(config){const book=SpreadsheetApp.openById(config.workbook),tab=book.getSheetByName('Plan');if(!tab)throw new Error('Plan tab missing');return {id:config.workbook,book,tab,trip,table:true,policy:(trip==='demo'?(properties.getProperty('EDITOR_DEMO_PUBLIC_FLIGHT_DETAILS')||properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS')):properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS'))==='true'};}
+  if(config){const book=SpreadsheetApp.openById(config.workbook),tab=book.getSheetByName('Plan');if(!tab)throw new Error('Plan tab missing');return {id:config.workbook,book,tab,trip,table:true,policy:editorPublicFlightDetails_(properties,trip,true)};}
   const registry = Sheets.Spreadsheets.Values.get(EDITOR_REGISTRY, "'Trip Registry'!A:G").values || [];
   if (JSON.stringify(registry[0]) !== JSON.stringify(['Slug','Trip code','Name (EN)','Name (中文)','Flag','Time zone','Spreadsheet ID'])) throw new Error('Registry headers changed');
   const entries = registry.slice(1).filter(row => row[0] === trip);
   if (entries.length !== 1 || !/^[A-Za-z0-9_-]{20,100}$/.test(entries[0][6])) throw new Error('Trip Registry mapping unavailable');
   const book = SpreadsheetApp.openById(entries[0][6]), tab = book.getSheetByName('Website Data');
   if (!tab) throw new Error('Website Data tab missing');
-  return {id:entries[0][6],book,tab,trip,policy:properties.getProperty('EDITOR_PUBLIC_FLIGHT_DETAILS') === 'true'};
+  return {id:entries[0][6],book,tab,trip,policy:editorPublicFlightDetails_(properties,trip)};
 }
 function editorAdapter_(book){return book.structural?{describe:source=>Object.assign({},EntityStructural.planner.describe(source,{now:Date.now(),publicFlightDetails:book.policy}),{mode:'flexible'})}:book.entity?EntityTimeSchedule.factory(Date.now(),{publicFlightDetails:book.policy}):book.table?TableSchedule.factory(Date.now(),{publicFlightDetails:book.policy}):ImmediateSchedule.factory(book.trip||'',book.policy);}
 function editorRows_(book) {
@@ -97,7 +116,7 @@ function editorHttpRequest_(e) {
   }else if(value.action==='timeChoices'){
     editorHttpExact_(value,['v','action','request']);
     editorHttpExact_(value.request,['v','trip','before','id','minutes']);
-    const r=value.request;if(r.v!==1||r.trip!=='demo'||typeof r.before!=='string'||!(/^[a-f0-9]{64}$/).test(r.before)||typeof r.id!=='string'||r.id.length<1||r.id.length>160||!Number.isSafeInteger(r.minutes)||r.minutes<1||r.minutes>1439)throw Error('invalid_request');
+    const r=value.request;if(r.v!==1||typeof r.trip!=='string'||!(/^[a-z][a-z0-9-]{0,79}$/).test(r.trip)||typeof r.before!=='string'||!(/^[a-f0-9]{64}$/).test(r.before)||typeof r.id!=='string'||r.id.length<1||r.id.length>160||!Number.isSafeInteger(r.minutes)||r.minutes<1||r.minutes>1439)throw Error('invalid_request');
   }else if(['configureDemo','prepareDemo','activateDemo'].includes(value.action)){
     editorHttpExact_(value,['v','action','request']);
     editorHttpExact_(value.request,['v','trip','attempt']);
@@ -114,10 +133,11 @@ function editorHttpRequest_(e) {
       if(request.action.kind!=='apply'||!Array.isArray(request.action.operations)||!request.action.operations.length||request.action.operations.length>100)throw Error('invalid_request');
       const ids=[];
       for(const operation of request.action.operations){
-        editorHttpExact_(operation,operation&&operation.kind==='time'?['id','kind','date','start','minutes']:['id','kind']);
+        const targeted=operation&&(operation.kind==='time'||operation.kind==='restore'&&['date','start','minutes'].some(key=>Object.prototype.hasOwnProperty.call(operation,key)));
+        editorHttpExact_(operation,targeted?['id','kind','date','start','minutes']:['id','kind']);
         if(typeof operation.id!=='string'||operation.id.length<1||operation.id.length>160||ids.includes(operation.id)||!['time','skip','restore'].includes(operation.kind))throw Error('invalid_request');
         ids.push(operation.id);
-        if(operation.kind==='time'&&(typeof operation.date!=='string'||!(/^\d{4}-\d{2}-\d{2}$/).test(operation.date)||typeof operation.start!=='string'||!(/^(?:[01]\d|2[0-3]):[0-5]\d$/).test(operation.start)||!Number.isSafeInteger(operation.minutes)||operation.minutes<1||operation.minutes>1439))throw Error('invalid_request');
+        if(targeted&&(typeof operation.date!=='string'||!(/^\d{4}-\d{2}-\d{2}$/).test(operation.date)||typeof operation.start!=='string'||!(/^(?:[01]\d|2[0-3]):[0-5]\d$/).test(operation.start)||!Number.isSafeInteger(operation.minutes)||operation.minutes<1||operation.minutes>1439))throw Error('invalid_request');
       }
     }
   }
@@ -143,7 +163,7 @@ function doPost(e) {
     else if(input.action==='choices'){
       const model=getImmediateEditor(input.trip);
       // Prepared windows are candidates, not approval of a move or route.
-      result={sourceRevision:model.sourceRevision,mode:model.mode,fixed:model.fixed,stops:model.stops,plan:model.plan};
+      result={sourceRevision:model.sourceRevision,mode:model.mode,fixed:model.fixed,stops:model.stops,plan:model.plan,...(model.evidenceMode?{evidenceMode:model.evidenceMode}:{}),...(Array.isArray(model.warnings)?{warnings:model.warnings}:{})};
     }else result=saveImmediateEditor(input.request);
     return editorHttpJson_({v:1,ok:true,result});
   }catch(error){
@@ -211,6 +231,8 @@ function editorProtectedTabs_(book){
 }
 function editorImmediateEnabled_(props,trip) {
   if(props.getProperty('EDITOR_IMMEDIATE_ENABLED')!=='true')return false;
+  let scope;try{scope=editorStructuralScope_(props);}catch(_){return false;}
+  if(scope?.trips.includes(trip))return scope.enabled[trip]===true;
   const raw=props.getProperty('EDITOR_IMMEDIATE_TRIPS');
   // Preserve existing reviewed installations until they adopt per-trip gates.
   if(raw===null||raw===undefined||raw==='')return true;
@@ -223,6 +245,14 @@ function editorImmediateGuard_(book) {
   if(book.trip==='demo'&&props.getProperty('EDITOR_IMMEDIATE_TRIPS')){
     if(typeof demoEnrollmentActivationGuard_!=='function')throw Error('Reviewed demo activation is required');
     demoEnrollmentActivationGuard_();
+  }
+  if(book.structural){
+    // Repeat the complete guard at every existing transaction boundary, using
+    // one metadata request instead of fetching each tab's native protections.
+    if(typeof entityTableScheduleGuard_!=='function')throw new Error('Structural protection guard is unavailable');
+    const allowed=JSON.parse(props.getProperty('EDITOR_EDITORS')||JSON.stringify([props.getProperty('EDITOR_OWNER')]));
+    entityTableScheduleGuard_(book.id,editorProtectedTabs_(book),allowed);
+    return;
   }
   for(const name of editorProtectedTabs_(book)){
     const tab=book.book.getSheetByName(name);

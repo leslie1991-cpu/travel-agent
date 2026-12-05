@@ -3,6 +3,14 @@
 Leslie approved this principle: **make routine changes easy, make changes
 reversible, and ask only when there is a meaningful unresolved decision.**
 
+Collect routine website changes into a local batch under the
+[standing website rule](../AGENTS.md#standing-website-publication-authorization).
+When Leslie says “publish” or “deploy”, run required release checks once for the
+batch, publish to the existing Cloudflare host and verify live output without
+another confirmation. Keep unrelated experiments out of the release. Required
+release checks remain in force; report their exact blockers rather than asking
+again for scope that Leslie already authorised.
+
 Follow [orchestration and continuous execution](../AGENTS.md#orchestration-and-continuous-execution):
 delegate independent work in parallel and continue unblocked work while resolving
 a genuine fork. Routine checkpoints are not reasons to stop.

@@ -18,6 +18,44 @@ assert.throws(()=>feed.reviewedMigration(first,first,baseline,review,options),/l
 assert.throws(()=>feed.reviewedMigration(first,second,baseline,review,{...options,now:now+3600000}),/stale/);
 const altered=clone(second);altered.tabs.Plan[1][altered.tabs.Plan[0].indexOf('Note')]='Unreviewed concurrent edit';assert.throws(()=>feed.reviewedMigration(first,altered,baseline,review,options),/content changed/);
 const finance=clone(first);finance.linkedFinance.byCategory.Flights+=1;const financeAfter=feed.read(finance,options),financeReview=reviewFor(financeAfter);assert.throws(()=>feed.reviewedMigration(finance,{...clone(finance),retrievedAt:second.retrievedAt},baseline,financeReview,options),/Protected booking\/finance/);
+// Owner review can append exact digest-pinned flights, never rewrite existing
+// passenger, receipt, hotel, document or finance records along the way.
+const addedFlight={date:'2099-01-04',label:'4 January 2099',number:'ZZ103',route:'Sample Airport → Example Airport',routeZh:'样本机场 → 示例机场',scope:'post-trip',travellers:[{id:'example-return',en:'Example return traveller',zh:'示例返程旅客',seat:'12A',cabin:'Economy',ticket:'https://example.org/new-ticket.pdf'}]};
+function flightCandidate(edit=()=>{}){
+ const candidate=clone(changed),row=candidate.find(r=>r[11]==='bookings'),bookings=JSON.parse(row[12]);bookings.flights.push(clone(addedFlight));edit(bookings);row[12]=JSON.stringify(bookings);
+ const one=envelope(candidate,first.retrievedAt),two={...clone(one),retrievedAt:second.retrievedAt},result=feed.read(one,options),decision=reviewFor(result);
+ decision.flightAdditions=[{date:addedFlight.date,number:addedFlight.number,digest:digest(addedFlight)}];return{one,two,result,decision};
+}
+const addition=flightCandidate();
+assert.deepEqual(feed.reviewedMigration(addition.one,addition.two,baseline,addition.decision,options),feed.read(addition.two,options));
+const noAdditionReview=clone(addition.decision);delete noAdditionReview.flightAdditions;
+assert.throws(()=>feed.reviewedMigration(addition.one,addition.two,baseline,noAdditionReview,options),/Protected booking\/finance/,'Appending a flight requires explicit addition review');
+for(const mutate of [
+ r=>r.flightAdditions=[],r=>r.flightAdditions=null,r=>r.flightAdditions[0].extra=true,
+ r=>r.flightAdditions.push(clone(r.flightAdditions[0])),r=>r.flightAdditions[0].date='2099-02-30',
+ r=>r.flightAdditions[0].number='',r=>r.flightAdditions[0].digest='not-a-digest'
+]){const bad=clone(addition.decision);mutate(bad);assert.throws(()=>feed.validateMigrationReview(bad),'Malformed addition reviews remain rejected');}
+for(const mutate of [r=>r.flightAdditions[0].digest='a'.repeat(64),r=>r.flightAdditions[0].number='ZZ104',r=>r.flightAdditions[0].date='2099-01-05']){
+ const bad=clone(addition.decision);mutate(bad);assert.throws(()=>feed.reviewedMigration(addition.one,addition.two,baseline,bad,options),/Reviewed (?:appended flight content|flight (?:date|number)) changed/);
+}
+for(const[edit,message]of [
+ [b=>b.flights[0].travellers[0].seat='99F',/Protected existing flight/],
+ [b=>b.flights[0].travellers[0].ticket='https://example.org/replaced-ticket.pdf',/Protected existing flight/],
+ [b=>b.flights.reverse(),/Protected existing flight/],
+ [b=>b.flights.shift(),/exact appended additions/],
+ [b=>b.flights.push({...clone(addedFlight),number:'ZZ104'}),/exact appended additions/],
+ [b=>b.hotel.voucher='https://example.org/replaced-voucher.pdf',/Protected nonflight booking/],
+ [b=>b.documents.pop(),/Protected nonflight booking/],
+ [b=>b.paymentReceipts[0].total+=1,/Protected nonflight booking/]
+]){const bad=flightCandidate(edit);assert.throws(()=>feed.reviewedMigration(bad.one,bad.two,baseline,bad.decision,options),message,'Addition review cannot authorize unrelated booking changes');}
+assert.throws(()=>flightCandidate(b=>{b.flights.at(-1).date=b.flights[0].date;b.flights.at(-1).number=b.flights[0].number;}),/Duplicate stable itinerary identifier/,'An added flight cannot duplicate an existing identity');
+const changedFinance=clone(addition.one);changedFinance.linkedFinance.byCategory.Flights+=1;
+const changedFinanceResult=feed.read(changedFinance,options),changedFinanceReview=reviewFor(changedFinanceResult);changedFinanceReview.flightAdditions=clone(addition.decision.flightAdditions);
+assert.throws(()=>feed.reviewedMigration(changedFinance,{...clone(changedFinance),retrievedAt:second.retrievedAt},baseline,changedFinanceReview,options),/Protected booking\/finance/);
+assert.throws(()=>feed.reviewedMigration(addition.one,addition.one,baseline,addition.decision,options),/later and independent/);
+assert.throws(()=>feed.reviewedMigration(addition.one,addition.two,baseline,addition.decision,{...options,now:now+3600000}),/stale/);
+const racingAddition=clone(addition.two);const flightHeader=racingAddition.tabs.Flights[0];racingAddition.tabs.Flights.at(-1)[flightHeader.indexOf('Route')]='Unreviewed changed route';
+assert.throws(()=>feed.reviewedMigration(addition.one,racingAddition,baseline,addition.decision,options),/content changed/);
 const source=fs.readFileSync(require.resolve('../table-feed/SourceMigration.gs'),'utf8');
 function runtime({failStateWrite=false,failMarkerWrite=false,archivePrivate=true,layout=first.manifestTable,privateReview=false,staleStateCapture=false,duplicate=false,reviewOwner='owner@example.test',reviewEditors=[],reviewAccess='private',raceReview=false,mutateReview=r=>r,storedBaseline=baseline,installed=true,sourceFirst=first,sourceSecond=second}={}){
  const chosen=mutateReview(clone(review)),config={manifestDigest:storedBaseline.source.manifestDigest,workbook:book,manifestSheet:'Source layout'},props={TABLE_TRIPS:JSON.stringify({example:config})},initial=JSON.stringify(feed.state(storedBaseline)),state={text:initial,archives:[],reads:0,reviewReads:0};
@@ -30,6 +68,10 @@ function runtime({failStateWrite=false,failMarkerWrite=false,archivePrivate=true
  const context=vm.createContext({TableFeed:{...feed,reviewedMigration:(a,b,old,r,o)=>feed.reviewedMigration(a,b,old,r,{...o,now})},...(installed?{tableInstalledMigration_:()=>clone(review)}:{}),PropertiesService:{getScriptProperties:()=>properties},tableConfig_:()=>JSON.parse(props.TABLE_TRIPS).example,tableBatch_:()=>({'Source layout':layout}),tableReadConfig_:()=>clone(state.reads++%2===0?sourceFirst:sourceSecond),tablePolicy_:()=>true,DriveApp:{Access:{PRIVATE:'private'}},MimeType:{PLAIN_TEXT:'text/plain'}});vm.runInContext(source,context);
  return {state,props,initial,run:()=>context.tableReviewedMigration_('example',file,clone(JSON.parse(state.text)))};
 }
+const additiveRuntime=runtime({privateReview:true,installed:false,layout:addition.one.manifestTable,sourceFirst:addition.one,sourceSecond:addition.two,mutateReview:()=>clone(addition.decision)});
+assert.equal(additiveRuntime.run().revision,addition.result.revision,'Private owner-reviewed additions flow through the unchanged Google migration transaction');
+assert.equal(additiveRuntime.state.archives.length,2);assert.deepEqual(JSON.parse(additiveRuntime.state.archives[1].text),addition.decision,'The exact additive-flight approval is archived');
+assert.equal(additiveRuntime.run(),null,'Consumed additive review is idempotent');
 const good=runtime();assert.equal(good.run().revision,after.revision);assert.equal(good.state.archives.length,2);assert.equal(good.state.archives[0].text,good.initial);assert.deepEqual(JSON.parse(good.state.archives[1].text),review);assert.equal(JSON.parse(good.props.TABLE_TRIPS).example.manifestDigest,review.afterManifest);assert.equal(good.run(),null,'Installed review is idempotent');
 const waiting=runtime({layout:before.manifestTable});assert.equal(waiting.run(),null);assert.equal(waiting.state.text,waiting.initial);assert.equal(waiting.state.reads,0);
 for(const [settings,message]of [[{failStateWrite:true},/write failed/],[{failMarkerWrite:true},/marker failed/],[{archivePrivate:false},/archive_unverified/]]){

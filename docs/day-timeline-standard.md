@@ -4,6 +4,10 @@ Use the approved Uji layout in the shared renderer: one continuous rail, an icon
 inside every circle, common clock pills, compact activity cards with durations,
 expandable transfer details, meals and one final overnight hotel endpoint.
 Keep the existing flight and hotel components and all original trip content.
+The first exactly matched hotel activity uses the shared hotel disclosure; the
+final return links back to it. If no activity matches, keep that disclosure at
+the endpoint. Follow hotel-widget-standard.md; never substitute a generic
+sightseeing card for a resolved stay.
 Use sentence case, restrained padding and bilingual labels.
 
 ## Prepared timing data

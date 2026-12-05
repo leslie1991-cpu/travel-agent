@@ -4,5 +4,7 @@
 /.private/
 /.env
 /.env.*
+/cloudflare-dist/
+/.cloudflare-stage-*/
 *.tar.gz
 table-feed/generated/

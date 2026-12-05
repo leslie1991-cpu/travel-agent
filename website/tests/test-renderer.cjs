@@ -18,6 +18,37 @@ function sourceForFunction(name) {
   return script.slice(match.index, next ? match.index + match[0].length + next.index : script.length);
 }
 
+{
+ const flights=[
+  {number:'DAY1',date:'2099-01-02'},
+  {number:'PRE',date:'2099-01-01',scope:'pre-trip'},
+  {number:'EARLIER',date:'2099-01-01'},
+  {number:'POST',date:'2099-01-03',scope:'post-trip'},
+  {number:'DAY2',date:'2099-01-03'},
+  {number:'SAME',date:'2099-01-02',scope:'pre-trip'}
+ ];
+ const tripData={sections:{bookings:{flights}}},before=JSON.stringify(tripData);
+ const ctx=renderer(['flightCards'],{tripData,flightHeading:f=>f.number,flightTime:f=>f.date});
+ for(const language of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=language;
+  const first=ctx.flightCards('2099-01-02',undefined,'',{includePreTrip:true});
+  assert.ok(first.indexOf('>PRE<')<first.indexOf('>DAY1<'),'Pre-trip connection appears before Day 1 flight');
+  assert.match(first,/2099-01-01/,'Connection retains its actual date');
+  assert.doesNotMatch(first,/>EARLIER<|>POST<|>DAY2</,'Only explicitly pre-trip earlier flights join Day 1');
+  assert.equal((first.match(/>SAME</g)??[]).length,1,'Same-day pre-trip flight is not duplicated');
+  assert.doesNotMatch(ctx.flightCards('2099-01-03'),/>PRE<|>DAY1</,'Other days retain exact-date filtering');
+  const last=ctx.flightCards('2099-01-02',undefined,'',{includePostTrip:true});
+  assert.ok(last.indexOf('>DAY1<')<last.indexOf('>POST<'),'Final-day flight is followed by the later post-trip connection');
+  assert.doesNotMatch(last,/>DAY2<|>PRE<|>EARLIER</,'Only explicitly post-trip later flights join the final day');
+  assert.equal((ctx.flightCards('2099-01-03',undefined,'',{includePostTrip:true}).match(/>POST</g)??[]).length,1,'Same-day post-trip flight is never duplicated');
+  assert.equal((ctx.flightCards().match(/flight-summary/g)??[]).length,flights.length,'Bookings retains every flight once');
+  assert.doesNotMatch(ctx.flightCards('2099-01-02','DAY1','',{includePreTrip:true}),/>PRE</,'Booking flight-number filter remains exact');
+ }
+ assert.equal(JSON.stringify(tripData),before,'Day 1 selection preserves source records and order');
+ assert.match(sourceForFunction('show'),/flightCards\(current.date,undefined,'',\{includePreTrip:day===trip.findIndex/,'Only Day 1 opts into pre-trip connections');
+ assert.match(sourceForFunction('show'),/includePostTrip:day===trip.length-1/,'Only the final day opts into post-trip connections');
+}
+
 function sourceForConst(name) {
   const match = script.match(new RegExp('^const ' + name + '=[^\\n]+', 'm'));
   assert.ok(match, 'Renderer constant missing: ' + name);
@@ -36,8 +67,39 @@ function renderer(functions, additions = {}, language = 'en') {
   context.dinnerVoteStates=new Map();
   context.flightCheckInStates=new Map();
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['scheduleEditorUrl','scheduleStopDate','scheduleDateSupported','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
+}
+
+// Missing flight times retain the shared date/time slot in both languages.
+{
+ const flight={date:'2099-01-02',label:'2 Jan 2099'},original=JSON.stringify(flight);
+ for(const language of ['en','zh-Hans']){
+  const ctx=renderer(['flightTime','formatTimes'],{panel:{addEventListener(){}}},language),missing=ctx.flightTime(flight);
+  assert.match(missing,/ · <span class="flight-missing"/);
+  assert.ok(missing.includes(language==='en'?'Time missing':'时间缺失'));
+  const recorded=ctx.flightTime({...flight,time:'13:40–18:35'});
+  assert.doesNotMatch(recorded,/flight-missing/);
+  assert.ok(recorded.includes(language==='en'?'01:40pm–06:35pm':'13:40–18:35'));
+ }
+ assert.equal(JSON.stringify(flight),original,'Missing display never fills source data');
+ // Exercise both real card branches and both view call paths, rather than only
+ // the formatter: a newly added incomplete flight must keep the same slots.
+ for(const carrier of ['ZZ','YY','XX'])for(const passengers of [[],[{en:'Example passenger',zh:'示例旅客'}]]){
+  const flights=[{...flight,number:carrier+'100',route:'Origin → Destination',routeZh:'起点 → 终点',time:'13:40–18:35',travellers:passengers},{...flight,number:carrier+'101',route:'Origin → Destination',routeZh:'起点 → 终点',travellers:passengers}];
+  const tripData={sections:{bookings:{flights}}},before=JSON.stringify(tripData);
+  for(const language of ['en','zh-Hans']){
+   const ctx=renderer(['flightCards','flightPassenger','flightCabin','flightHeading','flightTime','formatTimes','lineIcon','documentLink','externalUrl'],{tripData,panel:{addEventListener(){}}},language);
+   for(const date of [undefined,flight.date]){
+    const cards=ctx.flightCards(date),times=[...cards.matchAll(/<span class="flight-time">([\s\S]*?)<\/span>/g)].map(m=>m[1]);
+    assert.equal(times.length,2,'Both day and Bookings cards retain one date/time line per flight');
+    assert.ok(times[0].includes(language==='en'?'01:40pm–06:35pm':'13:40–18:35'));
+    assert.match(times[1],/ · <span class="flight-missing"/,'An incomplete flight retains the same time slot');
+    assert.ok(times[1].includes(language==='en'?'Time missing':'时间缺失'));
+   }
+  }
+  assert.equal(JSON.stringify(tripData),before,'All-airline card checks leave source untouched');
+ }
 }
 
 // Photo metadata and gallery-only sources move to one closed About disclosure.
@@ -279,7 +341,7 @@ function checkTripWeatherRange() {
  assert.match(sourceForFunction('overview'), /lineIcon\('pin'\)[\s\S]*overview-weather[\s\S]*lineIcon\('thermometer'\)/);
  assert.doesNotMatch(sourceForFunction('overview'), /Weather: |天气：/, 'Trip weather shows only the icon and temperature range');
  const todayPanel={innerHTML:'',querySelectorAll:()=>[],querySelector:()=>null};
- const overview=renderer(['overview','overviewRouteMap','mountOverviewRouteMap','tripWeatherRange','daytimeRange'],{
+ const overview=renderer(['overview','overviewRouteConfig','overviewMapPoints','overviewTransportMode','overviewPreparedMode','overviewRouteMap','mountOverviewRouteMap','tripWeatherRange','daytimeRange'],{
   map:null,panel:{},todayPanel,dateNav:{},dayHeading:{},selectView:()=>{},window:{scrollTo:()=>{}},
   activeTrip:{name:'Example',nameZh:'示例'},tripData:{sections:{overview:{places:['River · Coast','河畔 · 海岸']},route:{},arrival:{}}},
   trip:[{date:'2099-01-01',title:'Example',label:'Thu 1 Jan',summary:'Walk'}],localDate:'2098-01-01',
@@ -592,6 +654,12 @@ function checkFlightSeatPopup() {
  for(const language of ['en','zh-Hans']){
   doc.documentElement.lang=language;
   const content=ctx.flightSeatContent(flight,0);
+  const routeFixture={...flight,route:'Origin (T1) -> Destination (T2)',routeZh:'起点（T1）飞往终点（T2）',departureTerminal:'1'};
+  const routeBefore=JSON.stringify(routeFixture),normalized=ctx.flightSeatContent(routeFixture,0);
+  assert.ok(normalized.includes(language==='en'?'Origin (T1) → Destination (T2)':'起点 (T1) → 终点 (T2)'),'Seat popup uses the same route/terminal format as flight cards');
+  const addedTerminal=ctx.flightSeatContent({...flight,route:'Origin → Destination',routeZh:'起点飞终点',departureTerminal:'3'},0);
+  assert.ok(addedTerminal.includes(language==='en'?'Origin (T3) → Destination':'起点 (T3) → 终点'),'Recorded departure terminal is shown consistently in seat popup');
+  assert.equal(JSON.stringify(routeFixture),routeBefore,'Seat popup route formatting never changes the flight record');
   assert.ok(content.indexOf('data-seat="17A"')<content.indexOf('data-seat="17D"'),'Source groups determine seat order');
   assert.ok(content.indexOf('data-seat="17F"')<content.indexOf('data-seat="18A"'),'Only assigned row numbers are expanded');
   assert.equal((content.match(/class="seat-person is-assigned"/g)??[]).length,3);
@@ -683,6 +751,11 @@ function checkFlightFinanceAndJourneys() {
   for (const lang of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = lang;
     const cards = ctx.flightCards();
+    const headingFixture={number:'XY101',route:'Origin (T1) -> Destination (T2)',routeZh:'起点（T1）飞往终点（T2）',departureTerminal:'1'};
+    const headingBefore=JSON.stringify(headingFixture);
+    assert.equal(ctx.flightHeading(headingFixture),lang==='en'?'XY101 · Origin (T1) → Destination (T2)':'XY101 · 起点 (T1) → 终点 (T2)');
+    assert.equal(ctx.flightHeading({...headingFixture,route:'Origin → Destination',routeZh:'起点飞终点',departureTerminal:'3'}),lang==='en'?'XY101 · Origin (T3) → Destination':'XY101 · 起点 (T3) → 终点');
+    assert.equal(JSON.stringify(headingFixture),headingBefore,'Heading formatting preserves prepared flight data');
     assert.match(cards, /<details class="travel-doc flight-card">/);
     assert.doesNotMatch(cards, /<details[^>]*\bopen/);
     assert.equal((cards.match(/class="flight-party"/g) ?? []).length, 2, 'Case-insensitive references group once');
@@ -987,6 +1060,42 @@ function checkBookingStateProse() {
   assert.equal(JSON.stringify(source), before, 'Sentence case is a display rule, never a source rewrite');
 }
 
+function checkSharedHotelArrival(){
+ for(const variant of [
+  {key:'Historic-area stay',title:'Example Hotel East Street',displayName:['Example Hotel East Street','示例东街酒店']},
+  {key:'Example Hotel West Street',title:'Example Hotel West Street'},
+  {key:'Example Station Hotel',title:'Example Station Hotel',bookingHotel:true}
+ ]){
+  const date='2099-01-01',stop={id:'example-checkin',title:variant.title,titleZh:'示例酒店抵达',type:'Accomodation',typeZh:'住宿',time:'13:20–13:30',note:'Store luggage; early access unconfirmed.',noteZh:'寄存行李；提前入住待确认。'};
+  const day={date,lodging:variant.key+' · PREPAID',stops:[stop]},overlay={sourceId:stop.id,sourceOrder:1,timing:{start:'13:20',minutes:10}};
+  const data={days:[day],sections:{stays:{[variant.key]:{displayName:variant.displayName,bookingHotel:variant.bookingHotel}},route:{[date]:{stops:[overlay],journey:[{placement:'end',suggestedArrival:'20:00'}]}}},images:{},schedules:{}};
+  const ctx=renderer(['routeStop','timedStop','accommodationWidget','stayFor','stayName','overnightLabel','hotelEndpoint','stayWidget','timelineTime','timelineMarker','timelineIcon','lineIcon','formatTimes','readableParagraph','bookedFlightForStop','bookedHotelForStop'],{
+   tripData:data,trip:[day],stayDetails:()=>'<p>Shared hotel details</p>',stayAmenities:()=>'',journeyGroups:()=>'',routeLeg:()=>'',walkingDetails:()=>'',attractionGuide:()=>'',image:()=>''
+  });
+  const before=JSON.stringify(data);
+  for(const language of ['en','zh-Hans']){
+   ctx.document.documentElement.lang=language;
+   const localized=language==='en'?day:{...day,stops:[{...stop,title:stop.titleZh,type:stop.typeZh,note:stop.noteZh}]};
+   const arrival=ctx.routeStop(overlay,0,localized),endpoint=ctx.hotelEndpoint(localized);
+   assert.match(arrival,/class="day-overnight stay-widget"/,'All prepared hotel formats use the shared stay widget at arrival');
+   assert.doesNotMatch(arrival,/class="timed-stop-card"/);
+   assert.match(arrival,/datetime="13:20"/);assert.match(arrival,language==='en'?/10m/:/10分钟/);
+   assert.match(arrival,language==='en'?/Store luggage; early access unconfirmed/:/寄存行李；提前入住待确认/);
+   assert.match(endpoint,/#hotel-stay-2099-01-01/);assert.doesNotMatch(endpoint,/stay-widget/,'Hotel return links back without duplicating full details');
+   assert.equal(ctx.dayStayForStop({...stop,title:'Unrelated Hotel',titleZh:'另一酒店',sourceOrder:undefined,id:undefined},day),null,'Do not guess a hotel from its type alone');
+  }
+  assert.equal(JSON.stringify(data),before,'Hotel presentation never rewrites prepared source');
+  data.sections.route[date].stops.push({...overlay,timing:{start:'14:00',minutes:10}});
+  const repeat=ctx.routeStop(data.sections.route[date].stops[1],1,day);
+  assert.match(repeat,/hotel-activity-reference/);assert.match(repeat,/#hotel-stay-2099-01-01/);
+  assert.doesNotMatch(repeat,/timed-stop-card|stay-widget/,'Repeat hotel visits link to the standard widget without a generic or duplicate card');
+
+  data.sections.route[date].stops=[{...overlay,scheduleState:{skipped:true}}];
+  assert.match(ctx.hotelEndpoint(day),/stay-widget/,'A skipped check-in leaves full hotel details available at the endpoint');
+ }
+}
+checkSharedHotelArrival();
+
 function checkIncrementalHotelAndWalking() {
   const day = { date: '2099-01-01', stops: [
     { title: ['Example Hotel / Station', '示例车站酒店'], type: ['Accommodation', '住宿'], time: ['Check-in', '入住'], note: ['Adjoining rooms pending.', '相邻房间待确认。'] },
@@ -997,8 +1106,8 @@ function checkIncrementalHotelAndWalking() {
   const tripData = { sections: { route: { [day.date]: route }, bookings: { hotel } }, schedules: {}, images: {} };
   const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
     tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: value => value ? '<details>Step-free entrance</details>' : '', attractionGuide: () => '',
-    hotelCard: () => '<article class="test-hotel">Booking details</article>', stayFor: () => ({ bookingHotel: true }),
-    timedStop: (title, time, body) => '<details class="test-stop">'+title+body+'</details>'
+    hotelCard: () => '<article class="test-hotel">Booking details</article>', stayFor: () => ({ name:'Example Hotel / Station', bookingHotel: true }),trip:[day],overnightLabel:()=> 'Example Hotel (1/1)',
+    timedStop: (title, time, body,options) => '<details class="'+(options?.accommodation?'test-shared-stay':'test-stop')+'">'+title+body+'</details>'
   });
   const before = JSON.stringify({ day, tripData });
   for (const language of ['en', 'zh-Hans']) {
@@ -1018,7 +1127,7 @@ function checkIncrementalHotelAndWalking() {
     day.lodging = 'Example Hotel — PREPAID';
     const checkIn = ctx.routeStop(route.stops[0], 0, day);
     assert.doesNotMatch(checkIn, /test-hotel/, 'Linked booking details belong once at the overnight endpoint');
-    assert.match(checkIn, /test-stop/, 'Keep the check-in activity and its incremental notes');
+    assert.match(checkIn, /test-shared-stay/, 'First hotel arrival uses the shared stay component');
     assert.match(checkIn, language === 'en' ? /Adjoining rooms pending/ : /相邻房间待确认/);
     delete day.lodging;
   }
@@ -1055,6 +1164,12 @@ function checkCityGuide() {
   const region = { ...guide, id:'example-region', name:['Example Region','示例地区'], icon:'overview' };
   const topic = { ...guide, id:'example-craft', name:['Local craft','本地工艺'], shortName:['Craft','工艺'], icon:'pottery' };
   const config = { cityGuide:guide, regionGuide:region, topicGuides:[topic] }, before=JSON.stringify(config);
+  const extra = { ...guide, id:'example-food', name:['Local food','本地饮食'], icon:'food',
+    overview:['A fourth prepared article.','第四篇已准备文章。'], history:['The recipe has a regional history.','食谱具有地方历史。'],
+    culture:['Families share this dish.','家人共享这道菜。'], significance:['Its ingredients reflect the region.','食材体现当地特色。'],
+    knownFor:[['A local recipe','当地食谱']], facts:[['Traditions vary between towns.','各城镇传统有所不同。']],
+    sources:[{url:'https://example.org/food-history',label:['Food history','饮食历史']}] };
+  const extraConfig={...config,topicGuides:[topic,extra]},extraBefore=JSON.stringify(extraConfig);
   assert.equal(ctx.renderPlaceGuides(undefined),''); assert.equal(ctx.renderCityGuide(undefined),'');
   for(const language of ['en','zh-Hans']) {
     ctx.document.documentElement.lang=language;
@@ -1092,9 +1207,35 @@ function checkCityGuide() {
     assert.match(firstDay,/class="city-guide-extra"[^>]*aria-labelledby="place-guide-title-example-craft"/,'The third source article remains inside the second reading panel');
     for(const item of [guide,region,topic])assert.ok(firstDay.includes(item.name[language==='en'?0:1]),'All prepared reading content is retained');
     assert.equal((ctx.renderPlaceGuides(config).match(/ data-place-guide /g)??[]).length,3,'Later days keep three reading buttons');
+    const assertExtraContent=output=>{
+      const index=language==='en'?0:1;
+      assert.match(output,/class="city-guide-extra"[^>]*id="place-guide-panel-example-food"/,'A fourth article remains an accessible inline region, not a fourth button');
+      for(const field of ['name','overview','history','culture','significance'])assert.ok(output.includes(extra[field][index]),'Extra reading retains '+field+' in '+language);
+      for(const field of ['knownFor','facts'])assert.ok(output.includes(extra[field][0][index]),'Extra reading retains '+field+' in '+language);
+      assert.match(output,/https:\/\/example.org\/food-history/,'The additional article retains its own evidence link');
+      assert.ok(output.lastIndexOf('</button>')<output.indexOf('<section'),'Extra readings never interrupt the controls');
+      assert.doesNotMatch(output,/id="place-guide-trigger-example-food"/,'The fourth article does not create an unmatched or overflowing control');
+    };
+    const middleWithExtra=ctx.renderPlaceGuides(extraConfig);
+    assert.equal((middleWithExtra.match(/ data-place-guide /g)??[]).length,3,'A normal day with four source articles still has exactly three reading buttons');
+    assert.ok(middleWithExtra.indexOf('id="place-guide-panel-example-food"')>middleWithExtra.indexOf('id="place-guide-panel-example-craft"'),'Extra content follows the third article inside its panel');
+    assertExtraContent(middleWithExtra);
+    for(const boundary of [{firstDay:true},{lastDay:true}]){
+      const boundaryWithExtra=ctx.renderPlaceGuides(extraConfig,boundary);
+      assert.equal((boundaryWithExtra.match(/ data-place-guide /g)??[]).length,2,'A boundary day keeps two reading controls even with four source articles');
+      assert.equal((boundaryWithExtra.match(/data-launch-quiz/g)??[]).length,1,'The boundary quiz retains its first control');
+      for(const retained of [topic,extra])assert.ok(boundaryWithExtra.includes('class="city-guide-extra" id="place-guide-panel-'+retained.id+'"'),'Both additional boundary articles remain inline');
+      assertExtraContent(boundaryWithExtra);
+    }
     delete ctx.tripData.sections.overview.quiz;
     assert.equal((ctx.renderPlaceGuides(config,{firstDay:true}).match(/ data-place-guide /g)??[]).length,3,'Trips without a quiz retain every reading button');
     assert.equal((ctx.renderPlaceGuides(config,{lastDay:true}).match(/ data-place-guide /g)??[]).length,3,'Last-day no-quiz fallback retains the full reading row');
+    for(const boundary of [{},{firstDay:true},{lastDay:true}]){
+      const withoutQuiz=ctx.renderPlaceGuides(extraConfig,boundary);
+      assert.equal((withoutQuiz.match(/ data-place-guide /g)??[]).length,3,'No-quiz fallback has three buttons and retains additional source articles');
+      assert.doesNotMatch(withoutQuiz,/data-launch-quiz/);
+      assertExtraContent(withoutQuiz);
+    }
     assert.match(markup,/aria-controls="place-guide-panel-example-craft"/);
     assert.match(markup,/aria-labelledby="place-guide-trigger-example-craft"/);
     assert.doesNotMatch(markup,/<details class="city-guide"/, 'Expanded native details must not resize a button in the shared row');
@@ -1108,6 +1249,7 @@ function checkCityGuide() {
     ctx.togglePlaceGuide(buttons[2]); assert.ok(panels.every(item=>item.hidden));
   }
   assert.equal(JSON.stringify(config),before);
+  assert.equal(JSON.stringify(extraConfig),extraBefore,'Grouping additional reading articles never changes source content or ordering');
   ctx.document.documentElement.lang='en';
   assert.match(ctx.renderPlaceGuides({cityGuide:{...guide,name:['City <script>','示例城市']}}),/City &lt;script&gt;/);
   assert.match(sourceForFunction('show'), /renderPlaceGuides\(header,\{firstDay:/);
@@ -1288,6 +1430,48 @@ function checkTimelineIcons() {
  }
 }
 
+// Prepared endpoints expose only conservative per-stop navigation to the real
+// authenticated editor. Public controls never write source or create a mock save.
+{
+ const endpoint='https://script.google.com/macros/s/synthetic-owner-editor-deployment/exec',date='2099-01-01';
+ const stop={sourceId:'stable-stop-1',sourceOrder:1,type:['Attraction','景点'],title:['Retained garden','保留花园'],time:['15:00','15:00'],timing:{start:'15:00',minutes:30},photo:'photo',note:['Original note','原始备注']};
+ const day={date,stops:[{id:stop.sourceId,type:'Attraction',title:'Retained garden'}]},data={days:[day],sections:{overview:{scheduleEditor:{endpoint}},route:{[date]:{stops:[stop]}}},images:{photo:{path:'/images/example.jpg'}},schedules:{}};
+ for(const language of ['en','zh-Hans']){
+  const ctx=renderer(['routeStop','timedStop','scheduleStopActions','activityIcon','lineIcon','timelineMarker','timelineIcon','formatTimes','readableParagraph','bookedFlightForStop','bookedHotelForStop'],{activeTrip:{key:'sample'},tripData:data,trip:[day],image:()=>'<img src="/images/example.jpg">',walkingDetails:()=>'',attractionGuide:()=>'',journeyGroups:()=>'',routeLeg:()=>''},language),before=JSON.stringify(data);
+  const actions=ctx.scheduleStopActions(stop),links=[...actions.matchAll(/href="([^"]+)"/g)].map(match=>new URL(match[1].replaceAll('&amp;','&')));
+  assert.deepEqual(links.map(url=>url.searchParams.get('intent')),['time','skip']);
+  for(const url of links){assert.equal(url.origin,'https://script.google.com');assert.equal(url.searchParams.get('trip'),'sample');assert.equal(url.searchParams.get('stop'),stop.sourceId);assert.equal(url.searchParams.get('lang'),language==='en'?'en':'zh');assert.equal(url.searchParams.has('date'),false);}
+  assert.match(actions,/target="_blank" rel="noopener"/);assert.match(actions,language==='en'?/Change day or time/:/调整日期或时间/);assert.match(actions,language==='en'?/Skip for everyone/:/全组跳过/);
+  const active=ctx.routeStop(stop,0,day);assert.match(active,/class="schedule-card"/);assert.ok(active.indexOf('schedule-stop-tools')<active.indexOf('<details class="timed-stop-card">'),'Inset controls are siblings before the disclosure, not nested in its summary');assert.match(active,/Original note|原始备注/);
+  const skipped=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:true}},0,day);assert.match(skipped,/schedule-card schedule-skipped-card/);assert.match(skipped,language==='en'?/Add to day/:/加入当天/);assert.match(skipped,/intent=restore/);assert.doesNotMatch(skipped,/intent=skip|intent=time/);assert.match(skipped,/images\/example.jpg/);assert.match(skipped,/Original note|原始备注/);assert.ok(skipped.indexOf('schedule-stop-tools')<skipped.indexOf('<details class="skipped-stop">'));
+  for(const meal of ['lunch','dinner']){const tools=ctx.scheduleStopActions({...stop,type:'Food',meal});assert.match(tools,/intent=time/);assert.doesNotMatch(tools,/intent=skip|intent=restore/);assert.match(tools,language==='en'?/Change time/:/调整时间/);}
+  for(const invalid of [{...stop,sourceId:undefined},{...stop,sourceId:'bad&intent=skip'},{...stop,timing:undefined},{...stop,type:'Unknown'},{...stop,type:'Flight'},{...stop,type:'Transit'},{...stop,type:'Transfer'},{...stop,type:'Accommodation'},{...stop,type:'Hotel'},{...stop,sourcePart:1},{...stop,leg:{}},{...stop,guide:{bookingInfo:{status:'confirmed'}}},{...stop,type:'Food',meal:'lunch',scheduleState:{skipped:true}}])assert.equal(ctx.scheduleStopActions(invalid),'','Missing identities, unknown/fixed/booked activities and skipped meals never get false enabled tools');
+  delete data.sections.overview.scheduleEditor;assert.equal(ctx.scheduleStopActions(stop),'');const readOnly=ctx.routeStop(stop,0,day);assert.doesNotMatch(readOnly,/schedule-stop-tools|class="schedule-card"/);data.sections.overview.scheduleEditor={endpoint};
+  assert.equal(JSON.stringify(data),before,'Rendering controls never rewrites source data');
+ }
+ assert.match(html,/\.schedule-stop-tools\{[^}]*top:8px;right:8px/);assert.match(html,/\.schedule-stop-action\{[^}]*min-width:32px;min-height:32px/);assert.match(html,/\.schedule-stop-action svg\{width:16px;height:16px/);assert.match(html,/\.schedule-stop-action:focus-visible\{outline-offset:-3px/);
+ assert.match(sourceForFunction('dinnerOptions'),/editorStop:\{sourceId:dinner.id,type:'Food',meal:dinner.meal\?\?'dinner',timing:dinner.timing\}/,'Both full and missing-choice meal cards reuse time-only editor controls');
+ assert.doesNotMatch(sourceForFunction('scheduleStopActions'),/fetch\(|iframe|postMessage|localStorage|saveImmediateEditor/);
+ console.log('Prepared per-stop editor links passed: stable identities, bilingual time/skip/Add to day, inset sibling controls, source-only endpoint gate, meal time-only rules and conservative fixed/booked/unknown exclusions. Browser layout remains unverified.');
+}
+
+// Public planning copy is compact and source-owned. A known supported-date
+// boundary hides all edit links on frozen days, including meals and add-back.
+{
+ const endpoint='https://script.google.com/macros/s/synthetic-owner-editor-deployment/exec',date='2099-01-01',frozen='2099-01-02';
+ for(const language of ['en','zh-Hans']){
+  const stop={sourceId:'stable-visit',type:['Visit','游览'],title:['Garden','花园'],timing:{start:'15:00',minutes:30}},meal={id:'journey-lunch',type:'Food',meal:'lunch',timing:{start:'12:00',minutes:90}},data={days:[{date,stops:[{id:stop.sourceId}]}],sections:{overview:{scheduleEditor:{endpoint,evidenceMode:'planning',supportedDates:[date]}},route:{[date]:{stops:[stop],journey:[{meals:[meal]}]}}}};
+  const ctx=renderer(['scheduleEditorAction','scheduleStopActions','lineIcon'],{activeTrip:{key:'sample'},tripData:data},language),before=JSON.stringify(data),notice=ctx.scheduleEditorAction(date);
+  assert.match(notice,language==='en'?/Planning times · opening hours and travel unverified/:/规划时间 · 开放时间及交通尚未核实/);assert.match(notice,/Adjust schedule|调整时间与日期/);assert.doesNotMatch(notice,/weather|border|<aside/);
+  const frozenNotice=ctx.scheduleEditorAction(frozen);assert.match(frozenNotice,/schedule-planning-note/);assert.doesNotMatch(frozenNotice,/<a/,'Frozen day notice does not expose a day edit action');
+  assert.match(ctx.scheduleStopActions(stop),/intent=time/,'Stable canonical identity resolves its supported date');assert.match(ctx.scheduleStopActions(meal),/intent=time/,'Journey meal identity resolves its supported date');
+  assert.equal(ctx.scheduleStopActions(stop,frozen),'');assert.equal(ctx.scheduleStopActions({...stop,scheduleState:{skipped:true}},frozen),'');assert.equal(ctx.scheduleStopActions({...meal,id:'missing-meal'}),'','Unknown date does not bypass a declared date boundary');
+  data.sections.overview.scheduleEditor.supportedDates=[frozen];assert.equal(ctx.scheduleStopActions(stop),'');assert.equal(ctx.scheduleStopActions(meal),'');data.sections.overview.scheduleEditor.supportedDates=[date];
+  data.sections.overview.scheduleEditor.evidenceMode='verified';assert.doesNotMatch(ctx.scheduleEditorAction(date),/schedule-planning-note/);data.sections.overview.scheduleEditor.evidenceMode='planning';assert.equal(JSON.stringify(data),before);
+ }
+ assert.match(sourceForFunction('show'),/scheduleEditorAction\(current.date\)/,'Day view includes the same source-owned action and planning notice as About');
+}
+
 function checkTravelAtlasAbout() {
   for (const language of ['en', 'zh-Hans']) {
     const panel = { innerHTML: '' }, menu = { open: true }, visibility = {};
@@ -1429,7 +1613,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   });
   const stop = { title: ['Optional garden', '可选花园'], type: ['Attraction', '景点'], time: ['Afternoon', '下午'],
     note: ['Keep the original details.', '保留原有详情。'], optional: true, timing: { start: '14:00', minutes: 90 } };
-  const group = { meals: [{ title: ['Lunch nearby', '附近午餐'], note: ['Restaurant pending.', '餐厅待选。'],
+  const group = { meals: [{ id:'example-lunch',kind:'lunch',title: ['Lunch nearby', '附近午餐'], note: ['Restaurant pending.', '餐厅待选。'],
     placement: 'after', timing: { start: '12:00', minutes: 45 } }] };
   for (const lang of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = lang;
@@ -1440,8 +1624,19 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
     assert.doesNotMatch(html, /Afternoon|下午/);
     const meal = ctx.journeyMeals(group, 'after');
     assert.match(meal, /datetime="12:00"/); assert.match(meal, /data-timeline-icon="food"/);
-    assert.match(meal, /45/); assert.doesNotMatch(meal, /<details[^>]*\bopen/);
+    assert.match(meal, /45/); assert.match(meal,lang==='en'?/Food choices/:/美食选择/);assert.match(meal,lang==='en'?/Restaurant choices missing/:/餐厅选项缺失/);assert.doesNotMatch(meal,/data-dinner-choice|data-dinner-ballot/,'Missing restaurants never create a fake ballot');assert.doesNotMatch(meal, /<details[^>]*\bopen/);
     assert.equal(ctx.journeyMeals(group, 'before'), '');
+    const date='2099-01-01',poll={id:'example-lunch',meal:'lunch',intro:['Pick lunch.','选择午餐。'],origin:['Example hotel','示例酒店'],directionLabel:['Directions','路线'],suggestedStart:'12:00',timing:{start:'12:00',minutes:45},groups:[[['Local','本地菜'],Array.from({length:3},(_,i)=>({id:'example-option-'+i,name:['Restaurant '+i,'餐厅 '+i],dish:['Lunch dish','午餐菜式'],queue:['Queue unverified','排队待核实'],source:'https://example.org/restaurant-'+i}))]]};
+    ctx.tripData.sections.route[date]={lunch:poll,journey:[group]};ctx.externalUrl=value=>value;ctx.mapsDirections=()=> 'https://example.org/directions';
+    const withOptions=ctx.journeyMeals(group,'after',date);
+    assert.equal((withOptions.match(/class="dinner-option"/g)??[]).length,3,'Journey lunch uses all three prepared food choices');
+    assert.doesNotMatch(withOptions,/Restaurant choices missing|餐厅选项缺失/);
+    assert.match(withOptions,/data-dinner-disclosure="lunch:2099-01-01"/,'Journey lunch keeps its separate meal ballot identity');
+    delete ctx.tripData.sections.route[date];
+    const breakfast={meals:[{id:'example-breakfast',kind:'breakfast',title:['Breakfast at the station','车站早餐'],note:['Before the train.','乘车前用餐。'],placement:'after',timing:{start:'08:00',minutes:30}}]};
+    const breakfastMarkup=ctx.journeyMeals(breakfast,'after',date);assert.match(breakfastMarkup,lang==='en'?/Breakfast at the station/:/车站早餐/);assert.doesNotMatch(breakfastMarkup,/Restaurant choices missing|餐厅选项缺失|>Dinner</,'Breakfast is not turned into a dinner poll');
+
+
   }
 }
 
@@ -1783,13 +1978,98 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  }
  assert.equal(JSON.stringify(ctx.tripData),before,'Skipped rendering and moved reference never mutate source');
  const panel=renderer(['routePanel','movedStopReferences'],{trip:[{date}],mapPanel:()=>'<div>Saved map</div>',dailyWalking:()=>'',link:()=>'',routeStop:()=>'',journeyGroups:()=>'',dinnerOptions:()=>'',hotelEndpoint:()=>''});
- const output=panel.routePanel({scheduleAdjusted:true,map:{},stops:[]},{date});assert.match(output,/Original route reference/);assert.match(output,/journey maps/);assert.match(output,/Saved map/);
- console.log('Flexible renderer states passed: retained dotted skipped disclosure, immutable original-day references, stale aggregate suppression and labelled original map context in both languages. Browser geometry remains unverified.');
+ const output=panel.routePanel({scheduleAdjusted:true,map:{},stops:[]},{date});assert.doesNotMatch(output,/original-route|Original route reference|journey maps/);assert.match(output,/Saved map/,'Adjusted days keep the active daily map visible');
+ console.log('Flexible renderer states passed: retained dotted skipped disclosure, immutable original-day references, stale aggregate suppression and visible current-day map context in both languages. Browser geometry remains unverified.');
 }
 
 {
- let calls=0;const disclosure={open:false,addEventListener(event,handler){assert.equal(event,'toggle');this.toggle=handler;}};
- const ctx=renderer(['mountDayMap'],{panel:{querySelector:()=>disclosure},showMap:()=>{calls++;}});
- ctx.mountDayMap({},'2099-01-01',true);assert.equal(calls,0,'Original route map initializes only at visible dimensions');disclosure.open=true;disclosure.toggle();assert.equal(calls,1);disclosure.open=false;disclosure.toggle();disclosure.open=true;disclosure.toggle();assert.equal(calls,1,'Reopening original map does not initialize it twice');
- ctx.mountDayMap({},'2099-01-01',false);assert.equal(calls,2,'Unadjusted routes retain normal map rendering');
+ let calls=0;
+ const ctx=renderer(['mountDayMap'],{showMap:()=>{calls++;}});
+ ctx.mountDayMap({markers:[['a','1'],['b','2']]},'2099-01-01',true);assert.equal(calls,1,'Adjusted current map mounts immediately, without a hidden reference disclosure');
+ ctx.mountDayMap({markers:[['a','1']]},'2099-01-01',false);assert.equal(calls,2,'One prepared location still mounts a full map');
+ ctx.mountDayMap({markers:[]},'2099-01-01',false);assert.equal(calls,2,'Missing coordinates keep the empty state instead of initializing invalid bounds');
+}
+
+
+{
+ const first='2099-01-01',second='2099-01-02';
+ const original={date:first,stops:[{id:'source-a'},{id:'source-b'},{id:'source-c'}]};
+ const current={date:second,stops:[{id:'source-c'},{id:'source-a'},{id:'source-d'}]};
+ const points={a:[35,135,'A place','甲地'],b:[35.1,135.1,'B place','乙地'],c:[36,136,'C place','丙地'],invalid:[NaN,1,'Invalid','无效']};
+ const stale={fit:['b'],markers:[['b','1']],walk:['b','a'],walkSummary:{km:9,minutes:99}};
+ const route={scheduleAdjusted:true,map:stale,stops:[
+  {sourceId:'source-c',sourceOrder:1},{sourceId:'source-a',sourceOrder:2},
+  {sourceId:'source-d',sourceOrder:3,scheduleState:{skipped:true}}
+ ]};
+ const tripData={days:[original,current],sections:{points,arrival:{[first]:{map:{fit:['a'],markers:[['a','source-a']]}}},route:{
+  [first]:{stops:[{sourceId:'source-b'}],map:{fit:['b','c'],markers:[['b','source-b'],['c','source-c'],['invalid','source-d']]}},[second]:route
+ }}};
+ const before=JSON.stringify(tripData),ctx=renderer(['currentDayMap','mapPanel','routePanel','movedStopReferences'],{
+  tripData,trip:[original,current],point:key=>points[key],mapPoint:key=>'https://example.com/'+key,mapsButton:(label,url)=>'<a href="'+url+'">'+label+'</a>',dailyWalking:()=>'',link:()=>'',routeStop:()=>'',journeyGroups:()=>'',dinnerOptions:()=>'',hotelEndpoint:()=>''
+ });
+ const config=ctx.currentDayMap(route,current);
+ assert.deepEqual(JSON.parse(JSON.stringify(config.markers)),[['c','1'],['a','2']],'Current stop IDs select transferred/reordered positions and numeric current labels');
+ assert.deepEqual(JSON.parse(JSON.stringify(config.fit)),['c','a'],'Current pins determine bounds, excluding the stale original fit');
+ assert.equal(config.walk,undefined);assert.equal(config.walkSummary,undefined,'Adjusted route does not borrow original walking geometry or totals');
+ for(const language of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=language;const markup=ctx.routePanel(route,current,config);
+  assert.match(markup,/id="day-map"/,'Stable-source current map is expanded');
+  assert.doesNotMatch(markup,/original-route|Original route reference|原行程路线参考|journey maps|source-a|source-c/,'Current map does not expose technical IDs or stale-route warnings');
+ }
+ assert.equal(JSON.stringify(tripData),before,'Current map selection preserves original, moved and skipped source records');
+ const retained={...route,stops:[{sourceId:'source-a',sourceOrder:2,scheduleState:{skipped:true}}]};
+ const empty=ctx.currentDayMap(retained,current);assert.equal(empty.markers.length,0);assert.match(ctx.mapPanel(empty),/id="day-map"/,'All-skipped days retain an honest empty map rather than stale pins');
+ assert.deepEqual(plain(ctx.currentDayMap({stops:[],map:stale},{date:first,stops:[]}).markers),[['b','1']],'Unchanged legacy map retains its explicitly prepared locations');
+ const canonical=ctx.currentDayMap({stops:[{sourceOrder:2}]},current);assert.equal(canonical.markers[0][0],'a','Canonical day stop ID is a valid binding without a sourceId overlay');
+ const single=ctx.mapPanel(canonical);assert.match(single,/id="day-map"/,'Single location keeps a full daily map');
+ const invalid=ctx.currentDayMap({stops:[{sourceId:'source-d'}]},current);assert.deepEqual(plain(invalid.markers),[],'Malformed coordinates never become current-map positions');
+ const multiple=structuredClone(tripData);multiple.sections.arrival.extra={map:{markers:[['b','source-a'],['a','source-a']]}};ctx.tripData=multiple;
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.currentDayMap({stops:[{sourceId:'source-a'}]},current).markers)),[['a','1'],['b','1']],'A bound ferry activity retains both prepared terminal points without duplicating identical bindings');
+ let mounted;const mount=renderer(['mountDayMap'],{panel:{querySelector:()=>assert.fail('Current map does not use original disclosure')},showMap:value=>mounted=value});
+ mount.mountDayMap(config,second,true);assert.equal(mounted,config,'Expanded panel and Leaflet mount share the computed current config');
+ mounted=null;mount.mountDayMap(canonical,second,true);assert.equal(mounted,canonical,'Single-location map initializes Leaflet');mounted=null;mount.mountDayMap(empty,second,true);assert.equal(mounted,null,'An all-skipped current map never calls Leaflet with empty bounds');
+ assert.match(sourceForFunction('show'),/const mapConfig=currentDayMap\(header,current\)/);
+ assert.match(sourceForFunction('show'),/routePanel\(route,current,mapConfig\)/);
+ assert.match(sourceForFunction('show'),/mountDayMap\(mapConfig,current.date/,'Panel and mount use one current-map selection');
+}
+
+{
+ // Ground-only day maps follow source-bound arrival, intercity and departure
+ // events. A flight's two airport points must never pull its overseas endpoint
+ // into the ground route, including separately recorded pre/post-trip flights.
+ const dates=['2099-02-01','2099-02-02','2099-02-03'];
+ const points={home:[1,100,'Home airport','出发地机场'],arrive:[25,120,'Arrival airport','抵达机场'],hotelA:[25.1,120.1,'First hotel','第一家酒店'],oldTown:[25.2,120.2,'Old town','古城'],stationA:[25.3,120.3,'City A station','甲城站'],stationB:[26,121,'City B station','乙城站'],hotelB:[26.1,121.1,'Second hotel','第二家酒店'],depart:[26.3,121.3,'Departure airport','离境机场'],optional:[26.2,121.2,'Optional garden','备选花园']};
+ const arrivalDay={date:dates[0],stops:[{id:'inbound',type:'Flight'},{id:'arrival-transfer',title:'Airport transfer',type:'Transit'},{id:'town',title:'Old town',type:'Attraction'}]};
+ const transferDay={date:dates[1],stops:[{id:'rail',title:'City A to City B',type:'Transit'},{id:'garden',title:'Optional garden',type:'Attraction',scheduleState:{skipped:true}}]};
+ const departureDay={date:dates[2],stops:[{id:'departure-transfer',title:'Airport transfer',type:'Transit'},{id:'outbound',type:'Flight'}]};
+ const arrival={stops:[{sourceOrder:1},{sourceOrder:2},{sourceOrder:3}],map:{markers:[['home','inbound'],['arrive','inbound'],['arrive','arrival-transfer'],['hotelA','arrival-transfer'],['oldTown','town']]}};
+ const transfer={scheduleAdjusted:true,stops:[{sourceOrder:1},{sourceOrder:2}],map:{markers:[['hotelA','rail'],['stationA','rail'],['stationB','rail'],['hotelB','rail'],['optional','garden']],walk:['optional','hotelB'],walkSummary:{minutes:15,km:1}}};
+ const departure={stops:[{sourceOrder:1},{sourceOrder:2}],map:{markers:[['hotelB','departure-transfer'],['depart','departure-transfer'],['depart','outbound'],['home','outbound']]}};
+ const tripData={days:[arrivalDay,transferDay,departureDay],sections:{points,arrival:{[dates[0]]:arrival},route:{[dates[1]]:transfer,[dates[2]]:departure},bookings:{flights:[{scope:'pre-trip',date:'2099-01-31',route:'Home → Connection'},{scope:'post-trip',date:'2099-02-04',route:'Connection → Home'}]}}};
+ const ctx=renderer(['currentDayMap','mapPanel'],{tripData});const before=JSON.stringify(tripData);
+ const first=ctx.currentDayMap(arrival,arrivalDay);assert.deepEqual(plain(first.markers),[['arrive','1'],['hotelA','1'],['oldTown','2']]);assert.equal(first.fit[0],'arrive','First map starts at destination arrival airport');assert.ok(!first.fit.includes('home'),'Inbound overseas flight endpoint is excluded');
+ const between=ctx.currentDayMap(transfer,transferDay);assert.deepEqual(plain(between.fit),['hotelA','stationA','stationB','hotelB'],'Internal transfer map retains both cities and intermediate ground stations in source order');assert.ok(!between.fit.includes('optional'));assert.equal(between.walk,undefined,'Adjusted intercity plan cannot borrow the old optional walking route');
+ const last=ctx.currentDayMap(departure,departureDay);assert.deepEqual(plain(last.fit),['hotelB','depart']);assert.equal(last.fit.at(-1),'depart','Final map ends at destination departure airport');assert.ok(!last.fit.includes('home'),'Outbound flight and later connection do not appear');
+ const mixed=ctx.currentDayMap({...arrival,map:{markers:[['arrive','A'],['oldTown','town'],['hotelA','H']]},stops:[{sourceOrder:3}]},arrivalDay);assert.deepEqual(plain(mixed.markers),[['oldTown','1'],['hotelA','•']],'Prepared legacy hotel pins survive without reordering active events; an unbound airport needs ground-reference evidence');
+ const reordered=ctx.currentDayMap({...arrival,map:{markers:[['oldTown','town'],['hotelA','arrival-transfer'],['arrive','arrival-transfer']]}},arrivalDay);assert.deepEqual(plain(reordered.fit),['arrive','hotelA','oldTown'],'Old marker order cannot reorder the current active itinerary');
+ const legacyDay={date:dates[0],stops:[{id:'f',type:'Flight'},{id:'g',title:'Airport ground transfer',type:'Transit'}]};const legacy={direction:[['Ground transfer','地面接驳'],'arrive','hotelA','transit'],map:{fit:['home','arrive','hotelA'],markers:[['home','1'],['arrive','2'],['hotelA','3']]}};
+ const legacyData={days:[legacyDay],sections:{points,arrival:{[dates[0]]:legacy},route:{}}};const legacyCtx=renderer(['currentDayMap'],{tripData:legacyData});const legacyMap=legacyCtx.currentDayMap(legacy,legacyDay);assert.deepEqual(plain(legacyMap.fit),['arrive','hotelA'],'Numeric legacy flight-origin airport is excluded while explicit ground arrival is retained');assert.equal(legacyMap.orderedStops,false,'Unbound numeric pins do not certify a sequential or parallel-group route');
+ const typedRoute={scheduleAdjusted:true,stops:[{sourceId:'typed',sourceOrder:1,title:['Museum','博物馆'],leg:{from:'hotelA',to:'oldTown',mode:'walking'}}],journey:[{placement:'start',legs:[{from:'arrive',to:'hotelA',mode:'transit'}]}]};
+ const typedMap=ctx.currentDayMap(typedRoute,{date:dates[0],stops:[{id:'typed',title:'Museum',type:'Attraction'}]});assert.deepEqual(plain(typedMap.fit),['arrive','hotelA','oldTown'],'A source start journey and typed active leg map correctly even without saved map markers');assert.equal(typedMap.missingLocations.length,0,'A known typed ground destination is not falsely reported missing');
+ const unmatched=ctx.currentDayMap({stops:[{id:'unknown',title:'Unlocated gallery',type:'Attraction'}],map:{markers:[['oldTown','1']]}},{date:dates[0],stops:[]});assert.deepEqual(plain(unmatched.missingLocations),['Unlocated gallery'],'A numeric legacy marker does not silently certify an unmatched event');
+ const pairedDay={date:dates[0],stops:[{id:'paired-unmapped',title:'Unlocated gallery',titleZh:'未定位画廊',type:'Attraction'}]};const pairedMap=ctx.currentDayMap({stops:[{sourceOrder:1}]},pairedDay);ctx.document.documentElement.lang='zh-Hans';assert.match(ctx.mapPanel(pairedMap),/未定位画廊/,'Canonical titleZh is used when an overlay has no title');ctx.document.documentElement.lang='en';
+ const coarseRoute={stops:[{sourceId:'rail-loop',sourceOrder:1,leg:{from:'oldTown',to:'stationA',mode:'walking'}}],journey:[{placement:'before',sourceOrder:1,legs:[{from:'oldTown',to:'stationA',mode:'walking'},{from:'stationA',to:'stationB',mode:'transit'}]}]};const coarseDay={date:dates[1],stops:[{id:'rail-loop',title:'Rail to City B',type:'Transit'}]};const detailedMap=ctx.currentDayMap(coarseRoute,coarseDay);assert.deepEqual(plain(detailedMap.fit),['oldTown','stationA','stationB'],'A shorter typed prefix never sends the map back to the origin after the detailed train arrives');
+ const loopRoute={...coarseRoute,journey:[{placement:'before',sourceOrder:1,legs:[{from:'oldTown',to:'stationA',mode:'walking'},{from:'stationA',to:'oldTown',mode:'walking'}]}],stops:[{sourceId:'rail-loop',sourceOrder:1}]};assert.deepEqual(plain(ctx.currentDayMap(loopRoute,coarseDay).markers.map(([key])=>key)),['oldTown','stationA','oldTown'],'A true prepared A→B→A return loop remains intact');
+ const missing=ctx.currentDayMap({stops:[{title:['Museum','博物馆'],sourceId:'missing'}]}, {date:dates[2],stops:[]});assert.equal(missing.markers.length,0);
+ for(const lang of ['en','zh-Hans']){ctx.document.documentElement.lang=lang;const output=ctx.mapPanel(missing);assert.match(output,/id="day-map"/);assert.match(output,lang==='en'?/Map locations missing[\s\S]*Museum/:/地图位置缺失[\s\S]*博物馆/,'Missing locations retain an explicit bilingual map state');}
+ const mapTarget={innerHTML:'',hidden:false},drawn=[],pinCalls=[],bounds=[];
+ const mapCtx=renderer(['showMap'],{tripData,document:{documentElement:{lang:'en'},getElementById:()=>mapTarget},window:{L:true},point:key=>points[key],L:{map:target=>{assert.equal(target,mapTarget);return {fitBounds:(positions,options)=>bounds.push({positions,options})};},tileLayer:()=>({addTo(){}}),polyline:(positions,options)=>{drawn.push({positions,options});return {addTo(){}};}},addRoutePins:(_,markers)=>pinCalls.push(markers),drawWalkingRoute:()=>assert.fail('No unverified walking route should be requested')});
+ mapCtx.showMap(first,dates[0]);assert.deepEqual(plain(drawn[0].positions),plain(first.markers.map(([key])=>points[key].slice(0,2))));assert.equal(drawn[0].options.interactive,false);assert.equal(drawn[0].options.dashArray,'4 6','Ordered connections remain visually schematic');
+ mapCtx.showMap({fit:['depart'],markers:[['depart','1']]},dates[2]);assert.equal(pinCalls.length,2);assert.equal(bounds.at(-1).options.maxZoom,15,'A single airport pin has bounded usable zoom');assert.equal(drawn.length,1,'Single-location map does not fabricate a connection');
+ mapCtx.window.L=false;mapCtx.showMap(first,dates[0]);assert.equal(mapTarget.hidden,false);assert.match(mapTarget.innerHTML,/Map unavailable/,'Tile-library failure is visible rather than hiding the map slot');
+ assert.equal(JSON.stringify(tripData),before,'Day map projection never writes flight, stay, source or skipped-option data');
+ const blank=ctx.currentDayMap(undefined,{date:dates[0],stops:[]});assert.match(ctx.mapPanel(blank),/id="day-map"/,'Blank prepared trips retain the map empty state');
+ assert.match(sourceForFunction('simpleDay'),/dailyWalking/);assert.doesNotMatch(sourceForFunction('simpleDay'),/mapPanel\(null\)/,'Simple-day map is supplied by show rather than duplicated inside the timeline');
+ assert.match(sourceForFunction('show'),/mapPanel\(mapConfig\)\+simpleDay\(day\)/,'Days without route overlays still receive a daily map');
+ console.log('Ground itinerary maps passed: arrival airport first, both-city station order, departure airport last, excluded overseas flights/connections, singleton/empty maps, retained endpoints, skipped options and bilingual missing locations.');
 }

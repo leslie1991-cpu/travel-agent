@@ -31,6 +31,24 @@ for(const mutate of [
  s=>s.tables['Stay Addresses'][1][0]='orphan',s=>s.tables['Stay Addresses'][2][1]=1,
  s=>s.bindings['stay-1'].unexpected=true,
 ]){const invalid=structuredClone(stage);mutate(invalid);assert.throws(()=>compile(invalid,rows,'example'));}
+// A changed hotel branch can invalidate a previously known amenity. Clearing
+// that cell must preserve explicit unknown, never inherit the old branch value.
+const amenityRows=structuredClone(rows),amenitySource=JSON.parse(amenityRows[r][12]);
+amenitySource['Example Hotel'].amenities={dryer:true,breakfast:false,gym:null};
+amenityRows[r][12]=JSON.stringify(amenitySource);
+const amenityStage=prepare(amenityRows,'example'),cleared=structuredClone(amenityStage),amenityHeader=cleared.tables.Stays[0];
+for(const name of ['Dryer','Breakfast'])cleared.tables.Stays[1][amenityHeader.indexOf(name)]='';
+const clearedRows=compile(cleared,amenityRows,'example'),clearedStays=JSON.parse(clearedRows[r][12]);
+assert.deepEqual(clearedStays['Example Hotel'].amenities,{dryer:null,breakfast:null,gym:null});
+assert.ok(!Object.hasOwn(clearedStays['Example Hotel'].amenities,'laundry'),'Blank absent amenity stays absent');
+for(const[name,stay]of Object.entries(amenitySource))if(name!=='Example Hotel')assert.deepEqual(clearedStays[name],stay);
+for(const[key,value]of Object.entries(amenitySource['Example Hotel']))if(key!=='amenities')assert.deepEqual(clearedStays['Example Hotel'][key],value);
+for(let n=0;n<amenityRows.length;n++)if(n!==r)assert.deepEqual(clearedRows[n],amenityRows[n]);
+const restored=structuredClone(cleared);restored.tables.Stays[1][amenityHeader.indexOf('Dryer')]='no';restored.tables.Stays[1][amenityHeader.indexOf('Gym')]='yes';
+assert.deepEqual(JSON.parse(compile(restored,amenityRows,'example')[r][12])['Example Hotel'].amenities,{dryer:false,breakfast:null,gym:true});
+for(const invalid of ['maybe','true',0]){const bad=structuredClone(amenityStage);bad.tables.Stays[1][amenityHeader.indexOf('Dryer')]=invalid;assert.throws(()=>compile(bad,amenityRows,'example'));}
+const preservation=require('../scripts/itinerary-diff.cjs').compareItineraries({trips:{example:importTrip(amenityRows,'example')}},{trips:{example:importTrip(clearedRows,'example')}});
+assert.ok(preservation.changes.some(change=>change.destructive),'Unknown amenity decoding does not waive preservation review');
 const stale=structuredClone(rows);stale[1][9]+=' new';assert.throws(()=>compile(stage,stale,'example'),/Source changed/);
 assert.throws(()=>compile(stage,rows,'other'),/Wrong trip/);
 const nullable=structuredClone(rows),nullStays=JSON.parse(nullable[r][12]);nullStays['Null Hotel']={nameZh:null,address:null,displayName:null,amenities:null};nullable[r][12]=JSON.stringify(nullStays);

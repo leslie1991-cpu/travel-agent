@@ -29,6 +29,18 @@ authentication and publication limits. A release gate blocks the affected
 publication or write, not unrelated implementation. Do not bypass a gate, invent
 data, attempt Gmail access or resume restricted-access review to keep moving.
 
+## Concurrent chat ownership
+
+Follow [the cross-chat workflow](docs/chat-workflow.md). One release-owner chat
+coordinates shared Sheets/App Script writes and deployment. A second Codex chat
+uses a separate worktree/feature branch with explicit file ownership and returns
+a commit for integration; it does not push the production branch or mutate shared
+Google state. Check `docs/current-status.md` before writing overlapping sections.
+Fetch before pushing, inspect newer commits and never force-push over another
+chat. Work Chat prepares Gmail-backed booking values in existing active Sheet
+fields, with exact-range read-back; structural/layout/routing changes belong to
+the release owner. A Gmail tool being listed is not a connected-account claim.
+
 ## Evidence and low-friction delivery
 
 This is a four-person family app. Prefer straightforward workflows, small shared
@@ -48,6 +60,17 @@ adding an overlapping framework.
 - Define observable acceptance journeys before building: a Sheet edit reaches
   the rendered app; a quiz answer receives a save acknowledgement and a matching
   Sheet row. Backend tests alone do not prove the published app works.
+- Existing shared-component standards are acceptance criteria for every new
+  record and change. Check complete and incomplete records, all affected views
+  and both languages before calling the change ready. Fix the shared component
+  and add coverage for the missed state; do not make Leslie rediscover the same
+  rule violation on another widget or excuse inconsistent UI with missing data.
+- Leslie's missing-data rule: flag missing expected information explicitly as
+  Missing / 缺失 rather than silently leaving its displayed field blank or
+  removing its slot. Use the component's shared missing indicator and identify
+  the field when needed. Keep underlying Sheet values genuinely absent; never
+  write placeholder text, guessed facts or fabricated links into source data.
+  Optional fields the component does not normally display need no new slots.
 - Keep one durable task tracker in the existing status record, with scope,
   implementation, deployment, verification, blockers and next actions. Recover
   from that record after compaction; distinguish completed code from activation.
@@ -73,9 +96,47 @@ adding an overlapping framework.
 These checks preserve existing autonomy, source ownership, privacy and release
 rules; they do not authorize automatic publication or extra setup confirmations.
 
+## Standing website publication authorization
+
+On 5 December 2026, Leslie replaced automatic publication after each request
+with batched releases: collect requested website/UI changes locally. Publish
+when Leslie says “publish” or “deploy”, or when there are pending changes and
+30 minutes have elapsed since Leslie's latest message. This inactivity trigger
+is explicitly authorized by Leslie's subsequent instruction on 5 December; no
+additional confirmation is needed. Every new user message restarts the 30-minute
+window. At the threshold, begin the normal checked release process; the rule
+is not a promise that deployment finishes within 30 minutes. A later pause,
+preview-only, draft-only or no-deploy instruction overrides the timer.
+Do not push pending changes to the production branch before either authorized
+trigger, because a push triggers Cloudflare. Only the release owner publishes;
+coordinate concurrent chats and avoid duplicate builds for the same commit.
+
+Apply timed releases while an agent is actually running or through a separately
+configured and verified durable runner that can observe new messages and reset
+the deadline. This written rule does not create a background timer or wake a
+stopped chat. Report timer activation separately; never claim unattended
+monitoring without that runner. Required release checks and unresolved source,
+privacy, preservation, identity or access blockers still apply. Record a blocked
+auto-release in current status and continue independent authorized work.
+Do not wait through a full deployment between ordinary editing requests. Run the
+required release checks for the batch, then publish to the existing Cloudflare
+Worker `go` and verify it live. An explicit publication request needs no additional
+confirmation. Supported Sheets content refresh remains independent of code
+deployment. Use the normal review/merge path when needed; do not bypass protections.
+
+Keep unrelated experiments out of the release. Preserve schema, privacy,
+preservation, regression, hosting and rollback checks, verify the actual live
+receipt and affected routes, and report the deployed commit. If a required check
+or access dependency blocks publication, name the exact blocker and continue
+independent work; do not quietly accumulate local-only changes or claim a local
+preview is live. A request explicitly limited to preview, draft, commit-only or
+no deployment overrides this standing authorization. Destructive or out-of-scope
+actions still require their own authorization. It does not authorise a different
+hosting project, booking/payment actions, source deletion or result resets.
+
 ## Standing Sheets authorization
 
-Leslie's standing instruction: "u shuld go ahead and change sheets if deem fit". Make necessary Google Sheets edits within the active task without asking for routine confirmation or deferring edits to Work chat. Inspect current cells, preserve newer edits and existing itinerary requirements, reread every write, and run the relevant schema/privacy/preservation checks. Report the exact cells changed. A later explicit task-specific restriction takes precedence. This authorization does not waive the itinerary-removal rules below or authorize merging or publishing; publishing still requires an explicit instruction.
+Leslie's standing instruction: "u shuld go ahead and change sheets if deem fit". Make necessary Google Sheets edits within the active task without asking for routine confirmation or deferring edits to Work chat. Inspect current cells, preserve newer edits and existing itinerary requirements, reread every write, and run the relevant schema/privacy/preservation checks. Report the exact cells changed. A later explicit task-specific restriction takes precedence. This authorization does not waive the itinerary-removal rules below. Routine website publication follows the standing website publication authorization above; other publication remains separately scoped.
 
 ## Connector diagnostics and access claims
 
@@ -100,7 +161,7 @@ actual source changes. See [the connector diagnostic record](docs/connector-diag
 
 ## Agent responsibilities and financial sources
 
-Google Sheets is the authoritative trip-data interface between Normal Chat and Codex. Normal Chat / Leslie Travel Agent handles Gmail, confirmation retrieval and interpretation, cancellations and superseded bookings, reservation evidence, travel research, itinerary planning, flight/accommodation/insurance data preparation, financial source interpretation, source-data updates and read-back verification. Codex reads the prepared live Sheets and handles application architecture, schemas, reusable rendering, UI/UX, validation, regression tests, privacy/preservation checks and GitHub/PR preparation. Codex must not attempt Gmail access, request email access or independently reconstruct missing bookings. Report missing, malformed or conflicting data to Normal Chat with the exact trip, hotel key, cell and field. Work Chat handles the existing Sites publication workflow after required checks and explicit authorization. Standing Sheets authorization still covers necessary schema/documentation and implementation-related edits; it does not transfer booking research or data-preparation ownership to Codex.
+Google Sheets is the authoritative trip-data interface between Normal Chat and Codex. Normal Chat / Leslie Travel Agent handles Gmail, confirmation retrieval and interpretation, cancellations and superseded bookings, reservation evidence, travel research, itinerary planning, flight/accommodation/insurance data preparation, financial source interpretation, source-data updates and read-back verification. Codex reads the prepared live Sheets and handles application architecture, schemas, reusable rendering, UI/UX, validation, regression tests, privacy/preservation checks and GitHub/PR preparation. Codex must not attempt Gmail access, request email access or independently reconstruct missing bookings. Report missing, malformed or conflicting data to Normal Chat with the exact trip, hotel key, cell and field. Codex handles routine Cloudflare publication under the standing website publication authorization. Work Chat handles the legacy Sites workflow only when specifically requested, after its required checks. Standing Sheets authorization still covers necessary schema/documentation and implementation-related edits; it does not transfer booking research or data-preparation ownership to Codex.
 
 Keep two independent financial concepts separate. The Booking tab's Finance section shows actual recorded expenditure, sourced solely from the existing Sheets finance query, including its refunds, gift-card purchase discounts and adjustments. Never derive expenditure from booking emails, add hotel widget amounts to the expenditure dashboard, replace formulas/categories, reconstruct transactions, double-count payments or create a parallel receipt dashboard.
 
@@ -108,7 +169,15 @@ Each hotel widget instead shows that stay's latest valid booking cost, prepared 
 
 ## Completion handover
 
-Leslie's standing instruction: "whenever ua re done, give me a promopt to \"handover \" to wokr chat + aksing worjdchat to publih on lvie site". At task completion, include a paste-ready Work chat handover stating completed code and Sheets changes, verification results, remaining access/review checks, the PR and the existing Sites project. Include the request for Work chat to publish the verified changes to the live site after the required release checks; stop on blockers. Providing this handover does not authorize Codex to deploy or bypass review/release gates. Keep restricted-access review paused unless separately authorized. Report external travel-plugin synchronization as pending until verified.
+For routine website changes, publish through the existing Cloudflare integration
+under the standing website publication authorization and report the actual live
+result. The earlier standing Work Chat/Sites handover instruction is superseded
+for this default route. When Leslie specifically asks for a Work Chat/Sites
+handover, include completed code/Sheets changes, verification, remaining checks,
+the PR, exact evidence and the existing Sites project. Never claim that handing
+over is publication or that publication completes unfinished features. Keep
+restricted-access review paused unless separately authorized. Report external
+travel-plugin synchronization as pending until verified.
 
 Leslie clarified: "i am expecitn 1 prompt to work chat and tis done". Deliver
 one consolidated publisher prompt and one evidence packet, not separate user
@@ -242,6 +311,18 @@ See [website development and release](docs/website-migration.md) for local previ
 Work in feature branches; review diffs and avoid unrelated changes. Before publishing, verify build, responsive layout, bilingual toggle, weather boundaries, expanded/collapsed cards, links, refresh, itinerary numbering and existing functionality. Use synthetic fixtures, never real passenger details or booking references in tests. Keep secrets and private documents out of source, logs and screenshots. No automatic production deployment until source parity, hosting integration and rollback are verified. Record actual test outcomes; unrun tests are not passes.
 
 ## LEARN!
+
+Zhonggu photo lesson, 5 December 2026: when a required asset is missing, finding
+and verifying a suitable asset is the next task. A failed lookup is not yet a
+user decision or a reason to propose weakening the requirement. Use reasonable
+targeted alternatives, inspect the actual image, verify its subject and reusable
+licence, preserve attribution, and wire the reference through Sheets while the
+asset stays in GitHub. Never substitute an unrelated photograph or generated
+illustration as documentary evidence. Ask about an exception only after a real
+availability, rights or source-evidence blocker remains; explain what was tried
+and continue independent authorized work. Do not leave an obsolete exception
+question pending as though it still blocks progress after the asset is found.
+
 When Leslie explicitly gives a standing travel rule, capture the exact rule and its exceptions, check for conflicts with existing instructions, and verify whether the change was saved to the plugin. If it hasn't been saved, report it as pending.
 Use the [versioned plugin synchronization procedure](docs/travel-rules-sync.md); preserve existing memory automation and do not mark external synchronization complete without read-back and behavioral verification.
 
@@ -251,9 +332,19 @@ Editing covers dates/times of individual existing stops; names and information
 stay read-only. Flexible sightseeing may be skipped for the whole group (retained
 as a dotted, reversible card), reordered or moved in either direction within
 verified city-stay, availability and route windows. Keep one active visit and its
-original-day reference. Flights, booked trains and essential airport transfers
+original-day reference. Existing optional/backup attractions must remain available
+through Add to day / 加入当天, reusing the same retained record and authenticated
+restore/move path. Offer a checked target day/time; preserve all content and Undo.
+A skipped optional record is not usable merely because it still exists in Sheets;
+verify the actual add-back action under the owner scheduling contract. Flights, booked trains and essential airport transfers
 stay fixed; protect lunch, dinner and hotel endpoints, including longer hotel
-rest. Unknown constraints block application.
+rest. Unknown constraints block verified-mode application. On 5 December, Leslie
+clarified that finishing early or skipping an earlier stop must allow a retained
+optional attraction to be added into the spare time. Explicit planning mode may
+save such changes with visible warnings for unverified opening/travel times; it
+must not label estimates verified or treat unknown travel as zero. Preserve actual
+overlaps, known closures/windows, fixed bookings/essential transfers, same-day
+meals and hotel/airport endpoints. Keep verified mode strict and retain Undo.
 
 Follow the mandatory [owner scheduling contract](docs/schedule-editor.md).
 The default Google-authenticated service writes pending requests only to the

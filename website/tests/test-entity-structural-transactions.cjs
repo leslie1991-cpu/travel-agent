@@ -12,6 +12,17 @@ function harness(){
 let sequence=0;
 const request=(h,operations)=>({v:1,trip:'example',attempt:'synthetic-structural-'+String(++sequence).padStart(6,'0'),before:feed.read(h.state.source,options).sourceRevision,action:{kind:'apply',operations}});
 const move={id:first.id,kind:'time',date:other.date,start:'15:00',minutes:60};
+{
+ const h=harness(),skip=request(h,[{id:first.id,kind:'skip'}]);tx.run(h.storage,skip,actor,options);
+ const before=planner.describe(h.state.source,options).plan.find(stop=>stop.id===first.id);
+ const restore=request(h,[{...move,kind:'restore'}]);h.state.fail='after';assert.throws(()=>tx.run(h.storage,restore,actor,options),/outcome unknown/);h.state.fail='';
+ assert.equal(tx.run(h.storage,restore,actor,options).status,'committed');assert.equal(h.state.commits,2,'Restored target is applied exactly once');
+ const record=h.state.history.find(record=>record.id===restore.attempt);assert.deepEqual(record.inverse,[{id:first.id,kind:'skip',date:before.date,start:before.start,minutes:before.minutes}]);
+ tx.run(h.storage,{v:1,trip:'example',attempt:'synthetic-addback-undo-0001',before:feed.read(h.state.source,options).sourceRevision,action:{kind:'undo',transaction:restore.attempt}},otherActor,options);
+ assert.deepEqual(planner.describe(h.state.source,options).plan.find(stop=>stop.id===first.id),before,'Undo restores the exact original skipped day/time/duration');
+ assert.throws(()=>tx.run(h.storage,request(h,[{...move,kind:'skip'}]),actor,options),/fields/,'Caller-supplied skip targets never enter the trusted inverse path');
+ for(const changes of [{start:undefined},{extra:true}]){const op={...move,kind:'restore',...changes};if(op.start===undefined)delete op.start;assert.throws(()=>tx.run(h.storage,request(h,[op]),actor,options),/fields/);}
+}
 for(const operation of [move,{id:first.id,kind:'skip'}]){
  const h=harness(),r=request(h,[operation]),ack=tx.run(h.storage,r,actor,options);
  assert.equal(ack.status,'committed');assert.equal(h.state.commits,1);assert.equal(ack.currentRevision,feed.read(h.state.source,options).sourceRevision);

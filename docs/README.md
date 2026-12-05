@@ -27,6 +27,7 @@ status notices everywhere.
 - [Japan migration range audit](japan-entity-migration-ranges.json) and [China migration range audit](china-entity-migration-ranges.json)
 - [Google Sheets → Emilie Travel](sheets-website-workflow.md)
 - [Automatic trip-data feed](trip-data-feed.md)
+- [Cloudflare static hosting preparation](cloudflare-pages.md)
 - [Dummy table connector activation package](table-feed-activation.md)
 
 ## Shared design and feature contracts
@@ -61,6 +62,7 @@ status notices everywhere.
 
 - [Release handover contract](release-handover-contract.md)
 - [Integration acceptance matrix](sync-acceptance-matrix.md)
+- [Three-trip quality review — 4 December 2026](trip-quality-review-2026-12-04.md)
 - [Emilie Travel development and release](website-migration.md)
 
 ## Historical records

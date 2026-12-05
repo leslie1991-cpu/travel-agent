@@ -3,6 +3,10 @@
 These permanent rules are required by [AGENTS.md](../AGENTS.md).
 Component contracts and shared style tokens supply the implementation details.
 
+- Trip overview maps show overnight bases by default. Keep local day trips, attraction dots and transfer terminals on daily maps; do not automatically add them back into a curated overview. Explicit Sheet-owned overview points may retain an important excursion, such as CN4 Kinmen. CN4’s overview uses Fuzhou, Quanzhou, Xiamen and Kinmen only: no Wutong, Shuitou or Gulangyu label. Transport remains visible through route styling and the legend; line tooltips appear on interaction instead of adding permanent labels. This controls overview density without removing itinerary content, source coordinates or daily maps.
+
+- Trip-menu past-trip entries use the smaller micro text role and label weight. About and the Light/Dark mode action use the same label-size font, family and weight across trips, languages and themes. Preserve existing clickable row sizes.
+
 - Photo attribution belongs in the collapsed Image licenses disclosure at the bottom of About. Do not render repeated Photo source rows, separators or reserved source-link spacing beneath photo captions. Preserve all prepared image/gallery/highlight source links, creators, licences and modification notes there; keep useful captions and practical/research references intact.
 
 - Profile inspection and account selection are separate. Leslie clarified: “only on the main top bar ... allow you to change user” and requires a second click into a profile to open its details. The top-bar control opens only Guest and the source account choices; name/tick rows select a user. Each chooser portrait closes the dropdown and opens the separate larger portrait/info dialog without selecting that person. All other prepared portrait actions (flights, seats, dinner voters, quiz results and trip menus) inspect the person directly without changing the active user, quiz progress, votes or permissions. No account chooser belongs inside the details dialog. Use exact prepared identities/portrait links, accessible sibling controls, native modal close/focus return, and the shared component. Never infer a score identity from a booking name or photo. Follow user-profile-standard.md. External plugin synchronization remains pending.
@@ -10,6 +14,7 @@ Component contracts and shared style tokens supply the implementation details.
 - Traveller portraits: Leslie requested "whenever u have oppotuity , liek these where u ahve pur names, put that profile picturue beside nam,e, in an aeshtic way". Pair structured traveller names with small existing source portraits through the shared identity component, including quiz rankings/results and explicitly linked flight rows/seat popups. Keep the name readable, spacing restrained and missing photos as blank circles. Use stable participant IDs; never infer identity from names or decorate arbitrary prose. Preserve booking names, columns and source records. Follow user-profile-standard.md; external plugin sync remains pending.
 - Shared traveller profile: Leslie requested "once toggled, then no need to dinciate who are u for allthe quiz and choices." Follow [the user profile standard](user-profile-standard.md). Default to a dotted Guest control immediately left of the hamburger; use prepared Sheets participants and portraits. Remember one browser-local participant ID for quizzes and dinner votes across trips where that ID is present. Do not repeat identity selectors or transfer attempts/votes when switching. This is self-identification, never authentication. Put appearance after About in the hamburger menu. Preserve all existing progress, voting outboxes and privacy boundaries.
 - Dinner preferences follow [dinner voting](dinner-voting.md): multiple independently reversible restaurant votes per prepared traveller and dinner, including choices across cuisines (Leslie: "dinner chocie, allwo multiple votes on differnt cucisone"); at most one vote per person per restaurant, using the existing Sheets choices. Keep votes separate from itinerary/booking decisions. Browser-local fallback must be labelled; optional shared sync uses a separate reviewed service writing only Dinner Votes in existing registered workbooks. Never expand the quiz or owner editor service. Do not claim shared activation before Google deployment, read-back and real-browser checks. Preserve all existing dinner content and strict source/privacy/preservation validation.
+
 - World-map country names follow Leslie's request to "drop the country anmes unless the country is very big and enough space for the entire country name to fit in". Apply the same broad-interior principle as state/province names: full source names, generous padding wholly within the displayed country polygon, no holes/border crossings, no clipping/shrinking/forced abbreviation and no labels for unvisited countries. Keep all countries' context borders and all visit markers/areas unchanged. Enforce in the offline generator and shipped-asset regressions; see travel-atlas.md.
 - Opening a country map must show every recorded domestic visit, including Alaska in the USA. Exclude unvisited remote islands from the initial frame; selecting a place can then focus its land group. Preserve source geography, dot preferences and all place controls; enforce with shared geometry regressions.
 - Completed-travel maps follow the granularity supplied by Leslie: regional entries normally shade their supplied area; Anchorage, Alaska marks Anchorage only. Alaska and Penang now use the explicit point-display exceptions. Leslie’s latest exception: "jsut treat it as normal like johor bahru or ipoh" — display Penang as a normal point without shading or a state suffix. Alaska also uses one normal dot with no shaded area. Keep its existing name, coordinate, regional identity and sourced boundary as provenance; use the explicit source marker preference rather than inventing George Town. Other supplied regions retain their normal boundary treatment. George Town, Penang, Malaysia marks George Town only. Parent geography locates/groups a city without creating broader visits. Explicit region/island/country entries use sourced boundaries; locality/landmark entries use pins. Preserve both when separately supplied. Never infer whole-state/country coverage from a city, replace a region with an invented city or guess a missing boundary. Marking an area expresses the supplied level, not exhaustive coverage. Follow travel-atlas.md and enforce matching area provenance/geometry and city-only tests. External plugin synchronization stays pending until verified.
@@ -48,12 +53,7 @@ Component contracts and shared style tokens supply the implementation details.
 
 Every recorded flight seat uses the same compact clickable seat control in both day and Bookings views, regardless of airline or layout availability. A verified layout opens the diagram; otherwise the same popup lists recorded assignments with a bilingual diagram-unavailable notice. Never infer a layout or turn known seats into plain text because layout metadata is missing. Missing seats retain the dotted Missing indicator. Follow flight-widget-standard.md.
 
-- Keep the overview trip-route map compact: omit the duplicate stop-button list
-  and explanatory footer beneath it. Retain interactive markers, zoom controls,
-  required map attribution and accessible route context. Render just the map,
-  without an outer card border, heading or padding. Its
-  responsive height is 156–228px (a further 20% reduction from 195–285px); fit
-  route points within the available space rather than cropping them away.
+- Trip Overview includes one shared, north-up geographic route map with readable single-line place-name labels without night counts and a small zoomed-out regional locator at the lower left. Use existing licensed OpenStreetMap tiles as Leslie selected; retain visible attribution. Prepared `overview.routeMap` takes precedence. Otherwise derive city centres, overnight counts and mapped stops only from the current Sheet-backed weather locations, lodging dates and daily map references; city-centre markers never claim exact hotel addresses. Keep unverified connectors schematic, exclude stale original maps after schedule changes, label incomplete coverage and show an honest empty state for unplanned trips. Preserve all source records and handle labels, inset sizing and teardown through the shared renderer in both languages and themes. This replaces the earlier 156–228px map-only presentation for the requested whole-trip geographic overview: give labels and the locator enough room (210–292.5px, 240px on narrow phones, reduced 25% at Leslie’s request), with a section title and a compact map legend/context. Keep duplicate stop-button lists and outer card borders absent.
 
 - Leslie's instruction: “ban this sort of ranodm lines from happenign again”.
   Do not append loose helper/status sentences or implementation/storage captions
@@ -64,6 +64,12 @@ Every recorded flight seat uses the same compact clickable seat control in both 
   control and retain genuinely useful, unique itinerary exceptions. This is not
   permission to hide failures or remove source data. Apply the shared rule across
   trips, languages and views; cover known offenders with component regressions.
+
+The Overview route map keeps its title, compact legend and map attribution, without
+explanatory captions about north-up orientation, straight connectors, city-centre
+markers or a list of unmapped days. Retain internal coverage diagnostics and
+actionable map-loading errors. This explicit presentation choice supersedes the
+earlier requirement to display incomplete-coverage prose under the map.
 
 Cabin icons use distinct shapes: a basic angular upright seat for Economy,
 wider Premium Economy, a plush rounded lounge chair with broad arms for Business,
@@ -79,3 +85,18 @@ by color or infer the aircraft layout from these symbolic cabin icons.
   wrapper/time label. Keep controls visible when collapsed, outside the summary
   as sibling buttons, and reserve heading space so text and chevrons cannot
   overlap them. Follow the dimensions in [the scheduling contract](schedule-editor.md).
+
+- Every day retains a map of its active ground itinerary, including days with
+  one prepared location. Do not replace it with a destination link or hide it
+  because coverage is incomplete. Plot attractions and prepared hotel, station,
+  port and airport endpoints in current itinerary order; internal transfer days
+  cover both cities. Arrival day starts at the destination arrival airport;
+  departure day ends at the destination departure airport. Exclude flight legs,
+  overseas origins/destinations and separate pre/post-trip connecting flights.
+  Keep skipped options off the active map and follow retained stop IDs when
+  moved or restored. Use Sheet-owned coordinates and explicit source bindings;
+  missing coordinates stay visibly missing, never guessed. Keep individual
+  journey links and honest navigation/walking evidence; a straight connection
+  does not claim a verified road route. A blank trip retains the map's empty
+  state until real locations are prepared. This supersedes the old two-location
+  minimum and singleton-link rule (Leslie, 5 December 2026).

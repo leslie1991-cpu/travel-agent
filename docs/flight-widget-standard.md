@@ -4,6 +4,15 @@ The approved flight UI applies to every airline, trip, and day/Bookings view.
 Use the shared `flightCards` and `flightPassenger` renderer in
 `website/src/index.html`; new trips supply data rather than another template.
 
+Day 1 also shows prepared flights with `scope: "pre-trip"` dated before that
+day, in date order before its same-day flights. Keep their actual dates and
+the shared passenger controls. Other days retain exact-date filtering, and
+Bookings retains every flight without duplication. Do not include post-trip or
+unscoped earlier flights as pre-trip connections. The final day likewise shows
+later prepared `scope: "post-trip"` flights after its same-day flights, keeping
+their real dates and passenger controls. Other trips' records are never borrowed
+to fill a missing connection.
+
 Each passenger row keeps this order:
 
 1. Passenger name and prepared portrait.
@@ -28,6 +37,13 @@ text and tooltip; source values stay absent. Do not shrink font sizes, clip name
 truncate control labels or introduce horizontal scrolling to force a fit.
 
 Keep the approved collapsed flight header, date/time line and reference grouping.
+Keep the time slot when no flight time is prepared: show a bilingual dotted
+Time missing indicator after the date, rather than silently omitting the slot.
+The placeholder is presentation only; leave the source value absent.
+Every heading uses flight number · departure → arrival in both languages.
+Normalize prepared arrow/Chinese flight separators and terminal punctuation for
+presentation; insert a recorded departure terminal beside the origin only once.
+Preserve destination terminals and original Sheet values; never infer a terminal.
 Omit baggage, fare codes, confirmation status and the word Class. Full names,
 cabin values and metadata remain intact in source. No flight-wide missing-seat
 notice or duplicate booking widget is needed. Use the flight-wide grid and nested

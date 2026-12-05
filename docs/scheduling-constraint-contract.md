@@ -16,7 +16,9 @@ transaction work; `writesEnabled` stays false.
 
 Normal Chat prepares evidence; Codex implements validation and source adapters.
 Do not infer opening hours, city windows, route durations or reservations from
-the synthetic tests. Unknown or expired constraints block application.
+the synthetic tests. Expired constraints block application. Verified v1 requires
+prepared numeric travel allowances; the explicitly approved planning v2 below
+allows unknown evidence with visible warnings.
 
 ## Source-only configuration
 
@@ -69,6 +71,31 @@ bounded exact operations. Invalid/unknown fields fail. Another edit invalidates
 the digest. Undo validates a recorded inverse against the current constraints
 and refuses to overwrite an intervening change. The service must read
 history itself; never accept a browser-supplied history record as trusted evidence.
+
+## Explicit planning mode — approved 5 December 2026
+
+Leslie approved adding retained optional attractions when an earlier visit ends
+early or is skipped. Exact v2 constraints use `v: 2`, `mode: "planning"` and
+`preparedAt` instead of `verifiedAt`; `validUntil`, `sources`, days, stops and
+links remain required. A planning timestamp never claims verification.
+
+Each stop additionally declares `availability` as `unknown`, `estimated` or
+`verified`. Each link declares `certainty` using the same values. An unknown
+link requires `minutes: null`; it is never zero. Estimated numeric allowances
+remain enforced and produce warnings. Planning days may declare explicit
+`allowedCities` for genuine intercity or excursion presence; every stop still
+needs its own dated window. That list does not imply all-day availability.
+
+The editor and public page distinguish planning from verified timing. Unknown
+hours/travel remain visible, including next to proposed slots and saves. A slot
+is a possible plan, not a claim that transport or opening hours have been
+verified. Missing unknown-route templates cannot generate fabricated journey
+widgets. Original route notes remain retained in the source catalog.
+
+Day endpoints, windows, real activity overlaps, meals, fixed bookings and
+essential transfers remain protected. Retained skips/restores/moves keep one
+identity and server-side Undo. Strict v1 behavior and schema are unchanged.
+This contract does not itself activate Google writes or satisfy browser checks.
 
 ## Historical data readiness — before 3 December
 

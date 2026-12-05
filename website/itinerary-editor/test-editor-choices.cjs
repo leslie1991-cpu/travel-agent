@@ -5,18 +5,37 @@ function fixture(){const rows=[['synthetic']],state={authorized:true,locked:fals
 let tests=0;function test(name,fn){fn();tests++;console.log('ok '+name);}
 test('actual revision bounded choices and positive duration1',()=>{const f=fixture(),reply=f.context.getImmediateChoices(f.request);assert.equal(reply.minutes,1);assert.equal(f.state.reads,2);assert.equal(f.state.choices,1);assert.equal(f.state.locked,false);});
 test('identity checked before source or body',()=>{const f=fixture();f.state.authorized=false;assert.throws(()=>f.context.getImmediateChoices(null),/unauthorized/);assert.equal(f.state.reads,0);});
-test('caller cannot select workbook unknown fields or unbounded duration',()=>{for(const extra of [{workbook:'forged'},{minutes:0},{minutes:1440},{minutes:1.1},{trip:'jp3'},{before:'forged'}]){const f=fixture();assert.throws(()=>f.context.getImmediateChoices({...f.request,...extra}),/invalid/);assert.equal(f.state.reads,0);}});
-test('unsupported adapters and protection changes failclosed',()=>{for(const kind of ['entity','structural','nontable','protection']){const f=fixture();if(kind==='entity'||kind==='structural')f.state.book[kind]=true;else if(kind==='nontable')f.state.book.table=false;else f.state.protected=false;assert.throws(()=>f.context.getImmediateChoices(f.request),/unavailable|protection/);assert.equal(f.state.choices,0);}});
+test('caller cannot select workbook unknown fields or unbounded duration',()=>{for(const extra of [{workbook:'forged'},{minutes:0},{minutes:1440},{minutes:1.1},{trip:'../jp3'},{trip:12},{before:'forged'}]){const f=fixture();assert.throws(()=>f.context.getImmediateChoices({...f.request,...extra}),/invalid/);assert.equal(f.state.reads,0);}});
+test('unsupported adapters and protection changes failclosed',()=>{for(const kind of ['entity','structural','nontable','nondemo','protection']){const f=fixture();if(kind==='entity'||kind==='structural')f.state.book[kind]=true;else if(kind==='nontable')f.state.book.table=false;else if(kind==='nondemo')f.state.book.trip='japan';else f.state.protected=false;assert.throws(()=>f.context.getImmediateChoices(f.request),/unavailable|protection/);assert.equal(f.state.choices,0);}});
 test('stale revisions fixed stops and concurrent changes rejected',()=>{const f=fixture();assert.throws(()=>f.context.getImmediateChoices({...f.request,before:'a'.repeat(64)}),/source_changed/);const g=fixture();g.context.editorAdapter_=()=>({describe:()=>({sourceRevision:g.request.before,stops:[{id:g.request.id,canEdit:false}],fixed:[g.request.id]})});assert.throws(()=>g.context.getImmediateChoices(g.request),/read_only/);const h=fixture(),read=h.context.editorRows_;h.context.editorRows_=()=>{const rows=read();return h.state.reads===2?[['changed']]:rows;};assert.throws(()=>h.context.getImmediateChoices(h.request),/source_changed/);});
+test('compact structural choices use real envelope source revision and public policy',()=>{
+ const f=fixture(),envelope={trip:'china',manifestTable:[['synthetic']],tabs:{Plan:[['synthetic']]}};let reads=0,choiceCalls=0;
+ Object.assign(f.state.book,{trip:'china',structural:true,entity:true,policy:true});f.request.trip='china';
+ f.context.editorRows_=()=>{assert(f.state.locked);reads++;return envelope;};
+ f.context.editorAdapter_=()=>({describe:value=>{assert.equal(value,envelope);return {sourceRevision:f.request.before,stops:[{id:f.request.id,canEdit:true}],fixed:[]};}});
+ f.context.EntityStructural={planner:{choices:(value,id,minutes,options)=>{assert.equal(value,envelope);assert.equal(id,f.request.id);assert.equal(minutes,1);assert.equal(options.publicFlightDetails,true);assert.equal(typeof options.now,'number');choiceCalls++;return {v:1,trip:'china',id,minutes,sourceRevision:f.request.before,dates:[]};}},source:{read:(value,options)=>{assert.equal(value,envelope);assert.equal(options.publicFlightDetails,true);return {sourceRevision:f.request.before};}}};
+ assert.equal(f.context.getImmediateChoices(f.request).trip,'china');assert.equal(reads,2);assert.equal(choiceCalls,1);assert.equal(f.state.locked,false);
+ f.context.EntityStructural.source.read=()=>({sourceRevision:'b'.repeat(64)});assert.throws(()=>f.context.getImmediateChoices(f.request),/source_changed/);assert.equal(f.state.locked,false);
+ f.context.EntityStructural.planner.choices=()=>({v:1,trip:'china',id:f.request.id,minutes:2,sourceRevision:f.request.before,dates:[]});assert.throws(()=>f.context.getImmediateChoices(f.request),/source_changed/);
+});
+test('structural choices repeat owner and protection guards after computing slots',()=>{
+ for(const invalidate of ['identity','protection']){
+  const f=fixture();f.state.book.structural=true;f.context.EntityStructural={planner:{choices:()=>{if(invalidate==='identity')f.state.authorized=false;else f.state.protected=false;return {v:1,trip:'demo',id:f.request.id,minutes:1,sourceRevision:f.request.before,dates:[]};}},source:{read:()=>({sourceRevision:f.request.before})}};
+  assert.throws(()=>f.context.getImmediateChoices(f.request),/unauthorized|protection/);assert.equal(f.state.locked,false);
+ }
+});
+test('read-only choices preserve server-derived planning metadata and reject caller mode injection',()=>{
+ const f=fixture(),original=f.context.TableSchedule.choices;f.context.TableSchedule.choices=(...args)=>({...original(...args),evidenceMode:'planning',warnings:[{code:'unknown_travel_time',date:'2030-01-01'}]});const result=f.context.getImmediateChoices(f.request);assert.equal(result.evidenceMode,'planning');assert.equal(result.warnings[0].code,'unknown_travel_time');assert.throws(()=>f.context.getImmediateChoices({...f.request,evidenceMode:'verified'}),/invalid/);
+});
 const html=fs.readFileSync(__dirname+'/ImmediateEditor.html','utf8');
 assert.match(html,/width:min\(460px/);assert.match(html,/focus-days/);assert.match(html,/getImmediateChoices\(\{v:1,trip,before,id,minutes:duration\}\)/);assert.match(html,/if\(!focusOpened&&!pending&&!blocked/);assert.match(html,/begin\(\{kind:'apply',operations:\[operation\]\}\)/);assert.match(html,/if\(attraction\)\{days=/);assert.match(html,/plan\.skipped&&intent==='time'/);assert.doesNotMatch(html,/fetch\(|Bearer |access_token/);assert.match(html,/replace\(\/</);console.log(tests+' slot checks + authenticated popup invariants passed');
-function popupHarness({meal=false,intent='time',pending=false}={}){
+function popupHarness({meal=false,intent='time',pending=false,skipped=false,lang='en',evidenceMode,warnings=[]}={}){
  class Element{constructor(tag='div'){this.tag=tag;this.children=[];this.handlers={};this.hidden=false;this.disabled=false;this.open=false;this._value='';}append(...nodes){this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;this._value='';}get options(){return this.children;}get value(){return this._value||(this.tag==='select'?this.children[0]?.value||'':'');}set value(value){this._value=String(value);}addEventListener(name,fn){this.handlers[name]=fn;}setAttribute(key,value){this[key]=value;}querySelectorAll(selector){return this.children.flatMap(child=>typeof child==='object'?[...(selector.split(',').includes(child.tag)?[child]:[]),...child.querySelectorAll(selector)]:[]);}reportValidity(){return true;}showModal(){this.open=true;}close(){this.open=false;}}
- const elements=new Map(),rpc=[],storage=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new Element(id==='day'?'select':id==='focus-dialog'?'dialog':'div'));return elements.get(id);};get('focus-config').textContent=JSON.stringify({stop:'synthetic-stop',intent,lang:'en'});
- const model={v:1,trip:'demo',mode:'flexible',sourceRevision:'a'.repeat(64),actorKey:'synthetic-actor',fixed:[],history:[],plan:[{id:'synthetic-stop',date:'2030-01-01',start:'12:00',minutes:90,skipped:false}],stops:[{id:'synthetic-stop',date:'2030-01-01',title:['Synthetic stop','示例'],canEdit:true,minimumMinutes:1,kind:meal?'lunch':'flexible',sourceKind:meal?'lunch':'attraction',windows:[{date:'2030-01-01',start:'09:00',end:'22:00'},{date:'2030-01-02',start:'09:00',end:'22:00'}]}]};
+ const elements=new Map(),rpc=[],storage=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new Element(id==='day'?'select':id==='focus-dialog'?'dialog':'div'));return elements.get(id);};get('focus-config').textContent=JSON.stringify({stop:'synthetic-stop',intent,lang});
+ const model={v:1,trip:'demo',mode:'flexible',...(evidenceMode?{evidenceMode}:{}),warnings,sourceRevision:'a'.repeat(64),actorKey:'synthetic-actor',fixed:[],history:[],plan:[{id:'synthetic-stop',date:'2030-01-01',start:'12:00',minutes:90,skipped}],stops:[{id:'synthetic-stop',date:'2030-01-01',title:['Synthetic stop','示例'],canEdit:true,minimumMinutes:1,kind:meal?'lunch':'flexible',sourceKind:meal?'lunch':'attraction',windows:[{date:'2030-01-01',start:'09:00',end:'22:00'},{date:'2030-01-02',start:'09:00',end:'22:00'}]}]};
  if(pending)storage.set('emilie-schedule-outbox-v1:demo:synthetic-actor',JSON.stringify({v:1,trip:'demo',attempt:'pending-synthetic-0001'}));
  const context={document:{documentElement:{},getElementById:get,createElement:tag=>new Element(tag)},window:{addEventListener(){}},localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},crypto:{randomUUID:()=> 'synthetic-popup-save-0001'},confirm:()=>true,google:{script:{run:{withSuccessHandler(success){return {withFailureHandler(failure){const push=kind=>request=>rpc.push({kind,request,success,failure});return {getImmediateEditor:push('load'),getImmediateChoices:push('choices'),saveImmediateEditor:push('save'),cancelImmediateEditor:push('cancel')};}};}}}}};
- const script=html.match(/<script>([\s\S]*?)<\/script>/)[1].replace('<?!= JSON.stringify(trip) ?>','"demo"');vm.createContext(context);vm.runInContext(script,context);assert.equal(rpc[0].kind,'load');rpc.shift().success(JSON.parse(JSON.stringify(model)));return {context,model,rpc,storage,get,reply(call,minutes=90){call.success({v:1,trip:'demo',sourceRevision:model.sourceRevision,id:'synthetic-stop',minutes,dates:[{date:'2030-01-01',times:['12:00','13:00']},{date:'2030-01-02',times:meal?[]:['12:00'],blocked:meal?'city':null}]});}};
+ const script=html.match(/<script>([\s\S]*?)<\/script>/)[1].replace('<?!= JSON.stringify(trip) ?>','"demo"');vm.createContext(context);vm.runInContext(script,context);assert.equal(rpc[0].kind,'load');rpc.shift().success(JSON.parse(JSON.stringify(model)));return {context,model,rpc,storage,get,reply(call,minutes=90){call.success({v:1,trip:'demo',...(evidenceMode?{evidenceMode}:{}),warnings,sourceRevision:model.sourceRevision,id:'synthetic-stop',minutes,dates:[{date:'2030-01-01',times:['12:00','13:00']},{date:'2030-01-02',times:meal?[]:['12:00'],blocked:meal?'city':null}]});}};
 }
 {
  const h=popupHarness(),dialog=h.get('focus-dialog');assert.equal(dialog.open,true);assert.equal(h.rpc.length,1);assert.equal(h.rpc[0].kind,'choices','Deep links only load/check; never write');h.reply(h.rpc.shift());const apply=dialog.querySelectorAll('button')[0];assert.equal(apply.disabled,false);apply.handlers.click();const call=h.rpc.shift();assert.equal(call.kind,'save');assert.equal(h.storage.size,1,'Popup uses existing durable outbox');assert.equal(dialog.open,false);assert.equal(call.request.action.operations[0].kind,'time');
@@ -31,3 +50,51 @@ function popupHarness({meal=false,intent='time',pending=false}={}){
  const h=popupHarness({pending:true});assert.equal(h.get('focus-dialog').open,false);assert.equal(h.rpc.length,0,'Recovered pending save prevents deep-link popup');
 }
 console.log('Authenticated popup controller passed: deep-link read-only load, explicit skip confirmation, current-slot checks, duration1, stale replies, meal same-day, existing outbox and recovery.');
+
+{
+ const h=popupHarness({skipped:true}),dialog=h.get('focus-dialog'),apply=dialog.querySelectorAll('button')[0];
+ assert.equal(dialog.open,true);assert.equal(apply.textContent,'Add to day');assert.equal(apply.disabled,true);
+ const cardAdd=h.get('stops').querySelectorAll('button')[0];assert.equal(cardAdd.textContent,'Add to day');
+ assert.equal(h.rpc.length,1);assert.equal(h.rpc[0].kind,'choices','Add back checks existing record availability without writing');
+ h.reply(h.rpc.shift());const nextDay=dialog.querySelectorAll('input').find(node=>node.type==='radio'&&node.value==='2030-01-02');nextDay.handlers.change();
+ apply.handlers.click();const call=h.rpc.shift();assert.equal(call.kind,'save');assert.deepEqual(JSON.parse(JSON.stringify(call.request.action.operations)),[{id:'synthetic-stop',kind:'restore',date:'2030-01-02',start:'12:00',minutes:90}]);
+ assert.equal(h.storage.size,1,'Atomic restore uses the durable outbox');assert.equal(dialog.open,false);
+ const request=JSON.stringify(call.request);call.failure({message:'uncertain'});h.get('retry').handlers.click();assert.equal(JSON.stringify(h.rpc.shift().request),request,'Uncertain restore retries the exact same transaction');
+}
+{
+ const h=popupHarness({skipped:true,lang:'zh'}),dialog=h.get('focus-dialog');assert.equal(h.get('stops').querySelectorAll('button')[0].textContent,'加入行程');assert.equal(dialog.querySelectorAll('button')[0].textContent,'加入行程');
+ h.rpc.shift().failure({message:'choices_adapter_unavailable'});const apply=dialog.querySelectorAll('button')[0];assert.equal(apply.disabled,true);apply.handlers.click();assert.equal(h.rpc.length,0);assert.equal(h.storage.size,0,'Unavailable choices never fabricate a slot or write');
+}
+{
+ const h=popupHarness({skipped:true}),dialog=h.get('focus-dialog'),call=h.rpc.shift();
+ call.success({v:1,trip:'demo',sourceRevision:h.model.sourceRevision,id:'synthetic-stop',minutes:90,dates:[{date:'2030-01-01',times:[],blocked:'city'}]});
+ const apply=dialog.querySelectorAll('button')[0];assert.equal(apply.disabled,true);apply.handlers.click();assert.equal(h.rpc.length,0,'No safe slots means no restore');
+}
+{
+ const h=popupHarness({skipped:true,pending:true});assert.equal(h.get('focus-dialog').open,false);assert.equal(h.rpc.length,0);
+}
+{
+ const h=popupHarness({skipped:true,intent:'skip'}),dialog=h.get('focus-dialog');dialog.querySelectorAll('button')[1].handlers.click();
+ vm.runInContext("drafts['another-stop']={kind:'skip'}",h.context);h.get('stops').querySelectorAll('button')[0].handlers.click();
+ assert.equal(dialog.open,false);assert.equal(h.rpc.length,0);assert.match(h.get('status').textContent,/Save or reload/);assert.equal(vm.runInContext("drafts['another-stop'].kind",h.context),'skip','Opening restore never discards existing drafts');
+}
+console.log('Optional add-back controller passed: bilingual action, checked date/time, one atomic restore, unavailable/no-slot guards, preserved drafts and pending requests, exact durable retry.');
+
+function visibleCopy(node){return [node.textContent??'',...node.children.flatMap(child=>typeof child==='object'?[visibleCopy(child)]:[String(child)])].join(' ');}
+for(const lang of ['en','zh']){
+ const warnings=[{code:'planning_mode'},{code:'unverified_opening_hours',id:'synthetic-stop',date:'2030-01-01'},{code:'unknown_travel_time',from:'synthetic-stop',to:'endpoint',date:'2030-01-01'},{code:'estimated_travel_time',from:'synthetic-stop',date:'2030-01-02'},{code:'unknown_private_code',message:['PRIVATE','私密']}];
+ const h=popupHarness({evidenceMode:'planning',warnings,lang}),dialog=h.get('focus-dialog'),apply=dialog.querySelectorAll('button')[0];
+ assert.equal(h.get('evidence-note').hidden,false);assert.match(visibleCopy(h.get('evidence-note')),lang==='en'?/Planning mode.*Opening hours unverified.*Travel time unknown/:/规划模式.*开放时间未核实.*交通时间未知/);assert.doesNotMatch(visibleCopy(h.get('evidence-note')),/PRIVATE|私密/);
+ assert.match(apply.textContent,lang==='en'?/Save plan/:/保存计划/);assert.equal(apply.disabled,true);h.reply(h.rpc.shift());
+ assert.match(visibleCopy(dialog),lang==='en'?/Possible times · estimates/:/可能时段 · 估算/);assert.doesNotMatch(visibleCopy(dialog),/Times include travel and fixed commitments|时段已检查交通及固定安排/);assert.match(visibleCopy(dialog),lang==='en'?/Travel time unknown/:/交通时间未知/);
+ const nextDay=dialog.querySelectorAll('input').find(node=>node.type==='radio'&&node.value==='2030-01-02');nextDay.handlers.change();assert.match(visibleCopy(dialog),lang==='en'?/Travel time estimated/:/交通时间为估算/);assert.doesNotMatch(visibleCopy(dialog),/Travel time unknown|交通时间未知/);
+ apply.handlers.click();const save=h.rpc.shift();assert.equal(save.kind,'save');assert.deepEqual(JSON.parse(JSON.stringify(save.request.action.operations[0])),{id:'synthetic-stop',kind:'time',date:'2030-01-02',start:'12:00',minutes:90});
+ save.success({v:1,trip:'demo',transaction:save.request.attempt,status:'committed',revision:'b'.repeat(64),currentRevision:'b'.repeat(64)});const reload=h.rpc.shift();assert.equal(reload.kind,'load');reload.success(JSON.parse(JSON.stringify(h.model)));assert.match(h.get('status').textContent,lang==='en'?/Plan saved and read back.*unverified/:/计划已保存.*未经核实/);assert.equal(h.storage.size,0,'Planning display preserves exact existing acknowledged-save outbox semantics');
+}
+{
+ const h=popupHarness({evidenceMode:'planning',skipped:true}),dialog=h.get('focus-dialog');h.rpc.shift().success({v:1,trip:'demo',evidenceMode:'planning',warnings:[{code:'unknown_travel_time',id:'synthetic-stop'}],sourceRevision:h.model.sourceRevision,id:'synthetic-stop',minutes:90,dates:[{date:'2030-01-01',times:[],blocked:'conflict'}]});const apply=dialog.querySelectorAll('button')[0];assert.equal(apply.disabled,true);apply.handlers.click();assert.equal(h.rpc.length,0,'Planning warnings do not bypass hard conflicts or invent usable times');
+}
+{
+ const h=popupHarness({evidenceMode:'verified'}),dialog=h.get('focus-dialog');h.reply(h.rpc.shift());assert.equal(h.get('evidence-note').hidden,true);assert.match(visibleCopy(dialog),/Times include travel and fixed commitments/);assert.doesNotMatch(visibleCopy(dialog),/Planning mode/);
+}
+console.log('Planning-mode editor presentation passed: bilingual source warnings and estimated-time language, day-scoped notices, unchanged durable save/read-back, verified-mode compatibility and hard conflict refusal.');

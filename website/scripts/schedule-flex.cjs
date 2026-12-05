@@ -14,6 +14,26 @@ const core=group=>{const {placement,sourceOrder,suggestedStart,suggestedArrival,
 const overlayCore=stop=>{const {sourceOrder,timing,time,scheduleState,...rest}=stop;return rest;};
 const stopColumns=[6,7,8,9,10,20,21,28,29],dayColumns=[0,1,2,3,4,18,19];
 const literal=(row,column)=>row[column]??'';
+function bindingId(imported,date,entry,label){
+ const day=imported.days.find(day=>day.date===date),stop=entry.sourceId?day?.stops.find(stop=>stop.id===entry.sourceId):day?.stops[entry.sourceOrder-1];
+ assert.ok(stop?.id,'Unknown '+label+' stable source binding');return stop.id;
+}
+function stepBindings(state){
+ const index=state.rows.findIndex(row=>row[11]==='estimatedSteps');if(index<0)return {index,entries:[]};
+ const value=JSON.parse(state.rows[index][12]),entries=[];
+ for(const [date,items]of Object.entries(value.perStopByDate??{}))for(const entry of items){const id=bindingId(state.imported,date,entry,'step estimate');assert.ok(!entries.some(item=>item.id===id),'Duplicate stable step estimate');entries.push({id,entry,date});}
+ return {index,value,entries};
+}
+function optionalBindings(state){
+ const ids=[];for(const {date,route}of state.routes)for(const sourceOrder of route.walkingPlan?.optionalSourceOrders??[]){const id=bindingId(state.imported,date,{sourceOrder},'optional walking stop');assert.ok(!ids.includes(id),'Duplicate optional walking identity');ids.push(id);}return ids.sort();
+}
+function withoutOptionalBindings(value){
+ if(value.walkingPlan){delete value.walkingPlan.optionalSourceOrders;if(!Object.keys(value.walkingPlan).length)delete value.walkingPlan;}
+ return value;
+}
+function preservationSource(state){
+ const source=copy(state.source);for(const trip of Object.values(source.trips))for(const route of Object.values(trip.sections.route??{}))withoutOptionalBindings(route);return source;
+}
 function load(rows,trip,policy,now){
  const imported=importTrip(rows,trip),source={trips:{[trip]:imported}};
  checkPrivacy(projectExport(source),{includePublicFlightDetails:policy===true});
@@ -21,7 +41,7 @@ function load(rows,trip,policy,now){
  let rules=imported.sections.itineraryRules?.scheduling,templates=imported.sections.itineraryRules?.schedulingRoutes;
  const scope=scopeTools.partition(imported);
  assert.ok(rules&&templates,'Verified scheduling constraints and route alternatives are required');validateRoutes(templates);
- assert.equal(imported.days.length,rules.days.length,'Scheduling must cover every day');
+ scopeTools.assertCoverage(imported,rules);
  const records=[],routes=[],slots=[],days=new Map(),fixedParts={};
  for(const day of imported.days){
   if(!scope.supportedDates.includes(day.date))continue;
@@ -84,7 +104,7 @@ function load(rows,trip,policy,now){
  for(const template of templates){
   assert.ok(rules.days.some(day=>day.date===template.date)&&require('./schedule-routes.cjs').path(template).slice(1).every((to,i)=>rules.links.some(link=>link.date===template.date&&link.from===require('./schedule-routes.cjs').path(template)[i]&&link.to===to)),'Prepared route has no verified travel allowance');
   for(const [point,label]of [[template.from,template.journey.legs[0].from],[template.to,template.journey.legs.at(-1).to]]){
-   const key=template.date+'/'+point;if(labels.has(key))assert.deepEqual(label,labels.get(key),'Prepared routes disagree about an endpoint');else labels.set(key,label);
+   const key=template.date+'/'+point;if(labels.has(key)){if(!kernel.planning(rules))assert.deepEqual(label,labels.get(key),'Prepared routes disagree about an endpoint');}else labels.set(key,label);
   }
  }
  const separateDinners=records.filter(record=>record.separateDinner).map(record=>record.id),journeyMeals=records.filter(record=>record.journeyMeal).map(record=>record.id),expected=journeys(plan,rules,templates,{separateDinners,fixedParts,journeyMeals});
@@ -93,15 +113,16 @@ function load(rows,trip,policy,now){
  assert.ok(!scheduleSlots.length||scheduleSlots.length===records.filter(record=>!record.separateDinner&&!record.journeyMeal).length,'Schedule aliases must cover every source stop or be absent');
  return {rows,imported,source,rules,templates,records,routes,slots:slots.sort((a,b)=>a-b),days,plan,warnings,scheduleSlots,separateDinners,fixedParts,journeyMeals,scope};
 }
-const order=(a,b)=>minutes(a.start)-minutes(b.start)||a.id.localeCompare(b.id);
+const orderFor=require('./schedule-routes.cjs').orderFor;
 function semantic(state){
- const remaining=copy(state.rows);
+ const remaining=copy(state.rows),steps=stepBindings(state),optional=optionalBindings(state);
  for(const index of state.slots)for(const column of [...dayColumns,5,...stopColumns,22,23])remaining[index][column]='';
  for(const index of state.scheduleSlots)for(let column=14;column<18;column++)remaining[index][column]='';
- for(const route of state.routes){const value=copy(route.route);delete value.stops;delete value.journey;delete value.scheduleAdjusted;if(value.dinner){delete value.dinner.timing;delete value.dinner.suggestedStart;}remaining[route.index][12]=JSON.stringify(value);}
+ for(const route of state.routes){const value=withoutOptionalBindings(copy(route.route));delete value.stops;delete value.journey;delete value.scheduleAdjusted;if(value.dinner){delete value.dinner.timing;delete value.dinner.suggestedStart;}remaining[route.index][12]=JSON.stringify(value);}
+ if(steps.index>=0){const value=copy(steps.value);delete value.perStopByDate;remaining[steps.index][12]=JSON.stringify(value);}
  // Pad source rows equivalently: the Sheets API omits trailing empty cells.
  for(const row of remaining)while(row.length&&row.at(-1)==='')row.pop();
- return {remaining,days:state.imported.days.map(day=>({date:day.date,dayNumber:day.dayNumber,title:day.title,titleZh:day.titleZh,summary:day.summary,summaryZh:day.summaryZh,lodging:day.lodging,recommendation:day.recommendation??null})),
+ return {remaining,optional,steps:steps.entries.map(({id,entry})=>{const value=copy(entry);delete value.sourceId;delete value.sourceOrder;return {id,value};}).sort((a,b)=>a.id.localeCompare(b.id)),days:state.imported.days.map(day=>({date:day.date,dayNumber:day.dayNumber,title:day.title,titleZh:day.titleZh,summary:day.summary,summaryZh:day.summaryZh,lodging:day.lodging,recommendation:day.recommendation??null})),
   stops:state.records.filter(record=>!record.separateDinner).map(record=>({id:record.id,origin:record.origin,raw:record.splitPart||record.journeyMeal?[]:stopColumns.filter(column=>![6,28].includes(column)).map(column=>literal(record.row,column)),overlay:overlayCore(record.overlay)})).sort((a,b)=>a.id.localeCompare(b.id))};
 }
 function factory(trip,policy=false,now=Date.now()){
@@ -113,17 +134,17 @@ function factory(trip,policy=false,now=Date.now()){
    if(['fixed','transfer'].includes(kind))assert.deepEqual(current,stop,'Fixed booking or essential transfer cannot change');
    if(['lunch','dinner'].includes(kind))assert.ok(current.date===stop.date&&!current.skipped,'Daily meals cannot move dates or be skipped');
   }
-  enforcePreservation(compareItineraries(old.source,next.source));
+  enforcePreservation(compareItineraries(preservationSource(old),preservationSource(next)));
  }
- return {describe(rows){const state=load(rows,trip,policy,now);return {v:1,mode:'flexible',sourceRevision:digest(rows),plan:state.plan,warnings:state.warnings,
-  stops:state.records.map(record=>{const rule=state.rules.stops.find(rule=>rule.id===record.id);return {id:record.id,date:record.date,originDate:record.origin,title:record.separateDinner?['Dinner','晚餐']:Array.isArray(record.overlay.title)?record.overlay.title:typeof record.overlay.title==='string'?[record.overlay.title,record.overlay.title]:[record.row[7],record.row[20]],kind:rule.kind,minimumMinutes:rule.minimumMinutes,mealException:rule.mealException,windows:rule.windows};}),fixed:state.rules.stops.filter(rule=>['fixed','transfer'].includes(rule.kind)).map(rule=>rule.id)};},
+ return {describe(rows){const state=load(rows,trip,policy,now);return {v:1,mode:'flexible',evidenceMode:kernel.planning(state.rules)?'planning':'verified',sourceRevision:digest(rows),...(state.scope.scoped?{supportedDates:state.scope.supportedDates,protectedDates:state.scope.protectedDates}:{}),plan:state.plan,warnings:state.warnings,
+  stops:state.records.map(record=>{const rule=state.rules.stops.find(rule=>rule.id===record.id);return {id:record.id,date:record.date,originDate:record.origin,title:record.separateDinner?['Dinner','晚餐']:Array.isArray(record.overlay.title)?record.overlay.title:typeof record.overlay.title==='string'?[record.overlay.title,record.overlay.title]:[record.row[7],record.row[20]],kind:rule.kind,canEdit:!['fixed','transfer'].includes(rule.kind),minimumMinutes:rule.minimumMinutes,mealException:rule.mealException,windows:rule.windows};}),fixed:state.rules.stops.filter(rule=>['fixed','transfer'].includes(rule.kind)).map(rule=>rule.id)};},
   prepare(rows,operations){
    const state=load(rows,trip,policy,now);scopeTools.assertOperations(state.scope,operations);
    const result=kernel.prepare(state.plan,state.rules,{v:1,before:digest({plan:state.plan,rules:state.rules}),operations},now),next=copy(rows);
    const groups=journeys(result.plan,state.rules,state.templates,{separateDinners:state.separateDinners,fixedParts:state.fixedParts,journeyMeals:state.journeyMeals}),ordered=[];
    for(const day of state.imported.days){
     if(!state.scope.supportedDates.includes(day.date))continue;
-    const stops=result.plan.filter(stop=>stop.date===day.date&&!state.separateDinners.includes(stop.id)&&!state.journeyMeals.includes(stop.id)).sort(order),route=state.routes.find(route=>route.date===day.date),metadata=state.days.get(day.date);
+    const stops=result.plan.filter(stop=>stop.date===day.date&&!state.separateDinners.includes(stop.id)&&!state.journeyMeals.includes(stop.id)).sort(orderFor(state.rules)),route=state.routes.find(route=>route.date===day.date),metadata=state.days.get(day.date);
     if(route.route.dinner){const dinner=result.plan.find(stop=>stop.id===route.route.dinner.id);route.route.dinner.timing={start:dinner.start,minutes:dinner.minutes};route.route.dinner.suggestedStart=dinner.start;}
     let sourceOrder=0;
     route.route.stops=stops.map((stop,index)=>{
@@ -143,6 +164,19 @@ function factory(trip,policy=false,now=Date.now()){
     for(const column of stopColumns)row[column]=literal(item.original.row,column);
     row[5]=item.order;if(item.clocksChanged){row[6]=item.range;row[28]=item.range;}row[22]=item.recommendation?.[0]??'';row[23]=item.recommendation?.[1]??'';
    }
+   const targets=new Map(state.imported.days.flatMap(day=>day.stops.map((stop,index)=>[stop.id,{date:day.date,order:index+1}])));
+   for(const item of ordered.filter(item=>!item.original.splitPart))targets.set(item.stop.id,{date:item.stop.date,order:item.order});
+   const estimates=stepBindings(state);
+   if(estimates.value?.perStopByDate){
+    const grouped=Object.fromEntries(Object.keys(estimates.value.perStopByDate).map(date=>[date,[]]));
+    for(const {id,entry}of estimates.entries){const target=targets.get(id);assert.ok(target,'Step estimate lost its retained source');if(!grouped[target.date])grouped[target.date]=[];grouped[target.date].push({...entry,sourceId:id,...(entry.sourceOrder===undefined?{}:{sourceOrder:target.order})});}
+    estimates.value.perStopByDate=grouped;next[estimates.index][12]=JSON.stringify(estimates.value);
+   }
+   const optional=optionalBindings(state);
+   for(const route of state.routes){
+    const value=JSON.parse(next[route.index][12]),orders=optional.filter(id=>targets.get(id)?.date===route.date).map(id=>targets.get(id).order).sort((a,b)=>a-b);
+    if(value.walkingPlan?.optionalSourceOrders!==undefined||orders.length){if(!value.walkingPlan)value.walkingPlan={};value.walkingPlan.optionalSourceOrders=orders;next[route.index][12]=JSON.stringify(value);}
+   }
    if(state.scheduleSlots.length)for(const [i,item]of ordered.entries()){const schedule=next[state.scheduleSlots[i]];schedule[14]=item.stop.date;schedule[15]=i-ordered.findIndex(value=>value.stop.date===item.stop.date)+1;schedule[16]=item.stop.start;schedule[17]=item.stop.minutes;}
    validate(rows,next);
    const writes=[];for(let r=0;r<rows.length;r++)for(let c=0;c<Math.max(rows[r].length,next[r].length);c++)if(digest(rows[r][c]??'')!==digest(next[r][c]??''))writes.push({row:r,column:c,before:rows[r][c]??'',value:next[r][c]??''});
@@ -150,4 +184,4 @@ function factory(trip,policy=false,now=Date.now()){
   },validate,validateUndo(before,after){validate(before,after);}
  };
 }
-module.exports={factory,journeys,core};
+module.exports={factory,journeys,core,readState:load,preservationSource};

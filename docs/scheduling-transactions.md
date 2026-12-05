@@ -320,9 +320,22 @@ cancellation cannot undo a committed save. Undo is a new constrained transaction
 never a browser-provided inverse, and conservatively blocks any changed affected
 table. Unrelated changes outside those tables survive.
 
+Retained optional attractions may use `{id, kind: "restore", date, start,
+minutes}` atomically. All three target fields are required together; legacy
+`{id, kind: "restore"}` remains supported. Undo of a restore that also changed
+position must restore the original skipped date, time and duration. Only the
+server-generated inverse may carry a complete targeted skip; external Apply
+commands and HTTP handlers reject targeted skips. Journal validation and
+independent downstream replay retain that boundary.
+
 The reviewed Registry/private root pin stays unchanged during a schedule edit.
 Optional reader authority is the private `TABLE_SCHEDULING_EDITORS` JSON allowlist
 (maximum two actual Google emails), not a public profile or Sheet-provided name.
+New public-service activations additionally set `TABLE_SCHEDULING_TRIPS` to an
+explicit JSON array of reviewed trip slugs, initially `["china"]`. Excluded trips
+retain their normal reader and need no scheduling journal or protections. An
+absent scope retains legacy installed behavior; malformed scopes fail closed.
+The separately gated authenticated coordinator supplies its own explicit authority.
 `ScheduleTransitions.gs` checks the fixed history and whole-sheet coordinator
 protections, including no extra editors/groups/domain exceptions. It derives a
 connected committed journal suffix from that reviewed root. Older prefixes stay
@@ -345,6 +358,16 @@ Only after the coordinated downstream review, set `EDITOR_COMPACT_MODE=structura
 and the explicit operator receipt `EDITOR_STRUCTURAL_READER_READY=true`, alongside
 the existing reviewed immediate-enable/protection settings. This receipt records
 an operator check; setting it is not evidence that downstream deployment worked.
+Real-trip activation uses the strict paired `EDITOR_STRUCTURAL_TRIPS` array and
+`EDITOR_STRUCTURAL_IMMEDIATE_TRIPS` boolean map. They add reviewed structural
+trips without changing the legacy `EDITOR_TRIPS` / `EDITOR_IMMEDIATE_TRIPS` raw
+values, which remain bound to the existing demo activation receipt. The master
+immediate gate is still required; malformed scopes fail closed and cannot include
+`demo`. An explicit false structural entry cannot fall back to a legacy true.
+The scoped `EDITOR_PUBLIC_FLIGHT_DETAILS_TRIPS` boolean map changes only named
+trips; other trips retain their original branch-specific policy. None of these
+settings supplies constraints, identity, source acceptance or browser evidence.
+
 The normal default stays time-only. Do not activate against current JP3/CN4:
 fresh Planning reads have no Schedule fields, and arrival/split/parallel source layouts still need
 integration. Complete actual configured-account writes/read-back, expiry/conflict/retry/

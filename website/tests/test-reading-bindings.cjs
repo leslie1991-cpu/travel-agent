@@ -1,0 +1,35 @@
+// Source-authored question JSON stays fixed while its retained reading card moves.
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const bindings=require('../scripts/reading-bindings.cjs'),schema=require('../scripts/website-schema.cjs'),{projectExport}=require('../scripts/export-policy.cjs');
+const clone=structuredClone,pair=(en,zh)=>[en,zh],first='2099-01-01',next='2099-01-02';
+function fixture(){
+ const card=id=>({sourceId:id,title:pair(id,'景点'+id),type:pair('Visit','游览'),timing:{start:'15:00',minutes:30},guide:{about:pair('Reading '+id,'文章'+id),facts:[pair('Fact '+id,'事实'+id)]}});
+ return {overview:{places:pair('Overview reading','总览文章'),quiz:{id:'test-quiz',title:pair('Test quiz','测试测验'),questions:Array.from({length:10},(_,i)=>({id:'question-'+i,prompt:pair('Question '+i,'问题'+i),options:Array.from({length:4},(_,j)=>pair('Option '+j,'选项'+j)),answer:i%4,explanation:pair('Explanation '+i,'解释'+i),source:{section:'route '+first,path:i%2?'/stops/1/guide/facts/0':'/stops/1/guide/about',label:pair('Source reading','来源文章')}}))}},route:{[first]:{stops:[card('other'),card('retained'),card('last')]},[next]:{stops:[card('next-day')]}}};
+}
+const source=fs.readFileSync(require.resolve('../src/index.html'),'utf8'),fingerprintCode=source.slice(source.indexOf('function quizFingerprint('),source.indexOf('function quizFreshState(')),fingerprint=vm.runInNewContext(fingerprintCode+'\nquizFingerprint');
+const initial=fixture(),frozen=JSON.stringify(initial),prepared=bindings.prepare(initial);
+assert.equal(prepared.length,2,'Repeated question citations share one exact original binding');
+assert.deepEqual(prepared[0],{section:'route '+first,path:'/stops/1/guide/about',sourceId:'retained',relativePath:'/guide/about'});assert.equal(JSON.stringify(initial),frozen,'Preparation never changes source/questions');
+initial.overview.readingBindings=prepared;schema.sectionKeys(initial,'example');assert.deepEqual(bindings.prepare(initial),prepared,'Preparation is idempotent');
+const quizJSON=JSON.stringify(initial.overview.quiz),originalFingerprint=fingerprint(initial.overview.quiz),originalText=prepared.map(ref=>bindings.resolve(initial,ref));
+function check(sections){schema.sectionKeys(sections,'example');assert.equal(JSON.stringify(sections.overview.quiz),quizJSON);assert.equal(fingerprint(sections.overview.quiz),originalFingerprint);assert.deepEqual(prepared.map(ref=>bindings.resolve(sections,ref)),originalText);}
+const reordered=clone(initial);reordered.route[first].stops.unshift(reordered.route[first].stops.pop());
+assert.notDeepEqual(reordered.route[first].stops[1].guide.about,originalText[0],'The old numeric index now points at different existing text');check(reordered);
+const moved=clone(reordered),index=moved.route[first].stops.findIndex(stop=>stop.sourceId==='retained'),retained=moved.route[first].stops.splice(index,1)[0];retained.scheduleState={originDate:first,skipped:false};moved.route[next].stops.push(retained);check(moved);
+const skipped=clone(moved);skipped.route[next].stops.find(stop=>stop.sourceId==='retained').scheduleState.skipped=true;check(skipped);
+const restored=clone(skipped);restored.route[first].stops.push(restored.route[next].stops.pop());restored.route[first].stops.at(-1).scheduleState.skipped=false;check(restored);check(clone(skipped));check(clone(initial));
+const publicData=projectExport({trips:{example:{days:[],sections:moved}}});assert.deepEqual(publicData.trips.example.sections.overview.quiz,initial.overview.quiz);assert.deepEqual(publicData.trips.example.sections.overview.readingBindings,prepared,'Public metadata survives projection');
+for(const mutate of [
+ s=>s.overview.readingBindings=null,s=>s.overview.readingBindings={},s=>s.overview.readingBindings.push(clone(prepared[0])),s=>s.overview.readingBindings[0].extra=true,
+ s=>s.overview.readingBindings[0].sourceId='absent',s=>s.overview.readingBindings[0].sourceId='BAD',s=>s.overview.readingBindings[0].sourcePart='absent',s=>s.overview.readingBindings[0].sourcePart=null,
+ s=>s.overview.readingBindings[0].section='overview',s=>s.overview.readingBindings[0].section='route 2099-02-30',s=>s.overview.readingBindings[0].path='/stops/01/guide/about',s=>s.overview.readingBindings[0].path='/stops/2/guide/about',
+ s=>s.overview.readingBindings[0].relativePath='/guide/facts/0',s=>s.overview.readingBindings[0].relativePath='/guide',s=>s.overview.readingBindings[0].relativePath='/guide/__proto__',
+ s=>s.route[first].stops.push(clone(s.route[first].stops[1])),s=>delete s.route[first].stops[1].guide.about,s=>s.route[first].stops[1].guide.about={private:'not reading'},s=>s.route[first].stops[1].guide.about=[''],s=>s.route[first].stops.splice(1,1)
+]){const bad=clone(initial);mutate(bad);assert.throws(()=>schema.sectionKeys(bad,'example'),'Invalid/missing/ambiguous bound reading must fail instead of citing another numeric position');}
+const missing=clone(initial);missing.route[first].stops.splice(1,1);assert.throws(()=>bindings.resolve(missing,prepared[0]),/exactly one/,'A broken binding never falls back to another card at the original index');
+const parts=fixture();parts.route[first].stops[1].sourcePart='afternoon';parts.route[first].stops.push({...clone(parts.route[first].stops[1]),sourcePart:undefined,guide:{about:pair('Other part reading','其他部分文章')}});parts.overview.readingBindings=bindings.prepare(parts);assert.equal(parts.overview.readingBindings[0].sourcePart,'afternoon');assert.deepEqual(bindings.resolve(parts,prepared[0]),originalText[0]);
+const arrival=clone(parts);arrival.arrival={[next]:{stops:[arrival.route[first].stops.splice(1,1)[0]]}};bindings.validate(arrival.overview.readingBindings,arrival);assert.deepEqual(bindings.resolve(arrival,prepared[0]),originalText[0],'Resolver locates a retained card across route/arrival roots');
+const unbound=fixture();unbound.overview.quiz.questions[0].source={section:'overview',path:'/places',label:pair('Overview','总览')};assert.deepEqual(bindings.resolve(unbound,unbound.overview.quiz.questions[0].source),unbound.overview.places);assert.equal(bindings.prepare(unbound).length,2);assert.throws(()=>bindings.resolve(unbound,{section:'overview',path:'/quiz/questions/0/prompt'}),/cannot cite itself/);assert.throws(()=>bindings.resolve(unbound,{section:'route '+first,path:'/stops/88/guide/about'}),/missing/);assert.throws(()=>bindings.resolve(unbound,{section:'overview',path:'/__proto__'}),/Unsafe/);
+const noIds=fixture();delete noIds.route[first].stops[1].sourceId;assert.throws(()=>bindings.prepare(noIds),/stable reading source/,'Preparation never infers identity from title/order');
+require('../scripts/workbook-contract.cjs').checkCatalog(require('../scripts/workbook-field-catalog.json'));
+console.log('Stable reading bindings passed: original numeric drift, retained skip/restore/reorder/cross-date/Undo readings, unchanged quiz JSON/fingerprints, strict metadata/identity/pointer/text failures, source-part uniqueness, legacy unbound resolution and public/catalog preservation. No Google writes.');

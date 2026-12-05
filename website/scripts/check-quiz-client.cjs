@@ -35,6 +35,9 @@ function pageTargets(model, target) {
         typeof entry.href !== 'string' || !/^\/(?:[a-z][a-z0-9-]*\/)*$/.test(entry.href) || used.has(entry.href)) throw Error('invalid_registry');
     const url = new URL(entry.href, target);
     if (url.origin !== target.origin) throw Error('invalid_registry');
+    // Home selects the current/next trip; pin its registered owner when
+    // checking that trip's actual client and quiz configuration.
+    if (entry.href === '/') url.searchParams.set('trip', entry.key);
     routes.set(entry.key, url); used.add(entry.href);
   }
   return routes;

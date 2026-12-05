@@ -59,7 +59,8 @@ route/map references and suppresses outdated aggregate walking estimates.
 The bilingual Google editor exposes candidate dates only for flexible stops,
 meal time inputs without date/skip controls, and compact accessible skip/restore
 icons. Dates are candidate source windows, not a promise that travel/time checks
-will pass. Restore is saved before further timing edits to the restored stop.
+will pass. Restore can include a complete target day, start and duration in the
+same transaction, so an unusable original slot need not be restored first.
 Other linked stop changes can be submitted in the same batch.
 
 ## Remaining structural and activation gates
@@ -230,6 +231,15 @@ Every other trip date must remain supported; unknown/duplicate dates and making
 an arrival presentation editable are rejected. Without this policy, the existing
 complete-trip rules and arrival refusal remain unchanged.
 
+Version 2 uses the same exact shape, `{v: 2, supportedDates: [...]}`, and may
+freeze any unprepared whole date. Constraints must cover exactly the supported
+dates; windows, route templates, journey bindings and travel edges cannot point
+into a frozen date or its stop IDs. Arrival presentations remain read-only.
+This allows preparing a complete single-city day without inventing constraints
+for an unrelated train/flight day. Both reader and editor bundles must support
+v2 before adopting it in a real Sheet. It does not solve a multi-city editable
+day: the current kernel still requires one verified city per supported date.
+
 Both adapters retain the full original rules, source rows, arrival/route
 configuration, artwork and timing aliases. Only their independent planning view
 filters the protected dates, IDs, windows and connections. The editor receives
@@ -244,3 +254,35 @@ This supports later days without flattening or hiding the arrival layout. It
 does not enable arrival-day rescheduling. Source-owned scope preparation and
 real Google/read-back/browser activation remain separate from the synthetic
 adapter, compact reconstruction and generated coordinator checks.
+
+
+## Explicit planning mode
+
+Leslie approved the finish-early / skip / Add to day behavior on 5 December.
+Verified constraints v1 keep their original strict behavior. Planning constraints
+v2 use `mode: "planning"`, `preparedAt` (source preparation provenance, never
+travel verification), `validUntil`, `sources`, `days`, `stops` and `links`. No
+synthetic `verifiedAt` is accepted. Source preparation still needs fresh reads,
+independent preservation checks and the existing authenticated activation gates.
+
+A planning stop adds `availability: "unknown" | "estimated" | "verified"`.
+Its windows remain explicit source-authored city/day presence bounds; unknown
+opening hours are not converted into verified opening windows. Known closures
+and real sourced windows must remain enforced. A day may list `allowedCities`
+for real intercity travel/excursions while retaining each stop's actual city.
+This list does not create implicit all-day availability: stop windows still bind
+its proposed date/time, and meals remain on their original date.
+
+A planning link adds `certainty: "unknown" | "estimated" | "verified"`.
+Unknown travel requires `minutes: null`, not zero. Known estimated allowances
+come from the prepared plan and are enforced while warning that actual travel
+is unverified. Activity and endpoint overlap always fail, including when the
+intervening travel time is unknown. Fixed commitments and essential transfer
+records remain immutable. Names, notes, photos and all source-only records retain
+the existing preservation and conflict-safe transaction/Undo checks.
+
+Editor models and choices carry derived `evidenceMode` and `warnings`. Planning
+slots say “Possible times · estimates”; the save action says “Save plan”. A Sheet
+acknowledgement proves source read-back, not verified opening/travel facts.
+Source-owned route alternatives still retain unique original guidance and must
+represent changed connections honestly; missing travel is never silently removed.

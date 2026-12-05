@@ -376,3 +376,15 @@ history remain untouched. Compact tests cover literal Sheet-cell edits through
 physical sections, exact full-source roundtrip, export/privacy, stable ballots
 and old-source compatibility. Actual real-trip pool preparation, Google
 acknowledged saves/read-back and browser/host activation remain separate.
+
+## Meals retained within journeys
+
+Journey lunch/dinner activities use the shared Food Choices renderer. A prepared
+route lunch poll may bind exactly one same-ID journey lunch with identical timing,
+as an alternative to a retained Plan lunch stop. A dinner poll matching a journey
+dinner retains that journey placement and timing instead of rendering twice.
+Preserve meal titles and unique notes inside the disclosure; breakfast keeps its
+existing non-poll activity. Empty restaurant data shows Restaurant choices missing
+and creates no ballot. Empty queue fields remain blank in source and show the
+shared bilingual Missing state. Arrival-only shared polls are not activated by
+this route-meal support. Real data/service cutover remains separate.

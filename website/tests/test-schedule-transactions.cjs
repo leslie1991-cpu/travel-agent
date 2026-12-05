@@ -19,6 +19,12 @@ function fixture(){
 }
 function save(f){return run(f.storage,f.adapter,f.request,'editor@example.invalid','2026-12-02T00:00:00Z');}
 {
+ const f=fixture();f.request.action.operations=[{id:'retained-stop',kind:'skip',date:'2099-01-01',start:'09:00',minutes:60}];
+ f.storage.read=()=>{throw Error('Source must not be read for a caller-supplied inverse');};
+ assert.throws(()=>save(f),/Unexpected transaction fields/,'Nonstructural Google RPC cannot pass a targeted skip through to the kernel');
+ assert.equal(f.state.commits,0);assert.equal(f.state.records.length,0);
+}
+{
  const f=fixture(),response=save(f);assert.equal(response.status,'committed');assert.equal(f.state.rows[1][0],'10:00');assert.equal(f.state.commits,1);assert.deepEqual(save(f),response);assert.equal(f.state.commits,1);
  f.state.rows[2][0]='12:30';assert.equal(save(f).currentRevision,digest(f.state.rows),'Old ACK never overwrites a newer source');
  const undo={v:1,trip:'example',attempt:'synthetic-undo-000001',before:digest(f.state.rows),action:{kind:'undo',transaction:f.request.attempt}};

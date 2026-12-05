@@ -22,6 +22,21 @@ test('response timeout after complete commit returns exact retry',()=>{const f=a
 test('committed receipt with split flags remains closed until exact retry',()=>{const f=activationFixture(),api=f.context.editorOwner_(),set=api.setProperties;api.setProperties=values=>{f.props.set('EDITOR_DEMO_ACTIVATION_RECEIPT',values.EDITOR_DEMO_ACTIVATION_RECEIPT);throw Error('partial_receipt_only');};assert.throws(()=>f.context.activateDemoEnrollment(f.request),/partial_receipt_only/);assert.throws(()=>f.context.demoEnrollmentActivationGuard_(),/incomplete/);api.setProperties=set;assert.equal(f.context.activateDemoEnrollment(f.request).status,'active');});
 test('binding drift blocks retries without exposing raw source',()=>{const f=activationFixture();f.context.activateDemoEnrollment(f.request);f.props.set('EDITOR_DEMO_PUBLIC_FLIGHT_DETAILS','true');assert.throws(()=>f.context.activateDemoEnrollment(f.request),/binding_changed/);assert.throws(()=>f.context.demoEnrollmentActivationGuard_(),/binding_changed/);});
 test('regular authorized editor may use active guard but cannot activate',()=>{const f=activationFixture();f.context.activateDemoEnrollment(f.request);f.state.active=f.state.effective='editor@example.test';assert.equal(f.context.demoEnrollmentActivationGuard_().state,'committed');assert.throws(()=>f.context.activateDemoEnrollment(f.request),/administrator/);});
+test('separate structural trip authority preserves the actual active demo guard and receipts',()=>{
+ const f=activationFixture();f.context.activateDemoEnrollment(f.request);
+ const legacyKeys=['EDITOR_TRIPS','EDITOR_IMMEDIATE_TRIPS','EDITOR_DEMO_ACTIVATION_RECEIPT','EDITOR_DEMO_ENROLLMENT_RECEIPT','EDITOR_DEMO_PUBLIC_FLIGHT_DETAILS'];
+ const before=Object.fromEntries(legacyKeys.map(key=>[key,f.props.get(key)])),history=JSON.stringify(f.state.history),batches=f.state.batch;
+ const mappings=JSON.parse(f.props.get('TABLE_TRIPS'));
+ f.context.tableConfig_=trip=>JSON.parse(f.props.get('TABLE_TRIPS'))[trip];
+ f.props.set('TABLE_TRIPS',JSON.stringify({...mappings,china:{sourceFormat:'normalized-entity-tables-v1',workbook:'syntheticchinaworkbook000000',registry:f.config.registry,manifestDigest:'a'.repeat(64)}}));
+ f.props.set('EDITOR_STRUCTURAL_TRIPS','["china"]');f.props.set('EDITOR_STRUCTURAL_IMMEDIATE_TRIPS','{"china":true}');
+ f.props.set('EDITOR_PUBLIC_FLIGHT_DETAILS_TRIPS','{"china":true}');f.props.set('EDITOR_COMPACT_MODE','structural');f.props.set('EDITOR_STRUCTURAL_READER_READY','true');
+ assert.equal(f.context.demoEnrollmentActivationGuard_().state,'committed');
+ assert.equal(f.context.activateDemoEnrollment(f.request).status,'already_active');
+ for(const key of legacyKeys)assert.equal(f.props.get(key),before[key],key+' changed');
+ assert.equal(JSON.stringify(f.state.history),history);assert.equal(f.state.batch,batches);
+ f.state.active=f.state.effective='unauthorized@example.test';assert.throws(()=>f.context.demoEnrollmentActivationGuard_(),/auth/);
+});
 test('unexpected partial flags fail without overwriting newer settings',()=>{const f=activationFixture(),api=f.context.editorOwner_();api.setProperties=()=>{throw Error('timeout');};assert.throws(()=>f.context.activateDemoEnrollment(f.request),/timeout/);f.props.set('EDITOR_IMMEDIATE_TRIPS',JSON.stringify({other:false,demo:false}));const raw=f.props.get('EDITOR_IMMEDIATE_TRIPS');assert.throws(()=>f.context.activateDemoEnrollment(f.request),/properties_changed/);assert.equal(f.props.get('EDITOR_IMMEDIATE_TRIPS'),raw);});
 test('history styling is fixed formatting only and exact retry is idempotent',()=>{
  const f=activationFixture(),history=JSON.parse(JSON.stringify(f.state.history)),source=structuredClone(f.state.source),historyId=f.state.sheets.find(x=>x.properties.title==='Schedule History').properties.sheetId;

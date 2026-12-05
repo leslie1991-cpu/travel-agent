@@ -22,6 +22,15 @@ function tableScheduleGuard_(workbook,names,editors){
  }
 }
 function tableScheduleContext_(trip,config,explicitEditors){
+ // Public feed/result services share this project-wide authority. A new
+ // activation must scope it to reviewed trips so other trips need no journal.
+ // Explicit editor authority belongs to its separately gated coordinator.
+ const scope=PropertiesService.getScriptProperties().getProperty('TABLE_SCHEDULING_TRIPS');
+ if(!explicitEditors&&scope!==null){
+  let trips;try{trips=JSON.parse(scope);}catch(_){throw Error('schedule_scope_invalid');}
+  if(!Array.isArray(trips)||trips.length>100||new Set(trips).size!==trips.length||trips.some(value=>typeof value!=='string'||!/^[a-z][a-z0-9-]{0,79}$/.test(value)))throw Error('schedule_scope_invalid');
+  if(!trips.includes(trip))return null;
+ }
  const editors=explicitEditors||tableScheduleEditors_();if(!editors)return null;
  const actors=editors.map(email=>TableFeed.digest({trip,email})),records=tableScheduleHistory_(config.workbook),pin=TableFeed.schedulePin(config.manifestDigest,records,trip,actors);
  const layout=tableBatch_(config.workbook,[config.manifestSheet])[config.manifestSheet],description=TableFeed.describe(layout,pin);

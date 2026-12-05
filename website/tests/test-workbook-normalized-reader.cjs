@@ -28,4 +28,14 @@ const familyFallback=structuredClone(manifest),arrivalRoot=Object.values(familyF
 const invalidType=structuredClone(manifest);Object.values(invalidType.families.flights.bindings.flights)[0].date='hidden field type';assert.throws(()=>reader.compile(invalidType,tables,{linkedFinance:finance}),/structural field type/);
 
 const mailboxRows=structuredClone(rows),mailboxBooking=mailboxRows.find(row=>row[11]==='bookings'),mailboxConfig=JSON.parse(mailboxBooking[12]);mailboxConfig.flights[0].travellers[0].ticket='https://mail.google.com/mail/u/0/#inbox/synthetic';mailboxBooking[12]=JSON.stringify(mailboxConfig);const mailboxStages=Object.fromEntries(names.map(name=>[name,families[name].prepare(mailboxRows,'example')])),mailboxPrepared=reader.prepare(mailboxRows,'example',mailboxStages);assert.throws(()=>reader.compile(mailboxPrepared.manifest,mailboxPrepared.tables,{linkedFinance:finance}),/Mailbox links/);
+// Persisted manifests retain field types; an owner clearing a formerly known
+// amenity must still reach the normalized source as unknown, not stale data.
+const amenityRows=structuredClone(rows),stayRow=amenityRows.find(row=>row[11]==='stays'),stayConfig=JSON.parse(stayRow[12]);
+stayConfig['Example Hotel'].amenities={dryer:true,breakfast:false,gym:null};stayRow[12]=JSON.stringify(stayConfig);
+const amenityStages=Object.fromEntries(names.map(name=>[name,families[name].prepare(amenityRows,'example')])),amenityPrepared=reader.prepare(amenityRows,'example',amenityStages),amenityTables=structuredClone(amenityPrepared.tables),stayHeader=amenityTables.Stays[0];
+for(const field of ['Dryer','Breakfast'])amenityTables.Stays[1][stayHeader.indexOf(field)]='';
+const amenityResult=reader.compile(JSON.parse(JSON.stringify(amenityPrepared.manifest)),amenityTables,{linkedFinance:finance});
+assert.deepEqual(amenityResult.source.sections.stays['Example Hotel'].amenities,{dryer:null,breakfast:null,gym:null});
+assert.deepEqual(amenityResult.source.sections.finances,compiled.source.sections.finances,'Clearing amenities never changes linked finance');
+const badAmenity=structuredClone(amenityTables);badAmenity.Stays[1][stayHeader.indexOf('Dryer')]='maybe';assert.throws(()=>reader.compile(amenityPrepared.manifest,badAmenity,{linkedFinance:finance}));
 console.log('Standalone normalized reader passed: no legacy/cache read, no mutable leaf content in manifest, explicit source/table ownership, exact source/public roundtrip, dynamic table edits, linked finance, immutable inputs and strict incomplete-source rejection.');

@@ -12,7 +12,7 @@ function harness(flexible=false,input){
  const tab=name=>({getSheetId:()=>name==='Website Data'?1:2,getLastRow:()=>name==='Website Data'?state.source.length:state.history.length,getProtections:()=>[protection]});
  const registry=[['Slug','Trip code','Name (EN)','Name (中文)','Flag','Time zone','Spreadsheet ID'],['example','TEST','Example','示例','','UTC','synthetic-workbook-id-12345']];
  const context=vm.createContext({Intl,Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_,value)=>Array.from(crypto.createHash('sha256').update(value).digest()),getUuid:()=>crypto.randomUUID()},
-  PropertiesService:{getScriptProperties:()=>({getProperty:key=>props[key]})},
+  PropertiesService:{getScriptProperties:()=>({getProperty:key=>props[key]??null})},
   Session:{getActiveUser:()=>({getEmail:()=>state.active}),getEffectiveUser:()=>({getEmail:()=>state.effective})},
   SpreadsheetApp:{ProtectionType:{SHEET:'SHEET'},openById:()=>({getSheetByName:tab})},
   LockService:{getScriptLock:()=>({tryLock:()=>{if(state.locked)return false;state.locked=true;return true;},releaseLock:()=>{state.locked=false;}})}

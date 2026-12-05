@@ -72,7 +72,9 @@ assert.deepEqual(stage.bindings,baseline.bindings,'Stay bindings changed');exact
    if(Object.values(amenities).every(col=>row[col]==='')&&binding.fields.amenities==='null')stay.amenities=null;
    else{stay.amenities={};for(const [field,col]of Object.entries(amenities)){
     const value=row[col];if(value===''&&!Object.hasOwn(binding.amenities,field))continue;
-    if(value===''&&binding.amenities[field]==='null')stay.amenities[field]=null;
+    // Clearing an existing amenity means unknown, including a former yes/no.
+    // An absent field was handled above and remains absent.
+    if(value==='')stay.amenities[field]=null;
     else{assert.ok(['yes','no'].includes(value),'Amenity must be yes/no; only originally unknown amenities may stay blank');stay.amenities[field]=value==='yes';}
    }}
   }

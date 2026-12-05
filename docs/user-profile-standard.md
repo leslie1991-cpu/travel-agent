@@ -17,7 +17,9 @@ Portrait stacks retain the compact 24px circles and 6px overlap, including when
 portraits are clickable. Use no inter-circle gap; preserve the background rim
 and black photo outline. Hovered or keyboard-focused portraits rise above their
 neighbours so the full circle and focus indicator remain visible. Individual
-portrait/name rows and the account chooser keep their existing spacing.
+portrait/name rows and the account chooser keep their existing spacing. Guest
+and named chooser rows share a 44px portrait column and identical name/checkmark
+alignment. A separate portrait action must not introduce another name indent.
 The detail dialog contains a larger portrait and the person's available source-
 linked information; it contains no identity chooser. Unknown booking IDs with an
 explicit source portrait may show that portrait/name but never borrow a roster

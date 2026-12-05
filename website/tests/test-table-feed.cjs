@@ -79,7 +79,7 @@ ui.document.getElementById=id=>id==='overview-route-map'?mapTarget:mapStatus;
 const leaflet={
  map:(target,options)=>{assert.equal(target,mapTarget);assert.equal(options.scrollWheelZoom,false);assert.equal(options.zoomControl,true);return {fitBounds:(points,options)=>{mapCalls.bounds=points;mapCalls.fit=options;},remove(){}};},
  tileLayer:(url,options)=>{mapCalls.url=url;mapCalls.attribution=options.attribution;const layer={on:(event,fn)=>{mapCalls.tiles[event]=fn;return layer;},addTo:()=>layer};return layer;},
- polyline:(points,options)=>{mapCalls.lines.push({points,options});return {addTo(){}};},
+ polyline:(points,options)=>{const item={points,options};mapCalls.lines.push(item);return {addTo(){return this;},bindTooltip(label){item.tooltip=label;return this;}};},
  divIcon:options=>options,
  marker:(position,options)=>{const item={position,options},marker={addTo:()=>marker,bindTooltip:title=>{item.tooltip=title;return marker;},on:(_event,fn)=>{item.click=fn;return marker;}};mapCalls.markers.push(item);return marker;}
 };
@@ -87,7 +87,7 @@ ui.L=leaflet;ui.window.L=leaflet;ui.show=index=>{mapCalls.clicked=index;};
 vm.runInContext('trip=fixture.days;map=null;',ui);ui.mountOverviewRouteMap();
 assert.equal(mapCalls.markers.length,4);assert.deepEqual(copy(mapCalls.bounds),routeMap.points.map(p=>[p.latitude,p.longitude]));
 assert.match(mapCalls.url,/^https:\/\/tile\.openstreetmap\.org\//);assert.match(mapCalls.attribution,/OpenStreetMap/);
-assert.ok(mapCalls.lines.every(line=>line.options.dashArray==='5 5'));assert.equal(mapCalls.fit.maxZoom,13);
+assert.ok(mapCalls.lines.every(line=>['5 5','2 6'].includes(line.options.dashArray)),'Unverified source geometry stays dashed for every transport mode');assert.equal(mapCalls.fit.maxZoom,13);
 mapCalls.markers[0].click();assert.equal(mapCalls.clicked,0);mapCalls.tiles.load();assert.equal(mapStatus.hidden,true);
 mapCalls.tiles.tileerror();assert.equal(mapStatus.hidden,false);assert.match(mapStatus.textContent,/day-by-day|每日行程/);
 ui.window.L=null;ui.mountOverviewRouteMap(20);assert.match(mapStatus.textContent,/unavailable|无法载入/);

@@ -1,10 +1,16 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {check}=require('../scripts/apps-script-syntax.cjs');
 for(const source of ['const age=60_000;','const source={};source.value??=[];','const count=10n;','const source={};source.value||=[];'])assert.throws(()=>check(source),/unsupported Apps Script syntax/);
 assert.equal(check('const age=60000; const source={};const value=source.value??(source.value=[]);const count=BigInt(10);').includes('60000'),true);
 // Check the actual generated bundles, not only a syntax regex or tiny fixture.
 const {bundle}=require('../scripts/apps-script-bundle.cjs');
-for(const [entry,name,options]of [['entity-table-feed','TableFeed',{discover:true}],['table-feed','TableFeed',{}],['schedule-service','OwnerSchedule',{}]])check(bundle(entry,name,options),name);
+for(const [entry,name,options]of [['entity-table-feed','TableFeed',{discover:true}],['table-feed','TableFeed',{}],['schedule-service','OwnerSchedule',{}],['table-schedule','OwnerSchedule',{}]]){
+ const source=bundle(entry,name,options);check(source,name);
+ // Execute the actual registry and schema dependency path; syntax alone would
+ // miss an explicit inventory omitting a new transitive CommonJS dependency.
+ const schemaBundle=source.replace('return require("./'+entry+'.cjs");','return require("./website-schema.cjs");');assert.notEqual(schemaBundle,source);
+ const runtime=vm.createContext({});vm.runInContext(schemaBundle,runtime);runtime[name].sectionKeys({overview:{readingBindings:[]}},'example');
+}
 // Handwritten handlers are parsed by Google alongside their generated bundle.
 for(const directory of ['table-feed','quiz-sync','dinner-voting','itinerary-editor'])for(const file of fs.readdirSync(path.resolve(__dirname,'../',directory)).filter(n=>n.endsWith('.gs')))check(fs.readFileSync(path.resolve(__dirname,'../',directory,file),'utf8'),file);
 console.log('Apps Script compatibility passed: real generated bundles/handlers parse under ES2020, with numeric separators, logical assignments and BigInt literals rejected. Actual Google execution remains separate.');
@@ -15,7 +21,7 @@ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'emilie-feed-package-'));
 try{
  const generated=path.join(temp,'generated'),target=path.join(temp,'upgrade');fs.mkdirSync(generated);fs.mkdirSync(target);
  fs.writeFileSync(path.join(generated,'Validators.gs'),bundle('entity-table-feed','TableFeed',{discover:true}));
- for(const [from,to]of [['EntitySources.gs','TableSources.gs'],['Code.gs','Code.gs'],['EntityRegistration.gs','Registration.gs'],['SourceMigration.gs','SourceMigration.gs'],['ScheduleTransitions.gs','ScheduleTransitions.gs']])fs.copyFileSync(path.resolve(__dirname,'../table-feed',from),path.join(generated,to));
+ for(const [from,to]of [['EntitySources.gs','TableSources.gs'],['Code.gs','Code.gs'],['SiteCatalog.gs','SiteCatalog.gs'],['PublicDrafts.gs','PublicDrafts.gs'],['EntityRegistration.gs','Registration.gs'],['SourceMigration.gs','SourceMigration.gs'],['ScheduleTransitions.gs','ScheduleTransitions.gs']])fs.copyFileSync(path.resolve(__dirname,'../table-feed',from),path.join(generated,to));
  fs.copyFileSync(path.resolve(__dirname,'../table-feed/appsscript.json'),path.join(generated,'appsscript.json'));fs.writeFileSync(path.join(generated,'URL-LICENSE.txt'),'Synthetic test license');
  fs.writeFileSync(path.join(target,'Setup.gs'),'Owner setup remains unchanged');fs.writeFileSync(path.join(target,'baseline.json'),'Private baseline remains unchanged');
  const receipt=packageFeed(generated,target),source=fs.readFileSync(path.join(target,'Code.gs'),'utf8');

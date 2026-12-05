@@ -199,7 +199,14 @@ exact comparison and its existing user authorization, then places
 feed-state file. This is operational approval evidence, not another trip-data
 source. All itinerary content still comes from the active Sheet. The review has
 exactly `version`, `trip`, `beforeManifest`, `afterManifest`, `beforeDigest`,
-`afterDigest` and `approval`; `version` is 1. The approval has exactly
+`afterDigest` and `approval`; `version` is 1. An optional `flightAdditions`
+list permits explicitly reviewed appended flights only. Each entry contains
+exactly `{date,number,digest}`, with the digest covering the complete added
+flight. Existing flights must remain an identical ordered prefix, identities
+must remain unique, and all nonflight booking data and finance remain exact.
+Without this list, the entire bookings object must remain unchanged. This is
+a digest-bound migration review, not permission for arbitrary booking edits.
+The approval has exactly
 `beforeDigest`, `afterDigest`, `approvedBy`, `approvedAt` and `changes`, with unique
 `{id,reason}` decisions bound to the actual comparison. Never generate an approval
 merely by reading the current Sheet or invent an authorization.

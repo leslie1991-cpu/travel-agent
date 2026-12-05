@@ -21,6 +21,19 @@ function fixture() {
 }
 function validate(trip) { schema.sectionKeys(trip.sections, 'example'); schema.timelineTiming(trip, 'example'); }
 validate(fixture());
+{
+ const trip=fixture(),route=trip.sections.route[date],meal=route.journey[1].meals[0];
+ route.lunch={id:meal.id,meal:'lunch',origin:pair,intro:pair,directionLabel:pair,timing:{...meal.timing},suggestedStart:meal.timing.start,
+  groups:[[pair,Array.from({length:3},(_,i)=>({id:'option-'+i,name:['Example restaurant '+i,'示例餐厅 '+i],dish:pair,queue:pair,source:'https://example.org/restaurant-'+i}))]]};
+ validate(trip);
+ for(const mutate of [
+  r=>r.lunch.id='unknown-lunch',
+  r=>r.lunch.timing.minutes=1,
+  r=>r.journey[1].meals[0].kind='dinner',
+  r=>r.stops.push({sourceId:'lunch',meal:'lunch',timing:{start:'12:00',minutes:60}})
+ ]){const changed=structuredClone(trip);mutate(changed.sections.route[date]);assert.throws(()=>validate(changed),'Journey-bound lunch must match exactly one meal and its timing');}
+}
+
 for (const mutate of [
   t => { delete t.sections.route[date].stops[0].timing; },
   t => { t.sections.route[date].stops[0].timing.start = 'Afternoon'; },
