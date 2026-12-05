@@ -1,5 +1,18 @@
 # Current integration status
 
+## Full hotel widget restored at same-day returns, 5 December 2026
+
+Leslie clarified that repeating the complete shared hotel widget at another
+planned arrival or same-day return is desired. Hotel endpoints and every exactly
+matched active hotel activity now render the shared standard component; the
+return-link shortcut is removed. Generic activity durations/prose stay omitted.
+No source records changed. Updated permanent rules and hotel documentation to
+separate repeated widgets from repeated facts within one widget. Node 24 renderer
+and booking-section checks pass in both languages, including repeated visits.
+The local 8082 preview serves the updated template. Browser visual QA remains
+blocked by the previously reported remote-debugging policy; no new browser claim.
+Queued locally, not deployed.
+
 ## Widget information deduplication rule, 5 December 2026
 
 Saved Leslie’s rule in AGENTS.md and website-design-rules.md: show each fact once

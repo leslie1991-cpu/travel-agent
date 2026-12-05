@@ -71,7 +71,9 @@ adding an overlapping framework.
   Check meaning in both English and Chinese, not just identical wording. Do not
   append generic activity prose that repeats rooms, dates, payment or check-in/out.
   Approved bilingual address pairs and necessary accessible labels are intentional
-  equivalents. Preserve source data and distinct useful facts.
+  equivalents. Preserve source data and distinct useful facts. Reusing the full
+  standard hotel widget at another arrival or same-day return is allowed; never
+  replace a planned hotel return with a link solely to avoid repeating the widget.
 - Leslie's missing-data rule: flag missing expected information explicitly as
   Missing / 缺失 rather than silently leaving its displayed field blank or
   removing its slot. Use the component's shared missing indicator and identify

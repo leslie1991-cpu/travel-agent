@@ -49,7 +49,7 @@ Local review: use `/hotel-standard/` on the current private preview server.
 
 ## Hotel activities in the day timeline
 
-Use the same accommodation disclosure at the first non-skipped hotel activity
+Use the same accommodation disclosure at every non-skipped hotel activity
 that exactly matches the day's prepared overnight stay name or display name.
 Resolve canonical bilingual titles before comparison; never infer identity from
 brand, a partial name or accommodation type alone. Keep the planned start on
@@ -58,7 +58,8 @@ in the standard hotel widget, including a collapsed notes section. The hotel
 body retains the standard cost/payment, addresses, Find stay and check-in/out
 fields above. Preserve the underlying Sheet activity text and duration; this is
 a presentation rule, not a source-data deletion.
-Subsequent matched hotel activities and the final return link to this disclosure
-without another full booking widget or generic hotel card. When there is no
-matched activity, retain the full standard hotel widget at the final endpoint.
-This supersedes the earlier generic check-in card plus full endpoint treatment.
+Subsequent matched hotel activities and the final return show the same complete
+standard hotel widget again, including same-day returns. Do not replace them
+with an anchor link. Reusing a hotel widget at another itinerary event is allowed;
+the no-duplication rule applies to repeated facts inside each individual widget.
+When there is no matched activity, retain the standard hotel at the final endpoint.

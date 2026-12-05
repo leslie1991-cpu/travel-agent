@@ -1082,7 +1082,8 @@ function checkSharedHotelArrival(){
    assert.match(arrival,/datetime="13:20"/);
    assert.doesNotMatch(arrival,/stay-notes|stop-duration|10m|10分钟/,'Standard hotel arrival omits generic activity duration and notes controls');
    assert.doesNotMatch(arrival,/Store luggage; early access unconfirmed|寄存行李；提前入住待确认/,'Generic activity prose is not appended to the standard hotel widget');
-   assert.match(endpoint,/#hotel-stay-2099-01-01/);assert.doesNotMatch(endpoint,/stay-widget/,'Hotel return links back without duplicating full details');
+   assert.match(endpoint,/class="day-overnight stay-widget"/,'Hotel return repeats the full standard hotel widget');
+   assert.match(endpoint,/Shared hotel details/);assert.doesNotMatch(endpoint,/hotel-return-link/);
    assert.equal(ctx.dayStayForStop({...stop,title:'Unrelated Hotel',titleZh:'另一酒店',sourceOrder:undefined,id:undefined},day),null,'Do not guess a hotel from its type alone');
   }
   assert.equal(JSON.stringify(data),before,'Hotel presentation never rewrites prepared source');
@@ -1090,8 +1091,9 @@ function checkSharedHotelArrival(){
   assert.doesNotMatch(noNotes,/stay-notes/,'No empty note control or extra spacing for a hotel without activity guidance');
   data.sections.route[date].stops.push({...overlay,timing:{start:'14:00',minutes:10}});
   const repeat=ctx.routeStop(data.sections.route[date].stops[1],1,day);
-  assert.match(repeat,/hotel-activity-reference/);assert.match(repeat,/#hotel-stay-2099-01-01/);
-  assert.doesNotMatch(repeat,/timed-stop-card|stay-widget/,'Repeat hotel visits link to the standard widget without a generic or duplicate card');
+  assert.match(repeat,/class="day-overnight stay-widget"/,'Repeated hotel visits reuse the full shared widget');
+  assert.match(repeat,/Shared hotel details/);
+  assert.doesNotMatch(repeat,/hotel-activity-reference|timed-stop-card|stay-notes|stop-duration/,'Repeated hotel visits keep the same standard presentation');
 
   data.sections.route[date].stops=[{...overlay,scheduleState:{skipped:true}}];
   assert.match(ctx.hotelEndpoint(day),/stay-widget/,'A skipped check-in leaves full hotel details available at the endpoint');
