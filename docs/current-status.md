@@ -1,9 +1,10 @@
 # Current integration status
 
-## Daily itinerary maps: source saved, renderer awaiting publication, 5 December 2026
+## Daily itinerary maps verified live, 5 December 2026
 
-Release owner: this chat. Code base `6d9228f`; the batch also includes the prior
-place-name-only and horizontal Chinese overview labels. Every day retains a map,
+Release owner: this chat. Live commit `b0fd2852950f825ba4ed97de2367f02b9eb85ec5`;
+the batch also publishes the prior place-name-only and horizontal Chinese
+overview labels. Every day retains a map,
 including single-location and adjusted days. Arrival starts at the destination
 airport; departure ends at its airport; ground transfers include both cities.
 Flights and separate pre/post-trip connections are excluded. Stable-ID bindings
@@ -12,8 +13,9 @@ Legacy Japan typed journeys retain ground endpoints without inventing a sequenti
 route through parallel Kyoto/Umeda plans. Unmatched locations remain in the map's
 bilingual disclosure; blank Penang days retain an empty map state.
 
-CN4 map-only migration is saved/read back in Trip, Days and Source layout, plus
-Registry Service routes!E3. New reviewed root `b12396ce…`, full-source `2dd956e5…`,
+CN4 map-only migration is saved/read back in Trip!A1:P168, Days!A1:AB208 and
+Source layout!A1:B112, plus Registry Service routes!E3. These are the physical
+write ranges; only the four map tables change semantically. New reviewed root `b12396ce…`, full-source `2dd956e5…`,
 source revision `6e651069…`, public revision `f7e224e9…`. Added 18 locations and
 38 bindings; all original points and non-map raw tables, bookings, finance,
 participants, media and four scheduling journal entries remain exact. Qualified
@@ -33,21 +35,32 @@ overview-map regressions pass. Actual public feed schema/privacy/read-back passe
 for all three trips; Japan and Penang data revisions are unchanged. The actual-data
 map projection passes all 24 dates: CN4 eight maps, JP3 eleven maps, PNG7 five honest
 empty maps. Exact JP3 train-day chronology and CN4 ferry ordering are covered.
-Temporary owner update helpers are being removed; permanent service code/scopes
-and original URLs are retained. Native publication/full regression and final live
-verification remain pending. Browser verification remains policy restricted;
+Temporary owner update helpers are removed; permanent feed v24/editor v21 code,
+head, manifest/scopes and original URLs are exactly restored, retaining only the
+reviewed data/configuration changes. Commit `b0fd2852950f825ba4ed97de2367f02b9eb85ec5`
+was pushed once under the authorized inactivity batch rule. Native Cloudflare build
+`8e58167f-6ab0-4315-87c2-550cad45ffd8` passed at 09:27:05 UTC after 7m35s,
+including the full 124-file Node 24 regression/build command. At 09:27:53 UTC,
+live build-info matched the exact SHA; all three routes matched deterministic
+output from that committed renderer and published snapshot byte for byte. Public
+schema/privacy, snapshot integrity and actual live-data daily-map projection
+passed all 24 dates. Private receipt: editor-add-back-20261205/daily-maps-live-receipt.json.
+A separate same-commit build `1f01bf71-e396-4aca-b683-6f9fc7540399` appeared after
+success and failed after 24 seconds; its trigger/error remain unverified. This
+chat issued one push and no manual retry. A subsequent live build-info read still
+confirmed the successful release, so the extra failure did not replace it. Browser verification remains policy restricted;
 no visual-browser or personal-result save claim is made. Local China preview:
 http://127.0.0.1:8082/china/. Private evidence: daily-map-audit-20261205 and
 editor-add-back-20261205/daily-map-preparation.
 
-## Pending map label simplification, 5 December 2026
+## Map label simplification published with the daily maps, 5 December 2026
 
 Overview map labels now show place names only, removing the night-count second
 line in both languages across trips. Labels use their natural single-line width
 on phone and desktop, preventing Chinese city names from breaking into vertical
 character stacks. Underlying stay data and bed markers are
 preserved. Existing overview-map regression and diff checks pass. Browser
-verification remains restricted. Local only; not yet published.
+verification remains restricted. Published with `b0fd285` above.
 
 ## Published booking spacing adjustment, 5 December 2026
 
