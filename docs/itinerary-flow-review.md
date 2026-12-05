@@ -55,6 +55,15 @@ Preserve honest map-action labels such as Destination search; do not repeat a
 paragraph explaining that every map search is not verified navigation. Add only
 a specific entrance, pickup or access instruction that the traveller needs.
 
+## Named evening activities
+
+Do not pad an itinerary with generic “Evening stroll” entries. Use a named,
+verified nearby street, waterfront or other useful destination that fits the
+actual day's route and effort; otherwise omit the proposed filler. Keep existing
+approved stops and scheduling history intact when making the correction. Update
+both languages, its map binding and any return-journey origin together. Do not
+claim a whole street is pedestrian-only without evidence.
+
 ## Daily lunch and dinner
 
 Every day must account for **both lunch and dinner**, including each branch of

@@ -1,3 +1,32 @@
+## Named Quanzhou evening walk completed, 6 December 2026
+
+Replaced CN4’s sole generic evening stroll, 27Dec 19:30–20:00, with Zhongshan
+Road arcades / 中山路骑楼街 near Yanzhi Lane. Retained the event ID, time, duration
+and Rest type. Updated its bilingual note, recommendation, return-journey origin
+and matching scheduling-route template. The map now binds the stop to the existing
+verified Zhongshan Road historic-district point, using a duplicate hotel marker
+slot while retaining the hotel-area outbound marker and daily hotel endpoint.
+No new source layout or coordinates were introduced.
+
+Exact changed cells: Plan!E32/G32/I32:J32; Days!D36:E36/D171:E171;
+Journeys!D59:E59; Planning!E6670:E6671. All twelve reread exactly; every other
+source cell, Registry value, protection, owner/family property and all seven
+scheduling records remained unchanged. The initial write response timed out;
+an independent fresh native read resolved it without repeating the write.
+The digest-bound, independently reviewed feed promotion accepted source
+9d247be46ad741ec293099447a8a6f63a51f79bf0ae672cc1c3d1da1717e4e85 and public
+revision 5e49e6b92360a8c3d9982da383cc30aefe9e8f978db8ea7ff007eb825ecbda90.
+Public feed, published-client feed configuration, actual map projection, schema,
+privacy and anonymous editor read passed. The editor reads the new source with
+seven history entries; no test save or extra history was created. Temporary
+helpers were removed and original owner45/feed42 restored; immutable family43
+was untouched. Local preview now matches accepted data. No Cloudflare deployment.
+
+The named-evening-activities rule is in itinerary-flow-review.md. Repository docs
+checks passed. Private evidence: website/.private/cn4-evening-stroll-20261206/.
+Chat2 handoff needsReview is empty; a direct source-change notice was queued to
+Chat2 (delivery queued, not an acknowledgement). The source write window is closed.
+
 ## Daily map missing-stop disclosure removed, 6 December 2026
 
 Removed the public missing-location count and itemized disclosure from the shared
