@@ -1,5 +1,27 @@
 # Current integration status
 
+## Distinct CN4 day banners, 6 December 2026 — awaiting image API choice
+
+Confirmed26Dec and27Dec both reference quanzhou-west-street-banner. Auditing all
+eight active daily banner files by SHA256 found no other duplicate. Keep26Dec’s
+West Street scene.27Dec’s subject is Chongwu Ancient City and Xunpu, so a distinct
+coastal granite-wall watercolor is prepared, preserving the existing full-width
+style and cream feathered edges. No unrelated existing watercolor or venue photo
+was substituted. The built-in image generator is unavailable; the imagegen skill
+requires explicit approval for its API fallback. Leslie has a pending API/wait
+choice; an API key is available, but no generation call or source write was made.
+
+Private prepared prompt, bilingual asset metadata, stable source-row identities
+and duplicate audit live under website/.private/cn4-distinct-day-artwork-20261206/.
+Adding the new Media identity needs the existing reviewed layout/source cutover,
+not an unregistered raw append. Resolve current physical cells afresh and retain
+all seven scheduling records, shared-family authority, protections and existing
+assets. Candidate addresses from the prior snapshot: Days!O20 (27Dec illustration)
+and Trip!D21:E21/J21 (artwork subject/reference); keep26Dec Days!O19 unchanged.
+The source and website still show the duplicate until a real asset is generated,
+reviewed and integrated. No publication or completed-fix claim.
+
+
 ## Widget-only edit icons, 6 December 2026
 
 Leslie wants only a pencil and × inside widgets’ top-right corners. Removed the
