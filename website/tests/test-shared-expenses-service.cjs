@@ -101,8 +101,22 @@ assert.doesNotMatch(service,/SpreadsheetApp|Sheets\.|UrlFetchApp|setSharing|addE
   assert.equal(generated.plan(state,'SGD').length,0);
   assert.equal(generated.balances(state,'SGD').accounts.a_alex.net,0);
   assert.equal(generated.balances(state,'SGD').accounts.a_bea.net,0);
+  // The deployed Apps Script engine must use the same immutable FX and exact
+  // refund arithmetic as the browser, without depending on URL or Node APIs.
+  const fxDay='2099-01-01';let fxSequence=0;
+  const mutate=(current,type,payload)=>generated.apply(current,{id:'generated-fx-request-'+(++fxSequence),revision:current.revision,type,payload},'editor@example.invalid',fxDay+'T12:00:00.000Z');
+  for(const [currency,total,rate1e8,expected]of [['JPY',1000,900000,929],['CNY',10000,19000000,1962],['MYR',10000,30000000,3098]]){
+   const fx={rate1e8,feeBps:325,source:'manual',date:fxDay};let foreign=generated.initial('example',people);
+   foreign=mutate(foreign,'expense',{id:'generated-fx',description:'Synthetic foreign bill',note:'',currency,total,date:fxDay,payers:[{personId:'alex',amount:total}],split:{mode:'equal',basis:'person',entries:people.map(p=>({personId:p.id,value:1}))},fx});
+   assert.equal(generated.converted(foreign.expenses[0]).total,expected);assert.equal(generated.plan(foreign,currency).length,0);
+   const partial=generated.plan(foreign,'SGD')[0];foreign=mutate(foreign,'payment',{...partial,id:'generated-fx-payment',amount:Math.floor(partial.amount/2),date:fxDay});
+   assert.equal(generated.plan(foreign,'SGD')[0].amount,partial.amount-Math.floor(partial.amount/2));
+   foreign=mutate(foreign,'reverse',{id:'generated-fx-payment'});foreign=mutate(foreign,'refund',{id:'generated-fx-refund-one',originalId:'generated-fx',amount:1,date:fxDay});foreign=mutate(foreign,'refund',{id:'generated-fx-refund-two',originalId:'generated-fx',amount:total-1,date:fxDay});
+   assert.equal(foreign.expenses.slice(1).reduce((n,e)=>n+generated.converted(e,foreign).total,0),expected);
+   assert.ok(Object.values(generated.balances(foreign,'SGD').people).every(p=>p.paid===0&&p.share===0));
+  }
   const html=fs.readFileSync(path.join(output,'Expenses.html'),'utf8');assert.match(html,/google\.script\.run/);assert.match(html,/readOnly:context\.role==='viewer'/);assert.match(html,/\/\* Shared expenses \*\//);assert.doesNotMatch(html,/private-expense-ledger-00001|organizer@example.invalid/);
-  assert.equal(fs.readdirSync(output).length,4);
+  assert.equal(fs.readdirSync(output).length,6);
  }finally{fs.rmSync(output,{recursive:true,force:true});}
 }
 console.log('Shared expense service: Google identity/ACLs, role scope, private fixed-file storage, conflict/replay, lock, read-back and no public financial export checks passed.');

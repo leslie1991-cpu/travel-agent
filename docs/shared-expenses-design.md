@@ -13,9 +13,11 @@ plan. The feature lives within each trip. Its calculations and ledger should
 remain independent of itinerary rendering so they can support a standalone app
 later.
 
-Expenses / 分账 is a fourth bottom-navigation view beside Overview, Day and
-Bookings. On narrow screens retain four labelled targets without horizontal
-scrolling. The trip selector, language, theme and shared traveller profile stay
+Expenses / 分账 lives in the hamburger menu. The bottom navigation remains
+Overview, Day and Bookings. Participants come from the selected trip, including
+its stable identities; the expense UI cannot create unrelated people. New trip
+participants are registered through the ledger revision/audit path, while old
+records and balances retain departed participants. The trip selector, language, theme and shared traveller profile stay
 in the existing header. Expenses is available on every trip, including when
 optional shared-service settings are absent.
 
@@ -153,12 +155,29 @@ A pays B SGD 20 and A pays C SGD 40. After those payments all accounts are zero.
 
 ## Currency behavior
 
-First version: calculate and settle each currency separately. A trip can contain
-SGD and JPY, but the UI never adds them together or offsets their balances.
-Filter Balances by currency and label every transfer. Respect currency-specific
-minor units, including zero-decimal JPY. Mixed-currency bills require separate
-entries. Explicit exchange rates and conversion into a settlement currency are
-a later extension, with recorded rate/date and no silent live-rate changes.
+New entries offer SGD (home) and the configured trip foreign currency: JPY for
+Japan, CNY for China, MYR for Malaysia. The existing shared-expense currency
+setting can specify the foreign currency; otherwise the registered trip timezone
+selects these supported defaults without trip-ID branches. An unknown destination
+offers SGD only. Historical unsupported-currency entries remain readable.
+
+Foreign entries record the original amount and a frozen FCY → SGD rate, effective
+date and processing fee (default 3.25%, overridable including 0%). Use the average
+of both dated Mastercard/Visa quotes only when both matching, fresh observations
+are actually available; otherwise show unavailable and require a manual rate.
+The official converter links are visible in a compact disclosure. The tested
+public pages returned HTTP403; no automatic daily provider access is active.
+The separate authenticated service supports organizer-maintained quote imports,
+a dated cache and a scheduled staging validator, as described in the service
+contract. A cache job does not fetch new provider quotes or certify their origin.
+
+Converted expenses and inherited refunds settle once in SGD, with integer minor
+units and bounded cumulative refund rounding. Existing unconverted currencies
+retain their separate balances. Never infer live conversions for legacy entries
+or revise a saved debt when defaults change. Mixed-currency bills require separate
+entries. Owed amounts use red and amounts to receive use green, with bilingual
+text labels and separate light/dark colors. The rate and fee share a compact row;
+participant selectors and split controls use two-column boxes.
 
 ## Data, privacy and implementation boundary
 

@@ -53,7 +53,7 @@ email supplied by the client, anonymous access or an execute-as-owner fallback.
 ## Build and activation
 
 1. Run `node website/shared-expenses/build.cjs`. It creates `generated/Code.gs`,
-   `Ledger.gs`, `Expenses.html` and `appsscript.json`; the shared Apps Script
+   `Ledger.gs`, `Rates.gs`, `ExpenseRates.gs`, `Expenses.html` and `appsscript.json`; the shared Apps Script
    ES2020 syntax gate validates the server files. Generated files are derived
    build artifacts, not independently editable sources.
 2. Create a separate Apps Script project and upload that generated package.
@@ -102,7 +102,7 @@ automatic currency conversion or money-transfer initiation is implemented.
 
 ## Verification
 
-Run `node website/tests/test-shared-expenses-service.cjs --package` after building
+Run `node website/tests/test-shared-expenses-service.cjs` after building
 the shared client styles. Tests use synthetic identities and a mock private
 Drive file to check Google identity and ACL rejection, role scope, fixed-file
 selection, private sharing, wrong-trip/corrupt state, optimistic conflicts,
@@ -110,3 +110,56 @@ idempotency, actor attribution, locking, ambiguous saves and exact read-back.
 They also execute the generated server engine without Node or native
 `structuredClone`. These tests do not prove actual Google deployment or a
 two-browser authenticated save.
+
+## Daily Mastercard / Visa rates
+
+The shared page can request `getExpenseRates(trip, currency, date)`. It returns
+an available FCY-to-SGD quote only when both card-network quotes have the exact
+requested currency, direction and source date. Their arithmetic mean uses
+integer precision (one unit is 0.00000001 SGD per FCY unit), rounded half up.
+Both quotes retain their official source URL and UTC retrieval timestamp.
+Newly offered quotes expire after 36 hours; a missing provider, stale pair,
+wrong date or currency never supplies a substitute rate. Saved expenses retain
+their original rate and fee snapshot, so later refreshes cannot change debts.
+
+**Automated provider retrieval is not activated or established.** The supplied
+[Mastercard calculator](https://www.mastercard.com/us/en/personal/get-support/currency-exchange-rate-converter.html)
+and [Visa Singapore calculator](https://www.visa.com.sg/support/consumer/travel-support/exchange-rate-calculator.html)
+returned HTTP 403 to structured requests during this work. No browser or access
+restriction bypass was attempted. Accessible [Visa developer documentation](https://developer.visa.com/capabilities/foreign_exchange/reference)
+lists `POST /forexrates/v2/foreignexchangerates` as a restricted API. The service
+therefore has no speculative scraper, unauthenticated fetcher or UrlFetch scope.
+
+For verified imports, an organizer calls `importExpenseRates(trip, quotes)` with
+exactly one quote from each provider. Each quote has exactly `provider`
+(`mastercard` or `visa`), `from`, `to` (`SGD`), `date` (`YYYY-MM-DD`), positive
+integer `rate1e8`, `sourceUrl` and `quotedAt` (UTC ISO timestamp including
+milliseconds). Use canonical official source references without credentials,
+query strings or fragments. Quotes must represent the network conversion rate
+before the per-expense processing fee; the default 3.25% fee is applied separately
+by the expense calculation. The import path records `method: organizer-import`
+and the authenticated actor; source provenance is supplied and verified by that
+organizer, not independently fetched or authenticated by this code.
+
+Imported pairs are stored in fixed per-trip Script Properties and checked by
+lock and exact read-back. They cannot overwrite another trip's table or write
+ledger data. An optional private time-trigger target,
+`refreshExpenseRateCache_`, can validate a daily staging property named
+`EXPENSE_RATE_IMPORT_V1` containing `{v:1, trip, quotes:[...]}`. Set
+`EXPENSE_RATE_MAINTAINER` to the exact lowercase Google email running the trigger;
+it must also be an organizer of that trip. The batch supports up to ten pairs
+and validates every pair before writing. The trigger helper does not install a
+trigger or obtain fresh source data itself. **It cannot maintain automatic daily
+network quotes without a separately verified provider feed populating staging.**
+
+Until approved provider access or a trusted daily import feed is available, the
+app must show that the card average is unavailable and accept an explicitly
+entered per-expense rate. Local device pages cannot call the authenticated
+Google RPC; adding a shared endpoint does not publish private ledgers or rates
+through an anonymous API.
+
+Run `node website/tests/test-expense-rates.cjs` and
+`node website/tests/test-expense-rates-service.cjs` for quote provenance,
+same-date/direction averaging, precision, stale/missing rejection, trip isolation,
+organizer imports and scheduled-staging validation. These use synthetic quotes;
+they do not establish live provider access or daily maintenance.

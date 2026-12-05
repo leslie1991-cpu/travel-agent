@@ -2,15 +2,32 @@
 
 ## Shared trip expenses, 5 December 2026
 
-Local preview follow-up: percentage entry now uses sliders that keep an exact
-100% total; shares use half-share +/− controls and calculated percentages, with
-all-zero saves blocked. Participant controls and selections use two columns to
-reduce phone scrolling. The participant picker now omits singleton account headings so each name
-appears once in the shared two-column grid; real family toggles remain.
-All 39 updated DOM workflows, 34 engine checks, renderer,
-bilingual, service and design contracts pass. Managed-browser navigation still
-returns ERR_ABORTED; rendered geometry remains unverified. These follow-up
-changes are local only, with preview at http://localhost:8093/.
+Latest local batch: Expenses now lives in the hamburger menu; the bottom bar
+returns to Overview/Day/Bookings. New entries use trip-roster participants and
+SGD plus the trip's configured/mapped JPY, CNY or MYR. New roster members enter
+through audited ledger registration; former participants and other-currency
+history remain intact. Percentage sliders always total 100%; half-share steppers
+and participant choices use two-column boxes without duplicate singleton headings.
+Owed/receivable amounts use accessible red/green text colors in both themes.
+
+Foreign entries save original amount, immutable FCY→SGD rate/date and processing
+fee (default 3.25%, overridable to 0%). Converted debts consolidate in SGD, with
+bounded cumulative original-currency refunds. Rate/fee controls stay compact.
+Official Mastercard/Visa converter links are included. Both official webpages
+returned HTTP403 from this environment; Visa's documented API is restricted.
+No live daily provider fetching is active. The separate authenticated service
+supports dated paired quote imports, freshness checks, fixed private cache and
+an optional scheduled staging validator. It does not manufacture missing quotes.
+The local page shows unavailable until a manual rate is entered; saved expenses
+never adopt later default rates.
+
+All 61 current DOM workflows, 42 engine checks and focused rate/service tests pass;
+independent engine, UI and rate-service reviews found no remaining blockers.
+The expanded 130-test Node24 suite is running. Managed-browser navigation still
+returns ERR_ABORTED; geometry and real Google/two-browser saves remain unverified.
+No shared project/ledger deployment, production push or trip-source change was
+performed in this batch. Main release chat owns integration/publication.
+Preview: http://localhost:8093/.
 
 Active feature branch: `feat/shared-expenses`, integrating the current
 `feat/cloudflare-pages` app and compact workbook authority. Leslie requested

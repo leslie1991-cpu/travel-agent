@@ -8,8 +8,8 @@ function test(label,run){try{run();passed++;}catch(error){failed++;console.error
 function initial(count=people.length){return api.initial('synthetic-trip',people.slice(0,count));}
 function request(state,type,payload){return {id:'request-'+(++sequence),revision:state.revision,type,payload};}
 function apply(state,type,payload){return api.apply(state,request(state,type,payload),'synthetic-editor',day+'T12:00:00.000Z');}
-function expense(state,{id='expense-'+(++sequence),total=12000,currency='SGD',payer='alex',included=state.people.map(p=>p.id),mode='equal',basis='person',values,payers}={}){
- return apply(state,'expense',{id,description:'Synthetic shared dinner',note:'Synthetic fixture only',total,currency,date:day,payers:payers||[{personId:payer,amount:total}],split:{mode,basis,entries:included.map((personId,index)=>({personId,value:values?.[index]??1}))}});
+function expense(state,{id='expense-'+(++sequence),total=12000,currency='SGD',payer='alex',included=state.people.map(p=>p.id),mode='equal',basis='person',values,payers,fx}={}){
+ return apply(state,'expense',{id,description:'Synthetic shared dinner',note:'Synthetic fixture only',total,currency,date:day,payers:payers||[{personId:payer,amount:total}],split:{mode,basis,entries:included.map((personId,index)=>({personId,value:values?.[index]??1}))},...(fx?{fx}:{})});
 }
 function group(state,id,members){return apply(state,'group',{id,name:[id,id],members,contactId:members[0]});}
 function allocations(state,index=-1){return Object.fromEntries(state.expenses.at(index).allocations.map(a=>[a.personId,a.amount]));}
@@ -110,6 +110,75 @@ test('currencies are settled separately without accidental FX netting',()=>{
  let state=expense(initial(2),{total:1000,currency:'SGD'});state=expense(state,{total:1000,currency:'JPY',payer:'blair'});
  assert.equal(accountNet(state,'SGD').a_alex,500);assert.equal(accountNet(state,'JPY').a_alex,-500);
  const settledSGD=checkPlanClears(state,'SGD');assert.equal(accountNet(settledSGD,'JPY').a_alex,-500);checkPlanClears(settledSGD,'JPY');
+});
+const snapshot=(rate1e8,feeBps=325)=>({rate1e8,feeBps,source:'manual',date:day});
+const cardQuotes=()=>['mastercard','visa'].map((provider,i)=>({provider,from:'CNY',to:'SGD',date:day,rate1e8:19000000+i*1000000,sourceUrl:provider==='mastercard'?'https://www.mastercard.com/us/en/personal/get-support/currency-exchange-rate-converter.html':'https://www.visa.com.sg/support/consumer/travel-support/exchange-rate-calculator.html',quotedAt:day+'T12:00:00.000Z'}));
+test('FX converts JPY, CNY and MYR with exact fee-inclusive half-up rounding',()=>{
+ for(const [currency,total,rate,expected] of [['JPY',1000,900000,929],['CNY',10000,19000000,1962],['MYR',10000,30000000,3098]]){
+  const fx=snapshot(rate),state=expense(initial(3),{total,currency,fx,payers:[{personId:'blair',amount:total-1},{personId:'alex',amount:1}]});
+  assert.equal(api.convertedTotal(total,currency,fx),expected);const converted=api.converted(state.expenses[0]);assert.equal(converted.currency,'SGD');assert.equal(converted.total,expected);
+  for(const key of ['payers','allocations'])assert.equal(converted[key].reduce((n,x)=>n+x.amount,0),expected);
+  assert.deepEqual(converted.allocations,api.weighted(expected,state.expenses[0].allocations.map(x=>({id:x.personId,weight:x.amount}))));
+  assert.deepEqual(api.plan(state,currency),[],'A converted expense never produces a duplicate foreign debt');checkPlanClears(state);
+ }
+ assert.equal(api.convertedTotal(10000,'MYR',snapshot(30000000,0)),3000,'Explicit zero fee overrides a later UI default');
+ assert.equal(api.convertedTotal(1,'JPY',snapshot(500000,0)),1,'Exactly half a cent rounds up');
+ assert.equal(api.convertedTotal(1,'KWD',snapshot(400000000,0)),0,'Three-decimal currencies can convert below one cent');
+ assert.throws(()=>api.convertedTotal(1000000000000,'JPY',snapshot(Number.MAX_SAFE_INTEGER,0)),/amount/,'Converted amounts retain the ledger bound');
+});
+test('FX snapshots remain immutable and edits retain the prior rate and fee in audit history',()=>{
+ const fx=snapshot(19000000),state=expense(initial(2),{id:'foreign',currency:'CNY',total:10000,fx}),before=clone(state);fx.rate1e8=1;fx.feeBps=0;
+ assert.deepEqual(state.expenses[0].fx,snapshot(19000000),'Caller changes cannot alter a persisted snapshot');
+ const edited=expense(state,{id:'foreign',currency:'CNY',total:10000,fx:snapshot(20000000,0)});
+ assert.deepEqual(JSON.parse(edited.audit.at(-1).before).fx,snapshot(19000000));assert.deepEqual(state,before);
+ assert.equal(api.converted(state.expenses[0]).total,1962);assert.equal(api.converted(edited.expenses[0]).total,2000);
+});
+test('stored card-average snapshots require both matching official quotes and preserve historical rates',()=>{
+ const fx={...snapshot(19500000),source:'card-average',quotes:cardQuotes()};
+ const state=expense(initial(2),{currency:'CNY',total:10000,fx});assert.equal(api.converted(state.expenses[0]).total,2013);
+ assert.deepEqual(state.expenses[0].fx,fx);assert.doesNotThrow(()=>api.validate(state),'Saved snapshots do not expire with provider caches');
+ for(const mutate of [x=>{x.source='invented';},x=>{x.extra=1;},x=>{x.rate1e8=0;},x=>{x.rate1e8=1.5;},x=>{x.rate1e8=Number.MAX_SAFE_INTEGER+1;},x=>{delete x.feeBps;},x=>{x.feeBps=-1;},x=>{x.feeBps=10001;},x=>{x.feeBps=1.5;},x=>{x.date='2099-02-30';},x=>{x.quotes.pop();},x=>{x.quotes[0].provider='visa';},x=>{x.quotes[0].from='MYR';},x=>{x.quotes[0].to='USD';},x=>{x.quotes[0].date='2099-01-02';},x=>{x.quotes[0].rate1e8=-1;},x=>{x.quotes[0].extra='secret';},x=>{x.quotes[0].sourceUrl='https://www.mastercard.com.evil.invalid/';},x=>{x.quotes[0].sourceUrl='https://www.mastercard.com/path?token=secret';},x=>{x.quotes[0].sourceUrl='https://www.visa.com/path';},x=>{x.quotes[0].sourceUrl='https://user:secret@www.mastercard.com/';},x=>{x.quotes[0].sourceUrl='http://www.mastercard.com/';},x=>{x.quotes[0].quotedAt=day;},x=>{x.rate1e8++;}]){
+  const bad=clone(fx);mutate(bad);assert.throws(()=>expense(initial(2),{currency:'CNY',fx:bad}));
+ }
+ assert.throws(()=>expense(initial(2),{currency:'SGD',fx:snapshot(100000000)}),/fx/);
+ assert.throws(()=>expense(initial(2),{currency:'CNY',fx:{...snapshot(19500000),source:'card-average'}}),/fx/);
+});
+test('converted and unconverted entries consolidate only in their actual settlement currencies',()=>{
+ let state=expense(initial(3),{total:1000,currency:'SGD'});state=expense(state,{currency:'MYR',total:10000,fx:snapshot(30000000,0),payer:'blair'});state=expense(state,{currency:'JPY',total:300,payer:'casey'});
+ assert.deepEqual(accountNet(state),{a_alex:-334,a_blair:1667,a_casey:-1333});assert.deepEqual(accountNet(state,'MYR'),{a_alex:0,a_blair:0,a_casey:0});assert.deepEqual(accountNet(state,'JPY'),{a_alex:-100,a_blair:-100,a_casey:200});
+ const settled=checkPlanClears(state);assert.deepEqual(accountNet(settled,'JPY'),accountNet(state,'JPY'));checkPlanClears(settled,'JPY');
+});
+test('FX refunds inherit the snapshot and cumulative converted cents never exceed the original',()=>{
+ let state=expense(initial(3),{id:'foreign',currency:'JPY',total:1001,fx:snapshot(900000)}),original=api.converted(state.expenses[0]);
+ state=apply(state,'refund',{id:'foreign-r1',originalId:'foreign',amount:500,date:day});assert.deepEqual(state.expenses[1].fx,state.expenses[0].fx);
+ assert.equal(api.converted(state.expenses[1],state).total,original.total-api.convertedTotal(501,'JPY',snapshot(900000)));
+ const bad=clone(state);bad.expenses[1].fx.feeBps=0;assert.throws(()=>api.validate(bad),/refund/);
+ state=apply(state,'refund',{id:'foreign-r2',originalId:'foreign',amount:501,date:day});
+ assert.ok(Object.values(api.balances(state,'SGD').people).every(p=>p.paid===0&&p.share===0));assert.equal(state.expenses.slice(1).reduce((n,e)=>n+api.converted(e,state).total,0),original.total);assert.deepEqual(api.plan(state,'JPY'),[]);
+});
+test('tiny FX refunds handle zero-cent increments and bound every converted person contribution',()=>{
+ let state=expense(initial(2),{id:'tiny-fx',total:2,currency:'JPY',fx:snapshot(500000,0)});
+ state=apply(state,'refund',{id:'tiny-fx-r1',originalId:'tiny-fx',amount:1,date:day});assert.equal(api.converted(state.expenses[1],state).total,0);
+ state=apply(state,'refund',{id:'tiny-fx-r2',originalId:'tiny-fx',amount:1,date:day});assert.equal(api.converted(state.expenses[2],state).total,1);assert.ok(Object.values(api.balances(state,'SGD').people).every(p=>p.paid===0&&p.share===0));
+ state=apply(state,'void',{id:'tiny-fx-r1'});assert.equal(api.converted(state.expenses[2],state).total,0);assert.equal(Object.values(api.balances(state,'SGD').people).reduce((n,p)=>n+p.share,0),1);
+ state=apply(state,'void',{id:'tiny-fx-r2'});checkPlanClears(state);
+});
+test('FX refunds after repayment preserve currency-specific reversal and further settlement',()=>{
+ let state=expense(initial(2),{id:'repaid-fx',total:10000,currency:'MYR',fx:snapshot(30000000,0)});state=checkPlanClears(state);
+ state=apply(state,'refund',{id:'repaid-refund',originalId:'repaid-fx',amount:5000,date:day});assert.deepEqual(api.plan(state,'SGD'),[{from:'a_alex',to:'a_blair',amount:750,currency:'SGD'}]);checkPlanClears(state);
+});
+test('generated FX refunds conserve converted cents for original and multiple payer contributions',()=>{
+ let seed=29381;const random=max=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%max;};
+ for(let i=0;i<30;i++){
+  const total=2+random(10000),first=1+random(total-1),currency=['JPY','CNY','MYR'][i%3],fx=snapshot(1+random(40000000),i%2?0:325);
+  let state=expense(initial(3),{id:'generated-fx',total,currency,fx,payers:[{personId:'alex',amount:first},{personId:'blair',amount:total-first}]}),remaining=total;const original=api.converted(state.expenses[0]);
+  for(let j=0;j<4&&remaining;j++){
+   const refund=j===3?remaining:1+random(remaining);state=apply(state,'refund',{id:'generated-refund-'+j,originalId:'generated-fx',amount:refund,date:day});remaining-=refund;
+   for(const key of ['paid','share'])assert.equal(Object.values(api.balances(state,'SGD').people).reduce((n,p)=>n+p[key],0),api.convertedTotal(remaining,currency,fx));
+   for(const key of ['payers','allocations'])for(const person of original[key])assert.ok(state.expenses.slice(1).reduce((n,e)=>n+api.converted(e,state)[key].find(x=>x.personId===person.personId).amount,0)<=person.amount);
+  }
+  assert.ok(Object.values(api.balances(state,'SGD').people).every(p=>p.paid===0&&p.share===0));
+ }
 });
 test('partial and full refunds reverse original payment and allocation contributions',()=>{
  let state=expense(initial(3),{id:'purchase',total:1001});state=apply(state,'refund',{id:'refund-one',originalId:'purchase',amount:500,date:day});

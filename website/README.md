@@ -4,10 +4,14 @@ The standalone [Trip Registry](https://docs.google.com/spreadsheets/d/10CE_xeGeB
 
 ## Shared expenses
 
-Every trip has an Expenses view for individual/family grouping, equal/percentage/
+Every trip has an Expenses view in its hamburger menu, using the trip roster
+and SGD plus its supported foreign currency. It supports family grouping, equal/percentage/
 exact/weighted allocation, multiple payers, refunds and consolidated repayments.
 Device storage is labelled and supports JSON backup export/import. Currency
-balances settle separately. The ledger never changes the existing finance query.
+balances retain original currency unless a saved rate and fee convert the
+expense into SGD settlement. The fee defaults to 3.25% and can be overridden.
+Official card averages require both fresh quotes; provider automation is not
+active. The ledger never changes the existing finance query.
 The importer embeds `src/shared-expenses.js` and `src/shared-expenses-ui.js` in
 each generated page; there are no additional hosted script dependencies.
 
