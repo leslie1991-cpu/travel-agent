@@ -1,5 +1,12 @@
 # Current integration status
 
+## Pending map label simplification, 5 December 2026
+
+Overview map labels now show place names only, removing the night-count second
+line in both languages across trips. Underlying stay data and bed markers are
+preserved. Existing overview-map regression and diff checks pass. Browser
+verification remains restricted. Local only; not yet published.
+
 ## Published booking spacing adjustment, 5 December 2026
 
 Reduced the shared Bookings artwork-to-filter gap: banner bottom margin is zero;
