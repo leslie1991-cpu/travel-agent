@@ -27,8 +27,18 @@ Unknown actual train availability, station-transfer ETAs, direct Qingjing→West
 Street travel and Xiamen station coordinates remain explicit. No bookings/payment.
 
 The standing30minute inactivity publication trigger became due during this work.
-Source cutover blocked release until these final checks completed; the normal
-checked release of the pending local website batch is now being prepared.
+Source cutover blocked release until final checks completed. Reviewed commit
+a873c015bbf185238bb44fdcf2f1bb669389fad3 was then pushed once. Cloudflare’s
+GitHub check suite128517508187 was created13:54:56UTC. Native build
+eaf3d4fe-dcbc-4596-90ce-010a03b547d3 failed at14:17:12UTC (check145703772175).
+GitHub exposes no failure text or annotations; the owner has been asked for the
+Cloudflare error excerpt. Live code is still b0fd285; new publication is blocked
+on that diagnostic evidence. No manual deployment retry was sent. Exact source batches
+are complete independently of that website build. A later SouthPutuo30Dec backup
+proposal is recorded pending feasibility, not applied as an active move.
+Read-only production Japan/China quiz catalog/protocol/CORS checks still pass.
+The preflight flags full-script mismatch because production remains b0fd285,
+while the local code is a873c01; Penang has no quiz by design. No result writes.
 
 ## Local meal-to-attraction journey labels, 5 December 2026
 
