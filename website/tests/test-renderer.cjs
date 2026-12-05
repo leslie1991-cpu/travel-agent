@@ -1080,11 +1080,17 @@ function checkSharedHotelArrival(){
    assert.match(arrival,/class="day-overnight stay-widget"/,'All prepared hotel formats use the shared stay widget at arrival');
    assert.doesNotMatch(arrival,/class="timed-stop-card"/);
    assert.match(arrival,/datetime="13:20"/);assert.match(arrival,language==='en'?/10m/:/10分钟/);
+   assert.match(arrival,language==='en'?/class="stay-notes"><summary>Stay notes<\/summary>/:/class="stay-notes"><summary>住宿须知<\/summary>/,'Additional guidance uses one initially closed hotel notes disclosure');
+   assert.doesNotMatch(arrival,/<details[^>]*class="stay-notes"[^>]*\bopen\b/);
+   const hotelBody=arrival.slice(arrival.indexOf('<details class="day-overnight stay-widget"'));
+   assert.doesNotMatch(hotelBody,/stop-duration|10m|10分钟/,'Activity duration belongs beside the timeline time, outside the shared hotel template');
    assert.match(arrival,language==='en'?/Store luggage; early access unconfirmed/:/寄存行李；提前入住待确认/);
    assert.match(endpoint,/#hotel-stay-2099-01-01/);assert.doesNotMatch(endpoint,/stay-widget/,'Hotel return links back without duplicating full details');
    assert.equal(ctx.dayStayForStop({...stop,title:'Unrelated Hotel',titleZh:'另一酒店',sourceOrder:undefined,id:undefined},day),null,'Do not guess a hotel from its type alone');
   }
   assert.equal(JSON.stringify(data),before,'Hotel presentation never rewrites prepared source');
+  const noNotes=ctx.accommodationWidget(ctx.stayFor(day),'Example Hotel');
+  assert.doesNotMatch(noNotes,/stay-notes/,'No empty note control or extra spacing for a hotel without activity guidance');
   data.sections.route[date].stops.push({...overlay,timing:{start:'14:00',minutes:10}});
   const repeat=ctx.routeStop(data.sections.route[date].stops[1],1,day);
   assert.match(repeat,/hotel-activity-reference/);assert.match(repeat,/#hotel-stay-2099-01-01/);

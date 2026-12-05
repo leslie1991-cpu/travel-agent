@@ -1,5 +1,24 @@
 # Current integration status
 
+## Shared hotel presentation queued locally, 5 December 2026
+
+Preserved the agreed hotel headline/icons, cost and payment, bilingual addresses,
+Find stay and single-line check-in/out fields. Matched hotel activity durations
+now sit beside the timeline time; complete additional activity guidance appears
+in an initially closed bilingual Stay notes disclosure. Bookings documents and
+checklists remain unchanged. No Sheet data was changed or discarded.
+
+Node 24 renderer and booking-section tests pass. Independent actual-data
+projections pass for Fuzhou, Quanzhou and Nagoya in both languages. The 8082
+preview serves the updated template; its staged data remains a rehearsal snapshot.
+Browser visual verification remains unavailable under the existing remote-debugging
+policy. This change is local and queued for the next authorized release, not live.
+
+Separate source gaps remain: the 28 December Xiamen arrival title does not exactly
+match its canonical stay identity, so it still uses a generic activity plus the
+standard endpoint hotel; Nagoya has no authoritative stay check-in/out fields.
+No fuzzy hotel matching or inferred times were introduced.
+
 ## Trip sync includes relevant booking-email intake, 5 December 2026
 
 Leslie extended the authorized personal email/PDF workflow to trip sync when
