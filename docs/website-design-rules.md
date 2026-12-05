@@ -82,7 +82,7 @@ Component contracts and shared style tokens supply the implementation details.
 - Controls with the same purpose must use the same wording, icon, typography, size and spacing across trips and views. Do not vary the visible label merely because the underlying provider differs. All hotel map actions use “Find stay” / “查找住宿”. Preserve accurate distinctions when actions differ, including required destination-search labels for unverified journey links. Implement shared controls through reusable components.
 - Follow the shared [hotel widget standard](hotel-widget-standard.md) in day, Bookings and standalone views: keep name/nights, pending booking warnings and four amenity icons in the heading; put recorded payment labels beside the booking cost inside the body, separated by one middle dot. If cost is absent, retain only the recorded payment label inside the body without inventing a price. Keep both addresses and the compact map action. Omit the redundant Confirmed label, repeated stay dates, Call hotel action and cancellation disclosure. Put check-in and checkout times on one compact line; retain useful breakfast inclusion/hours without generic price/availability advice. Preserve every omitted field in its source.
 - Exclude Singapore home/departure/return weather from every trip’s weather display and aggregate temperature range. Preserve destination-specific weather on arrival and departure days and keep the source data unchanged.
-- Keep routine transport, arrival and check-in instructions inside their relevant expandable card, not as floating paragraphs between timeline cards. Standalone notes are reserved for exceptional context beyond the displayed trip, such as a connecting journey on another date. Hotel endpoint headings use the shared activity-heading scale; do not demote a hotel to overview-metadata typography.
+- Keep transport, arrival, check-in and exceptional connecting-journey information inside the relevant widget or a deliberately designed context card, never as floating paragraphs between timeline cards. Hotel endpoint headings use the shared activity-heading scale; do not demote a hotel to overview-metadata typography.
 - Use sentence case for ordinary website text, including headings, buttons, labels and booking statuses. Never use ALL CAPS for emphasis or force uppercase with CSS. Preserve official brand capitalization and meaningful acronyms/codes (for example, JI Hotel, SGD, flight numbers and booking references). Format source booking states for display without changing their stored values.
 - Continue each day's rail through dinner and the return journey to the overnight hotel. The full standard stay widget belongs at the endpoint with a bed icon inside its circle, even when the same hotel widget appeared at an earlier arrival that day. Keep hotel links, amenities and status intact; omit the endpoint when no overnight stay is recorded.
 - Use the approved Uji day timeline as the shared layout standard on every day of every trip, including arrival, departure and fallback pages. Suggested starts and activity times use the same time pill. Every timeline circle contains one activity or transport icon; show the main transport for mixed journeys (for example, train for walking plus train). Keep the rail in a separate gutter and align notes and cards in one content column. Start, dinner and end journeys belong on the same rail as the day's activities; grouped dinners use the same activity-card layout. Do not invent times or add duplicate flight/booking widgets to fill the timeline.
@@ -104,15 +104,19 @@ Every recorded flight seat uses the same compact clickable seat control in both 
 
 - Trip Overview includes one shared, north-up geographic route map with readable single-line place-name labels without night counts and a small zoomed-out regional locator at the lower left. Use existing licensed OpenStreetMap tiles as Leslie selected; retain visible attribution. Prepared `overview.routeMap` takes precedence. Otherwise derive city centres, overnight counts and mapped stops only from the current Sheet-backed weather locations, lodging dates and daily map references; city-centre markers never claim exact hotel addresses. Keep unverified connectors schematic, exclude stale original maps after schedule changes, label incomplete coverage and show an honest empty state for unplanned trips. Preserve all source records and handle labels, inset sizing and teardown through the shared renderer in both languages and themes. This replaces the earlier 156–228px map-only presentation for the requested whole-trip geographic overview: give labels and the locator enough room (210–292.5px, 240px on narrow phones, reduced 25% at Leslie’s request), with a section title and a compact map legend/context. Keep duplicate stop-button lists and outer card borders absent.
 
-- Leslie's instruction: “ban this sort of ranodm lines from happenign again”.
-  Do not append loose helper/status sentences or implementation/storage captions
-  below a card, row or button. Supporting information must belong to the relevant
-  control or a deliberately designed disclosure, with shared typography and
+- Leslie's instruction: “ban this sort of ranodm lines from happenign again”,
+  reaffirmed as “no random stray line of text” on 5 December 2026.
+  No stray text floating above, below or between widgets: this includes loose
+  helper/status sentences, disclaimers and implementation/storage captions.
+  Useful information must belong inside its relevant widget, control or
+  deliberately designed disclosure, with shared typography and
   spacing. Use control tooltips/accessibility text for secondary mechanics such
   as device-only check-in marks. Keep actionable errors attached to the affected
   control and retain genuinely useful, unique itinerary exceptions. This is not
   permission to hide failures or remove source data. Apply the shared rule across
   trips, languages and views; cover known offenders with component regressions.
+  Retain explicitly approved summaries (such as the daily walking row), section
+  headings and required map attribution in their designed positions.
 
 The Overview route map keeps its title, compact legend and map attribution, without
 explanatory captions about north-up orientation, straight connectors, city-centre

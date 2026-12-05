@@ -10,6 +10,9 @@ conflict validation remain unchanged. The permanent website design rule now bans
 repeated blanket planning disclaimers and requires concrete relevant uncertainty
 at its affected item/interaction. Local batch only; external Travel Agent plugin
 rule synchronization remains pending.
+Leslie reaffirmed “no random stray line of text”: the existing permanent rule now
+explicitly covers text above/below/between widgets and puts useful exceptions in
+their relevant widget/context card. Approved summaries and map attribution stay.
 Renderer regressions, whitespace checks and the served localhost template check
 passed in both languages; no new/changed unreviewed Chat2 handoff was found.
 
