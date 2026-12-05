@@ -12,14 +12,25 @@ reader repair. Exact source review is accepted: all three public feeds pass
 schema/privacy/digest validation; the temporary helpers are removed and permanent
 feed v18 is verified. Replacement release `60709dd` is pushed to the native
 Cloudflare integration. Native build `b38817e9-e477-4aeb-953b-e037dc42be98`
-started at 02:19:53 UTC; its deployment is not yet verified. Historical “pending local” entries below describe their
+succeeded at 02:28:19 UTC (8m26s after its 02:19:53 start). At 02:29:48 UTC,
+live build-info confirmed exact `60709ddb1ff0bbeb9a308b1c9d50dc41ee18d3ca`;
+all three routes `/`, `/china/`, `/penang7/` matched deterministic pages from
+that committed renderer and the published snapshot byte for byte. Public
+schema/privacy and snapshot digest passed. No rendered-browser QA is claimed.
+A separate same-commit build `0b0c897d-465a-4161-9dda-78aacfcf966a` failed
+after 26 seconds; its trigger/error are unverified. GitHub's default latest-run
+view hid the successful intended build: inspect check-suite 128356795277 with
+`filter=all`. The failed extra build did not replace the verified live release;
+no manual retry or extra push was issued by this chat. Historical “pending local” entries below describe their
 original checkpoint and are superseded by this release receipt when verified.
 
 The local editor supports targeted optional-stop restore, checked availability,
 cross-day moves and compensating Undo. All 118 Node 24 regressions and the release
 wrapper passed with the note repair (1–31 in the full run, the corrected legacy
 assertion in test 32 independently, then 33–118 and the release wrapper using
-the existing runner). Independent code review found no blocker. Real CN4 editing remains inactive: every date has
+the existing runner). Independent code review found no blocker. Local editor
+checkpoint `70b0a87` is committed and independently reviewed but NOT pushed;
+the first release remains the sole published batch. Real CN4 editing remains inactive: every date has
 unverified route/opening constraints, and the user decision between explicit
 planning warnings and strict blocking is pending. No estimated constraint has
 been labelled verified. Browser QA remains unavailable under the existing Remote
