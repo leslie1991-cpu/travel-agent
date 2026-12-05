@@ -1,5 +1,45 @@
 # Current integration status
 
+## Daily itinerary maps: source saved, renderer awaiting publication, 5 December 2026
+
+Release owner: this chat. Code base `6d9228f`; the batch also includes the prior
+place-name-only and horizontal Chinese overview labels. Every day retains a map,
+including single-location and adjusted days. Arrival starts at the destination
+airport; departure ends at its airport; ground transfers include both cities.
+Flights and separate pre/post-trip connections are excluded. Stable-ID bindings
+follow moved/restored stops and suppress skipped stops and stale walking geometry.
+Legacy Japan typed journeys retain ground endpoints without inventing a sequential
+route through parallel Kyoto/Umeda plans. Unmatched locations remain in the map's
+bilingual disclosure; blank Penang days retain an empty map state.
+
+CN4 map-only migration is saved/read back in Trip, Days and Source layout, plus
+Registry Service routes!E3. New reviewed root `b12396ce…`, full-source `2dd956e5…`,
+source revision `6e651069…`, public revision `f7e224e9…`. Added 18 locations and
+38 bindings; all original points and non-map raw tables, bookings, finance,
+participants, media and four scheduling journal entries remain exact. Qualified
+Shangbin Road/Yanzhi Lane hotel-street references do not claim precise entrances;
+actual unconfirmed rail stations and exact hotel coordinates were not invented.
+Eight composite sequences were checked against source notes, including both
+Gulangyu ferry directions and Kinmen/Tulou. Existing strict migration/preservation
+validators accepted paired live reads. A final read-only editor check caught its
+private manifest binding still using the previous root. The independently reviewed
+property-only rebind changed only China’s manifest reference; a fresh authenticated
+getEditor now returns exact source revision `6e651069…` and all four prior journal
+records. China editing is reopened and the source window is closed; ordinary
+booking edits can resume. No new test save or result write was created.
+
+Independent source/coordinator/renderer review and focused Node 24 renderer and
+overview-map regressions pass. Actual public feed schema/privacy/read-back passes
+for all three trips; Japan and Penang data revisions are unchanged. The actual-data
+map projection passes all 24 dates: CN4 eight maps, JP3 eleven maps, PNG7 five honest
+empty maps. Exact JP3 train-day chronology and CN4 ferry ordering are covered.
+Temporary owner update helpers are being removed; permanent service code/scopes
+and original URLs are retained. Native publication/full regression and final live
+verification remain pending. Browser verification remains policy restricted;
+no visual-browser or personal-result save claim is made. Local China preview:
+http://127.0.0.1:8082/china/. Private evidence: daily-map-audit-20261205 and
+editor-add-back-20261205/daily-map-preparation.
+
 ## Pending map label simplification, 5 December 2026
 
 Overview map labels now show place names only, removing the night-count second
@@ -1060,9 +1100,10 @@ name selection and inspection behavior are unchanged. Profile regressions and
 diff whitespace checks passed. Not deployed; browser geometry remains unverified
 under the existing Remote Debugging Not Permitted restriction.
 
-## Pending local single-location daily map treatment, 5 December
+## Superseded single-location daily map treatment, 5 December
 
-Released CN4 candidate has only Sanfang Qixiang bound on 25 December. Shared daily
+Historical checkpoint, superseded by the active daily-map correction above.
+Released CN4 candidate had only Sanfang Qixiang bound on 25 December. Shared daily
 map rendering now uses a compact named location link for one prepared point and
 a full map only with at least two distinct location keys. Empty maps stay absent;
 single-point panels do not initialize Leaflet. Source values and journey links

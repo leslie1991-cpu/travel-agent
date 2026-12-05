@@ -1978,15 +1978,16 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  }
  assert.equal(JSON.stringify(ctx.tripData),before,'Skipped rendering and moved reference never mutate source');
  const panel=renderer(['routePanel','movedStopReferences'],{trip:[{date}],mapPanel:()=>'<div>Saved map</div>',dailyWalking:()=>'',link:()=>'',routeStop:()=>'',journeyGroups:()=>'',dinnerOptions:()=>'',hotelEndpoint:()=>''});
- const output=panel.routePanel({scheduleAdjusted:true,map:{},stops:[]},{date});assert.match(output,/Original route reference/);assert.match(output,/journey maps/);assert.match(output,/Saved map/);
- console.log('Flexible renderer states passed: retained dotted skipped disclosure, immutable original-day references, stale aggregate suppression and labelled original map context in both languages. Browser geometry remains unverified.');
+ const output=panel.routePanel({scheduleAdjusted:true,map:{},stops:[]},{date});assert.doesNotMatch(output,/original-route|Original route reference|journey maps/);assert.match(output,/Saved map/,'Adjusted days keep the active daily map visible');
+ console.log('Flexible renderer states passed: retained dotted skipped disclosure, immutable original-day references, stale aggregate suppression and visible current-day map context in both languages. Browser geometry remains unverified.');
 }
 
 {
- let calls=0;const disclosure={open:false,addEventListener(event,handler){assert.equal(event,'toggle');this.toggle=handler;}};
- const ctx=renderer(['mountDayMap'],{panel:{querySelector:()=>disclosure},showMap:()=>{calls++;}});
- ctx.mountDayMap({markers:[['a','1'],['b','2']]},'2099-01-01',true);assert.equal(calls,0,'Original route map initializes only at visible dimensions');disclosure.open=true;disclosure.toggle();assert.equal(calls,1);disclosure.open=false;disclosure.toggle();disclosure.open=true;disclosure.toggle();assert.equal(calls,1,'Reopening original map does not initialize it twice');
- ctx.mountDayMap({markers:[['a','1'],['b','2']]},'2099-01-01',false);assert.equal(calls,2,'Unadjusted routes retain normal map rendering');
+ let calls=0;
+ const ctx=renderer(['mountDayMap'],{showMap:()=>{calls++;}});
+ ctx.mountDayMap({markers:[['a','1'],['b','2']]},'2099-01-01',true);assert.equal(calls,1,'Adjusted current map mounts immediately, without a hidden reference disclosure');
+ ctx.mountDayMap({markers:[['a','1']]},'2099-01-01',false);assert.equal(calls,2,'One prepared location still mounts a full map');
+ ctx.mountDayMap({markers:[]},'2099-01-01',false);assert.equal(calls,2,'Missing coordinates keep the empty state instead of initializing invalid bounds');
 }
 
 
@@ -2017,17 +2018,58 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  }
  assert.equal(JSON.stringify(tripData),before,'Current map selection preserves original, moved and skipped source records');
  const retained={...route,stops:[{sourceId:'source-a',sourceOrder:2,scheduleState:{skipped:true}}]};
- const empty=ctx.currentDayMap(retained,current);assert.equal(empty.markers.length,0);assert.equal(ctx.mapPanel(empty),'','All skipped mapped stops leave no stale map behind');
- assert.equal(ctx.currentDayMap({stops:[],map:stale},{date:first,stops:[]}),stale,'Legacy unbound adjusted map retains its safe reference path');
+ const empty=ctx.currentDayMap(retained,current);assert.equal(empty.markers.length,0);assert.match(ctx.mapPanel(empty),/id="day-map"/,'All-skipped days retain an honest empty map rather than stale pins');
+ assert.deepEqual(plain(ctx.currentDayMap({stops:[],map:stale},{date:first,stops:[]}).markers),[['b','1']],'Unchanged legacy map retains its explicitly prepared locations');
  const canonical=ctx.currentDayMap({stops:[{sourceOrder:2}]},current);assert.equal(canonical.markers[0][0],'a','Canonical day stop ID is a valid binding without a sourceId overlay');
- const single=ctx.mapPanel(canonical);assert.doesNotMatch(single,/id="day-map"/);assert.match(single,/https:\/\/example.com\/a/,'Single location keeps a compact map link');
- const invalid=ctx.currentDayMap({stops:[{sourceId:'source-d'}]},current);assert.equal(invalid,null,'Malformed coordinates never become current-map positions');
+ const single=ctx.mapPanel(canonical);assert.match(single,/id="day-map"/,'Single location keeps a full daily map');
+ const invalid=ctx.currentDayMap({stops:[{sourceId:'source-d'}]},current);assert.deepEqual(plain(invalid.markers),[],'Malformed coordinates never become current-map positions');
  const multiple=structuredClone(tripData);multiple.sections.arrival.extra={map:{markers:[['b','source-a'],['a','source-a']]}};ctx.tripData=multiple;
  assert.deepEqual(JSON.parse(JSON.stringify(ctx.currentDayMap({stops:[{sourceId:'source-a'}]},current).markers)),[['a','1'],['b','1']],'A bound ferry activity retains both prepared terminal points without duplicating identical bindings');
  let mounted;const mount=renderer(['mountDayMap'],{panel:{querySelector:()=>assert.fail('Current map does not use original disclosure')},showMap:value=>mounted=value});
  mount.mountDayMap(config,second,true);assert.equal(mounted,config,'Expanded panel and Leaflet mount share the computed current config');
- mounted=null;mount.mountDayMap(canonical,second,true);assert.equal(mounted,null,'Single-location link never initializes Leaflet');mount.mountDayMap(empty,second,true);assert.equal(mounted,null,'An all-skipped current map never calls Leaflet with empty bounds');
- assert.match(sourceForFunction('show'),/const mapConfig=header\?currentDayMap\(header,current\):null/);
+ mounted=null;mount.mountDayMap(canonical,second,true);assert.equal(mounted,canonical,'Single-location map initializes Leaflet');mounted=null;mount.mountDayMap(empty,second,true);assert.equal(mounted,null,'An all-skipped current map never calls Leaflet with empty bounds');
+ assert.match(sourceForFunction('show'),/const mapConfig=currentDayMap\(header,current\)/);
  assert.match(sourceForFunction('show'),/routePanel\(route,current,mapConfig\)/);
  assert.match(sourceForFunction('show'),/mountDayMap\(mapConfig,current.date/,'Panel and mount use one current-map selection');
+}
+
+{
+ // Ground-only day maps follow source-bound arrival, intercity and departure
+ // events. A flight's two airport points must never pull its overseas endpoint
+ // into the ground route, including separately recorded pre/post-trip flights.
+ const dates=['2099-02-01','2099-02-02','2099-02-03'];
+ const points={home:[1,100,'Home airport','出发地机场'],arrive:[25,120,'Arrival airport','抵达机场'],hotelA:[25.1,120.1,'First hotel','第一家酒店'],oldTown:[25.2,120.2,'Old town','古城'],stationA:[25.3,120.3,'City A station','甲城站'],stationB:[26,121,'City B station','乙城站'],hotelB:[26.1,121.1,'Second hotel','第二家酒店'],depart:[26.3,121.3,'Departure airport','离境机场'],optional:[26.2,121.2,'Optional garden','备选花园']};
+ const arrivalDay={date:dates[0],stops:[{id:'inbound',type:'Flight'},{id:'arrival-transfer',title:'Airport transfer',type:'Transit'},{id:'town',title:'Old town',type:'Attraction'}]};
+ const transferDay={date:dates[1],stops:[{id:'rail',title:'City A to City B',type:'Transit'},{id:'garden',title:'Optional garden',type:'Attraction',scheduleState:{skipped:true}}]};
+ const departureDay={date:dates[2],stops:[{id:'departure-transfer',title:'Airport transfer',type:'Transit'},{id:'outbound',type:'Flight'}]};
+ const arrival={stops:[{sourceOrder:1},{sourceOrder:2},{sourceOrder:3}],map:{markers:[['home','inbound'],['arrive','inbound'],['arrive','arrival-transfer'],['hotelA','arrival-transfer'],['oldTown','town']]}};
+ const transfer={scheduleAdjusted:true,stops:[{sourceOrder:1},{sourceOrder:2}],map:{markers:[['hotelA','rail'],['stationA','rail'],['stationB','rail'],['hotelB','rail'],['optional','garden']],walk:['optional','hotelB'],walkSummary:{minutes:15,km:1}}};
+ const departure={stops:[{sourceOrder:1},{sourceOrder:2}],map:{markers:[['hotelB','departure-transfer'],['depart','departure-transfer'],['depart','outbound'],['home','outbound']]}};
+ const tripData={days:[arrivalDay,transferDay,departureDay],sections:{points,arrival:{[dates[0]]:arrival},route:{[dates[1]]:transfer,[dates[2]]:departure},bookings:{flights:[{scope:'pre-trip',date:'2099-01-31',route:'Home → Connection'},{scope:'post-trip',date:'2099-02-04',route:'Connection → Home'}]}}};
+ const ctx=renderer(['currentDayMap','mapPanel'],{tripData});const before=JSON.stringify(tripData);
+ const first=ctx.currentDayMap(arrival,arrivalDay);assert.deepEqual(plain(first.markers),[['arrive','1'],['hotelA','1'],['oldTown','2']]);assert.equal(first.fit[0],'arrive','First map starts at destination arrival airport');assert.ok(!first.fit.includes('home'),'Inbound overseas flight endpoint is excluded');
+ const between=ctx.currentDayMap(transfer,transferDay);assert.deepEqual(plain(between.fit),['hotelA','stationA','stationB','hotelB'],'Internal transfer map retains both cities and intermediate ground stations in source order');assert.ok(!between.fit.includes('optional'));assert.equal(between.walk,undefined,'Adjusted intercity plan cannot borrow the old optional walking route');
+ const last=ctx.currentDayMap(departure,departureDay);assert.deepEqual(plain(last.fit),['hotelB','depart']);assert.equal(last.fit.at(-1),'depart','Final map ends at destination departure airport');assert.ok(!last.fit.includes('home'),'Outbound flight and later connection do not appear');
+ const mixed=ctx.currentDayMap({...arrival,map:{markers:[['arrive','A'],['oldTown','town'],['hotelA','H']]},stops:[{sourceOrder:3}]},arrivalDay);assert.deepEqual(plain(mixed.markers),[['oldTown','1'],['hotelA','•']],'Prepared legacy hotel pins survive without reordering active events; an unbound airport needs ground-reference evidence');
+ const reordered=ctx.currentDayMap({...arrival,map:{markers:[['oldTown','town'],['hotelA','arrival-transfer'],['arrive','arrival-transfer']]}},arrivalDay);assert.deepEqual(plain(reordered.fit),['arrive','hotelA','oldTown'],'Old marker order cannot reorder the current active itinerary');
+ const legacyDay={date:dates[0],stops:[{id:'f',type:'Flight'},{id:'g',title:'Airport ground transfer',type:'Transit'}]};const legacy={direction:[['Ground transfer','地面接驳'],'arrive','hotelA','transit'],map:{fit:['home','arrive','hotelA'],markers:[['home','1'],['arrive','2'],['hotelA','3']]}};
+ const legacyData={days:[legacyDay],sections:{points,arrival:{[dates[0]]:legacy},route:{}}};const legacyCtx=renderer(['currentDayMap'],{tripData:legacyData});const legacyMap=legacyCtx.currentDayMap(legacy,legacyDay);assert.deepEqual(plain(legacyMap.fit),['arrive','hotelA'],'Numeric legacy flight-origin airport is excluded while explicit ground arrival is retained');assert.equal(legacyMap.orderedStops,false,'Unbound numeric pins do not certify a sequential or parallel-group route');
+ const typedRoute={scheduleAdjusted:true,stops:[{sourceId:'typed',sourceOrder:1,title:['Museum','博物馆'],leg:{from:'hotelA',to:'oldTown',mode:'walking'}}],journey:[{placement:'start',legs:[{from:'arrive',to:'hotelA',mode:'transit'}]}]};
+ const typedMap=ctx.currentDayMap(typedRoute,{date:dates[0],stops:[{id:'typed',title:'Museum',type:'Attraction'}]});assert.deepEqual(plain(typedMap.fit),['arrive','hotelA','oldTown'],'A source start journey and typed active leg map correctly even without saved map markers');assert.equal(typedMap.missingLocations.length,0,'A known typed ground destination is not falsely reported missing');
+ const unmatched=ctx.currentDayMap({stops:[{id:'unknown',title:'Unlocated gallery',type:'Attraction'}],map:{markers:[['oldTown','1']]}},{date:dates[0],stops:[]});assert.deepEqual(plain(unmatched.missingLocations),['Unlocated gallery'],'A numeric legacy marker does not silently certify an unmatched event');
+ const pairedDay={date:dates[0],stops:[{id:'paired-unmapped',title:'Unlocated gallery',titleZh:'未定位画廊',type:'Attraction'}]};const pairedMap=ctx.currentDayMap({stops:[{sourceOrder:1}]},pairedDay);ctx.document.documentElement.lang='zh-Hans';assert.match(ctx.mapPanel(pairedMap),/未定位画廊/,'Canonical titleZh is used when an overlay has no title');ctx.document.documentElement.lang='en';
+ const coarseRoute={stops:[{sourceId:'rail-loop',sourceOrder:1,leg:{from:'oldTown',to:'stationA',mode:'walking'}}],journey:[{placement:'before',sourceOrder:1,legs:[{from:'oldTown',to:'stationA',mode:'walking'},{from:'stationA',to:'stationB',mode:'transit'}]}]};const coarseDay={date:dates[1],stops:[{id:'rail-loop',title:'Rail to City B',type:'Transit'}]};const detailedMap=ctx.currentDayMap(coarseRoute,coarseDay);assert.deepEqual(plain(detailedMap.fit),['oldTown','stationA','stationB'],'A shorter typed prefix never sends the map back to the origin after the detailed train arrives');
+ const loopRoute={...coarseRoute,journey:[{placement:'before',sourceOrder:1,legs:[{from:'oldTown',to:'stationA',mode:'walking'},{from:'stationA',to:'oldTown',mode:'walking'}]}],stops:[{sourceId:'rail-loop',sourceOrder:1}]};assert.deepEqual(plain(ctx.currentDayMap(loopRoute,coarseDay).markers.map(([key])=>key)),['oldTown','stationA','oldTown'],'A true prepared A→B→A return loop remains intact');
+ const missing=ctx.currentDayMap({stops:[{title:['Museum','博物馆'],sourceId:'missing'}]}, {date:dates[2],stops:[]});assert.equal(missing.markers.length,0);
+ for(const lang of ['en','zh-Hans']){ctx.document.documentElement.lang=lang;const output=ctx.mapPanel(missing);assert.match(output,/id="day-map"/);assert.match(output,lang==='en'?/Map locations missing[\s\S]*Museum/:/地图位置缺失[\s\S]*博物馆/,'Missing locations retain an explicit bilingual map state');}
+ const mapTarget={innerHTML:'',hidden:false},drawn=[],pinCalls=[],bounds=[];
+ const mapCtx=renderer(['showMap'],{tripData,document:{documentElement:{lang:'en'},getElementById:()=>mapTarget},window:{L:true},point:key=>points[key],L:{map:target=>{assert.equal(target,mapTarget);return {fitBounds:(positions,options)=>bounds.push({positions,options})};},tileLayer:()=>({addTo(){}}),polyline:(positions,options)=>{drawn.push({positions,options});return {addTo(){}};}},addRoutePins:(_,markers)=>pinCalls.push(markers),drawWalkingRoute:()=>assert.fail('No unverified walking route should be requested')});
+ mapCtx.showMap(first,dates[0]);assert.deepEqual(plain(drawn[0].positions),plain(first.markers.map(([key])=>points[key].slice(0,2))));assert.equal(drawn[0].options.interactive,false);assert.equal(drawn[0].options.dashArray,'4 6','Ordered connections remain visually schematic');
+ mapCtx.showMap({fit:['depart'],markers:[['depart','1']]},dates[2]);assert.equal(pinCalls.length,2);assert.equal(bounds.at(-1).options.maxZoom,15,'A single airport pin has bounded usable zoom');assert.equal(drawn.length,1,'Single-location map does not fabricate a connection');
+ mapCtx.window.L=false;mapCtx.showMap(first,dates[0]);assert.equal(mapTarget.hidden,false);assert.match(mapTarget.innerHTML,/Map unavailable/,'Tile-library failure is visible rather than hiding the map slot');
+ assert.equal(JSON.stringify(tripData),before,'Day map projection never writes flight, stay, source or skipped-option data');
+ const blank=ctx.currentDayMap(undefined,{date:dates[0],stops:[]});assert.match(ctx.mapPanel(blank),/id="day-map"/,'Blank prepared trips retain the map empty state');
+ assert.match(sourceForFunction('simpleDay'),/dailyWalking/);assert.doesNotMatch(sourceForFunction('simpleDay'),/mapPanel\(null\)/,'Simple-day map is supplied by show rather than duplicated inside the timeline');
+ assert.match(sourceForFunction('show'),/mapPanel\(mapConfig\)\+simpleDay\(day\)/,'Days without route overlays still receive a daily map');
+ console.log('Ground itinerary maps passed: arrival airport first, both-city station order, departure airport last, excluded overseas flights/connections, singleton/empty maps, retained endpoints, skipped options and bilingual missing locations.');
 }

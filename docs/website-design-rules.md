@@ -53,7 +53,7 @@ Component contracts and shared style tokens supply the implementation details.
 
 Every recorded flight seat uses the same compact clickable seat control in both day and Bookings views, regardless of airline or layout availability. A verified layout opens the diagram; otherwise the same popup lists recorded assignments with a bilingual diagram-unavailable notice. Never infer a layout or turn known seats into plain text because layout metadata is missing. Missing seats retain the dotted Missing indicator. Follow flight-widget-standard.md.
 
-- Trip Overview includes one shared, north-up geographic route map with readable place labels, overnight-city night counts and a small zoomed-out regional locator at the lower left. Use existing licensed OpenStreetMap tiles as Leslie selected; retain visible attribution. Prepared `overview.routeMap` takes precedence. Otherwise derive city centres, overnight counts and mapped stops only from the current Sheet-backed weather locations, lodging dates and daily map references; city-centre markers never claim exact hotel addresses. Keep unverified connectors schematic, exclude stale original maps after schedule changes, label incomplete coverage and show an honest empty state for unplanned trips. Preserve all source records and handle labels, inset sizing and teardown through the shared renderer in both languages and themes. This replaces the earlier 156–228px map-only presentation for the requested whole-trip geographic overview: give labels and the locator enough room (210–292.5px, 240px on narrow phones, reduced 25% at Leslie’s request), with a section title and a compact map legend/context. Keep duplicate stop-button lists and outer card borders absent.
+- Trip Overview includes one shared, north-up geographic route map with readable single-line place-name labels without night counts and a small zoomed-out regional locator at the lower left. Use existing licensed OpenStreetMap tiles as Leslie selected; retain visible attribution. Prepared `overview.routeMap` takes precedence. Otherwise derive city centres, overnight counts and mapped stops only from the current Sheet-backed weather locations, lodging dates and daily map references; city-centre markers never claim exact hotel addresses. Keep unverified connectors schematic, exclude stale original maps after schedule changes, label incomplete coverage and show an honest empty state for unplanned trips. Preserve all source records and handle labels, inset sizing and teardown through the shared renderer in both languages and themes. This replaces the earlier 156–228px map-only presentation for the requested whole-trip geographic overview: give labels and the locator enough room (210–292.5px, 240px on narrow phones, reduced 25% at Leslie’s request), with a section title and a compact map legend/context. Keep duplicate stop-button lists and outer card borders absent.
 
 - Leslie's instruction: “ban this sort of ranodm lines from happenign again”.
   Do not append loose helper/status sentences or implementation/storage captions
@@ -86,7 +86,17 @@ by color or infer the aircraft layout from these symbolic cabin icons.
   as sibling buttons, and reserve heading space so text and chevrons cannot
   overlap them. Follow the dimensions in [the scheduling contract](schedule-editor.md).
 
-- Daily maps need at least two distinct prepared location keys for a full map
-  panel. With one location, show a compact link named for that location instead;
-  with none, omit the map. Preserve the prepared points, stop numbering and
-  individual journey/attraction map links. Do not invent coordinates to fill a map.
+- Every day retains a map of its active ground itinerary, including days with
+  one prepared location. Do not replace it with a destination link or hide it
+  because coverage is incomplete. Plot attractions and prepared hotel, station,
+  port and airport endpoints in current itinerary order; internal transfer days
+  cover both cities. Arrival day starts at the destination arrival airport;
+  departure day ends at the destination departure airport. Exclude flight legs,
+  overseas origins/destinations and separate pre/post-trip connecting flights.
+  Keep skipped options off the active map and follow retained stop IDs when
+  moved or restored. Use Sheet-owned coordinates and explicit source bindings;
+  missing coordinates stay visibly missing, never guessed. Keep individual
+  journey links and honest navigation/walking evidence; a straight connection
+  does not claim a verified road route. A blank trip retains the map's empty
+  state until real locations are prepared. This supersedes the old two-location
+  minimum and singleton-link rule (Leslie, 5 December 2026).
