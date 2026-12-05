@@ -24,6 +24,34 @@ the actual local times. A midday arrival is not an exemption from lunch.
 Shopping, rest and transfer days need a coherent plan, not invented attractions
 to fill a checklist. Day 0 still requires the existing long-haul-red-eye rule.
 
+### Airport arrival and ground transfer
+
+For each international arrival, research the actual airport/terminal's arrival
+process and any published arrival-to-exit timing applicable to the travellers.
+Separate immigration, baggage and customs from car pickup and the drive to the
+exact booked hotel. Scheduled landing time is not the car departure time. A
+border-control processing target or fastest clearance story is not an average
+from landing to the public arrivals hall. Record the source and its applicability;
+if no reliable average is published, say so in the research receipt and use a
+clearly identified planning allowance rather than inventing a statistic.
+
+Show immigration and baggage collection as the first post-flight itinerary item,
+then the pickup/transfer with its own start and duration. Research the exact
+airport-to-hotel road journey, using the booked branch/address. Allow 5–10 minutes
+for DiDi/car dispatch separately from driving, or longer if airport pickup access
+requires it; do not count the same allowance twice. Keep deplaning, immigration,
+baggage/customs, pickup-point access, dispatch and driving coverage clear in the
+private calculation. Published drive estimates remain estimates, not live ETAs.
+Reconcile hotel arrival, luggage drop, lunch and later activities without silently
+shortening chosen visits or meals. Keep delays actionable in the day's advice.
+
+Use short, useful source-owned notes. Do not append generic combined
+"immigration, baggage, transfer and luggage drop" paragraphs after those stages
+already have times, or generic rest/breakfast advice unrelated to a known need.
+Preserve honest map-action labels such as Destination search; do not repeat a
+paragraph explaining that every map search is not verified navigation. Add only
+a specific entrance, pickup or access instruction that the traveller needs.
+
 ## Daily lunch and dinner
 
 Every day must account for **both lunch and dinner**, including each branch of

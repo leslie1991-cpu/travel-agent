@@ -1,5 +1,36 @@
 # Current integration status
 
+## CN4 airport-arrival timing saved and accepted, 5 December 2026
+
+Researched Fuzhou T2 and the exact booked hotel at28ShangbinRoad. The hotel's
+published airport reference is48.3km/64min by car; use65min. No reliable published
+foreign-passport arrival-to-exit average was established.45min entry/baggage,
+5min walking toP2 and10min DiDi waiting are explicitly planning choices. Official
+current pickup route is T2 arrivals Gate30 → covered passage → P2.
+
+Saved/reread Day1 as11:40–12:25 immigration/bags,12:25–12:40 access/pickup,
+12:40–13:45 drive,13:45–13:55 hotel,13:55–14:55 lunch,20min hotel-area walk,
+then Sanfang15:15–17:15. Existing visit and meal durations are retained; the
+evening walk precedes dinner19:30–20:30 and hotel21:00. Removed the rejected
+combined arrival/breakfast and destination-search boilerplate only on25Dec.
+All other dates, including the completed26Dec train/lunch update, are exact.
+
+Independently reviewed manifest3c7994bdaf798b160b4bd36589e7b19878f56c54fcbb7860f7c863636808134c
+was accepted by the production migration validator, without baseline reset.
+Exact physical source/Registry readback, schema/privacy, public-client decoder
+and normal authenticated editor read passed. All four history records and
+protections are retained;25Dec stays protected and26Dec supported. China editing
+is reopened. Original editorv21/feedv24 head/code/deployments were restored;
+temporary helpers removed. Local8082 JSON matches the accepted public projection.
+
+Public revision3b1c3eee5dc15f5cfed4ce5161a3c1ef44d636d2ae68c52ab3e588dfadf7878b.
+Detailed research, exact changed ranges and completion/readback receipts remain
+private under fz-airport-arrival-20261205/. Source window closed; ordinary
+coordinated edits may resume. Airport-research/no-boilerplate rules are saved
+in the canonical docs and mirrored instructions; external plugin sync is unverified.
+No booking, result mutation, browser-interaction pass, Git push or Cloudflare
+deployment is claimed. Routine UI changes remain in the local release batch.
+
 ## CN4 Fuzhou transfer integration completed, 5 December 2026
 
 Applied Chat 2’s independently reviewed 26 December handoff to the authoritative
