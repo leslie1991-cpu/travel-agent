@@ -155,7 +155,6 @@
  .guide-photo figcaption>strong{display:block;font-weight:var(--weight-medium);overflow-wrap:anywhere}
  .attraction-guide .guide-section-body .guide-photo figcaption p{margin:5px 0 0;font-size:var(--text-support);font-weight:var(--weight-normal);line-height:var(--leading-body);overflow-wrap:anywhere}
  .attraction-guide .guide-section-body .guide-photo figcaption .closure-warning{font-weight:var(--weight-medium)}
- @container(min-width:420px){.guide-photo-grid.is-three{grid-template-columns:repeat(3,minmax(0,1fr))}}
  .attraction-guide .guide-section-body .highlight-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:0 0 8px}
  .attraction-guide .guide-section-body .highlight-card.text-only{padding:8px 0;border-block-end:1px solid var(--border)}
  .attraction-guide .guide-section-body .highlight-card.text-only:last-child{border-block-end:0}
@@ -3384,7 +3383,7 @@ function guideHighlights(guide,{primaryPhotoPath}={}){
  const primaryIdentity=photoPathIdentity(primaryPhotoPath);
  const photoGroups=[...groups.values()].filter(group=>photoPathIdentity(tripData.images[group.key].path)!==primaryIdentity);
  const contextGroups=[...groups.values()].filter(group=>photoPathIdentity(tripData.images[group.key].path)===primaryIdentity);
- const renderGroup=(group,photograph)=>{
+ const renderGroup=(group,photograph,{photoLink=false}={})=>{
   const labels=new Set(),caption=[];
   const label=value=>{const content=String(text(value)??'');if(!content||labels.has(content))return '';labels.add(content);return '<strong>'+esc(content)+'</strong>';};
   for(const item of group.highlights)caption.push(label(item.label)+
@@ -3393,14 +3392,16 @@ function guideHighlights(guide,{primaryPhotoPath}={}){
   for(const item of group.gallery)caption.push(label(item.label??tripData.images[item.image].alt));
   const sources=[...new Set([...group.highlights,...group.gallery].map(item=>externalUrl(item.source)).filter(url=>url!=='#'))];
   const reference=caption.join('');
-  if(!photograph)return '<article class="highlight-card text-only">'+reference+'</article>';
+  if(!photograph)return '<article class="highlight-card text-only">'+reference+(photoLink?'<a href="'+esc(tripData.images[group.key].path)+'" target="_blank" rel="noopener">'+local('View photo','查看照片')+'</a>':'')+'</article>';
   const picture=image(group.key),linked=sources.length?'<a href="'+esc(sources[0])+'" target="_blank" rel="noopener">'+picture+'</a>':picture;
   return '<figure class="guide-photo">'+linked+'<figcaption>'+reference+'</figcaption></figure>';
  };
- const photos=photoGroups.map(group=>renderGroup(group,true)).join('');
- const grid=photos?'<div class="guide-photo-grid '+(photoGroups.length===1?'is-single':photoGroups.length===3?'is-three':'is-pair')+'" data-photo-count="'+photoGroups.length+'">'+photos+'</div>':'';
+ const count=photoGroups.length>=4?4:photoGroups.length>=2?2:photoGroups.length;
+ const photos=photoGroups.slice(0,count).map(group=>renderGroup(group,true)).join('');
+ const additional=photoGroups.slice(count).map(group=>renderGroup(group,false,{photoLink:true})).join('');
+ const grid=photos?'<div class="guide-photo-grid '+(count===1?'is-single':'is-pair')+'" data-photo-count="'+count+'">'+photos+'</div>':'';
  const context=contextGroups.length?'<div class="highlight-grid">'+contextGroups.map(group=>renderGroup(group,false)).join('')+'</div>':'';
- return grid+context+highlightCards(missing,{heading:false})+guideList(local('Photo spots','拍照地点'),guide.photoSpots);
+ return grid+additional+context+highlightCards(missing,{heading:false})+guideList(local('Photo spots','拍照地点'),guide.photoSpots);
 }
 function guideAlternative(alternative){
  if(!alternative)return '';

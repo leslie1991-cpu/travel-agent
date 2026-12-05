@@ -1,5 +1,19 @@
 # Current integration status
 
+## Two-or-four photo layout queued locally, 5 December 2026
+
+Replaced the three-photo grid with complete two-column rows at every width.
+Three-photo sets display the first two, four-or-more display four; surplus photos
+retain their full unique captions/context and direct photo links. One verified
+photo keeps an honest single fallback; no fabrication, duplication or Sheet edits.
+Alias grouping, primary-image exclusion, artwork separation, credits and all
+source records remain intact. Updated shared rules and the read-only attraction
+auditor to verify bounded display counts plus access to every remaining asset.
+Node 24 renderer and attraction-photo contract checks pass, including 1–6 source
+photos, both languages, overflow links and unchanged source data. The 8082 preview
+serves the updated template. Visual browser QA remains unavailable under the
+existing remote-debugging policy. Local/queued only; no deployment.
+
 ## Fuzhou luggage correction verified; preview refreshed, 5 December 2026
 
 The fresh accepted China feed already says to request hotel luggage storage after

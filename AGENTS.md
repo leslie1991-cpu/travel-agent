@@ -66,6 +66,11 @@ adding an overlapping framework.
   and both languages before calling the change ready. Fix the shared component
   and add coverage for the missed state; do not make Leslie rediscover the same
   rule violation on another widget or excuse inconsistent UI with missing data.
+- Attraction photo grids show two photos in one row or four in two rows of
+  two at every viewport width; never a three-photo grid that leaves an orphan
+  image on phones. Keep surplus photos accessible through captioned links and
+  preserve all source records/credits. A lone verified image remains an honest
+  fallback; do not duplicate or invent a photograph to fill a row.
 - No repeated information within a widget: show each fact once in its standard
   field, checking the headline, metadata, body, nested disclosures and footer.
   Check meaning in both English and Chinese, not just identical wording. Do not

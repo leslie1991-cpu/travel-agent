@@ -1686,12 +1686,14 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  const ctx=renderer(['attractionGuide','guideSection','highlightCards','guideList','guideGallery','guideShops','guideRestaurants','practicalInfo','guideAlternative','guidePrice','readableParagraph','image','externalUrl','formatTimes'],{tripData:{images},mapsButton:()=>'',documentLink:()=>''});
  for(const lang of ['en','zh-Hans']){
   ctx.document.documentElement.lang=lang;
-  for(const count of [1,2,3,4,6]){
+  for(const count of [1,2,3,4,5,6]){
    const guide={highlights:Array.from({length:count},(_,i)=>({image:'image'+(i+1),label:['Highlight '+(i+1),'亮点 '+(i+1)],description:['Description '+(i+1),'说明 '+(i+1)]}))};
    const before=JSON.stringify(guide),out=ctx.attractionGuide(guide);
-   assert.equal((out.match(/class="guide-photo"/g)??[]).length,count,'All verified photos appear once');
-   assert.match(out,new RegExp('class="guide-photo-grid '+(count===1?'is-single':count===3?'is-three':'is-pair')+'" data-photo-count="'+count+'"'));
-   assert.equal((out.match(/<img /g)??[]).length,count);assert.doesNotMatch(out,/<details[^>]* open/,'Photo and reading sections stay collapsed');
+   const displayed=count>=4?4:count>=2?2:count;
+   assert.equal((out.match(/class="guide-photo"/g)??[]).length,displayed,'Photo grids have two or four images, with an honest single-photo fallback');
+   assert.match(out,new RegExp('class="guide-photo-grid '+(displayed===1?'is-single':'is-pair')+'" data-photo-count="'+displayed+'"'));
+   for(let i=displayed+1;i<=count;i++)assert.match(out,new RegExp('href="/images/example/photo'+i+'\\.webp"'),'Additional photos remain accessible as links');
+   assert.equal((out.match(/<img /g)??[]).length,displayed);assert.doesNotMatch(out,/<details[^>]* open/,'Photo and reading sections stay collapsed');
    for(const highlight of guide.highlights){const index=lang==='en'?0:1;assert.equal(out.split(highlight.label[index]).length-1,1);assert.equal(out.split(highlight.description[index]).length-1,1);}
    assert.equal(JSON.stringify(guide),before);
   }
@@ -1717,18 +1719,19 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   const missing=ctx.guideHighlights({highlights:[{label:['Pending subject','待补主题']}]});assert.doesNotMatch(missing,/guide-photo-grid|<img |Photo pending/);assert.match(missing,/highlight-card text-only/);
   const illustrated={aboutExtended:['Archive context','历史背景'],gallery:[{image:'image4',kind:'illustration',label:['Earlier illustration','原有插画'],source:'https://example.org/art'},...[1,2,3].map(i=>({image:'image'+i,label:['Photo '+i,'照片 '+i]}))]};
   const saved=JSON.stringify(illustrated),illustratedMarkup=ctx.attractionGuide(illustrated);
-  assert.equal((illustratedMarkup.match(/class="guide-photo"/g)??[]).length,3,'Preserved artwork cannot satisfy photo coverage');
-  assert.match(illustratedMarkup,/is-three" data-photo-count="3"/);
+  assert.equal((illustratedMarkup.match(/class="guide-photo"/g)??[]).length,2,'Three verified photographs show a complete pair; artwork cannot fill a fourth slot');
+  assert.match(illustratedMarkup,/is-pair" data-photo-count="2"/);
+  assert.match(illustratedMarkup,/href="\/images\/example\/photo3\.webp"/,'Third photo remains accessible without an orphan image');
   assert.equal((illustratedMarkup.match(/photo4.webp/g)??[]).length,1,'Earlier illustration remains accessible once');
   assert.ok(illustratedMarkup.indexOf('photo4.webp')<illustratedMarkup.indexOf('guide-photo-grid'),'Illustrations belong to the closed story section');
   assert.match(illustratedMarkup,/https:\/\/example.org\/art/);assert.doesNotMatch(illustratedMarkup,/<details[^>]* open/);
   assert.equal(JSON.stringify(illustrated),saved);
  }
- assert.match(html,/@container\(min-width:420px\)\{\.guide-photo-grid\.is-three\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/,'Three-wide layout depends on actual content width');
+ assert.doesNotMatch(html,/guide-photo-grid\.is-three/,'No three-column layout that collapses into an orphan image on phones');
  assert.match(html,/\.guide-photo-grid\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/,'Four images use two columns at every width');
  assert.match(html,/\.guide-photo figcaption p\{[^}]*font-size:var\(--text-support\)/,'Photo descriptions use supporting typography');
  assert.match(html,/if\(guidePhoto\)\{guidePhoto.classList.add\('is-missing-photo'\);img.remove\(\);return;\}/,'A failed image retains its caption and source links');
- console.log('Attraction photo grids: 1/2/3/4/6 photos, responsive layouts, caption typography, same-asset aliases, retained missing-photo content, source links, warnings and bilingual source immutability passed.');
+ console.log('Attraction photo grids: 2/4-photo grids, single-photo fallback and extra-photo links, caption typography, same-asset aliases, retained missing-photo content, source links, warnings and bilingual source immutability passed.');
 }
 
 // Different derivatives of one declared Commons file remain one photograph.
@@ -1742,7 +1745,8 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  const guide={gallery:Object.keys(images).map(image=>({image,label:images[image].alt,source:images[image].source}))},before=JSON.stringify({images,guide});
  for(const lang of ['en','zh-Hans']){
   ctx.document.documentElement.lang=lang;
-  const all=ctx.guideHighlights(guide);assert.equal((all.match(/class="guide-photo"/g)??[]).length,3);
+  const all=ctx.guideHighlights(guide);assert.equal((all.match(/class="guide-photo"/g)??[]).length,2);
+  assert.match(all,/href="\/images\/example\/second\.jpg"/,'Third distinct image remains accessible after alias grouping');
   const expanded=ctx.guideHighlights(guide,{primaryPhotoPath:images.original.path});
   assert.equal((expanded.match(/class="guide-photo"/g)??[]).length,2,'A resized version of the hero cannot fill a grid slot');
   assert.doesNotMatch(expanded,/detail.webp|original.jpg/);
@@ -1835,8 +1839,8 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  const fallbackPrimary=structuredClone(data);delete fallbackPrimary.trips.example.sections.route[date].stops[0].photo;
  const fallbackBefore=JSON.stringify(fallbackPrimary),fallbackPrimaryAudit=auditAttractionWidgets(fallbackPrimary,html);
  assert.equal(fallbackPrimaryAudit.records[0].photoCount,2,'A fallback gallery thumbnail is excluded from grid coverage just like an explicit primary');
- assert.equal(fallbackPrimaryAudit.records[0].layout,null);assert.ok(fallbackPrimaryAudit.records[0].issues.includes('needs-verified-photos'));
- assert.equal(fallbackPrimaryAudit.summary.incomplete,2,'Three source gallery records cannot pass A/B by counting the summary thumbnail');
+ assert.equal(fallbackPrimaryAudit.records[0].layout,'A','Two distinct photos satisfy the current pair layout without counting the summary thumbnail');
+ assert.equal(fallbackPrimaryAudit.summary.incomplete,1);
  for(const language of ['en','zh-Hans']){
   const rendered=fallbackPrimaryAudit.records[0].cards[language];
   assert.equal((rendered.match(/subject-1.webp/g)??[]).length,1);
@@ -1848,7 +1852,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  repeated.guide.gallery[0].source='https://example.org/gallery-source';
  const repeatedBefore=JSON.stringify(repeatsPrimary),repeatedAudit=auditAttractionWidgets(repeatsPrimary,html);
  assert.equal(repeatedAudit.records[0].photoCount,2,'Strict audit counts grid photos after actual summary-thumbnail asset aliases are excluded');
- assert.equal(repeatedAudit.records[0].layout,null);assert.ok(repeatedAudit.records[0].issues.includes('needs-verified-photos'));
+ assert.equal(repeatedAudit.records[0].layout,'A');assert.ok(!repeatedAudit.records[0].issues.includes('needs-verified-photos'));
  for(const language of ['en','zh-Hans']){
   const rendered=repeatedAudit.records[0].cards[language];
   assert.equal((rendered.match(/subject-1.webp/g)??[]).length,1,'The primary image appears only in the summary');

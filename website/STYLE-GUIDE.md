@@ -44,8 +44,9 @@ use the body role with heading weight.
 
 Attraction photo captions use `--text-support` (14px), with medium-weight titles
 and normal-weight supporting copy. Full guide prose and text-only highlight
-headings keep their body roles. Either approved three-across or 2 × 2 photo
-layout may be chosen to suit distinct source photos and available width.
+headings keep their body roles. Use two photos in one row or four in a 2 × 2 grid at every width.
+Extra photos retain their captions and compact photo links; a lone verified
+photo is an honest fallback, never a reason to duplicate an image.
 
 The masthead language toggle keeps the shared heading weight (`--weight-heading`)
 in both languages and themes; generic form-control font resets must not demote it.
@@ -150,7 +151,7 @@ disclosures, date navigation and Hourly controls.
 
 Every major attraction card, including optional attractions, uses the shared Uji photo treatment. Follow [the attraction photo standard](../docs/attraction-photo-standard.md); retain compact summary geometry and preserve existing gallery content. Photo subject/licence review and rendered browser QA remain required.
 
-Expanded photos use the approved A (three-photo) or B (four-photo) captioned grid.
+Expanded photos use a two-photo row or four-photo 2 × 2 captioned grid.
 Include distinct existing stop images in Highlights & photos rather than a
 trailing uncaptioned strip. Captions retain the shared supporting role; Story &
 context and Visit details remain closed initially. Review every current/future

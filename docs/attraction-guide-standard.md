@@ -34,9 +34,9 @@ text, horizontal prose scrolling or fixed content heights.
 
 ## Approved photo layouts and captions
 
-Leslie approved either photo layout: A, one row of three images, or B, two rows of
-two images. Every attraction must be reviewed against these choices; select the
-appropriate layout from distinct relevant source photos and available width. Keep captions
+Leslie’s current layout rule is two photos in one row or four photos in two
+rows of two, at every width. This replaces the earlier three-across option.
+Select distinct relevant source photos without duplicating an image to fill a slot. Keep captions
 and their brief supporting copy beneath their own image, using the shared
 `--text-support` role (14px), medium weight for the caption title and normal
 weight for its supporting copy. Do not shrink text further to force a layout.
@@ -69,14 +69,13 @@ Retain the source licence for each resized derivative, including ShareAlike term
 Archived scenery does not verify future seasonal conditions or exhibit operation.
 
 The shared `guideHighlights` renderer groups verified highlight and gallery
-images into one grid before unpictured highlights. Three distinct images use a
-three-column row when the guide body is at least 420px wide; narrower content
-uses two columns. Four images use two columns. One or two images remain one or
-two images; longer galleries retain every image. Never invent a fourth image
-for a three-image phone layout or truncate a larger gallery to fit a mockup.
-
-Incomplete or larger source galleries are preservation fallbacks, not completed
-A/B reviews. Report their exact source gaps instead of claiming compliance.
+images into one grid before unpictured highlights. Use two columns at every
+width. Three distinct images display the first two; four or more display the
+first four, preserving source order. Additional images remain accessible through
+compact View photo links with their full captions and unique context. One image
+uses an honest single-photo fallback; never duplicate or invent a second image.
+Preserve every source record, asset, credit, caption and unique supporting fact.
+Source-photo coverage audits are separate from this bounded display selection.
 `attractionPhotoGuide` also brings distinct existing `stop.images[]` photographs
 into this same disclosure, using their prepared bilingual image alt text as
 captions and retaining source links. Exclude the summary thumbnail and exact
@@ -107,7 +106,7 @@ Do not duplicate, invent or substitute unrelated images to fill a grid. The
 mockups may show explicit pending-photo tiles; production requires verified
 source image references and must preserve all existing content and sources.
 
-The Node 24 suite enforces 1/2/3/4/6-photo layouts, exact asset-alias grouping,
+The Node 24 suite enforces 2/4-photo grids, single-photo fallbacks and extra-photo links, exact asset-alias grouping,
 missing-photo fallbacks, responsive column contracts and shared caption roles,
 as well as populated/empty groups, bilingual placement, retained
 content, optional caveats, safe escaping and shared typography role bindings.
@@ -128,7 +127,7 @@ every prepared guide (including food and guides attached to transport). It uses
 the actual shared renderer in English and Chinese, checks photo-grid counts,
 closed disclosures, absence of legacy strips and source immutability, and
 generates a private all-card review page and per-card report. Exit status is
-nonzero if any record lacks exactly three or four distinct linked photos.
+nonzero if any record lacks at least two distinct linked photos for the paired layout.
 It also flags any source attraction omitted from the effective route overlays;
 those omissions cannot make the review appear complete. Include this strict
 audit in the attraction release review and report a nonzero result as unresolved.
