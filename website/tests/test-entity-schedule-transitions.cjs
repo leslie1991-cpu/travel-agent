@@ -31,4 +31,22 @@ const legacy=clone(baseline);delete legacy.source.manifestTable;legacy.sourceRev
 assert.equal(transitions.pin('0'.repeat(64),history,'example',[actor]),'0'.repeat(64),'Old history cannot replace a separately reviewed root');
 assert.equal(transitions.pin(current.manifestDigest,history,'example',[actor]),current.manifestDigest,'A later reviewed root retains older history without replaying its prefix');
 assert.deepEqual(feed.read(original,options).data,baseline.data,'Private trusted layout metadata does not enter public data');
+// Actual transaction preparation produces A -> B -> Undo B -> Undo A. The
+// trusted feed accepted A before B happened, so B and Undo A share the same
+// before revision; they must be replayed in journal order rather than matched
+// as an ambiguous graph. Repeated revisions must not skip intermediate proofs.
+let cycleSource=original;const cycleHistory=[],initialStop=originalPlan.find(stop=>stop.id===id);
+function cycle(action){const request={v:1,trip:'example',attempt:'synthetic-cycle-'+String(cycleHistory.length).padStart(6,'0'),before:feed.read(cycleSource,options).sourceRevision,action},p=tx.prepare(cycleSource,request,actor,cycleHistory,options);cycleHistory.push({...p.record,state:'committed'});cycleSource=p.candidate;return p;}
+const changeA=cycle({kind:'apply',operations:[{id,kind:'time',date:initialStop.date,start:'09:15',minutes:initialStop.minutes}]}),trustedA=feed.state(feed.read(cycleSource,options));
+const changeB=cycle({kind:'apply',operations:[{id,kind:'time',date:initialStop.date,start:'09:30',minutes:initialStop.minutes}]});
+cycle({kind:'undo',transaction:changeB.record.id});assert.equal(feed.read(cycleSource,options).sourceRevision,trustedA.sourceRevision,'Undo B returns to the exact already trusted A revision');
+const roundTrip={...cycleSource,retrievedAt:second.retrievedAt};assert.equal(transitions.accept({...roundTrip,retrievedAt:first.retrievedAt},roundTrip,trustedA,cycleHistory,[actor],options).sourceRevision,trustedA.sourceRevision,'A complete round trip still independently replays its entire suffix');
+cycle({kind:'undo',transaction:changeA.record.id});
+const cycleFirst={...cycleSource,retrievedAt:first.retrievedAt},cycleSecond={...cycleSource,retrievedAt:second.retrievedAt};
+assert.equal(transitions.accept(cycleFirst,cycleSecond,trustedA,cycleHistory,[actor],options).sourceRevision,feed.read(cycleSource,options).sourceRevision,'Intermediate trusted A accepts B, Undo B and Undo A in chronological order');
+assert.throws(()=>transitions.accept(cycleFirst,cycleSecond,trustedA,[cycleHistory[0],cycleHistory[1],cycleHistory[3]],[actor],options),/Disconnected/,'Missing intermediate Undo cannot be skipped');
+const forgedCycle=clone(cycleHistory);forgedCycle[1].inverse[0].minutes--;const forgedBody={...forgedCycle[1]};delete forgedBody.state;delete forgedBody.proof;forgedCycle[1].proof=digest(forgedBody);
+assert.throws(()=>transitions.accept(cycleFirst,cycleSecond,trustedA,forgedCycle,[actor],options),/Independent scheduling replay/,'An equal later checkpoint must not hide a forged round-trip record');
+cycle({kind:'apply',operations:[{id,kind:'time',date:initialStop.date,start:'09:30',minutes:initialStop.minutes}]});
+assert.throws(()=>transitions.accept(cycleFirst,cycleSecond,trustedA,cycleHistory,[actor],options),/No unique/,'Replay cannot stop at a matching target while a later committed transition remains');
 console.log('Compact scheduling transition acceptance passed: trusted stored layout, paired live reads, authorized actor chain, independent constrained operation replay, immutable-source checks, forged proof rejection and explicit legacy baseline backfill requirement.');

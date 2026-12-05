@@ -2,33 +2,56 @@
 
 ## Active two-release batch, 5 December 2026
 
-Current operator checkpoint (03:29 UTC): first release remains live at
-`60709dd`. Planning code `45caf30` passed all 124 Node 24 regressions;
-scoped editor compatibility is receiving an additional bounded repair. Permanent
-compatible readers are installed at feed v20, quiz v4 and food v3, preserving
-URLs, original scopes, setup files and results. Fresh native paired CN4 reads at
-03:28:02 UTC still equal accepted full source `c1511e5c…`; History is absent.
-The temporary read-only inspection was removed and editor v14/head restored.
-The reviewed planning source was subsequently written and exactly read back:
-CN4 Trip, Planning and Source layout, plus Registry Service routes!E3 now use
-manifest `638eb1d…` / full-source `46f586d…`. Only scheduling metadata and
-stable reading bindings were added, with zero destructive differences. The live feed accepted the exact reviewed metadata migration at 03:37:36 UTC;
-public revision `97f6723d…` passed schema/privacy. Feed permanent v20 and editor
-v14 are restored after temporary helpers. No scheduling authority or history has
-been written. The dry-run Undo discrepancy was isolated to retained skipped-card
-ordering, repaired with immutable source rank, and independently reviewed. The
-four-step actual-source dry run now restores full-source `46f586d…` exactly;
-actual Google scheduling writes and browser interaction are still unverified.
+Current operator checkpoint: first release remains live at `60709dd`. The
+reviewed CN4 metadata migration is saved and exactly read back in Trip, Planning
+and Source layout, plus Registry Service routes!E3. Manifest `638eb1d…` and
+full-source `46f586d…` add only scheduling metadata and stable reading bindings;
+no original travel content was removed. CN4 supports planning edits on 26–31
+December. Arrival/departure dates remain frozen, and only Leslie's authenticated
+Google account can edit. Unknown opening/travel constraints remain visibly
+unverified; fixed commitments, meals and endpoints retain their protection.
 
-The release owner has opened a bounded CN4 source window for Trip, Planning and
-Source layout, plus Registry Service routes!E3. The reviewed candidate adds only
-scheduling metadata and stable reading bindings; existing travel content, Media,
-Participants and finance remain exact. Conditional writes must compare every
-physical source domain immediately before committing and read back exact values.
-Other chats must avoid overlapping changes until this window is closed here.
-Browser access remains blocked by “Remote Debugging Not Permitted”; no browser
-interaction or live editor save is claimed.
+Four real Google transactions completed: shorten Hulishan from 60 to 30 minutes,
+add retained South Putuo at 14:45 for 30 minutes, Undo add-back, Undo shortening.
+Final full-source digest is exactly the original `46f586d…`, with four committed
+journal records and no duplicate transactions. Two HTTP acknowledgements exceeded
+120 seconds; read-only source/history inspection followed by exact same-request
+retry recovered them safely. Add-back acknowledged in about 107 seconds. Saves
+remain slow; no instantaneous-save claim is made. The batched protection guard
+rereads protections at every transaction boundary without caching authorization.
+Actual demo source, its ten journal records and raw legacy activation settings
+remain unchanged. China/Japan quiz/food catalogs and personal results reread
+unchanged; no fake personal answer or vote was created.
 
+Permanent Google code currently: feed v24, quiz v5, food v4, editor v21. Original
+URLs, manifests/scopes, setup files, properties and result stores are retained;
+temporary helpers are removed. Scheduling history and sixteen coordinator
+protections remain. A final feed check found an ordered-history replay defect:
+a trusted intermediate source occurs again after Undo, so graph-style matching
+mistook two chronological transitions for ambiguous branches. The source was
+already restored correctly. The feed-only correction now independently replays
+every transition in the contiguous chronological suffix, including cycles,
+without resetting baseline/history or weakening source validation. Independent
+review and Node 24 regressions passed missing, forged, disconnected and trailing
+transition cases; the generated feed passes ES2020 syntax. Guarded code-only
+upgrade v24 matched deployed read-back (SHA256 `fb9a3385…`), preserving original
+manifest, scopes and setup files; no properties or Sheets were written. Fresh
+public acceptance succeeded at 04:15:28 UTC: exact original public CN4 revision
+`97f6723d…`, eight days, schema/privacy passing. The bounded scheduling-test
+source window is closed; ordinary booking edits can resume. The second website
+push follows this accepted source.
+
+All 124 Node 24 regressions and the unchanged release wrapper passed before the
+latest focused protection/replay repairs (1–86 in the final run and 87–124 after
+a native-null test-mock correction). Focused generated RPC, gate, protection and
+fifteen demo-activation checks passed. Browser interaction remains unverified
+under “Remote Debugging Not Permitted”; no browser QA claim or bypass is made.
+
+The bounded CN4 scheduling-test source window is closed after public acceptance.
+Publication is already authorized by
+Leslie's explicit two-release instruction. Do not restart the real Google proof
+or create new test mutations: its completed receipt and all timeout/recovery
+receipts are private under editor-add-back-20261205.
 
 Leslie requested the current widget batch first, followed by the completed and
 tested itinerary editor in a second release. `83e5e37` was pushed, but its native

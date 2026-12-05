@@ -30,14 +30,19 @@ function accept(first,second,baseline,values,actors,{now=Date.now(),publicFlight
  const history=records(values,baseline.trip,actors),a=feed.read(first,{publicFlightDetails}),b=feed.read(second,{publicFlightDetails});
  for(const value of [a,b]){assert.equal(value.trip,baseline.trip);const age=now-Date.parse(value.retrievedAt);assert.ok(age>=-60000&&age<=15*60*1000,'Source read is stale');}
  assert.ok(Date.parse(b.retrievedAt)>Date.parse(a.retrievedAt),'Independent paired reads required');assert.equal(a.sourceRevision,b.sourceRevision,'Source changed between reads');
- let source=envelope(baseline,now),current=baseline.sourceRevision;const applied=new Set();
- while(current!==b.sourceRevision){
-  const matches=history.filter(r=>r.v===2&&r.state==='committed'&&r.transition.beforeSourceRevision===current&&!applied.has(r.id));assert.equal(matches.length,1,'No unique reviewed scheduling transition for current source');
-  const record=matches[0],at=Date.parse(record.createdAt);assert.ok(at<=now+60000,'Scheduling history is in the future');
+ let source=envelope(baseline,now),current=baseline.sourceRevision;
+ const committed=history.filter(record=>record.v===2&&record.state==='committed'),start=committed.findIndex(record=>record.transition.beforeSourceRevision===current);
+ assert.ok(start>=0,'No unique reviewed scheduling transition for current source');
+ // Undo can return to an earlier source revision. Replay the complete ordered
+ // suffix from its earliest trusted boundary, including those round trips;
+ // neither a graph lookup nor a later equal checkpoint can skip their proofs.
+ for(const record of committed.slice(start)){
+  assert.equal(record.transition.beforeSourceRevision,current,'Disconnected structural source history');
+  const at=Date.parse(record.createdAt);assert.ok(at<=now+60000,'Scheduling history is in the future');
   const prepared=tx.prepare(source,record.request,record.actor,history.slice(0,history.indexOf(record)),{now:at,publicFlightDetails});
   assert.deepEqual({...prepared.record,state:'committed'},record,'Independent scheduling replay differs from journal');
-  source=prepared.candidate;current=record.transition.afterSourceRevision;applied.add(record.id);assert.ok(applied.size<=1000,'Scheduling chain too long');
+  source=prepared.candidate;current=record.transition.afterSourceRevision;
  }
- assert.ok(applied.size>0,'No structural source transition');assert.equal(digest(source.tabs),digest(second.tabs),'Current typed source differs from the replayed schedule');return b;
+ assert.equal(current,b.sourceRevision,'No unique reviewed scheduling transition for current source');assert.equal(digest(source.tabs),digest(second.tabs),'Current typed source differs from the replayed schedule');return b;
 }
 module.exports={records,pin,envelope,accept};
