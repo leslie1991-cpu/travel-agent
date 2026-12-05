@@ -1,5 +1,31 @@
 # Current integration status
 
+## CN4 Fuzhou transfer integration completed, 5 December 2026
+
+Applied Chat 2’s independently reviewed 26 December handoff to the authoritative
+compact source, retaining the 1–2–4 stay split. Morning hotel/Yantai transfer
+buffers, return for stored luggage, provisional G255 12:55–13:48 to Quanzhou East,
+onboard lunch and the later Quanzhou afternoon now agree. The original beef-lunch
+guide and assets remain as an inactive alternative. The train, storage, actual
+transfer routes/fare and afternoon clocks remain explicitly unverified planning.
+
+Exact postwrite source/Registry readbacks passed; the production migration
+validator accepted the independently approved manifest without resetting the
+baseline. Changed physical ranges and per-cell before/after values are retained
+privately under fz-transfer-integration-20261205/candidate/. Values-only writes
+and existing protection guards preserved protections; all four scheduling
+history records remain exact. China editing is reopened and normal authenticated
+getEditor supports 26 December at the new source revision. Temporary helpers
+were removed and the exact original editor v21/feed v24 code restored.
+
+Public feed revision 6dfea8f897d5bbdb54e883ccbc214f7a9d8389bedb968c6ecfdae9ebd94bc6f5
+matches the frozen candidate. Repeated public reads, a renewed check after the
+normal feed cache, schema/privacy and the published client decoder passed.
+Local 8082 China JSON matches the accepted projection. No browser interaction,
+booking, quiz-result mutation, Git push or Cloudflare deployment is claimed.
+The source window is closed; ordinary coordinated Sheets edits may resume.
+Chat 2’s private main-integration-source-window.md contains the completion receipt.
+
 ## Optional evidence-backed photo spots rule, 5 December 2026
 
 Saved Leslie’s clarification in AGENTS.md and attraction-guide-standard.md:
