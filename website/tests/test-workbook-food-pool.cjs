@@ -30,3 +30,10 @@ const sorted=clone(stage);for(const table of Object.values(sorted.tables))table.
 for(const mutate of [s=>s.tables['Food restaurants'].pop(),s=>s.tables['Food restaurants'][0].push('Unknown'),s=>s.tables['Food restaurants'].push(clone(s.tables['Food restaurants'][1])),s=>s.tables['Food restaurants'][1][0]='new-restaurant',s=>s.extra=true,s=>s.bindings.records['Food restaurants'].near.fields.city='object',s=>s.bindings.records['Food restaurants'].near.option.source='array',s=>s.bindings.records['Food restaurants'].near.fields=[],s=>s.bindings.records['Food restaurants'].near.option=[]]){const bad=clone(stage);mutate(bad);assert.throws(()=>pool.decodeTables(bad,trusted));}
 const scalar=clone(food);scalar.restaurants[0].option.rating='4.2';scalar.restaurants[0].option.image='sample-image';scalar.aliases=[{id:'scalar-alias',date:day,kind:'lunch',restaurant:'near',choice:'old-choice',overrides:{rating:'4.0'}}];const scalarRows=clone(rows);scalarRows.at(-1)[12]=JSON.stringify({foodPool:scalar});const scalarStage=pool.prepare(scalarRows,'example');assert.deepEqual(pool.decodeTables(scalarStage)[0].value,scalar);scalarStage.tables['Food restaurants'][1][12]='评分';assert.throws(()=>pool.decodeTables(scalarStage),/reviewed bilingual/);
 console.log('Compact food-pool passed: strict typed table roundtrip, legacy absence, canonical reuse, explicit aliases, 30/31-minute evidence boundary, meal/date/area filters, source preservation and schema-valid empty meal handling.');
+
+{
+ const journeyBound=clone(sections),r=journeyBound.route[day];
+ r.journey=[{meals:[{id:r.lunch.id,kind:'lunch',timing:r.lunch.timing}]}];r.stops=[];
+ journeyBound.itineraryRules.foodPool.meals.find(m=>m.id===r.lunch.id).area='area-two';
+ assert.equal(pool.project(journeyBound).route[day].lunch,undefined,'An empty eligible lunch pool can retain its exact journey meal without fabricating a Plan stop');
+}

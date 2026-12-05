@@ -263,6 +263,35 @@ async function main(){
  await timedOut.quizSyncFlush();assert.equal(resultsTab.rows.length,persistedCount,'An ACK lost to timeout must not create a second result row on retry');
  assert.match(timedOut.quizStorageNote(),/Shared results up to date/);
  assert.ok(![...timedOut.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'Only the exact persisted duplicate ACK clears retry state');
+ // Refresh uploads first and uses the acknowledged response as its shared read.
+ const fast=browser();choose(fast,'beta');for(let i=0;i<10;i++)answer(fast);
+ assert.match(fast.quizChooserMarkup(),/Awaiting sync/,'Local completion is explicitly pending before acknowledgement');
+ const beforeFast=requests.length;await fast.quizSyncRefresh();
+ assert.deepEqual(requests.slice(beforeFast).map(request=>request.options.method),['POST'],'Refresh avoids GET before or after its exact acknowledged save');
+ assert.doesNotMatch(fast.quizChooserMarkup(),/Awaiting sync/,'An exact ACK removes the pending completion label');
+ const guestComplete=browser();choose(guestComplete,'device');for(let i=0;i<10;i++)answer(guestComplete);
+ assert.doesNotMatch(guestComplete.quizChooserMarkup(),/Awaiting sync/,'Guest completion is local and never awaits upload');
+ vm.runInContext("document.documentElement.lang='zh'",guestComplete);
+ assert.doesNotMatch(guestComplete.quizChooserMarkup(),/等待同步/,'Chinese Guest completion also stays explicitly local');
+ // Simultaneous opens/Refresh clicks share one in-flight read, not a GET queue.
+ const coalesced=browser();let releaseRead,enteredRead;
+ const readEntered=new Promise(resolve=>{enteredRead=resolve;});
+ holdNext={started:enteredRead,wait:new Promise(resolve=>{releaseRead=resolve;})};
+ const beforeCoalesced=requests.length,refreshA=coalesced.quizSyncRefresh();await readEntered;
+ const refreshB=coalesced.quizSyncRefresh(),refreshC=coalesced.quizSyncRefresh();
+ assert.equal(refreshA,refreshB);assert.equal(refreshA,refreshC);
+ releaseRead();await Promise.all([refreshA,refreshB,refreshC]);
+ assert.deepEqual(requests.slice(beforeCoalesced).map(request=>request.options.method),['GET'],'Duplicate refreshes make only one request');
+ const afterCoalesced=requests.length;await coalesced.quizSyncRefresh();
+ assert.equal(requests.length,afterCoalesced+1,'A later intentional Refresh still gets fresh results');
+ // A refresh without an exact save receipt retains the outbox and does not mask failure with GET.
+ const failedFast=browser();choose(failedFast,'beta');answer(failedFast);
+ replyOverride=()=>({...get('example'),v:2,rows:[]});
+ const beforeFailedFast=requests.length;await failedFast.quizSyncRefresh();
+ assert.deepEqual(requests.slice(beforeFailedFast).map(request=>request.options.method),['POST']);
+ assert.match(failedFast.quizStorageNote(),/Sync unavailable/);
+ assert.ok([...failedFast.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')));
+ replyOverride=null;
  const frozen=JSON.stringify(source);await otherPhone.quizSyncRefresh();assert.equal(JSON.stringify(source),frozen,'No itinerary/config data is modified by sync');
  assert.ok(writes.every(([name,r,c,n,m])=>name==='Quiz Results'&&r>=2&&c===1&&n===1&&m===11));
  console.log('Quiz sync passed: strict endpoint/schema and payloads, server scoring, fixed-tab writes, idempotency/locks, shared progress/completion/rankings, bounded delayed-response transport, persisted-before-timeout exact ACK replay, durable offline retry, stale-source guard and local-only fallback. Actual Google deployment/CORS/browser validation remains required.');

@@ -60,6 +60,17 @@ adding an overlapping framework.
 - Define observable acceptance journeys before building: a Sheet edit reaches
   the rendered app; a quiz answer receives a save acknowledgement and a matching
   Sheet row. Backend tests alone do not prove the published app works.
+- Existing shared-component standards are acceptance criteria for every new
+  record and change. Check complete and incomplete records, all affected views
+  and both languages before calling the change ready. Fix the shared component
+  and add coverage for the missed state; do not make Leslie rediscover the same
+  rule violation on another widget or excuse inconsistent UI with missing data.
+- Leslie's missing-data rule: flag missing expected information explicitly as
+  Missing / 缺失 rather than silently leaving its displayed field blank or
+  removing its slot. Use the component's shared missing indicator and identify
+  the field when needed. Keep underlying Sheet values genuinely absent; never
+  write placeholder text, guessed facts or fabricated links into source data.
+  Optional fields the component does not normally display need no new slots.
 - Keep one durable task tracker in the existing status record, with scope,
   implementation, deployment, verification, blockers and next actions. Recover
   from that record after compaction; distinguish completed code from activation.
@@ -88,9 +99,25 @@ rules; they do not authorize automatic publication or extra setup confirmations.
 ## Standing website publication authorization
 
 On 5 December 2026, Leslie replaced automatic publication after each request
-with batched releases: collect requested website/UI changes locally and publish
-the batch when Leslie says “publish” or “deploy”. Do not push pending changes to
-the production branch before that instruction, because a push triggers Cloudflare.
+with batched releases: collect requested website/UI changes locally. Publish
+when Leslie says “publish” or “deploy”, or when there are pending changes and
+30 minutes have elapsed since Leslie's latest message. This inactivity trigger
+is explicitly authorized by Leslie's subsequent instruction on 5 December; no
+additional confirmation is needed. Every new user message restarts the 30-minute
+window. At the threshold, begin the normal checked release process; the rule
+is not a promise that deployment finishes within 30 minutes. A later pause,
+preview-only, draft-only or no-deploy instruction overrides the timer.
+Do not push pending changes to the production branch before either authorized
+trigger, because a push triggers Cloudflare. Only the release owner publishes;
+coordinate concurrent chats and avoid duplicate builds for the same commit.
+
+Apply timed releases while an agent is actually running or through a separately
+configured and verified durable runner that can observe new messages and reset
+the deadline. This written rule does not create a background timer or wake a
+stopped chat. Report timer activation separately; never claim unattended
+monitoring without that runner. Required release checks and unresolved source,
+privacy, preservation, identity or access blockers still apply. Record a blocked
+auto-release in current status and continue independent authorized work.
 Do not wait through a full deployment between ordinary editing requests. Run the
 required release checks for the batch, then publish to the existing Cloudflare
 Worker `go` and verify it live. An explicit publication request needs no additional
@@ -284,6 +311,18 @@ See [website development and release](docs/website-migration.md) for local previ
 Work in feature branches; review diffs and avoid unrelated changes. Before publishing, verify build, responsive layout, bilingual toggle, weather boundaries, expanded/collapsed cards, links, refresh, itinerary numbering and existing functionality. Use synthetic fixtures, never real passenger details or booking references in tests. Keep secrets and private documents out of source, logs and screenshots. No automatic production deployment until source parity, hosting integration and rollback are verified. Record actual test outcomes; unrun tests are not passes.
 
 ## LEARN!
+
+Zhonggu photo lesson, 5 December 2026: when a required asset is missing, finding
+and verifying a suitable asset is the next task. A failed lookup is not yet a
+user decision or a reason to propose weakening the requirement. Use reasonable
+targeted alternatives, inspect the actual image, verify its subject and reusable
+licence, preserve attribution, and wire the reference through Sheets while the
+asset stays in GitHub. Never substitute an unrelated photograph or generated
+illustration as documentary evidence. Ask about an exception only after a real
+availability, rights or source-evidence blocker remains; explain what was tried
+and continue independent authorized work. Do not leave an obsolete exception
+question pending as though it still blocks progress after the asset is found.
+
 When Leslie explicitly gives a standing travel rule, capture the exact rule and its exceptions, check for conflicts with existing instructions, and verify whether the change was saved to the plugin. If it hasn't been saved, report it as pending.
 Use the [versioned plugin synchronization procedure](docs/travel-rules-sync.md); preserve existing memory automation and do not mark external synchronization complete without read-back and behavioral verification.
 
@@ -293,7 +332,11 @@ Editing covers dates/times of individual existing stops; names and information
 stay read-only. Flexible sightseeing may be skipped for the whole group (retained
 as a dotted, reversible card), reordered or moved in either direction within
 verified city-stay, availability and route windows. Keep one active visit and its
-original-day reference. Flights, booked trains and essential airport transfers
+original-day reference. Existing optional/backup attractions must remain available
+through Add to day / 加入当天, reusing the same retained record and authenticated
+restore/move path. Offer a checked target day/time; preserve all content and Undo.
+A skipped optional record is not usable merely because it still exists in Sheets;
+verify the actual add-back action under the owner scheduling contract. Flights, booked trains and essential airport transfers
 stay fixed; protect lunch, dinner and hotel endpoints, including longer hotel
 rest. Unknown constraints block application.
 

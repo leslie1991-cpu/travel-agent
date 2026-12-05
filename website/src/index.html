@@ -100,6 +100,11 @@
  .hotel-endpoint::after{content:'';position:absolute;left:5px;top:1.1rem;bottom:-1rem;width:3px;background:var(--paper);pointer-events:none}
  .hotel-endpoint>.stay-widget{margin:0;border-radius:14px}
  .hotel-endpoint>.stay-widget>summary{font-size:var(--text-stop);line-height:var(--leading-heading);color:var(--ink);padding:3px 0}
+ .timed-stop>.stay-widget{margin:0;border-radius:14px}
+ .timed-stop>.stay-widget>summary{font-size:var(--text-stop);line-height:var(--leading-heading);color:var(--ink)}
+ .timed-stop>.stay-widget .night-label{white-space:normal;flex-wrap:wrap}
+ .timed-stop>.stay-widget .stay-name{font-weight:var(--weight-heading)}
+ .hotel-return-link{display:inline-block;min-height:44px;padding:10px 0;font-size:var(--text-support)}
  .hotel-endpoint .night-label{white-space:normal;flex-wrap:wrap}
  .hotel-endpoint .stay-name{font-weight:var(--weight-heading);overflow:visible}
  .transfer-timeline>.hotel-endpoint{padding-inline-start:0}
@@ -184,7 +189,7 @@
   align-items:start;gap:8px;width:100%;min-width:0;aspect-ratio:4/1;min-height:104px;
   padding:clamp(12px,2.5vw,22px) var(--banner-inset) 23px;
  }
- .booking-intro.day-banner{display:grid;aspect-ratio:3/1}
+ .booking-intro.day-banner{display:grid}
  #day-heading.day-banner:has(.weather-tile[open]){z-index:2}
  .day-banner-art{position:absolute;inset:auto 0 0;z-index:-2;width:100%;height:auto;max-height:100%;
   object-fit:cover;object-position:center bottom;pointer-events:none;
@@ -550,8 +555,12 @@
  .trip-avatar.is-more{align-items:center;justify-content:center;font-size:var(--text-micro);color:#52645a}
  #trip-menu a[aria-current=page] .trip-participants{--avatar-rim:#e4e9d9}
 /* Approved Option B: one shared booking layout for every trip. */
-.booking-attention{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:12px 0;padding:8px 0;border-block:1px solid var(--border);font-size:var(--text-label);color:var(--muted)}
-.booking-attention .action{font:inherit;white-space:nowrap}
+.booking-attention{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:12px 0;padding:8px 0;font-size:var(--text-label);color:var(--muted)}
+.booking-attention-switch{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:4px 0;border:0;border-radius:6px;background:transparent;color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.booking-attention-track{position:relative;display:inline-block;flex:0 0 34px;width:34px;height:20px;border:1px solid var(--muted);border-radius:999px;background:var(--card)}
+.booking-attention-track::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--muted)}
+.booking-attention-switch[aria-checked=true] .booking-attention-track{background:var(--accent);border-color:var(--accent)}
+.booking-attention-switch[aria-checked=true] .booking-attention-track::after{left:17px;background:var(--paper)}
 .booking-fold{margin:9px 0;padding:0;background:transparent;border-radius:12px}
 .booking-fold>summary{display:flex;align-items:center;gap:9px;list-style:none;padding:12px;min-height:54px;font-weight:var(--weight-label)}
 .booking-fold>summary::-webkit-details-marker,.booking-reservation>summary::-webkit-details-marker{display:none}
@@ -695,8 +704,11 @@
 .profile-dialog-close{display:block;margin-left:auto;min-width:32px;min-height:32px;padding:0;background:transparent;border:0;font-size:var(--icon-control)}
 .profile-photo-action{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:24px;min-height:24px;padding:0;border:0;border-radius:50%;background:transparent;vertical-align:middle}
 .profile-photo-action .trip-participants{margin:0}
-#user-profile .profile-choice{display:flex;align-items:center;padding-left:10px;gap:0}
-#user-profile .profile-choice .profile-option{min-width:0;flex:1}
+#user-profile .popup>.profile-option{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:0}
+#user-profile .popup>.profile-option .profile-guest{justify-self:center}
+#user-profile .profile-choice{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;padding:0 10px;gap:0}
+#user-profile .profile-choice>.profile-photo-action{width:44px;min-height:44px;padding:0}
+#user-profile .profile-choice .profile-option{min-width:0;padding:6px 0}
 #user-profile .profile-choice:has([aria-pressed=true]){background:var(--paper)}
 .trip-participants.is-interactive{gap:0}
 .trip-participants.is-interactive .trip-avatar+.trip-avatar{margin-inline-start:-6px}
@@ -912,7 +924,9 @@ function flightHeading(flight){
 }
 function flightTime(flight){
  const date = new Intl.DateTimeFormat('zh-CN',{dateStyle:'long',timeZone:'UTC'}).format(new Date(flight.date));
- return [local(flight.label,date),local(formatTimes(flight.time),flight.timeZh||flight.time)].filter(Boolean).map(esc).join(' · ');
+ const time=local(formatTimes(flight.time),flight.timeZh||flight.time);
+ const missing='<span class="flight-missing" title="'+local('Flight times missing','航班时间缺失')+'">'+local('Time missing','时间缺失')+'</span>';
+ return esc(local(flight.label,date))+' · '+(time?esc(time):missing);
 }
 panel.addEventListener('click',async event=>{
  const seatButton=event.target.closest('[data-seat-flight]');
@@ -1430,10 +1444,11 @@ function bookingSectionsMarkup(model,ui){
  const counts=records=>({arrange:records.filter(r=>r.attention==='arrange').length,review:records.filter(r=>r.attention==='review').length,waiting:records.filter(r=>r.state==='waiting').length});
  const summary=records=>{const n=counts(records);return [n.arrange?n.arrange+local(' to arrange','项待安排'):'',n.review?n.review+local(' to review','项待核实'):'',n.waiting?n.waiting+local(' not on sale yet','项尚未开售'):''].filter(Boolean).join(' · ');};
  const all=[...model.records,...model.other],attention=all.some(r=>r.attention);
- const filter='<div class="booking-attention"><button type="button" class="action compact-row" data-booking-attention aria-pressed="'+ui.onlyAttention+'">'+lineIcon('check')+(ui.onlyAttention?local('Show all bookings','显示全部预订'):local('Needs attention','待处理'))+'</button><span>'+esc(summary(all)||local('No outstanding arrangements','暂无待处理安排'))+'</span></div>';
+ const filter='<div class="booking-attention"><button type="button" class="booking-attention-switch" role="switch" data-booking-attention aria-checked="'+ui.onlyAttention+'"><span class="booking-attention-track" aria-hidden="true"></span><span>'+local('Only show bookings needing attention','只看待处理预订')+'</span></button><span>'+esc(summary(all)||local('No outstanding arrangements','暂无待处理安排'))+'</span></div>';
  const body=sections.map(section=>{
   const records=model.records.filter(r=>r.category===section.key),visible=records.filter(r=>!ui.onlyAttention||r.attention);
-  return '<details class="booking-fold" data-booking-category="'+section.key+'"'+(ui.openCategories.has(section.key)?' open':'')+'><summary class="compact-row">'+lineIcon(section.icon)+'<span class="booking-category-name">'+esc(text(section.name))+'<small>'+records.length+local(records.length===1?' item':' items','项安排')+'</small></span><span class="booking-attention-count">'+esc(summary(records))+'</span><span class="booking-chevron" aria-hidden="true"></span></summary><div class="booking-category-body">'+(visible.length?visible.map(bookingRecordCard).join(''):'<p class="booking-empty">'+(ui.onlyAttention?local('Nothing to review here.','此分类暂无待处理事项。'):local('No arrangements recorded.','尚未记录安排。'))+'</p>')+'</div></details>';
+  if(ui.onlyAttention&&!visible.length)return '';
+  return '<details class="booking-fold" data-booking-category="'+section.key+'"'+(ui.openCategories.has(section.key)?' open':'')+'><summary class="compact-row">'+lineIcon(section.icon)+'<span class="booking-category-name">'+esc(text(section.name))+'<small>'+visible.length+local(visible.length===1?' item':' items','项安排')+'</small></span><span class="booking-attention-count">'+esc(summary(records))+'</span><span class="booking-chevron" aria-hidden="true"></span></summary><div class="booking-category-body">'+(visible.length?visible.map(bookingRecordCard).join(''):'<p class="booking-empty">'+(ui.onlyAttention?local('Nothing to review here.','此分类暂无待处理事项。'):local('No arrangements recorded.','尚未记录安排。'))+'</p>')+'</div></details>';
  }).join('');
  const secondary=(id,title,content,open=false)=>content?'<details class="booking-secondary" data-booking-secondary="'+id+'"'+(open?' open':'')+'><summary>'+title+'</summary>'+content+'</details>':'';
  const other=model.other.filter(r=>!ui.onlyAttention||r.attention).map(bookingRecordCard).join('');
@@ -2095,14 +2110,30 @@ function accommodationWidget(stay,headline,{context='day',extra=''}={}){
 function stayWidget(day,headline){
  return accommodationWidget(stayFor(day),headline);
 }
+function dayStayForStop(stop,day){
+ const source=canonicalStop(stop,day.date);
+ if(!day.lodging||!/accom{1,2}odation|住宿/i.test([source.type,stop.type,stop.typeZh].flat().join(' ')))return null;
+ const stay=stayFor(day),normalize=value=>String(value??'').toLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
+ const titles=[source.title,source.titleZh,stop.title,stop.titleZh].flat().map(normalize).filter(Boolean);
+ const names=[stay.name,stay.nameZh,...(stay.displayName??[]),stay.lodgingZh?.split(/ — | · /,1)[0]].map(normalize).filter(Boolean);
+ return names.some(name=>titles.includes(name))?stay:null;
+}
+function dayStayCardIndex(day){
+ const route=tripData.sections.arrival?.[day.date]??tripData.sections.route?.[day.date];
+ return (route?.stops??day.stops??[]).findIndex(stop=>{
+  const value={...canonicalStop(stop,day.date),...(stop.sourceOrder?day.stops?.[stop.sourceOrder-1]:null),...stop};
+  return !value.scheduleState?.skipped&&Boolean(dayStayForStop(value,day));
+ });
+}
 function hotelEndpoint(day){
  const index=trip.findIndex(entry=>entry.date===day.date);
  if(index<0)return '';
  const label=overnightLabel(index,{showAmenities:true});
  const config=tripData.sections.arrival?.[day.date]??tripData.sections.route?.[day.date];
  const arrival=(config?.journey??[]).filter(group=>group.placement==='end').at(-1)?.suggestedArrival;
+ const card=dayStayCardIndex(day)>=0?'<a class="hotel-return-link" href="#hotel-stay-'+esc(day.date)+'">'+esc(local('Return to ','返回 ')+stayName(stayFor(day)))+'</a>':stayWidget(day,label);
  return label?'<div class="hotel-endpoint">'+timelineMarker('bed')+
-  timelineTime(arrival,local('Estimated hotel arrival','预计抵达酒店'))+stayWidget(day,label)+'</div>':'';
+  timelineTime(arrival,local('Estimated hotel arrival','预计抵达酒店'))+card+'</div>':'';
 }
 const hourlyHistoryCache=new Map();
 function historicalHours(day,place){
@@ -2338,7 +2369,7 @@ function quizLaunch({compact=false}={}){
  return compact?button:'<div class="quiz-launch">'+button+'</div>';
 }
 function quizScore(quiz,state){return quiz.questions.reduce((score,question,index)=>score+(state.checked[index]&&state.answers[index]===question.answer?1:0),0);}
-const tripQuizSync=new Map(),tripQuizOutbox=new Map(),tripQuizSyncTimers=new Map(),tripQuizSyncJobs=new Map();
+const tripQuizSync=new Map(),tripQuizOutbox=new Map(),tripQuizSyncTimers=new Map(),tripQuizSyncJobs=new Map(),tripQuizSyncRefreshes=new Map();
 function quizSyncContext(){
  const endpoint=tripData.sections.overview?.quiz?.sync?.endpoint;
  if(typeof endpoint!=='string'||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/.test(endpoint))return null;
@@ -2423,29 +2454,39 @@ function quizSyncRun(context,operation){
  const job=previous.catch(()=>{}).then(operation).catch(error=>{const box=quizSyncBox(context);box.status=error.message==='source_changed'?'source_changed':'offline';quizSyncRender(context);});
  tripQuizSyncJobs.set(context.trip,job);return job;
 }
+async function quizSyncDrain(context){
+ let wrote=false;
+ for(const [key,snapshot]of [...tripQuizOutbox]){
+  const payload=tripQuizOutbox.get(key)??snapshot;
+  if(payload.trip!==context.trip||!quizSyncPayloadValid(payload,context))continue;
+  const result=await quizSyncRequest(context,payload),box=quizSyncBox(context);box.rows=result.rows;box.history=result.history;box.loaded=true;wrote=true;
+  if(tripQuizOutbox.get(key)===payload){tripQuizOutbox.delete(key);try{if(localStorage.getItem(key)===JSON.stringify(payload))localStorage.removeItem(key);}catch{quizStorageWorks=false;}}
+ }
+ if(wrote)quizSyncBox(context).status=[...tripQuizOutbox.values()].some(payload=>payload.trip===context.trip&&quizSyncPayloadValid(payload,context))?'pending':'synced';
+ quizSyncRender(context);
+ return wrote;
+}
 function quizSyncFlush(context=quizSyncContext()){
  if(!context)return Promise.resolve();
- return quizSyncRun(context,async()=>{
-  let wrote=false;
-  for(const [key,payload]of [...tripQuizOutbox]){
-   if(payload.trip!==context.trip||!quizSyncPayloadValid(payload,context))continue;
-   const result=await quizSyncRequest(context,payload),box=quizSyncBox(context);box.rows=result.rows;box.history=result.history;box.loaded=true;wrote=true;
-   if(tripQuizOutbox.get(key)===payload){tripQuizOutbox.delete(key);try{if(localStorage.getItem(key)===JSON.stringify(payload))localStorage.removeItem(key);}catch{quizStorageWorks=false;}}
-  }
-  if(wrote)quizSyncBox(context).status=[...tripQuizOutbox.values()].some(payload=>payload.trip===context.trip&&quizSyncPayloadValid(payload,context))?'pending':'synced';
-  quizSyncRender(context);
- });
+ return quizSyncRun(context,()=>quizSyncDrain(context));
 }
 function quizSyncRefresh(){
  const context=quizSyncContext();if(!context)return Promise.resolve();
+ const signature=quizSyncBox(context).signature,existing=tripQuizSyncRefreshes.get(context.trip);
+ if(existing?.signature===signature)return existing.job;
  for(const player of context.players)for(const quiz of context.quizzes){
   const key=quizSyncPendingKey({trip:context.trip,player,quiz:quiz.id});
   try{const saved=JSON.parse(localStorage.getItem(key));if(!tripQuizOutbox.has(key)&&quizSyncPayloadValid(saved,context))tripQuizOutbox.set(key,saved);}catch{}
   const state=quizState(quiz,player);if(!state.syncAttempt&&state.checked.some(Boolean))quizPersist(quiz,state,player);
  }
- return quizSyncRun(context,async()=>{
+ const job=quizSyncRun(context,async()=>{
+  // A verified save already returns the full shared summary: do not read first.
+  if(await quizSyncDrain(context))return;
   const result=await quizSyncRequest(context),box=quizSyncBox(context);box.rows=result.rows;box.history=result.history;box.loaded=true;box.status=[...tripQuizOutbox.values()].some(payload=>payload.trip===context.trip&&quizSyncPayloadValid(payload,context))?'pending':'synced';quizSyncRender(context);
- }).then(()=>quizSyncFlush(context));
+ });
+ tripQuizSyncRefreshes.set(context.trip,{signature,job});
+ const clear=()=>{if(tripQuizSyncRefreshes.get(context.trip)?.job===job)tripQuizSyncRefreshes.delete(context.trip);};
+ job.then(clear,clear);return job;
 }
 function quizLeaderboard(quiz=null){
  const quizzes=quiz?[quiz]:quizVersions(),context=quizSyncContext();
@@ -2478,8 +2519,9 @@ function quizChooserMarkup(){
  if(!quizVersions().length)return '';
  const cards=quizzes=>quizzes.map((quiz,index)=>{
   const state=quizState(quiz),remote=quizSharedResult(quiz),started=state.answers.some(answer=>answer!==null),done=state.complete||!started&&remote?.best!==null&&remote?.best!==undefined,context=quizSyncContext(),unknown=context&&!quizSyncBox(context).loaded,status=done?local('Done','已完成')+' · '+(state.complete?state.last:remote.last)+'/10':started?local('Continue','继续')+' · '+state.checked.filter(Boolean).length+'/10':remote?.answered?local('In progress','进行中')+' · '+remote.answered+'/10':unknown?local('Not synced','尚未同步'):local('Not started','未开始');
+  const pending=context&&context.players.includes(quizPlayer())&&state.complete&&((remote?.best===null||remote?.best===undefined)||tripQuizOutbox.has(quizSyncPendingKey({trip:context.trip,player:quizPlayer(),quiz:quiz.id})));
   const title=tripData.sections.overview.quiz.themes?text(quiz.title):local('Quiz '+(index+1),'测验 '+(index+1));
-  return '<button type="button" class="quiz-theme-card'+(done?' is-complete':'')+'" data-quiz-open="'+esc(quiz.id)+'">'+lineIcon(quiz.icon??'quiz')+'<span><strong>'+esc(title)+'</strong><small>'+esc(status)+'</small>'+(state.best!==null&&(!done||state.best!==state.last)?'<small>'+local('Best ','最高分 ')+state.best+'/10</small>':'')+'</span>'+(done?lineIcon('check'):'')+'</button>';
+  return '<button type="button" class="quiz-theme-card'+(done?' is-complete':'')+'" data-quiz-open="'+esc(quiz.id)+'">'+lineIcon(quiz.icon??'quiz')+'<span><strong>'+esc(title)+'</strong><small>'+esc(status)+(pending?' · '+local('Awaiting sync','等待同步'):'')+'</small>'+(state.best!==null&&(!done||state.best!==state.last)?'<small>'+local('Best ','最高分 ')+state.best+'/10</small>':'')+'</span>'+(done?lineIcon('check'):'')+'</button>';
  }).join('');
  const archived=quizVersions(true).filter(quiz=>!quizVersions().some(active=>active.id===quiz.id));
  return quizHeader(tripData.sections.overview.quiz.title)+'<div class="quiz-body"><h3 class="quiz-choose-title">'+local('Choose a theme','选择主题')+'</h3><div class="quiz-theme-grid">'+cards(quizVersions())+'</div>'+
@@ -2829,7 +2871,7 @@ function timelineTime(value,caption){
  const time='<time class="rail-time" datetime="'+esc(value)+'">'+esc(formatTimes(value))+'</time>';
  return caption?'<p class="journey-time">'+time+'<span>'+esc(caption)+'</span></p>':time;
 }
-function timedStop(title,label,body,{schedule,photo,description,flight=false,type,timingLabel,sourceId}={}){
+function timedStop(title,label,body,{schedule,photo,description,flight=false,type,timingLabel,sourceId,accommodation,accommodationReference}={}){
  const clock=value=>value.replace(/^(0?[1-9]|1[0-2]):([0-5]\d)\s*(am|pm)$/i,(_,hour,minute,period)=>String(Number(hour)%12+(period.toLowerCase()==='pm'?12:0)).padStart(2,'0')+':'+minute);
  label=label.trim().split(/([–-])/).map(clock).join('');
  const span=label.trim().match(/^(\d{2}:\d{2})[–-](\d{2}:\d{2})$/);
@@ -2840,6 +2882,8 @@ function timedStop(title,label,body,{schedule,photo,description,flight=false,typ
  const duration=minutes>0?local((minutes>=60?Math.floor(minutes/60)+'h ':'')+(minutes%60?minutes%60+'m':''),(minutes>=60?Math.floor(minutes/60)+'小时':'')+(minutes%60?minutes%60+'分钟':'' )).trim():'';
  const timeLabel=esc(formatTimes(start));
  const time=startTime?timelineTime(start,timingLabel):'';
+ if(accommodationReference)return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker('bed')+'<div class="hotel-activity-reference"><a href="#hotel-stay-'+esc(accommodationReference)+'">'+esc(title)+'</a>'+(duration?'<p class="stop-duration">'+lineIcon('clock')+'<span>'+esc(duration)+'</span></p>':'')+body+'</div></div>';
+ if(accommodation)return '<div class="stop timed-stop" id="hotel-stay-'+esc(accommodation.date)+'"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker('bed')+accommodationWidget(accommodation.stay,accommodation.headline,{extra:(duration?'<p class="stop-duration">'+lineIcon('clock')+'<span>'+esc(duration)+'</span></p>':'')+body})+'</div>';
  return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+
   '<details class="timed-stop-card"><summary class="compact-row">'+image(photo)+
   '<span class="stop-copy">'+(!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
@@ -2990,9 +3034,10 @@ function dinnerRankedOptions(dinner,date){
 }
 function dinnerOptions(dinner,date,extraBody=''){
  if(!dinner)return '';
+ if(!(dinner.groups??[]).some(([,places])=>places.length))return timedStop(local('Food choices','美食选择'),dinner.suggestedStart??'',readableParagraph(dinner.intro)+'<p class="food-options-missing">'+local('Restaurant choices missing','餐厅选项缺失')+'</p>'+extraBody,{sourceId:dinner.id,type:'Food',schedule:dinner.timing?[dinner.timing.start,dinner.timing.minutes]:undefined,timingLabel:local(dinner.meal==='lunch'?'Lunch':'Dinner',dinner.meal==='lunch'?'午餐':'晚餐')});
  const body='<p>'+esc(text(dinner.intro))+'</p>'+dinnerVotingHeader(dinner,date)+'<div class="dinner-option-list" data-dinner-list="'+esc(foodBallotKey(dinner,date??''))+'">'+dinnerRankedOptions(dinner,date).map(row=>{
   const cuisine=row.cuisines.map(text).join(' · '),place=row.place;
-  const details=row.variants.map(variant=>image(variant.image,'dinner-photo')+'<p>'+(variant.rating?'Google '+esc(variant.rating)+' / 5 · ':local('Google rating unverified · ','Google 评分未核实 · '))+esc(text(variant.dish))+'</p><p>'+esc(text(variant.queue))+'</p><a href="'+esc(mapsDirections([text(variant.name),dinner.city].filter(Boolean).join(', '),dinner.origin?text(dinner.origin):point(dinner.from)[2],'walking'))+'" target="_blank" rel="noopener">'+esc(text(dinner.directionLabel))+'</a> · <a href="'+esc(externalUrl(variant.source))+'" target="_blank" rel="noopener">'+local('Details','详情')+'</a>').join('');
+  const details=row.variants.map(variant=>image(variant.image,'dinner-photo')+'<p>'+(variant.rating?'Google '+esc(variant.rating)+' / 5 · ':local('Google rating unverified · ','Google 评分未核实 · '))+esc(text(variant.dish))+'</p><p>'+esc(text(variant.queue)||local('Queue: Missing','排队情况：缺失'))+'</p><a href="'+esc(mapsDirections([text(variant.name),dinner.city].filter(Boolean).join(', '),dinner.origin?text(dinner.origin):point(dinner.from)[2],'walking'))+'" target="_blank" rel="noopener">'+esc(text(dinner.directionLabel))+'</a> · <a href="'+esc(externalUrl(variant.source))+'" target="_blank" rel="noopener">'+local('Details','详情')+'</a>').join('');
   return '<div class="dinner-option" data-dinner-row="'+esc(row.choice)+'"><details class="dinner-restaurant" data-dinner-restaurant="'+esc((dinner.meal==='lunch'?'lunch:'+date+':':'')+row.choice)+'"><summary title="'+esc(text(place.name)+' · '+cuisine)+'"><span class="dinner-option-name">'+esc(text(place.name))+'</span><span class="dinner-cuisine">'+esc(cuisine)+'</span><span class="dinner-option-chevron" aria-hidden="true">›</span></summary><div class="dinner-restaurant-body">'+details+'<p class="dinner-voters" data-dinner-voters="'+esc(row.choice)+'"></p></div></details>'+dinnerVoteButton(dinner,date,place)+'</div>';
  }).join('')+'</div>'+extraBody;
  return timedStop(local('Food choices','美食选择'),dinner.suggestedStart??(dinner.meal==='lunch'?local('Lunch','午餐'):local('Dinner','晚餐')),body,
@@ -3409,6 +3454,9 @@ function routeStop(stop,index,day){
  const groups=first?journeyGroups(route,'before',stop.sourceOrder,journeyCoversTransfer?body:''):'';
  if(journeyCoversTransfer)return groups;
  if(lunch)return groups+(groups?'':routeLeg(stop.leg))+dinnerOptions(lunch,day.date,(photo?image(photo,'photo'):'')+body);
+ const matchedStay=dayStayForStop(stop,day),activeStay=dayStayCardIndex(day)===index?matchedStay:null;
+ if(activeStay)return groups+(groups?'':routeLeg(stop.leg))+timedStop(text(stop.title),text(stop.time),body,{schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules[day.date]?.[index],timingLabel,sourceId:stop.sourceId??stop.id,accommodation:{stay:activeStay,date:day.date,headline:overnightLabel(trip.findIndex(entry=>entry.date===day.date),{showAmenities:true})}});
+ if(matchedStay)return groups+(groups?'':routeLeg(stop.leg))+timedStop(text(stop.title),text(stop.time),body,{schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules[day.date]?.[index],timingLabel,sourceId:stop.sourceId??stop.id,accommodationReference:day.date});
  if(hotel&&!(day.lodging&&stayFor(day).bookingHotel))return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop">'+timelineMarker('bed')+'<div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
  return groups+(groups?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?(body?'<div class="timeline-note">'+body+'</div>':''):timedStop(text(stop.title),text(stop.time),body,{
     schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules[day.date]?.[index],timingLabel,photo,description,sourceId:stop.sourceId??stop.id,type:stop.type,flight:/flight|航班/i.test(text(stop.type))
@@ -3501,25 +3549,30 @@ function journeyReferenceLabel(leg){
  }catch{}
  return local('Leg map','分段地图');
 }
-function journeyMeals(group,placement){
- return (group.meals??[]).filter(meal=>meal.placement===placement).map(meal=>timedStop(text(meal.title),'',readableParagraph(meal.note),{
-  schedule:[meal.timing.start,meal.timing.minutes],type:'food',timingLabel:local('Planned','计划时间')
- })).join('');
+function journeyMeals(group,placement,date){
+ const route=tripData.sections.route?.[date];
+ return (group.meals??[]).filter(meal=>meal.placement===placement).map(meal=>{
+  if(!['lunch','dinner'].includes(meal.kind))return timedStop(text(meal.title),'',readableParagraph(meal.note),{schedule:[meal.timing.start,meal.timing.minutes],type:'food',timingLabel:local('Planned','计划时间')});
+  const prepared=route?.[meal.kind],matched=prepared?.id===meal.id;
+  const choices=matched?prepared:{id:meal.id,meal:meal.kind,intro:meal.note,groups:[],timing:meal.timing,suggestedStart:meal.timing.start};
+  return dinnerOptions(choices,date,'<p class="meal-context">'+esc(text(meal.title))+'</p>'+(matched&&text(prepared.intro)!==text(meal.note)?readableParagraph(meal.note):''));
+ }).join('');
 }
 function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
+ const date=[...Object.entries(tripData.sections.arrival??{}),...Object.entries(tripData.sections.route??{})].find(([,route])=>route===config)?.[0];
  return (config?.journey??[]).filter(group=>group.placement===placement&&
   (placement!=='before'||group.sourceOrder===sourceOrder)).map((group,index)=>{
   const map=journeyMap(group);
   const references=group.legs.map(leg=>'<li><a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
    esc(journeyReferenceLabel(leg))+' · '+esc(text(leg.from))+' → '+esc(text(leg.to))+'</a></li>').join('');
-  return journeyMeals(group,'before')+'<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode)))+
+  return journeyMeals(group,'before',date)+'<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode)))+
   timelineTime(group.suggestedStart,local('Suggested start','建议出发'))+
   '<details class="journey-group"><summary>'+esc(text(group.title))+'</summary>'+
   readableParagraph(group.note)+(index===0?supplementalBody:'')+(map?mapsButton(local('Route','全程'),map):'')+
   '<ol class="journey-steps">'+group.legs.map(leg=>'<li><p><strong>'+esc(text(leg.mode))+'</strong> · '+esc(text(leg.duration))+'</p>'+
    '<p class="journey-path">'+esc(text(leg.from))+' → '+esc(text(leg.to))+'</p>'+readableParagraph(leg.note)+
    (map?'':'<a class="journey-leg-map" href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+esc(journeyReferenceLabel(leg))+'</a>')+'</li>').join('')+'</ol>'+
-  (map?'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+'</details></div>'+journeyMeals(group,'after');
+  (map?'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+'</details></div>'+journeyMeals(group,'after',date);
  }).join('');
 }
 function currentDayMap(route,day){
@@ -3551,8 +3604,12 @@ function currentDayMap(route,day){
  if(route.scheduleAdjusted){delete config.walk;delete config.walkSummary;}
  return config;
 }
+function dayMapKeys(config){return [...new Set((config?.markers??[]).map(([key])=>key))];}
 function mapPanel(config){
- return config&&(!config.currentStops||config.markers.length)?'<div id="day-map" class="map" aria-label="'+local('Map of the day’s route','当天路线地图')+'"></div>':'';
+ const keys=dayMapKeys(config);
+ if(!keys.length)return '';
+ if(keys.length===1)return '<div class="routebar">'+mapsButton(text(point(keys[0]).slice(2,4)),mapPoint(keys[0]))+'</div>';
+ return '<div id="day-map" class="map" aria-label="'+local('Map of the day’s route','当天路线地图')+'"></div>';
 }
 function routePanel(route,day,config=currentDayMap(route,day)){
  const actions=route.actions?.map(action=>link(...action))??[];
@@ -3561,7 +3618,7 @@ function routePanel(route,day,config=currentDayMap(route,day)){
  const original=mapPanel(route.map)+(links.length?'<div class="routebar">'+links.join('')+'</div>':'');
  const map=route.scheduleAdjusted&&!config?.currentStops?'<p class="schedule-reference">'+local('Plan adjusted · use the journey maps below.','行程已调整 · 请使用下方分段路线地图。')+'</p>'+(original?'<details class="original-route"><summary>'+local('Original route reference','原行程路线参考')+'</summary>'+original+'</details>':''):mapPanel(config)+(!route.scheduleAdjusted&&links.length?'<div class="routebar">'+links.join('')+'</div>':'');
  return map+dailyWalking(trip.find(entry=>entry.date===day.date))+(route.scheduleAdjusted?movedStopReferences(day):'')+
-  '<section class="day-timeline">'+journeyGroups(route,'start')+route.stops.map((stop,index)=>routeStop(stop,index,day)).join('')+journeyGroups(route,'dinner')+dinnerOptions(route.dinner,day.date)+journeyGroups(route,'end')+hotelEndpoint(day)+'</section>';
+  '<section class="day-timeline">'+journeyGroups(route,'start')+route.stops.map((stop,index)=>routeStop(stop,index,day)).join('')+journeyGroups(route,'dinner')+((route.journey??[]).some(group=>(group.meals??[]).some(meal=>meal.kind==='dinner'&&meal.id===route.dinner?.id))?'':dinnerOptions(route.dinner,day.date))+journeyGroups(route,'end')+hotelEndpoint(day)+'</section>';
 }
 function addRoutePins(target,markers){
  const layer=L.layerGroup().addTo(target);
@@ -3608,7 +3665,7 @@ function showMap(route,date){
  if(route.walk?.length)drawWalkingRoute(map,route);
 }
 function mountDayMap(config,date,adjusted){
- if(!config||config.currentStops&&!config.markers.length)return;
+ if(dayMapKeys(config).length<2)return;
  const original=adjusted&&!config.currentStops?panel.querySelector('.original-route'):null;
  if(!original){showMap(config,date);return;}
  // Leaflet needs visible dimensions. Do not initialize a hidden original map.

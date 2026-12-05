@@ -64,7 +64,7 @@ function project(sections,{catalog=false}={}){
   // The retained lunch stop owns the meal itself. An empty poll is omitted;
   // a separate dinner still owns its clock/return and must remain visible.
   if(!groups.length&&(catalog||binding.kind==='lunch')){
-   if(!catalog)assert.ok(route.stops?.some(stop=>stop.meal==='lunch'&&(!meal.id||stop.sourceId===meal.id)),'Cannot hide an empty lunch poll without its retained meal stop');
+   if(!catalog)assert.ok((route.stops?.some(stop=>stop.meal==='lunch'&&(!meal.id||stop.sourceId===meal.id))||(route.journey??[]).some(group=>(group.meals??[]).some(item=>item.kind==='lunch'&&item.id===meal.id))),'Cannot hide an empty lunch poll without its retained meal stop');
    delete route[binding.kind];
   }
  }

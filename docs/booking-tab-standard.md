@@ -68,8 +68,12 @@ schema documentation was updated. External plugin synchronization stays pending.
 - Hotel/insurance documents omitted by public export create no fabricated missing
   document reminder. Preserve all existing public privacy and flight opt-in rules.
 
-The Needs attention filter shows arrangement/review tasks with a clear Show all
-bookings action; waiting-window counts remain visible. Keep category, nested-card,
+Use one native button with switch semantics labelled Only show bookings needing
+attention (只看待处理预订). Keep the label fixed: off shows all bookings; on
+shows arrangement/review tasks. Expose aria-checked, support keyboard activation,
+restore focus after filtering, hide categories with no tasks when on, and count
+only visible records. Waiting-window counts remain visible in the
+overall summary. Keep category, nested-card,
 secondary-disclosure and filter state through language/theme changes and tab
 navigation. Isolate state between trips. Sort dates chronologically, same-date
 flights by recorded departure when available, and otherwise preserve source order.

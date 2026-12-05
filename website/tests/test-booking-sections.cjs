@@ -75,7 +75,10 @@ for(const lang of ['en','zh-Hans']){
  assert.match(markup,/data-booking-requirement="one"/);assert.match(markup,/data-booking-requirement="cancelled"/);
  ui.onlyAttention=true;const filtered=ctx.bookingSectionsMarkup(model,ui);
  assert.doesNotMatch(filtered,/data-booking-record="flight:/);assert.doesNotMatch(filtered,/data-booking-record="requirement:rail"/);
- assert.match(filtered,/data-booking-record="stay:/);assert.match(filtered,lang==='en'?/Show all bookings/:/显示全部预订/);
+ assert.match(filtered,/data-booking-record="stay:/);assert.match(filtered,lang==='en'?/Only show bookings needing attention/:/只看待处理预订/);
+ assert.match(markup,/role="switch" data-booking-attention aria-checked="false"/);
+ assert.match(filtered,/role="switch" data-booking-attention aria-checked="true"/);
+ assert.doesNotMatch(filtered,/data-booking-category="flights"|data-booking-category="transport"/,'Attention view hides categories with no tasks');
  assert.match(markup,/Finance unchanged/);
 }
 // Category icons provide context once; nested hotels keep only their disclosure marker.

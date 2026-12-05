@@ -46,3 +46,15 @@ amenity availability, times or prices. The reference page uses the actual shared
 and not-booked states visible; omit only redundant confirmation labels.
 
 Local review: use `/hotel-standard/` on the current private preview server.
+
+## Hotel activities in the day timeline
+
+Use the same accommodation disclosure at the first non-skipped hotel activity
+that exactly matches the day's prepared overnight stay name or display name.
+Resolve canonical bilingual titles before comparison; never infer identity from
+brand, a partial name or accommodation type alone. Retain planned start/duration
+and unique luggage, access and check-in guidance inside the shared disclosure.
+Subsequent matched hotel activities and the final return link to this disclosure
+without another full booking widget or generic hotel card. When there is no
+matched activity, retain the full standard hotel widget at the final endpoint.
+This supersedes the earlier generic check-in card plus full endpoint treatment.

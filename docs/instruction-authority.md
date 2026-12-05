@@ -6,10 +6,13 @@ guidance. Apply approved shared-template changes globally. Ask about a genuine
 unresolved conflict, not an already authorized routine change.
 
 The [standing publication rule](../AGENTS.md#standing-website-publication-authorization)
-collects routine website changes locally until Leslie says “publish” or “deploy”.
-That instruction authorizes the existing Cloudflare release after required checks
-without another confirmation or Work Chat handover. Explicit task-specific
-publication limits still win.
+collects routine website changes locally until Leslie says “publish” or “deploy”,
+or until 30 minutes after Leslie's latest message when changes are pending.
+Each new message resets that window. Both triggers are explicitly authorized;
+run the existing required release checks without another confirmation or Work
+Chat handover. Explicit pause/preview/draft/no-deploy limits still win. A written
+inactivity rule is not an active timer: unattended execution needs a verified
+runner with access to message activity, as specified in AGENTS.md.
 
 ## Required reading and owners
 

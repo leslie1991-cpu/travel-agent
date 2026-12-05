@@ -79,4 +79,7 @@ Every hand-off gives the trip/task, owner, base/commit hash, workbook/sections o
 file scope, actual changes, verification, deployment state and remaining work.
 “Prepared”, “saved in Sheets”, “committed” and “verified live” are different states.
 The recipient rereads the authoritative source and checks the receipt before
-continuing. Publication is batched until Leslie asks to publish/deploy.
+continuing. Publication is batched until Leslie asks to publish/deploy, or the release owner
+observes 30 minutes without a new user message while changes are pending. Each
+new message resets the window; explicit pause/no-deploy limits override it.
+Only a running agent or verified message-aware runner can execute that timer.

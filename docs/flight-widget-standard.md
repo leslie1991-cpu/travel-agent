@@ -37,6 +37,9 @@ text and tooltip; source values stay absent. Do not shrink font sizes, clip name
 truncate control labels or introduce horizontal scrolling to force a fit.
 
 Keep the approved collapsed flight header, date/time line and reference grouping.
+Keep the time slot when no flight time is prepared: show a bilingual dotted
+Time missing indicator after the date, rather than silently omitting the slot.
+The placeholder is presentation only; leave the source value absent.
 Every heading uses flight number · departure → arrival in both languages.
 Normalize prepared arrow/Chinese flight separators and terminal punctuation for
 presentation; insert a recorded departure terminal beside the origin only once.

@@ -92,6 +92,12 @@ than silently deleting results; any archival change needs separate review.
 ## Browser behaviour
 
 Opening the quiz or choosing Refresh reads shared progress, completion and scores.
+When pending answers exist, Refresh uploads them first and uses the exact
+acknowledged response's shared summaries, avoiding a redundant GET. With no
+pending answers it reads normally. Concurrent refreshes for the same trip and
+catalog share one request; a later Refresh still reads fresh results. Completed
+local cards say Awaiting sync until acknowledged; the leaderboard remains based
+on server summaries. This reduces round trips, not Google's execution latency.
 Each answer queues the newest snapshot, debounced by 350ms. A durable first-party
 local outbox retries on the next open/Refresh if a request fails. Protocol v2 requires an acknowledgement of the exact persisted trip/player/theme,
 attempt, revision and SHA-256 payload hash before acknowledging an upload or showing

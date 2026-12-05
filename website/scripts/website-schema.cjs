@@ -380,6 +380,8 @@ function sectionKeys(sections, trip, options) {
           assert.match(config.dinner.id??'',/^[a-z][a-z0-9-]{0,79}$/,'Expected stable dinner ID: '+label);
           timing(config.dinner.timing,label+'.dinner.timing');
           assert.equal(config.dinner.suggestedStart,config.dinner.timing.start,'Dinner clocks conflict: '+label);
+          const bound=(config.journey??[]).flatMap(group=>group.meals??[]).filter(meal=>meal.id===config.dinner.id);
+          if(bound.length){assert.equal(bound.length,1,'Dinner poll binds multiple journey meals');assert.equal(bound[0].kind,'dinner','Dinner poll cannot replace another meal');assert.deepEqual(bound[0].timing,config.dinner.timing,'Dinner poll and journey clocks differ');}
         }
         if(config.lunch!==undefined){
           const lunch=config.lunch;
@@ -387,8 +389,8 @@ function sectionKeys(sections, trip, options) {
           assert.match(lunch.id??'',/^[a-z][a-z0-9-]{0,79}$/,'Expected stable lunch ID');
           timing(lunch.timing,label+'.lunch.timing');assert.equal(lunch.suggestedStart,lunch.timing.start,'Lunch clocks conflict');
           pair(lunch.origin,label+'.lunch.origin');pair(lunch.intro,label+'.lunch.intro');pair(lunch.directionLabel,label+'.lunch.directionLabel');
-          const bound=(config.stops??[]).filter(stop=>stop.sourceId===lunch.id);
-          assert.equal(bound.length,1,'Lunch poll must bind one retained timeline stop');assert.equal(bound[0].meal,'lunch','Lunch poll cannot replace another activity');
+          const bound=[...(config.stops??[]).filter(stop=>stop.sourceId===lunch.id).map(stop=>({kind:stop.meal,timing:stop.timing})),...(config.journey??[]).flatMap(group=>group.meals??[]).filter(meal=>meal.id===lunch.id)];
+          assert.equal(bound.length,1,'Lunch poll must bind one retained timeline stop or journey meal');assert.equal(bound[0].kind,'lunch','Lunch poll cannot replace another activity');
           assert.deepEqual(bound[0].timing,lunch.timing,'Lunch poll and stop clocks differ');
           assert.ok(Array.isArray(lunch.groups)&&lunch.groups.length>0,'Lunch options are missing');const ids=new Set();
           for(const group of lunch.groups){assert.ok(Array.isArray(group)&&group.length===2&&Array.isArray(group[1])&&group[1].length>0,'Invalid lunch cuisine group');pair(group[0],'Lunch cuisine');
@@ -701,7 +703,7 @@ function timelineTiming(trip, label) {
     }
     activeLane=null;
     groups('dinner').forEach(addGroup);
-    if (route.dinner) { add(route.dinner.suggestedStart, at + '.dinner',route.dinner.timing?.minutes??0); meals.add('dinner');mealPaths.push(['dinner',null]); }
+    if (route.dinner&&!(route.journey??[]).some(group=>(group.meals??[]).some(meal=>meal.kind==='dinner'&&meal.id===route.dinner.id))) { add(route.dinner.suggestedStart, at + '.dinner',route.dinner.timing?.minutes??0); meals.add('dinner');mealPaths.push(['dinner',null]); }
     groups('end').forEach(addGroup);
     assert.ok(meals.has('lunch'), 'Missing planned lunch: ' + at);
     if (day.lodging) {

@@ -85,3 +85,8 @@ by color or infer the aircraft layout from these symbolic cabin icons.
   wrapper/time label. Keep controls visible when collapsed, outside the summary
   as sibling buttons, and reserve heading space so text and chevrons cannot
   overlap them. Follow the dimensions in [the scheduling contract](schedule-editor.md).
+
+- Daily maps need at least two distinct prepared location keys for a full map
+  panel. With one location, show a compact link named for that location instead;
+  with none, omit the map. Preserve the prepared points, stop numbering and
+  individual journey/attraction map links. Do not invent coordinates to fill a map.
