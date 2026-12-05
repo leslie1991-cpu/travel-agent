@@ -37,6 +37,14 @@ explanation or closure warning) do not render as standalone highlight rows or
 empty disclosures. Keep their source records for follow-up; retain text-only
 highlights when they contain useful description, context or a closure warning.
 
+Photo spots are optional, with no minimum count. Include an entry only for a
+specific, distinctive viewpoint or composition supported by source evidence.
+Do not fill the section with generic instructions to photograph an exterior,
+stand on a pavement, remain outside railings or take pictures of an attraction.
+Such access/safety guidance belongs in visitor notes only when useful and
+supported. Omit the Photo spots section when no qualifying entries are prepared;
+never invent photographic significance or infer it from a place name.
+
 ## Approved photo layouts and captions
 
 Leslie’s current layout rule is two photos in one row or four photos in two

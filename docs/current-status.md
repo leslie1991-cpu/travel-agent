@@ -1,5 +1,14 @@
 # Current integration status
 
+## Optional evidence-backed photo spots rule, 5 December 2026
+
+Saved Leslie’s clarification in AGENTS.md and attraction-guide-standard.md:
+Photo spots have no quota and require a distinctive supported viewpoint or
+composition. Generic exterior/pavement/railings instructions do not qualify.
+This records an editorial rule; no existing Sheet photoSpots values were changed
+or claimed verified, and no renderer heuristic attempts to judge genuine spots.
+The pictured Yantai Hill instruction remains a source-editorial follow-up.
+
 ## Empty highlight research rows hidden locally, 5 December 2026
 
 Yantai Hill’s Shicuo Church, Former US Consulate and Wanchun Lane rows were

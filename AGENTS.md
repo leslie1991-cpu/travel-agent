@@ -66,6 +66,10 @@ adding an overlapping framework.
   and both languages before calling the change ready. Fix the shared component
   and add coverage for the missed state; do not make Leslie rediscover the same
   rule violation on another widget or excuse inconsistent UI with missing data.
+- Photo spots are optional: include only specific, distinctive viewpoints or
+  compositions backed by source evidence. No quotas or generic photograph-the-
+  exterior/pavement/railings filler; omit the section when none qualify. Keep
+  useful access/safety guidance in visitor notes rather than forcing a photo tip.
 - Attraction photo grids show two photos in one row or four in two rows of
   two at every viewport width; never a three-photo grid that leaves an orphan
   image on phones. Keep surplus photos accessible through captioned links and
