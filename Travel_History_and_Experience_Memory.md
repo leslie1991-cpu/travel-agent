@@ -53,3 +53,6 @@ Do not mark planned activities as completed until the trip has actually happened
 
 ## Toronto / Alaska / Vancouver / Seattle — Sep-Oct 2026
 - For the Sep 28, 2026 Whistler Tour from Vancouver + Sea to Sky Gondola + Shannon Falls / Sea to Sky and Whistler Village Tour, the latest Pacific Coach Travel Services email overrides generic Klook/Viator pickup assumptions: pickup is Holiday Inn Hotel, 1110 Howe St, Vancouver, BC V6Z 1R2, on the Helmcken Street side, pickup time 8:30 AM; be outside at least 5 minutes early. Do not use Canada Place Welcome Kiosk for this tour unless a later confirmation supersedes it.
+
+## Penang
+- As of 5 December 2026, Leslie says they have been to Penang seven times, and Emily is Penangite. Treat Penang as a familiar return destination, not a first-time sightseeing trip; do not infer completed attractions from the visit count.
