@@ -1,3 +1,17 @@
+## Booking requirement wording, 6 December 2026 — verified locally; publication pending
+
+Leslie does not want “Booking status missing” shown anywhere. Use source-backed
+booking/ticket captions when prepared; use the actionable Check booking
+requirements / 确认预订要求 for unresolved requirements, without assuming no
+booking is needed. Preserve source uncertainty and all pending category-order,
+within-widget ordering, ticket-caption and disclosure fixes. Base local commit
+is `ebff13b`; production still serves `cc0b46f`. No Sheets write or publication
+request. Both-language renderer tests cover unknown/free/optional metadata and
+retained partial/cancelled/confirmed/ticket captions; booking-section tests pass.
+No old missing-status wording remains in the application source. Browser geometry
+remains unverified under the existing policy block. Saved for the next authorized
+batched publication; the live application has not received this code change.
+
 ## Booking order clarification, 6 December 2026 — verified locally; publication pending
 
 Leslie clarified that priority applies to the individual items inside each

@@ -365,8 +365,9 @@ panels, so opening one cannot push another button below the text.
 
 Timeline captions use source-backed Booked / Booking required / No booking required
 flags instead of repeated Planned labels. Optional follows the status. Unknown
-requirements display Booking status missing; free admission is not evidence of
-no reservation. Preserve times and meaningful partial/cancelled/pending states.
+requirements display Check booking requirements / 确认预订要求. This is the
+booking-specific exception to generic missing-field wording: keep uncertainty
+visible as an action, and never infer no reservation from free admission. Preserve times and meaningful partial/cancelled/pending states.
 Booking priority orders individual items within each category widget. Preserve
 the category order; keep future-sale items in their own widget, after actionable,
 review, on-site/optional and confirmed items. Do not collect them in a separate

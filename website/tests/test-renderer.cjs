@@ -80,7 +80,7 @@ function renderer(functions, additions = {}, language = 'en') {
  const before=JSON.stringify(tripData);
  for(const language of ['en','zh-Hans']){
   ctx.document.documentElement.lang=language;
-  const expected=language==='en'?['Booked','Booking required','No booking required','Booking status missing','Cancelled','Partially confirmed','Awaiting confirmation']:['已预订','需要预订','无需预订','预订状态缺失','已取消','部分确认','等待确认'];
+  const expected=language==='en'?['Booked','Booking required','No booking required','Check booking requirements','Cancelled','Partially confirmed','Awaiting confirmation']:['已预订','需要预订','无需预订','确认预订要求','已取消','部分确认','等待确认'];
   for(const [status,index]of [['confirmed',0],['confirmed_paid',0],['booking_required',1],['waiting_window',1],['pending',1],['not_required',2],['cancelled',4],['partial',5],['pending_confirmation',6]]){
    assert.equal(ctx.stopBookingCaption({guide:{bookingInfo:{status}}},'2099-01-02'),expected[index]);
   }
@@ -1776,7 +1776,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
     const html = ctx.routeStop(stop, 0, { date: '2099-01-01', stops: [stop] });
     assert.match(html, /datetime="14:00"/); assert.match(html, /stop-duration/);
     assert.match(html, lang === 'en' ? /02:00pm/ : />14:00</);
-    assert.match(html, lang === 'en' ? /Booking status missing · Optional/ : /预订状态缺失 · 可选/);
+    assert.match(html, lang === 'en' ? /Check booking requirements · Optional/ : /确认预订要求 · 可选/);
     assert.doesNotMatch(html, /Afternoon|下午/);
     const meal = ctx.journeyMeals(group, 'after');
     assert.match(meal, /datetime="12:00"/); assert.match(meal, /data-timeline-icon="food"/);

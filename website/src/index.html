@@ -3807,7 +3807,7 @@ function stopBookingCaption(stop,date){
  });
  const info=stop.guide?.bookingInfo??source.guide?.bookingInfo;
  const items=links.length?links:info?[info]:[];
- let caption=local('Booking status missing','预订状态缺失');
+ let caption=local('Check booking requirements','确认预订要求');
  if(items.length){
   const statuses=items.map(item=>String((Array.isArray(item.status)?item.status[0]:item.status)??'').trim().toLowerCase().replace(/\s+/g,'_'));
   if(statuses.every(status=>['confirmed','confirmed_paid','confirmed_unpaid','booked','prepaid','paid'].includes(status)))caption=local('Booked','已预订');

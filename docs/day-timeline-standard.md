@@ -25,8 +25,9 @@ and themes, preserving edit-control space and existing photos. Replace
 repeated Planned / 计划时间 captions with source-backed booking status: Booked /
 已预订, Booking required / 需要预订, or No booking required / 无需预订.
 Optional / 可选 follows the status. Preserve meaningful partial, cancelled and
-awaiting-confirmation states. Missing booking metadata displays Booking status
-missing / 预订状态缺失; free admission, optionality and missing checklist rows
+awaiting-confirmation states. Unresolved booking metadata displays Check booking
+requirements / 确认预订要求 instead of a missing-status label. Free admission,
+optionality and missing checklist rows
 never imply that no reservation is needed. Use explicit guide booking metadata
 or existing canonical flight/stay links, never fuzzy name/date joins. Meal
 captions retain their meal labels. Status captions do not confirm planned times.
