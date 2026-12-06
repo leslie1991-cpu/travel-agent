@@ -1,5 +1,14 @@
 # Current integration status
 
+## Compact expense rows and day dividers, 6 December 2026
+
+Expense worker follow-up places description, payer and original amount inline
+with reduced card padding. One localized date divider separates each recorded
+day, newest first; ordinary rows no longer repeat the date. Long content wraps
+without clipping; expansion, void dates, strikethroughs, refunds and currency
+filtering remain. All 95 expense DOM workflows pass on Node24. Local preview
+only; no rendered-browser verification or production deployment is claimed.
+
 ## Direct multiple-payer amount and percentage inputs, 6 December 2026
 
 Expense worker follow-up adds compact synchronized currency and percentage

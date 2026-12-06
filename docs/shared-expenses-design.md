@@ -277,3 +277,8 @@ names, keyboard focus, dialog dismissal/return, 200% text resize and preserved
 trip/view state. Node/DOM checks and browser evidence are reported separately in
 [current integration status](current-status.md). Publication uses the existing
 release workflow; synthetic tests do not establish live shared activation.
+
+Expense lists use compact inline description/payer/amount summaries, with a single
+localized date divider per recorded day, newest first. Dates are not repeated
+on each ordinary row. Long descriptions and payer lists may wrap without
+clipping content; expanded details, void dates and strikethroughs remain.

@@ -796,6 +796,12 @@
 .expense-card>summary::-webkit-details-marker{display:none}
 .expense-card>summary:after{content:'⌄';flex:none;color:var(--muted)}
 .expense-card>summary>span{min-width:0;flex:1}
+.expense-day-divider{display:flex;align-items:center;gap:10px;margin:14px 0 6px;font-size:var(--text-label);font-weight:var(--weight-medium);color:var(--muted)}
+.expense-day-divider:after{content:'';flex:1;border-bottom:1px solid var(--border)}
+.expense-entry{padding:6px 10px;margin:4px 0}
+.expense-entry>summary{min-height:var(--action-size-dense);gap:8px;align-items:center}
+.expense-entry>summary>.expense-entry-info{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 4px;font-size:var(--text-support)}
+.expense-card.expense-entry>summary .expense-muted{display:inline;margin:0}
 .expense-balance-members{font-size:var(--text-label);font-weight:var(--weight-normal);color:var(--muted)}
 .expense-card>summary>strong{font-size:var(--text-support);font-weight:var(--weight-heading);text-align:end;font-variant-numeric:tabular-nums;max-width:48%}
 .expense-card>summary .expense-muted{font-size:var(--text-label);font-weight:var(--weight-normal);margin-top:4px}
