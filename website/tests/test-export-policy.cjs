@@ -178,6 +178,53 @@ assert.doesNotMatch(JSON.stringify(restricted), /confirmationEmail|synthetic-onl
 assert.throws(() => checkPrivacy(restricted, { includePublicFlightDetails: true }), /restricted Sites access/);
 console.log('Export policy passed: strict source/public schemas, narrow privacy projection, immutable source and strict preservation.');
 
+// Private evidence does not become public merely because it is a flight or
+// other-category document. The standard passenger ticket opt-in stays separate.
+{
+  const evidence = structuredClone(source), sections = evidence.trips.example.sections;
+  const drive = 'https://drive.google.com/file/d/synthetic-private-evidence/view';
+  const docs = 'https://docs.google.com/document/d/synthetic-private-evidence/edit';
+  const ordinary = { category: 'other', name: ['Public guide', '公开指南'], url: 'https://example.org/public-guide.pdf' };
+  sections.bookings.documents.push(
+    { category: 'flight', name: ['Private flight evidence', '私人航班凭证'], url: drive },
+    { category: 'other', name: ['Private document', '私人文件'], url: docs },
+    ordinary
+  );
+  const checklist = { id: 'flight-evidence', category: 'flight', name: ['Flight', '航班'], status: 'confirmed',
+    confirmationReference: 'PRIVATE-CHECKLIST-REFERENCE', documents: [
+      { name: ['Private itinerary', '私人行程单'], url: drive },
+      { name: ['Private document', '私人文件'], url: docs },
+      { name: ['Public guide', '公开指南'], url: ordinary.url },
+      { name: ['Awaiting document', '文件待提供'], status: 'missing' }
+    ] };
+  sections.bookingChecklist.items.push(checklist);
+  sections.bookings.flights[0].travellers[0].ticket = drive;
+  const before = structuredClone(evidence);
+  for (const project of [projectExport, projectHistoricalBaseline]) {
+    const projected = project(evidence), out = projected.trips.example.sections;
+    assert.deepEqual(out.bookings.documents, [ordinary], 'Only private evidence/category exclusions are projected away');
+    assert.deepEqual(out.bookingChecklist.items.at(-1).documents, checklist.documents.slice(2));
+    assert.equal(Object.hasOwn(out.bookingChecklist.items.at(-1), 'confirmationReference'), false);
+    assert.equal(out.bookings.flights[0].travellers[0].ticket, drive, 'Standard passenger ticket remains opt-in');
+    assert.equal(out.bookings.flights[0].travellers[0].bookingCode, 'TEST01');
+    const protectedOutput = project(evidence, { restrictedAudience: true }).trips.example.sections;
+    assert.deepEqual(protectedOutput.bookings.documents, sections.bookings.documents);
+    assert.deepEqual(protectedOutput.bookingChecklist.items, sections.bookingChecklist.items);
+    assert.deepEqual(evidence, before, 'Public and restricted projections never mutate source evidence');
+  }
+  const flightOnly = structuredClone(evidence);
+  flightOnly.trips.example.sections.bookings.documents = sections.bookings.documents.slice(0, 3);
+  flightOnly.trips.example.sections.bookingChecklist.items.at(-1).documents = checklist.documents.slice(0, 2);
+  const projected = projectExport(flightOnly);
+  checkPrivacy(projected, { includePublicFlightDetails: true });
+  assert.throws(() => checkPrivacy(projected), /restricted Sites access/, 'Passenger opt-in remains required');
+  assert.throws(() => enforcePreservation(compareItineraries(evidence, projectExport(evidence))), /Unapproved itinerary/,
+    'Privacy filtering never authorizes source evidence deletion');
+  const malformed = structuredClone(evidence);
+  malformed.trips.example.sections.bookings.documents[1].unexpected = 'Do not silently filter';
+  assert.throws(() => projectExport(malformed), /Unsupported Website Data field/, 'Validate private documents before filtering');
+}
+
 // Full corrected-booking metadata stays source-only while the verified layout,
 // explicit portrait and four authorized passenger fields survive JSON and HTML.
 {

@@ -191,6 +191,7 @@ function importTrip(rows, key) {
   const images = Object.create(null);
   const schedules = Object.create(null);
   const stopIds = new Set();
+  const dayOnlyDates = new Set();
   for (const row of rows.slice(1)) {
     const [date, dayNumber, title, summary, lodging, order, time, stop, type, note] = row;
     const [id, field, config, , scheduleDate, scheduleOrder, start, duration] = row.slice(10, 18);
@@ -253,17 +254,34 @@ function importTrip(rows, key) {
     assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
     const timestamp = new Date(date);
     assert.ok(Number.isFinite(+timestamp) && timestamp.toISOString().slice(0, 10) === date, 'Invalid itinerary date ' + date);
-    assert.ok(title && time && stop && type, 'Incomplete itinerary row on ' + date);
+    // A day may be deliberately unplanned. Its dated bilingual metadata is
+    // retained without inventing a placeholder attraction or schedule event.
+    const dayOnly = [order, time, stop, type, note, id, stopZh, noteZh, timeZh, typeZh]
+      .every(value => value === '' || value === undefined || value === null);
+    assert.ok(title && (dayOnly || time && stop && type), 'Incomplete itinerary row on ' + date);
+    if (dayOnly) {
+      assert.ok([scheduleDate, scheduleOrder, start, duration].every(value => value === '' || value === undefined || value === null),
+        'Day-only itinerary rows cannot contain schedule fields on ' + date);
+      assert.ok(!days.some(day => day.date === date), 'Duplicate or mixed day-only itinerary row on ' + date);
+      dayOnlyDates.add(date);
+    } else assert.ok(!dayOnlyDates.has(date), 'Duplicate or mixed day-only itinerary row on ' + date);
     if (days.at(-1)?.date !== date) {
       assert.ok(!days.length || +timestamp - Date.parse(days.at(-1).date) === 86400000,
         'Trip dates must be chronological and consecutive: ' + date);
       assert.equal(Number(dayNumber), days.length + firstDay, dayZero ? 'Declared red-eye itinerary must start at Day 0' : 'Day numbering must start at 1');
       if (!days.length && dayZero) assert.equal(date, dayZero.date, 'Day 0 declaration must match the first itinerary date');
-      assert.ok(summary && titleZh && summaryZh, 'Missing bilingual day title or overview for ' + date);
+      assert.ok(titleZh && (dayOnly ? Boolean(summary) === Boolean(summaryZh) : summary && summaryZh),
+        'Missing bilingual day title or overview for ' + date);
       days.push({ date, dayNumber: Number(dayNumber), label: dateLabel.format(timestamp).replace(',', ''), title, titleZh, summary, summaryZh, lodging: lodging || null, stops: [] });
     }
     const day = days.at(-1);
     assert.equal(Number(dayNumber), days.length - 1 + firstDay, 'Incorrect day number for ' + date);
+    if (recommendation || recommendationZh) {
+      assert.ok(recommendation && recommendationZh, 'Missing recommendation translation on ' + date);
+      assert.ok(!day.recommendation, 'Duplicate recommendation cells on ' + date);
+      day.recommendation = [recommendation, recommendationZh];
+    }
+    if (dayOnly) continue;
     assert.equal(Number(order), day.stops.length + 1, 'Invalid stop order on ' + date);
     assert.ok(stopZh && timeZh && typeZh && Boolean(note) === Boolean(noteZh), 'Missing translation for stop ' + order + ' on ' + date);
     if (id) {
@@ -272,11 +290,6 @@ function importTrip(rows, key) {
       stopIds.add(id);
     }
     day.stops.push({ id: id || undefined, time, timeZh, title: stop, titleZh: stopZh, type, typeZh, note, noteZh });
-    if (recommendation || recommendationZh) {
-      assert.ok(recommendation && recommendationZh, 'Missing recommendation translation on ' + date);
-      assert.ok(!day.recommendation, 'Duplicate recommendation cells on ' + date);
-      day.recommendation = [recommendation, recommendationZh];
-    }
   }
   assert.ok(days.length, 'Empty itinerary for ' + key);
   const dates = new Set(days.map(day => day.date));
@@ -311,6 +324,7 @@ function reconcileDay(day, route, schedules, estimates = {}) {
   const date = day.date;
   const schedule = schedules[date] ?? [];
   const routeStops = route?.stops ?? [];
+  assert.ok(day.stops.length || routeStops.length || !schedule.length, 'Schedule requires an itinerary event on ' + date);
   const parts = new Set();
   const overlay = routeStops.map((stop, index) => {
     const sourceOrder = stopOrder(day, stop, 'route');

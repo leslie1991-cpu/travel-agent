@@ -146,6 +146,11 @@ from prepared source enrollment and cannot discard subsequently added content.
    Changing a draft to an active trip record is part of that coordinated
    enrollment, not a shortcut around review. Do not add a guessed finance query,
    route or source digest merely to make the blank workbook render.
+   A calendar with verified bookings and optional background content may activate
+   with genuinely unplanned days: retain bilingual day identities and empty stop
+   arrays, without invented meals, journeys or appointments. This prepares the
+   reader and quiz capabilities; it does not certify a complete itinerary or
+   enable scheduling. See [prepared empty days](entity-table-source.md#prepared-trips-with-unplanned-days).
 5. **Activate only prepared capabilities.** Reviewed registration enables the
    existing shared services without another per-trip code edit. Result headers
    remain service-owned. Source readiness, actual acknowledged saves/read-back,

@@ -150,9 +150,10 @@ for (const { key, href, flag } of data.registry) {
   }
   assert.ok(days.length && dates.size === days.length, key + ' has missing or repeated dates');
   for (const day of days) {
-    assert.ok(day.date && day.label && day.title && day.summary && day.stops.length, key + ' has an incomplete day');
+    assert.ok(day.date && day.label && day.title && Array.isArray(day.stops), key + ' has an incomplete day');
+    assert.ok(!day.stops.length || day.summary, key + ' has an incomplete day');
     schema.pair([day.title, day.titleZh], key + '/' + day.date + ' day title');
-    schema.pair([day.summary, day.summaryZh], key + '/' + day.date + ' overview');
+    if (day.stops.length || day.summary || day.summaryZh) schema.pair([day.summary, day.summaryZh], key + '/' + day.date + ' overview');
     if (day.recommendation) schema.pair(day.recommendation, key + '/' + day.date + ' recommendation');
     const stopNames = new Set();
     for (const stop of day.stops) {
@@ -228,11 +229,11 @@ for (const { key, href, flag } of data.registry) {
     schema.recommendation(arrival.agentRecommendation, key + '/arrival ' + date + '.agentRecommendation');
   }
   for (const [date, route] of Object.entries(sections.route)) {
-    assert.ok(dates.has(date) && route.stops.length > 0, 'Incomplete route on ' + date);
+    const sourceDay = days.find(day => day.date === date);
+    assert.ok(dates.has(date) && Array.isArray(route.stops) && (route.stops.length > 0 || sourceDay.stops.length === 0), 'Incomplete route on ' + date);
     route.actions?.forEach(checkDirections);
     checkMap(route.map, date);
     checkDayArtwork(route, date, 'route');
-    const sourceDay = days.find(day => day.date === date);
     schema.journey(route.journey, key + '/route ' + date + '.journey', sourceDay.stops.length, sections.overview?.mapProvider);
     schema.walkingPlan(route.walkingPlan, route.stops, key + '/route ' + date + '.walkingPlan', sourceDay.stops.length);
     const alternativeIds = new Set();

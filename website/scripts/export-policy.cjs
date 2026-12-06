@@ -1,6 +1,13 @@
 const schema = require('./website-schema.cjs');
 const { omitSourceFields } = require('./source-metadata.cjs');
 
+// These are private booking evidence links, independent of the document's
+// category. Ordinary public documents retain their existing release checks.
+function privateDocument(document) {
+  if (!document.url) return false;
+  return ['drive.google.com', 'docs.google.com'].includes(new URL(document.url).hostname);
+}
+
 // Validate BEFORE projecting. An unexpected field must never disappear into an
 // output filter. Keep the source intact for its own preservation comparison.
 function projectExport(source, options) {
@@ -39,10 +46,13 @@ function project(source, { restrictedAudience = false } = {}, historicalBaseline
     if (!restrictedAudience) {
       if (bookings?.hotel) delete bookings.hotel.voucher;
       if (bookings?.documents) {
-        bookings.documents = bookings.documents.filter(document => !['hotel', 'insurance'].includes(document.category));
+        bookings.documents = bookings.documents.filter(document =>
+          !['hotel', 'insurance'].includes(document.category) && !privateDocument(document));
       }
       for (const item of bookingChecklist?.items ?? []) {
         if (['hotel', 'insurance'].includes(item.category)) delete item.documents;
+        else if (item.documents) item.documents = item.documents.filter(document => !privateDocument(document));
+        delete item.confirmationReference;
       }
     }
     schema.sectionKeys(trip.sections, slug, { historicalBaseline });

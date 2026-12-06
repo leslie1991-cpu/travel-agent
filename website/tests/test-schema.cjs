@@ -190,13 +190,18 @@ function testPendingAlternativesInChecker() {
       titleZh: '示例城市', summary: 'Example day.', summaryZh: '示例行程。', stops: [stop] }], images: {}, schedules: {},
       sections: { arrival: {}, route: { [date]: { title: pair, stops: [{ sourceOrder: 1 }],
         pendingAlternatives: [{ id: 'example-island', name: pair, notes: pair, status: 'decision_required' }] } } } } } };
-    function check(candidate) {
+    function check(candidate, { release = false } = {}) {
+      if (release) {
+        candidate = clone(candidate);
+        Object.assign(candidate, { sourceVerified: true, sourceDigest: 'a'.repeat(64), sourceVerifiedAt: new Date().toISOString() });
+        candidate.trips.example.sections.overview = { attractionPhotos: 'required' };
+      }
       fs.writeFileSync(path.join(out, 'trips.json'), JSON.stringify(candidate));
       for (const [file, html] of renderPages(candidate, fs.readFileSync(path.join(scratch, 'src/index.html'), 'utf8'))) {
         const target = path.join(out, path.relative(path.join(root, 'dist'), file));
         fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, html);
       }
-      return spawnSync(process.execPath, [path.join(scratch, 'scripts/check-trips.cjs')], { encoding: 'utf8' });
+      return spawnSync(process.execPath, [path.join(scratch, 'scripts/check-trips.cjs'), ...(release ? ['--release'] : [])], { encoding: 'utf8' });
     }
     let result = check(data); assert.equal(result.status, 0, result.stderr);
     const duplicateId = clone(data);
@@ -211,6 +216,27 @@ function testPendingAlternativesInChecker() {
     result = check(duplicateName);
     assert.notEqual(result.status, 0, 'Duplicate pending-alternative names must fail release checks');
     assert.match(result.stderr, /Duplicate.*alternative/i);
+    const empty = clone(data), emptyTrip = empty.trips.example;
+    emptyTrip.days[0].stops = [];
+    emptyTrip.days[0].summary = ''; emptyTrip.days[0].summaryZh = '';
+    emptyTrip.sections.route[date] = { stops: [] };
+    result = check(empty, { release: true }); assert.equal(result.status, 0, result.stderr);
+    const noOverlay = clone(empty); delete noOverlay.trips.example.sections.route[date];
+    result = check(noOverlay, { release: true }); assert.equal(result.status, 0, result.stderr);
+    for (const mutate of [
+      candidate => { candidate.trips.example.days[0].titleZh = ''; },
+      candidate => { candidate.trips.example.days[0].summary = 'Only one language'; },
+      candidate => { candidate.trips.example.days[0].stops = null; },
+      candidate => { candidate.trips.example.sections.route[date].stops = null; },
+    ]) {
+      const malformed = clone(empty); mutate(malformed);
+      result = check(malformed, { release: true }); assert.notEqual(result.status, 0, 'Malformed empty days must fail');
+    }
+    const populated = clone(data); populated.trips.example.sections.route[date].stops = [];
+    result = check(populated); assert.notEqual(result.status, 0, 'Populated source days still require route events');
+    assert.match(result.stderr, /Incomplete route/);
+    populated.trips.example.days[0].summary = ''; populated.trips.example.days[0].summaryZh = '';
+    result = check(populated); assert.notEqual(result.status, 0, 'Populated days still require bilingual summaries');
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }

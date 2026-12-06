@@ -21,10 +21,13 @@ function prepare(rows,trip){
     assert.ok(!Object.hasOwn(day,field)||String(day[field])===String(row[column]),'Distinct repeated day values require a reviewed mapping: '+field);
     day[field]=row[column];link(r,Number(column),'Days',did,field,row[column]);
    }
+   // A validated day-only source row contributes Days, never a fake Plan row.
+   if(Object.keys(stopFields).some(column=>nonempty(row[column]))){
    const order=Number(row[5]),stop=stopsByDate.get(date).find(s=>s.id===(row[10]||'stop-'+date+'-'+String(order).padStart(2,'0')));
    assert.ok(stop,'Unresolved stable base-stop identity');const id=stop.id;assert.ok(!Object.hasOwn(bindings.stops,id),'Duplicate base-stop identity');bindings.stops[id]={day:did,row:r};
    tables.Plan.push([id,did,...Object.keys(stopFields).map(c=>row[c]??'')]);
    for(const [column,field]of Object.entries(stopFields))if(nonempty(row[column]))link(r,Number(column),'Plan',id,field,row[column]);
+   }
   }
   if(nonempty(row[14])){
    const id='timing-'+(tables['Event Times'].length);bindings.times[id]=true;

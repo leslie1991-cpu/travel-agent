@@ -73,6 +73,22 @@ a reviewed layout/scheduling migration; raw ID edits are not a scheduling UI.
 Real JP3 scheduling availability and transport constraints are not certified by
 this content migration. The demo's editor does not write these JP3 tables.
 
+## Prepared trips with unplanned days
+
+A prepared trip may contain verified bookings and optional readings/quizzes while
+its daily activities are still unplanned. Explicit day-only source rows retain
+the date, number and bilingual day title, with paired blank or bilingual summaries.
+They produce empty stop arrays and no placeholder event or clock. Empty route
+headers may hold artwork/readings only when the matching base day is also empty.
+Partial events and orphan schedules still fail validation. Scheduling stays
+unavailable until genuine itinerary constraints are prepared.
+
+Private Drive/Docs booking evidence and checklist confirmation references remain
+in the complete source and preservation baseline. Unrestricted public projection
+excludes those generic document links and references. The existing explicit
+public-flight opt-in continues to govern passenger ticket links and booking codes;
+it does not authorize financial metadata or change document sharing permissions.
+
 ## Reader and service packages
 
 `workbook-normalized-reader.cjs` resolves every content leaf from current entity

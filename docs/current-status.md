@@ -1,3 +1,56 @@
+## PNG7 prepared-source activation, 6 December 2026
+
+This release-owner chat owns PNG7 integration, starting from local8232f38. Sheets
+now contains the reviewed prepared source for14–18January2027: three flight
+records/six passengers preserved, three existing watercolor assets referenced,
+20 bilingual questions in two banks and six optional reading guides. Five days
+retain empty stop arrays, no invented meals, transport, facial appointments or
+sightseeing. Only ten previously blank bilingual day-title cells gained Penang/
+槟城. Exact201bounded physical row patches plus new hidden owner-protected Source
+layout reread correctly; all110typed tables,287populated logical cells,50stable
+row IDs, original Start/protections and private booking metadata were preserved.
+Registry trip type and reviewed service route were changed together; their exact
+readback matches the candidate. Manifest pin:
+9d6a2e75fdd522f541edacb49b1beb81f09ba22e4911bc914cf8893b8f1518fe.
+
+Fresh authenticated PDF retrieval/hash/text review matches SQ14214January,
+TR42415January and TR42518January, including all recorded Scoot seats. SQ142seats,
+Scoot baggage allowance and Leslie/Emily's return flight remain unverified/absent;
+no values were invented. Three linked PDFs retain existing anyone-with-link edit
+permissions. Standard passenger ticket links/references retain the established
+public-flight opt-in. Generic private Drive/Docs booking/checklist evidence links,
+checklist references and financial metadata remain source-only; no sharing was
+expanded or changed. This does not claim those ticket PDFs are privately shared.
+
+Google feed v48 and quiz v13 now use the current reader validators while their
+original handlers, manifests/scopes and family-history gates remain intact. The
+reviewed preservation baseline was installed in the existing private state folder;
+registerPreparedTrips connected only missing PNG7 and its draft allowance was
+removed. Registry-driven quiz enrollment verifies two ten-question banks and four
+participants; existing result rows/formulas/hashes and properties are unchanged.
+No quiz answer, fake score or reset was made. Temporary helpers are removed;
+authenticated owner editor v45 and immutable family editor v43 are unchanged.
+The temporary quiz setup used the existing expiring secret-capability pattern,
+not an unverified claim of caller email or an extra owner authorization step.
+
+Fresh public production-input reads validate Japan, China and PNG7. PNG7's feed
+matches the reviewed public candidate; live revision:
+19e6a74c5b369da872ec01f7c0727ead2b1fe7399428da36d5fcde450c098c6b.
+Served localhost checks cover both languages, all five empty days, flights on
+14/15/18January, all three bookings, six accessible readings/two quiz choices,
+20questions, banner files and existing Expenses behavior on all routes. All131
+Node24regression files and release-wrapper checks passed in342seconds. Browser
+visual geometry remains unverified under the established debugging restriction.
+Private source, exact readback, independent review and service receipts:
+website/.private/png7-activation-20261206/. Preview:
+http://127.0.0.1:8082/penang7/.
+
+No Cloudflare publication or production push. This task's explicit publish/deploy
+instruction requirement overrides inactivity publication. Google source/feed
+activation is complete; the website code release remains local until Leslie
+says publish/deploy. Other chats should propose patches rather than duplicate
+these shared writes. No background monitoring is claimed.
+
 ## PR13 shared-expenses integrated locally, 6 December 2026
 
 Release owner merged exact feature commit b321e258b24a2237b025c22f842fb3e5ff8aa32b
