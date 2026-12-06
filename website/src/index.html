@@ -781,6 +781,14 @@
 .expense-summary select{width:auto;font-size:var(--text-support)}
 .expense-tabs{display:flex;gap:8px;margin-bottom:12px}
 .expense-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-width:0;background:var(--card);border-color:var(--border);color:var(--muted);border-radius:10px;box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 5%,transparent)}
+@media(max-width:420px){.expense-tabs{gap:4px}.expenses-view .expense-tabs button{padding-inline:6px}.expense-tabs .expense-tab-icon{display:none}}
+.expense-settings{border:1px solid var(--border);border-radius:12px;background:var(--card);padding:12px}
+.expense-settings label{display:grid;gap:4px;margin:6px 0;min-width:0;font-size:var(--text-support)}
+.expense-settings input:not([type=checkbox]):not([type=hidden]){font:inherit;line-height:var(--leading-body);color:var(--ink);background:var(--paper);width:100%;min-width:0;max-width:100%;border:1px solid var(--border);border-radius:8px;padding:6px 8px;min-height:var(--action-size-nav)}
+.expense-settings .expense-field-pair{gap:8px}
+.expense-settings fieldset{min-width:0;border:1px solid var(--border);border-radius:8px;padding:8px;margin:8px 0}
+.expense-settings legend{font-size:var(--text-support);font-weight:var(--weight-medium)}
+.expense-settings .expense-muted{margin:4px 0 8px}
 .expense-tab-icon{width:17px;height:17px;flex:none}
 .expense-tabs button:hover{background:color-mix(in srgb,var(--primary) 8%,var(--card));color:var(--ink)}
 .expense-tabs button[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 2px 5px color-mix(in srgb,var(--primary) 18%,transparent)}

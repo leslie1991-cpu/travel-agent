@@ -125,6 +125,34 @@ They also execute the generated server engine without Node or native
 `structuredClone`. These tests do not prove actual Google deployment or a
 two-browser authenticated save.
 
+## Personal trip expense defaults
+
+The separate Settings button stores defaults for the selected profile and trip
+on this device. The three Expenses, Balances and People buttons remain. Settings
+do not change the shared ledger, its revision or financial audit, and are not
+account-synchronized. With unavailable browser storage, session-only defaults are
+labelled and retained while the app controller is used.
+
+Users can choose whether to enter amounts in SGD or a supported trip currency,
+a usual payer, equal splitting per person or family, the preferred Mastercard or
+Visa network, and a processing fee from0% to100% with at most two decimal places.
+The starting fee remains3.25%. SGD entries are direct SGD totals; foreign entries
+use the selected rate and fee. The balance display currency is independent.
+
+For money-changer cash, select a fixed rate and enter SGD per one FCY unit
+(for example1JPY=0.008SGD);0% fee is allowed. Fixed positive rates accept up to
+eight decimal places and are stored by currency. They become manual expense
+snapshots and never refresh automatically. An individual expense can override
+any default. Settings changes affect new expenses only; reopening an old expense
+retains its original rate and fee. Existing finalized/manual entries, balances
+and recorded repayments are never rewritten by a preferences save or reset.
+
+Stored preferences are validated separately from ledger data. Malformed values
+fall back to safe defaults, unknown/removed payers fall back to the active profile
+or roster, and conflicting changes in another tab are detected before save.
+Language refresh retains unsaved settings input. Reset restores the original
+expense defaults for only this profile and trip.
+
 ## Daily Mastercard / Visa rates
 
 The shared page requests `getExpenseRates(trip, currency, date, provider)` with
