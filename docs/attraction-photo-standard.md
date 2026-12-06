@@ -9,8 +9,10 @@ meals, hotels, flights and transfers do not require attraction photos.
 ## Compact card description
 
 On every attraction timeline card, with or without a photo, show the existing bilingual `guide.about` text
-between the title and estimated duration. Use a quiet supporting-text line and
-keep the approved photo, title and duration hierarchy. Prefer one concise sentence
+below the shared title-and-duration row. Keep the disclosure arrow at the card's
+trailing edge and the clock/duration together on one line beside the title.
+Allow long titles to wrap without clipping or shrinking their text. Use a quiet
+supporting-text line below that row. Prefer one concise sentence
 from Sheets; do not generate, truncate or hardcode a trip description in the
 renderer. Natural wrapping is allowed at narrow widths; never clip text or add
 horizontal scrolling to force one line. Missing descriptions produce no blank

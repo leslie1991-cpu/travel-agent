@@ -17,7 +17,11 @@ Google Sheets remains the source. `overview.timelineTiming: "planned"` opts the
 stops must then have timing data too; do not remove this flag to evade a failure.
 An activity overlay has `timing: {start: "14:00", minutes: 90}`. Times are local
 `HH:MM`; durations are positive safe-integer minutes within the same date.
-The renderer shows a common time pill and compact clock/duration line. Replace
+The renderer shows a common time pill. Activity cards keep the title and compact
+clock/duration together in one row, with the disclosure arrow at the trailing
+edge. Long titles may wrap; the clock and duration stay together. Supporting
+descriptions follow underneath. Apply this shared layout across trips, languages
+and themes, preserving edit-control space and existing photos. Replace
 repeated Planned / 计划时间 captions with source-backed booking status: Booked /
 已预订, Booking required / 需要预订, or No booking required / 无需预订.
 Optional / 可选 follows the status. Preserve meaningful partial, cancelled and

@@ -1,3 +1,16 @@
+## Compact activity headings, 6 December 2026 — local
+
+Leslie requested the disclosure arrow at the far end and the clock/duration
+beside the title to reduce card height. The shared activity summary now fills
+its available width, keeps the duration together in the heading row and places
+supporting descriptions underneath. Long titles wrap without clipping; photos,
+source content, native disclosures and reserved edit-control space remain.
+Applies across trips, both languages and themes. No Sheet/service changes or
+deployment. Renderer regressions and 184 served-summary DOM checks across
+eight China days in both languages/themes passed; Day 1 retains its 45-minute
+duration beside the title. No new design-gate findings; Chat 2 is unchanged.
+Browser geometry remains unverified under the existing device policy.
+
 ## Walking allowances restored on revised days, 6 December 2026 — local
 
 China's eight revised days showed Walking estimate missing because the renderer

@@ -122,13 +122,15 @@
  .timed-stop-card{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:14px}
  .timed-stop-card>summary{display:flex;align-items:center;gap:.65rem;list-style:none;padding:.6rem;cursor:pointer}
  .timed-stop-card>summary::-webkit-details-marker{display:none}
- .timed-stop-card>summary:after{content:'›';margin-left:0;font-size:var(--icon-control)}
+ .timed-stop-card>summary:after{content:'›';margin-inline-start:auto;font-size:var(--icon-control)}
  .timed-stop-card[open]>summary:after{transform:rotate(90deg)}
  .timed-stop-card>summary img{width:clamp(70px,21vw,110px);aspect-ratio:4/3;object-fit:cover;border-radius:8px;flex:none}
  .timed-stop-card h3{margin:0 0 .2rem}
- .timed-stop-card .stop-description{display:block;margin:0 0 .25rem;font-size:var(--text-support);font-weight:var(--weight-normal);line-height:var(--leading-label);color:var(--muted);white-space:normal}
+ .stop-heading{display:flex;align-items:center;gap:.5rem}
+ .stop-heading>h3{flex:1;min-width:0;margin:0}
+ .timed-stop-card .stop-description{display:block;margin:.2rem 0 0;font-size:var(--text-support);font-weight:var(--weight-normal);line-height:var(--leading-label);color:var(--muted);white-space:normal}
  .stop-duration .line-icon{width:1em;height:1em;flex:none}
- .timed-stop-card .stop-duration{display:flex;align-items:center;gap:.3em;font-size:var(--text-support);color:var(--muted)}
+ .timed-stop-card .stop-duration{display:inline-flex;align-items:center;gap:.3em;flex:none;white-space:nowrap;font-size:var(--text-support);color:var(--muted)}
  .timed-stop-body{padding:0 .65rem .65rem}
  .attraction-guide{margin:.5rem 0 0;font-size:var(--text-main);line-height:var(--leading-body)}
  .attraction-guide .guide-section{margin:0;padding:0;border:0;border-radius:0;border-block-start:1px solid var(--border);background:transparent}
@@ -284,7 +286,7 @@
   .illustrated-header::after{background:linear-gradient(90deg,color-mix(in srgb,var(--paper) 54%,transparent),color-mix(in srgb,var(--paper) 43%,transparent) 56%,transparent 92%)}
  }
  .grouped-pin{border-radius:13px;font-size:var(--text-micro)}
- .stop-copy{flex:0 1 auto;min-width:0}
+ .stop-copy{flex:1;min-width:0}
  .timed-stop-card>summary .stop-card-time{display:block;margin:0 0 .25rem;color:var(--muted);font-size:var(--text-label);line-height:var(--leading-heading);font-variant-numeric:tabular-nums}
  .timed-stop-card>summary:after{flex:none}
  .timed-stop.stop .timed-stop-card{margin:0;padding:0}
@@ -3065,9 +3067,9 @@ function timedStop(title,label,body,{schedule,photo,description,flight=false,typ
  return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+(tools?'<div class="schedule-card">'+tools:'')+
   '<details class="timed-stop-card"><summary class="compact-row">'+image(photo)+
   '<span class="stop-copy">'+(!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
-  '<h3>'+esc(title)+'</h3>'+
-  (description?'<span class="stop-description">'+esc(widgetSubtext(description))+'</span>':'')+
+  '<span class="stop-heading"><h3>'+esc(title)+'</h3>'+
   (duration?'<span class="stop-duration">'+lineIcon('clock')+'<span>'+esc(duration)+'</span></span>':'')+
+  '</span>'+(description?'<span class="stop-description">'+esc(widgetSubtext(description))+'</span>':'')+
   '</span></summary><div class="timed-stop-body">'+body+'</div></details>'+(tools?'</div>':'')+'</div>';
 }
 function simpleDay(day){
