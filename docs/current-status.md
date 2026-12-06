@@ -13,11 +13,15 @@ remain protected. Old source tables/manifests stay byte-compatible: the optional
 Unscheduled column appears only when used. No baseline reset or migration occurs.
 This supersedes the retained-time Revert behavior recorded below.
 
-Nineteen focused Node 24 suites pass, including renderer, editor/bridge, schema,
+Twenty-two focused Node 24 suites pass, including renderer, editor/bridge, schema,
 compact roundtrip, route planning, transaction/Undo, preservation and design. Four
 served-preview Guanyue DOM cases pass across both languages/themes, preserving
 the actual source; restored untimed state is checked on a clone. Independent
-review is pending at the frozen commit. Private evidence is under
+review approved frozen implementation `0e4b179` for the current CN4 compact
+structural path, independently reproducing four suites. The synthetic normalized
+demo adapter still has only scheduled/skipped states; untimed support is not
+claimed for that separate adapter. Current family access requires structural mode.
+Private evidence is under
 `website/.private/untimed-revert-20261206/`. No source,
 schedule or history write and no Google activation have occurred for this task.
 Before enabling real untimed saves, coordinate all validating editor/feed/quiz/food
