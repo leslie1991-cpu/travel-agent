@@ -357,3 +357,7 @@ flags instead of repeated Planned labels. Optional follows the status. Unknown
 requirements display Booking status missing; free admission is not evidence of
 no reservation. Preserve times and meaningful partial/cancelled/pending states.
 See [the timeline standard](../docs/day-timeline-standard.md).
+
+Widget subtext omits trailing English full stops and Chinese sentence-ending
+full stops. Keep punctuation inside descriptions and preserve the source text;
+apply this display rule to the shared activity summary, including skipped cards.

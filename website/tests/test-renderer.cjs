@@ -68,7 +68,7 @@ function renderer(functions, additions = {}, language = 'en') {
   context.flightCheckInStates=new Map();
   context.hotelExchangeRates = { date: '2099-01-01', rates: { SGD: 1, JPY: 100, KWD: 0.25 } };
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['decodeHotelExchangeRates','hotelNightlySgd','hotelExchangeRateLabel','scheduleEditorUrl','scheduleStopDate','scheduleDateSupported','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'stopBookingCaption', 'bookedFlightForStop', 'bookingStayPeriods', 'bookedHotelForStop', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['decodeHotelExchangeRates','hotelNightlySgd','hotelExchangeRateLabel','scheduleEditorUrl','scheduleStopDate','scheduleDateSupported','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'widgetSubtext', 'stopBookingCaption', 'bookedFlightForStop', 'bookingStayPeriods', 'bookedHotelForStop', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -1863,7 +1863,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.match(summary,/src="\/images\/example\/photo.webp"/);
   assert.match(summary,lang==='en'?/alt="Garden pond"/:/alt="花园池塘"/);
   assert.doesNotMatch(summary,/art.webp/);
-  const description=lang==='en'?'A historic garden beside the river.':'河边的历史园林。';
+  const description=lang==='en'?'A historic garden beside the river':'河边的历史园林';
   assert.ok(summary.indexOf('</h3>')<summary.indexOf('class="stop-description"'));
   assert.ok(summary.indexOf('class="stop-description"')<summary.indexOf('class="stop-duration"'));
   assert.match(html,/\.stop-copy\{flex:0 1 auto;min-width:0\}/,'Attraction copy keeps its natural width so the chevron follows the words');

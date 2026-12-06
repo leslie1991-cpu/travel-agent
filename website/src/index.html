@@ -3093,6 +3093,9 @@ function timelineTime(value,caption){
  const time='<time class="rail-time" datetime="'+esc(value)+'">'+esc(formatTimes(value))+'</time>';
  return caption?'<p class="journey-time">'+time+'<span>'+esc(caption)+'</span></p>':time;
 }
+function widgetSubtext(value){
+ return String(value??'').trim().replace(/[.。]+$/u,'');
+}
 function timedStop(title,label,body,{schedule,photo,description,flight=false,type,timingLabel,sourceId,accommodation,editorStop,editorDate}={}){
  const clock=value=>value.replace(/^(0?[1-9]|1[0-2]):([0-5]\d)\s*(am|pm)$/i,(_,hour,minute,period)=>String(Number(hour)%12+(period.toLowerCase()==='pm'?12:0)).padStart(2,'0')+':'+minute);
  label=label.trim().split(/([–-])/).map(clock).join('');
@@ -3110,7 +3113,7 @@ function timedStop(title,label,body,{schedule,photo,description,flight=false,typ
   '<details class="timed-stop-card"><summary class="compact-row">'+image(photo)+
   '<span class="stop-copy">'+(!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
   '<h3>'+esc(title)+'</h3>'+
-  (description?'<span class="stop-description">'+esc(description)+'</span>':'')+
+  (description?'<span class="stop-description">'+esc(widgetSubtext(description))+'</span>':'')+
   (duration?'<span class="stop-duration">'+lineIcon('clock')+'<span>'+esc(duration)+'</span></span>':'')+
   '</span></summary><div class="timed-stop-body">'+body+'</div></details>'+(tools?'</div>':'')+'</div>';
 }
@@ -3705,7 +3708,7 @@ function routeStop(stop,index,day){
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
- if(stop.scheduleState?.skipped){const tools=scheduleStopActions(stop,day.date);return '<div class="skipped-stop-wrap'+(tools?' schedule-card schedule-skipped-card':'')+'" data-event-id="'+esc(stop.sourceId??stop.id??'')+'">'+tools+'<details class="skipped-stop"><summary>'+esc(text(stop.title))+' · '+local('Skipped','已跳过')+'</summary>'+(photo?image(photo,'photo'):'')+readableParagraph(description)+body+'</details></div>';}
+ if(stop.scheduleState?.skipped){const tools=scheduleStopActions(stop,day.date);return '<div class="skipped-stop-wrap'+(tools?' schedule-card schedule-skipped-card':'')+'" data-event-id="'+esc(stop.sourceId??stop.id??'')+'">'+tools+'<details class="skipped-stop"><summary>'+esc(text(stop.title))+' · '+local('Skipped','已跳过')+'</summary>'+(photo?image(photo,'photo'):'')+readableParagraph(widgetSubtext(description))+body+'</details></div>';}
  const groups=first?journeyGroups(route,'before',stop.sourceOrder,journeyCoversTransfer?body:''):'';
  if(journeyCoversTransfer)return groups;
  if(lunch)return groups+(groups?'':routeLeg(stop.leg))+dinnerOptions(lunch,day.date,(photo?image(photo,'photo'):'')+body);
