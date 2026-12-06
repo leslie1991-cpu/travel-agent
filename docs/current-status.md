@@ -1,3 +1,21 @@
+## Day 1 recommendation cleanup, 6 December 2026 — saved and verified
+
+Removed the redundant luggage/lunch/transfer sentence and its Chinese equivalent
+from CN4 `Days!D34:E34`, stable record `context-4805ddbd77d474867fc1`.
+The surrounding pacing advice, hotel early-check-in caveat, itinerary records,
+all other source/public content, protections and seven scheduling records remain.
+Fresh candidate preservation preflight and independent review passed; actual
+cell readback matched the approved candidate. The public feed accepts source
+revision `9bd5e463126ee3f8207713975fc867d2423e3b3f3c5fa4bd31e64e902e60ba21`
+and public revision
+`1fb562120edc6e131c475e1afd4deffeee2aa5801ed2195c6faa45e5d64ebb88`.
+Normal owner v45/feed v48 and their exact original project heads are restored.
+The pinned preview is updated; served Day 1 DOM checks passed in both languages.
+No Cloudflare deployment. Saved the standing rule that recommendations add
+useful choices, adjustments or exceptions instead of narrating scheduled steps.
+Private source, review, feed, restoration and render receipts:
+`website/.private/day1-recommendation-cleanup-20261206/`.
+
 ## Less-scrolling design rule saved, 6 December 2026 — local
 
 Saved Leslie's standing preference for less scrolling and better screen fit in

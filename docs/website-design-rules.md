@@ -67,6 +67,12 @@ both languages and every hotel widget (Leslie, 5 December 2026).
 
 ## Information appears once per widget
 
+Day recommendations must add a useful choice, adjustment or exception. Do not
+narrate luggage drops, meals, transfers or other actions already shown in the
+plan. Keep a genuine constraint with its relevant card instead of repeating it
+as generic advice. For example, omit “drop luggage, have lunch and allow travel
+time” when those steps are already scheduled.
+
 - No repeated information within a widget: show each fact once in its standard
   field, checking the headline, metadata, body, nested disclosures and footer.
   Check meaning in both English and Chinese, not just identical wording. Do not
