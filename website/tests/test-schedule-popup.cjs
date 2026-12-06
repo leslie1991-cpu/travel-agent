@@ -9,7 +9,7 @@ const fn=name=>html.match(new RegExp('^(?:async )?function '+name+'\\([^]*?^\\}'
   let refreshes=0;w.panel=w.document.getElementById('panel');w.local=(en,zh)=>lang==='en'?en:zh;w.lineIcon=()=>'<svg></svg>';w.refreshTripFeed=async force=>{assert.equal(force,true);refreshes++;assert.equal(w.document.querySelector('dialog'),null);assert.equal(w.panel.contains(w.document.activeElement),false,'Feed application must not be deferred by restored pencil focus');};
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;w.panel.querySelector('button').focus();this.dispatchEvent(new w.Event('close'));};
   w.open=()=>{throw Error('Must not open another tab/window');};
-  w.eval(fn('scheduleEditorUrl')+'\n'+fn('openScheduleEditor'));
+  w.eval(fn('scheduleEditorUrl')+'\n'+fn('scheduleEditRecord')+'\n'+fn('openScheduleEditor'));
   const control=w.panel.querySelector('button');control.focus();w.openScheduleEditor(control);
   const popup=w.document.querySelector('dialog'),frame=popup.querySelector('iframe'),url=new URL(frame.src);
   assert.equal(popup.open,true);assert.equal(url.origin,'https://script.google.com');assert.equal(url.searchParams.get('embed'),'1');assert.equal(url.searchParams.get('stop'),'stable-1');assert.equal(url.searchParams.get('intent'),'time');assert.equal(url.searchParams.get('lang'),lang==='en'?'en':'zh');assert.equal(frame.title,'Edit lunch');assert.equal(refreshes,0,'Opening does not save or refresh');

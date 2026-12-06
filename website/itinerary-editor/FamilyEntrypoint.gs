@@ -23,7 +23,7 @@ function doGet(e) {
     if(Object.keys(p).some(key=>!['trip','stop','intent','lang','embed','bridge','parent'].includes(key))||p.embed!==undefined&&p.embed!=='1'||all&&Object.values(all).some(values=>!Array.isArray(values)||values.length!==1))throw Error('invalid_request');
     embedded=p.embed==='1';
     const bridge=p.bridge!==undefined||p.parent!==undefined;
-    if(bridge&&(!embedded||!/^[-a-f0-9]{36}$/.test(p.bridge||'')||!['https://go.emilie-travel.workers.dev','http://127.0.0.1:8082'].includes(p.parent)||!['skip','restore'].includes(p.intent)||typeof p.stop!=='string'||!p.stop))throw Error('invalid_request');
+    if(bridge&&(!embedded||!/^[-a-f0-9]{36}$/.test(p.bridge||'')||!['https://go.emilie-travel.workers.dev','http://127.0.0.1:8082'].includes(p.parent)||!['time','skip','restore'].includes(p.intent)||typeof p.stop!=='string'||!p.stop))throw Error('invalid_request');
     const trip=p.trip;
     if(typeof trip!=='string'||!/^[a-z][a-z0-9-]{0,79}$/.test(trip))throw Error('invalid_request');
     const properties=editorScheduleAccess_(trip),book=editorBook_(trip);

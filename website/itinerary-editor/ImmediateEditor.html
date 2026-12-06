@@ -19,7 +19,7 @@ const trip=<?!= JSON.stringify(trip) ?>;
 const text={en:{title:'Adjust schedule',intro:'Save linked time changes together. Meals, travel and fixed bookings are checked before anything changes. Day moves and skips need prepared replacement routes.',day:'Day',move:'Move to day',skip:'Skip for everyone',restore:'Restore for everyone',add:'Add to day',skipped:'Skipped for everyone',candidate:'Dates reflect prepared availability; all routes and timings are checked on save.',reload:'Reload Sheet',save:'Save changes',retry:'Retry this save',discard:'Reload without retrying',history:'Saved changes',undo:'Undo',start:'Start',minutes:'Minutes',fixed:'Fixed booking or essential transfer',minimum:'Minimum',shortLunch:'Short lunch',relaxedLunch:'Relaxed lunch',reading:'Reading current Sheet…',loaded:'Current Sheet loaded.',saving:'Checking and saving…',saved:'Saved and verified in Sheets.',unknown:'Save not confirmed. Retry keeps the same request ID.',pending:'An unfinished save is stored in this browser. Retry to check its outcome.',storage:'Browser storage is unavailable. Saving is disabled to protect retry recovery.',discardQuestion:'Reload and discard unsaved times? An unconfirmed save may already be in Sheets; it will remain in history.',empty:'No saved changes yet.',changed:'Changes saved. The Sheet has since changed; reload before editing again.'},zh:{title:'调整行程时间',intro:'关联的时间调整会一起保存。写入前会检查用餐、交通和固定预订。跨日移动和跳过活动须先准备替代路线。',day:'日期',move:'移至日期',skip:'全组跳过',restore:'全组恢复',add:'加入行程',skipped:'全组已跳过',candidate:'日期来自已准备的开放时段；保存时仍须检查全部路线和时间。',reload:'重新读取',save:'保存修改',retry:'重试此次保存',discard:'重新读取，不重试',history:'修改记录',undo:'撤销',start:'开始',minutes:'分钟',fixed:'固定预订或必要接送',minimum:'至少',shortLunch:'缩短午餐',relaxedLunch:'悠闲午餐',reading:'正在读取最新表格…',loaded:'已读取最新表格。',saving:'正在检查并保存…',saved:'已保存至表格并回读验证。',unknown:'尚未确认保存结果。重试将保留同一请求编号。',pending:'此浏览器保留了未完成的保存。重试可确认结果。',storage:'无法使用浏览器存储。为确保重试安全，暂时停用保存。',discardQuestion:'重新读取并放弃未保存时间？未确认的保存可能已经写入表格，可在修改记录中查看。',empty:'暂无修改记录。',changed:'修改已保存，但表格随后有更新。请重新读取后再编辑。'}};
 let focusConfig={};try{focusConfig=JSON.parse(document.getElementById('focus-config').textContent||'{}');}catch(_){}
 let focusOpened=false,focusEpoch=0;
-const scheduleBridge=focusConfig.embedded===true&&/^[-a-f0-9]{36}$/.test(focusConfig.bridge||'')&&['https://go.emilie-travel.workers.dev','http://127.0.0.1:8082'].includes(focusConfig.parent)?{started:false,confirmed:false}:null;
+const scheduleBridge=focusConfig.embedded===true&&/^[-a-f0-9]{36}$/.test(focusConfig.bridge||'')&&['https://go.emilie-travel.workers.dev','http://127.0.0.1:8082'].includes(focusConfig.parent)?{started:false,confirmed:false,serial:0,draft:null,epoch:0}:null;
 if(focusConfig.embedded===true)document.documentElement.setAttribute('data-embedded','');
 let lang=focusConfig.lang==='zh'?'zh':'en',model=null,busy=false,blocked=false,drafts={},pending=null,storageOK=true,corrupt=false;
 const el=id=>document.getElementById(id),t=key=>text[lang][key],copy=value=>JSON.parse(JSON.stringify(value));
@@ -82,6 +82,7 @@ function render(){
 function accept(next){const selected=el('day').value;model=next;el('day').replaceChildren();for(const date of [...new Set(next.plan.map(stop=>stop.date))]){const option=document.createElement('option');option.value=date;option.textContent=date;el('day').append(option);}if([...el('day').options].some(option=>option.value===selected))el('day').value=selected;render();}
 function load(force=false,message=''){
  if(!force&&(pending||Object.keys(drafts).length)&&!confirm(t('discardQuestion')))return;
+ if(scheduleBridge){scheduleBridge.draft=null;scheduleBridge.epoch++;}
  busy=true;controls();status(t('reading'));
  google.script.run.withSuccessHandler(next=>{model=next;drafts={};blocked=false;corrupt=false;busy=false;const saved=local.get(key());pending=null;if(saved){try{const request=JSON.parse(saved);if(request.v!==1||request.trip!==trip||typeof request.attempt!=='string')throw Error();pending=request;}catch(_){blocked=true;corrupt=true;status(t('unknown'));}}
   accept(next);if(!scheduleBridge&&!focusOpened&&!pending&&!blocked&&storageOK&&typeof focusConfig.stop==='string'&&focusConfig.stop){focusOpened=true;openFocusedStop(focusConfig.stop,['time','skip','restore'].includes(focusConfig.intent)?focusConfig.intent:'time');}status(!storageOK?t('storage'):corrupt?t('unknown'):pending?t('pending'):message||t('loaded'));controls();bridgeStatus();
@@ -100,14 +101,59 @@ function send(){
   if(!local.remove(key())){blocked=true;status(t('storage'));controls();bridgeStatus();return;}pending=null;drafts={};if(scheduleBridge)scheduleBridge.confirmed=true;load(true,result.currentRevision===result.revision?savedStatus():t('changed'));
  }).withFailureHandler(error=>{busy=false;blocked=true;status((error.message||t('unknown'))+'\n'+t('unknown'));controls();bridgeStatus();}).saveImmediateEditor(sent);
 }
+function bridgeSelection(){
+ const stop=model?.stops.find(item=>item.id===focusConfig.stop),plan=model?.plan.find(item=>item.id===focusConfig.stop);
+ if(!stop||!plan||!stop.canEdit||model.fixed.includes(stop.id)||!Number.isSafeInteger(stop.minimumMinutes)||stop.minimumMinutes<1||stop.minimumMinutes>1439)return null;
+ const canMove=(stop.sourceKind||stop.kind)==='attraction'||!stop.sourceKind&&stop.kind==='flexible';
+ return {stop,plan,canMove};
+}
+function bridgePost(value){
+ window.top.postMessage({v:1,bridge:focusConfig.bridge,trip,stop:focusConfig.stop,supportsUntimed:true,supportsTime:true,...value},focusConfig.parent);
+}
 function bridgeStatus(){
  if(!scheduleBridge)return;
- const state=blocked||pending||!storageOK||!model?'recovery':scheduleBridge.confirmed?'saved':'ready';
- window.top.postMessage({v:1,bridge:focusConfig.bridge,trip,stop:focusConfig.stop,state,supportsUntimed:true},focusConfig.parent);
+ const selected=bridgeSelection(),state=blocked||pending||!storageOK||!model||!selected?'recovery':scheduleBridge.confirmed?'saved':'ready';
+ const extra={};
+ if(state==='ready'&&focusConfig.intent==='time'){
+  const {stop,plan,canMove}=selected;
+  extra.editable={date:plan.date,start:plan.skipped||plan.unscheduled?'':plan.start,minutes:plan.minutes,unscheduled:Boolean(plan.skipped||plan.unscheduled),canMove,minimumMinutes:stop.minimumMinutes};
+  extra.planning=planning();extra.warnings=warningLines(model,{id:stop.id,date:plan.date}).slice(0,8);
+ }
+ bridgePost({state,...extra});
+}
+function bridgeTimeCommand(value){
+ if(focusConfig.intent!=='time')return;
+ const exact=keys=>Object.keys(value).sort().join()===keys.slice().sort().join();
+ if(value.type==='check-schedule-time'){
+  if(!exact(['v','type','bridge','serial','date','start','minutes'])||!Number.isSafeInteger(value.serial)||value.serial<1||value.serial<=scheduleBridge.serial)return;
+  scheduleBridge.serial=value.serial;scheduleBridge.draft=null;const epoch=++scheduleBridge.epoch,serial=value.serial;
+  const selected=bridgeSelection(),fail=times=>bridgePost({state:'checked',serial,valid:false,...(times?{times}:{error:'check_unavailable'})});
+  const validDate=typeof value.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value.date)&&Number.isFinite(Date.parse(value.date))&&new Date(value.date).toISOString().slice(0,10)===value.date;
+  if(!selected||!model||busy||blocked||pending||!storageOK||Object.keys(drafts).length||!validDate||typeof value.start!=='string'||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.start)||!Number.isSafeInteger(value.minutes)||value.minutes<selected.stop.minimumMinutes||value.minutes>1439||!selected.canMove&&value.date!==selected.plan.date){fail();return;}
+  const before=model.sourceRevision,id=selected.stop.id,draft={date:value.date,start:value.start,minutes:value.minutes};
+  google.script.run.withSuccessHandler(result=>{
+   if(epoch!==scheduleBridge.epoch||serial!==scheduleBridge.serial||scheduleBridge.started)return;
+   if(busy||blocked||pending||!storageOK||Object.keys(drafts).length||model.sourceRevision!==before||!result||result.v!==1||result.trip!==trip||result.id!==id||result.minutes!==draft.minutes||result.sourceRevision!==before||!Array.isArray(result.dates)){fail();return;}
+   const times=result.dates.find(day=>day&&day.date===draft.date)?.times;
+   if(!Array.isArray(times)||times.length>1440||times.some(time=>typeof time!=='string'||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))||new Set(times).size!==times.length){fail();return;}
+   if(!times.includes(draft.start)){fail(times);return;}
+   scheduleBridge.draft={...draft,serial,before,kind:selected.plan.skipped?'restore':'time'};
+   bridgePost({state:'checked',serial,valid:true,times,warnings:warningLines(result,{id,date:draft.date}).slice(0,8)});
+  }).withFailureHandler(()=>{if(epoch===scheduleBridge.epoch&&serial===scheduleBridge.serial&&!scheduleBridge.started)fail();}).getImmediateChoices({v:1,trip,before,id,minutes:draft.minutes});
+ }else if(value.type==='save-schedule-time'){
+  if(!exact(['v','type','bridge','serial'])||!Number.isSafeInteger(value.serial))return;
+  const checked=scheduleBridge.draft;
+  if(!checked||value.serial!==checked.serial||!model||model.sourceRevision!==checked.before||busy||blocked||pending||!storageOK||Object.keys(drafts).length||!bridgeSelection()){bridgeStatus();return;}
+  scheduleBridge.started=true;scheduleBridge.draft=null;
+  begin({kind:'apply',operations:[{id:focusConfig.stop,kind:checked.kind,date:checked.date,start:checked.start,minutes:checked.minutes}]});if(!pending)bridgeStatus();
+ }
 }
 function bridgeCommand(event){
  if(!scheduleBridge||scheduleBridge.started||event.source!==window.top||event.origin!==focusConfig.parent)return;
- const value=event.data;if(!value||Object.keys(value).sort().join()!=='bridge,type,v'||value.v!==1||value.type!=='execute-schedule-action'||value.bridge!==focusConfig.bridge)return;
+ const value=event.data;if(!value||typeof value!=='object'||Array.isArray(value)||value.v!==1||value.bridge!==focusConfig.bridge)return;
+ if(value.type==='check-schedule-time'||value.type==='save-schedule-time'){bridgeTimeCommand(value);return;}
+ if(Object.keys(value).sort().join()!=='bridge,type,v'||value.type!=='execute-schedule-action')return;
+ if(focusConfig.intent==='time')return;
  if(!model||busy||blocked||pending||!storageOK){bridgeStatus();return;}
  scheduleBridge.started=true;
  const stop=model.stops.find(item=>item.id===focusConfig.stop),plan=model.plan.find(item=>item.id===focusConfig.stop),intent=focusConfig.intent;

@@ -21,14 +21,35 @@ browser storage continues to block saving safely.
 
 Leslie subsequently clarified that attraction × saves a skip directly. Keep the
 retained card with a dotted border and slightly faded content, plus a visible
-Revert action. Revert restores that same visit to its retained date/time through
-the existing constraints; the pencil still offers checked day/time choices.
+Revert action. Revert brings back that same visit as unscheduled, without an
+active time; the pencil explicitly assigns a checked day/time. Reference timing
+remains available privately for history and Undo.
 These explicit button presses authorize their save without another confirmation.
 The embedded family client accepts only a nonce-bound command from its exact
 allowed top-level parent. GET/iframe load remains read-only. Preserve outbox and
 same-request recovery; show the skipped/restored state only from the validated
 feed after a committed save and fresh editor reread. Never use latest/global Undo
-for a card's Revert or silently choose another slot when its retained slot conflicts.
+for a card's Revert or silently assign a time.
+
+The pencil renders a compact native form synchronously from the current public
+card, before Google responds. Those fields are an unsaved draft. A hidden embedded
+family bridge independently loads fresh source/history, checks the chosen time
+in the background and enables Save only for that exact checked draft. Public page
+data cannot authorize a save. Input edits invalidate prior checks immediately;
+late responses cannot re-enable Save. Skipped/unscheduled cards start with no time.
+Fresh metadata preserves edits already typed while it loads. Meals/rest keep their
+day; fixed records remain read-only. Optional native time suggestions come from
+validated availability. Source-bound revision checks and normal save constraints
+still run, and the same iframe retains acknowledged history, Undo and exact retry.
+A slow/legacy service offers the existing editor without starting a write; an
+uncertain write always keeps the original iframe/outbox. Pinned previews cannot
+save through the native bridge because they cannot refresh authoritative changes.
+
+Availability enumerates only starts within each complete source window and day,
+then prunes guaranteed same-lane overlaps. Every surviving start still runs the
+full constraint/route/endpoint checks. Keep exact choice/warning parity with the
+exhaustive implementation, including planning and parallel branches; do not cache
+source data or replace fresh validation at save.
 
 The separate family package runs as the deployment owner with anonymous access,
 in the existing editor project so both deployments share ScriptLock and history.

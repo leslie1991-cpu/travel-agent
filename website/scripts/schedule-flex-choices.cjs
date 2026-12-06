@@ -6,6 +6,17 @@ const {digest}=require('./itinerary-diff.cjs');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const minute=value=>Number(value.slice(0,2))*60+Number(value.slice(3));
 const clock=value=>String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');
+function candidateStarts(state,rule,day,windows,minutes,id){
+ // Each window must contain the entire visit. Merge START ranges only: joining
+ // adjacent opening windows first could incorrectly bridge a closure.
+ const ranges=windows.map(window=>[Math.max(minute(day.start),minute(window.start)),Math.min(1439-minutes,minute(day.end)-minutes,minute(window.end)-minutes)]).filter(([start,end])=>start<=end).sort((a,b)=>a[0]-b[0]),merged=[];
+ for(const range of ranges){const last=merged.at(-1);if(last&&range[0]<=last[1]+1)last[1]=Math.max(last[1],range[1]);else merged.push(range);}
+ const rules=new Map(state.rules.stops.map(stop=>[stop.id,stop]));
+ const occupied=state.plan.filter(stop=>stop.id!==id&&stop.date===day.date&&!stop.skipped&&!stop.unscheduled&&(!rule.parallelGroup||!rules.get(stop.id).parallelGroup||rules.get(stop.id).parallelGroup===rule.parallelGroup)).map(stop=>[minute(stop.start),minute(stop.start)+stop.minutes]);
+ const starts=[];
+ for(const [first,last] of merged)for(let start=first;start<=last;start++)if(!occupied.some(([from,to])=>start<to&&start+minutes>from))starts.push(start);
+ return starts;
+}
 function choices(rows,trip,id,minutes,{now=Date.now(),publicFlightDetails=false}={}){
  const state=flexible.readState(rows,trip,publicFlightDetails,now),rule=state.rules.stops.find(stop=>stop.id===id),original=state.plan.find(stop=>stop.id===id);
  assert.ok(rule&&original&&!['fixed','transfer'].includes(rule.kind),'Fixed arrangement or unprepared stop is read-only');
@@ -19,8 +30,7 @@ function choices(rows,trip,id,minutes,{now=Date.now(),publicFlightDetails=false}
   const plan=clone(state.plan),stop=plan.find(stop=>stop.id===id);
   Object.assign(stop,{date:day.date,minutes,skipped:false});
   delete stop.unscheduled;
-  for(let start=0;start+minutes<1440;start++){
-   if(!windows.some(window=>minute(window.start)<=start&&start+minutes<=minute(window.end)))continue;
+  for(const start of candidateStarts(state,rule,day,windows,minutes,id)){
    stop.start=clock(start);
    try{
     const candidateWarnings=validateCandidate(plan);

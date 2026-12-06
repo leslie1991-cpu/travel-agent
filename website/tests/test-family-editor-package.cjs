@@ -40,7 +40,8 @@ try{
  rendered=context.doGet({parameter:{trip:'china'}});assert.equal(rendered.frame,null);assert.equal(lastTemplate.embedded,false);
  const beforeReads=reads;for(const e of [{parameter:{trip:'china',embed:'0'}},{parameter:{trip:'china',embed:'1',other:'forged'}},{parameter:{trip:'china',embed:'1'},parameters:{trip:['china'],embed:['1','1']}}])assert.match(context.doGet(e).html,/unavailable/);assert.equal(reads,beforeReads);
  const bridge={trip:'china',stop:'museum',intent:'skip',embed:'1',bridge:'a'.repeat(36),parent:'https://go.emilie-travel.workers.dev'};rendered=context.doGet({parameter:bridge});assert.equal(rendered.frame,'allowall');assert.equal(lastTemplate.bridgeToken,bridge.bridge);assert.equal(lastTemplate.parentOrigin,bridge.parent);
- const bridgeReads=reads;for(const patch of [{embed:undefined},{parent:'https://evil.invalid'},{bridge:'short'},{intent:'time'},{stop:''}])assert.match(context.doGet({parameter:{...bridge,...patch}}).html,/unavailable/);assert.equal(reads,bridgeReads,'Rejected bridges never read source');
+ rendered=context.doGet({parameter:{...bridge,intent:'time'}});assert.equal(rendered.frame,'allowall');assert.equal(lastTemplate.initialIntent,'time','Time bridge GET stays read-only and embedded');
+ const bridgeReads=reads;for(const patch of [{embed:undefined},{parent:'https://evil.invalid'},{bridge:'short'},{intent:'unknown'},{stop:''}])assert.match(context.doGet({parameter:{...bridge,...patch}}).html,/unavailable/);assert.equal(reads,bridgeReads,'Rejected bridges never read source');
  // google.script.run bypasses doPost, so every public method independently
  // validates its shape/trip and replaces private implementation errors.
  const direct=vm.createContext({Utilities:{newBlob:text=>({getBytes:()=>Array.from(Buffer.from(text))})}});

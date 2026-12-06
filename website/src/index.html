@@ -514,6 +514,17 @@
  .schedule-editor-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--border)}
  .schedule-editor-heading h2{font-size:var(--text-main);margin:0}
  .schedule-editor-frame{display:block;width:100%;height:min(620px,calc(100dvh - 84px));border:0;background:var(--paper)}
+ .schedule-editor-frame[hidden],.schedule-quick-form[hidden]{display:none}
+ .schedule-quick-form{padding:12px 16px}
+ .schedule-quick-form h3{font-size:var(--text-main);margin:0 0 12px}
+ .schedule-quick-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .schedule-quick-fields label{font-size:var(--text-caption);color:var(--muted)}
+ .schedule-quick-fields input{display:block;width:100%;min-width:0;margin-top:4px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;color:var(--ink);background:var(--paper)}
+ .schedule-quick-status{font-size:var(--text-caption);color:var(--muted);margin:12px 0}
+ .schedule-quick-actions{display:flex;flex-wrap:wrap;gap:8px}
+ .schedule-quick-actions button{font:inherit;font-size:var(--text-caption);border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:var(--ink);background:var(--paper);cursor:pointer}
+ .schedule-quick-actions button:disabled{opacity:.6;cursor:default}
+ .schedule-quick-form details{font-size:var(--text-caption);margin:8px 0}
  .schedule-stop-tools[data-schedule-tools="time"]+.timed-stop-card .stop-heading{padding-inline-end:42px}
  .schedule-skipped-card{border-style:dotted}
  .schedule-skipped-card>.timed-stop-card{opacity:.78}
@@ -2073,10 +2084,75 @@ function scheduleStopDate(id,date){
  for(const routes of [tripData.sections.route,tripData.sections.arrival])for(const [date,route]of Object.entries(routes??{}))if((route.stops??[]).some(stop=>(stop.sourceId??stop.id)===id)||route.lunch?.id===id||route.dinner?.id===id||(route.journey??[]).some(group=>(group.meals??[]).some(meal=>meal.id===id)))matches.add(date);
  return matches.size===1?[...matches][0]:undefined;
 }
+function scheduleEditRecord(id){
+ for(const day of tripData.days??[]){
+  const route=tripData.sections.route?.[day.date]??tripData.sections.arrival?.[day.date];
+  const overlay=route?.stops?.find(stop=>(stop.sourceId??stop.id)===id),canonical=day.stops?.find(stop=>stop.id===id);
+  let stop=overlay?{...canonical,...overlay}:canonical;
+  if(!stop){stop=[route?.lunch,route?.dinner,...(route?.journey??[]).flatMap(group=>group.meals??[])].find(stop=>stop?.id===id);}
+  if(!stop?.timing)continue;
+  return {date:day.date,start:stop.scheduleState?.skipped||stop.scheduleState?.unscheduled?'':stop.timing.start,minutes:stop.timing.minutes,title:text(stop.title),canMove:/attraction|visit|sightseeing|shopping|景点|景點|参观|參觀|游览|遊覽|购物|購物/i.test([stop.type].flat().join(' '))};
+ }
+ return null;
+}
+function openQuickScheduleEditor(control,record){
+ const token=crypto.randomUUID(),editor=openScheduleEditor(control,token);if(!editor)return;
+ const {dialog,frame}=editor,id=control.dataset.scheduleStop,tripKey=activeTrip.key,canRefresh=Boolean(tripFeedContext());
+ const form=document.createElement('form');form.className='schedule-quick-form';
+ const name=document.createElement('h3');name.textContent=record.title;form.append(name);
+ const fields=document.createElement('div');fields.className='schedule-quick-fields';
+ const input=(caption,type,value)=>{const label=document.createElement('label'),field=document.createElement('input');label.textContent=caption;field.type=type;field.value=value;field.required=true;label.append(field);fields.append(label);return field;};
+ const date=input(local('Date','日期'),'date',record.date),start=input(local('Start','开始时间'),'time',record.start),minutes=input(local('Minutes','分钟'),'number',record.minutes);date.disabled=!record.canMove;minutes.min='1';minutes.max='1439';minutes.step='1';
+ const suggestions=document.createElement('datalist');suggestions.id='schedule-time-suggestions';start.setAttribute('list',suggestions.id);form.append(fields,suggestions);
+ const status=document.createElement('p');status.className='schedule-quick-status';status.setAttribute('role','status');status.textContent=local('Loading availability…','正在读取可用时段…');form.append(status);
+ const notes=document.createElement('details'),notesTitle=document.createElement('summary'),notesBody=document.createElement('ul');notes.hidden=true;notesTitle.textContent=local('Planning notes','规划提示');notes.append(notesTitle,notesBody);form.append(notes);
+ const actions=document.createElement('div');actions.className='schedule-quick-actions';
+ const save=document.createElement('button');save.type='submit';save.textContent=local('Save','保存');save.disabled=true;
+ const cancel=document.createElement('button');cancel.type='button';cancel.textContent=local('Cancel','取消');cancel.addEventListener('click',()=>dialog.close());
+ const recovery=document.createElement('button');recovery.type='button';recovery.textContent=local('Open editor','打开编辑器');recovery.hidden=true;
+ const undo=document.createElement('button');undo.type='button';undo.textContent=local('Undo / recent edits','撤销／最近修改');undo.hidden=true;
+ actions.append(save,cancel,recovery,undo);form.append(actions);dialog.insertBefore(form,frame);frame.hidden=true;
+ let source,origin,ready=false,serial=0,validSerial=0,timer,started=false,done=false,touched=false,checkedKey='',requestKey='';
+ const draftKey=()=>JSON.stringify([date.value,start.value,minutes.value]);
+ const fieldsValid=()=>/^\d{4}-\d\d-\d\d$/.test(date.value)&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(start.value)&&Number.isSafeInteger(Number(minutes.value))&&Number(minutes.value)>=Number(minutes.min)&&Number(minutes.value)<=1439;
+ const queue=()=>{clearTimeout(timer);serial++;validSerial=0;checkedKey='';save.disabled=true;if(started||done)return;if(!ready){status.textContent=local('Loading availability…','正在读取可用时段…');return;}if(!fieldsValid()){status.textContent=local('Choose a start time and duration.','请选择开始时间及所需分钟。');return;}status.textContent=local('Checking this time…','正在检查此时段…');const current=serial;timer=setTimeout(()=>{if(dialog.isConnected&&!started&&!done){requestKey=draftKey();source.postMessage({v:1,type:'check-schedule-time',bridge:token,serial:current,date:date.value,start:start.value,minutes:Number(minutes.value)},origin);}},250);};
+ for(const field of [date,start,minutes])field.addEventListener('input',()=>{touched=true;queue();});
+ const reveal=()=>{clearTimeout(timer);form.hidden=true;frame.hidden=false;};
+ recovery.addEventListener('click',()=>{if(!source&&!started){const target=new URL(frame.src);target.searchParams.delete('bridge');target.searchParams.delete('parent');frame.src=target.href;}reveal();});undo.addEventListener('click',reveal);
+ const receive=event=>{
+  const value=event.data;if(!dialog.isConnected||!value||value.v!==1||value.bridge!==token||value.trip!==tripKey||value.stop!==id||!/^https:\/\/n-[a-z0-9-]+-script\.googleusercontent\.com$/.test(event.origin)||!event.source)return;
+  if(source&&(event.source!==source||event.origin!==origin))return;
+  if(!['ready','checked','saved','recovery'].includes(value.state)||value.supportsTime!==true)return;
+  if(!source){if(value.state!=='ready'&&value.state!=='recovery')return;source=event.source;origin=event.origin;}
+  if(value.state==='recovery'){ready=false;save.disabled=true;status.textContent=local('Check the editor to continue or retry the same save.','请打开编辑器继续操作，或重试同一保存。');recovery.hidden=false;if(started)reveal();return;}
+  if(value.state==='ready'){
+   if(ready||started||done)return;const model=value.editable;
+   if(!model||!/^\d{4}-\d\d-\d\d$/.test(model.date)||!(model.start===''||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(model.start))||!Number.isSafeInteger(model.minutes)||model.minutes<1||model.minutes>1439||!Number.isSafeInteger(model.minimumMinutes)||model.minimumMinutes<1||typeof model.canMove!=='boolean')return;
+   ready=true;clearTimeout(loadingTimer);recovery.hidden=true;
+   if(!touched){date.value=model.date;start.value=model.start;minutes.value=model.minutes;}
+   if(!model.canMove)date.value=model.date;date.disabled=!model.canMove;minutes.min=String(model.minimumMinutes);
+   notesBody.replaceChildren();for(const warning of Array.isArray(value.warnings)?value.warnings.filter(item=>typeof item==='string').slice(0,30):[]){const item=document.createElement('li');item.textContent=warning;notesBody.append(item);}notes.hidden=!notesBody.children.length;
+   queue();return;
+  }
+  if(value.state==='checked'){
+   if(!ready||started||done||value.serial!==serial||typeof value.valid!=='boolean')return;
+   suggestions.replaceChildren();for(const time of Array.isArray(value.times)?value.times.slice(0,1440):[])if(typeof time==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)&&Number(time.slice(3))%15===0){const option=document.createElement('option');option.value=time;suggestions.append(option);}
+   if(Array.isArray(value.warnings)){notesBody.replaceChildren();for(const warning of value.warnings.filter(item=>typeof item==='string').slice(0,30)){const item=document.createElement('li');item.textContent=warning;notesBody.append(item);}notes.hidden=!notesBody.children.length;}
+   validSerial=value.valid?serial:0;checkedKey=value.valid?requestKey:'';save.disabled=!value.valid||!canRefresh;status.textContent=value.valid&&!canRefresh?local('This preview cannot refresh saved changes. Saving will work after publication.','此预览无法刷新已保存的修改，发布后可保存。'):value.valid?local('Ready to save','可以保存'):value.error==='check_unavailable'?local('Unable to check. Change a field to retry, or reopen the editor.','暂时无法检查，请修改输入后重试，或重新打开编辑器。'):local('That time does not fit. Choose another time.','此时段不合适，请选择其他时间。');return;
+  }
+  if(value.state==='saved'&&started&&!done){done=true;status.textContent=local('Saved','已保存');save.hidden=true;undo.hidden=false;cancel.textContent=local('Done','完成');for(const field of [date,start,minutes])field.disabled=true;}
+ };
+ window.addEventListener('message',receive);
+ form.addEventListener('submit',event=>{event.preventDefault();if(save.disabled||!ready||started||done||validSerial!==serial||checkedKey!==draftKey()||!fieldsValid()||!canRefresh)return;started=true;clearTimeout(timer);save.disabled=true;for(const field of [date,start,minutes])field.disabled=true;status.textContent=local('Saving…','正在保存…');source.postMessage({v:1,type:'save-schedule-time',bridge:token,serial},origin);});
+ const loadingTimer=setTimeout(()=>{if(!ready&&!done&&dialog.isConnected){status.textContent=local('Google is taking longer to respond. Your entries are kept here.','Google 响应较慢，您输入的内容已保留。');recovery.hidden=false;}},15000);
+ dialog.addEventListener('close',()=>{clearTimeout(timer);clearTimeout(loadingTimer);window.removeEventListener('message',receive);},{once:true});
+ dialog.showModal();(record.start?start:date.disabled?start:date).focus();return editor;
+}
 function openScheduleEditor(control,bridge=null){
  const id=control?.dataset.scheduleStop,intent=control?.dataset.scheduleIntent,url=scheduleEditorUrl(id,intent);
  if(!id||!url)return;
  const existing=document.getElementById('schedule-editor-dialog');if(existing){existing.focus();return;}
+ if(!bridge&&intent==='time'){const record=scheduleEditRecord(id);if(record)return openQuickScheduleEditor(control,record);}
  const target=new URL(url);target.searchParams.set('embed','1');
  if(bridge){target.searchParams.set('bridge',bridge);target.searchParams.set('parent',location.origin);}
  const dialog=document.createElement('dialog');dialog.id='schedule-editor-dialog';dialog.className='schedule-editor-dialog';dialog.setAttribute('aria-labelledby','schedule-editor-title');

@@ -1,3 +1,35 @@
+## Immediate pencil form and background availability, 6 December 2026 - local only
+
+Leslie approved removing the wait before the edit form appears. The pencil now
+renders a compact native date/time/duration form immediately from the displayed
+card. A hidden anonymous family bridge loads fresh source/history and checks
+availability in the background. Drafts typed while loading are preserved. Save
+requires the exact latest checked values and a fresh revision-bound normal source
+transaction; public card data alone never enables writing. Unscheduled/skipped
+cards keep a blank start until explicitly chosen. Meals/rest stay on their day.
+
+Nonce, exact parent origin, pinned Google sandbox source, monotonic check serials,
+one-shot explicit save, durable outbox, exact retry, acknowledgement/readback and
+Undo remain. Uncertain saves reveal the same iframe. Slow/legacy services offer
+the existing editor before any write. Pinned previews cannot save through the
+native form because they cannot refresh real changes. Closing uses the normal
+validated feed refresh and restores the pencil focus.
+
+Availability now prunes impossible start ranges and guaranteed same-lane overlaps
+before full checks. Exact parity with exhaustive enumeration passes including
+warnings, skipped/untimed, planning, meals and fixed parallel/split scenarios.
+A six-stop/two-date fixture reduces whole-plan checks from 1,442 to 787; local Node
+timings are not a measurement of actual Google latency. Fourteen focused Node 24
+suites and 148 served-China-preview pencil DOM cases pass across all eight days,
+both languages and themes, with no source mutation. Browser verification remains
+blocked by device policy. Independent frozen review is pending. Private evidence:
+`website/.private/quick-editor-20261206/`.
+
+No Google activation, source/history write, push or website publication occurred.
+Coordinate the new family bridge/availability package with the pending untimed
+validator and website release. Live website remains `3c3d00f`, family v67;
+all earlier pending owner changes are preserved. Chat 2 has no pending review.
+
 ## Full skipped attraction cards and untimed Revert, 6 December 2026 - local only
 
 Leslie clarified that Guanyue Temple should be a normal attraction card, initially
