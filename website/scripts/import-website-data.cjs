@@ -554,10 +554,14 @@ async function main() {
   recordAudit(auditDirectory, previousData, sourceData, report, options.release ? 'release-staged' : 'local-imported', approval);
 }
 
-function renderPages(data, template) {
+function inlineExpenseScripts(template) {
   // Inline the shared expense modules so published trip pages remain self-contained.
-  if (template.includes('/*EXPENSE_BUNDLE*/')) template = template.replace('/*EXPENSE_BUNDLE*/', () =>
+  return template.replace('/*EXPENSE_BUNDLE*/', () =>
     ['expense-rates.js', 'shared-expenses.js', 'shared-expenses-ui.js'].map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n'));
+}
+
+function renderPages(data, template) {
+  template = inlineExpenseScripts(template);
   assert.ok(template.includes('<!--TRIP_LINKS-->') && template.includes('<!--TRIP_DATA-->') &&
     template.includes('<!--FALLBACK-->'), 'Missing page template placeholders');
   const json = JSON.stringify(data).replaceAll('<', '\\u003c');
@@ -579,4 +583,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { loadSheets, importArguments, importTrip, readRegistry, readArchive, renderPages, sourceDigest, writeGeneratedFiles };
+module.exports = { loadSheets, importArguments, importTrip, readRegistry, readArchive, renderPages, inlineExpenseScripts, sourceDigest, writeGeneratedFiles };

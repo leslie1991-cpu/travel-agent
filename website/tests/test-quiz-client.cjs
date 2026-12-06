@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { check, contracts, clientTimeoutMs } = require('../scripts/check-quiz-client.cjs');
+const { inlineExpenseScripts, renderPages } = require('../scripts/import-website-data.cjs');
 const template = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
 const modelUrl = 'http://127.0.0.1:8081/trips.json';
 const endpoint = 'https://script.google.com/macros/s/syntheticDeploymentId1234567890/exec';
@@ -19,7 +20,7 @@ function fixture() {
   return { registry: [{ key: 'example', href: '/' }, { key: 'another', href: '/another/' }], trips: { example: data, another: structuredClone(data) } };
 }
 function htmlPage(model, trip) {
-  return template.replace('__TRIP_SLUG__', trip).replace('<!--TRIP_DATA-->', () => JSON.stringify(model).replaceAll('<', '\\u003c'));
+  return inlineExpenseScripts(template).replace('__TRIP_SLUG__', trip).replace('<!--TRIP_DATA-->', () => JSON.stringify(model).replaceAll('<', '\\u003c'));
 }
 function response(body, { status = 200, cors = '*', location } = {}) {
   return new Response(JSON.stringify(body), { status, headers: {
@@ -88,6 +89,25 @@ async function main() {
   }
   assert.doesNotMatch(JSON.stringify(report), /Synthetic player|question-|Question bank|active-theme|retained-theme|user_content_key|script.google|"answers"|"rows"|fingerprint/,
     'Output contains only safe aggregate findings, never quizzes, results, URLs or personal content');
+
+  const renderedModel = fixture();
+  for (const trip of Object.values(renderedModel.trips)) Object.assign(trip, { days: [], sections: { ...trip.sections, route: {}, arrival: {} } });
+  const rendered = [...renderPages(renderedModel, template).values()];
+  assert.ok(rendered.every(html => !html.includes('/*EXPENSE_BUNDLE*/') && html.includes('function createExpenseRates()')));
+  report = await harness(renderedModel, undefined, { mutateHtml: (_, trip) => rendered[renderedModel.registry.findIndex(entry => entry.key === trip)] }).run();
+  assert.equal(report.readyForSaveTest, true, 'Actual rendered pages with all three inlined expense modules match the trusted client');
+  assert.equal(inlineExpenseScripts(inlineExpenseScripts(template)), inlineExpenseScripts(template), 'Already inlined templates remain unchanged');
+  const expenseScript = /(<script data-shared-expenses>)[\s\S]*?(<\/script>)/;
+  for (const mutateHtml of [
+    html => html.replace(expenseScript, '$1/*EXPENSE_BUNDLE*/$2'),
+    html => html.replace('function createExpenseRates() {', 'function createExpenseRates() { /* stale expense module */'),
+    html => html.replace(expenseScript, '$1throw Error("remote-expense-code-must-never-execute");$2')
+  ]) {
+    report = await harness(undefined, undefined, { mutateHtml }).run();
+    assert.equal(report.readyForSaveTest, false);
+    assert.ok(report.trips.every(trip => trip.findings.includes('served_client_mismatch') && trip.embeddedModelMatches),
+      'Raw placeholders, stale expense modules and tampered expense scripts cannot pass the served-client check');
+  }
 
   const missing = fixture();
   for (const data of Object.values(missing.trips)) { delete data.sections.overview.quiz.sync; delete data.sections.overview.dataFeed; }

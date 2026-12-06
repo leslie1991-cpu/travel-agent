@@ -41,6 +41,16 @@ Served localhost checks cover both languages, all five empty days, flights on
 20questions, banner files and existing Expenses behavior on all routes. All131
 Node24regression files and release-wrapper checks passed in342seconds. Browser
 visual geometry remains unverified under the established debugging restriction.
+The final served quiz preflight also passes all three trips: exact generated
+client/embedded-model parity, live catalog fingerprints, protocol and CORS. It
+initially compared the raw template before Expenses module inlining; factored
+that existing expansion into one canonical helper shared by renderer/verifier.
+The repair retains exact script comparison and rejects stale/tampered/external
+scripts. Independent checks found nine rendered pages byte-identical. Focused
+quiz/schema/export/plan tests and the complete release wrapper passed afterward;
+the131-file suite was not needlessly repeated for this verifier-only refactor.
+No actual personal quiz save or real-browser visual check is claimed.
+
 Private source, exact readback, independent review and service receipts:
 website/.private/png7-activation-20261206/. Preview:
 http://127.0.0.1:8082/penang7/.

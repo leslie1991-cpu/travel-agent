@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { inlineExpenseScripts } = require('./import-website-data.cjs');
 
 const ENDPOINT = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/;
 const ID = /^[a-z][a-z0-9-]{0,79}$/;
@@ -26,7 +27,7 @@ const canonical = value => JSON.stringify(value, (_, item) => object(item) ?
 function scripts(html) {
   return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].map(([, attributes, content]) => ({ attributes, content }));
 }
-const trustedScripts = scripts(template).filter(script => !/\bid\s*=\s*["']trip-data["']/i.test(script.attributes));
+const trustedScripts = scripts(inlineExpenseScripts(template)).filter(script => !/\bid\s*=\s*["']trip-data["']/i.test(script.attributes));
 function pageTargets(model, target) {
   if (!Array.isArray(model.registry) || model.registry.length !== Object.keys(model.trips).length) throw Error('invalid_registry');
   const routes = new Map(), used = new Set();
