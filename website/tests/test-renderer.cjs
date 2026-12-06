@@ -68,8 +68,44 @@ function renderer(functions, additions = {}, language = 'en') {
   context.flightCheckInStates=new Map();
   context.hotelExchangeRates = { date: '2099-01-01', rates: { SGD: 1, JPY: 100, KWD: 0.25 } };
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['decodeHotelExchangeRates','hotelNightlySgd','hotelExchangeRateLabel','scheduleEditorUrl','scheduleStopDate','scheduleDateSupported','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['decodeHotelExchangeRates','hotelNightlySgd','hotelExchangeRateLabel','scheduleEditorUrl','scheduleStopDate','scheduleDateSupported','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'stopBookingCaption', 'bookedFlightForStop', 'bookingStayPeriods', 'bookedHotelForStop', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
+}
+
+
+// Timeline booking captions require explicit metadata, never guessed reservations.
+{
+ const tripData={days:[],sections:{route:{},arrival:{},bookingChecklist:{items:[]}}};
+ const ctx=renderer(['stopBookingCaption','stayFor'],{tripData});
+ const before=JSON.stringify(tripData);
+ for(const language of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=language;
+  const expected=language==='en'?['Booked','Booking required','No booking required','Booking status missing','Cancelled','Partially confirmed','Awaiting confirmation']:['已预订','需要预订','无需预订','预订状态缺失','已取消','部分确认','等待确认'];
+  for(const [status,index]of [['confirmed',0],['confirmed_paid',0],['booking_required',1],['waiting_window',1],['pending',1],['not_required',2],['cancelled',4],['partial',5],['pending_confirmation',6]]){
+   assert.equal(ctx.stopBookingCaption({guide:{bookingInfo:{status}}},'2099-01-02'),expected[index]);
+  }
+  for(const stop of [{optional:true},{guide:{visitorInfo:{referenceAdultAdmissionCNY:0}}},{guide:{bookingInfo:{status:'optional'}}}])assert.equal(ctx.stopBookingCaption(stop,'2099-01-02'),expected[3]);
+  // Similarly named checklist items are not evidence of a canonical binding.
+  tripData.sections.bookingChecklist.items=[{id:'other',name:['Temple','寺庙'],date:'2099-01-02',status:'confirmed'}];
+  assert.equal(ctx.stopBookingCaption({title:'Temple'},'2099-01-02'),expected[3]);
+  tripData.sections.bookingChecklist.items=[];
+ }
+ assert.equal(JSON.stringify(tripData),before,'Caption rendering preserves source data');
+ const day={date:'2099-01-02',lodging:'Example hotel',stops:[]};
+ tripData.days=[day];tripData.sections.stays={'Example hotel':{}};
+ const hotel={title:'Example hotel',type:'Accommodation'};
+ const flight={title:'SQ123',type:'Flight'};
+ tripData.sections.bookings={flights:[{date:day.date,number:'SQ123'}]};
+ tripData.sections.bookingChecklist.items=[
+  {record:{kind:'stay',date:day.date,stay:'Example hotel'},status:'confirmed_paid'},
+  {record:{kind:'flight',date:day.date,number:'SQ123'},status:'confirmed'}
+ ];
+ ctx.trip=tripData.days;
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  for(const stop of [hotel,flight])assert.equal(ctx.stopBookingCaption(stop,day.date),lang==='en'?'Booked':'已预订');
+ }
+
 }
 
 // Missing flight times retain the shared date/time slot in both languages.
@@ -916,9 +952,9 @@ function checkContinuousJourney() {
   const search = { ...group, legs: [{ ...group.legs[0], map: 'https://uri.amap.com/search?keyword=example' }] };
   assert.equal(ctx.journeyMap(search), null, 'Never manufacture a combined verified route from an Amap search');
   ctx.document.documentElement.lang = 'en';
-  assert.match(ctx.journeyGroups({ journey: [search] }, 'before', 1), /class="journey-leg-map"[^>]*>Destination search/);
+  assert.match(ctx.journeyGroups({ journey: [search] }, 'before', 1), /class="primary-journey-map"[^>]*>Destination search/);
   ctx.document.documentElement.lang = 'zh-Hans';
-  assert.match(ctx.journeyGroups({ journey: [search] }, 'before', 1), /class="journey-leg-map"[^>]*>目的地搜索/);
+  assert.match(ctx.journeyGroups({ journey: [search] }, 'before', 1), /class="primary-journey-map"[^>]*>目的地搜索/);
   assert.equal(ctx.journeyMap({ legs: [{ ...group.legs[0], map: 'https://www.google.com/maps/' }] }), null);
   const afterLunch={...group,meals:[{id:'meal-before',kind:'lunch',placement:'before',title:['Lunch near the hotel','酒店附近午餐'],timing:{start:'13:00',minutes:60}}]};
   const retained=JSON.stringify(afterLunch);
@@ -929,7 +965,8 @@ function checkContinuousJourney() {
     assert.ok(rendered.includes('<summary>'+heading+'</summary>'),'The journey starts from its preceding meal');
     assert.ok(rendered.includes(language==='en'?'Lunch near the hotel → First Station':'酒店附近午餐 → 第一站'),'The first displayed leg uses the meal context');
     assert.ok(rendered.indexOf('meal-context')<rendered.indexOf('<summary>'+heading),'Lunch renders before the onward journey');
-    assert.doesNotMatch(rendered,/primary-journey-map/,'Do not claim hotel-based directions are from an unselected restaurant');
+    assert.doesNotMatch(rendered,/>Route<|>全程</,'Do not claim hotel-based directions are from an unselected restaurant');
+    assert.equal((rendered.match(/class="primary-journey-map"/g)??[]).length,3,'Each retained reference uses the shared directions action');
     assert.ok(rendered.includes(language==='en'?'Map from Example Hotel':'地图起点：示例酒店'),'Retained directions disclose their actual prepared origin');
     assert.ok(rendered.includes(language==='en'?'Last Station → Example Garden':'末站 → 示例花园'),'Later legs keep their prepared origins');
   }
@@ -1674,7 +1711,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
     const html = ctx.routeStop(stop, 0, { date: '2099-01-01', stops: [stop] });
     assert.match(html, /datetime="14:00"/); assert.match(html, /stop-duration/);
     assert.match(html, lang === 'en' ? /02:00pm/ : />14:00</);
-    assert.match(html, lang === 'en' ? /Planned · Optional/ : /计划时间 · 可选/);
+    assert.match(html, lang === 'en' ? /Booking status missing · Optional/ : /预订状态缺失 · 可选/);
     assert.doesNotMatch(html, /Afternoon|下午/);
     const meal = ctx.journeyMeals(group, 'after');
     assert.match(meal, /datetime="12:00"/); assert.match(meal, /data-timeline-icon="food"/);

@@ -351,3 +351,9 @@ articles remain inside the final reading panel: the second panel on quiz boundar
 days, or the third panel on ordinary days and no-quiz fallbacks. Do not add extra
 top-row controls or lose source content. All controls precede the full-width reading
 panels, so opening one cannot push another button below the text.
+
+Timeline captions use source-backed Booked / Booking required / No booking required
+flags instead of repeated Planned labels. Optional follows the status. Unknown
+requirements display Booking status missing; free admission is not evidence of
+no reservation. Preserve times and meaningful partial/cancelled/pending states.
+See [the timeline standard](../docs/day-timeline-standard.md).

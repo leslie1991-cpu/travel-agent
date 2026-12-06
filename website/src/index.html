@@ -3651,13 +3651,39 @@ function movedStopReferences(day){
  return Object.entries(tripData.sections.route??{}).filter(([date])=>date!==day.date).flatMap(([date,route])=>(route.stops??[])
   .filter(stop=>stop.scheduleState?.originDate===day.date).map(stop=>'<p class="schedule-reference">'+esc(text(stop.title??trip.find(day=>day.date===date)?.stops?.find(source=>source.id===stop.sourceId)?.title))+' · '+local('Moved to ','已移至 ')+esc(date)+'</p>')).join('');
 }
+function stopBookingCaption(stop,date){
+ // Resolve only explicit source metadata or existing canonical booking links.
+ // A free ticket, optional stop, similar name or missing task is not a waiver.
+ const source=canonicalStop(stop,date),day=tripData.days?.find(day=>day.date===date);
+ const stay=day?dayStayForStop(stop,day):null;
+ const flight=bookedFlightForStop(stop,date,source);
+ const links=(tripData.sections.bookingChecklist?.items??[]).filter(item=>{
+  const link=item.record;
+  return link&&(flight?link.kind==='flight'&&link.date===flight.date&&link.number===flight.number:
+   stay?link.kind==='stay'&&link.stay===stay.name&&link.date<=date&&
+    (bookingStayPeriods().find(period=>period.name===stay.name&&period.first.date===link.date)?.last.date??'')>=date:false);
+ });
+ const info=stop.guide?.bookingInfo??source.guide?.bookingInfo;
+ const items=links.length?links:info?[info]:[];
+ let caption=local('Booking status missing','预订状态缺失');
+ if(items.length){
+  const statuses=items.map(item=>String(item.status??'').toLowerCase());
+  if(statuses.every(status=>['confirmed','confirmed_paid','confirmed_unpaid','booked','prepaid','paid'].includes(status)))caption=local('Booked','已预订');
+  else if(statuses.some(status=>['confirmed','confirmed_paid','confirmed_unpaid','booked','prepaid','paid'].includes(status)))caption=local('Partially confirmed','部分确认');
+  else if(statuses.includes('cancelled'))caption=local('Cancelled','已取消');
+  else if(statuses.includes('partial'))caption=local('Partially confirmed','部分确认');
+  else if(statuses.includes('pending_confirmation'))caption=local('Awaiting confirmation','等待确认');
+  else if(statuses.every((status,index)=>(items[index].bookingRequired===false&&!['booking_required','waiting_window','pending','not_booked'].includes(status))||['not_required','no_booking_required','booking_not_required'].includes(status)))caption=local('No booking required','无需预订');
+  else if(items.some(item=>item.bookingRequired===true)||statuses.some(status=>['booking_required','waiting_window','pending','not_booked'].includes(status)))caption=local('Booking required','需要预订');
+ }
+ return caption;
+}
 function routeStop(stop,index,day){
  const source=stop.sourceOrder?day.stops[stop.sourceOrder-1]:null;
  stop={...source,...stop};
  const preparedLunch=tripData.sections.route[day.date]?.lunch,lunch=preparedLunch?.id===stop.sourceId&&stop.meal==='lunch'?preparedLunch:null;
  const {guide,choices,suggestions}=stop;
  const optional=stop.optional??/optional|可选/i.test(text(stop.type)+' '+text(stop.time));
- const timingLabel=stop.timing?(['lunch','dinner'].includes(stop.meal)&&stop.timing.minutes<90?(stop.meal==='lunch'?local('Short lunch','较短午餐'):local('Short dinner','较短晚餐')):local('Planned','计划时间'))+(optional?local(' · Optional',' · 可选'):''):undefined;
  const photo=stopPhoto(stop);
  const warnings=guide?.closureWarnings?.length?'<aside class="closure-warning">'+guideList(local('Closure notices','关闭提示'),guide.closureWarnings)+'</aside>':'';
  const route=tripData.sections.route[day.date];
@@ -3667,6 +3693,8 @@ function routeStop(stop,index,day){
  const identity=canonicalStop({...stop,sourceOrder:stop.sourceOrder??(!route?.stops?.length?index+1:undefined)},day.date);
  const flight=bookedFlightForStop(stop,day.date,identity),hotel=bookedHotelForStop(stop,day.date,identity);
  const attraction=Boolean(photo)||/attraction|visit|shopping|景点|参观|购物/i.test([identity.type,stop.type].flat().join(' '));
+ const matchedStay=dayStayForStop(stop,day);
+ const timingLabel=(stop.meal?text({breakfast:['Breakfast','早餐'],lunch:['Lunch','午餐'],dinner:['Dinner','晚餐']}[stop.meal]):attraction||flight||hotel||matchedStay?stopBookingCaption(stop,day.date):'')+(optional?local(' · Optional',' · 可选'):'');
  const description=attraction&&!flight&&!hotel&&!journeyCoversTransfer?text(guide?.about):undefined;
  const displayGuide=attraction&&!flight&&!hotel&&!journeyCoversTransfer?attractionPhotoGuide(stop):guide;
  const introduction=String(text(guide?.about)??'').trim(),originalNote=String(text(stop.note)??'').trim();
@@ -3681,7 +3709,6 @@ function routeStop(stop,index,day){
  const groups=first?journeyGroups(route,'before',stop.sourceOrder,journeyCoversTransfer?body:''):'';
  if(journeyCoversTransfer)return groups;
  if(lunch)return groups+(groups?'':routeLeg(stop.leg))+dinnerOptions(lunch,day.date,(photo?image(photo,'photo'):'')+body);
- const matchedStay=dayStayForStop(stop,day);
  if(matchedStay)return groups+(groups?'':routeLeg(stop.leg))+timedStop(text(stop.title),text(stop.time),body,{schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules[day.date]?.[index],timingLabel,sourceId:stop.sourceId??stop.id,accommodation:{stay:matchedStay,date:day.date,headline:overnightLabel(trip.findIndex(entry=>entry.date===day.date),{showAmenities:true})}});
  if(hotel&&!(day.lodging&&stayFor(day).bookingHotel))return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop">'+timelineMarker('bed')+'<div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
  return groups+(groups?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?(body?'<div class="timeline-note">'+body+'</div>':''):timedStop(text(stop.title),text(stop.time),body,{
@@ -3778,7 +3805,7 @@ function journeyReferenceLabel(leg){
 function journeyMeals(group,placement,date){
  const route=tripData.sections.route?.[date];
  return (group.meals??[]).filter(meal=>meal.placement===placement).map(meal=>{
-  if(!['lunch','dinner'].includes(meal.kind))return timedStop(text(meal.title),'',readableParagraph(meal.note),{schedule:[meal.timing.start,meal.timing.minutes],type:'food',timingLabel:local('Planned','计划时间')});
+  if(!['lunch','dinner'].includes(meal.kind))return timedStop(text(meal.title),'',readableParagraph(meal.note),{schedule:[meal.timing.start,meal.timing.minutes],type:'food',timingLabel:meal.kind==='breakfast'?local('Breakfast','早餐'):local('Meal','用餐')});
   const prepared=route?.[meal.kind],matched=prepared?.id===meal.id;
   const choices=matched?prepared:{id:meal.id,meal:meal.kind,intro:meal.note,groups:[],timing:meal.timing,suggestedStart:meal.timing.start};
   return dinnerOptions(choices,date,'<p class="meal-context">'+esc(text(meal.title))+'</p>'+(matched&&text(prepared.intro)!==text(meal.note)?readableParagraph(meal.note):''));

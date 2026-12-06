@@ -1,3 +1,16 @@
+## Local timeline booking captions, 6 December 2026
+
+Pending the next publication: replace repeated Planned captions with explicit
+source-backed booking status in the shared timeline, keeping Optional after the
+status. Confirmed canonical flight/stay records show Booked; guide booking
+metadata supplies attraction status. Unlinked checklist names, free admission
+and optionality never imply no reservation. Missing metadata is flagged as
+Booking status missing. Meal labels, time/duration and source data are retained.
+Renderer regression checks passed; visual browser verification remains blocked
+by device policy. No Sheets, Apps Script or live-site changes in this batch.
+The preceding local commits also remove the overview map heading/top gap and
+reuse the shared directions button for destination searches.
+
 ## Website batch published, 6 December 2026
 
 Published `eead881399590f8684a67372a780b94f7fb27bbf` to the existing
