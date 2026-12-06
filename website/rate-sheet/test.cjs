@@ -8,7 +8,7 @@ const clone=value=>JSON.parse(JSON.stringify(value)),rates={mastercard:{JPY:0.00
 let passed=0;
 function test(name,run){try{run();passed++;}catch(error){error.message=name+': '+error.message;throw error;}}
 function harness(options={}){
- const h={properties:{},books:new Map(),created:0,sheetWrites:0,flushes:0,calls:[],triggers:[],locked:false,lockAvailable:true,releases:0,logs:[],frozen:[]};
+ const h={properties:{},books:new Map(),created:0,sheetWrites:0,flushes:0,calls:[],triggers:[],createdSchedules:[],deletedTriggers:[],locked:false,lockAvailable:true,releases:0,logs:[],frozen:[]};
  class Range{
   constructor(sheet,row,col,height=1,width=1){Object.assign(this,{sheet,row,col,height,width});}
   getValues(){return Array.from({length:this.height},(_,r)=>Array.from({length:this.width},(_,c)=>this.sheet.rows[this.row+r-1]?.[this.col+c-1]??''));}
@@ -44,7 +44,7 @@ function harness(options={}){
   if(options.status)status=options.status(url,status);
   return {getResponseCode:()=>status,getContentText:()=>JSON.stringify(data)};
  }
- h.ctx=vm.createContext({Date:Clock,console:{log:value=>h.logs.push(value),warn:value=>h.logs.push(value)},Utilities:{formatDate:value=>new Date(value).toISOString().slice(0,10)},UrlFetchApp:{fetch},PropertiesService:{getScriptProperties:()=>({getProperty:key=>h.properties[key]??null,setProperty:(key,value)=>{h.properties[key]=value;}})},SpreadsheetApp:{create:()=>{h.created++;return book('synthetic-rate-sheet-'+h.created);},openById:id=>{assert.ok(h.books.has(id));return h.books.get(id);},flush:()=>h.flushes++},LockService:{getScriptLock:()=>({tryLock:()=>{if(!h.lockAvailable)return false;assert.equal(h.locked,false);h.locked=true;return true;},releaseLock:()=>{assert.equal(h.locked,true);h.locked=false;h.releases++;}})},ScriptApp:{getProjectTriggers:()=>h.triggers.map(name=>({getHandlerFunction:()=>name})),newTrigger:name=>({timeBased:()=>({everyHours:hours=>({create:()=>{assert.equal(hours,6);h.triggers.push(name);}})})})}});
+ h.ctx=vm.createContext({Date:Clock,console:{log:value=>h.logs.push(value),warn:value=>h.logs.push(value)},Utilities:{formatDate:value=>new Date(value).toISOString().slice(0,10)},UrlFetchApp:{fetch},PropertiesService:{getScriptProperties:()=>({getProperty:key=>h.properties[key]??null,setProperty:(key,value)=>{h.properties[key]=value;}})},SpreadsheetApp:{create:()=>{h.created++;return book('synthetic-rate-sheet-'+h.created);},openById:id=>{assert.ok(h.books.has(id));return h.books.get(id);},flush:()=>h.flushes++},LockService:{getScriptLock:()=>({tryLock:()=>{if(!h.lockAvailable)return false;assert.equal(h.locked,false);h.locked=true;return true;},releaseLock:()=>{assert.equal(h.locked,true);h.locked=false;h.releases++;}})},ScriptApp:{getProjectTriggers:()=>h.triggers.map(name=>({getHandlerFunction:()=>name})),deleteTrigger:trigger=>{const name=trigger.getHandlerFunction();h.deletedTriggers.push(name);h.triggers.splice(h.triggers.indexOf(name),1);},newTrigger:name=>({timeBased:()=>({everyHours:hours=>({create:()=>{assert.equal(hours,24);h.createdSchedules.push(hours);h.triggers.push(name);}})})})}});
  vm.runInContext(source,h.ctx);
  h.workbook=()=>h.books.get(h.properties.RATE_SHEET_ID);
  h.rateRows=()=>h.workbook().getSheetByName('Rates').rows.slice(1);
@@ -132,6 +132,19 @@ test('a mismatched write readback is reported as failure and the lock is release
 test('busy locks prevent workbook creation and release locks after operational failures',()=>{
  const h=harness();h.lockAvailable=false;assert.throws(()=>h.setup(),/running/);assert.equal(h.created,0);assert.equal(h.sheetWrites,0);assert.equal(h.releases,0);
  const b=harness();assert.throws(()=>b.ctx.backfillRequestedRates(),/setup/);assert.equal(b.locked,false);assert.equal(b.releases,1);
+});
+test('setup installs a24hour schedule and repeated setup does not duplicate it',()=>{
+ const h=harness(),result=h.setup();assert.equal(result.schedule,'Every 24 hours');assert.deepEqual(h.createdSchedules,[24]);assert.equal(h.properties.RATE_BACKFILL_HOURS,'24');h.setup();assert.deepEqual(h.createdSchedules,[24]);
+});
+test('next legacy trigger run replaces only backfill triggers with one daily schedule',()=>{
+ const h=harness();h.setup();delete h.properties.RATE_BACKFILL_HOURS;h.triggers.push('unrelatedHandler');h.createdSchedules.length=0;h.deletedTriggers.length=0;h.calls.length=0;
+ h.ctx.backfillRequestedRates();assert.deepEqual(h.createdSchedules,[24]);assert.deepEqual(h.deletedTriggers,['backfillRequestedRates']);assert.deepEqual(h.triggers,['unrelatedHandler','backfillRequestedRates']);assert.equal(h.calls.length,0);h.ctx.backfillRequestedRates();assert.deepEqual(h.createdSchedules,[24]);
+});
+test('failed schedule replacement keeps the old trigger and releases the lock',()=>{
+ const h=harness();h.setup();delete h.properties.RATE_BACKFILL_HOURS;h.ctx.ScriptApp.newTrigger=()=>{throw Error('Trigger unavailable');};assert.throws(()=>h.ctx.backfillRequestedRates(),/Trigger unavailable/);assert.deepEqual(h.triggers,['backfillRequestedRates']);assert.equal(h.properties.RATE_BACKFILL_HOURS,undefined);assert.equal(h.locked,false);
+});
+test('unconfigured backfill creates no trigger and Visa label states the displayed precision',()=>{
+ const h=harness();assert.throws(()=>h.ctx.backfillRequestedRates(),/setupRatesSheet/);assert.equal(h.triggers.length,0);assert.equal(h.ctx.rateVerification_('visa','2026-12-04','JPY',0.0080906432),'User calculator display matched (6dp)');assert.equal(h.ctx.rateVerification_('visa','2026-12-04','CNY',0.1945998746),'Awaiting calculator comparison');assert.equal(h.ctx.rateVerification_('visa','2026-12-05','JPY',0.0080906432),'Awaiting calculator comparison');
 });
 assert.doesNotMatch(source,/DriveApp|setSharing|EXPENSE_TRIPS|saveExpenseLedger|UrlFetchApp\.fetchAll|ANYONE_ANONYMOUS/,'The Rates sheet must not mutate ledgers, sharing or unrelated services');
 console.log('Standalone Rates sheet: '+passed+' mocked acceptance checks passed; no live Google/provider verification claimed.');

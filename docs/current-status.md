@@ -1,5 +1,22 @@
 # Current integration status
 
+## Daily rate backfill preference and Visa JPY sample, 6 December 2026
+
+Leslie selected a24-hour backfill interval. Uploaded and read back the daily
+schedule helper in the isolated project. The existing six-hour trigger will
+replace this project’s own backfill triggers with one24-hour trigger on its next
+execution; it creates the replacement before removing old triggers and preserves
+unrelated handlers. No new user action or permission is needed. Actual trigger
+migration has not yet been observed; the earlier six-hour setup remains the
+last directly evidenced schedule until that execution. All32 mocked acceptance
+checks and Apps Script grammar pass.
+
+Leslie’s Visa JPY sample displays0.008091 and reciprocal123.599567, both matching
+the archive0.0080906432 rounded to six decimal places. This validates displayed
+precision, not every archived digit. New matching rows get that precise label;
+existing archived rate rows remain untouched by the daily-schedule change. Other
+Visa pair comparisons and app-to-sheet connection remain pending.
+
 ## Shared Rates-sheet backfill activated, 6 December 2026
 
 Leslie ran setupRatesSheet in Google at16:37–16:38SGT and supplied its complete

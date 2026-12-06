@@ -64,8 +64,13 @@ function rateArchive_(network,date,currencies,revision){
     var matches=data.exchangeRateJson.filter(function(row){return row.baseCur==='SGD'&&row.transCur===currency;});
     if(matches.length!==1||typeof matches[0].rateData!=='number'||!isFinite(matches[0].rateData)||matches[0].rateData<=0||matches[0].rateData>1000000)throw Error('Missing, duplicate or invalid currency pair');
     if(!metadata.source_urls.some(function(source){return rateSourceMatches_(source,network,currency,date);}))throw Error('Missing zero-fee source evidence');
-    return {date:date,from:currency,to:'SGD',provider:network,rate:matches[0].rateData,type:'archive',effectiveDate:effective,retrievedAt:now,sourceUrl:url,revision:revision,verification:network==='mastercard'&&date==='2026-12-04'&&matches[0].rateData===RATE_VERIFIED_SAMPLES[currency]?'User calculator sample matched':'Awaiting calculator comparison'};
+    return {date:date,from:currency,to:'SGD',provider:network,rate:matches[0].rateData,type:'archive',effectiveDate:effective,retrievedAt:now,sourceUrl:url,revision:revision,verification:rateVerification_(network,date,currency,matches[0].rateData)};
   });
+}
+function rateVerification_(network,date,currency,rate){
+  if(date==='2026-12-04'&&network==='mastercard'&&rate===RATE_VERIFIED_SAMPLES[currency])return 'User calculator sample matched';
+  if(date==='2026-12-04'&&network==='visa'&&currency==='JPY'&&rate===0.0080906432)return 'User calculator display matched (6dp)';
+  return 'Awaiting calculator comparison';
 }
 function testArchivedCardRates(){
   var rates=[];RATE_NETWORKS.forEach(function(network){rates=rates.concat(rateArchive_(network,'2026-12-04',RATE_CURRENCIES,RATE_TEST_REVISION));});
@@ -118,6 +123,14 @@ function rateBackfill_(spreadsheet,preloaded){
   });
   return {updated:staged.length,pending:pending};
 }
+function rateEnsureDailySchedule_(){
+  var properties=PropertiesService.getScriptProperties(),triggers=ScriptApp.getProjectTriggers().filter(function(trigger){return trigger.getHandlerFunction()==='backfillRequestedRates';});
+  if(properties.getProperty('RATE_BACKFILL_HOURS')==='24'&&triggers.length===1)return;
+  // Create the replacement before removing this project's old backfill triggers.
+  ScriptApp.newTrigger('backfillRequestedRates').timeBased().everyHours(24).create();
+  triggers.forEach(function(trigger){ScriptApp.deleteTrigger(trigger);});
+  properties.setProperty('RATE_BACKFILL_HOURS','24');
+}
 function setupRatesSheet(){
   var test=testArchivedCardRates(),lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Rates setup already running');
   try{
@@ -126,8 +139,8 @@ function setupRatesSheet(){
     var requests=rateSheet_(spreadsheet,'Requests',REQUEST_HEADERS);rateSheet_(spreadsheet,'Rates',RATE_HEADERS);
     if(requests.getLastRow()===1){requests.getRange(2,1,3,2).setNumberFormat('@');requests.getRange(2,1,3,4).setValues(RATE_CURRENCIES.map(function(currency){return ['2026-12-04',currency,true,true];}));requests.getRange(2,3,3,2).insertCheckboxes();requests.getRange(2,3,3,2).setValues([[true,true],[true,true],[true,true]]);}
     var result=rateBackfill_(spreadsheet,id?undefined:test.rates);
-    var triggers=ScriptApp.getProjectTriggers();if(!triggers.some(function(trigger){return trigger.getHandlerFunction()==='backfillRequestedRates';}))ScriptApp.newTrigger('backfillRequestedRates').timeBased().everyHours(6).create();
-    result.spreadsheetUrl=spreadsheet.getUrl();result.schedule='Every six hours';console.log(JSON.stringify(result));return result;
+    rateEnsureDailySchedule_();
+    result.spreadsheetUrl=spreadsheet.getUrl();result.schedule='Every 24 hours';console.log(JSON.stringify(result));return result;
   }finally{lock.releaseLock();}
 }
-function backfillRequestedRates(){var lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Rate backfill already running');try{var result=rateBackfill_(rateWorkbook_());console.log(JSON.stringify(result));return result;}finally{lock.releaseLock();}}
+function backfillRequestedRates(){var lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Rate backfill already running');try{var spreadsheet=rateWorkbook_();rateEnsureDailySchedule_();var result=rateBackfill_(spreadsheet);console.log(JSON.stringify(result));return result;}finally{lock.releaseLock();}}

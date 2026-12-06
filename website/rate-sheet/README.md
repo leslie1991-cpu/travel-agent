@@ -18,13 +18,14 @@ An exception leaves no new workbook if the archive test fails.
 On success, the execution log prints the workbook URL. Save that URL. Setup
 creates the Rates and Requests tabs, seeds only 4 December 2026 for JPY, CNY and
 MYR, and checks both networks. Running setup again reuses the saved workbook.
-It installs one six-hour trigger for `backfillRequestedRates`; an actual schedule
+It installs one 24-hour trigger for `backfillRequestedRates`; an actual schedule
 exists only after this step successfully executes in Google. No website or
 Google feed deployment is part of setup.
 
 For a separate network-only test, run `testArchivedCardRates`. It logs the six
 observations but creates no workbook, changes no existing spreadsheet and installs
-no trigger. The initial probe uses the pinned archive revision recorded in Code.gs.
+no trigger. Existing six-hour installations switch to the daily schedule when
+their next scheduled backfill runs; no new user authorization is needed. The initial probe uses the pinned archive revision recorded in Code.gs.
 
 ## Daily use
 
@@ -42,8 +43,8 @@ used. Bank fee evidence must be zero; per-expense processing fees belong in the
 app, separately from this table.
 
 Mastercard's three 4 December values are labelled as matching Leslie's calculator
-samples only when the exact numbers still match. Visa remains Awaiting calculator
-comparison. Other dates have no independent sample-confirmation claim. Data are
+samples only when the exact numbers still match. Visa JPY on 4 December matches the calculator’s six-decimal display. Other Visa
+pairs remain Awaiting calculator comparison. Other dates have no independent sample-confirmation claim. Data are
 third-party archives of network-origin rates; source attribution remains visible.
 See the evaluated provenance and usage limits in
 [the rate-service contract](../../docs/shared-expenses-service.md#public-rate-source-research-6-december-2026).

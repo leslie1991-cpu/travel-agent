@@ -329,7 +329,7 @@ stay fixed. No archive-backed automatic expense resolution has been activated.
 ## Standalone Rates-sheet backfill
 
 [The package](../website/rate-sheet/README.md) prepares an isolated Rates workbook
-and demand-driven six-hour backfill. Leslie's6Dec Google execution successfully
+and demand-driven daily backfill. Leslie's6Dec Google execution successfully
 retrieved all six archived observations, saved six rates and returned the new
 workbook URL and schedule. Code readback matches exactly; Drive metadata and
 permissions independently verify the workbook is owned by Leslie and unshared.
@@ -340,3 +340,8 @@ checks pass. Mastercard's three4Dec values match Leslie's official calculator
 samples; Visa comparison remains pending. No app-to-sheet adapter or automatic
 ledger resolution from this source is activated by the standalone setup. The
 existing official-import contract is unchanged.
+
+Leslie subsequently selected24-hour refresh. The uploaded helper migrates the
+original six-hour trigger at its next scheduled run; migration execution has not
+yet been observed. Visa JPY’s displayed six-decimal rate and reverse quote match
+the archive; other Visa samples remain pending.
