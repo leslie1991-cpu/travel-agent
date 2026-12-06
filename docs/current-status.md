@@ -1,4 +1,48 @@
-## Explicit coordinated deployment, 6 December 2026 - in progress
+## Immediate editor and untimed Revert release, 6 December 2026 - verified live
+
+Leslie's explicit deployment request is complete. Production serves
+`bc83bccbd26655ba1617c0edd63fbd84329ef56c` at
+https://go.emilie-travel.workers.dev/china/ through native Cloudflare build
+`0f2a1157-0374-4e64-b630-b379436ee6f9`, completed successfully at
+09:58:53 UTC. The existing branch was pushed once, preserving all pending owner
+work. A separate same-commit native build `e03d5f6b-8ab5-4f3f-ab03-4b8fedfca9e2`
+reported failure without GitHub diagnostic annotations; the successful production
+build and exact served commit were independently verified. No manual deployment
+or repeat push was issued.
+
+The website has the immediate in-page date/time/duration form and background
+availability checks. Skipped attractions retain full dotted, faded cards; Revert
+restores an untimed card, and the pencil assigns an explicit checked time. Updated
+reader validators were activated first: feed v63, quiz v14 and combined food v8.
+After the website was verified, owner editor v68 and anonymous family editor v69
+were activated at their existing endpoints. Complete active packages match the
+reviewed file hashes; original project heads, private configuration and unrelated
+deployments are preserved. A pre-mutation Google GET503 was inspected before a
+safe retry; no ambiguous mutation was replayed.
+
+All 137 Node24 regressions pass. Actual served output passes snapshot/schema/
+privacy checks, exact committed-renderer parity on all three trip routes, four
+preserved assets, expense DOM smoke and 148 native-pencil DOM cases. Anonymous
+embedded time/skip/restore GETs pass without a Google login redirect or frame
+denial. Fresh family reads, quiz prerequisites and China quiz/lunch/dinner reads
+pass. A real read-only lunch availability request passed in 32,861ms and retained
+the current valid start. This is Google response latency, not form-opening time.
+
+China's source revision remains
+`0b8883c5699b9e483eb6cf3ed30b306b1290563a5264437fb24962db0f71827e`,
+public revision remains
+`83f92e7eb289c6dfda6abb488e0e0a6b44ae1c1fc66a04d4eace772d116e7cd8`,
+and all seven scheduling history records are unchanged. No itinerary or history
+save, source migration or reset was performed. Chat2 stable handoff has
+`needsReview: []`. Browser visual verification remains unavailable under device
+policy; an actual personal schedule save was not exercised. Expenses remain
+device-only, and automatic Mastercard/Visa capture remains unfinished. Older
+open tabs need refreshing. Private evidence is in
+`website/.private/quick-editor-release-20261206/`, including live website,
+service activation, editor, availability and final read receipts. This status-only
+completion record is committed locally without another production push.
+
+## Explicit coordinated deployment, 6 December 2026 - pre-release record
 
 Leslie requested deploy. The full Node 24 release wrapper passes all 137
 regressions. Its initial bilingual failure was an outdated mutation target after
