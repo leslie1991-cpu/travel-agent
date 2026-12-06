@@ -1,3 +1,46 @@
+## Booking priority and China booking flags, 6 December 2026 — source saved, UI local
+
+Leslie authorized the booking follow-up after the review: flag required bookings
+and put actionable arrangements ahead of future sale windows. Other full-trip
+review findings remain unapplied. The shared Booking view now prioritizes
+arrangements/reviews, ranks categories by their first visible task, and puts each
+future-sale record once in a later disclosure ordered by opening date. Verified
+release clocks use their recorded timezone; revisiting Bookings refreshes the
+trip-local date. Explicit ordinary on-site dining shows No booking required.
+Source order, category/filter/disclosure state and confirmed records are preserved.
+
+Thirty exact existing cells in China Bookings/Attractions were saved atomically
+and independently read back. Four required arrangements remain actionable:
+Quanzhou car, Kinmen ferries (both directions), Kinmen car and Tulou private tour.
+The two trains wait for 12/14 December; Gulangyu waits for 16 December at 09:00.
+Primary Quanzhou/Tulou links now identify advertised private products. Kinmen
+eligibility remains a document review; ordinary dinner has no mandatory booking;
+South Putuo remains optional with its conditional reservation requirement retained.
+All checklist notes, other trip content, finance, histories and protections survive.
+
+Routine preservation preflight passed without a migration or baseline reset.
+The live feed accepts public revision
+`bd782f0ab1615cdba70fd376036796a2b63b4105c2c83d41c2c4cff506c0b59a`;
+source revision is
+`01433c8ad43838be241b2f7007213824f4cf4a2313f66cb851fe7773b9d13b48`.
+Temporary owner maintenance was restored to normal editor v68/feed v63, including
+the feed's distinct pre-existing undeployed head. No setup, structural migration,
+quiz/food activation or website deployment occurred.
+
+Booking and renderer checks pass. Actual HTTP-served local preview DOM checks
+pass in both languages/themes: four arrangements, three future windows and two
+honest reviews (Kinmen documents and the unlinked post-trip SQ138 status).
+Browser visual verification remains blocked by device policy. The preview at
+http://127.0.0.1:8082/china/ includes these booking fields and preserves the
+unrelated pending Chongwu/Xunpu banner. Production code remains the previously
+verified release; this UI batch is pending publication. Chat 2 has no new patches.
+
+This does not resolve all missing attraction booking captions. Separate minimal
+Kinmen/Tulou guide metadata additions are prepared privately but unapplied because
+they require coordinated structural reader/editor bindings; other venue-specific
+reservation rules still need evidence. Evidence, exact cells, before images and
+reviews: `website/.private/cn4-booking-priority-20261206/` (excluded from Git).
+
 ## Expense rates README, 6 December 2026 - documentation only
 
 Expanded `website/rate-sheet/README.md` with app usage, archive/ECB attribution,

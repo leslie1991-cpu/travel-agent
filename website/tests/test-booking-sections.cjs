@@ -12,7 +12,7 @@ function fixture(){return {days:[{date,lodging:'Example Hotel — PREPAID',stops
  {id:'optional',category:'attraction',date,status:'on_site',name:pair('Garden'),notes:pair('Buy on site')},
  {id:'cancelled',category:'hotel',status:'cancelled',name:pair('Older booking'),notes:pair('Cancelled record')}
  ]}}};}
-const functions=['bookingCategory','bookingStayPeriods','bookingRecordState','bookingModel','bookingStateLabel','bookingDate','bookingRequirementDetails','bookingStayCard','bookingRecordCard','bookingUi','captureBookingState','bookingSectionsMarkup','restoreBookingState'];
+const functions=['bookingCategory','bookingStayPeriods','bookingWindowWaiting','bookingRecordState','bookingToday','bookingPriority','compareBookingRecords','bookingModel','bookingStateLabel','bookingDate','bookingRequirementDetails','bookingStayCard','bookingRecordCard','bookingUi','captureBookingState','bookingSectionsMarkup','restoreBookingState'];
 const ctx=vm.createContext({Intl,Date,Map,Set,JSON,tripData:fixture(),trip:fixture().days,activeTrip:{key:'example'},localDate:'2098-12-01',document:{documentElement:{lang:'en'}},view:'bookings',panel:{querySelectorAll:()=>[]},
  local:(en,zh)=>ctx.document.documentElement.lang==='en'?en:zh,text:value=>Array.isArray(value)?ctx.document.documentElement.lang==='en'?value[0]:value[1]:value,
  esc:value=>String(value??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;'),
@@ -31,13 +31,74 @@ assert.equal(model.records.find(r=>r.kind==='hotel').state,'not_booked','Prepaid
 assert.equal(model.records.find(r=>r.id==='requirement:rail').state,'waiting');
 assert.equal(model.records.find(r=>r.id==='requirement:dinner').category,'activities','Dining shares Activities & dining');
 assert.equal(model.records.find(r=>r.id==='requirement:optional').attention,null);
+for(const category of ['restaurant','restaurants','dining'])for(const status of ['onsite','on_site']){
+ const item={id:'ordinary-dinner',category,status,bookingRequired:false,date,name:pair('Dinner'),notes:pair('Choose after return')};
+ const state=ctx.bookingRecordState([item],'requirement','2098-12-01');
+ assert.equal(state.state,'no_booking');assert.equal(state.attention,null);
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  const card=ctx.bookingRecordCard({id:'requirement:ordinary-dinner',kind:'requirement',category:'activities',date,items:[item],...state});
+  assert.match(card,lang==='en'?/No booking required/:/无需预订/);assert.doesNotMatch(card,/is-unresolved|On-site purchase|现场购买/);
+ }
+ assert.equal(ctx.bookingRecordState([{...item,category:'attraction'}],'requirement','2098-12-01').state,'onsite','Attraction tickets retain on-site purchase state');
+ assert.equal(ctx.bookingRecordState([{...item,status:'reservation_check'}],'requirement','2098-12-01').attention,'review','An explicit reservation check is not suppressed by the no-advance-booking flag');
+}
+ctx.document.documentElement.lang='en';
 assert.equal(model.history.length,1);assert.equal(model.findings.length,0);
 assert.equal(model.records.filter(r=>r.attention==='arrange').length,1,'Missing seats/tickets are not missing bookings');
 assert.equal(JSON.stringify(data),before,'Model never mutates source');
+const mixedCategories=fixture();mixedCategories.sections.bookingChecklist.items.push(
+ {id:'car',category:'transport',date:'2099-01-07',status:'booking_required',bookingRequired:true,name:pair('Private car'),notes:pair('Arrange now')},
+ {id:'other-action',category:'other',date:'2099-01-08',status:'booking_required',bookingRequired:true,name:pair('Other arrangement'),notes:pair('Arrange now')},
+ {id:'later-ferry',category:'ferry',date:'2099-01-01',status:'waiting_window',bookingOpens:'2098-12-20',bookingRequired:true,name:pair('Later ferry'),notes:pair('Later sale')});
+const mixedModel=ctx.bookingModel(mixedCategories,'2098-12-01');
+const mixedMarkup=ctx.bookingSectionsMarkup(mixedModel,{onlyAttention:false,initialized:false,openCategories:new Set(),details:new Map()});
+const waitingStart=mixedMarkup.indexOf('data-booking-secondary="waiting"');
+for(const id of ['requirement:car','requirement:dinner','requirement:other-action'])assert.ok(mixedMarkup.indexOf('data-booking-record="'+id+'"')<waitingStart,'Every actionable category and Other arrangement precedes future sales');
+for(const id of ['rail','later-ferry'])assert.equal((mixedMarkup.match(new RegExp('data-booking-record="requirement:'+id+'"','g'))??[]).length,1,'No repeated future record '+id);
+assert.ok(mixedMarkup.indexOf('data-booking-record="requirement:rail"')<mixedMarkup.indexOf('data-booking-record="requirement:later-ferry"'),'Future cards sort by opening date rather than travel date across categories');
 assert.equal(ctx.bookingCategory('bus'),'transport');assert.equal(ctx.bookingCategory('buses'),'transport');
 for(const current of ['2098-12-15','2098-12-16']){
  const rail=plain(ctx.bookingModel(data,current)).records.find(r=>r.id==='requirement:rail');assert.equal(rail.state,'availability');assert.equal(rail.attention,'review');
 }
+// Prioritize what can be arranged now, then review tasks and future sale dates;
+// older confirmed dates must not displace work that is actionable today.
+const priority=fixture();priority.days=[];priority.sections.bookings.flights=[];
+priority.sections.bookingChecklist.items=[
+ {id:'confirmed-paid',category:'attraction',date:'2099-01-01',status:'confirmed_paid',bookingRequired:true},
+ {id:'later-sale',category:'train',date:'2099-01-02',status:'waiting_window',bookingOpens:'2098-12-20',bookingRequired:true},
+ {id:'required-later',category:'attraction',date:'2099-01-05',status:'booking_required',bookingRequired:true},
+ {id:'first-sale',category:'ferry',date:'2099-01-06',status:'waiting_window',bookingOpens:'2098-12-15',bookingRequired:true},
+ {id:'review',category:'attraction',date:'2099-01-01',status:'reservation_check'},
+ {id:'required-deadline',category:'attraction',date:'2099-01-07',deadline:'2098-12-10',status:'booking_required',bookingRequired:true},
+ {id:'onsite',category:'attraction',date:'2099-01-01',status:'on_site'},
+ {id:'confirmed',category:'attraction',date:'2099-01-02',status:'confirmed',bookingRequired:true},
+ {id:'confirmed-unpaid',category:'attraction',date:'2099-01-03',status:'confirmed_unpaid',bookingRequired:true}
+].map(item=>({...item,name:pair(item.id),notes:pair('Retained condition')}));
+const priorityBefore=JSON.stringify(priority);
+assert.deepEqual(plain(ctx.bookingModel(priority,'2098-12-01')).records.map(r=>r.items[0].id),
+ ['required-deadline','required-later','review','first-sale','later-sale','onsite','confirmed-paid','confirmed','confirmed-unpaid']);
+assert.equal(JSON.stringify(priority),priorityBefore,'Priority is a display order, not a source reorder');
+assert.equal(plain(ctx.bookingModel(priority,'2098-12-15')).records.find(r=>r.items[0].id==='first-sale').attention,'review','Reached windows become actionable availability checks, never confirmed bookings');
+const timed=structuredClone(data);Object.assign(timed.sections.bookingChecklist.items.find(item=>item.id==='rail'),{releaseRuleVerified:true,releaseTime:'09:00',releaseTimeZone:'Asia/Shanghai'});
+for(const [instant,state]of [['2098-12-14T16:01:00Z','waiting'],['2098-12-15T00:59:59Z','waiting'],['2098-12-15T01:00:00Z','availability'],['2098-12-15T01:01:00Z','availability']]){
+ const rail=plain(ctx.bookingModel(timed,'2098-12-15',new Date(instant))).records.find(r=>r.id==='requirement:rail');assert.equal(rail.state,state,'Verified 09:00 Shanghai release at '+instant);
+}
+assert.equal(plain(ctx.bookingModel(timed,'2098-12-14',new Date('2098-12-15T01:00:00Z'))).records.find(r=>r.id==='requirement:rail').state,'availability','Verified release timezone governs the sale instant even when viewer/trip date differs');
+for(const mutation of [item=>delete item.releaseTime,item=>item.releaseRuleVerified=false,item=>item.releaseTimeZone='Invalid/Zone']){
+ const unknownTime=structuredClone(timed);mutation(unknownTime.sections.bookingChecklist.items.find(item=>item.id==='rail'));
+ assert.equal(plain(ctx.bookingModel(unknownTime,'2098-12-15',new Date('2098-12-14T16:01:00Z'))).records.find(r=>r.id==='requirement:rail').state,'availability','Unknown/unverified time becomes a check on opening date, not a promise of availability');
+}
+// A tab left open across midnight must use the current trip-local date, not the
+// localDate captured when the app was first loaded.
+ctx.Date=class extends Date{constructor(...args){super(...(args.length?args:['2098-12-14T16:30:00Z']));}};
+ctx.activeTrip={key:'example',timezone:'Asia/Singapore'};
+assert.equal(ctx.bookingToday(),'2098-12-15');
+assert.equal(plain(ctx.bookingModel(data)).records.find(r=>r.id==='requirement:rail').state,'availability');
+ctx.activeTrip.timezone='America/Los_Angeles';
+assert.equal(ctx.bookingToday(),'2098-12-14');
+assert.equal(plain(ctx.bookingModel(data)).records.find(r=>r.id==='requirement:rail').state,'waiting');
+ctx.Date=Date;ctx.activeTrip={key:'example'};
 for(const [status,state]of [['partial','partial'],['pending_confirmation','confirmation'],['decision_pending','decision'],['optional','optional']]){
  const other=fixture();other.sections.bookingChecklist.items[0].status=status;assert.equal(plain(ctx.bookingModel(other,'2098-12-01')).records.find(r=>r.flight?.number==='XY101').state,state);
 }
@@ -68,6 +129,9 @@ for(const lang of ['en','zh-Hans']){
  assert.equal((markup.match(/data-booking-category=/g)??[]).length,4);
  assert.equal((markup.match(/data-booking-record="flight:/g)??[]).length,2);
  assert.equal((markup.match(/data-booking-record="stay:/g)??[]).length,1);
+ assert.deepEqual([...markup.matchAll(/data-booking-category="([^"]+)"/g)].map(match=>match[1]),['accommodation','activities','flights','transport'],'Categories put actionable work before confirmed records; future sales are separate');
+ assert.equal((markup.match(/data-booking-record="requirement:rail"/g)??[]).length,1,'Future-sale cards appear exactly once');
+ assert.ok(markup.indexOf('data-booking-secondary="waiting"')>markup.indexOf('data-booking-category="transport"'),'All future sales appear below the category cards');
  assert.ok(ui.openCategories.has('accommodation')&&ui.openCategories.has('activities'));
  assert.ok(!ui.openCategories.has('flights')&&!ui.openCategories.has('transport'));
  assert.match(markup,/is-unresolved[^>]*data-booking-record="stay:/);
@@ -75,6 +139,7 @@ for(const lang of ['en','zh-Hans']){
  assert.match(markup,/data-booking-requirement="one"/);assert.match(markup,/data-booking-requirement="cancelled"/);
  ui.onlyAttention=true;const filtered=ctx.bookingSectionsMarkup(model,ui);
  assert.doesNotMatch(filtered,/data-booking-record="flight:/);assert.doesNotMatch(filtered,/data-booking-record="requirement:rail"/);
+ assert.doesNotMatch(filtered,/data-booking-secondary="waiting"/,'Attention filter excludes the future-sale disclosure');
  assert.match(filtered,/data-booking-record="stay:/);assert.match(filtered,lang==='en'?/Only show bookings needing attention/:/只看待处理预订/);
  assert.match(markup,/role="switch" data-booking-attention aria-checked="false"/);
  assert.match(filtered,/role="switch" data-booking-attention aria-checked="true"/);

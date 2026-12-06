@@ -5,8 +5,11 @@ one shared layout, not a per-trip alternative application. Four native category
 disclosures contain Flights, Accommodation, Transport, and Activities & dining.
 Keep item counts and unresolved/release-window counts visible while closed.
 Categories with arrangement/review tasks start open; opening and closing remains
-under the user's control. Other arrangements, authorised documents, actual trip
-spending, itinerary planning and cancelled history sit below as quieter disclosures.
+under the user's control. Order categories by their highest-priority visible task.
+Future-sale records appear once in a separate Not on sale yet disclosure below
+all actionable categories and Other arrangements, ordered by their opening date.
+Authorised documents, actual trip spending, itinerary planning and cancelled
+history sit below as quieter disclosures.
 
 Reuse the approved passenger and accommodation components. Render each recorded
 arrangement once and put its linked checklist conditions/actions inside that card.
@@ -58,10 +61,15 @@ schema documentation was updated. External plugin synchronization stays pending.
   indicators and disabled dotted E-ticket actions. These fields do not increase
   the number of bookings to arrange.
 - Future sale windows show Not on sale yet and are counted separately from tasks
-  now requiring action. Reached/undated windows show Check availability, retaining
-  the recorded estimated/verified opening wording. Never auto-confirm availability.
+  now requiring action. A verified release clock keeps the window closed until
+  that time in its recorded timezone; without a verified clock, the opening date
+  triggers an availability check. Reached/undated windows show Check availability,
+  retaining the recorded estimated/verified opening wording. Never auto-confirm availability.
 - Optional/on-site plans are not missing required bookings. Reservation checks
   and decisions are review tasks, distinct from required arrangements.
+  Dining explicitly marked as on-site with bookingRequired=false shows No booking
+  required; this does not make the meal optional. Attraction tickets retain the
+  On-site purchase label.
 - Cancelled records stay in history, outside active counts; an uncovered active
   requirement remains a gap. Never label an existing booking cancelled merely
   because one linked historical room was cancelled.
@@ -75,8 +83,11 @@ restore focus after filtering, hide categories with no tasks when on, and count
 only visible records. Waiting-window counts remain visible in the
 overall summary. Keep category, nested-card,
 secondary-disclosure and filter state through language/theme changes and tab
-navigation. Isolate state between trips. Sort dates chronologically, same-date
-flights by recorded departure when available, and otherwise preserve source order.
+navigation. Isolate state between trips. Sort required arrangements first, then
+review tasks, optional/on-site plans and confirmed records. Within a priority,
+use the recorded deadline, then travel date; sort same-date flights by recorded
+departure when available and otherwise preserve source order. Refresh the current
+trip-local date whenever Bookings renders. Never reorder the source records.
 
 ## Financial and visual rules
 
