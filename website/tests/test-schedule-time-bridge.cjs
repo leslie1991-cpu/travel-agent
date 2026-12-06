@@ -49,6 +49,6 @@ for(const extra of [{sourceRevision:'b'.repeat(64)},{trip:'wrong'},{id:'wrong'},
  const h=harness();h.check();h.reply(h.rpc.shift());h.check(2,{start:'14:00'});h.command({type:'save-schedule-time',serial:1});assert.equal(h.rpc.length,1,'A newer check immediately invalidates the old checked draft');h.rpc.shift().failure({message:'private details'});assert.equal(h.last().valid,false);assert.ok(!JSON.stringify(h.last()).includes('private details'));h.command({type:'save-schedule-time',serial:2});assert.equal(h.rpc.length,0);h.close();
 }
 for(const change of ['revision','draft']){
- const h=harness();h.check();h.reply(h.rpc.shift());h.w.testBridgeChange(change);h.command({type:'save-schedule-time',serial:1});assert.equal(h.rpc.length,0,'Changed model or recovery drafts invalidate a checked save');h.close();
+ const h=harness();h.check();h.reply(h.rpc.shift());h.w.testBridgeChange(change);h.command({type:'save-schedule-time',serial:1});assert.equal(h.rpc.length,0,'Changed model or recovery drafts invalidate a checked save');assert.equal(h.last().state,'recovery','Rejected checked saves expose recovery rather than leaving the parent saving');h.close();
 }
 console.log('Child time bridge passed: read-only readiness/checks, exact messages, source/origin/nonce/serial guards, checked-only one-shot saves, stale response rejection, same-day meals/rest, explicit skipped/unscheduled assignment and exact durable recovery. DOM only.');

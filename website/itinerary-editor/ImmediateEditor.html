@@ -143,7 +143,7 @@ function bridgeTimeCommand(value){
  }else if(value.type==='save-schedule-time'){
   if(!exact(['v','type','bridge','serial'])||!Number.isSafeInteger(value.serial))return;
   const checked=scheduleBridge.draft;
-  if(!checked||value.serial!==checked.serial||!model||model.sourceRevision!==checked.before||busy||blocked||pending||!storageOK||Object.keys(drafts).length||!bridgeSelection()){bridgeStatus();return;}
+  if(!checked||value.serial!==checked.serial||!model||model.sourceRevision!==checked.before||busy||blocked||pending||!storageOK||Object.keys(drafts).length||!bridgeSelection()){bridgePost({state:'recovery'});return;}
   scheduleBridge.started=true;scheduleBridge.draft=null;
   begin({kind:'apply',operations:[{id:focusConfig.stop,kind:checked.kind,date:checked.date,start:checked.start,minutes:checked.minutes}]});if(!pending)bridgeStatus();
  }
