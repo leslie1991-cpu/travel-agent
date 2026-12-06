@@ -155,6 +155,7 @@ function auditSource(html) {
     if (!Number.isFinite(size) || size < low || size > high) fail('type-scale', key + ' must use the reviewed readable rem scale');
   }
   if (!(roleSizes['--text-stop'] > roleSizes['--text-main'] && roleSizes['--text-main'] > roleSizes['--text-support'] && roleSizes['--text-support'] >= roleSizes['--text-label'])) fail('type-hierarchy', 'Heading, body and supporting roles must keep their hierarchy');
+  if (valueOf(tokens['--text-caption']) !== '.8125rem') fail('type-caption', 'Photo captions must keep the shared 13px role');
   const title = valueOf(tokens['--text-title'])?.match(/^clamp\(([\d.]+)rem,\s*[\d.]+vw,\s*([\d.]+)rem\)$/);
   if (!title || Number(title[1]) * 16 <= roleSizes['--text-stop'] || Number(title[2]) < Number(title[1])) fail('type-title', 'Page title must scale above card headings');
   for (const [role, expected] of Object.entries({section:'1.125rem',stat:'1.5rem',brand:'1rem',weather:'clamp(.8125rem,2.65cqw,1.125rem)','weather-action':'.8125rem',seat:'clamp(1.0625rem,5vw,2rem)'})) {
@@ -173,7 +174,7 @@ function auditSource(html) {
     if (property === 'outline' && /^(?:none|0(?:px)?)\b/.test(value)) fail('focus', 'Do not remove keyboard focus outlines');
     if (/^overflow(?:-x)?$/.test(property) && /^(hidden|clip)$/.test(value) && rule.selectors.some(selector => ['html', 'body', 'main', '#itinerary'].includes(selector))) fail('page-overflow', 'Do not hide page overflow to conceal layout defects');
     if (property === 'font-size') {
-      const approved = new Set(['main','support','label','micro','stop','title','section','stat','brand','weather','weather-action','seat']);
+      const approved = new Set(['main','support','label','caption','micro','stop','title','section','stat','brand','weather','weather-action','seat']);
       const iconRoles = new Set(['control','weather','flag']);
       const textRole = value.match(/^var\(--text-([a-z-]+)\)$/);
       const iconRole = value.match(/^var\(--icon-([a-z-]+)\)$/);

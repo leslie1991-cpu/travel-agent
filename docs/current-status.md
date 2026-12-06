@@ -1,3 +1,26 @@
+## Entire China UX spot check, 6 December 2026 — reviewed, local fixes
+
+Reviewed all eight dates in English/Chinese and both themes (32 served DOM
+cases), including reading-panel interactions. Fresh accepted China feed matches
+the pinned preview at public revision `1fb562120edc6e131c475e1afd4deffeee2aa5801ed2195c6faa45e5d64ebb88`.
+Fixed the shared walking row's forced horizontal scrolling by allowing natural
+wrapping. Updated design enforcement to recognize and require the approved 13px
+caption role; the earlier eight caption-token errors are resolved. Corrected
+bilingual audit expectations for three topic controls with retained extra
+articles and validated scheduling-link language, preserving endpoint/record/action
+comparisons. Focused mutation tests, renderer regressions and independent review
+passed; full-China bilingual view/theme round trips also passed.
+
+Source findings remain open: 28 Dec stale lunch/dinner descriptions and generic
+hotel card from an exact-name binding mismatch; 30 Dec timetable narration;
+1 Jan duplicated airport target; several long subtitles; 27 Dec arcades typed Rest
+without attraction-photo treatment. The known 26/27 Dec duplicate banner remains
+the existing pending image-generation choice. 20 booking captions and six
+food-choice panels honestly expose missing inputs; do not infer replacements.
+No Sheets, bookings, services or deployment changed. Browser geometry remains
+unverified under the established device policy. Private day-by-day report and
+evidence: `website/.private/china-ux-spotcheck-20261206/REVIEW.md`.
+
 ## Day 1 recommendation cleanup, 6 December 2026 — saved and verified
 
 Removed the redundant luggage/lunch/transfer sentence and its Chinese equivalent

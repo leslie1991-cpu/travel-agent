@@ -36,6 +36,8 @@ for (const [changed, id] of [
   [appended('.trip-participants.is-interactive .trip-avatar+.trip-avatar{margin-inline-start:0}'), 'component-binding'],
   [html.replace('--card-action-inset:12px', '--card-action-inset:40px'), 'token-bounds'],
   [html.replace('--text-label:.8125rem', '--text-label:.5rem'), 'type-scale'],
+  [html.replace('--text-caption:var(--text-label)', '--text-caption:var(--text-micro)'), 'type-caption'],
+  [html.replace('--text-caption:var(--text-label)', '--text-caption:1rem'), 'type-caption'],
   [html.replace('--text-main:1rem', '--text-main:1.25rem'), 'type-hierarchy'],
   [html.replace('--muted:#4c6053', '--muted:#bbbbbb'), 'palette-contrast'],
   [html.replace('--ink:#f4eee3', '--ink:#4e6255'), 'palette-contrast'],

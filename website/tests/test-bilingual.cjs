@@ -5,8 +5,19 @@ const schema = require('../scripts/website-schema.cjs');
 const { snapshot } = require('./fixtures/site.cjs');
 const { importTrip, readRegistry } = require('../scripts/import-website-data.cjs');
 const { projectExport } = require('../scripts/export-policy.cjs');
-const { auditBilingual } = require('../scripts/audit-bilingual.cjs');
+const { auditBilingual, signature } = require('../scripts/audit-bilingual.cjs');
 const { compareItineraries, enforcePreservation } = require('../scripts/itinerary-diff.cjs');
+
+const editorLink=lang=>'<a class="schedule-stop-action" href="https://example.org/editor?trip=example&amp;stop=stable-1&amp;intent=time&amp;lang='+lang+'">Edit</a>';
+const editorEnglish=signature(editorLink('en'),'en');
+assert.deepEqual(editorEnglish,signature(editorLink('zh'),'zh'),'Scheduling UI language may follow the page language');
+for(const [before,after]of [['example.org','other.example.org'],['trip=example','trip=other'],['stop=stable-1','stop=stable-2'],['intent=time','intent=skip']]){
+ assert.notDeepEqual(editorEnglish.links,signature(editorLink('zh').replace(before,after),'zh').links,'Scheduling identity changes must remain visible: '+before);
+}
+assert.throws(()=>signature(editorLink('en'),'zh'),/selected UI language/,'Language must actually follow the selected page language');
+assert.notDeepEqual(signature(editorLink('en').replace('schedule-stop-action','other-link'),'en').links,signature(editorLink('zh').replace('schedule-stop-action','other-link'),'zh').links,'Other links with lang parameters must compare exactly');
+assert.notDeepEqual(signature(editorLink('en').replace('class=','data-class='),'en').links,signature(editorLink('zh').replace('class=','data-class='),'zh').links,'A data attribute cannot opt an unrelated link into normalization');
+assert.doesNotThrow(()=>signature(editorLink('zh').replace(' href=',' data-href="https://example.org/ignored?lang=en" href='),'zh'),'Normalize the actual href rather than a similarly named data attribute');
 
 // Details are optional as a bilingual pair; this never approves losing existing details.
 const blankNotes = snapshot();
@@ -54,6 +65,14 @@ const boundaryData=projectExport(boundaries);assert.equal(auditBilingual(boundar
 const droppedExtraReadings=template.replace('allGuides.slice(buttonLimit)','[]');
 assert.notEqual(droppedExtraReadings,template,'The retained-article mutation must change the current renderer');
 assert.throws(()=>auditBilingual(boundaryData,droppedExtraReadings),/Daily topic panel absent/,'Retained nested articles remain mandatory');
+const crowded=structuredClone(boundaries);delete crowded.trips.example.sections.overview.quiz;
+for(const day of crowded.trips.example.days){
+ const config=crowded.trips.example.sections.arrival[day.date]??crowded.trips.example.sections.route[day.date];
+ const extra=structuredClone(config.topicGuides[0]);extra.id+='-extra';extra.name=['Another topic '+day.date,'另一个话题'+day.date];config.topicGuides.push(extra);
+}
+const crowdedData=projectExport(crowded);
+assert.equal(auditBilingual(crowdedData,template).findings.length,0,'Three topic controls retain additional articles on days without a quiz');
+assert.throws(()=>auditBilingual(crowdedData,droppedExtraReadings),/Daily topic panel absent/,'Additional articles remain mandatory without a quiz');
 assert.throws(()=>auditBilingual(boundaryData,template.replace('const quiz=firstDay||lastDay?','const quiz=firstDay?')),/Quiz launcher/,'The last-day quiz remains mandatory');
 
 // Mutation proof: returning translated stops instead of canonical source stops

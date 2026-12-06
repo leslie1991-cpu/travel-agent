@@ -32,8 +32,19 @@ class Element {
   get childElementCount() { return this.children.length; }
 }
 
-function signature(html) {
+function signature(html, language) {
   const collect = pattern => [...html.matchAll(pattern)].map(match => match[1]);
+  // Scheduling actions retain their endpoint and stable record/intent. Only
+  // their explicitly selected UI language is expected to change on a toggle.
+  const linkMarkup = language ? html.replace(/<a\b[^>]*>/g, tag => {
+    if (!tag.match(/\sclass="([^"]*)"/)?.[1].split(/\s+/).includes('schedule-stop-action')) return tag;
+    return tag.replace(/(\s)href="([^"]*)"/, (_, space, href) => {
+      const url = new URL(href.replace(/&amp;/g, '&'));
+      assert.deepEqual(url.searchParams.getAll('lang'), [language], 'Scheduling link must use the selected UI language');
+      url.searchParams.set('lang', 'presentation');
+      return space + 'href="' + url.href + '"';
+    });
+  }) : html;
   return {
     structure: collect(/<(details|summary|button|img|time|fieldset|legend|input|progress|select|option|h[1-6])\b[^>]*>/g),
     quizVersions: collect(/<option value="([^"]+)"/g),
@@ -46,7 +57,7 @@ function signature(html) {
     bookingRequirements: collect(/data-booking-requirement="([^"]+)"/g),
     clocks: collect(/datetime="([^"]+)"/g),
     images: collect(/<img\b[^>]*src="([^"]+)"/g),
-    links: collect(/href="([^"]+)"/g),
+    links: [...linkMarkup.matchAll(/href="([^"]+)"/g)].map(match => match[1]),
     missing: collect(/class="([^"]*(?:flight-missing|is-missing)[^"]*)"/g)
   };
 }
@@ -89,26 +100,27 @@ function auditBilingual(data, template) {
           if (item.day) {
             const guides = [config?.cityGuide, config?.regionGuide, ...(config?.topicGuides ?? [])].filter(Boolean);
             const quizTopic=trip.sections.overview?.quiz&&((day.dayNumber??item.index+1)===1||item.index===trip.days.length-1);
+            const controlLimit=quizTopic?2:3;
             for (const [index,guide] of guides.entries()) {
-              // On boundary days the quiz takes one of three controls. Extra
-              // source articles remain nested under the final visible topic.
-              if(!quizTopic||index<2){
+              // Extra source articles remain nested under the final visible
+              // topic; on boundary days the quiz takes one of three controls.
+              if(index<controlLimit){
               assert.ok(markup().includes('aria-controls="place-guide-panel-' + escape(guide.id) + '"'), 'Daily topic control absent: ' + slug + '/' + day.date);
               assert.ok(markup().includes('data-topic-icon="' + escape(guide.icon ?? 'book') + '"'), 'Daily topic icon absent: ' + slug + '/' + day.date);
               assert.ok(markup().includes('data-short-label="' + escape((guide.shortName ?? guide.name)[language]) + '"'), 'Daily topic translation absent: ' + slug + '/' + day.date);
-              }else assert.ok(!markup().includes('aria-controls="place-guide-panel-'+escape(guide.id)+'"'),'Extra boundary-day topic control: '+slug+'/'+day.date);
+              }else assert.ok(!markup().includes('aria-controls="place-guide-panel-'+escape(guide.id)+'"'),'Extra daily topic control: '+slug+'/'+day.date);
               assert.ok(markup().includes('id="place-guide-panel-' + escape(guide.id) + '" role="region"'), 'Daily topic panel absent: ' + slug + '/' + day.date);
             }
           }
         }
       };
       checkTitles(0);
-      const original = markup(), english = signature(original);
+      const original = markup(), english = signature(original, 'en');
       const quizEnglish = trip.sections.overview?.quiz ? ['quizMarkup()', 'quizChooserMarkup()'].map(code=>signature(vm.runInContext(code, context))) : null;
       const state = vm.runInContext('JSON.stringify({selectedDay,view})', context);
       vm.runInContext('changeLanguage()', context);
       checkTitles(1);
-      const chinese = signature(markup());
+      const chinese = signature(markup(), 'zh');
       if (quizEnglish) assert.deepEqual(['quizMarkup()', 'quizChooserMarkup()'].map(code=>signature(vm.runInContext(code, context))), quizEnglish, 'Quiz/chooser structure changes with language: ' + slug);
       for (const field of Object.keys(english)) if (JSON.stringify(english[field]) !== JSON.stringify(chinese[field])) {
         findings.push({ trip: slug, view: item.name, theme, field });
