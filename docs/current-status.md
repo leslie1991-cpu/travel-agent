@@ -1,4 +1,4 @@
-## Direct attraction skip/Revert, 6 December 2026 — local UI; service patch prepared
+## Direct attraction skip/Revert, 6 December 2026 — local UI; service active
 
 Leslie clarified that attraction × should skip directly, retaining a dotted,
 slightly faded card with visible Revert. The shared renderer now retains the
@@ -18,8 +18,13 @@ card after a real save. This is not a real-source end-to-end skip proof.
 
 Node 24 renderer, popup/bridge, focused editor/retry, family package/parser,
 feed and design checks pass. Browser verification remains blocked by device
-policy. The narrow service patch is prepared from exact family v66; source and
-history are unchanged. Website publication is pending; live code is `3c3d00f`.
+policy. Independent review approved `3f3306a`. The narrow service patch was
+activated as family v67 from exact v66, preserving scheduler core/manifest.
+Anonymous framed bridge GET, embedded command handler, exact owner-head
+restoration and unchanged other deployments are verified. Sixty served-preview
+DOM cases pass, including the pinned-preview mutation guard. No schedule write
+or real skip/Revert save was performed. Website publication is pending;
+live code is `3c3d00f`.
 Private evidence: `website/.private/skip-revert-20261206/`.
 
 ## In-page schedule editor, 6 December 2026 — preview ready; service active
