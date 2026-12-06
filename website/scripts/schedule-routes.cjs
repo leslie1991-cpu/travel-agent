@@ -38,14 +38,15 @@ function validate(value){
 const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3));
 const copy=value=>JSON.parse(JSON.stringify(value));
 const chronological=(a,b)=>minutes(a.start)-minutes(b.start)||a.id.localeCompare(b.id);
-const order=(a,b)=>Number(a.skipped)-Number(b.skipped)||chronological(a,b);
+const inactive=stop=>Boolean(stop.skipped||stop.unscheduled);
+const order=(a,b)=>Number(inactive(a))-Number(inactive(b))||chronological(a,b);
 const orderFor=rules=>{
- if(rules.v!==2||rules.mode!=='planning')return chronological;
+ if(rules.v!==2||rules.mode!=='planning')return (a,b)=>Number(Boolean(a.unscheduled))-Number(Boolean(b.unscheduled))||chronological(a,b);
  // Retained options have reference clocks, not a place in the active day.
  // Keep their immutable source rank when an unrelated edit rebuilds a route,
  // so a subsequent Undo can restore the original card and walking order.
  const ranks=new Map(rules.stops.map((stop,index)=>[stop.id,index]));
- return (a,b)=>Number(a.skipped)-Number(b.skipped)||(a.skipped
+ return (a,b)=>Number(inactive(a))-Number(inactive(b))||(inactive(a)
   ?(ranks.get(a.id)??Number.MAX_SAFE_INTEGER)-(ranks.get(b.id)??Number.MAX_SAFE_INTEGER)||a.id.localeCompare(b.id)
   :chronological(a,b));
 };
@@ -83,7 +84,7 @@ function journeys(plan,rules,templates,{separateDinners=[],fixedParts={},journey
  for(const template of templates)if(template.coversStops){
   assert.ok(planning,'Co-referenced transport requires explicit planning mode');
   assert.ok(JSON.stringify(template.coversStops)===JSON.stringify(template.through??[])||JSON.stringify(template.coversStops)===JSON.stringify([...(template.through??[]),template.to]),'Co-referenced transport path differs from retained stops');
-  for(const id of template.coversStops){const stop=plan.find(stop=>stop.id===id),rule=rules.stops.find(stop=>stop.id===id);assert.ok(stop&&stop.date===template.date&&!stop.skipped&&rule&&['fixed','transfer'].includes(rule.kind),'Co-referenced transport must retain fixed or essential transfer records on their original day');}
+  for(const id of template.coversStops){const stop=plan.find(stop=>stop.id===id),rule=rules.stops.find(stop=>stop.id===id);assert.ok(stop&&stop.date===template.date&&!inactive(stop)&&rule&&['fixed','transfer'].includes(rule.kind),'Co-referenced transport must retain fixed or essential transfer records on their original day');}
  }
  validateBranches(templates,rules,plan);validateParts(plan,rules,fixedParts);
  const partFor=id=>Object.hasOwn(fixedParts,id)?fixedParts[id]:undefined,mealIds=new Set(journeyMeals);
@@ -100,7 +101,7 @@ function journeys(plan,rules,templates,{separateDinners=[],fixedParts={},journey
   const laneFor=id=>rules.stops.find(stop=>stop.id===id)?.parallelGroup;
   const lanes=[...new Set(plan.filter(stop=>stop.date===day.date).map(stop=>laneFor(stop.id)).filter(Boolean))].sort(),groups=[],shared=new Map();
   for(const lane of lanes.length?lanes:[null]){
-   const active=plan.filter(stop=>stop.date===day.date&&!stop.skipped&&(!laneFor(stop.id)||laneFor(stop.id)===lane)).sort(orderFor(rules)),points=[day.startPoint,...active.map(stop=>stop.id),day.endPoint];
+   const active=plan.filter(stop=>stop.date===day.date&&!inactive(stop)&&(!laneFor(stop.id)||laneFor(stop.id)===lane)).sort(orderFor(rules)),points=[day.startPoint,...active.map(stop=>stop.id),day.endPoint];
    const link=(from,to)=>{const value=rules.links.find(item=>item.date===day.date&&item.from===from&&item.to===to);assert.ok(value,'Replacement travel allowance is unknown');
     if(planning&&value.certainty==='unknown')assert.equal(value.minutes,null,'Unknown travel must not contain an invented numeric allowance');
     else assert.ok(Number.isSafeInteger(value.minutes)&&value.minutes>=0&&value.minutes<1440,'Numeric travel allowance is required');
@@ -136,7 +137,7 @@ function journeys(plan,rules,templates,{separateDinners=[],fixedParts={},journey
     if(end&&!covered){const last=plan.find(stop=>stop.id===points.at(-2)),returnLink=link(last.id,day.endPoint);group.suggestedArrival=planning&&returnLink.certainty==='unknown'?day.end:clock(minutes(last.start)+last.minutes+returnLink.minutes);}
     if(planning&&template.sourceTiming){
      const current=steps.map(id=>plan.find(stop=>stop.id===id)).filter(Boolean),saved=template.sourceTiming;
-     if(current.length===saved.plan.length&&current.every(stop=>stop.date===template.date&&!stop.skipped&&saved.plan.some(previous=>['id','start','minutes'].every(field=>stop[field]===previous[field])))){
+     if(current.length===saved.plan.length&&current.every(stop=>stop.date===template.date&&!inactive(stop)&&saved.plan.some(previous=>['id','start','minutes'].every(field=>stop[field]===previous[field])))){
       assert.ok(minutes(saved.suggestedStart)>=(source?minutes(source.start)+source.minutes:minutes(day.start)),'Retained source journey overlaps its predecessor');
       if(!unknownDeparture&&(covered||destination))assert.ok(minutes(saved.suggestedStart)+departLink.minutes<=minutes((covered??destination).start),'Retained source departure misses its known connection');
       group.suggestedStart=saved.suggestedStart;

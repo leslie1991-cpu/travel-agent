@@ -158,7 +158,7 @@ function editorHttpRequest_(e) {
       for(const operation of request.action.operations){
         const targeted=operation&&(operation.kind==='time'||operation.kind==='restore'&&['date','start','minutes'].some(key=>Object.prototype.hasOwnProperty.call(operation,key)));
         editorHttpExact_(operation,targeted?['id','kind','date','start','minutes']:['id','kind']);
-        if(typeof operation.id!=='string'||operation.id.length<1||operation.id.length>160||ids.includes(operation.id)||!['time','skip','restore'].includes(operation.kind))throw Error('invalid_request');
+        if(typeof operation.id!=='string'||operation.id.length<1||operation.id.length>160||ids.includes(operation.id)||!['time','skip','restore','unschedule'].includes(operation.kind))throw Error('invalid_request');
         ids.push(operation.id);
         if(targeted&&(typeof operation.date!=='string'||!(/^\d{4}-\d{2}-\d{2}$/).test(operation.date)||typeof operation.start!=='string'||!(/^(?:[01]\d|2[0-3]):[0-5]\d$/).test(operation.start)||!Number.isSafeInteger(operation.minutes)||operation.minutes<1||operation.minutes>1439))throw Error('invalid_request');
       }

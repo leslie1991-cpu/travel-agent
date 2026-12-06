@@ -28,6 +28,18 @@ if(require.main===module){
  const rows=fixture(),frozen=copy(rows),adapter=factory('example',true),info=adapter.describe(rows),first=info.plan[0],other=info.plan[3];assert.equal(info.mode,'flexible');
  const skipped=apply(rows,[{id:first.id,kind:'skip'}]);assert.deepEqual(rows,frozen);assert.equal(adapter.describe(skipped).plan[0].skipped,true);assert.equal(adapter.describe(skipped).plan.length,info.plan.length);
  const skipRoute=JSON.parse(skipped.find(row=>row[11]==='route '+first.date)[12]);assert.equal(skipRoute.stops[0].scheduleState.skipped,true);assert.equal(skipRoute.journey[0].legs[0].to[0],'Example Lunch 0');
+ const untimed=apply(skipped,[{id:first.id,kind:'unschedule'}]),untimedRoute=JSON.parse(untimed.find(row=>row[11]==='route '+first.date)[12]),untimedStop=untimedRoute.stops.find(stop=>stop.sourceId===first.id);
+ assert.deepEqual(adapter.describe(untimed).plan.find(stop=>stop.id===first.id),{...first,unscheduled:true});assert.equal(untimedStop.scheduleState.skipped,false);assert.equal(untimedStop.scheduleState.unscheduled,true);assert.deepEqual(untimedStop.timing,{start:first.start,minutes:first.minutes});
+ const travelContent=route=>route.journey.map(({sourceOrder,...group})=>group);
+ assert.deepEqual(travelContent(untimedRoute),travelContent(skipRoute),'Untimed restored activities do not acquire approach/departure journeys');
+ for(const group of untimedRoute.journey.filter(group=>group.placement==='before'))assert.equal(untimedRoute.stops.find(stop=>stop.sourceOrder===group.sourceOrder).sourceId,skipRoute.stops.find(stop=>stop.sourceOrder===skipRoute.journey.find(previous=>previous.id===group.id).sourceOrder).sourceId,'Reordered reference cards retain the same actual travel destination');
+ assert.equal(feed(untimed,'example',source(rows),true).data.days.length,2,'Normal runtime feed preserves an explicitly untimed restored activity');
+ const assigned=apply(untimed,[{id:first.id,kind:'time',date:first.date,start:'15:00',minutes:first.minutes}]);assert.equal(adapter.describe(assigned).plan.find(stop=>stop.id===first.id).unscheduled,undefined);assert.equal(adapter.describe(assigned).plan.find(stop=>stop.id===first.id).start,'15:00');
+ for(const explicit of [false,true]){
+  const rest=copy(rows),row=rest.find(row=>row[10]===first.id),routeRow=rest.find(row=>row[11]==='route '+first.date),route=JSON.parse(routeRow[12]);
+  row[8]='Rest';row[29]='休息';if(explicit)route.stops.find(stop=>stop.sourceId===first.id).type=['Rest','休息'];routeRow[12]=JSON.stringify(route);
+  assert.throws(()=>apply(rest,[{id:first.id,kind:'unschedule'}]),/Only attractions may be unscheduled/,'A flexible non-attraction cannot become an untimed attraction, whether its type is explicit or inherited');
+ }
  const report=enforcePreservation(compareItineraries(source(rows),source(skipped)));assert.ok(report.changes.some(change=>change.kind==='deferred'));assert.equal(report.changes.filter(change=>change.destructive).length,0);
  assert.equal(feed(skipped,'example',source(rows),true).data.days.length,2,'Normal runtime feed accepts retained, evidence-backed journey changes');
  const restored=apply(skipped,[{id:first.id,kind:'restore'}]);assert.equal(adapter.describe(restored).plan.find(stop=>stop.id===first.id).skipped,false);

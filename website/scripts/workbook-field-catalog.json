@@ -656,6 +656,7 @@
     "route.stops[].scheduleState": ["Plan","content"],
     "route.stops[].scheduleState.originDate": ["Plan","content"],
     "route.stops[].scheduleState.skipped": ["Plan","content"],
+    "route.stops[].scheduleState.unscheduled": ["Plan","content"],
     "route.stops[].sourceId": ["Plan","content"],
     "route.stops[].sourceOrder": ["Plan","content"],
     "route.stops[].sourcePart": ["Plan","content"],

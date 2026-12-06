@@ -16,8 +16,8 @@ function command(request){
 function operations(values,{inverse=false}={}){
  assert.ok(Array.isArray(values)&&values.length>0&&values.length<=100,'Expected bounded operations');const ids=new Set();
  for(const item of values){
-  assert.ok(item&&['time','skip','restore'].includes(item.kind),'Invalid structural operation');
-  const targeted=item.kind==='time'||(item.kind==='restore'||inverse&&item.kind==='skip')&&['date','start','minutes'].some(key=>Object.hasOwn(item,key));
+  assert.ok(item&&['time','skip','restore','unschedule'].includes(item.kind),'Invalid structural operation');
+  const targeted=item.kind==='time'||(item.kind==='restore'||inverse&&['skip','unschedule'].includes(item.kind))&&['date','start','minutes'].some(key=>Object.hasOwn(item,key));
   exact(item,targeted?['id','kind','date','start','minutes']:['id','kind']);
   assert.match(item.id??'',/^[a-z][a-z0-9-]{0,79}$/);assert.ok(!ids.has(item.id),'Duplicate operation identity');ids.add(item.id);
   if(targeted){assert.match(item.date??'',/^\d{4}-\d\d-\d\d$/);assert.equal(new Date(item.date).toISOString().slice(0,10),item.date,'Invalid date');assert.match(item.start??'',/^(?:[01]\d|2[0-3]):[0-5]\d$/);assert.ok(Number.isSafeInteger(item.minutes)&&item.minutes>0&&item.minutes<1440,'Invalid duration');}
@@ -46,7 +46,9 @@ function read(storage,trip,options){const envelope=storage.read();assert.equal(e
 function inverse(before,after,ops){
  return ops.map(op=>{
   const old=before.plan.find(p=>p.id===op.id),next=after.plan.find(p=>p.id===op.id);assert.ok(old&&next,'Missing retained scheduling identity');
+  if(old.unscheduled)return {id:op.id,kind:'unschedule',...(old.date!==next.date||old.start!==next.start||old.minutes!==next.minutes?{date:old.date,start:old.start,minutes:old.minutes}:{})};
   if(old.skipped!==next.skipped)return {id:op.id,kind:old.skipped?'skip':'restore',...(old.date!==next.date||old.start!==next.start||old.minutes!==next.minutes?{date:old.date,start:old.start,minutes:old.minutes}:{})};
+  if(next.unscheduled)return {id:op.id,kind:'restore',date:old.date,start:old.start,minutes:old.minutes};
   return {id:op.id,kind:'time',date:old.date,start:old.start,minutes:old.minutes};
  });
 }

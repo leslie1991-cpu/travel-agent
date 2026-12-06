@@ -13,6 +13,27 @@ let sequence=0;
 const request=(h,operations)=>({v:1,trip:'example',attempt:'synthetic-structural-'+String(++sequence).padStart(6,'0'),before:feed.read(h.state.source,options).sourceRevision,action:{kind:'apply',operations}});
 const move={id:first.id,kind:'time',date:other.date,start:'15:00',minutes:60};
 {
+ const h=harness(),skip=request(h,[{id:first.id,kind:'skip'}]);tx.run(h.storage,skip,actor,options);const before=planner.describe(h.state.source,options).plan.find(stop=>stop.id===first.id);
+ const untime=request(h,[{id:first.id,kind:'unschedule'}]);h.state.fail='after';assert.throws(()=>tx.run(h.storage,untime,actor,options),/outcome unknown/);h.state.fail='';
+ assert.equal(tx.run(h.storage,untime,actor,options).status,'committed');assert.equal(h.state.commits,2,'An uncertain untimed restore is committed at most once');
+ const restored=planner.describe(h.state.source,options).plan.find(stop=>stop.id===first.id);assert.deepEqual(restored,{...before,skipped:false,unscheduled:true});
+ const record=h.state.history.find(r=>r.id===untime.attempt);assert.deepEqual(record.inverse,[{id:first.id,kind:'skip'}]);
+ tx.run(h.storage,{v:1,trip:'example',attempt:'synthetic-untime-undo-0001',before:feed.read(h.state.source,options).sourceRevision,action:{kind:'undo',transaction:untime.attempt}},otherActor,options);
+ assert.deepEqual(planner.describe(h.state.source,options).plan.find(stop=>stop.id===first.id),before,'Undo returns to the exact skipped source state');
+ assert.throws(()=>tx.run(h.storage,request(h,[{...move,kind:'unschedule'}]),actor,options),/fields/,'Public unschedule cannot carry forged target clocks');
+}
+{
+ const h=harness(),untime=request(h,[{id:first.id,kind:'unschedule'}]);tx.run(h.storage,untime,actor,options);const untimed=planner.describe(h.state.source,options).plan.find(stop=>stop.id===first.id);
+ const assigned=request(h,[move]);tx.run(h.storage,assigned,actor,options);assert.ok(!planner.describe(h.state.source,options).plan.find(stop=>stop.id===first.id).unscheduled);
+ const record=h.state.history.find(r=>r.id===assigned.attempt);assert.deepEqual(record.inverse,[{id:first.id,kind:'unschedule',date:first.date,start:first.start,minutes:first.minutes}]);
+ tx.run(h.storage,{v:1,trip:'example',attempt:'synthetic-assignment-undo-0001',before:feed.read(h.state.source,options).sourceRevision,action:{kind:'undo',transaction:assigned.attempt}},otherActor,options);
+ assert.deepEqual(planner.describe(h.state.source,options).plan.find(stop=>stop.id===first.id),untimed,'Undo of assignment restores the untimed state and exact old reference slot');
+}
+{
+ const h=harness(),untime=request(h,[{id:first.id,kind:'unschedule'}]);tx.run(h.storage,untime,actor,options);const record=h.state.history.find(r=>r.id===untime.attempt);assert.deepEqual(record.inverse,[{id:first.id,kind:'restore',date:first.date,start:first.start,minutes:first.minutes}]);
+ tx.run(h.storage,{v:1,trip:'example',attempt:'synthetic-unschedule-timed-undo',before:feed.read(h.state.source,options).sourceRevision,action:{kind:'undo',transaction:untime.attempt}},otherActor,options);assert.deepEqual(planner.describe(h.state.source,options).plan.find(stop=>stop.id===first.id),first,'Undo from a timed activity restores its exact assigned slot');
+}
+{
  const h=harness(),skip=request(h,[{id:first.id,kind:'skip'}]);tx.run(h.storage,skip,actor,options);
  const before=planner.describe(h.state.source,options).plan.find(stop=>stop.id===first.id);
  const restore=request(h,[{...move,kind:'restore'}]);h.state.fail='after';assert.throws(()=>tx.run(h.storage,restore,actor,options),/outcome unknown/);h.state.fail='';

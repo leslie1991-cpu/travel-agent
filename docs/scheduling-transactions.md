@@ -320,6 +320,14 @@ cancellation cannot undo a committed save. Undo is a new constrained transaction
 never a browser-provided inverse, and conservatively blocks any changed affected
 table. Unrelated changes outside those tables survive.
 
+The card Revert action uses `{id, kind:"unschedule"}` to retain an attraction
+without an active time. An explicit `time` operation clears that state after
+normal constraints pass. Undo preserves the exact skipped, unscheduled or timed
+state. Public unschedule commands accept only ID and kind; targeted unschedule
+operations exist solely as server-generated structural Undo inverses. Compact
+Card State tables add an Unscheduled column only when the state is present;
+legacy three-column tables and their trusted manifests stay unchanged.
+
 Retained optional attractions may use `{id, kind: "restore", date, start,
 minutes}` atomically. All three target fields are required together; legacy
 `{id, kind: "restore"}` remains supported. Undo of a restore that also changed

@@ -18,6 +18,7 @@ function choices(rows,trip,id,minutes,{now=Date.now(),publicFlightDetails=false}
   if(minutes<rule.minimumMinutes)return {date:day.date,times,blocked:'duration'};
   const plan=clone(state.plan),stop=plan.find(stop=>stop.id===id);
   Object.assign(stop,{date:day.date,minutes,skipped:false});
+  delete stop.unscheduled;
   for(let start=0;start+minutes<1440;start++){
    if(!windows.some(window=>minute(window.start)<=start&&start+minutes<=minute(window.end)))continue;
    stop.start=clock(start);
@@ -26,14 +27,14 @@ function choices(rows,trip,id,minutes,{now=Date.now(),publicFlightDetails=false}
     // Separate food-choice widgets render after the day's source cards. Apply
     // preserves that layout, so a numerically valid later attraction is not a
     // usable slot unless this presentation constraint also holds.
-    for(const id of state.separateDinners){const dinner=plan.find(stop=>stop.id===id);assert.ok(plan.filter(stop=>stop.date===dinner.date&&!stop.skipped&&stop.id!==id).every(stop=>minute(stop.start)<minute(dinner.start)),'Separate dinner must follow the active source cards');}
+    for(const id of state.separateDinners){const dinner=plan.find(stop=>stop.id===id);assert.ok(plan.filter(stop=>stop.date===dinner.date&&!stop.skipped&&!stop.unscheduled&&stop.id!==id).every(stop=>minute(stop.start)<minute(dinner.start)),'Separate dinner must follow the active source cards');}
     const groups=flexible.journeys(plan,state.rules,state.templates,{separateDinners:state.separateDinners,fixedParts:state.fixedParts,journeyMeals:state.journeyMeals});
     // Missing unknown links may legitimately omit a travel widget in planning
     // mode, but Apply still requires each lodging day to render its endpoint.
     for(const day of state.imported.days.filter(day=>state.scope.supportedDates.includes(day.date))){
      const rendered=groups.get(day.date)??[];assert.ok(rendered.length,'Missing rendered journey');
      if(!day.lodging)continue;
-     const lanes=[...new Set(plan.filter(stop=>stop.date===day.date&&!stop.skipped).map(stop=>state.rules.stops.find(rule=>rule.id===stop.id).parallelGroup).filter(Boolean))];
+     const lanes=[...new Set(plan.filter(stop=>stop.date===day.date&&!stop.skipped&&!stop.unscheduled).map(stop=>state.rules.stops.find(rule=>rule.id===stop.id).parallelGroup).filter(Boolean))];
      for(const lane of lanes.length?lanes:[null]){
       const end=rendered.filter(group=>group.placement==='end'&&(!group.parallelGroup||group.parallelGroup===lane)).at(-1);
       assert.ok(end&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(end.suggestedArrival??''),'Missing hotel return');

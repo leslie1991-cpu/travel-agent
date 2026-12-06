@@ -78,7 +78,7 @@ function load(rows,trip,policy,now){
    const labels=[...(first?[item.row[6],item.row[28]]:[]),...(stop.time===undefined?[]:Array.isArray(stop.time)?stop.time:[stop.time])];
    assert.ok(labels.length,'A split card needs its own prepared clock aliases');
    assert.ok(labels.every(value=>typeof value==='string'&&/^\d{2}:\d{2}(?:[–-]\d{2}:\d{2})?$/.test(value)),'Preserve curated clocks through source review');
-   records.push({id,date:day.date,start:stop.timing.start,minutes:stop.timing.minutes,skipped:stop.scheduleState?.skipped??false,origin,row:item.row,index:item.index,overlay:stop,splitPart:!first});
+   records.push({id,date:day.date,start:stop.timing.start,minutes:stop.timing.minutes,skipped:stop.scheduleState?.skipped??false,...(stop.scheduleState?.unscheduled?{unscheduled:true}:{}),origin,row:item.row,index:item.index,overlay:stop,splitPart:!first});
   }
   assert.equal(seenSources.size,dated.length,'Every source row needs a retained primary card');
   for(const group of route.journey??[])for(const meal of group.meals??[]){
@@ -92,12 +92,12 @@ function load(rows,trip,policy,now){
    assert.ok(dinner.id&&dinner.timing&&constraint?.kind==='dinner','Separate dinner needs an explicit ID, timing and dinner constraints');
    assert.equal(constraint.parallelGroup,undefined,'Separate dinner is a shared meal');
    assert.equal(dinner.suggestedStart,dinner.timing.start,'Dinner clock differs from prepared timing');
-   assert.ok(records.filter(record=>record.date===day.date&&!record.skipped).every(record=>minutes(record.start)<minutes(dinner.timing.start)),'Separate dinner must follow the active source cards');
+   assert.ok(records.filter(record=>record.date===day.date&&!record.skipped&&!record.unscheduled).every(record=>minutes(record.start)<minutes(dinner.timing.start)),'Separate dinner must follow the active source cards');
    records.push({id:dinner.id,date:day.date,start:dinner.timing.start,minutes:dinner.timing.minutes,skipped:false,origin:day.date,overlay:dinner,separateDinner:true});
   }
   routes.push({date:day.date,index:configs[0].index,route});
  }
- const plan=records.map(({id,date,start,minutes,skipped})=>({id,date,start,minutes,skipped}));
+ const plan=records.map(({id,date,start,minutes,skipped,unscheduled})=>({id,date,start,minutes,skipped,...(unscheduled?{unscheduled:true}:{})}));
  ({rules,templates}=scopeTools.derive(imported,{rules,plan,templates}));
  const warnings=kernel.validatePlan(plan,rules,now);assert.equal(new Set(records.map(record=>record.id)).size,records.length,'Stop IDs must be unique across the trip');
  const labels=new Map();
@@ -152,7 +152,7 @@ function factory(trip,policy=false,now=Date.now()){
      if(!original.splitPart)sourceOrder++;
      overlay.sourceOrder=sourceOrder;overlay.timing={start:stop.start,minutes:stop.minutes};const clocksChanged=stop.start!==original.start||stop.minutes!==original.minutes;if(clocksChanged&&overlay.time!==undefined)overlay.time=Array.isArray(overlay.time)?[range,range]:range;
      // Preserve the first home date through repeated moves, skips and restores.
-     if(stop.skipped||stop.date!==original.origin||original.overlay.scheduleState)overlay.scheduleState={originDate:original.origin,skipped:stop.skipped};
+     if(stop.skipped||stop.unscheduled||stop.date!==original.origin||original.overlay.scheduleState)overlay.scheduleState={originDate:original.origin,skipped:stop.skipped,...(stop.unscheduled?{unscheduled:true}:{})};
      ordered.push({stop,original,metadata,order:sourceOrder,range,clocksChanged,recommendation:index===0?metadata.recommendation:null});return overlay;
     });
     route.route.journey=groups.get(day.date);

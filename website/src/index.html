@@ -516,10 +516,7 @@
  .schedule-editor-frame{display:block;width:100%;height:min(620px,calc(100dvh - 84px));border:0;background:var(--paper)}
  .schedule-stop-tools[data-schedule-tools="time"]+.timed-stop-card .stop-heading{padding-inline-end:42px}
  .schedule-skipped-card{border-style:dotted}
- .skipped-stop-wrap>.skipped-stop{opacity:.78}
- .schedule-skipped-card>.skipped-stop{padding:0 12px}
- .schedule-skipped-card>.skipped-stop>summary{margin-inline:-12px}
- .schedule-skipped-card>.skipped-stop>summary{padding:12px 124px 12px 12px;min-height:52px}
+ .schedule-skipped-card>.timed-stop-card{opacity:.78}
  .skipped-stop{border-style:dotted}.schedule-reference{font-size:var(--text-support);color:var(--muted)}
  .walking-summary{margin:8px 0 12px;padding:0;color:var(--muted);font-size:var(--text-support);white-space:normal;overflow-wrap:anywhere}
  .walking-details{color:var(--muted);font-size:var(--text-label)}
@@ -2105,7 +2102,7 @@ function runScheduleAction(control){
   if(source&&(source!==event.source||origin!==event.origin))return;
   if(!['ready','saved','recovery'].includes(value.state))return;
   if(!source){source=event.source;origin=event.origin;}
-  if(value.state==='ready'){if(!executed){executed=true;source.postMessage({v:1,type:'execute-schedule-action',bridge:token},origin);}return;}
+  if(value.state==='ready'){if(intent==='restore'&&value.supportsUntimed!==true){recover();return;}if(!executed){executed=true;source.postMessage({v:1,type:'execute-schedule-action',bridge:token},origin);}return;}
   if(value.state==='recovery'){recover();return;}
   if(!executed||done)return;done=true;clean();editor.dialog.remove();status.textContent=local('Saved · refreshing…','已保存 · 正在刷新…');if(panel.contains(document.activeElement))document.activeElement.blur();await refreshTripFeed(true);status.textContent=local('Saved · waiting for itinerary refresh','已保存 · 等待行程刷新');const next=[...panel.querySelectorAll('[data-schedule-stop]')].find(node=>node.dataset.scheduleStop===control.dataset.scheduleStop&&node.dataset.scheduleIntent===(intent==='skip'?'restore':'time'));next?.focus();
  };
@@ -2358,7 +2355,7 @@ function dayStayCardIndex(day){
  const route=tripData.sections.arrival?.[day.date]??tripData.sections.route?.[day.date];
  return (route?.stops??day.stops??[]).findIndex(stop=>{
   const value={...canonicalStop(stop,day.date),...(stop.sourceOrder?day.stops?.[stop.sourceOrder-1]:null),...stop};
-  return !value.scheduleState?.skipped&&Boolean(dayStayForStop(value,day));
+  return !value.scheduleState?.skipped&&!value.scheduleState?.unscheduled&&Boolean(dayStayForStop(value,day));
  });
 }
 function hotelEndpoint(day){
@@ -3124,9 +3121,9 @@ function timelineTime(value,caption){
 function widgetSubtext(value){
  return String(value??'').trim().replace(/[.。]+$/u,'');
 }
-function timedStop(title,label,body,{schedule,photo,description,flight=false,type,timingLabel,sourceId,accommodation,editorStop,editorDate}={}){
+function timedStop(title,label,body,{schedule,photo,description,flight=false,type,timingLabel,sourceId,accommodation,editorStop,editorDate,untimed=false}={}){
  const clock=value=>value.replace(/^(0?[1-9]|1[0-2]):([0-5]\d)\s*(am|pm)$/i,(_,hour,minute,period)=>String(Number(hour)%12+(period.toLowerCase()==='pm'?12:0)).padStart(2,'0')+':'+minute);
- label=label.trim().split(/([–-])/).map(clock).join('');
+ label=String(label??'').trim().split(/([–-])/).map(clock).join('');
  const span=label.trim().match(/^(\d{2}:\d{2})[–-](\d{2}:\d{2})$/);
  const start=schedule?.[0]??(!flight&&span?span[1]:label);
  const startTime=/^\d{2}:\d{2}$/.test(start);
@@ -3134,7 +3131,7 @@ function timedStop(title,label,body,{schedule,photo,description,flight=false,typ
  const minutes=schedule?.[1]??(span&&!flight?toMinutes(span[2])-toMinutes(span[1]):0);
  const duration=minutes>0?local((minutes>=60?Math.floor(minutes/60)+'h ':'')+(minutes%60?minutes%60+'m':''),(minutes>=60?Math.floor(minutes/60)+'小时':'')+(minutes%60?minutes%60+'分钟':'' )).trim():'';
  const timeLabel=esc(formatTimes(start));
- const time=startTime?timelineTime(start,timingLabel):'';
+ const time=!untimed&&startTime?timelineTime(start,timingLabel):'';
  if(accommodation)return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker('bed')+accommodationWidget(accommodation.stay,accommodation.headline)+'</div>';
  const tools=editorStop?scheduleStopActions(editorStop,editorDate):'';
  const content=String(body??'').replace(/<!--[\s\S]*?-->/g,'').trim();
@@ -3143,13 +3140,14 @@ function timedStop(title,label,body,{schedule,photo,description,flight=false,typ
  const expandable=/<(?:a|img|picture|video|audio|iframe|canvas|button|input|select|textarea)\b/i.test(content)||Boolean(bodyText&&!summaryText.includes(bodyText));
  const chevron=expandable?'<span class="stop-chevron" aria-hidden="true">›</span>':'';
  const inlineChevron=!description&&!tools;
- const heading=image(photo)+'<span class="stop-copy">'+(!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
+ const heading=image(photo)+'<span class="stop-copy">'+(!untimed&&!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
   '<span class="stop-heading"><h3>'+esc(title)+'</h3>'+
   (duration?'<span class="stop-duration">'+lineIcon('clock')+'<span>'+esc(duration)+'</span></span>':'')+
   (inlineChevron?chevron:'')+'</span>'+((description||chevron&&!inlineChevron)?'<span class="stop-caption">'+(description?'<span class="stop-description">'+esc(widgetSubtext(description))+'</span>':'')+(inlineChevron?'':chevron)+'</span>':'')+'</span>';
  const card=expandable?'<details class="timed-stop-card"><summary class="compact-row">'+heading+'</summary><div class="timed-stop-body">'+content+'</div></details>':
   '<div class="timed-stop-card"><div class="timed-stop-header compact-row">'+heading+'</div></div>';
- return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+(tools?'<div class="schedule-card">'+tools:'')+card+(tools?'</div>':'')+'</div>';
+ const skipped=editorStop?.scheduleState?.skipped,framed=Boolean(tools||skipped);
+ return '<div class="stop timed-stop'+(skipped?' skipped-stop-wrap':'')+'"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+(framed?'<div class="schedule-card'+(skipped?' schedule-skipped-card':'')+'"'+(skipped?' aria-label="'+local('Skipped attraction','已跳过的景点')+'"':'')+'>'+tools:'')+card+(framed?'</div>':'')+'</div>';
 }
 function simpleDay(day){
  const d=translatedDay(trip[day]);
@@ -3740,14 +3738,15 @@ function routeStop(stop,index,day){
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
- if(stop.scheduleState?.skipped){const tools=scheduleStopActions(stop,day.date);return '<div class="skipped-stop-wrap'+(tools?' schedule-card schedule-skipped-card':'')+'" data-event-id="'+esc(stop.sourceId??stop.id??'')+'">'+tools+'<details class="skipped-stop"><summary>'+esc(text(stop.title))+' · '+local('Skipped','已跳过')+'</summary>'+(photo?image(photo,'photo'):'')+readableParagraph(widgetSubtext(description))+body+'</details></div>';}
- const groups=first?journeyGroups(route,'before',stop.sourceOrder,journeyCoversTransfer?body:''):'';
+
+ const inactive=Boolean(stop.scheduleState?.skipped||stop.scheduleState?.unscheduled);
+ const groups=!inactive&&first?journeyGroups(route,'before',stop.sourceOrder,journeyCoversTransfer?body:''):'';
  if(journeyCoversTransfer)return groups;
  if(lunch)return groups+(groups?'':routeLeg(stop.leg))+dinnerOptions(lunch,day.date,(photo?image(photo,'photo'):'')+body);
- if(matchedStay)return groups+(groups?'':routeLeg(stop.leg))+timedStop(text(stop.title),text(stop.time),body,{schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules[day.date]?.[index],timingLabel,sourceId:stop.sourceId??stop.id,accommodation:{stay:matchedStay,date:day.date,headline:overnightLabel(trip.findIndex(entry=>entry.date===day.date),{showAmenities:true})}});
+ if(matchedStay)return groups+(groups?'':routeLeg(stop.leg))+timedStop(text(stop.title),text(stop.time),body,{schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules?.[day.date]?.[index],timingLabel,sourceId:stop.sourceId??stop.id,accommodation:{stay:matchedStay,date:day.date,headline:overnightLabel(trip.findIndex(entry=>entry.date===day.date),{showAmenities:true})}});
  if(hotel&&!(day.lodging&&stayFor(day).bookingHotel))return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop">'+timelineMarker('bed')+'<div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
- return groups+(groups?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?(body?'<div class="timeline-note">'+body+'</div>':''):timedStop(text(stop.title),text(stop.time),body,{
-    schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules[day.date]?.[index],timingLabel,photo,description,editorStop:stop,editorDate:day.date,sourceId:stop.sourceId??stop.id,type:stop.type,flight:/flight|航班/i.test(text(stop.type))
+ return groups+(groups||inactive?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?(body?'<div class="timeline-note">'+body+'</div>':''):timedStop(text(stop.title),text(stop.time),body,{
+    schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules?.[day.date]?.[index],untimed:Boolean(stop.scheduleState?.skipped||stop.scheduleState?.unscheduled),timingLabel,photo,description,editorStop:stop,editorDate:day.date,sourceId:stop.sourceId??stop.id,type:stop.type,flight:/flight|航班/i.test(text(stop.type))
    }));
 }
 function walkingSummaryData(day){
@@ -3763,7 +3762,7 @@ function walkingSummaryData(day){
   const order=route?.stops?.length?overlay.sourceOrder:index+1;
   const source=order?day.stops[order-1]:null;
   const stop={...source,...overlay};
-  if(stop.scheduleState?.skipped)continue;
+  if(stop.scheduleState?.skipped||stop.scheduleState?.unscheduled)continue;
   const records=estimates.perStopByDate?.[day.date]??[];
   const identity=stop.sourceId??stop.id;
   const matches=adjusted?records.filter(item=>identity&&item.sourceId===identity):[];
@@ -3940,7 +3939,7 @@ function currentDayMap(route,day){
  const active=[],byId=new Map();
  for(const [index,stop]of (route.stops??day.stops??[]).entries()){
   const source=stop.sourceOrder?day.stops?.[stop.sourceOrder-1]:day.stops?.find(item=>item.id===(stop.sourceId??stop.id));
-  if(stop.scheduleState?.skipped||source?.scheduleState?.skipped||flight(source?.type??stop.type))continue;
+  if(stop.scheduleState?.skipped||stop.scheduleState?.unscheduled||source?.scheduleState?.skipped||source?.scheduleState?.unscheduled||flight(source?.type??stop.type))continue;
   const id=stop.sourceId??source?.id??stop.id;
   let item=id&&byId.get(id);
   if(!item){item={id,stop,source,order:stop.sourceOrder??index+1,keys:bindings.get(id)??[],typed:[],before:[],covered:false};active.push(item);if(id)byId.set(id,item);}

@@ -236,7 +236,12 @@ function compareItineraries(before, after) {
     remainingBefore.delete(old); remainingAfter.delete(current);
     if (old.date !== current.date) event('rescheduled', old, current, { destructive: false });
     if (old.fingerprint !== current.fingerprint) {
-      const missing = removedFields(old.value, current.value);
+      let missing = removedFields(old.value, current.value);
+      // Assigning or skipping a retained untimed attraction clears its optional
+      // state flag. This does not authorize removal of its identity or content.
+      if(old.type==='schedule-state'&&old.value.unscheduled===true&&old.value.skipped===false&&
+        !Object.hasOwn(current.value,'unscheduled')&&typeof current.value.skipped==='boolean'&&
+        old.value.originDate===current.value.originDate)missing=missing.filter(field=>field!=='unscheduled');
       if(old.type==='schedule-state'&&old.value.originDate!==current.value.originDate)missing.push('originDate');
       event('modified', old, current, { destructive: missing.length > 0,
         fields: changedFields(old.value, current.value), removedFields: missing });

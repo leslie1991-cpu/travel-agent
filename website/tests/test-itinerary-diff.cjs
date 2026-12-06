@@ -57,6 +57,32 @@ function testBookingIdentity() {
 
 testBookingIdentity();
 
+function testUntimedStatePreservation() {
+  const before=dataset(),route={stops:[{sourceId:'museum',sourceOrder:1,guide:{about:['Keep the full visit.','保留完整参观内容。']},scheduleState:{originDate:'2099-01-01',skipped:false,unscheduled:true}}]};
+  before.trips.example.sections.route['2099-01-01']=route;
+  const stop=value=>value.trips.example.sections.route['2099-01-01'].stops[0];
+  for(const skipped of [false,true]){
+    const after=clone(before);delete stop(after).scheduleState.unscheduled;stop(after).scheduleState.skipped=skipped;
+    const report=enforcePreservation(compareItineraries(before,after));
+    assert.deepEqual(report.changes.filter(change=>change.entityType==='schedule-state').map(change=>({kind:change.kind,destructive:change.destructive,removedFields:change.removedFields})),[{kind:'modified',destructive:false,removedFields:[]}]);
+  }
+  for(const mutate of [
+    value=>{delete stop(value).scheduleState;},
+    value=>{value.trips.example.sections.route['2099-01-01'].stops=[];},
+    value=>{delete stop(value).scheduleState.unscheduled;stop(value).scheduleState.originDate='2099-01-02';},
+    value=>{delete stop(value).scheduleState.unscheduled;delete stop(value).scheduleState.skipped;},
+    value=>{delete stop(value).scheduleState.unscheduled;delete stop(value).guide.about;},
+    value=>{value.trips.example.days[0].stops.shift();}
+  ]){
+    const after=clone(before);mutate(after);
+    assert.throws(()=>enforcePreservation(compareItineraries(before,after)),/Unapproved itinerary/,'Untimed state transitions cannot erase the retained record, original date, required state or content');
+  }
+  const unrelated=dataset();unrelated.trips.example.sections.route['2099-01-01']={stops:[{sourceId:'museum',sourceOrder:1,guide:{unscheduled:true}}]};
+  const changed=clone(unrelated);delete stop(changed).guide.unscheduled;
+  assert.throws(()=>enforcePreservation(compareItineraries(unrelated,changed)),/Unapproved itinerary/,'The state exception cannot apply to other fields named unscheduled');
+}
+testUntimedStatePreservation();
+
 function testDiffs() {
   const before = dataset();
   enforcePreservation(compareItineraries(before, clone(before)));

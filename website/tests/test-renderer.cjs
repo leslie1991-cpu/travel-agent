@@ -1573,7 +1573,7 @@ function checkTimelineIcons() {
   assert.equal((actions.match(/<svg /g)||[]).length,2,'Editable attraction uses exactly pencil and X');assert.doesNotMatch(actions,/<\/svg>[^<]+<\/a>/,'Action labels stay accessible without visible text');
   const active=ctx.routeStop(stop,0,day);assert.match(active,/class="schedule-card"/);assert.ok(active.indexOf('schedule-stop-tools')<active.indexOf('<details class="timed-stop-card">'),'Inset controls are siblings before the disclosure, not nested in its summary');assert.match(active,/Original note|原始备注/);
   const staticCard=ctx.routeStop({...stop,note:['','']},0,day);assert.match(staticCard,/<div class="timed-stop-card"><div class="timed-stop-header compact-row">/);assert.ok(staticCard.indexOf('schedule-stop-tools')<staticCard.indexOf('<div class="timed-stop-card">'));assert.match(staticCard,/data-schedule-intent="time"/);assert.match(staticCard,/data-schedule-intent="skip"/);assert.doesNotMatch(staticCard,/<details|<summary/);
-  const skipped=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:true}},0,day);assert.match(skipped,/schedule-card schedule-skipped-card/);assert.match(skipped,language==='en'?/Revert/:/恢复/);assert.match(skipped,/data-schedule-intent="restore"/);assert.match(skipped,/data-schedule-intent="time"/);assert.doesNotMatch(skipped,/data-schedule-intent="skip"/);assert.match(skipped,/images\/example.jpg/);assert.match(skipped,/Original note|原始备注/);assert.ok(skipped.indexOf('schedule-stop-tools')<skipped.indexOf('<details class="skipped-stop">'));
+  const skipped=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:true}},0,day);assert.match(skipped,/schedule-card schedule-skipped-card/);assert.match(skipped,language==='en'?/Revert/:/恢复/);assert.match(skipped,/data-schedule-intent="restore"/);assert.match(skipped,/data-schedule-intent="time"/);assert.doesNotMatch(skipped,/data-schedule-intent="skip"/);assert.match(skipped,/images\/example.jpg/);assert.match(skipped,/Original note|原始备注/);assert.doesNotMatch(skipped,/rail-time|stop-card-time|<h3>[^<]*(?:Skipped|已跳过)/);const unscheduled=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:false,unscheduled:true}},0,day);assert.match(unscheduled,/timed-stop-card/);assert.doesNotMatch(unscheduled,/rail-time|stop-card-time|schedule-skipped-card/);assert.match(unscheduled,/data-schedule-intent="time"/);assert.ok(skipped.indexOf('schedule-stop-tools')<skipped.indexOf('<details class="timed-stop-card">'));
   for(const meal of ['lunch','dinner']){const tools=ctx.scheduleStopActions({...stop,type:'Food',meal});assert.match(tools,/data-schedule-intent="time"/);assert.doesNotMatch(tools,/data-schedule-intent="skip"|data-schedule-intent="restore"/);assert.match(tools,language==='en'?/Change time/:/调整时间/);}
   for(const invalid of [{...stop,sourceId:undefined},{...stop,sourceId:'bad&data-schedule-intent="skip"'},{...stop,timing:undefined},{...stop,type:'Unknown'},{...stop,type:'Flight'},{...stop,type:'Transit'},{...stop,type:'Transfer'},{...stop,type:'Accommodation'},{...stop,type:'Hotel'},{...stop,sourcePart:1},{...stop,leg:{}},{...stop,guide:{bookingInfo:{status:'confirmed'}}},{...stop,type:'Food',meal:'lunch',scheduleState:{skipped:true}}])assert.equal(ctx.scheduleStopActions(invalid),'','Missing identities, unknown/fixed/booked activities and skipped meals never get false enabled tools');
   delete data.sections.overview.scheduleEditor;assert.equal(ctx.scheduleStopActions(stop),'');const readOnly=ctx.routeStop(stop,0,day);assert.doesNotMatch(readOnly,/schedule-stop-tools|class="schedule-card"/);data.sections.overview.scheduleEditor={endpoint};
@@ -2180,16 +2180,17 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  const fixture=walkingFixture([{id:'retained',estimatedSteps:5000}], [{sourceOrder:1,scheduleState:{originDate:'2099-01-01',skipped:true}}]);
  fixture.tripData.sections.route[fixture.day.date].scheduleAdjusted=true;
  assert.equal(fixture.context.walkingSummaryData(fixture.day),null,'Revised plans cannot reuse stale aggregate walking totals');
- const ctx=renderer(['movedStopReferences','routeStop','readableParagraph','formatTimes'],{
-  canonicalStop:()=>({}),bookedFlightForStop:()=>null,bookedHotelForStop:()=>null,stopPhoto:()=>null,
-  walkingDetails:()=>'',attractionGuide:()=>'<p>Retained guide</p>',journeyGroups:()=>{throw Error('Skipped activity cannot have active inbound journey');}
+ const ctx=renderer(['movedStopReferences','routeStop','timedStop','lineIcon','activityIcon','timelineMarker','timelineIcon','timelineTime','readableParagraph','formatTimes'],{
+  canonicalStop:()=>({}),bookedFlightForStop:()=>null,bookedHotelForStop:()=>null,stopPhoto:()=>null,image:()=>'',
+  walkingDetails:()=>'',routeLeg:()=>{throw Error('Inactive attraction cannot show a timed inbound leg');},attractionGuide:()=>'<p>Retained guide</p>',journeyGroups:()=>{throw Error('Skipped activity cannot have active inbound journey');}
  });
  const date='2099-01-01',later='2099-01-02',stop={title:['Example stop','示例景点'],note:['Unique original note','独特原注释'],scheduleState:{originDate:date,skipped:true}};
  ctx.tripData.sections.route[later]={stops:[stop]};const before=JSON.stringify(ctx.tripData);
  for(const lang of ['en','zh-Hans']){
   ctx.document.documentElement.lang=lang;
   const output=ctx.routeStop(stop,0,{date:later,stops:[]});
-  assert.match(output,/class="skipped-stop"/);assert.match(output,/Retained guide/);assert.doesNotMatch(output,/<details[^>]* open|timed-stop/);
+  assert.match(output,/timed-stop-card/);assert.match(output,/schedule-skipped-card/);assert.match(output,/Retained guide/);assert.doesNotMatch(output,/<details[^>]* open|rail-time|stop-card-time|Skipped<|已跳过</);
+  const untimed=ctx.routeStop({...stop,leg:{},scheduleState:{originDate:date,skipped:false,unscheduled:true}},0,{date:later,stops:[]});assert.match(untimed,/timed-stop-card/);assert.doesNotMatch(untimed,/rail-time|stop-card-time|schedule-skipped-card/);
   assert.match(ctx.movedStopReferences({date}),/2099-01-02/);assert.equal(ctx.movedStopReferences({date:later}),'');
  }
  assert.equal(JSON.stringify(ctx.tripData),before,'Skipped rendering and moved reference never mutate source');
@@ -2234,6 +2235,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  }
  assert.equal(JSON.stringify(tripData),before,'Current map selection preserves original, moved and skipped source records');
  const retained={...route,stops:[{sourceId:'source-a',sourceOrder:2,scheduleState:{skipped:true}}]};
+ assert.equal(ctx.currentDayMap({...retained,stops:[{sourceId:'source-a',sourceOrder:2,scheduleState:{skipped:false,unscheduled:true}}]},current).markers.length,0,'Restored untimed attractions do not add active map pins');
  const empty=ctx.currentDayMap(retained,current);assert.equal(empty.markers.length,0);assert.match(ctx.mapPanel(empty),/id="day-map"/,'All-skipped days retain an honest empty map rather than stale pins');
  assert.deepEqual(plain(ctx.currentDayMap({stops:[],map:stale},{date:first,stops:[]}).markers),[['b','1']],'Unchanged legacy map retains its explicitly prepared locations');
  const canonical=ctx.currentDayMap({stops:[{sourceOrder:2}]},current);assert.equal(canonical.markers[0][0],'a','Canonical day stop ID is a valid binding without a sourceId overlay');

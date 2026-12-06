@@ -14,7 +14,7 @@ function command(value){
  else {exact(value.action,['kind','operations']);assert.equal(value.action.kind,'apply','Unknown transaction action');assert.ok(Array.isArray(value.action.operations)&&value.action.operations.length>0&&value.action.operations.length<=100,'Expected bounded operations');
   // Targeted skips exist only as server-generated structural Undo inverses.
   // google.script.run reaches this coordinator without the HTTP validator.
-  for(const operation of value.action.operations)if(operation?.kind==='skip')exact(operation,['id','kind']);
+  for(const operation of value.action.operations)if(['skip','unschedule'].includes(operation?.kind))exact(operation,['id','kind']);
  }
 }
 function patch(rows,writes){

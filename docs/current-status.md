@@ -1,3 +1,31 @@
+## Full skipped attraction cards and untimed Revert, 6 December 2026 - local only
+
+Leslie clarified that Guanyue Temple should be a normal attraction card, initially
+skipped without a time. Shared skipped cards now retain the normal photo, title,
+duration, subtitle and guide, with a dotted frame, faded content and visible Revert.
+Revert brings back a normal card with `unscheduled:true`, without assigning a time.
+The pencil starts without a selected time and requires an explicit choice.
+
+The new state is excluded from timetable occupancy, route edges, walking totals
+and current map visits. A checked time assignment clears it; exact retry and Undo
+retain all three states. Meals, rest, fixed commitments and essential transfers
+remain protected. Old source tables/manifests stay byte-compatible: the optional
+Unscheduled column appears only when used. No baseline reset or migration occurs.
+This supersedes the retained-time Revert behavior recorded below.
+
+Nineteen focused Node 24 suites pass, including renderer, editor/bridge, schema,
+compact roundtrip, route planning, transaction/Undo, preservation and design. Four
+served-preview Guanyue DOM cases pass across both languages/themes, preserving
+the actual source; restored untimed state is checked on a clone. Independent
+review is pending at the frozen commit. Private evidence is under
+`website/.private/untimed-revert-20261206/`. No source,
+schedule or history write and no Google activation have occurred for this task.
+Before enabling real untimed saves, coordinate all validating editor/feed/quiz/food
+services with website publication; current family v67 lacks the new operation.
+The website refuses direct Revert through an older bridge without untimed support.
+Production remains `3c3d00f`; earlier popup/direct-skip owner changes are preserved.
+Browser verification remains blocked by the existing device policy.
+
 ## Direct attraction skip/Revert, 6 December 2026 — local UI; service active
 
 Leslie clarified that attraction × should skip directly, retaining a dotted,

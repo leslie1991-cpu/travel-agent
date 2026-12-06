@@ -29,19 +29,26 @@ save; original inbound/outbound legs cannot establish an unverified shortcut.
 Catalog content stays source-only, including in the runtime feed. Full-source
 preservation protects every alternative and its unique notes, maps and sources.
 
-Each bound overlay can have `scheduleState: {originDate, skipped}`. Both fields
+Each bound overlay can have `scheduleState: {originDate, skipped, unscheduled?}`. The first two fields
 are required: a real trip date and boolean. This is public presentation state,
 not private constraints. Original date survives repeated moves. An untouched stop
 may omit the state; its original date is then its present date. `sourceId` and
-valid timing are required. Meals and fixed transport cannot skip. Changed days
+valid timing are required. Only flexible attractions can have optional `unscheduled:true`, together with
+`skipped:false`. They retain reference timing for identity/history and Undo,
+but occupy no timetable slot, route edge, map visit or walking total. Meals,
+rest, fixed commitments and essential transport cannot become unscheduled. Changed days
 have public `scheduleAdjusted: true` so the shared renderer distinguishes original
 route/map references and suppresses outdated aggregate walking estimates.
 
 ## Canonical writes and rendering
 
 - A skip retains the original dated row, ID and full overlay. It applies to the
-  whole group. Restore is reversible. The shared renderer uses a dotted collapsed
-  disclosure retaining the photo, guide and notes; it is not an active visit.
+  whole group. The shared renderer uses the normal attraction card with its
+  photo, duration, subtitle, guide and notes, a dotted frame, faded content and
+  visible Revert. It shows no start time or appended Skipped title. Revert
+  applies `{id, kind:"unschedule"}`: the normal card returns without an active
+  time. The pencil requires an explicit checked time assignment before saving.
+  Historical `restore` operations retain their original timed semantics.
 - A move transfers one existing source record and overlay within verified city
   and availability windows. Its home day retains a moved-date reference derived
   from that same record. There is exactly one active visit, never a copied visit.

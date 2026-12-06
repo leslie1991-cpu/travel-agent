@@ -93,7 +93,7 @@ for (const section of ['arrival', 'route']) {
   shapes[section + '.artwork'] = shapes['overview.artwork'];
 }
 
-shapes['route.stops[].scheduleState'] = 'originDate skipped';
+shapes['route.stops[].scheduleState'] = 'originDate skipped unscheduled';
 shapes['route.stops[].timing'] = 'start minutes';
 
 const dictionaries = new Set(['points', 'weather', 'stays', 'quiz', 'finances.byCategory',
@@ -340,7 +340,7 @@ function sectionKeys(sections, trip, options) {
       journey([{...item.journey,placement:'start'}],trip+'/prepared-route',0,provider);
     }
     let plan=Object.entries(sections.route??{}).flatMap(([day,route])=>[
-      ...(route.stops??[]).map(stop=>({id:stop.sourcePart?stop.sourceId+'-part-'+stop.sourcePart:stop.sourceId,date:day,start:stop.timing?.start,minutes:stop.timing?.minutes,skipped:stop.scheduleState?.skipped??false})),
+      ...(route.stops??[]).map(stop=>({id:stop.sourcePart?stop.sourceId+'-part-'+stop.sourcePart:stop.sourceId,date:day,start:stop.timing?.start,minutes:stop.timing?.minutes,skipped:stop.scheduleState?.skipped??false,...(stop.scheduleState?.unscheduled?{unscheduled:true}:{})})),
       ...(route.journey??[]).flatMap(group=>(group.meals??[]).map(meal=>({id:meal.id,date:day,start:meal.timing?.start,minutes:meal.timing?.minutes,skipped:false}))),
       ...(route.dinner?[{id:route.dinner.id,date:day,start:route.dinner.timing?.start,minutes:route.dinner.timing?.minutes,skipped:false}]:[])
     ]);
@@ -407,7 +407,7 @@ function sectionKeys(sections, trip, options) {
         }
         for (const [index, stop] of (config.stops ?? []).entries()) {
           if(stop.parallelGroup!==undefined)assert.match(stop.parallelGroup,/^[a-z][a-z0-9-]{0,79}$/,'Expected stable parallel card group: '+label);
-          if(stop.scheduleState!==undefined){date(stop.scheduleState.originDate,label+'.scheduleState.originDate');assert.equal(typeof stop.scheduleState.skipped,'boolean','Expected group skip state: '+label);assert.ok(stop.sourceId,'Scheduling state requires explicit source ID: '+label);timing(stop.timing,label+'.scheduleState.timing');if(stop.scheduleState.skipped)assert.ok(!stop.meal&&!/flight|food|meal|transit|transfer|航班|用餐|交通|接送/i.test([stop.type].flat().join(' ')),'Meals and fixed transport cannot be skipped: '+label);}
+          if(stop.scheduleState!==undefined){date(stop.scheduleState.originDate,label+'.scheduleState.originDate');assert.equal(typeof stop.scheduleState.skipped,'boolean','Expected group skip state: '+label);assert.ok(stop.sourceId,'Scheduling state requires explicit source ID: '+label);timing(stop.timing,label+'.scheduleState.timing');if(stop.scheduleState.unscheduled!==undefined){assert.equal(stop.scheduleState.unscheduled,true,'Unscheduled flag must be true when present');assert.equal(stop.scheduleState.skipped,false,'An attraction cannot be both skipped and unscheduled');if(stop.type!==undefined)assert.ok(/attraction|visit|sightseeing|shopping|景点|景點|参观|參觀|游览|遊覽|购物|購物/i.test([stop.type].flat().join(' ')),'Only attractions may be unscheduled');}if(stop.scheduleState.skipped||stop.scheduleState.unscheduled)assert.ok(!stop.meal&&!/flight|food|meal|transit|transfer|航班|用餐|交通|接送/i.test([stop.type].flat().join(' ')),'Meals and fixed transport cannot be skipped: '+label);}
           if (stop.guide) guideBilingualText(stop.guide, label + '.stops[' + index + '].guide', historicalBaseline);
           if (stop.timing !== undefined) timing(stop.timing, label + '.stops[' + index + '].timing');
           if (stop.meal !== undefined) assert.ok(['breakfast', 'lunch', 'dinner'].includes(stop.meal), 'Invalid meal kind: ' + label);
@@ -675,7 +675,7 @@ function timelineTiming(trip, label) {
     groups('start').forEach(addGroup);
     for (const [index, stop] of route.stops.entries()) {
       const where = at + '.stops[' + index + ']';
-      if(stop.scheduleState?.skipped){assert.ok(!stop.meal&&!/flight|food|meal|transit|transfer|航班|用餐|交通|接送/i.test([day.stops[stop.sourceOrder-1]?.type].flat().join(' ')),'Meals and fixed transport cannot be skipped: '+where);continue;}
+      if(stop.scheduleState?.unscheduled)assert.ok(/attraction|visit|sightseeing|shopping|景点|景點|参观|參觀|游览|遊覽|购物|購物/i.test([stop.type??day.stops[stop.sourceOrder-1]?.type].flat().join(' ')),'Only attractions may be unscheduled: '+where);if(stop.scheduleState?.skipped||stop.scheduleState?.unscheduled){assert.ok(!stop.meal&&!/flight|food|meal|transit|transfer|航班|用餐|交通|接送/i.test([day.stops[stop.sourceOrder-1]?.type].flat().join(' ')),'Meals and fixed transport cannot be skipped: '+where);continue;}
       timing(stop.timing, where + '.timing');
       assert.ok(Number.isInteger(stop.sourceOrder) && stop.sourceOrder >= 1 && stop.sourceOrder <= day.stops.length, 'Unknown timing source: ' + where);
       const first = !route.stops.slice(0, index).some(s => s.sourceOrder === stop.sourceOrder);

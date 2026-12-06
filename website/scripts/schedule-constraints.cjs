@@ -53,11 +53,13 @@ function checkPlan(plan,rules,now,index){
   assert.ok(Array.isArray(plan)&&plan.length===rules.stops.length,'Every scheduling record must be retained');unique(plan,stop=>stop.id);
   const warnings=planned?[{code:'planning_mode'}]:[];
   for(const stop of plan){
-    exact(stop,['id','date','start','minutes','skipped']);id(stop.id);date(stop.date);clock(stop.start);positive(stop.minutes);assert.equal(typeof stop.skipped,'boolean','Expected reversible skip state');
+    exact(stop,['id','date','start','minutes','skipped',...(Object.hasOwn(stop,'unscheduled')?['unscheduled']:[])]);id(stop.id);date(stop.date);clock(stop.start);positive(stop.minutes);assert.equal(typeof stop.skipped,'boolean','Expected reversible skip state');
+    if(Object.hasOwn(stop,'unscheduled'))assert.equal(stop.unscheduled,true,'Unscheduled state is explicit true or absent');
     const constraint=index.stops.get(stop.id),day=index.days.get(stop.date);
     assert.ok(constraint&&day&&inCity(day,constraint.city),'Stop outside prepared city stay');
-    assert.ok(!stop.skipped||constraint.kind==='flexible','Only flexible sightseeing may be skipped');
-    if(stop.skipped)continue;
+    assert.ok(!(stop.skipped||stop.unscheduled)||constraint.kind==='flexible','Only flexible sightseeing may be skipped or unscheduled');
+    assert.ok(!(stop.skipped&&stop.unscheduled),'A stop cannot be both skipped and unscheduled');
+    if(stop.skipped||stop.unscheduled)continue;
     const start=clock(stop.start),end=start+stop.minutes;
     assert.ok(stop.minutes>=constraint.minimumMinutes&&end<1440,'Visit duration below minimum or crosses midnight');
     assert.ok(constraint.windows.some(window=>window.date===stop.date&&clock(window.start)<=start&&clock(window.end)>=end),'Visit outside verified availability');
@@ -66,7 +68,7 @@ function checkPlan(plan,rules,now,index){
     if(['lunch','dinner'].includes(constraint.kind)&&stop.minutes>=120)warnings.push({id:stop.id,code:'relaxed_'+constraint.kind,minutes:stop.minutes});
   }
   for(const day of rules.days){
-    const all=plan.filter(stop=>stop.date===day.date&&!stop.skipped),groups=[...new Set(plan.filter(stop=>stop.date===day.date).map(stop=>index.stops.get(stop.id).parallelGroup).filter(Boolean))];
+    const all=plan.filter(stop=>stop.date===day.date&&!stop.skipped&&!stop.unscheduled),groups=[...new Set(plan.filter(stop=>stop.date===day.date).map(stop=>index.stops.get(stop.id).parallelGroup).filter(Boolean))];
     for(const group of groups.length?groups:[null]){
     const active=all.filter(stop=>{const lane=index.stops.get(stop.id).parallelGroup;return !lane||lane===group;}).sort((a,b)=>clock(a.start)-clock(b.start));
     for(const meal of ['lunch','dinner'])assert.ok(active.some(stop=>index.stops.get(stop.id).kind===meal),'Missing daily '+meal);
@@ -94,17 +96,19 @@ function prepare(plan,rules,request,now=Date.now()){
   for(const operation of request.operations){
     const stop=after.find(stop=>stop.id===operation.id),constraint=rules.stops.find(stop=>stop.id===operation.id);assert.ok(stop&&constraint,'Unknown scheduling identity');
     assert.ok(!['fixed','transfer'].includes(constraint.kind),'Fixed booking or essential transfer cannot change');
-    if(operation.kind==='skip'||operation.kind==='restore'){
+    if(['skip','restore','unschedule'].includes(operation.kind)){
       // Complete skip targets are used by the trusted structural Undo inverse.
       // Public command validators still reject caller-supplied targeted skips.
       const target=['date','start','minutes'].some(key=>Object.hasOwn(operation,key));
       exact(operation,target?['id','kind','date','start','minutes']:['id','kind']);assert.equal(constraint.kind,'flexible','Meals cannot be skipped');
       if(target){stop.date=operation.date;stop.start=operation.start;stop.minutes=operation.minutes;}
       stop.skipped=operation.kind==='skip';
+      if(operation.kind==='unschedule')stop.unscheduled=true;else delete stop.unscheduled;
     }else{
       exact(operation,['id','kind','date','start','minutes']);assert.equal(operation.kind,'time','Unknown scheduling operation');
       if(operation.date!==stop.date)assert.equal(constraint.kind,'flexible','Meals remain on their own day');
       stop.date=operation.date;stop.start=operation.start;stop.minutes=operation.minutes;
+      delete stop.unscheduled;
     }
   }
   const warnings=validatePlan(after,rules,now);

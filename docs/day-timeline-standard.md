@@ -126,3 +126,9 @@ browser interaction after a policy block and report that review as pending.
 ## Attraction photographs
 
 Every major attraction on this timeline has a relevant photograph on the closed activity card. Follow [the attraction photo standard](attraction-photo-standard.md) for source fields, optional attractions, food-market coverage, release enforcement and the same day-review galleries.
+
+Skipped attractions retain the full standard attraction card, with a dotted
+frame, slightly faded content and visible Revert. Hide their start time and
+keep the title unchanged. Revert restores a normal, unscheduled card; the pencil
+assigns its time explicitly. Preserve the photo, duration, guide and details.
+Unscheduled attractions contribute no active journey, map pin or walking total.
