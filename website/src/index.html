@@ -3643,7 +3643,7 @@ function stopBookingCaption(stop,date){
  const items=links.length?links:info?[info]:[];
  let caption=local('Booking status missing','预订状态缺失');
  if(items.length){
-  const statuses=items.map(item=>String(item.status??'').toLowerCase());
+  const statuses=items.map(item=>String((Array.isArray(item.status)?item.status[0]:item.status)??'').trim().toLowerCase().replace(/\s+/g,'_'));
   if(statuses.every(status=>['confirmed','confirmed_paid','confirmed_unpaid','booked','prepaid','paid'].includes(status)))caption=local('Booked','已预订');
   else if(statuses.some(status=>['confirmed','confirmed_paid','confirmed_unpaid','booked','prepaid','paid'].includes(status)))caption=local('Partially confirmed','部分确认');
   else if(statuses.includes('cancelled'))caption=local('Cancelled','已取消');

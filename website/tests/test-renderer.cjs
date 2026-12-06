@@ -84,6 +84,11 @@ function renderer(functions, additions = {}, language = 'en') {
   for(const [status,index]of [['confirmed',0],['confirmed_paid',0],['booking_required',1],['waiting_window',1],['pending',1],['not_required',2],['cancelled',4],['partial',5],['pending_confirmation',6]]){
    assert.equal(ctx.stopBookingCaption({guide:{bookingInfo:{status}}},'2099-01-02'),expected[index]);
   }
+  for(const [status,index]of [[['No booking required','无需预订'],2],[['Booking required','需要预订'],1],[['Confirmed','已确认'],0]]){
+   const stop={guide:{bookingInfo:{status}}},original=JSON.stringify(stop);
+   assert.equal(ctx.stopBookingCaption(stop,'2099-01-02'),expected[index]);
+   assert.equal(JSON.stringify(stop),original,'Bilingual booking metadata remains unchanged');
+  }
   for(const stop of [{optional:true},{guide:{visitorInfo:{referenceAdultAdmissionCNY:0}}},{guide:{bookingInfo:{status:'optional'}}}])assert.equal(ctx.stopBookingCaption(stop,'2099-01-02'),expected[3]);
   // Similarly named checklist items are not evidence of a canonical binding.
   tripData.sections.bookingChecklist.items=[{id:'other',name:['Temple','寺庙'],date:'2099-01-02',status:'confirmed'}];

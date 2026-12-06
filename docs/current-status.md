@@ -1,3 +1,36 @@
+## Sanfang Qixiang booking backfill, 6 December 2026 — source saved; caption fix local
+
+Saved explicit bilingual No booking required / 无需预订 for the planned public-lane
+stroll, as Leslie confirmed. Added one Guide Booking record for stable guide
+`guide-91ff27e8a9ea8170` at `CN4 Attractions!A248:N248`, with public-lanes scope;
+existing historic-house admission guidance remains separate. Source layout and
+compacted section offsets were updated through the reviewed additive migration;
+Registry pin `Service routes!E3` and shared owner/family source pin now use
+`57bb74fa3e3ae42514f0d1ba9346c88bc39a232b2f9f46ffb87aaa8ade76fdb6`.
+Exact changed physical cells are recorded privately in `planned-cell-diff.json`.
+
+Independent candidate and activation/lifecycle reviews pass. Exact native physical
+readback and the existing strict feed migration validator accept source revision
+`095aaf745647a42c39b64f95c4630b6db771892f70bfca77f5fa765d9e068c6a`, public revision
+`624607d84cc2b975bc07b32d1e70ea487c450911dbe864bba46c1df99f6fd60e`.
+All other public/private trip content, finance, source protections, seven history
+records and other trips are preserved. Normal owner editor v45/feed v48 and exact
+original project heads are restored. Family editing remains open; its anonymous
+read confirms the current source, and quiz/lunch/dinner catalogs are unchanged.
+No personal results/votes were written. Private evidence:
+`website/.private/sanfang-booking-20261206/`.
+
+Fixed the shared caption reader to recognize schema-valid bilingual statuses.
+Both-language renderer regressions, design contracts and four served-preview
+language/theme DOM cases pass without mutating source. Caption code is local,
+pending publication; production code remains `099d8c7`, whose reader still shows
+Booking status missing for this bilingual record until the next release. No push
+or Cloudflare deployment. Browser geometry remains unverified under device policy.
+The pinned preview adds only this metadata and retains staged Chongwu artwork;
+that artwork's future source activation must rebuild from the new accepted root.
+Chat 2's producer is unchanged with no new review items; corrected the owner-only
+receipt for the original booking-caption request, already published in `099d8c7`.
+
 ## Expand only for additional information, 6 December 2026 — local, pending publication
 
 Saved Leslie's rule in the canonical design rules and linked it from the style
