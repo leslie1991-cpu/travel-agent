@@ -1,5 +1,33 @@
 # Current integration status
 
+## Shared Rates-sheet backfill prepared, 6 December 2026
+
+Leslie supplied official Mastercard calculator samples for4Dec JPY, CNY and MYR;
+all three match the independently archived values exactly. The blank fee field
+in the pasted samples does not itself confirm fee0; archive metadata supplies
+separate zero-fee request evidence. Visa calculator comparison remains pending.
+
+Added standalone website/rate-sheet package and uploaded Rates.gs to the isolated
+Google test project, preserving the original connectivity probe and MYSELF-only
+deployments. Source/manifest readback matches exactly. Setup validates the six
+archive observations before creating a workbook, seeds only the three approved
+4Dec currency/date requests, and prepares one six-hour backfill trigger.
+Requests are grouped by needed network/date; future dates wait, historical archive
+and manual rows stay fixed, and missing archives use labelled ECB estimates.
+Provenance keeps archive revision, retrieval time and source response date.
+Human-edit drift stops writes; unknown row types and duplicate keys are rejected.
+
+Independent review approved the bounded prototype after fixing sample labels,
+manual-row preservation and edit-drift checks. All28 mocked acceptance checks,
+Apps Script grammar and repository documentation checks pass on Node24. Running the parser locally against actual pinned archive
+and provenance files returns all six expected observations. This is not Google
+execution. The existing owner connection can upload/read this project but cannot
+remotely execute its new permissions. Leslie must select setupRatesSheet and Run
+in the project editor, approving Google Sheets/scheduling scopes. Until that run
+succeeds, no Rates workbook or scheduled trigger is claimed. No trip workbook,
+expense ledger, shared feed or production website was changed. App-to-Rates-sheet
+integration remains separate from this standalone backfill setup.
+
 ## Official rate-source research, 6 December 2026
 
 The isolated Apps Script probe ran under Leslie’s authorization: Mastercard403,

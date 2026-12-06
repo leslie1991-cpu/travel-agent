@@ -324,3 +324,16 @@ calculator before accepting the archive as a financial source. Mark the source
 as a third-party archive; do not pass an archive URL off as direct official
 retrieval. Missing rows retain separately labelled ECB estimates. Manual overrides
 stay fixed. No archive-backed automatic expense resolution has been activated.
+
+
+## Standalone Rates-sheet prototype
+
+[The package](../website/rate-sheet/README.md) prepares an isolated Rates workbook
+and demand-driven six-hour backfill. It has been uploaded to the separate Google
+test project with exact readback; Google execution, workbook creation and schedule
+activation require Leslie’s setupRatesSheet run. All28 mocked checks and the parser
+against actual pinned archive/provenance responses pass. Mastercard’s three4Dec
+archive values match Leslie’s pasted official calculator rates; Visa comparison
+remains pending. No app-to-sheet adapter or automatic ledger resolution from
+this source is activated by the prototype. The existing official-import contract
+is unchanged.

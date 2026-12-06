@@ -1,0 +1,76 @@
+# Shared exchange-rate sheet
+
+A standalone Google Apps Script workbook cache for the trip currencies JPY, CNY
+and MYR, with SGD billing. It reads the published cary17 archive, not the protected
+card calculator interfaces. Archive observations and ECB estimates are distinct.
+No itinerary, existing trip spreadsheet, expense ledger or payment is modified.
+This package prepares rate storage/backfill; the app's shared-sheet adapter is
+not installed by it.
+
+## Setup
+
+The prepared Google test project already contains this package. Select
+`setupRatesSheet` in its editor and click Run. Google asks for authorization to
+create/use the spreadsheet and manage the scheduled refresh. All external source
+requests and the six baseline values are validated before creating the workbook.
+An exception leaves no new workbook if the archive test fails.
+
+On success, the execution log prints the workbook URL. Save that URL. Setup
+creates the Rates and Requests tabs, seeds only 4 December 2026 for JPY, CNY and
+MYR, and checks both networks. Running setup again reuses the saved workbook.
+It installs one six-hour trigger for `backfillRequestedRates`; an actual schedule
+exists only after this step successfully executes in Google. No website or
+Google feed deployment is part of setup.
+
+For a separate network-only test, run `testArchivedCardRates`. It logs the six
+observations but creates no workbook, changes no existing spreadsheet and installs
+no trigger. The initial probe uses the pinned archive revision recorded in Code.gs.
+
+## Daily use
+
+Add only needed expense dates/currencies to Requests and tick Mastercard and/or
+Visa. Network flags must be checkbox booleans. Dates use `YYYY-MM-DD` or real Sheet
+date cells. Future dates wait. Exact duplicate requests are consolidated.
+A backfill fetches one archive file and its metadata per missing network/date,
+extracting the requested SGD pairs. One source revision is pinned per run.
+
+Rates uses one row per requested date/currency/network. It retains the full
+source rate, archive revision/URL, retrieval time and source response date.
+That source-reported date is not a guarantee of the actual settlement/publication
+instant. Calculators can carry forward prior rates. No reciprocal conversion is
+used. Bank fee evidence must be zero; per-expense processing fees belong in the
+app, separately from this table.
+
+Mastercard's three 4 December values are labelled as matching Leslie's calculator
+samples only when the exact numbers still match. Visa remains Awaiting calculator
+comparison. Other dates have no independent sample-confirmation claim. Data are
+third-party archives of network-origin rates; source attribution remains visible.
+See the evaluated provenance and usage limits in
+[the rate-service contract](../../docs/shared-expenses-service.md#public-rate-source-research-6-december-2026).
+
+Only absent rows and `ecb-estimate` rows are automatically backfilled. Missing or
+invalid archives fall back to explicitly marked ECB estimates, with their own
+source dates. Failed estimates leave saved values untouched. Confirmed `archive`
+rows do not expire or refresh on a later calendar day. To enter a deliberate
+fixed rate, set Rate type to `manual`; manual rows remain fixed. Unknown/invalid
+types or duplicate rate keys stop the run before a network update.
+
+Rates and Requests are reread before writes to detect changes during lookup.
+Conflicting edits stop the run; rerun after reviewing. Apps Script locks serialize
+script executions but cannot make human Sheet edits transactional. The data are
+only a cache; this package does not change expense balances automatically.
+
+## Checks
+
+Use Node24:
+
+```sh
+node website/rate-sheet/test.cjs
+node website/tests/test-rate-sheet.cjs
+```
+
+Tests cover source/date/direction/fee validation, exact sample labels, immutable
+manual/history, deduplication, future dates, fallback/replacement, setup/schedule
+idempotency, concurrent edits, locks and readback. Syntax is checked with the
+repository's conservative Apps Script grammar. Node fixtures do not establish
+Google execution, trigger activation, private sharing or official Visa parity.
