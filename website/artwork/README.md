@@ -1,7 +1,7 @@
 # Emilie Travel artwork provenance
 
 `cn4-watercolors.json` records the eight original China banners and the added
-Kinmen and Fujian Tulou paintings. `png7-watercolors.json` records the Penang
+Kinmen, Fujian Tulou and Chongwu paintings. `png7-watercolors.json` records the Penang
 heritage, dim sum and wellness illustrations. Both record prompts, models,
 subjects, appearance references where applicable and processing. They contain artwork production
 metadata, not a copy of the itinerary or booking data. Images are stored in

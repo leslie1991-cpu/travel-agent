@@ -210,5 +210,28 @@
     "prompt": "Use case: illustration-story\nAsset type: Emilie Travel panoramic day-header watercolor, 3:1 landscape.\nPrimary request: A refined hand-painted watercolor of Fujian Tulou: a small group of authentic Hakka earthen communal buildings nestled on a green terraced hillside, viewed obliquely from a nearby slope. Emphasize the broad ochre rammed-earth walls, dark grey tiled ring roofs and open circular courtyards, with a square tulou among the surrounding buildings. This is a general Fujian Tulou day illustration, inspired by the documented Tianluokeng architecture; do not imply a particular cluster has been booked or the excursion route finalized.\nStyle: Fine travel-sketch watercolor on warm ivory paper, delicate architectural pencil lines, transparent layered washes, softly granulating ochre earth and sage-green hills. Quiet, elegant and believable; avoid a polished digital painting, toy-like architecture or photographic finish.\nComposition: Panoramic 3:1 vignette. Concentrate the tulou buildings and their courtyards across the middle-to-lower portion, with softly suggested terraces and misty hills behind. Keep upper-left and upper-right corners pale and quiet for separately rendered title and weather. Watercolor washes and foliage dissolve naturally into clean warm ivory on all four edges, without a rectangular frame. Retain complete roofs and recognizable courtyards; no close cropping of the foreground building.\nLighting and season: Gentle winter daylight in subtropical Fujian, muted vegetation, restrained mist, no snow, no autumn-red forest or dramatic sunset.\nText: None. No dates, labels, numbers, signs, logos or watermark.\nVisual reference consulted: UNESCO Fujian Tulou / Tianluokeng photograph, https://whc.unesco.org/en/documents/209117/ . Interpret architecture originally; do not copy the photograph pixel for pixel.\nConstraints: No unrelated pagodas, palace roofs, Great Wall, mountains from other regions, cartoon houses or invented decorative towers. Spacious calm watercolor consistent with a family travel journal.\n",
     "processing": "Downloaded original 1920x640 PNG from Figma. Resized proportionally without cropping to 1500x500; added smooth alpha feathering over the outer 65 horizontal / 32 vertical pixels; WebP quality 92. Existing renderer supplies heading mask and theme treatment.",
     "reviewNote": "Original artistic interpretation of a documented subject; no claim of an exact photographic viewpoint, finalized excursion route or confirmed booking."
+  },
+  {
+    "filename": "chongwu-xunpu-banner.webp",
+    "subject": [
+      "Chongwu Ancient City granite walls and coastal village",
+      "崇武古城花岗岩城墙与滨海村落"
+    ],
+    "place": [
+      "Quanzhou · Chongwu",
+      "泉州·崇武"
+    ],
+    "season": [
+      "Late December coastal winter",
+      "十二月下旬沿海冬季"
+    ],
+    "visualReference": "https://commons.wikimedia.org/wiki/File:Chongwu%20Ancient%20City%20wall%2020170727.jpg",
+    "generator": "Figma figma_generate_image",
+    "model": "gpt-image-2.5-sunburst",
+    "figmaFile": "https://www.figma.com/design/6nEhhzAED8WrzPWnpeXKsB",
+    "figmaNode": "2:2",
+    "prompt": "Use case: illustration-story. Asset type: panoramic 3:1 watercolor day-heading banner for Emilie Travel, matching the existing gentle travel-journal paintings. Depict Chongwu Ancient City on the Fujian coast: substantial low weathered pale granite fortification walls in perspective, low traditional stone village roofs beyond, restrained blue-green coastal water in the distance, sparse evergreen coastal winter foliage. Recognizable rugged granite stonework, not a palace. Late December coastal winter: cool soft daylight, no snow, no blossom or autumn-red leaves. Fine transparent watercolor washes, delicate pigment variation and paper grain on warm cream paper. Concentrate the architectural scene in the lower two-thirds, upper corners and sky quiet pale ivory for live UI headings. Feather ALL FOUR edges softly into cream; no hard rectangle, border or frame. Preserve breathing room and entire main subject. This is a single coherent Chongwu scene, not a literal composite implying Xunpu is adjacent to the wall. Distinct from Quanzhou West Street lantern-lined shophouses. No text, captions, readable signs, dates, logos, watermark, UI or weather symbols. No portraits or crowds. Architecture appearance reference only: https://commons.wikimedia.org/wiki/File:Chongwu_Ancient_City_wall_20170727.jpg. Original artistic illustration, not an exact photograph or route map.",
+    "processing": "Downloaded original 1920x640 PNG from Figma. Resized proportionally without cropping to 1500x500; smooth alpha feathering over the outer 65 horizontal / 32 vertical pixels; WebP quality 92. Existing renderer supplies heading mask and theme treatment.",
+    "reviewNote": "Original artistic interpretation of Chongwu, not an exact photograph, map or claim that Xunpu is adjacent. Existing West Street artwork preserved."
   }
 ]

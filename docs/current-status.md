@@ -1,3 +1,36 @@
+## Day 3 Chongwu watercolor, 6 December 2026 — generated, local preview
+
+Leslie approved image generation and explicitly selected Figma. Generated the
+new coastal-winter Chongwu painting with the existing Figma artwork file,
+GPT Image 2.5 Sunburst (node `2:2`). The initial direct image API call returned
+401; no valid image was produced by that path. Downloaded the full 1920×640 PNG,
+reviewed the artwork, then proportionally prepared the 1500×500 WebP with the
+existing soft alpha feathering. Asset:
+`website/dist/images/cn4/chongwu-xunpu-banner.webp` (196,846 bytes; SHA256
+`1c1ba3b52ffae4e31c39ce07cd7fb411a266a1d9578604a402b9d70b69f5b79e`).
+Full prompt, model and provenance are in `website/artwork/cn4-watercolors.json`.
+All prior artwork files and catalog entries remain unchanged.
+
+Prepared and compiled a source candidate: eight existing cells (Day 3 illustration
+key plus seven Artwork metadata fields), one additive Media identity, one appended
+layout row/six source leaves. Every existing Media identity, layout/family binding,
+itinerary record and other public content is preserved. Proposed manifest:
+`234ff73b50b6a74ff52119b0bbcaf15a8dcfac9093cc4e740b0121f7ac4d6aeb`.
+Compiler/schema/privacy checks and exact content comparisons passed, as did
+32 served-preview day/language/theme DOM cases and exact asset HTTP readback.
+Browser geometry remains unverified under the existing device policy. The pinned
+local preview now rehearses this candidate; Day 2 retains West Street and Day 3
+shows Chongwu. This preview is staged data, not the accepted live source.
+
+No Google source writes, service upload, push or Cloudflare deployment. Before
+activation, publish and verify the new asset through the normal batched native
+Git release, obtain fresh paired native source/Registry/service/history reads,
+then rebuild/review the bounded structural cutover and propagate the new source
+pin to all dependent services, including the open anonymous family editor. Verify
+normal feed acceptance and preservation before claiming it live. No expired
+historical helper may be replayed. Private candidate, original PNG and receipts:
+`website/.private/cn4-distinct-day-artwork-20261206/`.
+
 ## China UX corrections, 6 December 2026 — saved and verified
 
 Leslie approved the spot-check cleanup. Saved exactly 36 CN4 source cells:
@@ -25,8 +58,8 @@ WRITE/HISTORY scopes unchanged. Keep editing open until Leslie explicitly asks
 to gate it again; no automatic expiry. Pinned China preview refreshed while
 preserving all other trips. No Cloudflare deployment or Git push.
 
-Distinct Day 3 Chongwu artwork remains prepared, pending Leslie's explicit choice
-of the image API fallback because built-in generation is unavailable. Missing
+Distinct Day 3 Chongwu artwork has since been generated and prepared locally;
+see the pending publication/source activation above. Missing
 booking statuses and restaurant candidates remain honest missing inputs.
 Chat 2 producer is unchanged with no new review items. Private receipts:
 `website/.private/china-ux-cleanup-20261206/` (source, independent review, feed,
