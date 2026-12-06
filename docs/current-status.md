@@ -1,5 +1,15 @@
 # Current integration status
 
+## Direct multiple-payer amount and percentage inputs, 6 December 2026
+
+Expense worker follow-up adds compact synchronized currency and percentage
+inputs alongside each selected payer slider. Valid edits redistribute remaining
+payments to preserve the exact bill total. Invalid, negative, over-total or
+over-100% values block saving; precision respects currency minor units.
+All 93 expense DOM workflows pass on Node24, including mixed input/slider edits,
+odd cents, whole-yen rounding, validation and bilingual refresh. Local preview
+only; no rendered-browser verification or production deployment is claimed.
+
 ## Manual exchange-rate warning, 6 December 2026
 
 The expense form now warns in English and Chinese that a manually entered rate

@@ -85,7 +85,7 @@ Keep the same fields and behavior at both sizes:
 | --- | --- |
 | Description | Required, such as Dinner or Airport taxi. |
 | Amount and currency | Required; original currency always visible. |
-| Paid by | One trip participant by default; optional multiple payers selected in compact boxes, with amount sliders that automatically cover the expense total. |
+| Paid by | One trip participant by default; optional multiple payers selected in compact boxes, with synchronized amount inputs, percentage inputs and sliders that automatically cover the expense total. |
 | Date | Defaults to today; editable for advance bookings and later entry. |
 | Who is included? | Individual checkboxes grouped by family, with Select all and per-family selection. |
 | Split | Equal / 平均, Percentage / 百分比, Exact amounts / 指定金额, or Shares / 份数. |
@@ -96,11 +96,13 @@ Selecting a profile may prefill Paid by, but the payer remains editable and may
 be outside the selected participants. Paying for someone else is valid. Profile
 selection does not grant permission to save financial records.
 
-Multiple-payer sliders adjust the other selected payments proportionally and round
+Multiple-payer amount/percentage inputs and sliders adjust the other selected payments proportionally and round
 in currency minor units, so the amounts always equal the bill, including odd cents
 and zero-decimal currencies. Each control shows its amount and percentage.
 Changing the bill rescales payments; editing preserves recorded payer amounts.
-No payer or a missing bill amount disables Save. Payers can differ from the people
+No payer, a missing bill amount or an invalid contribution disables Save.
+Amount inputs are bounded by the bill and its currency precision; percentage
+inputs accept 0–100 with two decimal places. Payers can differ from the people
 sharing the expense.
 
 Show the final amount for each included person before Save. Percentage entries

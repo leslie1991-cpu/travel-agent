@@ -837,6 +837,10 @@
 .expense-split-control span{min-width:0;overflow-wrap:anywhere}
 .expense-split-control input[type=range]{grid-column:1/-1;grid-row:2;display:block;width:100%;min-width:0;min-height:44px;accent-color:var(--primary);padding:0;cursor:pointer}
 .expense-split-control>output{grid-column:2;grid-row:1;text-align:end;font-variant-numeric:tabular-nums;font-size:var(--text-label)}
+.expense-payer-inputs{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.expense-dialog .expense-payer-inputs>label{display:grid;gap:4px;margin:4px 0;font-size:var(--text-label)}
+.expense-payer-inputs input{width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.expense-payer-controls input[type=range]{grid-row:3}
 .expense-share-stepper{grid-column:1/-1;grid-row:2;display:flex;align-items:center;justify-content:space-between;gap:2px}.expense-share-stepper output{min-width:24px;text-align:center;font-size:var(--text-support)}
 .expense-share-stepper button{min-width:44px;min-height:44px;padding:0}.expense-share-stepper button:disabled{cursor:default;opacity:.45}
 .expense-participant-grid,.expense-participant-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
