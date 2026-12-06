@@ -34,6 +34,18 @@ function createExpenseRates() {
   const rate1e8=Number((BigInt(pair[0].rate1e8)+BigInt(pair[1].rate1e8)+BigInt(1))/BigInt(2));
   return {...result,status:'available',rate1e8,quotes:pair};
  }
+ function card(from,requestedDate,provider,quotes,options={}){
+  currency(from);date(requestedDate);check(Object.prototype.hasOwnProperty.call(hosts,provider));const now=options.now===undefined?new Date().toISOString():timestamp(options.now);
+  const result={from,to:'SGD',date:requestedDate,source:'card-network',provider},unavailable=reason=>({...result,status:'unavailable',reason,quotes:[]});
+  if(from==='SGD')return {...result,status:'base',rate1e8:scale,quotes:[]};
+  if(!Array.isArray(quotes)||!quotes.length)return unavailable('missing');
+  if(quotes.length>2)return unavailable('invalid');
+  const selected=quotes.filter(q=>q?.provider===provider);if(!selected.length)return unavailable('missing');
+  let quote;try{check(selected.length===1);quote=validateQuote(selected[0]);}catch(_){return unavailable('invalid');}
+  if(quote.from!==from||quote.to!=='SGD'||quote.date!==requestedDate)return unavailable('date_or_currency');
+  if(Date.parse(now)-Date.parse(quote.quotedAt)>maxAgeMs||Date.parse(quote.quotedAt)-Date.parse(now)>5*60*1000)return unavailable('stale');
+  return {...result,status:'available',rate1e8:quote.rate1e8,quotes:[quote]};
+ }
  function referenceRate(value){
   check(typeof value==='number'&&Number.isFinite(value)&&value>0);
   const match=value.toString().match(/^(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/);check(match);
@@ -80,7 +92,7 @@ function createExpenseRates() {
   }catch(_){return unavailable('network');}
   finally{if(timeout!==undefined)clearTimeout(timeout);}
  }
- return {scale,maxAgeMs,currency,date,timestamp,rate,rateFromDecimal,validateQuote,average,reference,fetchReference};
+ return {scale,maxAgeMs,currency,date,timestamp,rate,rateFromDecimal,validateQuote,average,card,reference,fetchReference};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=createExpenseRates;
 else globalThis.EmilieExpenseRates=createExpenseRates();

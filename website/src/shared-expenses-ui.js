@@ -4,11 +4,13 @@ function createExpenseUI(options) {
  const api=options.api||globalThis.EmilieExpenses,root=options.root,tr=options.local,esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const text=pair=>tr(pair[0],pair[1]),key='emilie-expenses:v1:'+options.tripId;
  const sessions=createExpenseUI.sessions||(createExpenseUI.sessions=new Map());
+ const rateKey='emilie-expense-card-rates:v1:'+options.tripId;
+ let importedRates=[],rateRefreshing=false;
  const sessionOnly=createExpenseUI.sessionOnly||(createExpenseUI.sessionOnly=new Set());
  const uid=()=>globalThis.crypto.randomUUID(),today=()=>new Date().toLocaleDateString('sv-SE');
- let state,tab='expenses',currency=options.currency||'SGD',personal=false,modal=null,dialog=null,trigger=null,notice='',busy=false,storageOK=!sessionOnly.has(key),destroyed=false,storageRaw=null,rateRequest=0;
+ let state,tab='expenses',currency=options.currency||'SGD',preferredNetwork='mastercard',personal=false,modal=null,dialog=null,trigger=null,notice='',busy=false,storageOK=!sessionOnly.has(key),destroyed=false,storageRaw=null,rateRequest=0;
  const errors={fx:['Enter a rate above 0 (for example, 0.008) and a fee between 0% and 100%.','请输入有效的新币汇率，手续费须为0%至100%。'],invalid:['This record is invalid.','此记录无效。'],amount:['Enter a valid amount with the correct currency precision.','请按币种精度输入有效金额。'],currency:['Choose a supported currency.','请选择支持的币种。'],description:['Add a description (up to 160 characters).','请填写说明（最多160个字符）。'],participants:['Choose the people involved.','请选择参与成员。'],percent:['Percentages must add up to 100%.','百分比合计必须为100%。'],exact:['Amounts must add up to the expense total.','金额合计必须等于支出总额。'],shares:['Enter at least one positive share.','请至少输入一个大于零的份数。'],split:['Check the split values.','请检查分摊数值。'],group:['Choose group members and a payment contact.','请选择组员和收付款联系人。'],name:['Enter a name (up to 120 characters).','请输入姓名或名称（最多120个字符）。'],date:['Enter a valid date.','请输入有效日期。'],refund:['Check the remaining expense amount. Undo its refunds or partial voids before editing or voiding the original.','请检查支出剩余金额。编辑或作废原支出前须先撤销相关退款或部分作废。'],payment:['The payment exceeds the current amount owed or received. Refresh the balances.','还款超过当前应付或应收金额，请刷新余额。'],stale:['The ledger changed. Reload it, then review your entry before saving again.','账本已更改，请重新加载并检查输入后再保存。'],conflict:['This save ID was already used for a different change. Reload the ledger.','此保存编号已用于其他更改，请重新加载账本。'],group_history:['These accounts appear in payment history. Keep their account IDs when regrouping.','这些账户存在还款历史，重新分组时须保留其账户编号。'],limit:['This ledger has reached its record limit. Export a backup and start a new ledger.','账本已达记录上限，请导出备份并建立新账本。']};
- Object.assign(errors,{access:['Google sign-in and permission for this trip are required.','请使用拥有此行程权限的Google账号登录。'],ledger:['The shared ledger could not be read. Ask its organizer to check the file.','无法读取共享账本，请让组织者检查文件。'],busy:['Someone else is saving. Keep your entry open and retry.','其他人正在保存，请保留输入后重试。'],save_unknown:['This may already be saved. Retry the unchanged entry, or reload and check the ledger before adding it again.','此记录可能已保存。请原样重试，或重新加载并检查账本后再添加。']});
+ Object.assign(errors,{rate_pending:['No matching estimated expense needs this rate.','没有需要此汇率的匹配估算支出。'],rate_quote:['This official quote is invalid or out of date.','此官方汇率无效或已过期。'],rate_older:['A newer capture is already saved for this network and date.','已保存此卡组织及日期的更新汇率。'],rate_import:['Use a fresh rate file for the selected network, currency and date.','请使用与所选卡组织、币种及日期相符的新汇率文件。'],access:['Google sign-in and permission for this trip are required.','请使用拥有此行程权限的Google账号登录。'],ledger:['The shared ledger could not be read. Ask its organizer to check the file.','无法读取共享账本，请让组织者检查文件。'],busy:['Someone else is saving. Keep your entry open and retry.','其他人正在保存，请保留输入后重试。'],save_unknown:['This may already be saved. Retry the unchanged entry, or reload and check the ledger before adding it again.','此记录可能已保存。请原样重试，或重新加载并检查账本后再添加。']});
  const message=error=>errors[error.message]?text(errors[error.message]):tr('Unable to save or load. Your entry is still open; retry or reload.','无法保存或加载，输入仍保留，请重试或重新加载。');
  const entryCurrencies=()=>options.currencies||[...new Set(['SGD',...(['JPY','CNY','MYR'].includes(options.currency)?[options.currency]:[])])];
  const currentPeople=()=>options.tripParticipants?(options.people||[]).map(p=>state.people.find(x=>x.id===p.id)).filter(Boolean):state.people;
@@ -17,10 +19,11 @@ function createExpenseUI(options) {
  const personLabel=id=>{const p=state.people.find(x=>x.id===id);return p?text(options.tripParticipants?(options.people.find(x=>x.id===id)?.name||p.name):p.name):id;};
  const payerLabel=id=>{const account=state.accounts.find(a=>a.id===id);return account?personLabel(account.contactId):id;};
  const tabIcon=id=>'<svg class="expense-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+({expenses:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 7h6M9 11h6M9 15h3"/>',balances:'<path d="M12 3v17M7 21h10M4 7h16M6 7l-4 8h8L6 7Zm12 0-4 8h8l-4-8Z"/>',people:'<circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3m1-17a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 4v3"/>'})[id]+'</svg>';
+ const networkName=provider=>provider==='visa'?'Visa':'Mastercard';
  const paymentLabel=(payment,side)=>payment[side+'PersonId']?personLabel(payment[side+'PersonId']):payerLabel(payment[side]);
  const accountLabel=id=>{const a=state.accounts.find(x=>x.id===id);return a?text(a.name):id;};
  const identity=id=>options.identity?.(id,state.people.find(x=>x.id===id)?.name)||esc(personLabel(id));
- const mutations=['new','edit','refund','partial_void','void','person','group','payment','reverse','select-all','select-none','select-group'];
+ const mutations=['refresh-estimates','new','edit','refund','partial_void','void','person','group','payment','reverse','select-all','select-none','select-group'];
  const allowed=action=>!(options.tripParticipants&&action==='person')&&!(options.readOnly&&mutations.includes(action))&&!(options.organizer===false&&['person','group','reverse'].includes(action));
  const button=(action,label,extra='')=>allowed(action)?'<button type="button" data-expense-action="'+action+'" '+extra+'>'+label+'</button>':'';
  const currencies=()=>[...new Set([...entryCurrencies(),options.currency||'SGD',currency,...state.expenses.map(e=>e.currency),...state.payments.map(p=>p.currency)])].sort();
@@ -31,7 +34,7 @@ function createExpenseUI(options) {
   const value=api.validate(JSON.parse(raw));if(value.tripId!==options.tripId)throw new Error('invalid');return value;
  }
  async function load(){
-  try{state=options.adapter?await options.adapter.load():localLoad();api.validate(state);if(state.tripId!==options.tripId)throw new Error('invalid');if(!options.adapter){sessions.set(key,state);if(storageOK){try{localStorage.setItem(key+':probe','1');localStorage.removeItem(key+':probe');}catch{storageOK=false;sessionOnly.add(key);}}}if(options.tripParticipants&&!options.adapter){for(const p of options.people||[]){if(!state.people.some(x=>x.id===p.id))await commit({id:uid(),revision:state.revision,type:'person',payload:{id:p.id,name:p.name}});}}render();}
+  try{state=options.adapter?await options.adapter.load():localLoad();api.validate(state);if(state.tripId!==options.tripId)throw new Error('invalid');if(!options.adapter){sessions.set(key,state);if(storageOK){try{localStorage.setItem(key+':probe','1');localStorage.removeItem(key+':probe');}catch{storageOK=false;sessionOnly.add(key);}}}if(options.tripParticipants&&!options.adapter){for(const p of options.people||[]){if(!state.people.some(x=>x.id===p.id))await commit({id:uid(),revision:state.revision,type:'person',payload:{id:p.id,name:p.name}});}}render();if(!modal)refreshEstimates();}
   catch(error){root.innerHTML='<section class="expenses-view"><h2>'+tr('Expenses','分账')+'</h2><p role="alert">'+esc(message(error))+'</p>'+button('reload',tr('Reload ledger','重新加载账本'))+'</section>';return false;}
   return true;
  }
@@ -47,10 +50,41 @@ function createExpenseUI(options) {
    '<div class="expense-summary"><div><span class="expense-muted">'+(own?esc(accountLabel(own.id)):tr('Recorded shared costs','已记录的分摊支出'))+'</span><strong class="'+(own?netClass(own.net):'')+'">'+esc(own?netLabel(own.net):money(total))+'</strong></div><label>'+tr('Currency','币种')+'<select data-expense-currency aria-label="'+tr('Balance currency','余额币种')+'">'+currencies().map(c=>'<option'+(c===currency?' selected':'')+'>'+c+'</option>').join('')+'</select></label></div>'+
    '<div class="expense-tabs" role="group" aria-label="'+tr('Expense sections','分账栏目')+'">'+[['expenses','Expenses','支出'],['balances','Balances','余额'],['people','People','成员']].map(([id,en,zh])=>button('tab',tabIcon(id)+'<span>'+tr(en,zh)+'</span>','data-tab="'+id+'" aria-pressed="'+(tab===id)+'"')).join('')+'</div><p class="expense-notice" role="status" aria-live="polite">'+esc(notice)+'</p>'+
    (tab==='expenses'?expenseList():tab==='balances'?balanceList(b):peopleList())+
-   '<details class="expense-tools" data-expense-disclosure="tools"><summary>'+tr('Backups and history','备份与历史')+'</summary><p class="expense-muted">'+tr('Backups contain financial details. Keep them somewhere private. Import is available only into an empty device ledger for this trip.','备份包含财务明细，请妥善保管。仅可导入到本行程的空白设备账本。')+'</p><div class="expense-actions">'+button('export',tr('Export backup','导出备份'))+(!options.adapter?button('import',tr('Import backup','导入备份')):'')+button('reload',tr('Reload ledger','重新加载账本'))+'</div><ol class="expense-history">'+[...state.audit].reverse().slice(0,30).map(a=>'<li>'+esc(a.at.slice(0,16).replace('T',' '))+' · '+esc(actionName(a.action))+' · '+esc(a.actor==='device'?tr('This device','此设备'):a.actor)+'</li>').join('')+'</ol></details></section>';
+   pendingRatesPanel()+'<details class="expense-tools" data-expense-disclosure="tools"><summary>'+tr('Backups and history','备份与历史')+'</summary><p class="expense-muted">'+tr('Backups contain financial details. Keep them somewhere private. Import is available only into an empty device ledger for this trip.','备份包含财务明细，请妥善保管。仅可导入到本行程的空白设备账本。')+'</p><div class="expense-actions">'+button('export',tr('Export backup','导出备份'))+(!options.adapter?button('import',tr('Import backup','导入备份')):'')+button('reload',tr('Reload ledger','重新加载账本'))+'</div><ol class="expense-history">'+[...state.audit].reverse().slice(0,30).map(a=>'<li>'+esc(a.at.slice(0,16).replace('T',' '))+' · '+esc(actionName(a.action))+' · '+esc(a.actor==='device'?tr('This device','此设备'):a.actor)+'</li>').join('')+'</ol></details></section>';
   for(const node of root.querySelectorAll('details[data-expense-disclosure]'))if(opened.has(node.dataset.expenseDisclosure))node.open=true;
  }
- function actionName(action){return text(({expense:['Expense saved','支出已保存'],person:['Person added','成员已添加'],group:['Grouping changed','分组已更改'],void:['Entry voided','记录已作废'],refund:['Refund added','退款已添加'],partial_void:['Part of expense voided','部分支出已作废'],payment:['Payment recorded','还款已记录'],reverse:['Payment reversed','还款已撤销']})[action]||[action,action]);}
+ function actionName(action){return text(({expense:['Expense saved','支出已保存'],person:['Person added','成员已添加'],group:['Grouping changed','分组已更改'],void:['Entry voided','记录已作废'],refund:['Refund added','退款已添加'],partial_void:['Part of expense voided','部分支出已作废'],resolve_rate:['Estimated rate finalized','估算汇率已更新为正式汇率'],payment:['Payment recorded','还款已记录'],reverse:['Payment reversed','还款已撤销']})[action]||[action,action]);}
+ function pendingRates(){
+  const keys=new Map();for(const e of state.expenses)if(!e.void&&!e.refundOf&&e.fx?.pendingCard){const key=e.fx.pendingCard+'|'+e.currency+'|'+e.date;if(!keys.has(key))keys.set(key,{provider:e.fx.pendingCard,from:e.currency,date:e.date});}return [...keys.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.provider.localeCompare(b.provider)||a.from.localeCompare(b.from));
+ }
+ function pendingRatesPanel(){
+  const requests=pendingRates();if(!requests.length)return '';
+  return '<details class="expense-tools" data-expense-disclosure="pending-rates"><summary>'+tr('Estimated rates pending: ','待更新估算汇率：')+requests.length+'</summary><p class="expense-muted">'+tr('Only the networks, currencies and dates used by estimated expenses are checked. One quote updates all matching estimates.','仅查询估算支出使用的卡组织、币种及日期，一条汇率可更新所有匹配估算。')+'</p>'+requests.map(r=>'<p class="expense-muted">'+esc(networkName(r.provider)+' · '+r.from+' → SGD · '+r.date)+(r.date>today()?' · '+tr('Waiting for this date','等待此日期'):'')+'</p>').join('')+button('refresh-estimates',tr('Check needed rates','查询所需汇率'))+'</details>';
+ }
+ const provisionalMatches=quote=>state.expenses.some(e=>!e.void&&!e.refundOf&&e.fx?.source==='reference'&&e.fx.pendingCard===quote.provider&&e.currency===quote.from&&e.date===quote.date);
+ function sgdCosts(){return state.expenses.filter(e=>!e.void&&(e.fx||e.currency==='SGD')).reduce((n,e)=>n+(e.refundOf?-1:1)*api.converted(e,state).total,0);}
+ function rateUpdateNotice(delta){return tr('Estimated rates updated · SGD total change: ','估算汇率已更新 · 新币总额变化：')+(delta>0?'+':delta<0?'−':'')+api.money(Math.abs(delta),'SGD',tr('en','zh-Hans'));}
+ async function resolveQuote(quote){
+  if(busy||destroyed||options.readOnly||!provisionalMatches(quote))return false;
+  const current=modal,before=sgdCosts(),request={id:uid(),revision:state.revision,type:'resolve_rate',payload:{quote}};
+  busy=true;try{api.apply(state,request);await commit(request);}finally{busy=false;}if(current&&modal===current){
+   modal.revision=state.revision;const d=modal.draft;
+   if(modal.type==='expense'&&d.currency===quote.from&&d.date===quote.date&&d.fxSource==='reference'&&d.fxPendingCard===quote.provider){
+    d.fxRate=String(quote.rate1e8/1e8);d.fxSource='card-network';d.fxDate=quote.date;d.fxQuotes=[quote];d.fxReference=undefined;d.fxPendingCard=undefined;
+    dialog.querySelector('[name="fxRate"]').value=d.fxRate;updateFX();
+   }
+  }const delta=sgdCosts()-before;notice=rateUpdateNotice(delta);render();return {delta};
+ }
+ async function refreshEstimates(){
+  if(busy||rateRefreshing||destroyed||options.readOnly||!pendingRates().some(r=>r.date<=today()))return;rateRefreshing=true;let updated=false,failed=false,delta=0;
+  try{for(const r of pendingRates().filter(r=>r.date<=today())){
+   let selected=globalThis.EmilieExpenseRates.card(r.from,r.date,r.provider,readImportedRates().filter(q=>q.from===r.from&&q.date===r.date));
+   const loader=options.rates||options.adapter?.rates;
+   if(selected.status!=='available'&&loader){let reply;try{reply=await loader(r.from,r.date,r.provider);}catch{failed=true;continue;}selected=globalThis.EmilieExpenseRates.card(r.from,r.date,r.provider,reply?.quotes||[]);}
+   if(destroyed)return;if(selected.status==='available'){const result=await resolveQuote(selected.quotes[0]);if(result){updated=true;delta+=result.delta;}}
+  }notice=updated?rateUpdateNotice(delta):failed?tr('Some rates could not be checked. Estimates remain active.','部分汇率暂时无法查询，估算仍有效。'):tr('Official rates are still pending. Estimates remain active.','官方汇率仍待获取，估算仍有效。');}
+  catch(error){notice=message(error);}finally{rateRefreshing=false;if(!destroyed)render();}
+ }
  function voidedLabel(expense){
   const event=[...state.audit].reverse().find(a=>a.action==='void'&&a.recordId===expense.id);
   if(!event)return tr('Voided · Date missing','已作废 · 日期缺失');
@@ -60,7 +94,8 @@ function createExpenseUI(options) {
  function expenseList(){
   const list=[...state.expenses].filter(e=>e.currency===currency||currency==='SGD'&&e.fx).sort((a,b)=>b.date.localeCompare(a.date)||state.expenses.indexOf(b)-state.expenses.indexOf(a));
   if(!list.length)return '<div class="expense-empty"><h3>'+tr('Start with the people sharing costs','先设置一起分摊支出的成员')+'</h3><p>'+tr('Group couples or families, then add your first expense.','将情侣或家庭设为一组，再添加第一笔支出。')+'</p>'+button('tab',tr('Set up people','设置成员'),'data-tab="people"')+'</div>';
-  return list.map(e=>'<details data-expense-disclosure="expense-'+e.id+'" class="expense-card'+(e.void?' expense-void':'')+'"><summary><span><strong>'+esc(e.description)+'</strong><span class="expense-muted">'+esc(e.date)+' · '+(e.refundOf?(e.adjustment==='void'?tr('Partial void','部分作废'):tr('Refund','退款')):tr('Paid by ','付款人：')+e.payers.map(p=>esc(personLabel(p.personId))).join(', '))+(e.void?' · '+esc(voidedLabel(e)):e.adjustment==='void'?' · '+esc(tr('Voided on ','作废于 ')+e.date):'')+'</span></span><strong>'+esc((e.refundOf?'−':'')+api.money(e.total,e.currency,tr('en','zh-Hans')))+'</strong></summary>'+(e.fx?'<p class="expense-muted">'+esc(tr('Rate: 1 ','汇率：1 ')+e.currency+' = SGD '+e.fx.rate1e8/1e8+' · '+tr('Fee ','手续费 ')+e.fx.feeBps/100+'%')+(!e.void?' · '+esc(api.money(api.converted(e,state).total,'SGD',tr('en','zh-Hans'))):'')+'</p>':'')+'<dl class="expense-breakdown">'+e.allocations.map(a=>'<div><dt>'+identity(a.personId)+'</dt><dd>'+esc(api.money(a.amount,e.currency,tr('en','zh-Hans')))+'</dd></div>').join('')+'</dl>'+(e.note?'<p>'+esc(e.note)+'</p>':'')+adjustmentSummary(e)+expenseActions(e)+'</details>').join('');
+  const card=e=>'<details data-expense-disclosure="expense-'+e.id+'" class="expense-card expense-entry'+(e.void?' expense-void':'')+'"><summary><span class="expense-entry-info"><strong>'+esc(e.description)+'</strong><span class="expense-muted"> · '+(e.refundOf?(e.adjustment==='void'?tr('Partial void','部分作废'):tr('Refund','退款')):tr('Paid by ','付款人：')+e.payers.map(p=>esc(personLabel(p.personId))).join(', '))+(e.void?' · '+esc(voidedLabel(e)):e.adjustment==='void'?' · '+esc(tr('Voided on ','作废于 ')+e.date):'')+'</span></span><strong>'+esc((e.refundOf?'−':'')+api.money(e.total,e.currency,tr('en','zh-Hans')))+'</strong></summary>'+(e.fx?'<p class="expense-muted">'+esc((e.fx.pendingCard?tr('Estimated · waiting for ','估算 · 等待 ')+networkName(e.fx.pendingCard)+' · ':e.fx.source==='card-network'?networkName(e.fx.quotes[0].provider)+' · ':'')+tr('Rate: 1 ','汇率：1 ')+e.currency+' = SGD '+e.fx.rate1e8/1e8+' · '+tr('Fee ','手续费 ')+e.fx.feeBps/100+'%')+(!e.void?' · '+esc(api.money(api.converted(e,state).total,'SGD',tr('en','zh-Hans'))):'')+'</p>':'')+'<dl class="expense-breakdown">'+e.allocations.map(a=>'<div><dt>'+identity(a.personId)+'</dt><dd>'+esc(api.money(a.amount,e.currency,tr('en','zh-Hans')))+'</dd></div>').join('')+'</dl>'+(e.note?'<p>'+esc(e.note)+'</p>':'')+adjustmentSummary(e)+expenseActions(e)+'</details>';
+  return list.map((e,i)=>(!i||list[i-1].date!==e.date?'<h3 class="expense-day-divider"><time datetime="'+esc(e.date)+'">'+esc(new Date(e.date+'T00:00:00Z').toLocaleDateString(tr('en-SG','zh-Hans'),{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}))+'</time></h3>':'')+card(e)).join('');
  }
  function adjustments(expense){return state.expenses.filter(e=>e.refundOf===expense.id&&!e.void);}
  function adjustmentSummary(expense){
@@ -123,12 +158,51 @@ function createExpenseUI(options) {
   dialog.addEventListener('click',onDialogClick);dialog.addEventListener('input',onInput);dialog.addEventListener('change',onChange);dialog.addEventListener('submit',submit);
   preview();if(modal.type==='expense'&&modal.draft.currency!=='SGD'&&!modal.draft.fxRate)loadCardRate();
  }
- function expensePeople(){const included=modal?.draft?.included||[],payer=modal?.draft?.payer;return state.expenses.some(e=>e.id===modal?.draft?.id)?state.people.filter(p=>currentPeople().some(x=>x.id===p.id)||included.includes(p.id)||p.id===payer):currentPeople();}
+ function expensePeople(){const included=modal?.draft?.included||[],payer=modal?.draft?.payer;return state.expenses.some(e=>e.id===modal?.draft?.id)?state.people.filter(p=>currentPeople().some(x=>x.id===p.id)||included.includes(p.id)||p.id===payer||Object.hasOwn(modal.draft.payers,p.id)):currentPeople();}
  function participantChoices(){
   const choice=p=>'<label class="expense-check"><input name="included" type="checkbox" value="'+esc(p.id)+'"'+(modal.draft.included.includes(p.id)?' checked':'')+'>'+identity(p.id)+'</label>';
   return state.accounts.map(a=>{const members=expensePeople().filter(p=>p.accountId===a.id);if(members.length<2)return members.map(choice).join('');return '<div class="expense-participant-group">'+button('select-group',esc(text(a.name)),'data-id="'+esc(a.id)+'" aria-label="'+esc(tr('Toggle family: ','切换家庭选择：')+text(a.name))+'"')+members.map(choice).join('')+'</div>';}).join('');
  }
- function payerFields(){if(!modal.draft.multiple)return '';return expensePeople().map(p=>input(esc(personLabel(p.id)),'paid_'+p.id,modal.draft.payers[p.id]||'','inputmode="decimal"')).join('');}
+ function payerTotal(){try{return Math.max(0,api.minor(modal.draft.total,modal.draft.currency));}catch{return 0;}}
+ function balancePayers(changed){
+  const d=modal.draft;if(!d.multiple)return;
+  if(!d.payerIds)d.payerIds=Object.keys(d.payers).length?Object.keys(d.payers):[d.payer,...expensePeople().filter(p=>p.id!==d.payer).slice(0,1).map(p=>p.id)].filter(Boolean);
+  const ids=d.payerIds,total=payerTotal();if(!ids.length){d.payers={};return;}
+  const weights=ids.map(id=>{try{return Math.max(0,api.minor(d.payers[id]||'0',d.currency));}catch{return 0;}});
+  let amounts;
+  if(changed&&ids.includes(changed)){
+   const index=ids.indexOf(changed),value=ids.length===1?total:Math.min(total,weights[index]),others=portions(total-value,weights.filter((_,i)=>i!==index));let next=0;
+   amounts=ids.map((_,i)=>i===index?value:others[next++]);
+  }else amounts=portions(total,weights);
+  d.payers=Object.fromEntries(ids.map((id,i)=>[id,api.decimal(amounts[i],d.currency)]));
+ }
+ function payerFields(){
+  const d=modal.draft;if(!d.multiple)return '';balancePayers();
+  return '<fieldset data-payer-picker><legend>'+tr('Who paid?','谁付款了？')+'</legend><div class="expense-participant-grid">'+expensePeople().map(p=>'<label class="expense-check"><input type="checkbox" name="paying" value="'+esc(p.id)+'"'+(d.payerIds.includes(p.id)?' checked':'')+'>'+identity(p.id)+'</label>').join('')+'</div></fieldset><p class="expense-muted">'+tr('Enter an amount or %, or move a slider. Other payments adjust to cover the bill exactly.','输入金额或百分比，或拖动滑块。其他付款金额会自动调整，合计始终等于账单总额。')+'</p><div class="expense-payer-controls">'+d.payerIds.map(id=>'<div class="expense-split-control"><label><span>'+esc(personLabel(id))+'</span><input type="range" name="paid_'+esc(id)+'" min="0" max="'+payerTotal()+'" step="1" value="'+api.minor(d.payers[id],d.currency)+'"'+(d.payerIds.length===1?' disabled':'')+'></label><output data-payer-output="'+esc(id)+'"></output><div class="expense-payer-inputs"><label>'+esc(d.currency)+'<input type="number" name="contributionAmount_'+esc(id)+'" data-payer-entry="amount" data-person="'+esc(id)+'" aria-label="'+esc(tr('Amount paid by ','付款金额：')+personLabel(id)+' ('+d.currency+')')+'" inputmode="decimal" min="0" step="'+String(10**-api.digits(d.currency))+'" required></label><label>%<input type="number" name="contributionPercent_'+esc(id)+'" data-payer-entry="percent" data-person="'+esc(id)+'" aria-label="'+esc(tr('Percentage paid by ','付款百分比：')+personLabel(id))+'" inputmode="decimal" min="0" max="100" step="0.01" required></label></div></div>').join('')+'</div><p data-payer-total role="status" aria-live="polite"></p>';
+ }
+ function updatePayerControls(editing){
+  const d=modal.draft;if(!d.multiple)return;balancePayers();const total=payerTotal();
+  for(const node of dialog.querySelectorAll('[name^="paid_"]')){node.max=total;node.value=api.minor(d.payers[node.name.slice(5)]||'0',d.currency);}
+  for(const node of dialog.querySelectorAll('[data-payer-output]')){const amount=api.minor(d.payers[node.dataset.payerOutput]||'0',d.currency);node.textContent=api.money(amount,d.currency,tr('en','zh-Hans'))+' · '+(total?amount/total*100:0).toFixed(2)+'%';dialog.querySelector('[name="paid_'+node.dataset.payerOutput+'"]').setAttribute('aria-valuetext',node.textContent);}
+  for(const node of dialog.querySelectorAll('[data-payer-entry]')){
+   const amount=api.minor(d.payers[node.dataset.person]||'0',d.currency);node.disabled=d.payerIds.length===1||!total;
+   if(node.dataset.payerEntry==='amount')node.max=api.decimal(total,d.currency);
+   if(node!==editing&&!node.validity.customError)node.value=node.dataset.payerEntry==='amount'?api.decimal(amount,d.currency):(total?amount/total*100:0).toFixed(2);
+  }
+  const host=dialog.querySelector('[data-payer-total]');if(host)host.textContent=!d.payerIds.length?tr('Select at least one payer.','请至少选择一位付款人。'):!total?tr('Enter the bill amount first.','请先输入账单金额。'):tr('Paid: ','已付：')+api.money(total,d.currency,tr('en','zh-Hans'))+tr(' · 100% covered',' · 已付清100%');
+  if(!d.payerIds.length||!total||[...dialog.querySelectorAll('[data-payer-entry]')].some(n=>!n.disabled&&!n.validity.valid))dialog.querySelector('[type="submit"]').disabled=true;
+ }
+ function payerEntry(event){
+  const node=event.target;if(modal.type!=='expense'||!node.dataset.payerEntry)return false;
+  capture();const d=modal.draft,total=payerTotal();let amount;
+  try{
+   if(!d.payerIds.includes(node.dataset.person)||!total)throw Error();
+   if(node.dataset.payerEntry==='amount')amount=api.minor(node.value,d.currency);
+   else{if(!/^\d+(?:\.\d{1,2})?$/.test(node.value)||Number(node.value)>100)throw Error();const bps=Math.round(Number(node.value)*100);amount=Number((BigInt(total)*BigInt(bps)+5000n)/10000n);}
+   if(amount<0||amount>total)throw Error();node.setCustomValidity('');
+  }catch{node.setCustomValidity(tr('Enter an amount within the bill total, or a percentage from 0 to 100.','请输入账单总额范围内的金额，或0至100的百分比。'));dialog.querySelector('[type="submit"]').disabled=true;return true;}
+  d.payers[node.dataset.person]=api.decimal(amount,d.currency);balancePayers(node.dataset.person);preview(event.type==='input'?node:undefined);return true;
+ }
  function splitUnits(){const d=modal.draft;return d.basis==='person'?d.included:[...new Set(d.included.map(id=>state.people.find(p=>p.id===id).accountId))];}
  function portions(total,weights){
   const sum=weights.reduce((n,w)=>n+BigInt(w),BigInt(0)),denominator=sum||BigInt(weights.length||1);
@@ -169,30 +243,52 @@ function createExpenseUI(options) {
   if(!modal||!dialog)return;const data=new FormData(dialog.querySelector('form')),d=modal.draft;
   if(modal.type==='expense'){
    for(const field of ['description','total','currency','date','payer','mode','basis','note','fxRate','fxFee'])d[field]=String(data.get(field)||'');d.currency=d.currency.toUpperCase();d.included=data.getAll('included');d.multiple=data.has('multiple');
-   for(const [key,value]of data){if(key.startsWith('split_'))d.values[key.slice(6)]=value;if(key.startsWith('paid_'))d.payers[key.slice(5)]=value;}
+   for(const [key,value]of data){if(key.startsWith('split_'))d.values[key.slice(6)]=value;if(key.startsWith('paid_'))d.payers[key.slice(5)]=api.decimal(Number(value),d.currency);}
+   if(dialog.querySelector('[data-payer-picker]'))d.payerIds=data.getAll('paying');
   }else if(modal.type==='group'){d.name=data.get('name');d.members=data.getAll('members');d.contactId=data.get('contactId');}
   else for(const [key,value]of data)d[key]=value;
  }
  function fxFields(){
   const d=modal.draft;if(d.currency==='SGD')return '';
-  return '<div class="expense-fx"><div class="expense-section-heading"><strong>'+tr('SGD equivalent','折合新币')+'</strong><output data-fx-total>—</output></div><div class="expense-field-pair">'+input(tr('1 '+d.currency+' in SGD','1 '+d.currency+' 折合新币'),'fxRate',d.fxRate||'','type="number" min="0.00000001" step="0.00000001" inputmode="decimal" required')+input(tr('Processing fee %','手续费 %'),'fxFee',d.fxFee??'3.25','type="number" min="0" max="100" step="0.01" inputmode="decimal" required')+'</div><p class="expense-muted" data-fx-status></p><details class="expense-fx-sources"><summary>'+tr('Card rates & sources','卡组织汇率与来源')+'</summary><p class="expense-muted">'+tr('Average of Mastercard + Visa before fees. Override with the rate actually charged.','万事达卡与Visa的平均汇率（未含手续费），可改为实际扣款汇率。')+'</p><div class="expense-actions"><a href="https://www.mastercard.com/us/en/personal/get-support/currency-exchange-rate-converter.html" target="_blank" rel="noopener">Mastercard ↗</a><a href="https://www.visa.com.sg/support/consumer/travel-support/exchange-rate-calculator.html" target="_blank" rel="noopener">Visa ↗</a>'+button('card-rate',tr('Use card average','使用卡组织平均汇率'))+button('reference-rate',tr('Use reference rate','使用参考汇率'))+'</div></details></div>';
+  return '<div class="expense-fx"><div class="expense-section-heading"><strong>'+tr('SGD equivalent','折合新币')+'</strong><output data-fx-total>—</output></div><div class="expense-network-options" role="group" aria-label="'+tr('Card network','卡组织')+'">'+['mastercard','visa'].map(provider=>button('network',networkName(provider),'data-network="'+provider+'" aria-pressed="'+(d.fxNetwork===provider)+'"')).join('')+'</div><div class="expense-field-pair">'+input(tr('1 '+d.currency+' in SGD','1 '+d.currency+' 折合新币'),'fxRate',d.fxRate||'','type="number" min="0.00000001" step="0.00000001" inputmode="decimal" required')+input(tr('Processing fee %','手续费 %'),'fxFee',d.fxFee??'3.25','type="number" min="0" max="100" step="0.01" inputmode="decimal" required')+'</div><p class="expense-muted" data-fx-status></p><details class="expense-fx-sources"><summary>'+tr('Card rates & sources','卡组织汇率与来源')+'</summary><p class="expense-muted">'+tr('Use the selected card network before fees. ECB is the last fallback. Override with the rate actually charged.','优先使用所选卡组织的未含手续费汇率，欧洲央行仅作最后备用，可改为实际扣款汇率。')+'</p><div class="expense-actions"><a href="https://www.mastercard.com/us/en/personal/get-support/currency-exchange-rate-converter.html" target="_blank" rel="noopener">Mastercard ↗</a><a href="https://www.visa.com.sg/support/consumer/travel-support/exchange-rate-calculator.html" target="_blank" rel="noopener">Visa ↗</a>'+button('card-rate',tr('Use selected card rate','使用所选卡组织汇率'))+button('import-rate',tr('Import captured rate','导入已捕获汇率'))+button('reference-rate',tr('Use ECB fallback','使用欧洲央行备用汇率'))+'</div></details></div>';
  }
  function fxPayload(){
   const d=modal.draft,rate=String(d.fxRate||'').trim().replace(/^\./,'0.'),fee=String(d.fxFee||'').trim().replace(/^\./,'0.');if(!/^\d+(?:\.\d{1,8})?$/.test(rate)||!/^\d+(?:\.\d{1,2})?$/.test(fee))throw new Error('fx');
-  let rate1e8;try{rate1e8=globalThis.EmilieExpenseRates.rateFromDecimal(rate);}catch{throw new Error('fx');}const fx={rate1e8,feeBps:Math.round(Number(fee)*100),source:d.fxSource||'manual',date:d.fxDate||d.date,...(d.fxQuotes?{quotes:d.fxQuotes}:{}),...(d.fxReference?{reference:d.fxReference}:{})};api.fxSnapshot(fx,d.currency);return fx;
+  let rate1e8;try{rate1e8=globalThis.EmilieExpenseRates.rateFromDecimal(rate);}catch{throw new Error('fx');}const fx={rate1e8,feeBps:Math.round(Number(fee)*100),source:d.fxSource||'manual',date:d.fxDate||d.date,...(d.fxQuotes?{quotes:d.fxQuotes}:{}),...(d.fxReference?{reference:d.fxReference}:{}),...(d.fxSource==='reference'&&d.fxPendingCard?{pendingCard:d.fxPendingCard}:{})};api.fxSnapshot(fx,d.currency);return fx;
  }
  function updateFX(){
   const d=modal.draft;if(d.currency==='SGD')return;
   const total=dialog.querySelector('[data-fx-total]'),status=dialog.querySelector('[data-fx-status]');if(!total||!status)return;
   try{total.textContent=api.money(api.convertedTotal(api.minor(d.total,d.currency),d.currency,fxPayload()),'SGD',tr('en','zh-Hans'));}catch{total.textContent='—';}
-  status.textContent=d.fxSource==='reference'?tr('ECB reference · ','欧洲央行参考汇率 · ')+(d.fxDate||d.date)+tr(' · card rate may differ',' · 实际卡汇率可能不同'):d.fxSource==='card-average'?tr('Mastercard + Visa average · ','万事达卡与Visa平均汇率 · ')+(d.fxDate||d.date):d.fxRate?tr('Your rate · fees included in SGD total','自定汇率 · 新币总额已含手续费'):d.fxLookupDone?tr('Rate unavailable · enter your own rate','汇率暂缺 · 请输入自定汇率'):tr('Fetching reference rate · you can enter your own','正在获取参考汇率 · 可输入自定汇率');
+  status.textContent=d.fxSource==='reference'?(d.fxPendingCard?networkName(d.fxPendingCard)+tr(' pending · Estimated ECB · ','待获取 · 欧洲央行估算汇率 · '):d.fxReferenceChosen?tr('ECB fallback · ','欧洲央行备用汇率 · '):networkName(d.fxNetwork)+tr(' unavailable · ECB fallback · ','暂缺 · 欧洲央行备用汇率 · '))+(d.fxDate||d.date)+tr(' · card rate may differ',' · 实际卡汇率可能不同'):d.fxSource==='card-network'?networkName(d.fxQuotes?.[0]?.provider||d.fxNetwork)+tr(' rate · ','汇率 · ')+(d.fxDate||d.date):d.fxSource==='card-average'?tr('Mastercard + Visa average · ','万事达卡与Visa平均汇率 · ')+(d.fxDate||d.date):d.fxRate?tr('Your rate · fees included in SGD total. Warning: this rate is fixed and will not refresh automatically.','自定汇率 · 新币总额已含手续费。注意：此汇率固定保存，不会自动更新。'):d.fxLookupDone?tr('Rate unavailable · enter your own rate','汇率暂缺 · 请输入自定汇率'):tr('Looking up ','正在查询 ')+networkName(d.fxNetwork)+tr(' rate · you can enter your own','汇率 · 可输入自定汇率');
+ }
+ function readImportedRates(){
+  try{const stored=JSON.parse(localStorage.getItem(rateKey)||'[]');if(!Array.isArray(stored)||stored.length>64)throw Error('rate_import');return [...importedRates,...stored].sort((a,b)=>Date.parse(b.quotedAt)-Date.parse(a.quotedAt)).filter((q,i,all)=>all.findIndex(x=>x.provider===q.provider&&x.from===q.from&&x.date===q.date)===i).map(q=>globalThis.EmilieExpenseRates.validateQuote(q));}catch{return importedRates;}
+ }
+ function pickCardRate(){
+  const current=modal,d=current.draft,lookup=d.currency+'|'+d.date+'|'+d.fxNetwork,request=rateRequest,input=document.createElement('input');input.type='file';input.accept='.json,application/json';
+  input.addEventListener('change',async()=>{
+   try{
+    const file=input.files[0];if(!file)return;if(file.size>16000)throw Error('rate_import');
+    const quote=globalThis.EmilieExpenseRates.validateQuote(JSON.parse(await file.text()));
+    if(modal!==current||request!==rateRequest||d.currency+'|'+d.date+'|'+d.fxNetwork!==lookup)return;
+    const selected=globalThis.EmilieExpenseRates.card(d.currency,d.date,d.fxNetwork,[quote]);if(selected.status!=='available')throw Error('rate_import');
+    const previous=readImportedRates().find(q=>q.provider===quote.provider&&q.from===quote.from&&q.date===quote.date);if(previous&&Date.parse(previous.quotedAt)>Date.parse(quote.quotedAt))throw Error('rate_older');
+    if(options.adapter?.importRates){try{await options.adapter.importRates([quote]);}catch(error){if(modal===current&&request===rateRequest)dialog.querySelector('.expense-error').textContent=message(error);return;}if(modal!==current||request!==rateRequest||d.currency+'|'+d.date+'|'+d.fxNetwork!==lookup)return;}
+    importedRates=[quote,...readImportedRates().filter(q=>!(q.provider===quote.provider&&q.from===quote.from&&q.date===quote.date))].slice(0,64);
+    try{localStorage.setItem(rateKey,JSON.stringify(importedRates));}catch{}
+    await resolveQuote(quote);if(modal!==current||request!==rateRequest||d.currency+'|'+d.date+'|'+d.fxNetwork!==lookup)return;
+    rateRequest++;d.fxRate=String(selected.rate1e8/1e8);d.fxPendingCard=undefined;d.fxSource='card-network';d.fxDate=selected.date;d.fxQuotes=selected.quotes;d.fxReference=undefined;d.fxLookupDone=true;
+    dialog.querySelector('[name="fxRate"]').value=d.fxRate;dialog.querySelector('.expense-error').textContent='';preview();
+   }catch(error){if(modal===current&&request===rateRequest)dialog.querySelector('.expense-error').textContent=message(Error(['rate_older','stale','save_unknown','access','busy','conflict','rate_pending','fx'].includes(error.message)?error.message:'rate_import'));}
+  });input.click();
  }
  async function loadCardRate(force=false,referenceOnly=false){
   if(!modal||modal.type!=='expense'||modal.draft.currency==='SGD')return;
-  const current=modal,d=modal.draft,lookup=d.currency+'|'+d.date,id=++rateRequest,loader=options.rates||options.adapter?.rates;
-  const stillCurrent=()=>modal===current&&id===rateRequest&&modal.draft.currency+'|'+modal.draft.date===lookup;
+  const current=modal,d=modal.draft,lookup=d.currency+'|'+d.date+'|'+d.fxNetwork,id=++rateRequest,loader=options.rates||options.adapter?.rates;
+  const stillCurrent=()=>modal===current&&id===rateRequest&&modal.draft.currency+'|'+modal.draft.date+'|'+modal.draft.fxNetwork===lookup;
   try{
-   let verified;d.fxLookupDone=false;if(loader&&!referenceOnly){let reply;try{reply=await loader(d.currency,d.date);}catch{}if(!stillCurrent())return;verified=globalThis.EmilieExpenseRates.average(d.currency,d.date,reply?.quotes||[]);}
+   let verified;d.fxLookupDone=false;d.fxReferenceChosen=referenceOnly;if(!referenceOnly)verified=globalThis.EmilieExpenseRates.card(d.currency,d.date,d.fxNetwork,readImportedRates().filter(q=>q.from===d.currency&&q.date===d.date));if(loader&&!referenceOnly&&verified?.status!=='available'){let reply;try{reply=await loader(d.currency,d.date,d.fxNetwork);}catch{}if(!stillCurrent())return;verified=globalThis.EmilieExpenseRates.card(d.currency,d.date,d.fxNetwork,reply?.quotes||[]);}
    if(verified?.status!=='available'&&(!force||referenceOnly)){
     const result=await (options.referenceRates||globalThis.EmilieExpenseRates.fetchReference)(d.currency,d.date);if(!stillCurrent())return;
     if(result?.status==='available'&&result.source==='reference'){
@@ -200,7 +296,8 @@ function createExpenseUI(options) {
     }
    }
    if(verified?.status==='available'&&(force||!d.fxRate)){
-    d.fxRate=String(verified.rate1e8/1e8);d.fxSource=verified.source==='reference'?'reference':'card-average';d.fxDate=verified.date;d.fxQuotes=verified.quotes;d.fxReference=verified.reference;
+    if(verified.source==='card-network'){await resolveQuote(verified.quotes[0]);if(!stillCurrent())return;}
+    d.fxPendingCard=verified.source==='reference'?d.fxNetwork:undefined;d.fxRate=String(verified.rate1e8/1e8);d.fxSource=verified.source==='reference'?'reference':'card-network';d.fxDate=verified.date;d.fxQuotes=verified.quotes;d.fxReference=verified.reference;
     dialog.querySelector('[name="fxRate"]').value=d.fxRate;
    }
   }catch{}if(modal===current&&stillCurrent()){d.fxLookupDone=true;updateFX();preview();}
@@ -210,18 +307,22 @@ function createExpenseUI(options) {
   const payers=d.multiple?state.people.filter(p=>d.payers[p.id]&&api.minor(d.payers[p.id],d.currency)>0).map(p=>({personId:p.id,amount:api.minor(d.payers[p.id],d.currency)})):[{personId:d.payer,amount:total}];
   return {id:d.id,description:d.description.trim(),note:d.note,currency:d.currency,total,date:d.date,payers,split:{mode:d.mode,basis:d.basis,entries},...(d.currency!=='SGD'?{fx:fxPayload()}:{} )};
  }
- function preview(){
+ function preview(editing){
   if(!dialog)return;
-  if(modal.type==='expense'){updateSplitControls();updateFX();}
+  if(modal.type==='expense'){updateSplitControls();updatePayerControls(editing);updateFX();}
   if(modal.type==='expense'){const host=dialog.querySelector('[data-expense-preview]');try{const p=expensePayload(),a=api.allocate(state,p.total,p.split);host.innerHTML='<dl class="expense-breakdown">'+a.map(x=>'<div><dt>'+identity(x.personId)+'</dt><dd>'+esc(api.money(x.amount,p.currency,tr('en','zh-Hans')))+'</dd></div>').join('')+'</dl>';}catch(error){host.textContent=message(error);}}
   if(modal.type==='group'){const host=dialog.querySelector('[data-group-preview]');try{const d=modal.draft,group={id:d.id,name:[d.name,d.name],members:d.members,contactId:d.contactId},next=api.apply(state,{id:modal.requestId,revision:modal.revision,type:'group',payload:group});host.textContent=tr('Combined balance: ','合并余额：')+netLabel(api.balances(next,currency).accounts[d.id].net);}catch(error){host.textContent=message(error);}}
  }
- function onInput(event){capture();if(modal.type==='expense'&&event.target.name==='fxRate'){modal.draft.fxDate=modal.draft.date;modal.draft.fxSource='manual';modal.draft.fxQuotes=undefined;modal.draft.fxReference=undefined;rateRequest++;}if(modal.type==='expense'&&modal.draft.mode==='percent'&&event.target.name?.startsWith('split_'))balancePercent(event.target.name.slice(6));preview();}
- function onChange(event){if(event.target.type==='range'){onInput(event);return;}capture();if(modal.type==='expense'&&['currency','date'].includes(event.target.name)){modal.draft.fxRate='';modal.draft.fxDate=modal.draft.date;modal.draft.fxSource='manual';modal.draft.fxQuotes=undefined;modal.draft.fxReference=undefined;modal.draft.fxFee=modal.draft.fxFee||'3.25';dialog.querySelector('[data-expense-fx]').innerHTML=fxFields();loadCardRate();}if(modal.type==='expense'&&['mode','basis'].includes(event.target.name))modal.draft.values={};if(modal.type==='expense'&&['mode','basis','included','multiple'].includes(event.target.name)){dialog.querySelector('[data-split-values]').innerHTML=splitFields();dialog.querySelector('[data-payers]').innerHTML=payerFields();}preview();}
- function onDialogClick(event){const control=event.target.closest('[data-expense-action]');if(!control)return;const action=control.dataset.expenseAction;if(action==='close'){close();return;}if(action==='reload'){reloadLedger();return;}if(action==='card-rate'||action==='reference-rate'){capture();loadCardRate(true,action==='reference-rate');return;}if(action==='share-up'||action==='share-down'){if(busy)return;capture();const d=modal.draft,id=control.dataset.id;if(d.mode!=='shares'||!splitUnits().includes(id))return;d.values[id]=String(Math.max(0,Math.round(Number(d.values[id])*100)+(action==='share-up'?50:-50))/100);preview();return;}if(action.startsWith('select-')){capture();const nodes=dialog.querySelectorAll('[name="included"]'),members=action==='select-group'?state.people.filter(p=>p.accountId===control.dataset.id).map(p=>p.id):[];const all=members.every(id=>modal.draft.included.includes(id));for(const input of nodes){if(action==='select-all')input.checked=true;if(action==='select-none')input.checked=false;if(members.includes(input.value))input.checked=!all;}capture();dialog.querySelector('[data-split-values]').innerHTML=splitFields();preview();}}
+ function onInput(event){if(payerEntry(event))return;capture();if(modal.type==='expense'&&event.target.name?.startsWith('paid_'))balancePayers(event.target.name.slice(5));if(modal.type==='expense'&&event.target.name==='fxRate'){modal.draft.fxDate=modal.draft.date;modal.draft.fxSource='manual';modal.draft.fxPendingCard=undefined;modal.draft.fxQuotes=undefined;modal.draft.fxReference=undefined;rateRequest++;}if(modal.type==='expense'&&modal.draft.mode==='percent'&&event.target.name?.startsWith('split_'))balancePercent(event.target.name.slice(6));preview();}
+ function onChange(event){if(payerEntry(event))return;if(event.target.type==='range'){onInput(event);return;}capture();if(modal.type==='expense'&&['currency','date'].includes(event.target.name)){modal.draft.fxRate='';modal.draft.fxDate=modal.draft.date;modal.draft.fxSource='manual';modal.draft.fxPendingCard=undefined;modal.draft.fxQuotes=undefined;modal.draft.fxReference=undefined;modal.draft.fxFee=modal.draft.fxFee||'3.25';dialog.querySelector('[data-expense-fx]').innerHTML=fxFields();loadCardRate();}if(modal.type==='expense'&&['mode','basis'].includes(event.target.name))modal.draft.values={};if(modal.type==='expense'&&['mode','basis','included','multiple','paying','currency'].includes(event.target.name)){dialog.querySelector('[data-split-values]').innerHTML=splitFields();dialog.querySelector('[data-payers]').innerHTML=payerFields();}preview();}
+ function onDialogClick(event){const control=event.target.closest('[data-expense-action]');if(!control)return;const action=control.dataset.expenseAction;if(action==='close'){close();return;}if(action==='network'){if(busy||!['mastercard','visa'].includes(control.dataset.network))return;capture();const d=modal.draft;preferredNetwork=d.fxNetwork=control.dataset.network;d.fxRate='';d.fxSource='manual';d.fxPendingCard=undefined;d.fxDate=d.date;d.fxQuotes=undefined;d.fxReference=undefined;d.fxLookupDone=false;rateRequest++;dialog.querySelector('[data-expense-fx]').innerHTML=fxFields();preview();loadCardRate();return;}if(action==='reload'){reloadLedger();return;}if(action==='import-rate'){capture();pickCardRate();return;}if(action==='card-rate'||action==='reference-rate'){capture();loadCardRate(true,action==='reference-rate');return;}if(action==='share-up'||action==='share-down'){if(busy)return;capture();const d=modal.draft,id=control.dataset.id;if(d.mode!=='shares'||!splitUnits().includes(id))return;d.values[id]=String(Math.max(0,Math.round(Number(d.values[id])*100)+(action==='share-up'?50:-50))/100);preview();return;}if(action.startsWith('select-')){capture();const nodes=dialog.querySelectorAll('[name="included"]'),members=action==='select-group'?state.people.filter(p=>p.accountId===control.dataset.id).map(p=>p.id):[];const all=members.every(id=>modal.draft.included.includes(id));for(const input of nodes){if(action==='select-all')input.checked=true;if(action==='select-none')input.checked=false;if(members.includes(input.value))input.checked=!all;}capture();dialog.querySelector('[data-split-values]').innerHTML=splitFields();preview();}}
+ function mergeResolvedDraft(){
+  if(modal?.type!=='expense')return;const d=modal.draft,saved=state.expenses.find(e=>e.id===d.id);
+  if(d.fxSource==='reference'&&d.fxPendingCard&&saved?.fx?.source==='card-network'&&saved.fx.quotes[0].provider===d.fxPendingCard&&saved.currency===d.currency&&saved.date===d.date){d.fxRate=String(saved.fx.rate1e8/1e8);d.fxSource='card-network';d.fxDate=saved.fx.date;d.fxQuotes=saved.fx.quotes;d.fxReference=undefined;d.fxPendingCard=undefined;}
+ }
  async function reloadLedger(){
   if(busy)return;capture();notice='';const savedRequest=modal?.requestId;if(!await load())return;
-  if(modal){const recorded=state.requests.find(r=>r.id===savedRequest);let currentPayload;try{currentPayload=JSON.stringify(mutation());}catch{}if(recorded&&recorded.payload===currentPayload){close();notice=tr('Your previous save is already recorded.','上次保存的记录已存在。');render();return;}modal.revision=state.revision;modal.requestId=uid();renderDialog();dialog.querySelector('.expense-error').textContent=recorded?tr('Your previous save is recorded. Your newer edits are still here; review them before saving again.','上次保存的记录已存在，较新的修改仍保留在此，请检查后再保存。'):tr('Ledger reloaded. Review your entry before saving again.','账本已重新加载，请检查输入后再保存。');}
+  if(modal){const recorded=state.requests.find(r=>r.id===savedRequest);let currentPayload;try{currentPayload=JSON.stringify(mutation());}catch{}if(recorded&&recorded.payload===currentPayload){close();notice=tr('Your previous save is already recorded.','上次保存的记录已存在。');render();return;}modal.revision=state.revision;modal.requestId=uid();mergeResolvedDraft();renderDialog();dialog.querySelector('.expense-error').textContent=recorded?tr('Your previous save is recorded. Your newer edits are still here; review them before saving again.','上次保存的记录已存在，较新的修改仍保留在此，请检查后再保存。'):tr('Ledger reloaded. Review your entry before saving again.','账本已重新加载，请检查输入后再保存。');}
  }
  async function commit(request){
   if(options.adapter){const value=api.validate(await options.adapter.save(request));if(value.tripId!==options.tripId)throw new Error('invalid');state=value;return;}
@@ -239,7 +340,7 @@ function createExpenseUI(options) {
    return {type,payload};
  }
  async function submit(event){
-  event.preventDefault();if(busy)return;capture();const d=modal.draft;
+  event.preventDefault();if(busy)return;if(modal.type==='expense'&&[...dialog.querySelectorAll('[data-payer-entry]')].some(n=>!n.disabled&&!n.checkValidity()))return;capture();const d=modal.draft;
   try{
    const {type,payload}=mutation(),request={id:modal.requestId,revision:modal.revision,type,payload};api.apply(state,request);busy=true;dialog.querySelectorAll('button').forEach(b=>b.disabled=true);
    await commit(request);if(type==='expense')currency=payload.fx?'SGD':d.currency;busy=false;close();notice=tr('Saved.','已保存。');render();
@@ -248,6 +349,7 @@ function createExpenseUI(options) {
  function newExpense(existing){
   const d=existing?{id:existing.id,description:existing.description,note:existing.note,currency:existing.currency,total:api.decimal(existing.total,existing.currency),date:existing.date,payer:existing.payers[0].personId,multiple:existing.payers.length>1,payers:Object.fromEntries(existing.payers.map(p=>[p.personId,api.decimal(p.amount,existing.currency)])),included:existing.allocations.map(a=>a.personId),mode:'exact',basis:'person',values:Object.fromEntries(existing.allocations.map(a=>[a.personId,api.decimal(a.amount,existing.currency)]))}:{id:uid(),description:'',note:'',currency,total:'',date:today(),payer:(currentPeople().some(p=>p.id===options.profile?.())?options.profile():currentPeople()[0]?.id),multiple:false,payers:{},included:currentPeople().map(p=>p.id),mode:'equal',basis:'person',values:{}};
   if(existing){const reusable=existing.split.basis==='person'||existing.split.entries.every(e=>e.accountId===state.people.find(p=>p.id===e.personId)?.accountId);if(reusable){d.mode=existing.split.mode;d.basis=existing.split.basis;d.values={};for(const e of existing.split.entries){const unit=d.basis==='person'?e.personId:e.accountId;d.values[unit]=d.mode==='exact'?api.decimal(e.value,existing.currency):d.mode==='equal'?'1':String(e.value/100);}}}
+  d.fxNetwork=existing?.fx?.source==='card-network'?existing.fx.quotes[0].provider:existing?.fx?.pendingCard||preferredNetwork;d.fxPendingCard=existing?.fx?.pendingCard;
   d.fxRate=existing?.fx?String(existing.fx.rate1e8/1e8):'';d.fxFee=existing?.fx?String(existing.fx.feeBps/100):'3.25';d.fxSource=existing?.fx?.source||'manual';d.fxDate=existing?.fx?.date||d.date;d.fxQuotes=existing?.fx?.quotes;d.fxReference=existing?.fx?.reference;
   open('expense',d,existing?tr('Edit expense','编辑支出'):tr('Add expense','添加支出'));
  }
@@ -259,6 +361,7 @@ function createExpenseUI(options) {
   const control=event.target.closest('[data-expense-action]');if(!control)return;const action=control.dataset.expenseAction,id=control.dataset.id;
   if(action==='reload'){await reloadLedger();return;}
   if(!state||!allowed(action))return;
+  if(action==='refresh-estimates'){await refreshEstimates();return;}
   if(action==='tab'){tab=control.dataset.tab;render();}
   if(action==='personal'){personal=!personal;render();root.querySelector('[data-expense-action="personal"]')?.focus();}
   if(action==='new'){if(!currentPeople().length){tab='people';notice=tr('Add at least one person first.','请先添加至少一位成员。');render();return;}newExpense();}

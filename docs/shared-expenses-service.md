@@ -128,14 +128,22 @@ two-browser authenticated save.
 
 ## Daily Mastercard / Visa rates
 
-The shared page can request `getExpenseRates(trip, currency, date)`. It returns
-an available FCY-to-SGD quote only when both card-network quotes have the exact
-requested currency, direction and source date. Their arithmetic mean uses
-integer precision (one unit is 0.00000001 SGD per FCY unit), rounded half up.
-Both quotes retain their official source URL and UTC retrieval timestamp.
-Newly offered quotes expire after 36 hours; a missing provider, stale pair,
-wrong date or currency never supplies a substitute rate. Saved expenses retain
-their original rate and fee snapshot, so later refreshes cannot change debts.
+The shared page requests `getExpenseRates(trip, currency, date, provider)` with
+`provider` equal to `mastercard` or `visa`. It returns only that network's fresh
+FCY-to-SGD quote for the exact requested currency, direction and source date.
+Rates use integer precision (one unit is 0.00000001 SGD per FCY unit). The quote
+retains its official source URL and UTC retrieval timestamp and expires after
+36 hours for new entries. Missing/stale/wrong-provider quotes never substitute
+the other network. The three-argument RPC and legacy card-average snapshots stay
+compatible for older clients; new entries do not average networks. Final saved
+rates and legacy unmarked snapshots never adopt later defaults. New ECB estimates
+may carry `pendingCard: mastercard|visa`. Editor/organizer `resolve_rate` requests
+contain one fresh official `quote` and atomically replace matching active originals
+(currency, expense date and selected network) and their active linked adjustments.
+The fee, foreign amounts, person allocations and recorded repayments stay intact;
+all changed FX records are retained in the audit before-image. Viewers cannot
+resolve estimates. A derived pending list only requests distinct due keys actually
+needed by estimated expenses; it never fetches all currencies/days or future dates.
 
 **Automated provider retrieval is not activated or established.** The supplied
 [Mastercard calculator](https://www.mastercard.com/us/en/personal/get-support/currency-exchange-rate-converter.html)
@@ -150,44 +158,53 @@ This supersedes a blanket claim that Visa FX API access is unavailable. Masterca
 official specification returned 401; indexed product documentation supports a
 daily-rate API, but production entitlement and historical coverage are unverified.
 Neither provider has configured production credentials or a verified live quote
-in this app. The next implementation path is authenticated server-side provider
-adapters, validated against the consumer calculators with bank fee 0; cache each
-network separately by currency/date and average only matched verified quotes.
+in this app. Authenticated provider adapters remain a possible future route. Leslie has no
+API accounts and confirmed that both consumer calculators work in their browser.
+The immediate no-account route is user-browser capture of successful calculator
+responses with bank fee 0, explicit date/direction confirmation, then importing
+only the seven-field rate JSON. The browser helper never initiates requests or
+copies headers, cookies, tokens or general network logs. Server requests to the
+published Mastercard consumer route and Visa's exact source-host calculator
+endpoint returned 403 (Visa presented a challenge); no protection was bypassed.
+Cache each network separately by currency/date; never average new entries.
 Apply the app processing fee once. Keep manual official-quote import available
 when a provider is missing. The current service has no speculative scraper,
 unauthenticated provider fetcher or UrlFetch scope.
 
 For verified imports, an organizer calls `importExpenseRates(trip, quotes)` with
-exactly one quote from each provider. Each quote has exactly `provider`
+one or two quotes, at most one per provider, for the same currency/date. Each quote has exactly `provider`
 (`mastercard` or `visa`), `from`, `to` (`SGD`), `date` (`YYYY-MM-DD`), positive
 integer `rate1e8`, `sourceUrl` and `quotedAt` (UTC ISO timestamp including
 milliseconds). Use canonical official source references without credentials,
 query strings or fragments. Quotes must represent the network conversion rate
 before the per-expense processing fee; the default 3.25% fee is applied separately
 by the expense calculation. The import path records `method: organizer-import`
-and the authenticated actor; source provenance is supplied and verified by that
+and the authenticated actor. The shared organizer page can import the capture
+through its role-gated adapter; editor/device imports still retain quote snapshots
+per expense. Source provenance is supplied and verified by that
 organizer, not independently fetched or authenticated by this code.
 
-Imported pairs are stored in fixed per-trip Script Properties and checked by
+Imported network quotes are merged by provider and stored in fixed per-trip Script Properties and checked by
 lock and exact read-back. They cannot overwrite another trip's table or write
 ledger data. An optional private time-trigger target,
 `refreshExpenseRateCache_`, can validate a daily staging property named
 `EXPENSE_RATE_IMPORT_V1` containing `{v:1, trip, quotes:[...]}`. Set
 `EXPENSE_RATE_MAINTAINER` to the exact lowercase Google email running the trigger;
-it must also be an organizer of that trip. The batch supports up to ten pairs
-and validates every pair before writing. The trigger helper does not install a
+it must also be an organizer of that trip. The batch supports up to twenty
+quotes and validates every group before writing. The trigger helper does not install a
 trigger or obtain fresh source data itself. **It cannot maintain automatic daily
 network quotes without a separately verified provider feed populating staging.**
 
 Until approved provider access or a trusted daily import feed is available, the
-app must keep the card average unavailable. It can instead prefill the distinct
+app must keep an unavailable selected card-network rate unavailable. It can instead prefill the distinct
 ECB reference described below, or accept an explicitly entered per-expense rate. Local device pages cannot call the authenticated
 Google RPC; adding a shared endpoint does not publish private ledgers or rates
 through an anonymous API.
 
 Run `node website/tests/test-expense-rates.cjs` and
 `node website/tests/test-expense-rates-service.cjs` for quote provenance,
-same-date/direction averaging, precision, stale/missing rejection, trip isolation,
+same-date/direction network selection, legacy averages, precision, stale/missing
+rejection, trip isolation,
 organizer imports and scheduled-staging validation. These use synthetic quotes;
 they do not establish live provider access or daily maintenance.
 
@@ -197,7 +214,8 @@ The client can fetch an explicitly labelled ECB reference from
 `https://api.frankfurter.dev/v2/rates?base=JPY&quotes=SGD&providers=ECB&date=YYYY-MM-DD`
 (and equivalently CNY or MYR). The `providers=ECB` filter avoids blended providers.
 This is an indicative reference, not a Mastercard/Visa rate or a promise of the
-card issuer's charge. Card averages take precedence when a valid pair is available.
+card issuer's charge. A valid quote from the selected card network takes
+precedence; the other network is never silently substituted.
 Both the rate and 3.25% processing fee remain editable; the saved snapshot records
 the actual reference date/source and preserves the original foreign amount.
 

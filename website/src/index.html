@@ -801,6 +801,12 @@
 .expense-card>summary::-webkit-details-marker{display:none}
 .expense-card>summary:after{content:'⌄';flex:none;color:var(--muted)}
 .expense-card>summary>span{min-width:0;flex:1}
+.expense-day-divider{display:flex;align-items:center;gap:10px;margin:14px 0 6px;font-size:var(--text-label);font-weight:var(--weight-medium);color:var(--muted)}
+.expense-day-divider:after{content:'';flex:1;border-bottom:1px solid var(--border)}
+.expense-entry{padding:6px 10px;margin:4px 0}
+.expense-entry>summary{min-height:var(--action-size-dense);gap:8px;align-items:center}
+.expense-entry>summary>.expense-entry-info{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 4px;font-size:var(--text-support)}
+.expense-card.expense-entry>summary .expense-muted{display:inline;margin:0}
 .expense-balance-members{font-size:var(--text-label);font-weight:var(--weight-normal);color:var(--muted)}
 .expense-card>summary>strong{font-size:var(--text-support);font-weight:var(--weight-heading);text-align:end;font-variant-numeric:tabular-nums;max-width:48%}
 .expense-card>summary .expense-muted{font-size:var(--text-label);font-weight:var(--weight-normal);margin-top:4px}
@@ -834,7 +840,7 @@
 .expense-dialog textarea{min-height:80px;resize:vertical}
 .expense-dialog button:disabled{cursor:wait;border-style:dotted}
 @media(max-width:420px){.expense-dialog{width:100%;max-height:100dvh;height:100dvh;border-radius:0;margin:0}.expense-summary{padding:12px}.expense-card>summary{gap:8px}.expense-transfer{align-items:flex-start}}
-[data-split-values]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+[data-split-values],.expense-payer-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 [data-split-values]>p{grid-column:1/-1;margin:4px 0}
 .expense-dialog [data-split-values]>label{margin:0}
 .expense-split-control{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 4px;padding:6px;border:1px solid var(--border);border-radius:8px;font-size:var(--text-support)}
@@ -842,6 +848,10 @@
 .expense-split-control span{min-width:0;overflow-wrap:anywhere}
 .expense-split-control input[type=range]{grid-column:1/-1;grid-row:2;display:block;width:100%;min-width:0;min-height:44px;accent-color:var(--primary);padding:0;cursor:pointer}
 .expense-split-control>output{grid-column:2;grid-row:1;text-align:end;font-variant-numeric:tabular-nums;font-size:var(--text-label)}
+.expense-payer-inputs{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.expense-dialog .expense-payer-inputs>label{display:grid;gap:4px;margin:4px 0;font-size:var(--text-label)}
+.expense-payer-inputs input{width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.expense-payer-controls input[type=range]{grid-row:3}
 .expense-share-stepper{grid-column:1/-1;grid-row:2;display:flex;align-items:center;justify-content:space-between;gap:2px}.expense-share-stepper output{min-width:24px;text-align:center;font-size:var(--text-support)}
 .expense-share-stepper button{min-width:44px;min-height:44px;padding:0}.expense-share-stepper button:disabled{cursor:default;opacity:.45}
 .expense-participant-grid,.expense-participant-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
@@ -856,6 +866,8 @@
 .expense-summary strong{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .expense-fx{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:8px 10px;margin:6px 0}
 .expense-fx .expense-section-heading{margin:0;font-size:var(--text-support)}.expense-fx [data-fx-total]{font-weight:var(--weight-heading);font-variant-numeric:tabular-nums}
+.expense-network-options{display:flex;gap:6px;margin:6px 0}
+.expense-network-options button{flex:1;min-width:0}
 .expense-dialog .expense-fx label{margin:6px 0}.expense-fx .expense-field-pair{grid-template-columns:1.2fr 1fr;gap:8px}
 .expense-fx p{margin:4px 0}.expense-fx-sources{margin:4px 0 0;padding:4px 0 0;border:0;background:transparent}.expense-fx-sources summary{font-size:var(--text-label);color:var(--muted)}
 .expense-fx .expense-actions{margin:4px 0;gap:10px;font-size:var(--text-label)}

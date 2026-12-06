@@ -8,8 +8,8 @@ function test(label,run){try{run();passed++;}catch(error){failed++;console.error
 function initial(count=people.length){return api.initial('synthetic-trip',people.slice(0,count));}
 function request(state,type,payload){return {id:'request-'+(++sequence),revision:state.revision,type,payload};}
 function apply(state,type,payload){return api.apply(state,request(state,type,payload),'synthetic-editor',day+'T12:00:00.000Z');}
-function expense(state,{id='expense-'+(++sequence),total=12000,currency='SGD',payer='alex',included=state.people.map(p=>p.id),mode='equal',basis='person',values,payers,fx}={}){
- return apply(state,'expense',{id,description:'Synthetic shared dinner',note:'Synthetic fixture only',total,currency,date:day,payers:payers||[{personId:payer,amount:total}],split:{mode,basis,entries:included.map((personId,index)=>({personId,value:values?.[index]??1}))},...(fx?{fx}:{})});
+function expense(state,{id='expense-'+(++sequence),total=12000,currency='SGD',date=day,payer='alex',included=state.people.map(p=>p.id),mode='equal',basis='person',values,payers,fx}={}){
+ return apply(state,'expense',{id,description:'Synthetic shared dinner',note:'Synthetic fixture only',total,currency,date,payers:payers||[{personId:payer,amount:total}],split:{mode,basis,entries:included.map((personId,index)=>({personId,value:values?.[index]??1}))},...(fx?{fx}:{})});
 }
 function group(state,id,members){return apply(state,'group',{id,name:[id,id],members,contactId:members[0]});}
 function allocations(state,index=-1){return Object.fromEntries(state.expenses.at(index).allocations.map(a=>[a.personId,a.amount]));}
@@ -160,6 +160,60 @@ test('currencies are settled separately without accidental FX netting',()=>{
 });
 const snapshot=(rate1e8,feeBps=325)=>({rate1e8,feeBps,source:'manual',date:day});
 const cardQuotes=()=>['mastercard','visa'].map((provider,i)=>({provider,from:'CNY',to:'SGD',date:day,rate1e8:19000000+i*1000000,sourceUrl:provider==='mastercard'?'https://www.mastercard.com/us/en/personal/get-support/currency-exchange-rate-converter.html':'https://www.visa.com.sg/support/consumer/travel-support/exchange-rate-calculator.html',quotedAt:day+'T12:00:00.000Z'}));
+const pendingSnapshot=(provider='mastercard',currency='JPY',feeBps=325)=>({rate1e8:900000,feeBps,source:'reference',date:'2098-12-31',pendingCard:provider,reference:{provider:'ECB',from:currency,to:'SGD',date:'2098-12-31',rate1e8:900000,sourceUrl:'https://api.frankfurter.dev/v2/rates',quotedAt:day+'T12:00:00.000Z'}});
+const pendingQuote=(provider='mastercard')=>({...cardQuotes().find(q=>q.provider===provider),from:'JPY',rate1e8:1000000});
+test('only reference snapshots accept an explicit pending network marker',()=>{
+ for(const provider of ['mastercard','visa'])assert.doesNotThrow(()=>expense(initial(2),{currency:'JPY',fx:pendingSnapshot(provider)}));
+ for(const provider of [null,undefined,'other',false])assert.throws(()=>api.fxSnapshot({...pendingSnapshot(),pendingCard:provider},'JPY'),/fx/);
+ for(const fx of [snapshot(19000000),{...snapshot(19000000),source:'card-network',quotes:[cardQuotes()[0]]},{...snapshot(19500000),source:'card-average',quotes:cardQuotes()}])assert.throws(()=>api.fxSnapshot({...fx,pendingCard:'mastercard'},'CNY'),/fx/);
+});
+test('resolution updates every matching provisional original and audits its prior snapshot',()=>{
+ let state=expense(initial(3),{id:'pending-one',currency:'JPY',total:1001,fx:pendingSnapshot(),payers:[{personId:'alex',amount:501},{personId:'blair',amount:500}]});
+ state=expense(state,{id:'pending-two',currency:'JPY',total:731,fx:pendingSnapshot('mastercard','JPY',0)});
+ const legacy=pendingSnapshot();delete legacy.pendingCard;
+ for(const options of [{id:'visa',fx:pendingSnapshot('visa')},{id:'different-day',date:'2098-12-31',fx:pendingSnapshot()},{id:'currency',currency:'CNY',fx:pendingSnapshot('mastercard','CNY')},{id:'manual',fx:snapshot(900000)},{id:'final',fx:{rate1e8:1000000,feeBps:325,source:'card-network',date:day,quotes:[pendingQuote()]}},{id:'legacy',fx:legacy},{id:'voided',fx:pendingSnapshot()}])state=expense(state,{currency:'JPY',total:1001,...options});
+ state=apply(state,'void',{id:'voided'});const before=clone(state),quote=pendingQuote(),originalQuote=clone(quote),resolved=apply(state,'resolve_rate',{quote});
+ assert.deepEqual(state,before);assert.deepEqual(quote,originalQuote);assert.deepEqual(resolved.expenses.slice(2),before.expenses.slice(2));
+ for(let i=0;i<2;i++){
+  const old=before.expenses[i],updated=resolved.expenses[i];assert.deepEqual({...updated,fx:old.fx},old);
+  assert.deepEqual(updated.fx,{rate1e8:quote.rate1e8,feeBps:old.fx.feeBps,source:'card-network',date:day,quotes:[quote]});
+ }
+ assert.deepEqual(JSON.parse(resolved.audit.at(-1).before),before.expenses.slice(0,2));assert.equal(resolved.audit.at(-1).recordId,'rate_mastercard_JPY_'+day);assert.equal(resolved.revision,before.revision+1);checkPlanClears(resolved);
+ quote.rate1e8=1;assert.equal(resolved.expenses[0].fx.quotes[0].rate1e8,1000000);
+ assert.throws(()=>apply(resolved,'resolve_rate',{quote:pendingQuote()}),/rate_pending/);
+});
+test('resolution carries active refunds and partial voids while preserving voided adjustment history',()=>{
+ let state=expense(initial(3),{id:'pending-adjusted',currency:'JPY',total:1001,fx:pendingSnapshot(),payers:[{personId:'alex',amount:501},{personId:'blair',amount:500}]});
+ state=apply(state,'refund',{id:'old-refund',originalId:'pending-adjusted',amount:1,date:day});state=apply(state,'void',{id:'old-refund'});
+ state=apply(state,'refund',{id:'active-refund',originalId:'pending-adjusted',amount:251,date:day});state=apply(state,'partial_void',{id:'active-void',originalId:'pending-adjusted',amount:250,date:day});
+ const before=clone(state);state=apply(state,'resolve_rate',{quote:pendingQuote()});assert.deepEqual(state.expenses[1],before.expenses[1]);
+ for(const index of [0,2,3]){assert.deepEqual({...state.expenses[index],fx:before.expenses[index].fx},before.expenses[index]);assert.deepEqual(state.expenses[index].fx,state.expenses[0].fx);}
+ assert.deepEqual(JSON.parse(state.audit.at(-1).before),[before.expenses[0],before.expenses[2],before.expenses[3]]);
+ const fx=state.expenses[0].fx,remaining=500;for(const key of ['paid','share'])assert.equal(Object.values(api.balances(state,'SGD').people).reduce((sum,p)=>sum+p[key],0),api.convertedTotal(remaining,'JPY',fx));checkPlanClears(state);
+ state=apply(state,'partial_void',{id:'remaining-void',originalId:'pending-adjusted',amount:remaining,date:day});assert.ok(Object.values(api.balances(state,'SGD').people).every(p=>p.paid===0&&p.share===0));
+ const original=api.converted(state.expenses[0]);for(const key of ['payers','allocations'])for(const person of original[key])assert.equal(state.expenses.filter(e=>e.refundOf&&!e.void).reduce((sum,e)=>sum+api.converted(e,state)[key].find(p=>p.personId===person.personId).amount,0),person.amount);
+});
+test('resolution preserves actual repayments and changes only outstanding settlement',()=>{
+ let state=expense(initial(2),{id:'pending-paid',currency:'JPY',total:1000,fx:pendingSnapshot('visa','JPY',0)});state=checkPlanClears(state);const payments=clone(state.payments);
+ state=apply(state,'resolve_rate',{quote:pendingQuote('visa')});assert.deepEqual(state.payments,payments);assert.deepEqual(api.plan(state,'SGD'),[{from:'a_blair',to:'a_alex',amount:50,currency:'SGD'}]);checkPlanClears(state);
+});
+test('resolution freshness is bounded relative to mutation time with inclusive limits',()=>{
+ const state=expense(initial(2),{currency:'JPY',fx:pendingSnapshot()}),at=day+'T12:00:00.000Z',stamp=Date.parse(at);
+ for(const age of [36*60*60*1000,-5*60*1000]){const quote={...pendingQuote(),quotedAt:new Date(stamp-age).toISOString()};assert.doesNotThrow(()=>api.apply(state,request(state,'resolve_rate',{quote}),'synthetic-editor',at));}
+ for(const age of [36*60*60*1000+1,-5*60*1000-1]){const quote={...pendingQuote(),quotedAt:new Date(stamp-age).toISOString()};assert.throws(()=>api.apply(state,request(state,'resolve_rate',{quote}),'synthetic-editor',at),/fx/);}
+});
+test('resolution rejects malformed quote fields and unmatched provisional expenses atomically',()=>{
+ const state=expense(initial(2),{currency:'JPY',fx:pendingSnapshot()}),before=clone(state);
+ for(const mutate of [q=>{delete q.quotedAt;},q=>{q.extra='untrusted';},q=>{q.provider='other';},q=>{q.from='SGD';},q=>{q.to='USD';},q=>{q.date='2099-02-30';},q=>{q.rate1e8=0;},q=>{q.rate1e8=0.5;},q=>{q.sourceUrl+='?private=secret';},q=>{q.sourceUrl='https://www.mastercard.com.evil.invalid/rates';},q=>{q.quotedAt=day;},q=>{q.quotedAt='2099-02-30T12:00:00.000Z';}]){const quote=pendingQuote();mutate(quote);assert.throws(()=>apply(state,'resolve_rate',{quote}));assert.deepEqual(state,before);}
+ for(const quote of [pendingQuote('visa'),{...pendingQuote(),from:'CNY'},{...pendingQuote(),date:'2098-12-31'}])assert.throws(()=>apply(state,'resolve_rate',{quote}),/rate_pending/);
+ assert.throws(()=>apply(initial(2),'resolve_rate',{quote:pendingQuote()}),/rate_pending/);assert.deepEqual(state,before);
+});
+test('resolution requests are idempotent after expiry and reject conflicts or stale revisions',()=>{
+ const state=expense(initial(2),{currency:'JPY',fx:pendingSnapshot()}),req=request(state,'resolve_rate',{quote:pendingQuote()}),resolved=api.apply(state,req,'synthetic-editor',day+'T12:00:00.000Z');
+ assert.deepEqual(api.apply(resolved,req,'synthetic-editor','2099-02-01T12:00:00.000Z'),resolved);
+ const conflicting=clone(req);conflicting.payload.quote.rate1e8++;assert.throws(()=>api.apply(resolved,conflicting,'synthetic-editor',day+'T12:00:00.000Z'),/conflict/);
+ const stale=request(state,'resolve_rate',{quote:pendingQuote()});assert.throws(()=>api.apply(resolved,stale,'synthetic-editor',day+'T12:00:00.000Z'),/stale/);
+});
 test('FX converts JPY, CNY and MYR with exact fee-inclusive half-up rounding',()=>{
  for(const [currency,total,rate,expected] of [['JPY',1000,900000,929],['CNY',10000,19000000,1962],['MYR',10000,30000000,3098]]){
   const fx=snapshot(rate),state=expense(initial(3),{total,currency,fx,payers:[{personId:'blair',amount:total-1},{personId:'alex',amount:1}]});
@@ -189,6 +243,23 @@ test('stored card-average snapshots require both matching official quotes and pr
  }
  assert.throws(()=>expense(initial(2),{currency:'SGD',fx:snapshot(100000000)}),/fx/);
  assert.throws(()=>expense(initial(2),{currency:'CNY',fx:{...snapshot(19500000),source:'card-average'}}),/fx/);
+});
+test('selected Mastercard or Visa snapshots keep their own rate through refunds and partial voids',()=>{
+ for(const quote of cardQuotes()){
+  const fx={...snapshot(quote.rate1e8),source:'card-network',quotes:[quote]};let state=expense(initial(3),{id:'selected-card',currency:'CNY',total:10000,fx}),original=clone(state.expenses[0]);
+  assert.equal(api.converted(original).total,quote.provider==='mastercard'?1962:2065);assert.equal(original.fx.quotes.length,1);assert.equal(original.fx.quotes[0].provider,quote.provider);assert.doesNotThrow(()=>api.validate(state),'Frozen network snapshots do not expire');
+  fx.quotes[0].rate1e8=1;assert.deepEqual(state.expenses[0],original,'Selected provenance is cloned when saved');state=apply(state,'refund',{id:'selected-refund',originalId:original.id,amount:3000,date:day});state=apply(state,'partial_void',{id:'selected-void',originalId:original.id,amount:2000,date:day});
+  for(const adjustment of state.expenses.slice(1))assert.deepEqual(adjustment.fx,original.fx);assert.deepEqual(state.expenses[0],original);assert.equal(Object.values(api.balances(state,'SGD').people).reduce((n,p)=>n+p.paid,0),api.convertedTotal(5000,'CNY',original.fx));checkPlanClears(state);
+  state=apply(state,'void',{id:'selected-void'});assert.equal(Object.values(api.balances(state,'SGD').people).reduce((n,p)=>n+p.paid,0),api.convertedTotal(7000,'CNY',original.fx));
+ }
+});
+test('selected card snapshots reject missing, competing or mismatched quote provenance',()=>{
+ const fx={...snapshot(19000000),source:'card-network',quotes:[cardQuotes()[0]]};
+ for(const mutate of [x=>{delete x.quotes;},x=>{x.quotes=[];},x=>{x.quotes=cardQuotes();},x=>{x.quotes.push(clone(x.quotes[0]));},x=>{x.rate1e8++;},x=>{x.date='2098-12-31';},x=>{x.quotes[0].provider='visa';},x=>{x.quotes[0].provider='other';},x=>{x.quotes[0].from='JPY';},x=>{x.quotes[0].to='USD';},x=>{x.quotes[0].date='2098-12-31';},x=>{x.quotes[0].rate1e8++;},x=>{x.quotes[0].sourceUrl='https://www.visa.com.sg/rates';},x=>{x.quotes[0].quotedAt='2099-02-30T12:00:00.000Z';},x=>{x.reference={provider:'ECB'};}]){const bad=clone(fx);mutate(bad);assert.throws(()=>expense(initial(2),{currency:'CNY',fx:bad}));}
+});
+test('legacy averaged card snapshots remain unchanged and refundable beside selected networks',()=>{
+ const legacy={...snapshot(19500000),source:'card-average',quotes:cardQuotes()};let state=expense(initial(2),{id:'legacy-average',currency:'CNY',total:10000,fx:legacy});const prior=clone(state.expenses[0]);
+ state=expense(state,{id:'new-selected',currency:'CNY',total:10000,fx:{...snapshot(19000000),source:'card-network',quotes:[cardQuotes()[0]]}});state=apply(state,'refund',{id:'legacy-refund',originalId:'legacy-average',amount:10000,date:day});assert.deepEqual(state.expenses[0],prior);assert.deepEqual(state.expenses[2].fx,legacy);assert.equal(Object.values(api.balances(state,'SGD').people).reduce((n,p)=>n+p.paid,0),1962);checkPlanClears(state);
 });
 test('ECB reference snapshots preserve their actual source date and immutable quote through edits and refunds',()=>{
  const fx={...snapshot(900000),source:'reference',date:'2098-12-31',reference:{provider:'ECB',from:'JPY',to:'SGD',date:'2098-12-31',rate1e8:900000,sourceUrl:'https://api.frankfurter.dev/v2/rates',quotedAt:day+'T12:00:00.000Z'}};

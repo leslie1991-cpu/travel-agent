@@ -5,27 +5,45 @@ function expenseRateKey_(trip,currency,date) {
   ExpenseRates.currency(currency);ExpenseRates.date(date);
   return 'EXPENSE_RATE_CACHE_V1_'+trip+'_'+currency+'_'+date;
 }
-function expenseRateRead_(trip,currency,date) {
+function expenseRateCached_(trip,currency,date) {
   var property=PropertiesService.getScriptProperties().getProperty(expenseRateKey_(trip,currency,date)),quotes=[];
   if(property) {
     try {
       var record=JSON.parse(property);
       if(record.v!==1||record.from!==currency||record.date!==date||record.method!=='organizer-import'||!Array.isArray(record.quotes))throw new Error('rate_quote');
-      quotes=record.quotes;
-    } catch(_) { return {status:'unavailable',reason:'invalid',from:currency,to:'SGD',date:date,quotes:[]}; }
+      if(record.quotes.length<1||record.quotes.length>2)throw new Error('rate_quote');
+      var seen={};
+      quotes=record.quotes.map(function(value){var quote=ExpenseRates.validateQuote(value);if(quote.from!==currency||quote.date!==date||seen[quote.provider])throw new Error('rate_quote');seen[quote.provider]=true;return quote;});
+    } catch(_) { return null; }
   }
-  return ExpenseRates.average(currency,date,quotes);
+  return quotes;
 }
-function getExpenseRates(trip,currency,date) {
+function expenseRateRead_(trip,currency,date,provider) {
+  var quotes=expenseRateCached_(trip,currency,date);
+  var result=provider===undefined?ExpenseRates.average(currency,date,quotes||[]):ExpenseRates.card(currency,date,provider,quotes||[]);
+  if(quotes===null)return {status:'unavailable',reason:'invalid',from:currency,to:'SGD',date:date,quotes:[]};
+  return result;
+}
+function getExpenseRates(trip,currency,date,provider) {
   expenseAccess_(trip);
-  return expenseRateRead_(trip,currency,date);
+  return expenseRateRead_(trip,currency,date,provider);
+}
+function expenseRateValidate_(quotes,trip) {
+  if(!Array.isArray(quotes)||quotes.length<1||quotes.length>2)throw new Error('rate_quote');
+  quotes=quotes.map(function(quote){return ExpenseRates.validateQuote(quote);});
+  var first=quotes[0],seen={};
+  quotes.forEach(function(quote){if(quote.from!==first.from||quote.date!==first.date||seen[quote.provider]||ExpenseRates.card(first.from,first.date,quote.provider,[quote]).status!=='available')throw new Error('rate_quote');seen[quote.provider]=true;});
+  var cached=expenseRateCached_(trip,first.from,first.date)||[];
+  quotes.forEach(function(quote){var previous=cached.filter(function(old){return old.provider===quote.provider;})[0];if(previous&&Date.parse(quote.quotedAt)<Date.parse(previous.quotedAt))throw new Error('rate_quote');});
+  return quotes;
 }
 function expenseRateStore_(trip,quotes,actor) {
-  if(!Array.isArray(quotes)||quotes.length!==2)throw new Error('rate_quote');
-  quotes=quotes.map(function(quote){return ExpenseRates.validateQuote(quote);});
-  var first=quotes[0],result=ExpenseRates.average(first.from,first.date,quotes);
-  if(result.status!=='available')throw new Error('rate_quote');
-  var key=expenseRateKey_(trip,first.from,first.date),value=JSON.stringify({v:1,method:'organizer-import',from:first.from,date:first.date,quotes:result.quotes,importedAt:new Date().toISOString(),importedBy:actor});
+  quotes=expenseRateValidate_(quotes,trip);
+  var first=quotes[0],cached=expenseRateCached_(trip,first.from,first.date)||[];
+  var merged=cached.filter(function(old){return !quotes.some(function(quote){return quote.provider===old.provider;});}).concat(quotes);
+  merged.sort(function(a,b){return a.provider<b.provider?-1:1;});
+  var result=quotes.length===1?ExpenseRates.card(first.from,first.date,first.provider,merged):ExpenseRates.average(first.from,first.date,merged);
+  var key=expenseRateKey_(trip,first.from,first.date),value=JSON.stringify({v:1,method:'organizer-import',from:first.from,date:first.date,quotes:merged,importedAt:new Date().toISOString(),importedBy:actor});
   if(value.length>8000)throw new Error('rate_quote');
   var properties=PropertiesService.getScriptProperties();
   properties.setProperty(key,value);
@@ -60,8 +78,8 @@ function refreshExpenseRateCache_() {
     if(!Object.prototype.hasOwnProperty.call(trips,batch.trip)||!Array.isArray(trips[batch.trip].organizers)||trips[batch.trip].organizers.indexOf(effective)<0)expenseDenied_();
     var groups={};
     batch.quotes.forEach(function(value){var quote=ExpenseRates.validateQuote(value),key=quote.from+'_'+quote.date;if(!groups[key])groups[key]=[];groups[key].push(quote);});
-    // Validate the complete batch before writing any pair.
-    var pairs=Object.keys(groups).map(function(key){var quotes=groups[key],result=ExpenseRates.average(quotes[0].from,quotes[0].date,quotes);if(result.status!=='available')throw new Error('rate_quote');return quotes;});
+    // Validate every network quote in the complete batch before any write.
+    var pairs=Object.keys(groups).map(function(key){return expenseRateValidate_(groups[key],batch.trip);});
     pairs.forEach(function(quotes){expenseRateStore_(batch.trip,quotes,effective);});
     return {status:pairs.length?'available':'unavailable',reason:pairs.length?'imported':'import_missing',updated:pairs.length};
   } finally {lock.releaseLock();}

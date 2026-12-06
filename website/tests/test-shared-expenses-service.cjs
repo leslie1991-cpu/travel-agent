@@ -6,18 +6,36 @@ const service=fs.readFileSync(path.join(__dirname,'../shared-expenses/Code.gs'),
 const api=createLedger(),people=[{id:'alex',name:['Alex','阿力']},{id:'bea',name:['Bea','贝儿']}];
 const fileId='private-expense-ledger-00001';
 
-function harness(){
- const h={actor:'organizer@example.invalid',effective:null,opens:[],reads:0,writes:0,releases:0,locks:0,locked:false,lockAvailable:true,share:'PRIVATE',mime:'application/json',trashed:false,content:JSON.stringify(api.initial('example',people)),afterWrite:null,beforeLock:null};
+function harness(engine=api,serviceSource=service){
+ const h={actor:'organizer@example.invalid',effective:null,opens:[],reads:0,writes:0,releases:0,locks:0,locked:false,lockAvailable:true,share:'PRIVATE',mime:'application/json',trashed:false,content:JSON.stringify(engine.initial('example',people)),afterWrite:null,beforeLock:null};
  h.config={example:{fileId,currency:'SGD',organizers:['organizer@example.invalid'],editors:['editor@example.invalid'],viewers:['viewer@example.invalid']}};
  const file={isTrashed:()=>h.trashed,getSharingAccess:()=>h.share,getMimeType:()=>h.mime,getSize:()=>h.content.length,getBlob:()=>({getDataAsString:()=>{h.reads++;return h.content;}}),setContent:content=>{assert.equal(h.locked,true,'Every write must hold the service lock');h.writes++;h.content=content;if(h.afterWrite)h.afterWrite();}};
- h.ctx=vm.createContext({ExpenseLedger:api,Session:{getActiveUser:()=>({getEmail:()=>h.actor}),getEffectiveUser:()=>({getEmail:()=>h.effective??h.actor})},PropertiesService:{getScriptProperties:()=>({getProperty:key=>key==='EXPENSE_TRIPS'?JSON.stringify(h.config):null})},DriveApp:{Access:{PRIVATE:'PRIVATE'},getFileById:id=>{h.opens.push(id);if(id!==fileId)throw Error('Private backend path');return file;}},LockService:{getScriptLock:()=>({tryLock:()=>{h.locks++;if(h.beforeLock)h.beforeLock();h.locked=h.lockAvailable;return h.lockAvailable;},releaseLock:()=>{h.locked=false;h.releases++;}})},HtmlService:{createTemplateFromFile:name=>({evaluate(){h.rendered=this.expenseContext;h.template=name;return {setTitle(){return this;},addMetaTag(){return this;}};}})}});
- vm.runInContext(service,h.ctx);
+ h.ctx=vm.createContext({ExpenseLedger:engine,Session:{getActiveUser:()=>({getEmail:()=>h.actor}),getEffectiveUser:()=>({getEmail:()=>h.effective??h.actor})},PropertiesService:{getScriptProperties:()=>({getProperty:key=>key==='EXPENSE_TRIPS'?JSON.stringify(h.config):null})},DriveApp:{Access:{PRIVATE:'PRIVATE'},getFileById:id=>{h.opens.push(id);if(id!==fileId)throw Error('Private backend path');return file;}},LockService:{getScriptLock:()=>({tryLock:()=>{h.locks++;if(h.beforeLock)h.beforeLock();h.locked=h.lockAvailable;return h.lockAvailable;},releaseLock:()=>{h.locked=false;h.releases++;}})},HtmlService:{createTemplateFromFile:name=>({evaluate(){h.rendered=this.expenseContext;h.template=name;return {setTitle(){return this;},addMetaTag(){return this;}};}})}});
+ vm.runInContext(serviceSource,h.ctx);
  h.state=()=>JSON.parse(h.content);
  h.save=request=>h.ctx.saveExpenseLedger('example',request);
  return h;
 }
 let sequence=0;
 const expense=(revision=0)=>({id:'request-'+(++sequence),revision,type:'expense',payload:{id:'expense-'+sequence,description:'Synthetic dinner',note:'',currency:'SGD',total:12000,date:'2099-01-01',payers:[{personId:'alex',amount:12000}],split:{mode:'equal',basis:'person',entries:people.map(p=>({personId:p.id,value:1}))}}});
+function checkRateResolution(engine,serviceSource){
+ for(const actor of ['editor@example.invalid','organizer@example.invalid']){
+  const h=harness(engine,serviceSource);h.actor=actor;const now=new Date().toISOString(),date=now.slice(0,10),r=expense();
+  const reference={provider:'ECB',from:'JPY',to:'SGD',date,rate1e8:900000,sourceUrl:'https://api.frankfurter.dev/v2/rates',quotedAt:now};
+  Object.assign(r.payload,{currency:'JPY',total:1000,date,payers:[{personId:'alex',amount:1000}],fx:{rate1e8:900000,feeBps:325,source:'reference',date,reference,pendingCard:'visa'}});h.save(r);
+  const save=(type,payload)=>h.save({id:'resolve-flow-'+(++sequence),revision:h.state().revision,type,payload});
+  save('refund',{id:'resolve-refund',originalId:r.payload.id,amount:100,date});save('partial_void',{id:'resolve-void',originalId:r.payload.id,amount:100,date});
+  save('payment',{id:'resolve-payment',from:'a_bea',to:'a_alex',amount:100,currency:'SGD',date});
+  const before=h.state(),quote={provider:'visa',from:'JPY',to:'SGD',date,rate1e8:1000000,sourceUrl:'https://www.visa.com.sg/support/consumer/travel-support/exchange-rate-calculator.html',quotedAt:now};
+  const request={id:'resolve-request-'+(++sequence),revision:before.revision,type:'resolve_rate',payload:{quote}};
+  h.actor='viewer@example.invalid';assert.throws(()=>h.save(request),/access/);h.actor=actor;h.save(request);
+  const after=h.state();assert.deepEqual(after.payments,before.payments,'Rate resolution preserves actual repayments');
+  for(let i=0;i<after.expenses.length;i++){assert.deepEqual({...after.expenses[i],fx:undefined},{...before.expenses[i],fx:undefined});assert.equal(after.expenses[i].fx.source,'card-network');assert.equal(after.expenses[i].fx.rate1e8,quote.rate1e8);assert.equal(after.expenses[i].fx.feeBps,325);assert.equal(after.expenses[i].fx.pendingCard,undefined);}
+  assert.equal(after.audit.at(-1).action,'resolve_rate');assert.equal(after.audit.at(-1).actor,actor);
+  const writes=h.writes;h.save(request);assert.equal(h.writes,writes,'Resolution retry cannot duplicate or reprice again');
+ }
+}
+checkRateResolution(api,service);
 
 check(service,'Shared expense service test');
 const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../shared-expenses/appsscript.json'),'utf8'));
@@ -100,6 +118,7 @@ for(const actor of ['editor@example.invalid','organizer@example.invalid']){
   assert.equal(vm.runInContext('typeof structuredClone',ctx),'undefined');
   vm.runInContext(engine,ctx);
   const generated=ctx.ExpenseLedger;let state=generated.initial('example',people);
+  checkRateResolution(generated,fs.readFileSync(path.join(output,'Code.gs'),'utf8'));
   assert.equal(state.tripId,'example');
   assert.equal(generated.minor('120.01','SGD'),12001);
   assert.equal(generated.minor('123','JPY'),123);
@@ -154,7 +173,7 @@ for(const actor of ['editor@example.invalid','organizer@example.invalid']){
    assert.equal(JSON.stringify(foreign.expenses[0]),original);
    assert.ok(Object.values(generated.balances(foreign,'SGD').people).every(p=>p.paid===0&&p.share===0));
   }
-  const html=fs.readFileSync(path.join(output,'Expenses.html'),'utf8');assert.match(html,/google\.script\.run/);assert.match(html,/readOnly:context\.role==='viewer'/);assert.match(html,/\/\* Shared expenses \*\//);assert.doesNotMatch(html,/private-expense-ledger-00001|organizer@example.invalid/);
+  const html=fs.readFileSync(path.join(output,'Expenses.html'),'utf8');assert.match(html,/google\.script\.run/);assert.match(html,/readOnly:context\.role==='viewer'/);assert.match(html,/importRates:context\.role==='organizer'\?quotes=>call\('importExpenseRates',context\.tripId,quotes\):undefined/);assert.match(html,/\/\* Shared expenses \*\//);assert.doesNotMatch(html,/private-expense-ledger-00001|organizer@example.invalid/);
   assert.equal(fs.readdirSync(output).length,6);
  }finally{fs.rmSync(output,{recursive:true,force:true});}
 }

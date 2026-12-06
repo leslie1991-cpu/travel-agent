@@ -5,6 +5,18 @@ const quote=(provider,rate1e8)=>({provider,from:'JPY',to:'SGD',date,rate1e8,quot
 const quotes=[quote('mastercard',850001),quote('visa',860000)];
 const mean=api.average('JPY',date,quotes,{now});
 assert.equal(mean.status,'available');assert.equal(mean.rate1e8,855001,'Odd scaled sum rounds half up');assert.equal(mean.to,'SGD');assert.equal(mean.date,date);assert.deepEqual(mean.quotes,quotes);
+for(const [provider,expected]of [['mastercard',850001],['visa',860000]]){
+ const selected=api.card('JPY',date,provider,quotes,{now});assert.equal(selected.status,'available');assert.equal(selected.source,'card-network');assert.equal(selected.provider,provider);assert.equal(selected.rate1e8,expected,'Only the selected card network supplies the rate');assert.deepEqual(selected.quotes,[quotes.find(q=>q.provider===provider)]);assert.equal(selected.date,date);assert.equal(selected.to,'SGD');
+ const single=api.card('JPY',date,provider,selected.quotes,{now});assert.equal(single.rate1e8,expected,'One selected quote is sufficient');selected.quotes[0].rate1e8=1;assert.equal(quotes.find(q=>q.provider===provider).rate1e8,expected,'Returned provenance cannot alias caller input');
+}
+for(const [values,reason]of [[[],'missing'],[null,'missing'],[[quotes[1]],'missing'],[[quotes[0],quotes[0]],'invalid'],[[...quotes,quotes[1]],'invalid'],[[{...quotes[0],date:'2099-01-01'},quotes[1]],'date_or_currency'],[[{...quotes[0],from:'USD'},quotes[1]],'date_or_currency'],[[{...quotes[0],quotedAt:'2098-12-30T00:00:00.000Z'},quotes[1]],'stale'],[[{...quotes[0],quotedAt:'2099-01-02T00:06:00.000Z'},quotes[1]],'stale'],[[{...quotes[0],sourceUrl:'https://www.visa.com.sg/rates'},quotes[1]],'invalid'],[[{...quotes[0],extra:'unexpected'}], 'invalid']]){
+ const result=api.card('JPY',date,'mastercard',values,{now});assert.equal(result.status,'unavailable');assert.equal(result.reason,reason);assert.deepEqual(result.quotes,[]);assert.equal(Object.hasOwn(result,'rate1e8'),false,'Missing or invalid selected quotes cannot silently use Visa');
+}
+assert.equal(api.card('JPY',date,'visa',[quotes[0]],{now}).reason,'missing','Missing Visa cannot use Mastercard');
+assert.equal(api.card('JPY',date,'mastercard',[quotes[0],{...quotes[1],quotedAt:'2098-12-30T00:00:00.000Z'}],{now}).rate1e8,850001,'An unrelated network does not control selected quote freshness');
+assert.equal(api.card('SGD',date,'mastercard',[],{now}).status,'base');
+for(const provider of ['average','Visa','constructor','',undefined])assert.throws(()=>api.card('JPY',date,provider,quotes,{now}),/rate_quote/);
+assert.throws(()=>api.card('ZZQ',date,'visa',quotes,{now}),/rate_quote/);assert.throws(()=>api.card('JPY','2099-02-30','visa',quotes,{now}),/rate_quote/);
 assert.equal(api.rateFromDecimal('0.00855001'),855001);assert.equal(api.rateFromDecimal('1'),100000000);assert.throws(()=>api.rateFromDecimal('0.123456789'),/rate_quote/);assert.throws(()=>api.rateFromDecimal('0'),/rate_quote/);
 assert.equal(api.average('SGD',date,[],{now}).rate1e8,100000000);assert.equal(api.average('SGD',date,[],{now}).status,'base');
 for(const [values,reason]of [[[],'missing'],[[quotes[0]],'missing'],[[quotes[0],quotes[0]],'invalid'],[[quotes[0],{...quotes[1],date:'2099-01-01'}],'date_or_currency'],[[quotes[0],{...quotes[1],from:'USD'}],'date_or_currency'],[[quotes[0],{...quotes[1],to:'JPY'}],'invalid'],[[quotes[0],{...quotes[1],quotedAt:'2098-12-30T00:00:00.000Z'}],'stale'],[[quotes[0],{...quotes[1],quotedAt:'2099-01-02T00:06:00.000Z'}],'stale']]){
@@ -17,6 +29,7 @@ assert.throws(()=>api.average('ZZQ',date,quotes,{now}),/rate_quote/);assert.thro
 const before=JSON.stringify(quotes);api.average('JPY',date,[...quotes].reverse(),{now});assert.equal(JSON.stringify(quotes),before,'Quote validation and sorting must preserve input');
 const source=fs.readFileSync(path.join(__dirname,'../src/expense-rates.js'),'utf8').replace(/\nif\(typeof module!==[\s\S]*$/,'');require('../scripts/apps-script-syntax.cjs').check(source,'FX pure module');
 const ctx=vm.createContext({Intl:{NumberFormat:Intl.NumberFormat,supportedValuesOf:undefined}});vm.runInContext(source+'\nvar rates=createExpenseRates();',ctx);assert.equal(ctx.rates.average('JPY',date,quotes,{now}).rate1e8,855001);
+assert.equal(ctx.rates.card('JPY',date,'mastercard',quotes,{now}).rate1e8,850001);
 async function referenceChecks(){
  const reply=[{date:'2099-01-02',base:'JPY',quote:'SGD',rate:0.00855001}],options={now};
  const value=api.reference('JPY',date,reply,options);assert.equal(value.status,'available');assert.equal(value.source,'reference');assert.equal(value.rate1e8,855001);assert.equal(value.date,date);
@@ -45,6 +58,6 @@ async function referenceChecks(){
  assert.equal((await createRates().fetchReference('JPY',date,{now,fetchImpl:async()=>({ok:true,json:async()=>{throw Error('Not JSON');}})})).status,'unavailable');
  const stale=await fetchApi.fetchReference('JPY',date,{now:'2099-01-03T07:00:00.000Z',fetchImpl:async()=>({ok:false})});assert.equal(stale.status,'unavailable','Expired cache must not hide a failed refresh');
  assert.equal((await fetchApi.fetchReference('SGD',date,{now,fetchImpl:()=>{throw Error('No network for SGD');}})).status,'base');
- console.log('Expense rates: official card provenance/averages and live-reference validation, precision, missing/stale rejection, timeout and daily cache checks passed.');
+ console.log('Expense rates: selected card-network provenance, legacy averages and live-reference validation, precision, missing/stale rejection, timeout and daily cache checks passed.');
 }
 referenceChecks().catch(error=>{console.error(error);process.exitCode=1;});

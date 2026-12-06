@@ -1,3 +1,30 @@
+## PR #15 publication, 6 December 2026 — integrated release candidate
+
+Leslie explicitly requested publishing PR #15 while preserving pending changes.
+Merged the reviewed worker head `ae6d13884f679ffe6de72ad68a53792de4eafa2d`
+into release-owner `acc17b4` without conflicts or replacing newer application work.
+All ten pending owner commits remain ancestors, including compact card controls,
+static empty disclosures, bilingual booking captions, hidden guide audit prose,
+readable East Street naming, split journey stages and named onboard lunch.
+The latest accepted CN4 takeaway/boarding wording remains in the normal feed.
+
+The PR adds selected Mastercard/Visa rates, explicit estimated ECB fallback,
+imports of user-confirmed calculator captures and audited finalization of matching
+provisional expenses/linked adjustments, preserving manual/final rates, payments
+and draft recovery. It also adds balanced multiple-payer sliders and direct
+amount/percentage inputs, a manual-rate warning and compact expense date groups.
+The passive Chrome helper is supplied in the repository; successful real official
+browser capture and unattended automatic collection remain unverified/unfinished.
+No API credentials, Google service activation, shared ledger endpoint, personal
+expense writes or new sign-in gate are part of this release. Expenses stay on-device.
+
+Release checks/review and native Git publication are in progress. Browser geometry
+remains unverified under device policy. Production code is still `099d8c7` until
+an exact new live build receipt is verified. Private release evidence belongs in
+`website/.private/pr15-release-20261206/`. Chat 2 producer has no new pending pickup.
+The separate skipped-transfer/dotted Add back request still awaits Leslie's
+clarification; no itinerary skip or transfer-state change has been made.
+
 ## Takeaway purchase and onboard lunch clarity, 6 December 2026 — source saved; UI local
 
 Leslie requested a clear sequence: buy takeaway lunch before boarding, then eat
@@ -635,6 +662,85 @@ visual verification remains unavailable under the established debugging policy.
 This change is in the local batch at http://127.0.0.1:8082/china/; no deployment.
 
 # Current integration status
+
+## Compact expense rows and day dividers, 6 December 2026
+
+Expense worker follow-up places description, payer and original amount inline
+with reduced card padding. One localized date divider separates each recorded
+day, newest first; ordinary rows no longer repeat the date. Long content wraps
+without clipping; expansion, void dates, strikethroughs, refunds and currency
+filtering remain. All 95 expense DOM workflows pass on Node24. Local preview
+only; no rendered-browser verification or production deployment is claimed.
+
+## Direct multiple-payer amount and percentage inputs, 6 December 2026
+
+Expense worker follow-up adds compact synchronized currency and percentage
+inputs alongside each selected payer slider. Valid edits redistribute remaining
+payments to preserve the exact bill total. Invalid, negative, over-total or
+over-100% values block saving; precision respects currency minor units.
+All 93 expense DOM workflows pass on Node24, including mixed input/slider edits,
+odd cents, whole-yen rounding, validation and bilingual refresh. Local preview
+only; no rendered-browser verification or production deployment is claimed.
+
+## Manual exchange-rate warning, 6 December 2026
+
+The expense form now warns in English and Chinese that a manually entered rate
+is fixed and will not refresh automatically, alongside the existing fee note.
+Local preview refreshed; no production deployment or browser verification.
+
+## Constrained multiple-payer controls, 6 December 2026
+
+Expense worker follow-up on `feat/trip-card-rate-capture` replaces free-text
+multiple-payer amounts with compact payer checkboxes and amount sliders. Moving
+one slider redistributes the remainder; bill edits rescale amounts with exact
+currency minor-unit rounding. Each payer shows amount and percentage; no payer
+or missing total disables Save. Existing contributions survive edit, split-method
+changes and language refresh. Focused DOM coverage includes odd cents, slider
+endpoints, selection changes and JPY. All 89 DOM workflows, schema/privacy,
+design, bilingual and repository documentation checks passed on Node24.
+Local preview refreshed and served code verified; no browser verification
+or production/Google deployment is claimed.
+
+## Selected card-network rates and browser capture, 6 December 2026
+
+Expense worker branch `feat/trip-card-rate-capture`, follow-up to `c89b628`: Leslie replaced the Mastercard/Visa average
+with an explicit network selector and approved ECB only as the last fallback.
+No API accounts exist. Leslie confirmed both official consumer calculators work
+in their own browser. Ordinary server requests to the documented consumer routes
+returned 403; the Mastercard developer route requires authorization. No challenge,
+session, proxy or header bypass was used and no live network quote was retrieved.
+
+New entries select one fresh matching Mastercard or Visa observation and store
+`source: card-network` with exactly that quote. Old card-average snapshots remain
+valid and unchanged. A compact import action validates a seven-field captured
+quote, its selected network/currency/date and freshness. Per-trip device cache
+retains the newest capture per key, rejects older replacements, protects manual
+edits against delayed file reads, and precedes ECB. The authenticated rate service
+supports independent provider imports and cache merge; only an organizer can
+share imported captures through that service. No Google service is deployed here.
+
+Leslie then explicitly authorized provisional ECB estimates to be replaced after
+a needed official quote arrives. New `pendingCard` snapshots produce distinct
+network/currency/expense-date requests only for active estimated originals.
+Future dates wait. Imports and due-rate checks use audited `resolve_rate` to
+finalize all matching originals and active linked adjustments once, retaining
+fees, foreign allocations and actual repayments while recalculating remaining
+balances. Manual/final/legacy unmarked snapshots stay fixed. UI displays the SGD
+change and preserves an open draft across resolution. Engine 66 / DOM 86, rates, service role/generated-package, schema/privacy,
+documentation, bilingual and design checks pass. Independent review approved
+resolution/import/cache/helper boundaries after fixing draft-finalization and
+uncertain-save recovery. A description-only edit cannot restore a superseded
+estimate; an explicit manual rate remains manual.
+
+The new `website/card-rate-capture/` Chrome helper observes only successful
+calculator responses during ordinary user interaction, never initiates requests,
+and exports only a confirmed rate/date/pair/source JSON. Direction and source date
+require user confirmation; this is user-assisted capture, not unattended daily
+scraping. Helper parser/passive-observer fixtures and independent review pass; no real
+browser pass or successful official capture is claimed. Local preview:
+localhost:8093; helper ZIP localhost:8093/card-rate-capture.zip (HTTP200 verified).
+This follow-up is committed separately for release-owner integration; no production
+or Google deployment is claimed.
 
 ## Expense regrouping reconciliation, 6 December 2026
 

@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Emilie Travel · Card rate capture",
+  "version": "0.1.0",
+  "description": "Observe a calculator you use normally and export a confirmed, zero-fee card-network rate.",
+  "content_scripts": [
+    {
+      "matches": ["https://www.mastercard.com/us/en/personal/get-support/currency-exchange-rate-converter.html*", "https://www.visa.com.sg/support/consumer/travel-support/exchange-rate-calculator.html*"],
+      "js": ["extractor.js", "observer.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.mastercard.com/us/en/personal/get-support/currency-exchange-rate-converter.html*", "https://www.visa.com.sg/support/consumer/travel-support/exchange-rate-calculator.html*"],
+      "js": ["extractor.js", "panel.js"],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    }
+  ]
+}

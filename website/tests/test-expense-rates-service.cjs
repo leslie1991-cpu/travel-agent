@@ -17,13 +17,35 @@ function harness(){
  h.actor='viewer@example.invalid';assert.equal(h.ctx.getExpenseRates('example','JPY',date).status,'unavailable');assert.throws(()=>h.ctx.importExpenseRates('example',quotes),/access/);
  h.actor='editor@example.invalid';assert.throws(()=>h.ctx.importExpenseRates('example',quotes),/access/);
  h.actor='owner@example.invalid';assert.throws(()=>h.ctx.getExpenseRates('../example','JPY',date),/access/);assert.throws(()=>h.ctx.getExpenseRates('example','../USD',date),/rate_quote/);
+ assert.throws(()=>h.ctx.getExpenseRates('example','JPY',date,'average'),/rate_quote/);
 }
 {
  const h=harness(),result=h.ctx.importExpenseRates('example',quotes);assert.equal(result.status,'available');assert.equal(result.rate1e8,855000);assert.equal(h.writes,1);assert.equal(h.releases,1);
  assert.equal(h.ctx.getExpenseRates('example','JPY',date).rate1e8,855000);assert.equal(h.ctx.getExpenseRates('second','JPY',date).status,'unavailable','Trip rate imports must be isolated');
+ for(const provider of ['mastercard','visa'])assert.equal(h.ctx.getExpenseRates('example','JPY',date,provider).rate1e8,quote(provider).rate1e8,'Selected network never returns the mean');
  const record=JSON.parse(h.data['EXPENSE_RATE_CACHE_V1_example_JPY_'+date]);assert.equal(record.method,'organizer-import');assert.equal(record.importedBy,'owner@example.invalid');assert.deepEqual(record.quotes,quotes);
  const old=quotes.map(q=>({...q,quotedAt:new Date(Date.now()-rates.maxAgeMs-1000).toISOString()}));assert.throws(()=>h.ctx.importExpenseRates('example',old),/rate_quote/);assert.equal(h.writes,1,'Stale imports cannot replace a valid quote pair');
  record.quotes=old;h.data['EXPENSE_RATE_CACHE_V1_example_JPY_'+date]=JSON.stringify(record);assert.equal(h.ctx.getExpenseRates('example','JPY',date).reason,'stale');
+}
+for(const provider of ['mastercard','visa']){
+ const h=harness(),other=provider==='visa'?'mastercard':'visa',key='EXPENSE_RATE_CACHE_V1_example_JPY_'+date;
+ const result=h.ctx.importExpenseRates('example',[quote(provider)]);assert.equal(result.provider,provider);assert.equal(result.rate1e8,quote(provider).rate1e8);assert.equal(result.quotes.length,1);
+ assert.equal(h.ctx.getExpenseRates('example','JPY',date,provider).status,'available');assert.equal(h.ctx.getExpenseRates('example','JPY',date,other).reason,'missing');assert.equal(h.ctx.getExpenseRates('example','JPY',date).reason,'missing');
+ for(const actor of ['viewer@example.invalid','editor@example.invalid']){h.actor=actor;assert.equal(h.ctx.getExpenseRates('example','JPY',date,provider).rate1e8,result.rate1e8);assert.throws(()=>h.ctx.importExpenseRates('example',[quote(other)]),/access/);}
+ h.actor='owner@example.invalid';h.ctx.importExpenseRates('example',[quote(other)]);assert.equal(JSON.parse(h.data[key]).quotes.length,2);assert.equal(h.ctx.getExpenseRates('example','JPY',date,provider).rate1e8,quote(provider).rate1e8);
+ const replacement={...quote(provider),rate1e8:880000};h.ctx.importExpenseRates('example',[replacement]);assert.equal(h.ctx.getExpenseRates('example','JPY',date,provider).rate1e8,880000);assert.equal(h.ctx.getExpenseRates('example','JPY',date,other).rate1e8,quote(other).rate1e8,'Reimport preserves the other network');
+ const writes=h.writes,before=h.data[key],stale={...quote(provider),quotedAt:new Date(Date.now()-rates.maxAgeMs-1000).toISOString()};
+ const olderFresh={...quote(provider),quotedAt:new Date(Date.parse(now)-60000).toISOString(),rate1e8:840000};
+ for(const invalid of [[],[quote(provider),quote(provider)],[stale],[olderFresh],[quote(provider),{...quote(other),from:'USD'}],[{...quote(provider),quotedAt:new Date(Date.now()+10*60*1000).toISOString()}]])assert.throws(()=>h.ctx.importExpenseRates('example',invalid),/rate_quote/);
+ assert.equal(h.writes,writes);assert.equal(h.data[key],before,'Invalid imports preserve the existing network cache');
+ const record=JSON.parse(before);record.quotes.find(q=>q.provider===other).quotedAt=stale.quotedAt;h.data[key]=JSON.stringify(record);
+ assert.equal(h.ctx.importExpenseRates('example',[quote(provider)]).status,'available','A stale opposite network cannot reject a fresh single import');
+ assert.equal(h.ctx.getExpenseRates('example','JPY',date,provider).status,'available');assert.equal(h.ctx.getExpenseRates('example','JPY',date,other).reason,'stale');
+ assert.equal(h.ctx.getExpenseRates('example','JPY',date).reason,'stale');
+ for(const malformed of ['not json',JSON.stringify({...record,quotes:[quote(provider),quote(provider)]})]){
+  h.data[key]=malformed;assert.equal(h.ctx.getExpenseRates('example','JPY',date,provider).reason,'invalid');
+  h.ctx.importExpenseRates('example',[quote(provider)]);assert.equal(h.ctx.getExpenseRates('example','JPY',date,provider).status,'available','Organizer can repair malformed caches');assert.equal(JSON.parse(h.data[key]).quotes.length,1);
+ }
 }
 {
  const h=harness();h.failReadback=true;assert.throws(()=>h.ctx.importExpenseRates('example',quotes),/save_unknown/);assert.equal(h.locked,false);assert.equal(h.releases,1);
@@ -32,7 +54,12 @@ function harness(){
 {
  const h=harness();assert.throws(()=>h.ctx.refreshExpenseRateCache_(),/access/);h.data.EXPENSE_RATE_MAINTAINER=h.actor;assert.equal(h.ctx.refreshExpenseRateCache_().reason,'import_missing');
  h.data.EXPENSE_RATE_IMPORT_V1=JSON.stringify({v:1,trip:'example',quotes});assert.equal(h.ctx.refreshExpenseRateCache_().updated,1);assert.equal(h.ctx.getExpenseRates('example','JPY',date).status,'available');
- const bad=harness();bad.data.EXPENSE_RATE_MAINTAINER=bad.actor;bad.data.EXPENSE_RATE_IMPORT_V1=JSON.stringify({v:1,trip:'example',quotes:[...quotes,{...quotes[0],from:'USD'}]});assert.throws(()=>bad.ctx.refreshExpenseRateCache_(),/rate_quote/);assert.equal(bad.writes,0,'Validate all pairs before importing a batch');
+ const single=harness();single.data.EXPENSE_RATE_MAINTAINER=single.actor;single.data.EXPENSE_RATE_IMPORT_V1=JSON.stringify({v:1,trip:'example',quotes:[quotes[0],{...quotes[1],from:'USD'}]});assert.equal(single.ctx.refreshExpenseRateCache_().updated,2);assert.equal(single.writes,2);assert.equal(single.ctx.getExpenseRates('example','JPY',date,'mastercard').status,'available');assert.equal(single.ctx.getExpenseRates('example','JPY',date,'visa').reason,'missing');assert.equal(single.ctx.getExpenseRates('example','USD',date,'visa').status,'available');
+ const bad=harness();bad.data.EXPENSE_RATE_MAINTAINER=bad.actor;bad.data.EXPENSE_RATE_IMPORT_V1=JSON.stringify({v:1,trip:'example',quotes:[quotes[0],{...quotes[1],from:'USD'},{...quotes[1],from:'USD'}]});assert.throws(()=>bad.ctx.refreshExpenseRateCache_(),/rate_quote/);assert.equal(bad.writes,0,'Validate all groups and duplicate providers before importing a batch');
+ bad.data.EXPENSE_RATE_IMPORT_V1=JSON.stringify({v:1,trip:'example',quotes:[quotes[0],{...quotes[1],from:'USD',quotedAt:new Date(Date.now()-rates.maxAgeMs-1000).toISOString()}]});assert.throws(()=>bad.ctx.refreshExpenseRateCache_(),/rate_quote/);assert.equal(bad.writes,0,'A later stale single quote blocks the whole staging batch');
  bad.data.EXPENSE_RATE_IMPORT_V1=JSON.stringify({v:1,trip:'unknown',quotes});assert.throws(()=>bad.ctx.refreshExpenseRateCache_(),/access/);assert.equal(bad.writes,0);
+ const regression=harness();regression.ctx.importExpenseRates('example',[{...quotes[1],from:'USD'}]);const before={...regression.data},writes=regression.writes;regression.data.EXPENSE_RATE_MAINTAINER=regression.actor;
+ regression.data.EXPENSE_RATE_IMPORT_V1=JSON.stringify({v:1,trip:'example',quotes:[quotes[0],{...quotes[1],from:'USD',quotedAt:new Date(Date.parse(now)-60000).toISOString()}]});
+ assert.throws(()=>regression.ctx.refreshExpenseRateCache_(),/rate_quote/);assert.equal(regression.writes,writes,'An older still-fresh quote in a later group blocks all batch writes');assert.equal(regression.data['EXPENSE_RATE_CACHE_V1_example_JPY_'+date],undefined);assert.equal(regression.data['EXPENSE_RATE_CACHE_V1_example_USD_'+date],before['EXPENSE_RATE_CACHE_V1_example_USD_'+date]);
 }
 console.log('Expense rate service: authenticated scoped imports, cache freshness, private fixed properties, scheduled staging validation and read-back checks passed.');
