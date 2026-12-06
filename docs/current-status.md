@@ -1,4 +1,4 @@
-## Rates integration requested, 6 December 2026 - release in progress
+## Rates integration, 6 December 2026 - verified live
 
 Leslie explicitly requested integration and deployment of PR15 commit
 `324f38038f02ba2d4295c240a90653b99adb7fcd`. Merge through that exact commit
@@ -16,12 +16,37 @@ ECB remains an explicitly estimated fallback. Manual/final rates, fee snapshots,
 allocations and repayments remain fixed. Shared expense saving is still separate
 and undeployed. No itinerary/history/ledger write is part of this release.
 
-Independent staged integration review approved the product hashes and reproduced
-rate, privacy, engine, DOM and rate-sheet tests. Full release regressions and
-publication checks are running. Production remains `bc83bcc` until actual served
-SHA verification. Existing browser policy prevents rendered-browser checks;
-source/DOM checks do not establish visual verification. Private evidence:
-`website/.private/rates-integration-release-20261206/`.
+Independent review approved frozen merged commit
+`efa48d92b9b8fa2ade72e477a39b34feeba61506`, matching all reviewed product hashes.
+All 139 Node24 regressions and the release wrapper pass. Fresh local Google-feed
+build passes all three trips and 279 files. One normal production-branch push
+triggered native Cloudflare build `25478e70-9531-4343-8480-9a84ea9152f5`,
+successfully completed at 10:22:15 UTC. Production now serves that exact commit
+at https://go.emilie-travel.workers.dev/china/. A separate same-commit native
+build `b8d62afc-c5ac-4613-b34b-b45d1fb1d8cd` reported failure; the successful
+production build and exact served output were verified. No manual/duplicate push
+or Google setup/activation was performed for this release.
+
+Live snapshot/schema/privacy, exact committed-renderer parity on all three routes,
+four preserved assets, expense smoke and 148 native editor DOM cases pass. The
+actual served China page prefills both CNY network rates through the real public
+endpoint, retains archive attribution, saves a synthetic expense only in JSDOM
+memory, and preserves its final FX snapshot on description-only edits. All six
+baseline rate reads pass again with anonymous access/CORS/query rejection.
+Read-only quiz prerequisites pass for all three trips. Initial page fetches timed
+out; bounded read-only retries passed without a product change. Browser policy
+still prevents rendered-browser checks; DOM evidence is not visual verification
+or a real personal save.
+
+The endpoint currently returns missing for MYR 5/6December on both networks;
+those dates retain the explicitly labelled ECB/manual fallback. This publication
+does not claim daily backfill or direct official-provider API capture is complete.
+China's accepted public revision remains
+`83f92e7eb289c6dfda6abb488e0e0a6b44ae1c1fc66a04d4eace772d116e7cd8`.
+No itinerary/history/remote-ledger writes occurred. Chat2 has `needsReview: []`.
+Refresh older open tabs. Private evidence:
+`website/.private/rates-integration-release-20261206/`. This completion update is
+committed locally without another production push.
 
 ## Immediate editor and untimed Revert release, 6 December 2026 - verified live
 
