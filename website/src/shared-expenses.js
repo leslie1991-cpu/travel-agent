@@ -21,8 +21,9 @@ function createExpenseLedger() {
  function decimal(value,currency){return (amount(value,true)/10**digits(currency)).toFixed(digits(currency));}
  function money(value,currency,language='en'){return new Intl.NumberFormat(language,{style:'currency',currency,currencyDisplay:'code'}).format(value/10**digits(currency));}
  function fxSnapshot(fx,currency){
-  fields(fx,'rate1e8 feeBps source date quotes reference');requireValue(currency!=='SGD','fx');digits(currency);
-  requireValue(Number.isSafeInteger(fx.rate1e8)&&fx.rate1e8>0&&Number.isInteger(fx.feeBps)&&fx.feeBps>=0&&fx.feeBps<=10000&&['manual','card-average','reference'].includes(fx.source),'fx');date(fx.date);
+  fields(fx,'rate1e8 feeBps source date quotes reference pendingCard');requireValue(currency!=='SGD','fx');digits(currency);
+  requireValue(Number.isSafeInteger(fx.rate1e8)&&fx.rate1e8>0&&Number.isInteger(fx.feeBps)&&fx.feeBps>=0&&fx.feeBps<=10000&&['manual','card-average','card-network','reference'].includes(fx.source),'fx');date(fx.date);
+  if(own(fx,'pendingCard'))requireValue(fx.source==='reference'&&['mastercard','visa'].includes(fx.pendingCard),'fx');
   if(fx.source==='reference'){
    const q=fx.reference;fields(q,'provider from to date rate1e8 sourceUrl quotedAt');
    requireValue(fx.quotes===undefined&&q.provider==='ECB'&&q.from===currency&&q.to==='SGD'&&q.date===fx.date&&q.rate1e8===fx.rate1e8&&q.sourceUrl==='https://api.frankfurter.dev/v2/rates','fx');
@@ -39,6 +40,7 @@ function createExpenseLedger() {
    }
   }
   if(fx.source==='card-average')requireValue(fx.quotes?.length===2&&BigInt(fx.rate1e8)===(fx.quotes.reduce((n,q)=>n+BigInt(q.rate1e8),BigInt(0))+BigInt(1))/BigInt(2),'fx');
+  if(fx.source==='card-network')requireValue(fx.quotes?.length===1&&fx.quotes[0].rate1e8===fx.rate1e8,'fx');
   return fx;
  }
  function convertedTotal(total,currency,fx){
@@ -201,6 +203,18 @@ function createExpenseLedger() {
     fields(p,'id originalId amount date');const e=next.expenses.find(x=>x.id===p.originalId);requireValue(e&&!e.void&&!e.refundOf,'refund');amount(p.amount);requireValue(p.amount<=e.total,'refund');
     const previous=next.expenses.filter(x=>x.refundOf===e.id&&!x.void),remaining=entries=>entries.map(x=>({id:x.personId,weight:x.amount-previous.reduce((n,r)=>n+(r[entries===e.allocations?'allocations':'payers'].find(y=>y.personId===x.personId)?.amount||0),0)}));
     requireValue(p.amount<=e.total-sum(previous.map(x=>x.total)),'refund');const allocations=weighted(p.amount,remaining(e.allocations));next.expenses.push({id:p.id,description:e.description,note:'',currency:e.currency,total:p.amount,date:p.date,payers:weighted(p.amount,remaining(e.payers)),split:{mode:'exact',basis:'person',entries:allocations.map(x=>({personId:x.personId,value:x.amount}))},allocations,refundOf:e.id,void:false,...(e.fx?{fx:clone(e.fx)}:{}),...(request.type==='partial_void'?{adjustment:'void'}:{})});break;
+   }
+   case 'resolve_rate':{
+    fields(p,'quote');const q=p.quote;fields(q,'provider from to date rate1e8 sourceUrl quotedAt');requireValue(Object.keys(q).length===7,'fx');
+    fxSnapshot({rate1e8:q.rate1e8,feeBps:0,source:'card-network',date:q.date,quotes:[q]},q.from);requireValue(q.to==='SGD','fx');
+    const age=Date.parse(at)-Date.parse(q.quotedAt);requireValue(Number.isFinite(age)&&age>=-5*60*1000&&age<=36*60*60*1000,'fx');
+    const eligible=next.expenses.filter(e=>!e.void&&!e.refundOf&&e.fx?.source==='reference'&&e.fx.pendingCard===q.provider&&e.currency===q.from&&e.date===q.date);
+    requireValue(eligible.length>0,'rate_pending');const ids=new Set(eligible.map(e=>e.id)),changed=next.expenses.filter(e=>!e.void&&(ids.has(e.id)||ids.has(e.refundOf)));before=JSON.stringify(changed);
+    // Only explicitly provisional snapshots can resolve. Active negative
+    // adjustments follow their original; recorded payments and voided history
+    // remain intact while remaining settlement balances use the final rate.
+    for(const e of changed)e.fx={rate1e8:q.rate1e8,feeBps:e.fx.feeBps,source:'card-network',date:q.date,quotes:[clone(q)]};
+    recordId='rate_'+q.provider+'_'+q.from+'_'+q.date;break;
    }
    case 'payment':{
     fields(p,'id from to amount currency date');requireValue(!next.payments.some(x=>x.id===p.id),'invalid');const b=balances(next,p.currency).accounts;

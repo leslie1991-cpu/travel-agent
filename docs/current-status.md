@@ -1,5 +1,46 @@
 # Current integration status
 
+## Selected card-network rates and browser capture, 6 December 2026
+
+Expense worker branch `feat/trip-card-rate-capture`, follow-up to `c89b628`: Leslie replaced the Mastercard/Visa average
+with an explicit network selector and approved ECB only as the last fallback.
+No API accounts exist. Leslie confirmed both official consumer calculators work
+in their own browser. Ordinary server requests to the documented consumer routes
+returned 403; the Mastercard developer route requires authorization. No challenge,
+session, proxy or header bypass was used and no live network quote was retrieved.
+
+New entries select one fresh matching Mastercard or Visa observation and store
+`source: card-network` with exactly that quote. Old card-average snapshots remain
+valid and unchanged. A compact import action validates a seven-field captured
+quote, its selected network/currency/date and freshness. Per-trip device cache
+retains the newest capture per key, rejects older replacements, protects manual
+edits against delayed file reads, and precedes ECB. The authenticated rate service
+supports independent provider imports and cache merge; only an organizer can
+share imported captures through that service. No Google service is deployed here.
+
+Leslie then explicitly authorized provisional ECB estimates to be replaced after
+a needed official quote arrives. New `pendingCard` snapshots produce distinct
+network/currency/expense-date requests only for active estimated originals.
+Future dates wait. Imports and due-rate checks use audited `resolve_rate` to
+finalize all matching originals and active linked adjustments once, retaining
+fees, foreign allocations and actual repayments while recalculating remaining
+balances. Manual/final/legacy unmarked snapshots stay fixed. UI displays the SGD
+change and preserves an open draft across resolution. Engine 66 / DOM 86, rates, service role/generated-package, schema/privacy,
+documentation, bilingual and design checks pass. Independent review approved
+resolution/import/cache/helper boundaries after fixing draft-finalization and
+uncertain-save recovery. A description-only edit cannot restore a superseded
+estimate; an explicit manual rate remains manual.
+
+The new `website/card-rate-capture/` Chrome helper observes only successful
+calculator responses during ordinary user interaction, never initiates requests,
+and exports only a confirmed rate/date/pair/source JSON. Direction and source date
+require user confirmation; this is user-assisted capture, not unattended daily
+scraping. Helper parser/passive-observer fixtures and independent review pass; no real
+browser pass or successful official capture is claimed. Local preview:
+localhost:8093; helper ZIP localhost:8093/card-rate-capture.zip (HTTP200 verified).
+This follow-up is committed separately for release-owner integration; no production
+or Google deployment is claimed.
+
 ## Expense regrouping reconciliation, 6 December 2026
 
 Expense worker branch `feat/expense-payer-toggle`, based on `2ae1c1d`, owns the

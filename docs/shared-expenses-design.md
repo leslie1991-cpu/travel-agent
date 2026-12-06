@@ -177,13 +177,31 @@ setting can specify the foreign currency; otherwise the registered trip timezone
 selects these supported defaults without trip-ID branches. An unknown destination
 offers SGD only. Historical unsupported-currency entries remain readable.
 
-Foreign entries record the original amount and a frozen FCY → SGD rate, effective
-date and processing fee (default 3.25%, overridable including 0%). Use the average
-of both dated Mastercard/Visa quotes only when both matching, fresh observations
-are actually available; otherwise use the separately labelled daily ECB reference fallback or allow
-a manual rate. Rates below one, including shorthand `.009`, are accepted.
-The official converter links are visible in a compact disclosure. The tested
-card-provider pages returned HTTP403; no automatic daily card-rate access is active.
+Foreign entries record the original amount and an FCY → SGD rate snapshot, effective
+date and processing fee (default 3.25%, overridable including 0%). Choose
+Mastercard or Visa with a compact two-button selector. Use only that network's
+matching fresh quote; never substitute the other network or average them.
+ECB is the last fallback, explicitly labelled with the selected network's
+unavailability. A manual rate always remains possible. Historical saved
+card-average snapshots remain readable and unchanged. New ECB fallbacks are
+explicitly provisional (`pendingCard` records the chosen network). The pending
+list is derived from active estimated expenses and deduplicated by network,
+currency and expense date; future dates wait. Check only those due keys on load
+or when requested. One captured/imported official quote resolves all matching
+estimates atomically and reports the SGD cost change. Keep fees, foreign amounts,
+allocations and actual repayments unchanged; active linked refunds/partial voids
+inherit the final FX snapshot. Audit all replaced estimates. Recompute remaining
+settlement balances, including any money now to return. Manual, final network,
+legacy average and unmarked historical reference snapshots stay fixed.
+Rates below one, including shorthand `.009`, are accepted.
+The official converter links and Import captured rate action are visible in a
+compact disclosure. The tested card-provider requests returned HTTP403; no
+unattended daily card-rate access is active. A browser helper can observe the
+calculator response while the user uses the official page normally, then export
+only a confirmed rate/date/pair JSON. User imports it into the matching selected
+network/currency/date. Device-cached captures precede network lookup and ECB;
+strict source validation and 36-hour freshness still apply. Manual edits clear
+provider provenance and protect against late lookup responses.
 The ECB reference is fetched live through Frankfurter v2 with `providers=ECB`,
 showing its actual business-day date. It is an estimate of the conversion, not a
 network quote. Freshness validation, an eight-second timeout and a daily cache
@@ -195,7 +213,8 @@ contract. A cache job does not fetch new provider quotes or certify their origin
 Converted expenses and inherited refunds settle once in SGD, with integer minor
 units and bounded cumulative refund rounding. Existing unconverted currencies
 retain their separate balances. Never infer live conversions for legacy entries
-or revise a saved debt when defaults change. Mixed-currency bills require separate
+or revise a final saved rate when defaults change. Only explicitly provisional
+ECB snapshots resolve through the audited official-quote transition above. Mixed-currency bills require separate
 entries. Owed amounts use red and amounts to receive use green, with bilingual
 text labels and separate light/dark colors. The rate and fee share a compact row;
 participant selectors and split controls use two-column boxes.
