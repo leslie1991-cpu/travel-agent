@@ -3576,10 +3576,8 @@ function attractionGuide(guide,photoOptions={}){
  const food=guideShops(guide.shops)+guideRestaurants(guide.restaurants);
  const tips=Array.isArray(guide.tips?.[0])?guideList(local('Tips','游览建议'),guide.tips):
   guide.tips?'<h4>'+local('Tips','游览建议')+'</h4>'+readableParagraph(guide.tips):'';
- const verification=guide.verification?'<p class="guide-reference">'+esc(text(guide.verification))+'</p>':'';
  const visit=practicalInfo(local('Visitor information','参观信息'),guide.visitorInfo)+
-  practicalInfo(local('Booking information','预订信息'),guide.bookingInfo)+tips+guideAlternative(guide.alternative)+verification+
-  (guide.researchStatus?'<p class="guide-reference">'+local('Research status','资料核实状态')+' · '+esc(text(guide.researchStatus))+'</p>':'');
+  practicalInfo(local('Booking information','预订信息'),guide.bookingInfo)+tips+guideAlternative(guide.alternative);
  const sections=guideSection(local('Story & context','历史与背景'),story)+guideSection(local('Highlights & photos','亮点与拍照'),highlights)+
   guideSection(local('Food & shops','餐饮与店铺'),food)+guideSection(local('Visit details','参观安排'),visit);
  return readableParagraph(guide.about)+(sections?'<div class="attraction-guide" role="group" aria-label="'+local('Attraction guide','景点指南')+'">'+sections+'</div>':'');

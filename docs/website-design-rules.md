@@ -36,6 +36,12 @@ content retains its loading/empty state within its existing control.
 
 ## No blanket planning disclaimers
 
+Attraction guides omit internal verification and research-status prose, including
+“Historical details sourced” and “other existing fields not fully audited”. Keep
+those fields in the source for maintenance. Show concrete access, booking and
+closure constraints in their practical fields, without generic audit commentary
+(Leslie, 6 December 2026).
+
 Do not show “Planning times · opening hours and travel unverified” or its Chinese
 equivalent anywhere in the public app, or replace it with another generic
 planning disclaimer. Repeating vague uncertainty across days and views adds no

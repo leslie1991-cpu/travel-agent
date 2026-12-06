@@ -1,7 +1,7 @@
 # Attraction guide reading flow
 
 All current and future trips use the same `attractionGuide` renderer. Preserve
-all prepared bilingual content, optional alternatives, closure/booking caveats,
+prepared bilingual visitor content, optional alternatives, closure/booking caveats,
 images, links and source fields. This is presentation, not a content rewrite.
 
 The closed attraction card shows title, prepared short description and duration.
@@ -20,7 +20,7 @@ Attraction guide disclosure and nested Read More gate.
 | Story & context | aboutExtended, facts |
 | Highlights & photos | highlights, gallery, photoSpots |
 | Food & shops | shops, restaurants |
-| Visit details | visitorInfo, bookingInfo, tips, alternative, verification, researchStatus |
+| Visit details | visitorInfo, bookingInfo, tips, alternative |
 
 Show only populated sections, each initially closed with its own native keyboard
 operable disclosure. Allow several sections open together so readers can compare
@@ -33,7 +33,12 @@ Use one system sans-serif stack. Section controls use the 16px body role with
 medium weight; paragraphs, bullets and highlight descriptions use the same body
 role with normal weight and 1.5 line height. Internal category labels use 14px
 support text with medium weight, distinct from 17px attraction/card titles.
-Keep source verification secondary. Use quiet separators and restrained insets;
+Internal `verification` and `researchStatus` fields remain in the source for
+maintenance and are not displayed. Omit generic claims about sourcing, auditing
+or unverified vendors/hours. Specific operational warnings belong in visitor
+information, booking information or closure warnings and remain visible. This
+applies across trips and both languages (Leslie, 6 December 2026).
+Use quiet separators and restrained insets;
 do not put another rounded bordered box around every paragraph. Highlights may
 flow into columns when space permits and reflow at narrow widths. No clipped
 text, horizontal prose scrolling or fixed content heights.

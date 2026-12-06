@@ -1785,7 +1785,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   restaurants:[{name:pair('Local restaurant','本地餐厅'),notes:pair('Unique dining condition','独特用餐条件')}],
   tips:[pair('Practical tip','实用建议')],visitorInfo:{notes:pair('Access condition','入场条件')},
   bookingInfo:{notes:pair('Booking condition','预订条件')},alternative:{name:pair('Optional house','可选民居'),reason:pair('Closed Wednesday','周三关闭')},
-  verification:pair('March service unconfirmed','三月服务尚未确认'),researchStatus:pair('Check later','稍后核实')};
+  verification:pair('Historical details sourced; current vendor and venue hours not verified.','历史资料已有来源；现有商户及场所开放时间尚未核实。'),researchStatus:pair('Additional facts checked against linked tourism source; other existing fields not fully audited.','补充资料已对照所附旅游来源核实；其他现有内容尚未全面审核。')};
  const before=JSON.stringify(guide);
  for(const language of ['en','zh-Hans']){
   ctx.document.documentElement.lang=language;
@@ -1795,10 +1795,13 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.doesNotMatch(rendered,/<details class="attraction-guide"|Read More|阅读更多|class="read-more"|<details[^>]* open/,'No redundant disclosure gate or automatic wall of text');
   for(const text of [guide.about,guide.aboutExtended,...guide.facts,...guide.photoSpots,guide.highlights[0].label,guide.highlights[0].description,
    guide.shops[0].name,guide.shops[0].description,guide.restaurants[0].name,guide.restaurants[0].notes,...guide.tips,
-   guide.visitorInfo.notes,guide.bookingInfo.notes,guide.alternative.name,guide.alternative.reason,guide.verification,guide.researchStatus]){
+   guide.visitorInfo.notes,guide.bookingInfo.notes,guide.alternative.name,guide.alternative.reason]){
    const value=text[language==='en'?0:1];
    assert.equal(rendered.split(value).length-1,1,'Every prepared content field remains available exactly once: '+value);
   }
+  for(const field of [guide.verification,guide.researchStatus])assert.ok(!rendered.includes(field[language==='en'?0:1]),'Internal audit prose stays out of visitor guides');
+  assert.doesNotMatch(rendered,/Research status|资料核实状态/);
+  assert.equal(ctx.attractionGuide({verification:guide.verification,researchStatus:guide.researchStatus}),'','Audit-only guides create no empty disclosures');
   assert.equal(ctx.attractionGuide({}), '','Empty guides add no controls');
   const partial=ctx.attractionGuide({facts:guide.facts});
   assert.equal((partial.match(/class="guide-section"/g)||[]).length,1,'Only populated sections appear');

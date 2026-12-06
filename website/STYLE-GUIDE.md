@@ -85,9 +85,9 @@ Display English itinerary times as `02:25pm` and Chinese itinerary times in 24-h
   icons, clock values, artwork and actions, and retain the selected day, view
   and theme. Day and overview headings use the shared bilingual title resolver.
   Detailed headings need equivalent detail in both languages; a city name is
-  insufficient as the translation of a day's activities. Guide verification,
-  research status and practical prose retain the same caveats in bilingual
-  source fields. Booking deduplication uses source identities rather than
+  insufficient as the translation of a day's activities. Practical prose retains
+  the same caveats in bilingual source fields. Internal guide verification and
+  research-status prose remains source-only. Booking deduplication uses source identities rather than
   translated headings. `audit-bilingual.cjs` compares rendered structures and
   toggle round trips in both themes; semantic translation and narrow-screen
   wrapping still require review. Do not force equal text lengths across languages.

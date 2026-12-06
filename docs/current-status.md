@@ -1,3 +1,16 @@
+## Hide internal guide audit prose, 6 December 2026 — local, pending publication
+
+Removed `verification` and `researchStatus` prose from the shared attraction-guide
+display across trips and both languages, including Leslie's quoted Sanfang lines.
+The fields remain intact in Sheets and public/source models. Visitor information,
+booking information, tips, alternatives and closure warnings retain their existing
+presentation. Audit-only guides create no empty Visit details disclosure. Saved
+the presentation rule in the design rules, attraction-guide contract and style
+guide. Renderer and design checks pass; served-preview DOM checks cover all three
+trips, languages and themes. No Google writes or deployment; production remains
+`099d8c7`. Browser geometry remains unverified under the existing device policy.
+Private DOM evidence: `website/.private/guide-audit-copy-20261206/`.
+
 ## Sanfang Qixiang booking backfill, 6 December 2026 — source saved; caption fix local
 
 Saved explicit bilingual No booking required / 无需预订 for the planned public-lane
