@@ -1,5 +1,27 @@
 # Current integration status
 
+## Official rate-source research, 6 December 2026
+
+The isolated Apps Script probe ran under Leslie’s authorization: Mastercard403,
+Visa403, ECB200 (4Dec JPY/SGD0.0080494). Further research found current
+consumer request implementations and cary17’s maintained third-party archive
+with actual4Dec Mastercard/Visa JPY,CNY,MYR→SGD rows. Selected Mastercard
+raw response metadata confirms pair, date and fee0; Visa live/raw parity remains
+unverified. The corrected current Mastercard endpoint still returned403 to a
+normal request. See shared-expenses-service.md for exact sources and evaluated
+values, official API distinctions and archive provenance/licensing limits.
+No Rates sheet or archive adapter is installed; no official direct quote was
+retrieved by this app. Proposed next experiment is an attributed archive feed
+with an official-calculator sample comparison before source acceptance.
+
+## Compact settlement and payment-history rows, 6 December 2026
+
+Settlement suggestions and payment history place names, amount and date inline.
+Reduced row padding and shared compact action sizing shorten both lists while
+preserving readable wrapping, payer routing, recording and reversal controls.
+All95 expense DOM workflows and design/bilingual checks pass on Node24.
+Local preview refreshed; no browser verification or deployment is claimed.
+
 ## Compact expense rows and day dividers, 6 December 2026
 
 Expense worker follow-up places description, payer and original amount inline

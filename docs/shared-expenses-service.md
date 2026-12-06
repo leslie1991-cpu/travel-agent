@@ -228,3 +228,99 @@ Failed lookups leave manual entry available without relabelling an old rate as f
 Only currency/date are sent to this public API, with no ledger or participant data.
 No API credential, Apps Script deployment or owner-staged card import is needed
 for this reference fallback. Real rendered-browser operation remains unverified.
+
+## Public rate-source research, 6 December 2026
+
+This is evaluated research, not an installed provider or a deployed Rates sheet.
+The initial direct consumer-route Apps Script test returned Mastercard403,
+Visa403 and ECB200. Normal requests for both calculator pages also encounter
+security responses. The current Mastercard public route differs from the old
+settlement endpoint, but a normal request to the corrected route also returned403.
+These observations establish rejected automated requests, not the networks'
+complete access policy or a guarantee that a browser collector will work.
+
+### How other implementations collect rates
+
+- [cary17/daily-exchange-rates](https://github.com/cary17/daily-exchange-rates)
+  publishes dated normalized JSON, provenance metadata and archived responses.
+  Its [Mastercard run](https://github.com/cary17/daily-exchange-rates/actions/runs/47575742044)
+  on5Dec and [Visa run](https://github.com/cary17/daily-exchange-rates/actions/runs/47585777640)
+  on6Dec succeeded. Actual dated output was separately inspected; a green job
+  alone is not rate validation. Its collectors include browser/advanced edge
+  handling; do not copy protection-bypass mechanisms.
+- [ForexRadar's Mastercard collector](https://github.com/avishj/ForexRadar/blob/main/backend/mastercard-client-batch-v2.js)
+  automates the calculator in Playwright and observes network responses.
+  Recent code and datasets exist, but its6Dec contract/data workflows failed;
+  no claim is made about which provider caused those failures.
+- [exchange-rate-tracer](https://github.com/chouex/exchange-rate-tracer/blob/main/currency.py)
+  uses consumer JSON interfaces and archives selected currencies. Its billing
+  currency is MOP, so those rates cannot substitute for actual SGD quotes.
+- [best_rates](https://github.com/anxkhn/best_rates) describes browser fingerprint
+  impersonation; its archive uses INR billing and its last push was5July2026.
+  This is evidence of a method other developers use, not an approved collector
+  to run or a source for SGD rates.
+- Old wrappers such as
+  [MasterCardCurrencyRate](https://github.com/wpgger/MasterCardCurrencyRate)
+  demonstrate the old settlement interface. Their existence does not show it
+  still accepts ordinary server requests today.
+
+### Verified third-party archive coverage
+
+Both pinned4Dec files were retrieved successfully from data commit
+`e31b516ec8961465e2d1e2567687f56ad171b98f`:
+[Mastercard](https://raw.githubusercontent.com/cary17/daily-exchange-rates/e31b516ec8961465e2d1e2567687f56ad171b98f/history/2026/12/mastercard/2026-12-04.json)
+and [Visa](https://raw.githubusercontent.com/cary17/daily-exchange-rates/e31b516ec8961465e2d1e2567687f56ad171b98f/history/2026/12/visa/2026-12-04.json).
+Each reports `curDate: 2026-12-04`; exact `baseCur: SGD` / `transCur` rows contain
+SGD per one foreign unit, before the per-expense processing fee:
+
+| Foreign unit | Mastercard | Visa |
+| --- | ---: | ---: |
+| JPY | 0.0080919 | 0.0080906432 |
+| CNY | 0.1946365 | 0.1945998746 |
+| MYR | 0.3114231 | 0.3114897616 |
+
+[Mastercard provenance](https://raw.githubusercontent.com/cary17/daily-exchange-rates/data/metadata/history/2026/12/mastercard/2026-12-04.json)
+reports retrieval4Dec22:32UTC and matching requested/response dates. Independent
+inspection of the selected JPY/SGD record in
+[raw shard05](https://raw.githubusercontent.com/cary17/daily-exchange-rates/data/raw/history/2026/12/mastercard/2026-12-04.parts/shard-05.json)
+found archived HTTP200, zero-fee request, response `fxDate: 2026-12-04`,
+`conversionRate: 0.0080919` and JPY1000→SGD8.0919000.
+[Visa provenance](https://raw.githubusercontent.com/cary17/daily-exchange-rates/data/metadata/history/2026/12/visa/2026-12-04.json)
+reports4Dec00:40UTC, SGD billing, the exact three transaction currencies and fee0.
+Visa raw per-pair parity and live official calculator parity remain unverified.
+Never obtain the requested direction by taking the reciprocal of another pair.
+
+These are third-party archives of claimed network-origin rates, not direct
+quotes independently obtained by this app. The project README licenses collector
+code under AGPL but explicitly excludes original network data from that code
+license; original source conditions remain. Do not imply unconditional data
+redistribution rights. Extract only rate/provenance fields; full archived HTTP
+metadata may contain unnecessary header/cookie material.
+
+### Official API distinctions
+
+[Mastercard Standard Currency Conversion Calculator](https://www.postman.com/mastercard/mastercard-developers/collection/vm9iy9y/mastercard-standard-currency-conversion-calculator-api)
+is an authenticated API distinct from Cross-Border Services dealable FX. Personal
+production eligibility, cost and historical calculator parity remain unverified.
+
+[Visa getting-started](https://developer.visa.com/capabilities/foreign_exchange/docs-getting-started)
+permits independent developers to use the standard API subject to production
+review. However, the [reference catalog](https://developer.visa.com/capabilities/foreign_exchange/reference)
+marks standard FX.100 v1/v2 public and Enhanced FX.101 restricted. Historical
+`asOfDate`/365-day access belongs to Enhanced; do not promise it from a standard
+personal account. Public v1/v2 schemas do not expose that historical parameter.
+[Production onboarding](https://developer.visa.com/pages/going-live) and
+[authentication](https://developer.visa.com/pages/working-with-visa-apis/two-way-ssl)
+require setup; no specific production price or Enhanced personal entitlement was
+verified. Sandbox responses do not establish real historical rates.
+
+### Recommended next experiment
+
+Evaluate an attributed archive adapter for the proposed shared Google Rates
+sheet: fetch only needed dates, validate exact network/pair/date/zero-fee metadata,
+retain pinned archive revision/digest and original decimal precision, and cache
+confirmed rows. Match a sample from each network to Leslie's working official
+calculator before accepting the archive as a financial source. Mark the source
+as a third-party archive; do not pass an archive URL off as direct official
+retrieval. Missing rows retain separately labelled ECB estimates. Manual overrides
+stay fixed. No archive-backed automatic expense resolution has been activated.
