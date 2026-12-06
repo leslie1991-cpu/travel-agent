@@ -1,3 +1,27 @@
+## Expanded PR #14 release, 6 December 2026 — checks passed, publishing
+
+Leslie requested integration and verified publication of regrouping, reversible
+partial voids, dated/struck-through voids, family member names and compact
+monochrome controls. Integrated PR head `c89b628` with its original ancestry,
+preserving all newer release-owner changes and the switch keyboard-focus repair.
+Independent review passes 56 engine checks, 73 interaction workflows and service
+ACL/conflict/readback tests. All 131 Node 24 regressions and release-wrapper
+checks passed (247,918 ms). Fresh Japan/China/Penang feeds, schema/privacy and
+279-file local build passed. Exact renderer parity for all three generated
+routes, four reviewed asset byte checks and actual generated-app DOM smoke
+checks passed, including partial voids, family names and switch focus. Publishing
+through one native Git push; live verification remains pending. Browser geometry
+remains unverified under the existing device policy.
+Private release evidence: `website/.private/expense-release-20261206/`.
+
+Expenses remain device-only in the trip app. The matching authenticated expense
+service is not enabled; do not activate it or claim shared ledger saves. Automatic
+Mastercard/Visa quote capture remains unfinished. The available ECB fallback is
+explicitly a reference rate; provider API access/quote parity are unverified.
+Chongwu's asset is included in this code batch; its prepared source assignment
+remains staged until the separate guarded structural activation after the asset
+is served. No Google source/service mutation is part of this expense release.
+
 ## PR #14 expense payer labels and Families/People switch, 6 December 2026 — integrated locally
 
 Integrated PR #14 (`2ae1c1d8878656ebb6693ddf3212904b303e79c2`) into the
