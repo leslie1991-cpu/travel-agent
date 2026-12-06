@@ -13,7 +13,7 @@ try{
  assert.equal(fs.existsSync(path.join(temporary,'Editor.html')),false);assert.equal(fs.existsSync(path.join(temporary,'Setup.gs')),false);
  assert.throws(()=>packageFamilyEditor(generated,temporary),/Refusing to overwrite/);
  // Test the actual family dispatch against the existing strict request parser.
- const state={available:true,calls:[],fail:false},context=vm.createContext({Utilities:{newBlob:text=>({getBytes:()=>Array.from(Buffer.from(text))})},ContentService:{MimeType:{JSON:'application/json'},createTextOutput:text=>({setMimeType:()=>({text})})},HtmlService:{createHtmlOutput:text=>({html:text})}});
+ const state={available:true,calls:[],fail:false},context=vm.createContext({Utilities:{newBlob:text=>({getBytes:()=>Array.from(Buffer.from(text))})},ContentService:{MimeType:{JSON:'application/json'},createTextOutput:text=>({setMimeType:()=>({text})})},HtmlService:{createHtmlOutput:text=>({html:text,setXFrameOptionsMode(value){this.frame=value;return this;}})}});
  vm.runInContext('const EDITOR_FAMILY_DEPLOYMENT=true;\n'+schedulingSource(ownerCode)+'\n'+fs.readFileSync(path.join(editor,'FamilyEntrypoint.gs'),'utf8'),context);
  context.editorScheduleAccess_=trip=>{if(!state.available)throw Error('private secret@example.invalid');if(trip!==undefined&&!['china','japan'].includes(trip))throw Error('disabled');return {};};
  const model={mode:'flexible',sourceRevision:'a'.repeat(64),fixed:[],stops:[],plan:[],actorKey:'shared-server-key',history:[],evidenceMode:'planning',warnings:[]};
