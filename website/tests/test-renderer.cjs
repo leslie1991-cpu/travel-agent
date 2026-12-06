@@ -987,6 +987,26 @@ function checkContinuousJourney() {
     assert.match(rendered, language === 'en' ? /Use the north exit/ : /请从北出口出站/);
   }
   assert.equal(JSON.stringify(group), original, 'Presentation must not rewrite the saved journey');
+  const staged={...group,suggestedStart:'10:15',title:['Hill → hotel bags → station → train boarding','山丘 → 酒店取行李 → 车站 → 列车上车']};
+  const stagedBefore=JSON.stringify(staged);
+  for(const language of ['en','zh-Hans']){
+    ctx.document.documentElement.lang=language;
+    const extra='<p>Retained transfer instruction</p>',rendered=ctx.journeyGroups({journey:[staged]},'before',1,extra);
+    assert.equal((rendered.match(/data-journey-stage="outbound"/g)??[]).length,3,'Named stages have separate cards');
+    assert.equal((rendered.match(/<details class="journey-group">/g)??[]).length,3);
+    const titles=staged.title[language==='en'?0:1].split(' → ');
+    for(let i=0;i<3;i++)assert.ok(rendered.includes('<summary>'+titles[i]+' → '+titles[i+1]+'</summary>'),'Each short source stage is visible before expanding');
+    assert.ok(!rendered.includes('<summary>'+staged.title[language==='en'?0:1]+'</summary>'),'No combined chain card remains');
+    assert.equal((rendered.match(/datetime="10:15"/g)??[]).length,1,'Only the existing departure time is displayed');
+    assert.equal((rendered.match(/class="primary-journey-map"/g)??[]).length,1,'Combined directions remain one action');
+    assert.equal((rendered.match(/class="journey-path"/g)??[]).length,3,'All canonical leg destinations remain');
+    assert.equal(rendered.split(extra).length-1,1,'Supplemental instructions remain once');
+    assert.equal(rendered.split(staged.note[language==='en'?0:1]).length-1,1,'Original journey notes remain once');
+    for(const leg of staged.legs)assert.ok(rendered.includes(leg.map.replaceAll('&','&amp;')),'Stage cards preserve every map reference');
+    const unmatched={...staged,title:['Hill → station','山丘 → 车站']};
+    assert.equal((ctx.journeyGroups({journey:[unmatched]},'before',1).match(/<details class="journey-group">/g)??[]).length,1,'Ordinary end-to-end titles keep their continuous journey');
+  }
+  assert.equal(JSON.stringify(staged),stagedBefore,'Stage cards preserve the scheduling journey and source');
   assert.equal(new URL(ctx.journeyMap({ legs: [group.legs[0]] })).searchParams.get('travelmode'), 'walking');
   const search = { ...group, legs: [{ ...group.legs[0], map: 'https://uri.amap.com/search?keyword=example' }] };
   assert.equal(ctx.journeyMap(search), null, 'Never manufacture a combined verified route from an Amap search');

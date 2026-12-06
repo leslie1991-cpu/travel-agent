@@ -38,6 +38,14 @@ notes and sources. Their final `placement: "end"` group records
 `suggestedArrival` for the hotel endpoint. That value is prepared explicitly;
 never calculate it from uncertain durations or hotel check-in hours.
 
+When a journey title explicitly names a chain of stages separated by arrows,
+with one stage transition per prepared leg, show each transition as a separate
+compact card. Keep the original departure time on the first card; do not invent
+intermediate clock times from duration ranges. Retain leg details and maps, shared
+journey notes once in the final card, and meals before/after the whole chain.
+This is a presentation split: preserve the canonical journey, scheduling graph
+and history. Ordinary end-to-end journey titles keep their continuous card.
+
 For existing meal activities, add `meal: "breakfast" | "lunch" | "dinner"` to
 the original stop. Do not create another meal card for the same activity.
 A meal previously present only in a combined journey, or a newly prepared meal

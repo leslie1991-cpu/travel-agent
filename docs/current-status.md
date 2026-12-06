@@ -1,3 +1,26 @@
+## Yantai luggage/station chain split, 6 December 2026 — local, pending publication
+
+Leslie requested separate cards for Yantai Hill → hotel bags → Fuzhou Station →
+train boarding. The shared renderer now displays each leg of an explicit named
+stage chain as a separate card when title transitions match the prepared legs.
+The requested chain shows three cards; the comparable 28 December hotel → station
+→ Xiamen chain uses the same rule. Other end-to-end journeys retain their existing
+layout. Only the original 10:15 departure is shown for the requested chain; no
+intermediate start times are invented. Leg durations, destinations, maps,
+unconfirmed G255 reference, lunch, shared journey notes and supplemental transfer
+instructions remain available. Source scheduling entities/history are unchanged.
+The canonical day-timeline standard records this presentation rule.
+
+Renderer/design checks and independent code review pass. Served-preview DOM checks
+cover 96 day/language/theme combinations, including the three bilingual Yantai
+stage headings, retained maps, 12:55–13:48 train reference and onboard lunch.
+Source is immutable. Browser geometry remains unverified under device policy.
+Private receipts: `website/.private/split-yantai-journey-20261206/`.
+Only read-only owner access/preparation was used while assessing source options;
+no service helper was installed, no Google source/state was written, and no
+push/deployment occurred. This change joins the pending local batch; production
+code remains `099d8c782cab3e865a4cb265d462ccc922700f14`. Chat 2 has no new pending pickup.
+
 ## Compact shared widget headers, 6 December 2026 — local, pending publication
 
 Leslie clarified that the chevron belongs at the extreme right below the pencil/×

@@ -3811,6 +3811,25 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
    local('Map from ','地图起点：')+text(leg.from):journeyReferenceLabel(leg);
   const references=group.legs.map(leg=>'<li><a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
    esc(journeyReferenceLabel(leg))+' · '+esc(text(leg.from))+' → '+esc(text(leg.to))+'</a></li>').join('');
+  const stages=text(group.title).split(/\s*→\s*/);
+  // Explicit stage chains can expose their existing legs without changing the
+  // canonical journey used by scheduling, history or map aggregation.
+  if(stages.length>2&&stages.length===group.legs.length+1&&stages.every(Boolean)){
+   const notes=readableParagraph(group.note)+(index===0?supplementalBody:'');
+   const cards=group.legs.map((leg,legIndex)=>{
+    const first=legIndex===0,last=legIndex===group.legs.length-1;
+    const heading=(first&&mealOrigin?mealOrigin:stages[legIndex])+' → '+stages[legIndex+1];
+    return '<div class="journey-stop'+(first&&group.suggestedStart?' has-suggested-start':'')+'" data-journey-stage="'+esc(group.id)+'">'+timelineMarker(timelineIcon(leg.mode))+
+     (first?timelineTime(group.suggestedStart,local('Suggested start','建议出发')):'')+
+     '<details class="journey-group"><summary>'+esc(heading)+'</summary>'+
+     '<p><strong>'+esc(text(leg.mode))+'</strong> · '+esc(text(leg.duration))+'</p>'+
+     '<p class="journey-path">'+esc(origin(leg,legIndex))+' → '+esc(text(leg.to))+'</p>'+readableParagraph(leg.note)+
+     (map?'':mapsButton(mapLabel(leg,legIndex),externalUrl(leg.map)))+
+     (last?(map?mapsButton(local('Route','全程'),map)+'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+
+      (notes?'<details class="journey-notes"><summary>'+local('Journey notes','行程说明')+'</summary>'+notes+'</details>':''):'')+'</details></div>';
+   }).join('');
+   return journeyMeals(group,'before',date)+cards+journeyMeals(group,'after',date);
+  }
   return journeyMeals(group,'before',date)+'<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode)))+
   timelineTime(group.suggestedStart,local('Suggested start','建议出发'))+
   '<details class="journey-group"><summary>'+esc(title)+'</summary>'+
