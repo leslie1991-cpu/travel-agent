@@ -1238,6 +1238,22 @@ This change is in the local batch at http://127.0.0.1:8082/china/; no deployment
 
 # Current integration status
 
+## Personal trip expense defaults, 6 December 2026
+
+Leslie requested a separate Settings button to reduce repeated expense entry,
+including a fixed money-changer rate, per-trip default fee (zero allowed), and
+SGD-versus-trip-FCY amount-entry preference. The bounded feature work owns
+shared-expenses-ui.js, scoped settings CSS, DOM regressions and this contract.
+Preferences belong to the selected profile/trip on this device, separately from
+the financial ledger. Other defaults are payer, equal person/family basis and
+preferred card network. Only new entries use changed defaults; existing expense
+snapshots and repayments stay fixed. No Google source or service mutation needed.
+Implementation is complete:112DOM journeys,67ledger checks, authenticated
+service, design/bilingual and docs checks pass. Independent review also verified
+session fallback and conflict-reload recovery. The localhost8093 synthetic preview
+is refreshed. No website publication, Google mutation, or rendered-browser
+verification is claimed; this change remains in the normal pending release batch.
+
 ## Public rates endpoint and app integration, 6 December 2026
 
 Leslie authorized connecting/publishing the app integration and public rate access.
