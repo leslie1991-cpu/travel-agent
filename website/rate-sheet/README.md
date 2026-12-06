@@ -4,8 +4,8 @@ A standalone Google Apps Script workbook cache for the trip currencies JPY, CNY
 and MYR, with SGD billing. It reads the published cary17 archive, not the protected
 card calculator interfaces. Archive observations and ECB estimates are distinct.
 No itinerary, existing trip spreadsheet, expense ledger or payment is modified.
-This package prepares rate storage/backfill; the app's shared-sheet adapter is
-not installed by it.
+This package prepares rate storage/backfill and a public read-only rate service.
+The app adapter is shipped separately through the normal website release.
 
 ## Setup
 
@@ -79,6 +79,21 @@ Rates and Requests are reread before writes to detect changes during lookup.
 Conflicting edits stop the run; rerun after reviewing. Apps Script locks serialize
 script executions but cannot make human Sheet edits transactional. The data are
 only a cache; this package does not change expense balances automatically.
+
+## Public read access
+
+`PublicRates.gs` serves only a selected validated archive rate as JSON. Deploy
+as the owner with anonymous access, using the manifest supplied here. The existing
+workbook stays private. The isolated live project contains a separately retained
+connectivity probe; its old doGet is renamed when installing PublicRates so there
+is only one public handler. No probe or refresh function is routed publicly.
+
+The app requests `?v=1&from=JPY&date=2026-12-04&provider=mastercard`.
+The response is `{v:1,rows:[headers,validatedRow]}`; unavailable requests contain
+only headers. Every rate carries its pinned archive source and original retrieval
+time. The service never writes, refreshes, publishes Requests or returns notes.
+Anonymous HTTP, CORS and all six baseline rows have been verified live. App
+publication and daily backfill execution are separate activation checks.
 
 ## Checks
 

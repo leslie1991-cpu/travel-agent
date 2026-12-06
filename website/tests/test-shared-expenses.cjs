@@ -167,6 +167,16 @@ test('only reference snapshots accept an explicit pending network marker',()=>{
  for(const provider of [null,undefined,'other',false])assert.throws(()=>api.fxSnapshot({...pendingSnapshot(),pendingCard:provider},'JPY'),/fx/);
  for(const fx of [snapshot(19000000),{...snapshot(19000000),source:'card-network',quotes:[cardQuotes()[0]]},{...snapshot(19500000),source:'card-average',quotes:cardQuotes()}])assert.throws(()=>api.fxSnapshot({...fx,pendingCard:'mastercard'},'CNY'),/fx/);
 });
+test('historical pinned network archives finalize estimates without changing manual rates or payments',()=>{
+ const sourceUrl='https://raw.githubusercontent.com/cary17/daily-exchange-rates/'+'a'.repeat(40)+'/history/2099/01/mastercard/'+day+'.json',quote={...pendingQuote(),sourceUrl,quotedAt:'2098-12-01T12:00:00.000Z'};
+ let state=expense(initial(2),{id:'archived-pending',currency:'JPY',fx:pendingSnapshot()});
+ state=expense(state,{id:'fixed-rate',currency:'JPY',fx:snapshot(900000)});
+ const fixed=clone(state.expenses[1]),payments=clone(state.payments),resolved=apply(state,'resolve_rate',{quote});
+ assert.equal(resolved.expenses[0].fx.source,'card-network');assert.equal(resolved.expenses[0].fx.quotes[0].sourceUrl,sourceUrl);
+ assert.deepEqual(resolved.expenses[1],fixed);assert.deepEqual(resolved.payments,payments);
+ for(const bad of [sourceUrl.replace('/mastercard/','/visa/'),sourceUrl.replace('/2099/01/','/2099/02/'),sourceUrl.replace('a'.repeat(40),'data'),sourceUrl+'?token=private'])assert.throws(()=>api.fxSnapshot({...resolved.expenses[0].fx,quotes:[{...quote,sourceUrl:bad}]},'JPY'),/fx/);
+ for(const quotedAt of ['2099-01-02T00:00:00.000Z','2099-01-01T12:00:00.001Z'])assert.throws(()=>apply(state,'resolve_rate',{quote:{...quote,quotedAt}}),/fx/);
+});
 test('resolution updates every matching provisional original and audits its prior snapshot',()=>{
  let state=expense(initial(3),{id:'pending-one',currency:'JPY',total:1001,fx:pendingSnapshot(),payers:[{personId:'alex',amount:501},{personId:'blair',amount:500}]});
  state=expense(state,{id:'pending-two',currency:'JPY',total:731,fx:pendingSnapshot('mastercard','JPY',0)});

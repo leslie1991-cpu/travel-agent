@@ -20,6 +20,10 @@ function createExpenseLedger() {
  }
  function decimal(value,currency){return (amount(value,true)/10**digits(currency)).toFixed(digits(currency));}
  function money(value,currency,language='en'){return new Intl.NumberFormat(language,{style:'currency',currency,currencyDisplay:'code'}).format(value/10**digits(currency));}
+ function archiveQuote(quote){
+  const match=typeof quote.sourceUrl==='string'&&quote.sourceUrl.match(/^https:\/\/raw\.githubusercontent\.com\/cary17\/daily-exchange-rates\/([a-f0-9]{40})\/history\/(\d{4})\/(\d{2})\/(mastercard|visa)\/(\d{4}-\d{2}-\d{2})\.json$/);
+  return !!match&&match[4]===quote.provider&&match[5]===quote.date&&match[2]===quote.date.slice(0,4)&&match[3]===quote.date.slice(5,7);
+ }
  function fxSnapshot(fx,currency){
   fields(fx,'rate1e8 feeBps source date quotes reference pendingCard');requireValue(currency!=='SGD','fx');digits(currency);
   requireValue(Number.isSafeInteger(fx.rate1e8)&&fx.rate1e8>0&&Number.isInteger(fx.feeBps)&&fx.feeBps>=0&&fx.feeBps<=10000&&['manual','card-average','card-network','reference'].includes(fx.source),'fx');date(fx.date);
@@ -35,7 +39,7 @@ function createExpenseLedger() {
     fields(q,'provider from to date rate1e8 sourceUrl quotedAt');
     requireValue(['mastercard','visa'].includes(q.provider)&&q.from===currency&&q.to==='SGD'&&q.date===fx.date&&Number.isSafeInteger(q.rate1e8)&&q.rate1e8>0,'fx');date(q.date);
     requireValue(typeof q.sourceUrl==='string'&&q.sourceUrl.length<=2000,'fx');
-    const host=/^https:\/\/([^/?#]+)(?:\/[^?#\s]*)?$/.exec(q.sourceUrl)?.[1],hosts=q.provider==='mastercard'?['www.mastercard.com','developer.mastercard.com']:['www.visa.com.sg','www.visa.com','usa.visa.com','www.visa.co.uk','developer.visa.com'];requireValue(hosts.includes(host),'fx');
+    const host=/^https:\/\/([^/?#]+)(?:\/[^?#\s]*)?$/.exec(q.sourceUrl)?.[1],hosts=q.provider==='mastercard'?['www.mastercard.com','developer.mastercard.com']:['www.visa.com.sg','www.visa.com','usa.visa.com','www.visa.co.uk','developer.visa.com'];requireValue(hosts.includes(host)||archiveQuote(q),'fx');
     requireValue(typeof q.quotedAt==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(q.quotedAt)&&Number.isFinite(Date.parse(q.quotedAt))&&new Date(q.quotedAt).toISOString()===q.quotedAt,'fx');
    }
   }
@@ -207,7 +211,7 @@ function createExpenseLedger() {
    case 'resolve_rate':{
     fields(p,'quote');const q=p.quote;fields(q,'provider from to date rate1e8 sourceUrl quotedAt');requireValue(Object.keys(q).length===7,'fx');
     fxSnapshot({rate1e8:q.rate1e8,feeBps:0,source:'card-network',date:q.date,quotes:[q]},q.from);requireValue(q.to==='SGD','fx');
-    const age=Date.parse(at)-Date.parse(q.quotedAt);requireValue(Number.isFinite(age)&&age>=-5*60*1000&&age<=36*60*60*1000,'fx');
+    const age=Date.parse(at)-Date.parse(q.quotedAt),archived=archiveQuote(q);requireValue(Number.isFinite(age)&&age>=(archived?0:-5*60*1000)&&(archived||age<=36*60*60*1000)&&(!archived||q.date<=new Date(Date.parse(at)+8*60*60*1000).toISOString().slice(0,10)),'fx');
     const eligible=next.expenses.filter(e=>!e.void&&!e.refundOf&&e.fx?.source==='reference'&&e.fx.pendingCard===q.provider&&e.currency===q.from&&e.date===q.date);
     requireValue(eligible.length>0,'rate_pending');const ids=new Set(eligible.map(e=>e.id)),changed=next.expenses.filter(e=>!e.void&&(ids.has(e.id)||ids.has(e.refundOf)));before=JSON.stringify(changed);
     // Only explicitly provisional snapshots can resolve. Active negative

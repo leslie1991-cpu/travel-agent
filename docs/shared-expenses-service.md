@@ -131,8 +131,9 @@ The shared page requests `getExpenseRates(trip, currency, date, provider)` with
 `provider` equal to `mastercard` or `visa`. It returns only that network's fresh
 FCY-to-SGD quote for the exact requested currency, direction and source date.
 Rates use integer precision (one unit is 0.00000001 SGD per FCY unit). The quote
-retains its official source URL and UTC retrieval timestamp and expires after
-36 hours for new entries. Missing/stale/wrong-provider quotes never substitute
+retains its source URL and UTC retrieval timestamp. Organizer-imported direct
+quotes expire after36hours for new entries; immutable pinned archive quotes
+remain usable for their historical date, with future captures rejected. Missing/stale/wrong-provider quotes never substitute
 the other network. The three-argument RPC and legacy card-average snapshots stay
 compatible for older clients; new entries do not average networks. Final saved
 rates and legacy unmarked snapshots never adopt later defaults. New ECB estimates
@@ -345,3 +346,28 @@ Leslie subsequently selected24-hour refresh. The uploaded helper migrates the
 original six-hour trigger at its next scheduled run; migration execution has not
 yet been observed. Visa JPY’s displayed six-decimal rate and reverse quote match
 the archive; other Visa samples remain pending.
+
+
+## Public archive-rate connection, 6 December 2026
+
+Leslie authorized public rate access and app integration/publication. The isolated
+rate project's version3 now exposes a read-only `PublicRates.gs` endpoint. Requests
+must supply exactly v=1, from, date and provider; only one validated archive row
+from the fixed Rates tab can be returned. No workbook identifiers, Requests,
+editable notes, trip roster or ledger is returned. Unknown/duplicate parameters,
+duplicate keys, estimates/manual rows and invalid provenance return no rate.
+The workbook itself remains private; a Drive sharing attempt was rejected without
+changing permissions. Existing backfill trigger scopes remain unchanged.
+
+The anonymous endpoint and app `fetchSheet` adapter were verified against all six
+4December rows with HTTP200, JSON and Access-Control-Allow-Origin:*. It retains
+original capture time and pinned archive URL, and rounds to the ledger's existing
+1e8 scale. The Rates sheet retains the full original decimal. New expenses and
+pending-estimate refresh first try an existing supplied loader, then this public
+source, then the labelled ECB fallback. The selected network is never averaged.
+Manual overrides and final snapshots stay fixed; resolution preserves recorded
+repayments and audits changed estimated snapshots. The UI labels archive rates.
+
+Code is ready on the rate feature branch. Website publication remains the release
+owner's action; a live endpoint does not establish that the published app uses it.
+Shared authenticated expense saving remains separate and undeployed.

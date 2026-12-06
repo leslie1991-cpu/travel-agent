@@ -1,5 +1,28 @@
 # Current integration status
 
+## Public rates endpoint and app integration, 6 December 2026
+
+Leslie authorized connecting/publishing the app integration and public rate access.
+The isolated Apps Script version3 is deployed with anonymous read access; exact
+source+manifest readback passed. Actual anonymous requests through the new app
+adapter verified all six4December archive rates, HTTP200/JSON, CORS:* and the
+unknown-query privacy rejection. The workbook remains private; the local Drive
+sharing write was rejected and did not change permissions. This endpoint exports
+only a selected validated rate, not Requests, arbitrary notes or ledger data.
+
+The UI now tries this source after existing supplied loaders, before ECB, for
+new expenses and pending estimates. Pinned archive quotes retain original source
+and capture time without a36-hour historical expiry. Manual/final rates and
+recorded repayments remain fixed. Archive attribution is displayed. All67 engine,
+97 DOM,47 backfill and54 public-service checks pass, alongside rate/service/schema
+and docs tests. Independent integration review found a future-timestamp parity
+issue; it was fixed and regression-covered. No rendered-browser claim.
+
+Website integration is prepared on feat/trip-card-rate-capture for the release
+owner; actual Cloudflare publication is pending. The public rate endpoint is live.
+Authenticated shared expense saving remains undeployed. Daily trigger migration
+and new MYR Dec5/6 row writes have not yet been observed.
+
 ## Automatic MYR and trip-window rate requests, 6 December 2026
 
 Leslie requested daily MYR→SGD collection, including the missing5December,
