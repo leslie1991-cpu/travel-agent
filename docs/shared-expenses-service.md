@@ -132,8 +132,9 @@ The shared page requests `getExpenseRates(trip, currency, date, provider)` with
 `provider` equal to `mastercard` or `visa`. It returns only that network's fresh
 FCY-to-SGD quote for the exact requested currency, direction and source date.
 Rates use integer precision (one unit is 0.00000001 SGD per FCY unit). The quote
-retains its official source URL and UTC retrieval timestamp and expires after
-36 hours for new entries. Missing/stale/wrong-provider quotes never substitute
+retains its source URL and UTC retrieval timestamp. Organizer-imported direct
+quotes expire after36hours for new entries; immutable pinned archive quotes
+remain usable for their historical date, with future captures rejected. Missing/stale/wrong-provider quotes never substitute
 the other network. The three-argument RPC and legacy card-average snapshots stay
 compatible for older clients; new entries do not average networks. Final saved
 rates and legacy unmarked snapshots never adopt later defaults. New ECB estimates
@@ -229,3 +230,145 @@ Failed lookups leave manual entry available without relabelling an old rate as f
 Only currency/date are sent to this public API, with no ledger or participant data.
 No API credential, Apps Script deployment or owner-staged card import is needed
 for this reference fallback. Real rendered-browser operation remains unverified.
+
+## Public rate-source research, 6 December 2026
+
+This is evaluated research, not an installed provider or a deployed Rates sheet.
+The initial direct consumer-route Apps Script test returned Mastercard403,
+Visa403 and ECB200. Normal requests for both calculator pages also encounter
+security responses. The current Mastercard public route differs from the old
+settlement endpoint, but a normal request to the corrected route also returned403.
+These observations establish rejected automated requests, not the networks'
+complete access policy or a guarantee that a browser collector will work.
+
+### How other implementations collect rates
+
+- [cary17/daily-exchange-rates](https://github.com/cary17/daily-exchange-rates)
+  publishes dated normalized JSON, provenance metadata and archived responses.
+  Its [Mastercard run](https://github.com/cary17/daily-exchange-rates/actions/runs/47575742044)
+  on5Dec and [Visa run](https://github.com/cary17/daily-exchange-rates/actions/runs/47585777640)
+  on6Dec succeeded. Actual dated output was separately inspected; a green job
+  alone is not rate validation. Its collectors include browser/advanced edge
+  handling; do not copy protection-bypass mechanisms.
+- [ForexRadar's Mastercard collector](https://github.com/avishj/ForexRadar/blob/main/backend/mastercard-client-batch-v2.js)
+  automates the calculator in Playwright and observes network responses.
+  Recent code and datasets exist, but its6Dec contract/data workflows failed;
+  no claim is made about which provider caused those failures.
+- [exchange-rate-tracer](https://github.com/chouex/exchange-rate-tracer/blob/main/currency.py)
+  uses consumer JSON interfaces and archives selected currencies. Its billing
+  currency is MOP, so those rates cannot substitute for actual SGD quotes.
+- [best_rates](https://github.com/anxkhn/best_rates) describes browser fingerprint
+  impersonation; its archive uses INR billing and its last push was5July2026.
+  This is evidence of a method other developers use, not an approved collector
+  to run or a source for SGD rates.
+- Old wrappers such as
+  [MasterCardCurrencyRate](https://github.com/wpgger/MasterCardCurrencyRate)
+  demonstrate the old settlement interface. Their existence does not show it
+  still accepts ordinary server requests today.
+
+### Verified third-party archive coverage
+
+Both pinned4Dec files were retrieved successfully from data commit
+`e31b516ec8961465e2d1e2567687f56ad171b98f`:
+[Mastercard](https://raw.githubusercontent.com/cary17/daily-exchange-rates/e31b516ec8961465e2d1e2567687f56ad171b98f/history/2026/12/mastercard/2026-12-04.json)
+and [Visa](https://raw.githubusercontent.com/cary17/daily-exchange-rates/e31b516ec8961465e2d1e2567687f56ad171b98f/history/2026/12/visa/2026-12-04.json).
+Each reports `curDate: 2026-12-04`; exact `baseCur: SGD` / `transCur` rows contain
+SGD per one foreign unit, before the per-expense processing fee:
+
+| Foreign unit | Mastercard | Visa |
+| --- | ---: | ---: |
+| JPY | 0.0080919 | 0.0080906432 |
+| CNY | 0.1946365 | 0.1945998746 |
+| MYR | 0.3114231 | 0.3114897616 |
+
+[Mastercard provenance](https://raw.githubusercontent.com/cary17/daily-exchange-rates/data/metadata/history/2026/12/mastercard/2026-12-04.json)
+reports retrieval4Dec22:32UTC and matching requested/response dates. Independent
+inspection of the selected JPY/SGD record in
+[raw shard05](https://raw.githubusercontent.com/cary17/daily-exchange-rates/data/raw/history/2026/12/mastercard/2026-12-04.parts/shard-05.json)
+found archived HTTP200, zero-fee request, response `fxDate: 2026-12-04`,
+`conversionRate: 0.0080919` and JPY1000→SGD8.0919000.
+[Visa provenance](https://raw.githubusercontent.com/cary17/daily-exchange-rates/data/metadata/history/2026/12/visa/2026-12-04.json)
+reports4Dec00:40UTC, SGD billing, the exact three transaction currencies and fee0.
+Visa raw per-pair parity and live official calculator parity remain unverified.
+Never obtain the requested direction by taking the reciprocal of another pair.
+
+These are third-party archives of claimed network-origin rates, not direct
+quotes independently obtained by this app. The project README licenses collector
+code under AGPL but explicitly excludes original network data from that code
+license; original source conditions remain. Do not imply unconditional data
+redistribution rights. Extract only rate/provenance fields; full archived HTTP
+metadata may contain unnecessary header/cookie material.
+
+### Official API distinctions
+
+[Mastercard Standard Currency Conversion Calculator](https://www.postman.com/mastercard/mastercard-developers/collection/vm9iy9y/mastercard-standard-currency-conversion-calculator-api)
+is an authenticated API distinct from Cross-Border Services dealable FX. Personal
+production eligibility, cost and historical calculator parity remain unverified.
+
+[Visa getting-started](https://developer.visa.com/capabilities/foreign_exchange/docs-getting-started)
+permits independent developers to use the standard API subject to production
+review. However, the [reference catalog](https://developer.visa.com/capabilities/foreign_exchange/reference)
+marks standard FX.100 v1/v2 public and Enhanced FX.101 restricted. Historical
+`asOfDate`/365-day access belongs to Enhanced; do not promise it from a standard
+personal account. Public v1/v2 schemas do not expose that historical parameter.
+[Production onboarding](https://developer.visa.com/pages/going-live) and
+[authentication](https://developer.visa.com/pages/working-with-visa-apis/two-way-ssl)
+require setup; no specific production price or Enhanced personal entitlement was
+verified. Sandbox responses do not establish real historical rates.
+
+### Recommended next experiment
+
+Evaluate an attributed archive adapter for the proposed shared Google Rates
+sheet: fetch only needed dates, validate exact network/pair/date/zero-fee metadata,
+retain pinned archive revision/digest and original decimal precision, and cache
+confirmed rows. Match a sample from each network to Leslie's working official
+calculator before accepting the archive as a financial source. Mark the source
+as a third-party archive; do not pass an archive URL off as direct official
+retrieval. Missing rows retain separately labelled ECB estimates. Manual overrides
+stay fixed. No archive-backed automatic expense resolution has been activated.
+
+
+## Standalone Rates-sheet backfill
+
+[The package](../website/rate-sheet/README.md) prepares an isolated Rates workbook
+and demand-driven daily backfill. Leslie's6Dec Google execution successfully
+retrieved all six archived observations, saved six rates and returned the new
+workbook URL and schedule. Code readback matches exactly; Drive metadata and
+permissions independently verify the workbook is owned by Leslie and unshared.
+Local cell-read/export operations are unavailable, so independent cell inspection
+and a separate trigger listing are not claimed. The first scheduled execution
+has not yet been observed. All28 mocked checks and actual pinned response/parser
+checks pass. Mastercard's three4Dec values match Leslie's official calculator
+samples; Visa comparison remains pending. No app-to-sheet adapter or automatic
+ledger resolution from this source is activated by the standalone setup. The
+existing official-import contract is unchanged.
+
+Leslie subsequently selected24-hour refresh. The uploaded helper migrates the
+original six-hour trigger at its next scheduled run; migration execution has not
+yet been observed. Visa JPY’s displayed six-decimal rate and reverse quote match
+the archive; other Visa samples remain pending.
+
+
+## Public archive-rate connection, 6 December 2026
+
+Leslie authorized public rate access and app integration/publication. The isolated
+rate project's version3 now exposes a read-only `PublicRates.gs` endpoint. Requests
+must supply exactly v=1, from, date and provider; only one validated archive row
+from the fixed Rates tab can be returned. No workbook identifiers, Requests,
+editable notes, trip roster or ledger is returned. Unknown/duplicate parameters,
+duplicate keys, estimates/manual rows and invalid provenance return no rate.
+The workbook itself remains private; a Drive sharing attempt was rejected without
+changing permissions. Existing backfill trigger scopes remain unchanged.
+
+The anonymous endpoint and app `fetchSheet` adapter were verified against all six
+4December rows with HTTP200, JSON and Access-Control-Allow-Origin:*. It retains
+original capture time and pinned archive URL, and rounds to the ledger's existing
+1e8 scale. The Rates sheet retains the full original decimal. New expenses and
+pending-estimate refresh first try an existing supplied loader, then this public
+source, then the labelled ECB fallback. The selected network is never averaged.
+Manual overrides and final snapshots stay fixed; resolution preserves recorded
+repayments and audits changed estimated snapshots. The UI labels archive rates.
+
+Code is ready on the rate feature branch. Website publication remains the release
+owner's action; a live endpoint does not establish that the published app uses it.
+Shared authenticated expense saving remains separate and undeployed.

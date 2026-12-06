@@ -663,6 +663,121 @@ This change is in the local batch at http://127.0.0.1:8082/china/; no deployment
 
 # Current integration status
 
+## Public rates endpoint and app integration, 6 December 2026
+
+Leslie authorized connecting/publishing the app integration and public rate access.
+The isolated Apps Script version3 is deployed with anonymous read access; exact
+source+manifest readback passed. Actual anonymous requests through the new app
+adapter verified all six4December archive rates, HTTP200/JSON, CORS:* and the
+unknown-query privacy rejection. The workbook remains private; the local Drive
+sharing write was rejected and did not change permissions. This endpoint exports
+only a selected validated rate, not Requests, arbitrary notes or ledger data.
+
+The UI now tries this source after existing supplied loaders, before ECB, for
+new expenses and pending estimates. Pinned archive quotes retain original source
+and capture time without a36-hour historical expiry. Manual/final rates and
+recorded repayments remain fixed. Archive attribution is displayed. All67 engine,
+97 DOM,47 backfill and54 public-service checks pass, alongside rate/service/schema
+and docs tests. Independent integration review found a future-timestamp parity
+issue; it was fixed and regression-covered. No rendered-browser claim.
+
+Website integration is prepared on feat/trip-card-rate-capture for the release
+owner; actual Cloudflare publication is pending. The public rate endpoint is live.
+Integration commit324f380 is pushed and the feature branch is clean. Automatic
+handoff to the old and continuation owner threads failed with context-budget and
+active-writer errors; no deployment receipt was obtained. A fresh owner turn can
+integrate324f380 from PR15 without repeating Google setup.
+Authenticated shared expense saving remains undeployed. Daily trigger migration
+and new MYR Dec5/6 row writes have not yet been observed.
+
+## Automatic MYR and trip-window rate requests, 6 December 2026
+
+Leslie requested daily MYR→SGD collection, including the missing5December,
+and other supported currencies from one day before trip start through one day
+after trip end, inclusive. Both networks are requested; dates after today wait.
+The isolated Rates package now generates these requests on every daily run,
+catches missed dates and deduplicates overlaps with explicit Requests. It reads
+the published Sheet-derived trip catalog each run using the existing expense
+UI timezone/currency mapping. Unpublished source changes wait for catalog
+publication. A catalog failure reports tripPolicyPending while MYR/manual
+requests continue. Historical archive/manual rows remain fixed.
+
+The actual public catalog was read on6December: China25Dec–1Jan gives CNY
+24Dec–2Jan; Japan5–15Mar gives JPY4–16Mar. Penang remains covered by daily
+MYR. No trip source or expense ledger was edited. The isolated Google project source was uploaded and read back exactly. All47
+mocked acceptance checks, Apps Script grammar, docs and independent review pass.
+The existing installed trigger will execute this source on its next run; no new
+Google execution or added rate rows have yet been observed. To collect immediately,
+run backfillRequestedRates in that existing project. No new scopes are required.
+
+## Daily rate backfill preference and Visa JPY sample, 6 December 2026
+
+Leslie selected a24-hour backfill interval. Uploaded and read back the daily
+schedule helper in the isolated project. The existing six-hour trigger will
+replace this project’s own backfill triggers with one24-hour trigger on its next
+execution; it creates the replacement before removing old triggers and preserves
+unrelated handlers. No new user action or permission is needed. Actual trigger
+migration has not yet been observed; the earlier six-hour setup remains the
+last directly evidenced schedule until that execution. All32 mocked acceptance
+checks and Apps Script grammar pass.
+
+Leslie’s Visa JPY sample displays0.008091 and reciprocal123.599567, both matching
+the archive0.0080906432 rounded to six decimal places. This validates displayed
+precision, not every archived digit. New matching rows get that precise label;
+existing archived rate rows remain untouched by the daily-schedule change. Other
+Visa pair comparisons and app-to-sheet connection remain pending.
+
+## Shared Rates-sheet backfill activated, 6 December 2026
+
+Leslie ran setupRatesSheet in Google at16:37–16:38SGT and supplied its complete
+successful execution log. Apps Script fetched all six pinned archive observations,
+then reported updated6/pending0, the new workbook URL and an every-six-hours
+schedule. Its write/readback checks completed before the successful return.
+The deployed test-project HEAD was independently reread and matches Code.gs.
+Drive metadata confirms the actual Exchange Rates workbook exists, is owned by
+Leslie, is not trashed or shared, and its permission list contains only its owner.
+Direct cell reads/export via the local connection returned403 (Sheets API disabled;
+Drive export also refused), so no independent cell-read or trigger-list inspection
+is claimed beyond the verified source and real setup execution result.
+
+The standalone package seeds only4Dec JPY/CNY/MYR for Mastercard and Visa.
+All three Mastercard values match Leslie's official calculator samples; the pasted
+blank fee field does not itself confirm fee0, which is checked separately through
+archive metadata. Visa remains Awaiting calculator comparison. Needed requests
+are grouped by network/date; future dates wait, historical archive/manual rows
+stay fixed, and missing archives use labelled ECB estimates. The real setup run
+installed the six-hour scheduled backfill; its first scheduled execution has not
+yet been observed. No need to grant local API access merely to repeat setup.
+
+Independent review approved the bounded prototype after sample-label, manual-row
+and edit-drift repairs. All28 mocked acceptance checks, Apps Script grammar and
+documentation checks pass on Node24. Actual pinned archive/provenance responses
+also pass the local parser. Raw logs, workbook identifier and access evidence stay
+in private local state. No trip workbook, expense ledger, shared feed or production
+website changed. The app-to-Rates-sheet connection is still pending.
+
+## Official rate-source research, 6 December 2026
+
+The isolated Apps Script probe ran under Leslie’s authorization: Mastercard403,
+Visa403, ECB200 (4Dec JPY/SGD0.0080494). Further research found current
+consumer request implementations and cary17’s maintained third-party archive
+with actual4Dec Mastercard/Visa JPY,CNY,MYR→SGD rows. Selected Mastercard
+raw response metadata confirms pair, date and fee0; Visa live/raw parity remains
+unverified. The corrected current Mastercard endpoint still returned403 to a
+normal request. See shared-expenses-service.md for exact sources and evaluated
+values, official API distinctions and archive provenance/licensing limits.
+No Rates sheet or archive adapter is installed; no official direct quote was
+retrieved by this app. Proposed next experiment is an attributed archive feed
+with an official-calculator sample comparison before source acceptance.
+
+## Compact settlement and payment-history rows, 6 December 2026
+
+Settlement suggestions and payment history place names, amount and date inline.
+Reduced row padding and shared compact action sizing shorten both lists while
+preserving readable wrapping, payer routing, recording and reversal controls.
+All95 expense DOM workflows and design/bilingual checks pass on Node24.
+Local preview refreshed; no browser verification or deployment is claimed.
+
 ## Compact expense rows and day dividers, 6 December 2026
 
 Expense worker follow-up places description, payer and original amount inline

@@ -819,10 +819,10 @@
 .expense-breakdown dd{margin:0;text-align:end;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;max-width:55%}
 .expense-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
 .expense-empty{padding:20px 12px;text-align:center}
-.expense-transfer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.expense-transfer{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}
 .expense-transfer p{margin:0;min-width:0;overflow-wrap:anywhere;font-size:var(--text-support)}
-.expense-transfer p>span{display:block;color:var(--muted);margin-top:4px}
-.expense-transfer button{flex:none;max-width:42%}
+.expense-transfer p>span{display:inline;color:var(--muted);font-variant-numeric:tabular-nums}
+.expense-transfer button{flex:none;max-width:42%;min-height:var(--action-size-dense);padding:var(--compact-action-pad-block) var(--compact-action-pad-inline);font-size:var(--text-label)}
 .expense-tools{margin-top:20px;padding:12px}
 .expense-history{padding-inline-start:20px;font-size:var(--text-label);color:var(--muted);overflow-wrap:anywhere}
 .expense-dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:16px;margin:auto;border:1px solid var(--border);border-radius:16px;background:var(--paper);color:var(--ink);overflow:auto}

@@ -32,6 +32,22 @@ function splitInputs(f){return [...f.dialog().querySelectorAll('[name^="split_"]
 function assertPercentageTotal(f){const inputs=splitInputs(f),values=inputs.map(node=>Math.round(Number(node.value)*100));assert.equal(values.reduce((n,v)=>n+v,0),10000);for(const input of inputs){const output=f.dialog().querySelector('[data-split-output="'+input.name.slice(6)+'"]');assert.ok(output);assert.equal(output.textContent,Number(input.value).toFixed(2)+'%');}assert.match(f.dialog().querySelector('[data-split-total]').textContent,/100\.00%/);return Object.fromEntries(inputs.map(node=>[node.name.slice(6),Number(node.value)]));}
 
 (async()=>{
+await test('public stored rates populate each network, preserve archive attribution and freeze the saved expense',async()=>{
+ const requests=[],f=await fixture();try{
+  f.w.EmilieExpenseRates.fetchSheet=async(from,date,provider)=>{requests.push([from,date,provider]);const quote={provider,from,to:'SGD',date,rate1e8:provider==='mastercard'?809190:809064,quotedAt:'2020-01-03T00:00:00.000Z',sourceUrl:'https://raw.githubusercontent.com/cary17/daily-exchange-rates/'+'a'.repeat(40)+'/history/'+date.slice(0,4)+'/'+date.slice(5,7)+'/'+provider+'/'+date+'.json'};return f.w.EmilieExpenseRates.card(from,date,provider,[quote]);};
+  await saveExpense(f,'1000','Public archive expense');f.set('date','2020-01-02',{event:'change'});f.set('currency','JPY',{event:'change'});await wait();await wait();
+  assert.equal(Number(f.dialog().querySelector('[name="fxRate"]').value),0.0080919);assert.match(f.dialog().querySelector('[data-fx-status]').textContent,/archived rate/);
+  await f.click('network','[data-network="visa"]',f.dialog());await wait();await wait();assert.equal(Number(f.dialog().querySelector('[name="fxRate"]').value),0.00809064);await f.submit();
+  const saved=f.ledger().expenses[0];assert.equal(saved.fx.quotes[0].provider,'visa');assert.match(saved.fx.quotes[0].sourceUrl,/raw.githubuser/);assert.match(f.root.textContent,/archived rate/);
+  const count=requests.length;await f.click('edit','[data-id="'+saved.id+'"]');await wait();assert.equal(requests.length,count);f.set('description','Archive description corrected');await f.submit();assert.deepEqual(f.ledger().expenses[0].fx,saved.fx);
+ }finally{f.destroy();}
+});
+await test('missing public network rates keep labelled ECB fallback and manual override fixed',async()=>{
+ let calls=0;const f=await fixture({referenceRates:async(from,date)=>referenceRate(from,date)});try{
+  f.w.EmilieExpenseRates.fetchSheet=async()=>{calls++;return {status:'unavailable',quotes:[]};};await saveExpense(f,'1000');f.set('currency','JPY',{event:'change'});await wait();await wait();
+  assert.equal(calls,1);assert.match(f.dialog().querySelector('[data-fx-status]').textContent,/Estimated ECB/);f.set('fxRate','0.009');await f.submit();assert.equal(f.ledger().expenses[0].fx.source,'manual');assert.equal(f.ledger().expenses[0].fx.rate1e8,900000);
+ }finally{f.destroy();}
+});
 await test('add expense defaults payer from profile and saves only the selected participants',async()=>{
  const f=await fixture({profile:()=> 'blair'});try{assert.match(f.root.textContent,/Saved on this device/);await saveExpense(f);assert.equal(f.dialog().querySelector('[name="payer"]').value,'blair');await f.click('select-none','',f.dialog());f.check('included','alex',true);f.check('included','casey',true);await f.submit();assert.equal(f.dialog(),null);const e=f.ledger().expenses[0];assert.deepEqual(e.allocations,[{personId:'alex',amount:6000},{personId:'casey',amount:6000}]);assert.deepEqual(e.payers,[{personId:'blair',amount:12000}]);assert.match(f.root.textContent,/Synthetic lunch/);}finally{f.destroy();}
 });
