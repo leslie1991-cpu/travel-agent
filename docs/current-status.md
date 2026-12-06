@@ -3,7 +3,8 @@
 Leslie approved removing the wait before the edit form appears. The pencil now
 renders a compact native date/time/duration form immediately from the displayed
 card. A hidden anonymous family bridge loads fresh source/history and checks
-availability in the background. Drafts typed while loading are preserved. Save
+availability in the background. Edited fields are preserved while untouched
+defaults follow fresh source, including clearing a newly unscheduled start. Save
 requires the exact latest checked values and a fresh revision-bound normal source
 transaction; public card data alone never enables writing. Unscheduled/skipped
 cards keep a blank start until explicitly chosen. Meals/rest stay on their day.
@@ -22,7 +23,9 @@ A six-stop/two-date fixture reduces whole-plan checks from 1,442 to 787; local N
 timings are not a measurement of actual Google latency. Fourteen focused Node 24
 suites and 148 served-China-preview pencil DOM cases pass across all eight days,
 both languages and themes, with no source mutation. Browser verification remains
-blocked by device policy. Independent frozen review is pending. Private evidence:
+blocked by device policy. Independent review approved final frozen implementation
+`18ed57c`, including the fresh-default race repair and rejected-save recovery.
+Private evidence:
 `website/.private/quick-editor-20261206/`.
 
 No Google activation, source/history write, push or website publication occurred.
