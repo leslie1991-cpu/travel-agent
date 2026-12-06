@@ -1,3 +1,12 @@
+## Expense rates README, 6 December 2026 - documentation only
+
+Expanded `website/rate-sheet/README.md` with app usage, archive/ECB attribution,
+pending-rate checks, fixed-rate and repayment preservation, device storage and
+existing-installation guidance. Linked it from the root and website READMEs and
+corrected their stale expense/editor availability summaries. No application,
+Google setup or source change. Documentation is committed locally; no production
+push or deployment is needed for this request.
+
 ## Rates integration, 6 December 2026 - verified live
 
 Leslie explicitly requested integration and deployment of PR15 commit

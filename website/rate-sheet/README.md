@@ -1,4 +1,35 @@
-# Shared exchange-rate sheet
+# Expense rates
+
+The rates integration is live in [Emilie Travel](https://go.emilie-travel.workers.dev/).
+Google setup is complete for the existing installation; using rates does not
+require running setup again or signing in to Google.
+
+## Use in the app
+
+1. Open **Expenses** from the trip menu and add an expense.
+2. Enter the expense date, amount and foreign currency (JPY, CNY or MYR).
+3. Choose **Mastercard** or **Visa**. The app looks up that network's archived
+   rate for the selected date and prefills the SGD conversion.
+4. Check the processing fee, which defaults to **3.25%**, and save. You can enter
+   the rate actually charged instead; a manually entered rate stays fixed.
+
+Available archive quotes display **archived rate**. If the selected rate is
+missing, the app can use a clearly labelled **Estimated ECB** fallback. ECB is
+an indicative estimate and can differ from the card charge. Future dates wait
+for an archived quote.
+
+Estimates marked as waiting for a card rate are checked when Expenses loads.
+Use **Estimated rates pending → Check needed rates** to check again. A matching
+quote updates only those provisional estimates and their linked adjustments.
+Manual and final rates, processing fees, allocations and recorded repayments
+stay fixed. Expenses are currently saved on the device; use JSON export for a
+backup. The public rates endpoint does not provide shared expense storage.
+
+For current availability and verified deployment details, see
+[current status](../../docs/current-status.md). Rates depend on archive coverage;
+successful Google setup does not guarantee a quote exists for every date.
+
+## How it works
 
 A standalone Google Apps Script workbook cache for the trip currencies JPY, CNY
 and MYR, with SGD billing. It reads the published cary17 archive, not the protected
@@ -7,7 +38,10 @@ No itinerary, existing trip spreadsheet, expense ledger or payment is modified.
 This package prepares rate storage/backfill and a public read-only rate service.
 The app adapter is shipped separately through the normal website release.
 
-## Setup
+## Setup for a new installation
+
+These steps are for a new installation. Do not repeat them to use the existing
+live app. Ordinary rate lookups are read-only and need no setup or deployment.
 
 The prepared Google test project already contains this package. Select
 `setupRatesSheet` in its editor and click Run. Google asks for authorization to
@@ -102,6 +136,10 @@ Use Node24:
 ```sh
 node website/rate-sheet/test.cjs
 node website/tests/test-rate-sheet.cjs
+node website/tests/test-public-expense-rates.cjs
+node website/tests/test-expense-rates.cjs
+node website/tests/test-shared-expenses.cjs
+node website/tests/test-shared-expenses-ui.cjs
 ```
 
 Tests cover source/date/direction/fee validation, exact sample labels, immutable

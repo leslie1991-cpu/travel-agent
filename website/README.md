@@ -10,8 +10,12 @@ exact/weighted allocation, multiple payers, refunds and consolidated repayments.
 Device storage is labelled and supports JSON backup export/import. Currency
 balances retain original currency unless a saved rate and fee convert the
 expense into SGD settlement. The fee defaults to 3.25% and can be overridden.
-Official card averages require both fresh quotes; provider automation is not
-active. The ledger never changes the existing finance query.
+New foreign expenses select Mastercard or Visa and look up the selected network's
+archived rate through the existing public read-only service. Missing quotes can
+use an explicitly labelled ECB estimate; manual and final rates stay fixed.
+Legacy card-average snapshots remain supported. See the
+[expense rates README](rate-sheet/README.md) for usage, fallback and maintenance.
+The ledger never changes the existing finance query.
 The importer embeds `src/shared-expenses.js` and `src/shared-expenses-ui.js` in
 each generated page; there are no additional hosted script dependencies.
 

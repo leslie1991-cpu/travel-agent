@@ -18,6 +18,8 @@ trip.
   days/widgets, completed fixes and outstanding source gaps.
 - [Documentation guide](docs/README.md): architecture, feature contracts and
   supporting records.
+- [Expense rates guide](website/rate-sheet/README.md): Mastercard/Visa archive
+  lookup, estimated fallback, fixed rates and maintenance.
 - [AGENTS.md](AGENTS.md) and [instruction ownership](docs/instruction-authority.md):
   instructions for agents and contributors.
 
@@ -106,9 +108,9 @@ wrangler.jsonc             Cloudflare static-asset deployment configuration
 ## Status and publication
 
 The public site serves Japan, China and the Penang draft. Feature availability
-still depends on prepared source data and activated services. Real-trip immediate
-itinerary editing remains disabled; blank Penang sections do not imply missing
-renderer features. Consult the status and quality-review links before claiming
+still depends on prepared source data and activated services. The in-page family
+editor is active; see current status for its verified scope. Blank Penang sections
+do not imply missing renderer features. Consult the status and quality-review links before claiming
 full integration or discrepancy-free content.
 
 Tests do not establish Google deployment, a real acknowledged save or rendered
