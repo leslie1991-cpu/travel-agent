@@ -83,7 +83,7 @@ assert.ok(auditBilingual(data, broken).findings.some(item => item.trip === 'exam
   'Audit must catch language-dependent duplicate flight cards');
 assert.throws(() => auditBilingual(data, template.replace('const title=dayTitle(entry,true);', 'const title=day.title;')),
   /Configured title absent/, 'Audit must catch the overview discarding configured title translations');
-const brokenTimes = template.replace("label=label.trim().split(/([–-])/).map(clock).join('');", '');
+const brokenTimes = template.replace("label=String(label??'').trim().split(/([–-])/).map(clock).join('');", '');
 assert.notEqual(brokenTimes, template);
 assert.ok(auditBilingual(data, brokenTimes).findings.length, 'Audit must catch 12/24-hour language-dependent time-pill structure');
 

@@ -1,3 +1,31 @@
+## Explicit coordinated deployment, 6 December 2026 - in progress
+
+Leslie requested deploy. The full Node 24 release wrapper passes all 137
+regressions. Its initial bilingual failure was an outdated mutation target after
+the shared time formatter gained null-safe input handling; the test now mutates
+the actual formatter and retains its structural parity assertion. Reviewed UI
+implementation remains unchanged. All previous owner commits are retained and
+fresh origin inspection found no upstream divergence.
+
+Five Google deployments are staged from their exact live versions: owner45,
+family67, feed48, quiz13 and food7. Only the ten required embedded module bodies,
+editor HTTP parser/family entrypoint/HTML, and public package probes are changed;
+private files, manifests, properties, source pins and original project heads stay
+intact. Staging preserves each service's existing expense schema/ownership support;
+it does not introduce an expense schema migration. Independent staged replay checks
+are required before activation. Backups and receipts are private under
+`website/.private/quick-editor-release-20261206/`.
+
+Activate compatible downstream validators first, publish and verify the website,
+then activate updated owner/family writers. Do not allow an unschedule write before
+all readers and the supporting website are ready. Seven existing scheduling records
+remain, source `0b8883c5699b9e483eb6cf3ed30b306b1290563a5264437fb24962db0f71827e`
+and public revision `83f92e7eb289c6dfda6abb488e0e0a6b44ae1c1fc66a04d4eace772d116e7cd8`
+are freshly accepted; quiz/lunch/dinner reads pass. No source/history changes are
+part of this release. Browser verification remains unavailable under device policy.
+Older open website tabs need refreshing after publication. Cloudflare native Git
+integration remains the sole website deployment trigger; do not create a duplicate.
+
 ## Immediate pencil form and background availability, 6 December 2026 - local only
 
 Leslie approved removing the wait before the edit form appears. The pencil now
