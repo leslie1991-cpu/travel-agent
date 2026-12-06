@@ -1,3 +1,46 @@
+## China day-card booking labels, 6 December 2026 — source saved; code pending
+
+Corrected all 20 missing active CN4 day-guide booking statuses in the registered
+China source: 12 public walks/shopping stops need no booking, Kinmen/Tulou need
+bookings, and six venue cards have specific ticket-purchase/check labels rather
+than invented advance-reservation requirements. East Street shopping and the
+planned Shangxiahang public-lane walk now carry No booking required / 无需预订.
+The seven main checklist arrangements and their priorities remain unchanged.
+
+The independently reviewed source cutover wrote only Attractions!A1:AB380 and
+Source layout!A1:B114, plus the existing Registry Service routes!E3 manifest pin.
+Twenty Guide Booking rows and one minimal guide parent were added; every other
+source field, formula, finance value, protection and all seven scheduling-history
+records were preserved. Fresh source readback and the public feed match the exact
+reviewed candidate (public revision `a502ec906534a109f424df38156545de6c4cf58fcff8fc3740ab5facbf2a5a82`).
+The physical formatted source revision is `25bbd20dc4c59ec2b884a887863a114f4a8dd9140ca29f59df23ccea964b15fe`;
+its difference from the logical candidate reflects numeric/string card-order
+transport, with independently identical public and full-source projections.
+
+Owner and family edit gates were restored exactly. Read-only getEditor succeeds
+for both identities against the current source with seven history records; no
+fake scheduling save was created. Quiz/lunch/dinner catalogs and fingerprints
+remain exact. Temporary owner/feed deployments were restored to v68/v63 and their
+original HEAD bytes, including the feed's pre-existing divergent undeployed HEAD;
+anonymous family v69 was unchanged. Independent fresh REST reads verify exact
+deployment configs, deployed code and original HEAD bytes; the actual cutover
+and preservation audit is approved. No full private results-count audit or real
+scheduling save is claimed.
+
+Shared renderer aliases for the six ticket-specific captions remain local until
+the next authorized website publication; production code is still `cc0b46f`.
+All 139 Node24 regressions and the release wrapper passed before the follow-up
+status-only guide disclosure correction. That bounded correction has focused
+English/Chinese renderer coverage and preserves unknown status/closure prose.
+Final affected DOM checks pass for 32 day/language/theme cases and all 80
+caption assertions, including the status-only evening guide. Actual served
+client refresh now reads the exact accepted Google feed and shows No booking
+required for East Street/Shangxiahang in both languages. Six ticket-specific
+captions still require the pending shared renderer release. Browser geometry
+remains unverified because device policy blocks remote debugging. Publication remains batched under
+the standing rule; no new production push has occurred. Private receipts:
+`website/.private/cn4-booking-labels-20261206/` (excluded from Git).
+
 ## PR15 rates publication and observed backfill, 6 December 2026 — live
 
 Leslie requested PR15 branch `feat/trip-card-rate-capture`, implementation

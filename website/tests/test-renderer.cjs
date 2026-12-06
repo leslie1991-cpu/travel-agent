@@ -90,6 +90,9 @@ function renderer(functions, additions = {}, language = 'en') {
    assert.equal(JSON.stringify(stop),original,'Bilingual booking metadata remains unchanged');
   }
   for(const stop of [{optional:true},{guide:{visitorInfo:{referenceAdultAdmissionCNY:0}}},{guide:{bookingInfo:{status:'optional'}}}])assert.equal(ctx.stopBookingCaption(stop,'2099-01-02'),expected[3]);
+  for(const [status,en,zh]of [['ticket_required','Ticket required','须购票'],['garden_ticket_required','Garden ticket required','花园须购票'],['check_entry_ticket','Check entry ticket','核实入场票'],['check_ticket_coverage','Check ticket coverage','核实门票范围']]){
+   for(const value of [status,[en,zh]])assert.equal(ctx.stopBookingCaption({guide:{bookingInfo:{status:value}}},'2099-01-02'),language==='en'?en:zh,'Ticket purchase/check is distinct from an advance booking');
+  }
   // Similarly named checklist items are not evidence of a canonical binding.
   tripData.sections.bookingChecklist.items=[{id:'other',name:['Temple','寺庙'],date:'2099-01-02',status:'confirmed'}];
   assert.equal(ctx.stopBookingCaption({title:'Temple'},'2099-01-02'),expected[3]);
@@ -1827,6 +1830,20 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.doesNotMatch(rendered,/Research status|资料核实状态/);
   assert.equal(ctx.attractionGuide({verification:guide.verification,researchStatus:guide.researchStatus}),'','Audit-only guides create no empty disclosures');
   assert.equal(ctx.attractionGuide({}), '','Empty guides add no controls');
+  const bookingOnly={status:pair('No booking required','无需预订'),checked:'2099-01-01',source:'https://example.org/admission'};
+  const bookingOnlyBefore=JSON.stringify(bookingOnly);
+  assert.equal(ctx.attractionGuide({bookingInfo:bookingOnly}),'','Status/check-date-only booking metadata adds no disclosure because the timeline already shows status');
+  const distinctStatus=pair('Passport verification at the ticket counter','须在售票处核验护照');
+  assert.match(ctx.attractionGuide({bookingInfo:{status:distinctStatus,checked:'2099-01-01'}}),language==='en'?/Passport verification at the ticket counter/:/须在售票处核验护照/,'Unrecognized status prose retains distinct visitor information');
+  assert.match(ctx.attractionGuide({bookingInfo:{status:'partial_closure',checked:'2099-01-01'}}),language==='en'?/Partial closure/:/部分关闭/,'Closure status is not mistaken for a repeated booking caption');
+  assert.equal(ctx.practicalInfo('Check',{checked:'2099-01-01'}),'','A check date alone is not visitor content');
+  const usefulBooking={...bookingOnly,notes:pair('Collect tickets at the east entrance','到东门取票'),referenceTotal:30,currency:'CNY',bookingCheckDate:'2099-01-02',bookingChannel:pair('Official ticket office','官方售票处')};
+  const usefulBefore=JSON.stringify(usefulBooking),useful=ctx.attractionGuide({bookingInfo:usefulBooking});
+  assert.match(useful,language==='en'?/Collect tickets at the east entrance/:/到东门取票/);
+  assert.match(useful,language==='en'?/Official ticket office/:/官方售票处/);assert.match(useful,/2099-01-02/);assert.match(useful,/30\.00/);
+  assert.doesNotMatch(useful,/No booking required|无需预订/,'Useful booking details do not repeat the timeline status');
+  assert.match(useful,/2099-01-01/,'Check date remains attached to useful booking details');
+  assert.equal(JSON.stringify(bookingOnly),bookingOnlyBefore);assert.equal(JSON.stringify(usefulBooking),usefulBefore,'All booking metadata and source URLs remain unchanged');
   const partial=ctx.attractionGuide({facts:guide.facts});
   assert.equal((partial.match(/class="guide-section"/g)||[]).length,1,'Only populated sections appear');
  }

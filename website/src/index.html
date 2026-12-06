@@ -3626,7 +3626,7 @@ function guidePrice(label,amount,currency){
  const price=new Intl.NumberFormat(local('en-SG','zh-CN'),{style:'currency',currency}).format(amount);
  return '<p>'+label+' · '+esc(price)+'</p>';
 }
-function practicalInfo(label,info){
+function practicalInfo(label,info,{omitStatus=false}={}){
  if(!info)return '';
  const date=info.bookingCheckDate?'<p>'+local('Check booking on','查看预订日期')+' · <time datetime="'+
   esc(info.bookingCheckDate)+'">'+esc(info.bookingCheckDate)+'</time></p>':'';
@@ -3643,10 +3643,14 @@ function practicalInfo(label,info){
  ].join('');
  const window=Number.isInteger(info.bookingWindowDays)?'<p>'+local('Booking window','预订窗口')+' · '+esc(info.bookingWindowDays)+local(' days',' 天')+'</p>':'';
  const status=info.status==='pending'?local('Pending','待预订'):info.status==='partial_closure'?local('Partial closure','部分关闭'):text(info.status);
+ const normalizedStatus=String((Array.isArray(info.status)?info.status[0]:info.status)??'').trim().toLowerCase().replace(/\s+/g,'_');
+ const repeatedStatus=omitStatus&&['confirmed','confirmed_paid','confirmed_unpaid','booked','prepaid','paid','cancelled','partial','pending_confirmation',
+  'garden_ticket_required','ticket_required','check_entry_ticket','check_ticket_coverage','not_required','no_booking_required','booking_not_required','booking_required','not_booked'].includes(normalizedStatus);
  const closure=info.closureStart||info.closureEnd?'<p class="closure-warning">'+local('Closure','关闭时间')+' · '+
   esc([info.closureStart,info.closureEnd].filter(Boolean).join(' – '))+(info.affected?' · '+esc(text(info.affected)):'')+'</p>':'';
- return '<h4>'+label+'</h4>'+readableParagraph(info.notes)+closure+readableParagraph(info.hours)+
-  readableParagraph(info.admission)+readableParagraph(info.payment)+date+channel+prices+window+readableParagraph(status)+checked;
+ const content=readableParagraph(info.notes)+closure+readableParagraph(info.hours)+
+  readableParagraph(info.admission)+readableParagraph(info.payment)+date+channel+prices+window+(repeatedStatus?'':readableParagraph(status));
+ return content?'<h4>'+label+'</h4>'+content+checked:'';
 }
 function guideShops(shops){
  if(!shops?.length)return '';
@@ -3744,7 +3748,7 @@ function attractionGuide(guide,photoOptions={}){
  const tips=Array.isArray(guide.tips?.[0])?guideList(local('Tips','游览建议'),guide.tips):
   guide.tips?'<h4>'+local('Tips','游览建议')+'</h4>'+readableParagraph(guide.tips):'';
  const visit=practicalInfo(local('Visitor information','参观信息'),guide.visitorInfo)+
-  practicalInfo(local('Booking information','预订信息'),guide.bookingInfo)+tips+guideAlternative(guide.alternative);
+  practicalInfo(local('Booking information','预订信息'),guide.bookingInfo,{omitStatus:true})+tips+guideAlternative(guide.alternative);
  const sections=guideSection(local('Story & context','历史与背景'),story)+guideSection(local('Highlights & photos','亮点与拍照'),highlights)+
   guideSection(local('Food & shops','餐饮与店铺'),food)+guideSection(local('Visit details','参观安排'),visit);
  return readableParagraph(guide.about)+(sections?'<div class="attraction-guide" role="group" aria-label="'+local('Attraction guide','景点指南')+'">'+sections+'</div>':'');
@@ -3814,6 +3818,10 @@ function stopBookingCaption(stop,date){
   else if(statuses.includes('cancelled'))caption=local('Cancelled','已取消');
   else if(statuses.includes('partial'))caption=local('Partially confirmed','部分确认');
   else if(statuses.includes('pending_confirmation'))caption=local('Awaiting confirmation','等待确认');
+  else if(statuses.includes('garden_ticket_required'))caption=local('Garden ticket required','花园须购票');
+  else if(statuses.includes('ticket_required'))caption=local('Ticket required','须购票');
+  else if(statuses.includes('check_entry_ticket'))caption=local('Check entry ticket','核实入场票');
+  else if(statuses.includes('check_ticket_coverage'))caption=local('Check ticket coverage','核实门票范围');
   else if(statuses.every((status,index)=>(items[index].bookingRequired===false&&!['booking_required','waiting_window','pending','not_booked'].includes(status))||['not_required','no_booking_required','booking_not_required'].includes(status)))caption=local('No booking required','无需预订');
   else if(items.some(item=>item.bookingRequired===true)||statuses.some(status=>['booking_required','waiting_window','pending','not_booked'].includes(status)))caption=local('Booking required','需要预订');
  }
