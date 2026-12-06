@@ -1,4 +1,4 @@
-## PR #15 publication, 6 December 2026 — integrated release candidate
+## PR #15 publication, 6 December 2026 — verified live
 
 Leslie explicitly requested publishing PR #15 while preserving pending changes.
 Merged the reviewed worker head `ae6d13884f679ffe6de72ad68a53792de4eafa2d`
@@ -18,10 +18,28 @@ browser capture and unattended automatic collection remain unverified/unfinished
 No API credentials, Google service activation, shared ledger endpoint, personal
 expense writes or new sign-in gate are part of this release. Expenses stay on-device.
 
-Release checks/review and native Git publication are in progress. Browser geometry
-remains unverified under device policy. Production code is still `099d8c7` until
-an exact new live build receipt is verified. Private release evidence belongs in
-`website/.private/pr15-release-20261206/`. Chat 2 producer has no new pending pickup.
+Published reviewed merge `3c3d00f8723c0622fb96f450a2aff7c988144477` with one Git
+push through the native Cloudflare integration. All 131 Node 24 regressions and
+the release wrapper passed; independent review approved the frozen candidate.
+Native build `1a962f79-960d-496c-aedb-f4f127e482e6` succeeded at 08:17:06 UTC.
+The actual public build receipt and all three trip routes match that commit;
+snapshot digest/schema/privacy, four preserved assets and served-client DOM
+expense interactions pass. Read-only quiz prerequisites pass for Japan, China
+and Penang, with no personal saves. Browser geometry remains unverified under
+device policy. Private evidence: `website/.private/pr15-release-20261206/`.
+Historical local/pending labels below are superseded for changes included in this
+release. Chat 2 producer is unchanged with `needsReview: []`.
+
+Cloudflare also recorded separate same-commit build
+`2437b5ee-31d4-464b-973f-c93b6db4d595` as failed at 08:17:33 UTC. Its trigger/error
+remain unverified; it did not replace the verified live release. GitHub's latest
+check hides the successful intended build; use `filter=all` and match build IDs.
+No manual deployment or retry was issued by this chat.
+
+After the reviewed candidate was frozen, the PR branch advanced to `4ee2ecc`
+(compact payment rows and card-rate archive research). That later commit remains
+pending and PR #15 therefore remains open; it was not silently added to this
+tested release. This status-only update is local and is not another deployment.
 The separate skipped-transfer/dotted Add back request still awaits Leslie's
 clarification; no itinerary skip or transfer-state change has been made.
 
