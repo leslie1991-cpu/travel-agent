@@ -141,9 +141,21 @@ their original rate and fee snapshot, so later refreshes cannot change debts.
 [Mastercard calculator](https://www.mastercard.com/us/en/personal/get-support/currency-exchange-rate-converter.html)
 and [Visa Singapore calculator](https://www.visa.com.sg/support/consumer/travel-support/exchange-rate-calculator.html)
 returned HTTP 403 to structured requests during this work. No browser or access
-restriction bypass was attempted. Accessible [Visa developer documentation](https://developer.visa.com/capabilities/foreign_exchange/reference)
-lists `POST /forexrates/v2/foreignexchangerates` as a restricted API. The service
-therefore has no speculative scraper, unauthenticated fetcher or UrlFetch scope.
+restriction bypass was attempted. Further research on 6 December identified
+Mastercard's [Standard Currency Conversion Calculator](https://www.postman.com/mastercard/mastercard-developers/collection/vm9iy9y/mastercard-standard-currency-conversion-calculator-api)
+and [Visa's official getting-started documentation](https://developer.visa.com/capabilities/foreign_exchange/docs-getting-started).
+Visa's page was fetched successfully and explicitly includes independent
+developers, daily/historical data and production access subject to project review.
+This supersedes a blanket claim that Visa FX API access is unavailable. Mastercard's
+official specification returned 401; indexed product documentation supports a
+daily-rate API, but production entitlement and historical coverage are unverified.
+Neither provider has configured production credentials or a verified live quote
+in this app. The next implementation path is authenticated server-side provider
+adapters, validated against the consumer calculators with bank fee 0; cache each
+network separately by currency/date and average only matched verified quotes.
+Apply the app processing fee once. Keep manual official-quote import available
+when a provider is missing. The current service has no speculative scraper,
+unauthenticated provider fetcher or UrlFetch scope.
 
 For verified imports, an organizer calls `importExpenseRates(trip, quotes)` with
 exactly one quote from each provider. Each quote has exactly `provider`
