@@ -1,3 +1,13 @@
+## Less-scrolling design rule saved, 6 December 2026 — local
+
+Saved Leslie's standing preference for less scrolling and better screen fit in
+the canonical website design rules, linked from AGENTS.md and the style guide.
+Prefer compact shared layouts, restrained spacing and inline related metadata;
+preserve readable type, usable controls, natural wrapping and all required
+content. The preceding activity-heading change is the first applied example.
+Documentation only; no new UI, Sheets or service changes, and no deployment.
+External Travel Agent plugin synchronization remains pending/unverified.
+
 ## Compact activity headings, 6 December 2026 — local
 
 Leslie requested the disclosure arrow at the far end and the clock/duration

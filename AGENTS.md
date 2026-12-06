@@ -315,6 +315,10 @@ remain in [STYLE-GUIDE.md](website/STYLE-GUIDE.md); component contracts are inde
 in [the documentation guide](docs/README.md). Apply approved template changes to
 all instances; a new task does not require repeating an existing design approval.
 
+Leslie's standing preference is less scrolling and better use of screen space.
+Follow [fit more useful content on screen](docs/website-design-rules.md#fit-more-useful-content-on-screen)
+for compact shared layouts, natural inline metadata and readable wrapping.
+
 ## Website development scope
 
 This root file is the single repository agent entry point, including `website/`.

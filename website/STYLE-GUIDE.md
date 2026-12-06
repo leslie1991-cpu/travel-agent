@@ -19,6 +19,10 @@ or bypass privacy, preservation or release checks to force consistency.
 
 ## Typography
 
+Follow [the compact screen-space rule](../docs/website-design-rules.md#fit-more-useful-content-on-screen):
+reduce unnecessary height and scrolling through layout, spacing and inline
+metadata while preserving readable type, full content and usable controls.
+
 Use sentence case for ordinary website text, including headings, buttons, labels and booking statuses. Never use ALL CAPS for emphasis or force uppercase with CSS. Preserve official brand capitalization and meaningful acronyms/codes (for example, JI Hotel, SGD, flight numbers and booking references). Format source booking states for display without changing their stored values.
 
 Use the shared system sans-serif stack for every view, including map labels, form controls, and charts. Chinese text uses sans-serif system fallbacks. Define font families once in the `--font-family` token in `src/index.html`. Components inherit the stack. The static travel-atlas artwork uses the same sans-serif family as its country popups and surrounding app controls. Avoid component-specific font families and use explicit size, weight, and line-height properties to preserve that inheritance.

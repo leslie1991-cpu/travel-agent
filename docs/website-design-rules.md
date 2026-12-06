@@ -1,5 +1,27 @@
 # Website design rules
 
+## Fit more useful content on screen
+
+Leslie's standing preference, 6 December 2026: reduce scrolling and make things
+“fit” on screen better wherever practical. Apply this to shared components
+across current and future trips, views, languages and themes.
+
+- Reduce unnecessary card height, empty space, repeated labels and stacked
+  metadata. Keep closely related information on one row when it fits naturally;
+  for example, an activity title beside its clock/duration, with the disclosure
+  arrow at the trailing edge. Keep icons with their labels.
+- Use restrained padding and gaps. Keep essential summary information visible;
+  put longer secondary detail in the existing disclosures without hiding useful
+  actions, missing information or actionable warnings.
+- Let long titles, Chinese text and narrow screens wrap when needed. Preserve
+  readable shared typography, usable touch targets, focus outlines, full content
+  and reserved edit-control space. Do not clip, shrink text, force horizontal
+  scrolling or hide required content to make a card fit.
+- Optimize for fewer unnecessary scrolls, not fitting an entire itinerary into
+  one viewport. Check compact and expanded states at phone and desktop widths;
+  source/DOM checks do not establish actual browser geometry. Existing specific
+  component contracts and accessibility requirements still apply.
+
 ## No blanket planning disclaimers
 
 Do not show “Planning times · opening hours and travel unverified” or its Chinese
