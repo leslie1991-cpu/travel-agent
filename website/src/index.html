@@ -2112,11 +2112,12 @@ function openQuickScheduleEditor(control,record){
  const recovery=document.createElement('button');recovery.type='button';recovery.textContent=local('Open editor','打开编辑器');recovery.hidden=true;
  const undo=document.createElement('button');undo.type='button';undo.textContent=local('Undo / recent edits','撤销／最近修改');undo.hidden=true;
  actions.append(save,cancel,recovery,undo);form.append(actions);dialog.insertBefore(form,frame);frame.hidden=true;
- let source,origin,ready=false,serial=0,validSerial=0,timer,started=false,done=false,touched=false,checkedKey='',requestKey='';
+ let source,origin,ready=false,serial=0,validSerial=0,timer,started=false,done=false,checkedKey='',requestKey='';
+ const touched=new Set();
  const draftKey=()=>JSON.stringify([date.value,start.value,minutes.value]);
  const fieldsValid=()=>/^\d{4}-\d\d-\d\d$/.test(date.value)&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(start.value)&&Number.isSafeInteger(Number(minutes.value))&&Number(minutes.value)>=Number(minutes.min)&&Number(minutes.value)<=1439;
  const queue=()=>{clearTimeout(timer);serial++;validSerial=0;checkedKey='';save.disabled=true;if(started||done)return;if(!ready){status.textContent=local('Loading availability…','正在读取可用时段…');return;}if(!fieldsValid()){status.textContent=local('Choose a start time and duration.','请选择开始时间及所需分钟。');return;}status.textContent=local('Checking this time…','正在检查此时段…');const current=serial;timer=setTimeout(()=>{if(dialog.isConnected&&!started&&!done){requestKey=draftKey();source.postMessage({v:1,type:'check-schedule-time',bridge:token,serial:current,date:date.value,start:start.value,minutes:Number(minutes.value)},origin);}},250);};
- for(const field of [date,start,minutes])field.addEventListener('input',()=>{touched=true;queue();});
+ for(const field of [date,start,minutes])field.addEventListener('input',()=>{touched.add(field);queue();});
  const reveal=()=>{clearTimeout(timer);form.hidden=true;frame.hidden=false;};
  recovery.addEventListener('click',()=>{if(!source&&!started){const target=new URL(frame.src);target.searchParams.delete('bridge');target.searchParams.delete('parent');frame.src=target.href;}reveal();});undo.addEventListener('click',reveal);
  const receive=event=>{
@@ -2129,7 +2130,7 @@ function openQuickScheduleEditor(control,record){
    if(ready||started||done)return;const model=value.editable;
    if(!model||!/^\d{4}-\d\d-\d\d$/.test(model.date)||!(model.start===''||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(model.start))||!Number.isSafeInteger(model.minutes)||model.minutes<1||model.minutes>1439||!Number.isSafeInteger(model.minimumMinutes)||model.minimumMinutes<1||typeof model.canMove!=='boolean')return;
    ready=true;clearTimeout(loadingTimer);recovery.hidden=true;
-   if(!touched){date.value=model.date;start.value=model.start;minutes.value=model.minutes;}
+   for(const [field,value]of [[date,model.date],[start,model.start],[minutes,model.minutes]])if(!touched.has(field))field.value=value;
    if(!model.canMove)date.value=model.date;date.disabled=!model.canMove;minutes.min=String(model.minimumMinutes);
    notesBody.replaceChildren();for(const warning of Array.isArray(value.warnings)?value.warnings.filter(item=>typeof item==='string').slice(0,30):[]){const item=document.createElement('li');item.textContent=warning;notesBody.append(item);}notes.hidden=!notesBody.children.length;
    queue();return;
