@@ -1,3 +1,17 @@
+## Pencil editor popup check, 6 December 2026 — anonymous access verified
+
+Leslie confirmed the pencil opens the working Lunch on the train editor in a
+separate browser window. The shared pencil action is an explicit external link
+(`target="_blank"`) to the source-owned family editor. This window is the existing
+hosting flow, not a sign-in gate. Read-only checks confirm deployed family v43
+uses ANYONE_ANONYMOUS / USER_DEPLOYING. A GET without cookies or authorization
+opens the real Adjust schedule page with HTTP200, without an accounts.google.com
+redirect or unavailable message. Earlier personal Google login is not required.
+Keep family editing open until Leslie explicitly asks to gate it. No code,
+source/service changes, personal schedule save or deployment. Device policy still
+blocks browser interactions; HTTP evidence is private under
+`website/.private/editor-popup-20261206/`.
+
 ## East Street shopping English name, 6 December 2026 — saved and verified
 
 Renamed Dongjiekou shopping to East Street shopping in CN4 `Plan!E10` and the
