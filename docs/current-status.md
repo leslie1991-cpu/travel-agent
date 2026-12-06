@@ -1,3 +1,23 @@
+## In-page schedule editor, 6 December 2026 — local UI; service update prepared
+
+Leslie clarified that editing must open a simple popup inside the trip page,
+without Google login or a separate tab/window. The shared pencil, skip and Add
+back controls now open a compact native dialog around the existing family editor.
+The family endpoint accepts only explicit `embed=1` to permit framing; normal
+standalone and authenticated owner behavior stay intact. Embedded presentation
+shows the selected stop first and keeps acknowledgements, retry/discard recovery
+and Undo available after a save. Source constraints and write implementations
+are unchanged. Popup close refreshes the validated feed, waits for any in-flight
+refresh and avoids focus-based deferral before restoring the pencil's focus.
+
+Renderer, bilingual popup DOM, focused editor/retry, family-package/parser,
+feed and design checks pass under Node 24. Browser geometry, actual keyboard and
+third-party storage behavior remain unverified under device policy. The service
+patch is prepared from exact deployed family v43; the owner head is backed up.
+No schedule/content/history write has been made. Website publication is pending
+the next authorized release; production remains `3c3d00f`. Private evidence:
+`website/.private/inline-editor-20261206/`.
+
 ## PR #15 publication, 6 December 2026 — verified live
 
 Leslie explicitly requested publishing PR #15 while preserving pending changes.

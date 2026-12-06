@@ -29,6 +29,16 @@ try{
  assert.equal(post({v:1,action:'getEditor',trip:'penang'}).error,'operation_failed');assert.equal(state.calls.length,count,'Rejected actions never dispatch');
  state.fail=true;assert.deepEqual(post({v:1,action:'apply',request}),{v:1,ok:false,error:'operation_failed',retrySameRequest:true});assert.ok(!JSON.stringify(post({v:1,action:'getEditor',trip:'china'})).includes('PRIVATE'));
  state.available=false;const page=context.doGet({get parameter(){throw Error('must authorize first');}});assert.ok(page.html.includes('unavailable'));assert.ok(!page.html.includes('private'));
+ // Only explicit embedded family pages allow framing; dispatch and guards stay
+ // identical. Invalid/repeated embed values never reach the source reader.
+ state.available=true;let reads=0,lastTemplate;
+ const output=()=>({title:null,frame:null,setTitle(value){this.title=value;return this;},setXFrameOptionsMode(value){this.frame=value;return this;}});
+ context.HtmlService.XFrameOptionsMode={ALLOWALL:'allowall'};
+ context.HtmlService.createTemplateFromFile=()=>{lastTemplate={evaluate:output};return lastTemplate;};
+ context.editorBook_=()=>{reads++;return {structural:true};};context.editorImmediateEnabled_=()=>true;context.editorImmediateGuard_=()=>{};
+ let rendered=context.doGet({parameter:{trip:'china',stop:'museum',intent:'time',lang:'en',embed:'1'}});assert.equal(rendered.frame,'allowall');assert.equal(lastTemplate.embedded,true);
+ rendered=context.doGet({parameter:{trip:'china'}});assert.equal(rendered.frame,null);assert.equal(lastTemplate.embedded,false);
+ const beforeReads=reads;for(const e of [{parameter:{trip:'china',embed:'0'}},{parameter:{trip:'china',embed:'1',other:'forged'}},{parameter:{trip:'china',embed:'1'},parameters:{trip:['china'],embed:['1','1']}}])assert.match(context.doGet(e).html,/unavailable/);assert.equal(reads,beforeReads);
  // google.script.run bypasses doPost, so every public method independently
  // validates its shape/trip and replaces private implementation errors.
  const direct=vm.createContext({Utilities:{newBlob:text=>({getBytes:()=>Array.from(Buffer.from(text))})}});

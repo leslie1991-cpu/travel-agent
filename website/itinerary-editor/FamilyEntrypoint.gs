@@ -16,10 +16,12 @@ function getImmediateChoices(request){return familyScheduleCall_(function(){retu
 function saveImmediateEditor(request){return familyScheduleCall_(function(){return saveImmediateEditor_(familyScheduleRequest_(request&&request.action&&request.action.kind==='undo'?'undo':'apply',request));});}
 function cancelImmediateEditor(request){return familyScheduleCall_(function(){return cancelImmediateEditor_(familyScheduleRequest_(request&&request.action&&request.action.kind==='undo'?'undo':'apply',request));});}
 function doGet(e) {
+  let embedded=false;
   try {
     editorScheduleAccess_();
     const p=e&&e.parameter||{},all=e&&e.parameters;
-    if(Object.keys(p).some(key=>!['trip','stop','intent','lang'].includes(key))||all&&Object.values(all).some(values=>!Array.isArray(values)||values.length!==1))throw Error('invalid_request');
+    if(Object.keys(p).some(key=>!['trip','stop','intent','lang','embed'].includes(key))||p.embed!==undefined&&p.embed!=='1'||all&&Object.values(all).some(values=>!Array.isArray(values)||values.length!==1))throw Error('invalid_request');
+    embedded=p.embed==='1';
     const trip=p.trip;
     if(typeof trip!=='string'||!/^[a-z][a-z0-9-]{0,79}$/.test(trip))throw Error('invalid_request');
     const properties=editorScheduleAccess_(trip),book=editorBook_(trip);
@@ -29,10 +31,13 @@ function doGet(e) {
     page.initialStop=typeof p.stop==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(p.stop)?p.stop:'';
     page.initialIntent=['time','skip','restore'].includes(p.intent)?p.intent:'time';
     page.initialLang=p.lang==='zh'?'zh':'en';
-    return page.evaluate().setTitle('Emilie Travel · Adjust schedule');
+    page.embedded=embedded;
+    const output=page.evaluate().setTitle('Emilie Travel · Adjust schedule');
+    return page.embedded?output.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL):output;
   }catch(_){
     // Neither Google/source errors nor private configuration reach the browser.
-    return HtmlService.createHtmlOutput('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Emilie Travel</title><p>Schedule editing is unavailable. Please try again later.</p><p>暂时无法调整行程，请稍后再试。</p>');
+    const output=HtmlService.createHtmlOutput('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Emilie Travel</title><p>Schedule editing is unavailable. Please try again later.</p><p>暂时无法调整行程，请稍后再试。</p>');
+    return embedded?output.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL):output;
   }
 }
 function doPost(e) {

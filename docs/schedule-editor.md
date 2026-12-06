@@ -10,6 +10,15 @@ Leslie reaffirmed on 6 December that this access stays open until she explicitly
 asks to gate it again; do not add an automatic expiry or restore sign-in on a
 timer.
 
+On 6 December Leslie clarified the interaction: the pencil opens a compact popup
+inside the trip page, without Google sign-in or a separate tab/window. The shared
+website dialog embeds the existing family editor with `embed=1`; only that family
+HTML response permits framing. The owner route keeps its existing authentication
+and framing defaults. Closing the popup refreshes the normal validated feed and
+restores focus. Opening/closing performs no schedule write. Embedded mode retains
+save acknowledgements, the durable outbox, exact retries and Undo; unavailable
+browser storage continues to block saving safely.
+
 The separate family package runs as the deployment owner with anonymous access,
 in the existing editor project so both deployments share ScriptLock and history.
 The original authenticated deployment remains the administration route. Build
