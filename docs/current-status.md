@@ -1,4 +1,59 @@
-## Booking priority and China booking flags, 6 December 2026 — source saved, UI local
+## PR15 rates publication and observed backfill, 6 December 2026 — live
+
+Leslie requested PR15 branch `feat/trip-card-rate-capture`, implementation
+`324f38038f02ba2d4295c240a90653b99adb7fcd`. Its latest branch status was read
+first; the implementation was already integrated through `efa48d9`, so it was
+preserved without replaying setup or migrations. The pending booking-priority
+batch is also preserved and now published. Production serves
+`cc0b46f5e32877ae0295eaafd044f6ea9b9e2386` at
+https://go.emilie-travel.workers.dev/. One normal production push triggered native
+Cloudflare build `65fd8303-eb69-47cd-bbe8-5c6d0606aa86`; success and the exact
+served commit were verified (build receipt 12:59:29 UTC).
+
+All 139 Node24 regressions and the release wrapper pass. Fresh Google-feed build,
+independent frozen-commit review, live schema/privacy/digest checks, exact renderer
+parity on three routes, four preserved assets, expense DOM smoke and 148 native
+editor DOM cases pass. The actual served China/Penang pages read stored rates
+through the existing anonymous public adapter: both CNY 4 December and MYR 5 December
+network selections work with archive attribution. Synthetic saves remain solely
+in test memory; finalized FX survives description-only edits, and manual-rate
+entry retains its fixed warning. The served Penang page also exercised the real
+missing Mastercard 6 December response and real ECB fallback: its status reads
+“Mastercard pending · Estimated ECB · 2026-12-04 · card rate may differ”. A manual
+0.32 override cleared pending metadata and survived reopening/description edits.
+Read-only quiz client/catalog/protocol/CORS checks pass on all three trips.
+Visual browser verification remains unavailable
+under device policy; DOM checks do not certify geometry.
+
+Collection policy is MYR→SGD daily from 5 December 2026, plus other supported
+currencies from trip start minus one day through trip end plus one day, both
+networks every 24 hours. The actual existing `backfillRequestedRates` function
+was invoked once and observed with before/after workbook readbacks: ten rate rows,
+zero new rows this run, one refreshed ECB-estimate retrieval timestamp and one
+pending selected-network quote. Requests, all archive/manual rows and the original
+single CLOCK trigger identity stayed exact; `RATE_BACKFILL_HOURS` is 24. Four
+policy rows already existed beyond the original six-row baseline, including both
+5 December MYR archive rates (Mastercard 0.3114231; Visa 0.3115346067). They were
+not newly created by this observation run. Automatic clock firing/cadence has
+not itself been observed.
+
+The remaining source gap is Mastercard MYR for 6 December: its stored row is an
+explicit ECB estimate, not a network rate. Visa 6 December is archived. These are
+third-party archives of network-origin rates, not direct official network API
+capture. Selected-network archive priority, labelled ECB fallback, manual/final
+FX, fees and repayments remain preserved. No Google setup was repeated. The
+short-lived owner-only observation helper was removed, the private deployment
+restored to v2 and original HEAD bytes restored exactly; the public read-only
+v3 endpoint remained unchanged. Independent fresh readback confirms cleanup.
+
+Private release and runtime evidence:
+`website/.private/rates-final-release-20261206/` (excluded from Git).
+Chat 2 stable handoff has no newly approved pending patches. Separate full-China
+review proposals and shared-expense service activation retain their prior limits.
+This status update is local documentation after the publication; it does not
+trigger a second deployment.
+
+## Booking priority and China booking flags, 6 December 2026 — historical preparation record
 
 Leslie authorized the booking follow-up after the review: flag required bookings
 and put actionable arrangements ahead of future sale windows. Other full-trip
@@ -135,7 +190,7 @@ China's source revision remains
 public revision remains
 `83f92e7eb289c6dfda6abb488e0e0a6b44ae1c1fc66a04d4eace772d116e7cd8`,
 and all seven scheduling history records are unchanged. No itinerary or history
-save, source migration or reset was performed. Chat2 stable handoff has
+save, source migration or reset was performed. Chat 2 stable handoff has
 `needsReview: []`. Browser visual verification remains unavailable under device
 policy; an actual personal schedule save was not exercised. Expenses remain
 device-only, and automatic Mastercard/Visa capture remains unfinished. Older
