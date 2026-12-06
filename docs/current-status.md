@@ -1,3 +1,36 @@
+## Takeaway purchase and onboard lunch clarity, 6 December 2026 — source saved; UI local
+
+Leslie requested a clear sequence: buy takeaway lunch before boarding, then eat
+on the train. CN4 source now explicitly says buy takeaway lunch at Fuzhou Station
+before boarding and eat it during the 13:00–13:40 train ride. The boarding-chain
+heading includes the purchase. Exact eight cells: `Journeys!K11:L11`,
+`Journeys!I93:J93`, `Planning!E6470:E6471` and `Planning!E7191:E7192`; the Planning
+cells retain the same wording in the existing scheduling templates. All times,
+40-minute lunch, unconfirmed train reference, legs, destinations, bookings,
+finance, quiz/food records, protections and seven edit-history records remain exact.
+
+The shared renderer now uses a standalone journey meal's source title instead
+of Food choices and avoids a false restaurant-options warning for the train meal.
+Matched prepared restaurant polls keep voting and genuine missing-choice notices.
+The preview shows the purchase/boarding stage before Lunch on the train. Only the
+two approved bilingual content fields changed in the pinned preview; staged
+artwork and all other pending work are retained. The day-timeline contract records
+the named-meal rule.
+
+Independent source/scheduler/preservation/atomic-writer review, exact physical and
+logical readback, renderer/design checks and 96 served-preview day/language/theme
+DOM cases pass. Browser geometry remains unverified under device policy.
+Normal public feed accepts source
+`0b8883c5699b9e483eb6cf3ed30b306b1290563a5264437fb24962db0f71827e`, public revision
+`83f92e7eb289c6dfda6abb488e0e0a6b44ae1c1fc66a04d4eace772d116e7cd8`.
+Manifest remains `57bb74fa3e3ae42514f0d1ba9346c88bc39a232b2f9f46ffb87aaa8ade76fdb6`.
+Normal owner editor v45/feed v48 and original project heads are restored; family
+editing remains open. Chat 2 producer is unchanged, `needsReview: []`, and its
+owner sidecar records this source correction. Private receipts:
+`website/.private/train-takeaway-20261206/`. No Cloudflare push/deployment;
+production code remains `099d8c782cab3e865a4cb265d462ccc922700f14`, so the named-meal
+renderer and earlier local UI batch are pending publication.
+
 ## Yantai luggage/station chain split, 6 December 2026 — local, pending publication
 
 Leslie requested separate cards for Yantai Hill → hotel bags → Fuzhou Station →

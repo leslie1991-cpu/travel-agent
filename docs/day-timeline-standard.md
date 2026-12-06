@@ -67,7 +67,12 @@ break, can be recorded on that journey:
 `placement` is `before` or `after` that journey's rail card, preserving visual
 chronology. The journey's expandable legs remain intact, including the return
 leg when dinner and return share one group. The meal uses the shared activity
-card and food marker. A lunch during a long transfer is a planned pause within
+card and food marker. A standalone journey meal uses its source title, such as
+Lunch on the train, and retains its notes and time-only edit control. Use Food
+choices and restaurant voting only when a matching prepared restaurant-options
+record exists; do not invent a missing-restaurant warning for an onboard meal.
+Retain actual pending restaurant notes and missing fields on prepared food polls.
+A lunch during a long transfer is a planned pause within
 that block; it does not establish a booked train, restaurant or route.
 
 Keep unsettled hotels, branches, stations and services explicitly pending.

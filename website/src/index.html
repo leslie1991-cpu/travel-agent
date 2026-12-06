@@ -3791,8 +3791,12 @@ function journeyMeals(group,placement,date){
  return (group.meals??[]).filter(meal=>meal.placement===placement).map(meal=>{
   if(!['lunch','dinner'].includes(meal.kind))return timedStop(text(meal.title),'',readableParagraph(meal.note),{schedule:[meal.timing.start,meal.timing.minutes],type:'food',timingLabel:meal.kind==='breakfast'?local('Breakfast','早餐'):local('Meal','用餐')});
   const prepared=route?.[meal.kind],matched=prepared?.id===meal.id;
-  const choices=matched?prepared:{id:meal.id,meal:meal.kind,intro:meal.note,groups:[],timing:meal.timing,suggestedStart:meal.timing.start};
-  return dinnerOptions(choices,date,'<p class="meal-context">'+esc(text(meal.title))+'</p>'+(matched&&text(prepared.intro)!==text(meal.note)?readableParagraph(meal.note):''));
+  if(!matched)return timedStop(text(meal.title),'',readableParagraph(meal.note),{
+   sourceId:meal.id,type:'Food',schedule:[meal.timing.start,meal.timing.minutes],
+   timingLabel:local(meal.kind==='lunch'?'Lunch':'Dinner',meal.kind==='lunch'?'午餐':'晚餐'),
+   editorStop:{sourceId:meal.id,title:meal.title,type:'Food',meal:meal.kind,timing:meal.timing},editorDate:date
+  });
+  return dinnerOptions(prepared,date,'<p class="meal-context">'+esc(text(meal.title))+'</p>'+(text(prepared.intro)!==text(meal.note)?readableParagraph(meal.note):''));
  }).join('');
 }
 function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
