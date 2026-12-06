@@ -1,3 +1,23 @@
+## Website batch published, 6 December 2026
+
+Published `eead881399590f8684a67372a780b94f7fb27bbf` to the existing
+https://go.emilie-travel.workers.dev/ through the native Git integration.
+Workers build `c214e06d-6099-40ba-a9da-fa719a71d4c0` succeeded. Live build metadata,
+snapshot digest/privacy/schema and all three served pages match the committed
+renderer exactly. China includes the accepted 28/30 December shopping revision;
+Penang uses its prepared source. Upcoming-trip selection passes China → Penang →
+Japan. All three Penang banners and both parent portraits match committed bytes.
+Served quiz catalogs, protocol and CORS pass for all three trips; no personal
+result was written. Browser visual verification remains unclaimed.
+
+The batch includes family itinerary controls and the Expenses screen. Shared
+Google expense saving remains undeployed; Expenses is device-only. Google trip
+sources, histories and result records were not changed by this website release.
+The native build took approximately 12 minutes from the observed in-progress
+timestamp; no build-speed improvement is claimed. Exact release, asset, quiz,
+previous-version and preflight evidence is under private `deploy-20261206/`.
+The following status-only commit is kept local to avoid another deployment.
+
 ## CN4 28/30 December pacing saved, 6 December 2026
 
 Leslie approved moving the full Xiamen Zhongshan Road shopping hour from
@@ -85,13 +105,12 @@ Private source, exact readback, independent review and service receipts:
 website/.private/png7-activation-20261206/. Preview:
 http://127.0.0.1:8082/penang7/.
 
-No Cloudflare publication or production push. This task's explicit publish/deploy
-instruction requirement overrides inactivity publication. Google source/feed
-activation is complete; the website code release remains local until Leslie
-says publish/deploy. Other chats should propose patches rather than duplicate
-these shared writes. No background monitoring is claimed.
+Google source/feed activation is complete. Leslie subsequently requested deploy;
+the prepared website batch is now published as recorded above. Other chats should
+propose patches rather than duplicate shared writes. No background monitoring
+is claimed.
 
-## PR13 shared-expenses integrated locally, 6 December 2026
+## PR13 shared-expenses integration, 6 December 2026 — device UI published
 
 Release owner merged exact feature commit b321e258b24a2237b025c22f842fb3e5ff8aa32b
 into local feat/cloudflare-pages from 984f229. The three conflicts were limited
