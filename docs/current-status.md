@@ -1,5 +1,11 @@
 # Current integration status
 
+## Manual exchange-rate warning, 6 December 2026
+
+The expense form now warns in English and Chinese that a manually entered rate
+is fixed and will not refresh automatically, alongside the existing fee note.
+Local preview refreshed; no production deployment or browser verification.
+
 ## Constrained multiple-payer controls, 6 December 2026
 
 Expense worker follow-up on `feat/trip-card-rate-capture` replaces free-text
