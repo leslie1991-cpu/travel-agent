@@ -1509,7 +1509,7 @@ function bookingToday(){
  return activeTrip.timezone?new Intl.DateTimeFormat('sv-SE',{timeZone:activeTrip.timezone}).format(new Date()):localDate;
 }
 function bookingPriority(record){
- return record.attention==='arrange'?0:record.attention==='review'?1:record.state==='waiting'?2:record.state==='booked'?4:3;
+ return record.attention==='arrange'?0:record.attention==='review'?1:record.state==='waiting'?4:record.state==='booked'?3:2;
 }
 function compareBookingRecords(a,b){
  const actionDate=record=>{
@@ -1628,20 +1628,17 @@ function bookingSectionsMarkup(model,ui){
  const summary=records=>{const n=counts(records);return [n.arrange?n.arrange+local(' to arrange','项待安排'):'',n.review?n.review+local(' to review','项待核实'):'',n.waiting?n.waiting+local(' not on sale yet','项尚未开售'):''].filter(Boolean).join(' · ');};
  const all=[...model.records,...model.other],attention=all.some(r=>r.attention);
  const filter='<div class="booking-attention"><button type="button" class="booking-attention-switch" role="switch" data-booking-attention aria-checked="'+ui.onlyAttention+'"><span class="booking-attention-track" aria-hidden="true"></span><span>'+local('Only show bookings needing attention','只看待处理预订')+'</span></button><span>'+esc(summary(all)||local('No outstanding arrangements','暂无待处理安排'))+'</span></div>';
- const firstTask=section=>model.records.find(record=>record.category===section.key&&record.state!=='waiting'&&(!ui.onlyAttention||record.attention));
- sections.sort((a,b)=>{const first=firstTask(a),second=firstTask(b);return first&&second?compareBookingRecords(first,second):first?-1:second?1:0;});
  const body=sections.map(section=>{
-  const records=model.records.filter(r=>r.category===section.key),visible=records.filter(r=>r.state!=='waiting'&&(!ui.onlyAttention||r.attention));
+  const records=model.records.filter(r=>r.category===section.key).sort(compareBookingRecords),visible=records.filter(r=>!ui.onlyAttention||r.attention);
   if(ui.onlyAttention&&!visible.length)return '';
-  return '<details class="booking-fold" data-booking-category="'+section.key+'"'+(ui.openCategories.has(section.key)?' open':'')+'><summary class="compact-row">'+lineIcon(section.icon)+'<span class="booking-category-name">'+esc(text(section.name))+'<small>'+visible.length+local(visible.length===1?' item':' items','项安排')+'</small></span><span class="booking-attention-count">'+esc(summary(records))+'</span><span class="booking-chevron" aria-hidden="true"></span></summary><div class="booking-category-body">'+(visible.length?visible.map(bookingRecordCard).join(''):'<p class="booking-empty">'+(ui.onlyAttention?local('Nothing to review here.','此分类暂无待处理事项。'):records.some(r=>r.state==='waiting')?local('See Not on sale yet below.','请查看下方的尚未开售。'):local('No arrangements recorded.','尚未记录安排。'))+'</p>')+'</div></details>';
+  return '<details class="booking-fold" data-booking-category="'+section.key+'"'+(ui.openCategories.has(section.key)?' open':'')+'><summary class="compact-row">'+lineIcon(section.icon)+'<span class="booking-category-name">'+esc(text(section.name))+'<small>'+visible.length+local(visible.length===1?' item':' items','项安排')+'</small></span><span class="booking-attention-count">'+esc(summary(records))+'</span><span class="booking-chevron" aria-hidden="true"></span></summary><div class="booking-category-body">'+(visible.length?visible.map(bookingRecordCard).join(''):'<p class="booking-empty">'+(ui.onlyAttention?local('Nothing to review here.','此分类暂无待处理事项。'):local('No arrangements recorded.','尚未记录安排。'))+'</p>')+'</div></details>';
  }).join('');
  const secondary=(id,title,content,open=false)=>content?'<details class="booking-secondary" data-booking-secondary="'+id+'"'+(open?' open':'')+'><summary>'+title+'</summary>'+content+'</details>':'';
- const other=model.other.filter(r=>r.state!=='waiting'&&(!ui.onlyAttention||r.attention)).map(bookingRecordCard).join('');
- const waiting=ui.onlyAttention?'':all.filter(r=>r.state==='waiting').sort(compareBookingRecords).map(bookingRecordCard).join('');
+ const other=model.other.filter(r=>!ui.onlyAttention||r.attention).sort(compareBookingRecords).map(bookingRecordCard).join('');
  const history=model.history.map(item=>'<div><strong>'+esc(text(item.name))+'</strong><p>'+local('Cancelled','已取消')+'</p>'+bookingRequirementDetails(item,{kind:'requirement',items:[item]})+'</div>').join('');
  return filter+(ui.onlyAttention&&!attention?'<p class="booking-empty">'+local('Nothing needs attention.','暂无待处理事项。')+'</p>':'')+body+
   secondary('other',local('Other arrangements','其他安排')+(summary(model.other)?' · '+esc(summary(model.other)):''),other,model.other.some(r=>r.attention))+
-  secondary('waiting',local('Not on sale yet','尚未开售')+' · '+all.filter(r=>r.state==='waiting').length,waiting)+secondary('documents',local('Travel documents','旅行文件'),travelDocuments(false))+
+  secondary('documents',local('Travel documents','旅行文件'),travelDocuments(false))+
   secondary('spending',local('Trip spending','旅行支出'),bookingFinances())+secondary('planning',local('Itinerary planning','行程安排'),planningItems())+secondary('history',local('Past booking records','过往预订记录'),history);
 }
 function restoreBookingState(){

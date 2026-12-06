@@ -1,3 +1,21 @@
+## Booking order clarification, 6 December 2026 — verified locally; publication pending
+
+Leslie clarified that priority applies to the individual items inside each
+booking widget. Keep the existing Flights, Accommodation, Transport and
+Activities & dining category order; keep future-sale items in their own category
+and place them last there. Preserve booking source, status, links, filters and
+expanded state. Base is local `2a8cc30`; live code remains `cc0b46f`. No Sheets
+writes or new publication request. Prior pending caption/disclosure work remains
+preserved. The separate future-sale widget is removed; future-sale items remain
+in their own category after actionable, review, ordinary and confirmed items.
+Focused booking and renderer tests pass. Local China DOM checks pass for 32
+language/theme/day cases, 80 captions and exact category membership/order, with
+four actionable arrangements, three future windows and two reviews unchanged.
+Independent diff review is approved. Browser geometry is still unverified under
+the existing remote-debugging policy block. This correction is queued for the
+next authorized batched publication; no production push has occurred. Private
+receipts remain under `website/.private/cn4-booking-labels-20261206/` (ui and review).
+
 ## China day-card booking labels, 6 December 2026 — source saved; code pending
 
 Corrected all 20 missing active CN4 day-guide booking statuses in the registered

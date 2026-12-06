@@ -53,10 +53,13 @@ const mixedCategories=fixture();mixedCategories.sections.bookingChecklist.items.
  {id:'later-ferry',category:'ferry',date:'2099-01-01',status:'waiting_window',bookingOpens:'2098-12-20',bookingRequired:true,name:pair('Later ferry'),notes:pair('Later sale')});
 const mixedModel=ctx.bookingModel(mixedCategories,'2098-12-01');
 const mixedMarkup=ctx.bookingSectionsMarkup(mixedModel,{onlyAttention:false,initialized:false,openCategories:new Set(),details:new Map()});
-const waitingStart=mixedMarkup.indexOf('data-booking-secondary="waiting"');
-for(const id of ['requirement:car','requirement:dinner','requirement:other-action'])assert.ok(mixedMarkup.indexOf('data-booking-record="'+id+'"')<waitingStart,'Every actionable category and Other arrangement precedes future sales');
-for(const id of ['rail','later-ferry'])assert.equal((mixedMarkup.match(new RegExp('data-booking-record="requirement:'+id+'"','g'))??[]).length,1,'No repeated future record '+id);
-assert.ok(mixedMarkup.indexOf('data-booking-record="requirement:rail"')<mixedMarkup.indexOf('data-booking-record="requirement:later-ferry"'),'Future cards sort by opening date rather than travel date across categories');
+const {JSDOM}=require('../itinerary-editor/node_modules/jsdom');
+const mixedDoc=new JSDOM(mixedMarkup).window.document;
+assert.deepEqual([...mixedDoc.querySelectorAll('[data-booking-category]')].map(node=>node.dataset.bookingCategory),['flights','accommodation','transport','activities'],'Category widgets keep their usual order');
+const transport=mixedDoc.querySelector('[data-booking-category="transport"]');
+assert.deepEqual([...transport.querySelectorAll('[data-booking-record]')].map(node=>node.dataset.bookingRecord),['requirement:car','requirement:rail','requirement:later-ferry'],'Arrange-now car leads its own widget; future sales stay there, ordered by opening date');
+assert.equal(mixedDoc.querySelector('[data-booking-secondary="waiting"]'),null,'No separate future-sale widget');
+for(const id of ['rail','later-ferry'])assert.equal(mixedDoc.querySelectorAll('[data-booking-record="requirement:'+id+'"]').length,1,'No repeated future record '+id);
 assert.equal(ctx.bookingCategory('bus'),'transport');assert.equal(ctx.bookingCategory('buses'),'transport');
 for(const current of ['2098-12-15','2098-12-16']){
  const rail=plain(ctx.bookingModel(data,current)).records.find(r=>r.id==='requirement:rail');assert.equal(rail.state,'availability');assert.equal(rail.attention,'review');
@@ -77,7 +80,7 @@ priority.sections.bookingChecklist.items=[
 ].map(item=>({...item,name:pair(item.id),notes:pair('Retained condition')}));
 const priorityBefore=JSON.stringify(priority);
 assert.deepEqual(plain(ctx.bookingModel(priority,'2098-12-01')).records.map(r=>r.items[0].id),
- ['required-deadline','required-later','review','first-sale','later-sale','onsite','confirmed-paid','confirmed','confirmed-unpaid']);
+ ['required-deadline','required-later','review','onsite','confirmed-paid','confirmed','confirmed-unpaid','first-sale','later-sale']);
 assert.equal(JSON.stringify(priority),priorityBefore,'Priority is a display order, not a source reorder');
 assert.equal(plain(ctx.bookingModel(priority,'2098-12-15')).records.find(r=>r.items[0].id==='first-sale').attention,'review','Reached windows become actionable availability checks, never confirmed bookings');
 const timed=structuredClone(data);Object.assign(timed.sections.bookingChecklist.items.find(item=>item.id==='rail'),{releaseRuleVerified:true,releaseTime:'09:00',releaseTimeZone:'Asia/Shanghai'});
@@ -129,9 +132,11 @@ for(const lang of ['en','zh-Hans']){
  assert.equal((markup.match(/data-booking-category=/g)??[]).length,4);
  assert.equal((markup.match(/data-booking-record="flight:/g)??[]).length,2);
  assert.equal((markup.match(/data-booking-record="stay:/g)??[]).length,1);
- assert.deepEqual([...markup.matchAll(/data-booking-category="([^"]+)"/g)].map(match=>match[1]),['accommodation','activities','flights','transport'],'Categories put actionable work before confirmed records; future sales are separate');
+ assert.deepEqual([...markup.matchAll(/data-booking-category="([^"]+)"/g)].map(match=>match[1]),['flights','accommodation','transport','activities'],'Categories stay in their usual order; priority sorts items within them');
  assert.equal((markup.match(/data-booking-record="requirement:rail"/g)??[]).length,1,'Future-sale cards appear exactly once');
- assert.ok(markup.indexOf('data-booking-secondary="waiting"')>markup.indexOf('data-booking-category="transport"'),'All future sales appear below the category cards');
+ const doc=new JSDOM(markup).window.document;
+ assert.ok(doc.querySelector('[data-booking-category="transport"] [data-booking-record="requirement:rail"]'),'Future-sale train stays inside Transport');
+ assert.equal(doc.querySelector('[data-booking-secondary="waiting"]'),null);
  assert.ok(ui.openCategories.has('accommodation')&&ui.openCategories.has('activities'));
  assert.ok(!ui.openCategories.has('flights')&&!ui.openCategories.has('transport'));
  assert.match(markup,/is-unresolved[^>]*data-booking-record="stay:/);
@@ -139,12 +144,22 @@ for(const lang of ['en','zh-Hans']){
  assert.match(markup,/data-booking-requirement="one"/);assert.match(markup,/data-booking-requirement="cancelled"/);
  ui.onlyAttention=true;const filtered=ctx.bookingSectionsMarkup(model,ui);
  assert.doesNotMatch(filtered,/data-booking-record="flight:/);assert.doesNotMatch(filtered,/data-booking-record="requirement:rail"/);
- assert.doesNotMatch(filtered,/data-booking-secondary="waiting"/,'Attention filter excludes the future-sale disclosure');
+ assert.doesNotMatch(filtered,/data-booking-secondary="waiting"/,'No separate future-sale disclosure in either view');
  assert.match(filtered,/data-booking-record="stay:/);assert.match(filtered,lang==='en'?/Only show bookings needing attention/:/只看待处理预订/);
  assert.match(markup,/role="switch" data-booking-attention aria-checked="false"/);
  assert.match(filtered,/role="switch" data-booking-attention aria-checked="true"/);
  assert.doesNotMatch(filtered,/data-booking-category="flights"|data-booking-category="transport"/,'Attention view hides categories with no tasks');
  assert.match(markup,/Finance unchanged/);
+ const within=structuredClone(mixedModel);
+ const sale=within.records.find(record=>record.id==='requirement:rail');
+ const car=within.records.find(record=>record.id==='requirement:car');
+ within.records.push({...car,id:'requirement:confirmed-transport',state:'booked',attention:null,items:[{...car.items[0],id:'confirmed-transport',status:'confirmed'}]});
+ within.records.reverse();
+ const withinBefore=JSON.stringify(within),withinDoc=new JSDOM(ctx.bookingSectionsMarkup(within,{onlyAttention:false,initialized:false,openCategories:new Set(),details:new Map()})).window.document;
+ assert.deepEqual([...withinDoc.querySelectorAll('[data-booking-category="transport"] [data-booking-record]')].map(node=>node.dataset.bookingRecord),['requirement:car','requirement:confirmed-transport','requirement:rail','requirement:later-ferry'],'Each widget sorts its own items with future sales last, even after confirmed items');
+ assert.match(withinDoc.querySelector('[data-booking-record="'+sale.id+'"] small').textContent,lang==='en'?/Not on sale yet/:/尚未开售/,'Future-sale status remains visible');
+ assert.equal(JSON.stringify(within),withinBefore,'Rendering does not reorder or alter the source/model');
+
 }
 // Category icons provide context once; nested hotels keep only their disclosure marker.
 for(const lang of ['en','zh-Hans']){

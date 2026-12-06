@@ -367,6 +367,10 @@ Timeline captions use source-backed Booked / Booking required / No booking requi
 flags instead of repeated Planned labels. Optional follows the status. Unknown
 requirements display Booking status missing; free admission is not evidence of
 no reservation. Preserve times and meaningful partial/cancelled/pending states.
+Booking priority orders individual items within each category widget. Preserve
+the category order; keep future-sale items in their own widget, after actionable,
+review, on-site/optional and confirmed items. Do not collect them in a separate
+widget or reorder the category widgets to express item priority.
 Explicit admission-ticket and ticket-check statuses keep their own captions;
 needing an entry ticket does not establish an advance-booking requirement.
 See [the timeline standard](../docs/day-timeline-standard.md).
