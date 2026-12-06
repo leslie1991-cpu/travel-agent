@@ -1,4 +1,4 @@
-## In-page schedule editor, 6 December 2026 — local UI; service update prepared
+## In-page schedule editor, 6 December 2026 — preview ready; service active
 
 Leslie clarified that editing must open a simple popup inside the trip page,
 without Google login or a separate tab/window. The shared pencil, skip and Add
@@ -13,7 +13,12 @@ refresh and avoids focus-based deferral before restoring the pencil's focus.
 Renderer, bilingual popup DOM, focused editor/retry, family-package/parser,
 feed and design checks pass under Node 24. Browser geometry, actual keyboard and
 third-party storage behavior remain unverified under device policy. The service
-patch is prepared from exact deployed family v43; the owner head is backed up.
+patch was derived from exact deployed family v43 and activated as family v66.
+Anonymous embedded HTTP200, absence of a frame-denial header, embedded client
+presence, exact original owner-head restoration and unchanged other deployment
+configurations are verified. Scheduling core and manifest remain unchanged.
+Independent review approved frozen code `b2855b2`; 56 served-China-preview popup
+DOM cases pass across both languages/themes, preserving the source model.
 No schedule/content/history write has been made. Website publication is pending
 the next authorized release; production remains `3c3d00f`. Private evidence:
 `website/.private/inline-editor-20261206/`.
