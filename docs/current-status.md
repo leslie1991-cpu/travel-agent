@@ -1,5 +1,18 @@
 # Current integration status
 
+## Constrained multiple-payer controls, 6 December 2026
+
+Expense worker follow-up on `feat/trip-card-rate-capture` replaces free-text
+multiple-payer amounts with compact payer checkboxes and amount sliders. Moving
+one slider redistributes the remainder; bill edits rescale amounts with exact
+currency minor-unit rounding. Each payer shows amount and percentage; no payer
+or missing total disables Save. Existing contributions survive edit, split-method
+changes and language refresh. Focused DOM coverage includes odd cents, slider
+endpoints, selection changes and JPY. All 89 DOM workflows, schema/privacy,
+design, bilingual and repository documentation checks passed on Node24.
+Local preview refreshed and served code verified; no browser verification
+or production/Google deployment is claimed.
+
 ## Selected card-network rates and browser capture, 6 December 2026
 
 Expense worker branch `feat/trip-card-rate-capture`, follow-up to `c89b628`: Leslie replaced the Mastercard/Visa average
