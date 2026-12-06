@@ -82,6 +82,45 @@ await test('balance toggle keeps family accounting while repayment labels name d
 await test('partial payment and reversal update family balances through the visible workflow',async()=>{
  const f=await fixture({state:populated()});try{await f.click('tab','[data-tab="balances"]');await f.click('payment');f.set('amount','20');await f.submit();assert.equal(f.ledger().payments[0].amount,2000);assert.match(f.root.textContent,/30\.00/);await f.click('reverse');await f.submit();assert.equal(f.ledger().payments[0].reversed,true);assert.match(f.root.textContent,/50\.00/);}finally{f.destroy();}
 });
+await test('partial void keeps the original, caps cancellation and can be undone',async()=>{
+ const f=await fixture({state:populated()});try{
+  const original=copy(f.ledger().expenses[0]);await f.click('partial_void','[data-id="dinner"]');assert.equal(f.dialog().querySelector('[name="amount"]').value,'100.00');
+  f.set('amount','100.01');await f.submit();assert.ok(f.dialog().querySelector('.expense-error').textContent);assert.equal(f.ledger().expenses.length,1);
+  f.set('amount','30');f.set('date','2026-12-06');await f.submit();assert.equal(f.dialog(),null);
+  let state=f.ledger(),adjustment=state.expenses[1];assert.equal(adjustment.adjustment,'void');assert.equal(adjustment.refundOf,'dinner');assert.deepEqual(state.expenses[0],original);assert.equal(api.plan(state,'SGD')[0].amount,3500);
+  const card=f.root.querySelector('[data-expense-disclosure="expense-dinner"]');assert.match(card.textContent,/Remaining: SGD\s*70\.00/);assert.match(card.querySelector('s').textContent,/30\.00/);assert.equal(card.querySelector('[data-expense-action="edit"]'),null);assert.equal(card.querySelector('[data-expense-action="void"]'),null);
+  assert.match(f.root.querySelector('[data-expense-disclosure="expense-'+adjustment.id+'"] summary').textContent,/Partial void · Voided on 2026-12-06/);
+  await f.click('partial_void','[data-id="dinner"]');assert.equal(f.dialog().querySelector('[name="amount"]').value,'70.00');await f.refresh();assert.match(f.dialog().querySelector('h2').textContent,/部分作废/);assert.equal(f.dialog().querySelector('[name="amount"]').value,'70.00');await f.click('close','',f.dialog());await f.refresh();
+  await f.click('void','[data-id="'+adjustment.id+'"]');await f.submit();assert.equal(api.plan(f.ledger(),'SGD')[0].amount,5000);assert.ok(f.root.querySelector('[data-expense-disclosure="expense-dinner"] [data-expense-action="edit"]'));
+ }finally{f.destroy();}
+});
+await test('foreign partial void and refund share the same remaining limit and frozen rate',async()=>{
+ const f=await fixture({count:2});try{
+  await saveExpense(f,'10000','Foreign partial void');f.set('currency','JPY',{event:'change'});f.set('fxRate','0.01');f.set('fxFee','0');await f.submit();const original=copy(f.ledger().expenses[0]);
+  await f.click('partial_void','[data-id="'+original.id+'"]');assert.match(f.dialog().textContent,/Amount to void \(JPY\)/);f.set('amount','3000');await f.submit();assert.equal(api.balances(f.ledger(),'SGD').people.alex.paid,7000);assert.deepEqual(f.ledger().expenses[1].fx,original.fx);
+  await f.click('refund','[data-id="'+original.id+'"]');assert.equal(f.dialog().querySelector('[name="amount"]').value,'7000');await f.submit();assert.equal(api.plan(f.ledger(),'SGD').length,0);assert.equal(f.root.querySelector('[data-expense-action="partial_void"][data-id="'+original.id+'"]'),null);assert.deepEqual(f.ledger().expenses[0],original);
+  const viewer=await fixture({state:f.ledger(),readOnly:true});try{assert.equal(viewer.root.querySelector('[data-expense-action="partial_void"]'),null);assert.equal(viewer.root.querySelector('[data-expense-action="void"]'),null);}finally{viewer.destroy();}
+ }finally{f.destroy();}
+});
+await test('full void shows its actual audit date rather than the expense date',async()=>{
+ const state=change(populated(),'void',{id:'dinner'});state.audit.at(-1).at='2026-12-06T12:00:00.000Z';const f=await fixture({state});try{
+  const card=f.root.querySelector('.expense-void');assert.ok(card);assert.match(card.querySelector('summary').textContent,/Voided on 6 Dec 2026/);await f.refresh();assert.match(f.root.querySelector('.expense-void summary').textContent,/作废于 2026年12月6日/);
+ }finally{f.destroy();}
+});
+await test('regrouping previews remaining debt and keeps historical payer names after payer changes',async()=>{
+ const f=await fixture({state:populated()});try{
+  await f.click('tab','[data-tab="balances"]');await f.click('payment');f.set('amount','20');await f.submit();
+  const payment=copy(f.ledger().payments[0]),expense=copy(f.ledger().expenses[0]);
+  await f.click('tab','[data-tab="people"]');await f.click('group');f.set('name','Together');f.check('members','alex',true);f.check('members','blair',true);
+  assert.match(f.dialog().textContent,/Past payments stay with the original sender and recipient/);assert.match(f.dialog().querySelector('[data-group-preview]').textContent,/Settled/);
+  f.set('contactId','blair',{event:'change'});await f.submit();assert.equal(f.dialog(),null);assert.deepEqual(f.ledger().payments[0],payment);assert.deepEqual(f.ledger().expenses[0],expense);
+  const groupId=f.ledger().people.find(p=>p.id==='alex').accountId;
+  await f.click('tab','[data-tab="balances"]');assert.equal(f.root.querySelector('[data-expense-action="payment"]'),null);assert.match(f.root.textContent,/blair → alex/);
+  await f.click('tab','[data-tab="people"]');await f.click('group','[data-id="'+groupId+'"]');f.check('members','alex',false);await f.submit();assert.equal(f.dialog(),null);
+  await f.click('tab','[data-tab="balances"]');assert.match(f.root.textContent,/blair pays alex/);assert.match(f.root.textContent,/blair → alex/);assert.equal(api.plan(f.ledger(),'SGD')[0].amount,3000);
+  await f.refresh();assert.match(f.root.textContent,/blair中 → alex中/);await f.refresh();await f.click('reverse');await f.submit();assert.equal(api.plan(f.ledger(),'SGD')[0].amount,5000);
+ }finally{f.destroy();}
+});
 await test('stale local saves retain drafts and never overwrite the external ledger',async()=>{
  const f=await fixture();try{await saveExpense(f,'25','Unsaved synthetic taxi');const external=change(f.ledger(),'person',{id:'new-person',name:['New person','新成员']});f.w.localStorage.setItem(key,JSON.stringify(external));f.w.dispatchEvent(new f.w.StorageEvent('storage',{key,newValue:JSON.stringify(external)}));await f.submit();assert.match(f.dialog().querySelector('.expense-error').textContent,/ledger changed/);assert.equal(f.dialog().querySelector('[name="description"]').value,'Unsaved synthetic taxi');assert.equal(f.ledger().revision,external.revision);assert.equal(f.ledger().expenses.length,0);}finally{f.destroy();}
 });

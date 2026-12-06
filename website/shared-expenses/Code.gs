@@ -70,6 +70,7 @@ function saveExpenseLedger(trip, request) {
   var access = expenseAccess_(trip);
   if (access.role === 'viewer') expenseDenied_();
   if (!request || typeof request !== 'object' || Array.isArray(request) || JSON.stringify(request).length > 50000) throw new Error('invalid');
+  if (['person', 'group', 'expense', 'void', 'refund', 'partial_void', 'payment', 'reverse'].indexOf(request.type) < 0) throw new Error('invalid');
   // Group membership, extra participants and reversals belong to the organizer.
   if (['person', 'group', 'reverse'].indexOf(request.type) >= 0 && access.role !== 'organizer') expenseDenied_();
   var lock = LockService.getScriptLock();

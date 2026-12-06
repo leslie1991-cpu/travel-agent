@@ -6,6 +6,7 @@ function createExpenseLedger() {
  const currencyCodes='AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VED VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL'.split(' ');
  function requireValue(ok,code){if(!ok)throw new Error(code);}
  function object(value){return value&&typeof value==='object'&&!Array.isArray(value);}
+ const own=(value,key)=>Object.prototype.hasOwnProperty.call(value,key);
  function fields(value,allowed){requireValue(object(value)&&Object.keys(value).every(key=>allowed.split(' ').includes(key)),'invalid');}
  function id(value){requireValue(typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(value),'invalid');return value;}
  function name(value){requireValue(Array.isArray(value)&&value.length===2&&value.every(x=>typeof x==='string'&&x.trim()&&x.length<=120),'name');}
@@ -112,6 +113,9 @@ function createExpenseLedger() {
   const result={v:1,tripId,revision:0,people:people.map(p=>({id:p.id,name:p.name,accountId:'a_'+p.id})),accounts:people.map(p=>({id:'a_'+p.id,name:p.name,contactId:p.id})),expenses:[],payments:[],audit:[],requests:[]};
   validate(result);return result;
  }
+ function paymentPeople(state,payment){
+  return {fromPersonId:payment.fromPersonId??state.accounts.find(a=>a.id===payment.from)?.contactId,toPersonId:payment.toPersonId??state.accounts.find(a=>a.id===payment.to)?.contactId};
+ }
  function validate(state){
   fields(state,'v tripId revision people accounts expenses payments audit requests');requireValue(state.v===1,'invalid');id(state.tripId);amount(state.revision,true);
   for(const key of ['people','accounts','expenses','payments','audit','requests'])requireValue(Array.isArray(state[key]),'invalid');
@@ -122,12 +126,13 @@ function createExpenseLedger() {
   state.people.forEach(p=>requireValue(accounts.has(p.accountId),'group'));
   function contributions(entries,total){requireValue(Array.isArray(entries)&&entries.length>0&&new Set(entries.map(x=>x.personId)).size===entries.length,'participants');for(const e of entries){fields(e,'personId amount');requireValue(people.has(e.personId),'participants');amount(e.amount,true);}requireValue(sum(entries.map(x=>x.amount))===total,'exact');}
   for(const e of state.expenses){
-   fields(e,'id description note currency total date payers split allocations void refundOf fx');id(e.id);requireValue(!expenseIds.has(e.id),'invalid');expenseIds.add(e.id);
+   fields(e,'id description note currency total date payers split allocations void refundOf fx adjustment');id(e.id);requireValue(!expenseIds.has(e.id),'invalid');expenseIds.add(e.id);
    requireValue(typeof e.description==='string'&&e.description.trim()&&e.description.length<=160&&typeof e.note==='string'&&e.note.length<=1000,'description');digits(e.currency);amount(e.total);date(e.date);requireValue(typeof e.void==='boolean','invalid');
    contributions(e.payers,e.total);contributions(e.allocations,e.total);const expected=allocate(state,e.total,e.split);
    requireValue(JSON.stringify(expected)===JSON.stringify(e.allocations),'split');
    if(e.fx!==undefined){fxSnapshot(e.fx,e.currency);convertedTotal(e.total,e.currency,e.fx);}
    if(e.refundOf!==undefined)id(e.refundOf);
+   if(own(e,'adjustment'))requireValue(e.adjustment==='void'&&e.refundOf!==undefined,'refund');
   }
   for(const e of state.expenses.filter(e=>e.refundOf)){
    const original=state.expenses.find(x=>x.id===e.refundOf);requireValue(original&&!original.refundOf,'refund');if(e.void)continue;
@@ -139,7 +144,10 @@ function createExpenseLedger() {
     for(const person of original[key])requireValue(sum(state.expenses.filter(x=>x.refundOf===original.id&&!x.void).map(x=>x[key].find(y=>y.personId===person.personId)?.amount||0))<=person.amount,'refund');
    }
   }
-  for(const p of state.payments){fields(p,'id from to amount currency date reversed');id(p.id);requireValue(!paymentIds.has(p.id),'invalid');paymentIds.add(p.id);requireValue(p.from!==p.to&&accounts.has(p.from)&&accounts.has(p.to),'group');amount(p.amount);digits(p.currency);date(p.date);requireValue(typeof p.reversed==='boolean','invalid');}
+  for(const p of state.payments){
+   fields(p,'id from to amount currency date reversed fromPersonId toPersonId');id(p.id);requireValue(!paymentIds.has(p.id),'invalid');paymentIds.add(p.id);requireValue(p.from!==p.to&&accounts.has(p.from)&&accounts.has(p.to),'group');amount(p.amount);digits(p.currency);date(p.date);requireValue(typeof p.reversed==='boolean','invalid');
+   if(own(p,'fromPersonId')||own(p,'toPersonId')){id(p.fromPersonId);id(p.toPersonId);requireValue(people.has(p.fromPersonId)&&people.has(p.toPersonId)&&(p.reversed||p.fromPersonId!==p.toPersonId),'participants');}
+  }
   const requests=new Set();for(const r of state.requests){fields(r,'id payload');id(r.id);requireValue(!requests.has(r.id)&&typeof r.payload==='string','invalid');requests.add(r.id);}
   for(const a of state.audit){fields(a,'revision at actor action recordId before');amount(a.revision);requireValue(a.revision<=state.revision&&typeof a.at==='string'&&!Number.isNaN(Date.parse(a.at))&&typeof a.actor==='string'&&a.actor.length<=200&&typeof a.action==='string'&&typeof a.recordId==='string'&&typeof a.before==='string','invalid');}
   return state;
@@ -150,7 +158,7 @@ function createExpenseLedger() {
   for(const e of state.expenses.filter(e=>!e.void&&(e.fx?currency==='SGD':e.currency===currency))){const value=e.fx?conversions.get(e.id):e;requireValue(value,'refund');const sign=e.refundOf?-1:1;for(const p of value.payers)people[p.personId].paid+=sign*p.amount;for(const a of value.allocations)people[a.personId].share+=sign*a.amount;}
   const accounts=Object.fromEntries(state.accounts.map(a=>[a.id,{id:a.id,paid:0,share:0,sent:0,received:0,net:0}]));
   for(const p of state.people){const value=people[p.id];value.net=sum([value.paid,-value.share]);const account=accounts[p.accountId];account.paid+=value.paid;account.share+=value.share;}
-  for(const p of state.payments.filter(p=>!p.reversed&&p.currency===currency)){accounts[p.from].sent+=p.amount;accounts[p.to].received+=p.amount;}
+  for(const p of state.payments.filter(p=>!p.reversed&&p.currency===currency)){const ids=paymentPeople(state,p),from=state.people.find(x=>x.id===ids.fromPersonId),to=state.people.find(x=>x.id===ids.toPersonId);requireValue(from&&to,'participants');accounts[from.accountId].sent+=p.amount;accounts[to.accountId].received+=p.amount;}
   for(const a of Object.values(accounts))a.net=sum([a.paid,-a.share,a.sent,-a.received]);
   requireValue(sum(Object.values(accounts).map(a=>a.net))===0,'invalid');return {people,accounts};
  }
@@ -172,7 +180,11 @@ function createExpenseLedger() {
    }
    case 'group':{
     fields(p,'id name members contactId');id(p.id);name(p.name);requireValue(Array.isArray(p.members)&&p.members.length>0&&new Set(p.members).size===p.members.length&&p.members.includes(p.contactId)&&p.members.every(personId=>next.people.some(x=>x.id===personId)),'group');
-    requireValue(!next.payments.some(x=>!x.reversed),'group_locked');const existing=next.accounts.find(a=>a.id===p.id);if(existing)before=JSON.stringify(existing);
+    const legacy=next.payments.filter(x=>!own(x,'fromPersonId'));
+    before=JSON.stringify({accounts:next.accounts,people:next.people.map(x=>({id:x.id,accountId:x.accountId})),payments:legacy});
+    // Freeze legacy contacts before renaming, changing contacts or moving any
+    // member. Original payment accounts/amounts and reversed records stay intact.
+    for(const payment of legacy)Object.assign(payment,paymentPeople(next,payment));
     // Removing a member restores an individual account; historical accounts remain named.
     next.people.forEach(x=>{if(x.accountId===p.id&&!p.members.includes(x.id)){x.accountId='a_'+x.id;while(x.accountId===p.id||next.people.some(y=>y.id!==x.id&&y.accountId===x.accountId))x.accountId='i_'+x.accountId;if(!next.accounts.some(a=>a.id===x.accountId))next.accounts.push({id:x.accountId,name:x.name,contactId:x.id});}if(p.members.includes(x.id))x.accountId=p.id;});
     next.accounts=next.accounts.filter(a=>a.id!==p.id&&(next.people.some(x=>x.accountId===a.id)||next.payments.some(x=>x.from===a.id||x.to===a.id)));next.accounts.push({id:p.id,name:p.name,contactId:p.contactId});
@@ -185,14 +197,14 @@ function createExpenseLedger() {
     const expense={...clone(p),split,allocations:allocate(next,p.total,split),void:false};if(existing)next.expenses[next.expenses.indexOf(existing)]=expense;else next.expenses.push(expense);break;
    }
    case 'void':{fields(p,'id');const e=entry(next.expenses);requireValue(!e.void&&!next.expenses.some(x=>x.refundOf===e.id&&!x.void),'refund');e.void=true;break;}
-   case 'refund':{
+   case 'refund':case 'partial_void':{
     fields(p,'id originalId amount date');const e=next.expenses.find(x=>x.id===p.originalId);requireValue(e&&!e.void&&!e.refundOf,'refund');amount(p.amount);requireValue(p.amount<=e.total,'refund');
     const previous=next.expenses.filter(x=>x.refundOf===e.id&&!x.void),remaining=entries=>entries.map(x=>({id:x.personId,weight:x.amount-previous.reduce((n,r)=>n+(r[entries===e.allocations?'allocations':'payers'].find(y=>y.personId===x.personId)?.amount||0),0)}));
-    requireValue(p.amount<=e.total-sum(previous.map(x=>x.total)),'refund');const allocations=weighted(p.amount,remaining(e.allocations));next.expenses.push({id:p.id,description:e.description,note:'',currency:e.currency,total:p.amount,date:p.date,payers:weighted(p.amount,remaining(e.payers)),split:{mode:'exact',basis:'person',entries:allocations.map(x=>({personId:x.personId,value:x.amount}))},allocations,refundOf:e.id,void:false,...(e.fx?{fx:clone(e.fx)}:{})});break;
+    requireValue(p.amount<=e.total-sum(previous.map(x=>x.total)),'refund');const allocations=weighted(p.amount,remaining(e.allocations));next.expenses.push({id:p.id,description:e.description,note:'',currency:e.currency,total:p.amount,date:p.date,payers:weighted(p.amount,remaining(e.payers)),split:{mode:'exact',basis:'person',entries:allocations.map(x=>({personId:x.personId,value:x.amount}))},allocations,refundOf:e.id,void:false,...(e.fx?{fx:clone(e.fx)}:{}),...(request.type==='partial_void'?{adjustment:'void'}:{})});break;
    }
    case 'payment':{
     fields(p,'id from to amount currency date');requireValue(!next.payments.some(x=>x.id===p.id),'invalid');const b=balances(next,p.currency).accounts;
-    requireValue(b[p.from]?.net<0&&b[p.to]?.net>0&&p.amount<=Math.min(-b[p.from].net,b[p.to].net),'payment');next.payments.push({...p,reversed:false});break;
+    requireValue(b[p.from]?.net<0&&b[p.to]?.net>0&&p.amount<=Math.min(-b[p.from].net,b[p.to].net),'payment');next.payments.push({...p,...paymentPeople(next,p),reversed:false});break;
    }
    case 'reverse':{fields(p,'id');const payment=entry(next.payments);requireValue(!payment.reversed,'invalid');payment.reversed=true;break;}
    default:throw new Error('invalid');

@@ -405,6 +405,34 @@ This change is in the local batch at http://127.0.0.1:8082/china/; no deployment
 
 # Current integration status
 
+## Expense regrouping reconciliation, 6 December 2026
+
+Expense worker branch `feat/expense-payer-toggle`, based on `2ae1c1d`, owns the
+shared expense engine/UI, their focused tests, and this feature's documentation.
+Local batch also includes three separate section buttons with monochrome outline
+icons and compact visual polish (superseding the trial emoji tabs).
+Leslie requested regrouping after recorded payments without reversing transfers.
+Implementation pins repayment sender/recipient person IDs and reconciles them
+through current accounts, preserving original account IDs, amounts and expense
+allocations. Legacy payments pin their existing contacts before a grouping edit.
+Historical labels use original people; current suggestions use current payers.
+All 50 engine checks and 70 DOM workflows pass on Node24; generated service,
+schema/privacy, documentation, renderer, bilingual and design checks also pass.
+Independent reconciliation review approved merge/split, payer changes, legacy
+records, reversal, currency isolation and idempotency. Local preview is
+`http://localhost:8093/`; no production or Google service deployment is claimed.
+Leslie explicitly requested skipping agents-with-eyes and using localhost.
+
+Subsequent local batch: group balance names include smaller member names;
+fully voided entries cross out name/amount and show their audit date. Void part
+now retains a dated marked negative adjustment, crosses out the cancelled amount
+beside the original's remaining cost, and offers undo. Refunds and partial voids
+share caps and FX rounding; original costs and actual repayments are preserved.
+Engine (56) and DOM workflows (73) pass; service role/generated-package,
+schema/privacy, documentation and design checks pass. Independent review approved
+the implementation, including 69 mixed-FX cancellation/refund/undo scenarios.
+Preview regenerated and HTTP200 verified; still localhost only.
+
 ## Shared trip expenses, 5 December 2026
 
 Latest local batch: Expenses now lives in the hamburger menu; the bottom bar

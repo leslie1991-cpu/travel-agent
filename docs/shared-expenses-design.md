@@ -66,10 +66,15 @@ and are represented by their family's settlement contact.
 
 Grouping does not change anyone's expense allocations. The individual view
 always explains those allocations; the account view combines them for repayment.
-Before any settlement, a regrouping preview shows the resulting account balances.
-After a recorded settlement, lock account membership in the first version and
-explain that the settlement must be reversed before regrouping. Retain the
-historical account and payer/recipient identities on every payment.
+A regrouping preview shows the resulting account balance, including recorded
+repayments. Each repayment retains its original account IDs and the designated
+sender and recipient person IDs at recording time. After regrouping, settlement
+credits and debits follow those people into their current accounts. This also
+handles merging both sides into one family, where the transfer cancels internally.
+Changing a designated payer never reassigns earlier transfers. Legacy repayments
+freeze their existing account contacts before the first grouping edit. Amounts,
+dates, reversals and original expense allocations stay unchanged; the grouping
+change and its reconciliation save atomically under the normal revision check.
 
 ## Add or edit an expense
 
@@ -118,6 +123,17 @@ original allocation, show the reversed shares and limit cumulative refunds to
 the original amount. A repayment is a different record type and is never a
 negative expense. Editing and voiding retain an audit history and recalculate
 balances; reopening a settled balance is shown before confirmation.
+
+Void part cancels a selected amount without implying a merchant refund. Keep
+the original record and a dated negative adjustment linked by `refundOf`, marked
+`adjustment: 'void'`. Actual refunds omit that marker. Both share the same
+remaining-amount cap, per-person rounding and immutable FX snapshot; cancellation
+may use the entire remaining amount. Show the cancelled amount crossed out and
+the remaining cost on the original, with a separate dated Partial void history
+entry and Undo partial void action. While active adjustments exist, hide original
+Edit / Void entry actions; undo the adjustments first. Existing repayments remain
+recorded, and recalculation may show money to return. Fully voided entries cross
+out their heading and amount and show the actual void date from the audit event.
 
 ## Balances and settlement
 
@@ -224,7 +240,7 @@ accept a trip/ledger ID without itinerary objects, allowing standalone reuse.
 Meaningful calculation checks cover unequal family sizes, subset participation,
 payers outside the split, multiple payers, exact/percentage/weighted allocations,
 minor-unit rounding, refunds, partial/reversed repayments, zero-sum invariants,
-currency separation, grouping locks and stale/concurrent writes. Verify that
+currency separation, repayment reconciliation and stale/concurrent writes. Verify that
 each suggested plan clears all balances exactly and cannot include a transfer
 within the same account. Verify privacy exclusions and trip access isolation.
 

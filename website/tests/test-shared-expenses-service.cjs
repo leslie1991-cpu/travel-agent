@@ -43,6 +43,24 @@ assert.doesNotMatch(service,/SpreadsheetApp|Sheets\.|UrlFetchApp|setSharing|addE
  assert.equal(h.writes,0);h.save(expense());assert.equal(h.writes,1);assert.equal(h.state().audit[0].actor,'editor@example.invalid');
 }
 {
+ const h=harness();assert.throws(()=>h.save({id:'unsupported-request',revision:0,type:'unsupported',payload:{}}),/invalid/);assert.equal(h.locks,0);assert.equal(h.writes,0);
+}
+for(const actor of ['editor@example.invalid','organizer@example.invalid']){
+ const h=harness();h.actor=actor;const r=expense();h.save(r);const original=h.state().expenses[0];
+ const adjust=(type,id,amount)=>({id:'request-'+id,revision:h.state().revision,type,payload:{id,originalId:original.id,amount,date:'2099-01-02'}});
+ h.save(adjust('refund','refund-one',2000));const partial=adjust('partial_void','partial-void-one',3000);h.save(partial);
+ assert.deepEqual(h.state().expenses[0],original,'Partial void preserves the original expense');
+ const adjustment=h.state().expenses.find(e=>e.id==='partial-void-one');assert.equal(adjustment.refundOf,original.id);assert.equal(adjustment.adjustment,'void');assert.equal(adjustment.total,3000);
+ assert.equal(h.state().audit.at(-1).actor,actor);assert.equal(h.state().audit.at(-1).action,'partial_void');assert.equal(api.plan(h.state(),'SGD')[0].amount,3500);
+ const writes=h.writes;h.save(partial);assert.equal(h.writes,writes,'Partial-void retry does not duplicate the adjustment');
+ for(const type of ['refund','partial_void'])assert.throws(()=>h.save(adjust(type,'too-much-'+type,7001)),/refund/);
+ assert.equal(h.writes,writes,'Refund and partial-void caps reject writes');
+ h.actor='viewer@example.invalid';assert.throws(()=>h.save(adjust('partial_void','viewer-void',1)),/access/);assert.equal(h.writes,writes);h.actor=actor;
+ h.save({id:'undo-partial-void',revision:h.state().revision,type:'void',payload:{id:'partial-void-one'}});
+ assert.equal(h.state().expenses.find(e=>e.id==='partial-void-one').void,true);assert.equal(api.plan(h.state(),'SGD')[0].amount,5000);
+ h.save(adjust('partial_void','remaining-void',10000));assert.equal(api.plan(h.state(),'SGD').length,0);assert.deepEqual(h.state().expenses[0],original);
+}
+{
  const h=harness(),r=expense();h.save(r);assert.equal(h.state().revision,1);assert.equal(h.writes,1);assert.equal(h.releases,1);assert.equal(h.ctx.getExpenseLedger('example').expenses.length,1);
  h.save(r);assert.equal(h.writes,1,'Idempotent replay must not write again');assert.equal(h.state().revision,1);
  const changed=structuredClone(r);changed.payload.total++;assert.throws(()=>h.save(changed),/conflict/);assert.equal(h.writes,1);
@@ -101,6 +119,14 @@ assert.doesNotMatch(service,/SpreadsheetApp|Sheets\.|UrlFetchApp|setSharing|addE
   assert.equal(generated.plan(state,'SGD').length,0);
   assert.equal(generated.balances(state,'SGD').accounts.a_alex.net,0);
   assert.equal(generated.balances(state,'SGD').accounts.a_bea.net,0);
+  // The generated Google service reconciles completed payments across grouping
+  // changes using the same person snapshots as the local app.
+  state=generated.apply(state,{id:'generated-regroup-request',revision:state.revision,type:'group',payload:{id:'together',name:['Together','同行'],members:['alex','bea'],contactId:'bea'}},'organizer@example.invalid','2099-01-04T00:00:00Z');
+  assert.equal(state.payments[0].fromPersonId,'bea');
+  assert.equal(state.payments[0].toPersonId,'alex');
+  assert.equal(generated.balances(state,'SGD').accounts.together.net,0);
+  state=generated.apply(state,{id:'generated-split-request',revision:state.revision,type:'group',payload:{id:'together',name:['Together','同行'],members:['bea'],contactId:'bea'}},'organizer@example.invalid','2099-01-04T00:00:00Z');
+  assert.equal(generated.plan(state,'SGD').length,0);
   // The deployed Apps Script engine must use the same immutable FX and exact
   // refund arithmetic as the browser, without depending on URL or Node APIs.
   const fxDay='2099-01-01';let fxSequence=0;
@@ -111,8 +137,21 @@ assert.doesNotMatch(service,/SpreadsheetApp|Sheets\.|UrlFetchApp|setSharing|addE
    assert.equal(generated.converted(foreign.expenses[0]).total,expected);assert.equal(generated.plan(foreign,currency).length,0);
    const partial=generated.plan(foreign,'SGD')[0];foreign=mutate(foreign,'payment',{...partial,id:'generated-fx-payment',amount:Math.floor(partial.amount/2),date:fxDay});
    assert.equal(generated.plan(foreign,'SGD')[0].amount,partial.amount-Math.floor(partial.amount/2));
-   foreign=mutate(foreign,'reverse',{id:'generated-fx-payment'});foreign=mutate(foreign,'refund',{id:'generated-fx-refund-one',originalId:'generated-fx',amount:1,date:fxDay});foreign=mutate(foreign,'refund',{id:'generated-fx-refund-two',originalId:'generated-fx',amount:total-1,date:fxDay});
+   const original=JSON.stringify(foreign.expenses[0]),voidAmount=Math.floor(total/3);
+   foreign=mutate(foreign,'reverse',{id:'generated-fx-payment'});foreign=mutate(foreign,'refund',{id:'generated-fx-refund-one',originalId:'generated-fx',amount:1,date:fxDay});
+   foreign=mutate(foreign,'partial_void',{id:'generated-fx-partial-void',originalId:'generated-fx',amount:voidAmount,date:fxDay});
+   assert.equal(foreign.expenses.at(-1).adjustment,'void');assert.equal(JSON.stringify(foreign.expenses[0]),original);
+   const remaining=total-1-voidAmount;assert.equal(total-foreign.expenses.slice(1).reduce((n,e)=>n+e.total,0),remaining);
+   for(const type of ['refund','partial_void'])assert.throws(()=>mutate(foreign,type,{id:'generated-too-large-'+type,originalId:'generated-fx',amount:remaining+1,date:fxDay}),/refund/);
+   foreign=mutate(foreign,'refund',{id:'generated-fx-refund-two',originalId:'generated-fx',amount:remaining,date:fxDay});
    assert.equal(foreign.expenses.slice(1).reduce((n,e)=>n+generated.converted(e,foreign).total,0),expected);
+   assert.ok(Object.values(generated.balances(foreign,'SGD').people).every(p=>p.paid===0&&p.share===0));
+   foreign=mutate(foreign,'void',{id:'generated-fx-partial-void'});
+   assert.equal(foreign.expenses.find(e=>e.id==='generated-fx-partial-void').void,true);
+   assert.equal(total-foreign.expenses.filter(e=>e.refundOf&&!e.void).reduce((n,e)=>n+e.total,0),voidAmount);
+   foreign=mutate(foreign,'partial_void',{id:'generated-fx-replacement-void',originalId:'generated-fx',amount:voidAmount,date:fxDay});
+   assert.equal(foreign.expenses.filter(e=>e.refundOf&&!e.void).reduce((n,e)=>n+generated.converted(e,foreign).total,0),expected);
+   assert.equal(JSON.stringify(foreign.expenses[0]),original);
    assert.ok(Object.values(generated.balances(foreign,'SGD').people).every(p=>p.paid===0&&p.share===0));
   }
   const html=fs.readFileSync(path.join(output,'Expenses.html'),'utf8');assert.match(html,/google\.script\.run/);assert.match(html,/readOnly:context\.role==='viewer'/);assert.match(html,/\/\* Shared expenses \*\//);assert.doesNotMatch(html,/private-expense-ledger-00001|organizer@example.invalid/);

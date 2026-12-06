@@ -96,11 +96,58 @@ test('family internal debts cancel and do not produce internal transfers',()=>{
 });
 test('partial repayments reduce remaining balances and reversal restores them',()=>{
  let state=expense(initial(2),{total:1000});const before=accountNet(state);state=apply(state,'payment',{id:'partial',from:'a_blair',to:'a_alex',amount:200,currency:'SGD',date:day});assert.equal(accountNet(state).a_blair,-300);
- assert.throws(()=>group(state,'couple',['alex','blair']),/group_locked/);state=apply(state,'reverse',{id:'partial'});assert.deepEqual(accountNet(state),before);checkPlanClears(state);
+ assert.doesNotThrow(()=>group(state,'couple',['alex','blair']));state=apply(state,'reverse',{id:'partial'});assert.deepEqual(accountNet(state),before);checkPlanClears(state);
 });
 test('reversed payments retain account names during later regrouping',()=>{
  let state=expense(initial(3),{total:1000,included:['blair']});state=apply(state,'payment',{id:'payment',from:'a_blair',to:'a_alex',amount:1000,currency:'SGD',date:day});state=apply(state,'reverse',{id:'payment'});state=group(state,'family',['alex','blair']);
  assert.equal(state.accounts.find(a=>a.id==='a_alex').name[0],'alex');assert.equal(state.accounts.find(a=>a.id==='a_blair').name[0],'blair');assert.deepEqual(api.plan(state,'SGD'),[]);
+});
+test('recorded payments pin designated people and survive merging and splitting their accounts',()=>{
+ let state=expense(initial(2),{total:1000});const expenses=clone(state.expenses),personal=clone(api.balances(state,'SGD').people);
+ state=apply(state,'payment',{id:'regroup-payment',from:'a_blair',to:'a_alex',amount:200,currency:'SGD',date:day});const original=clone(state.payments[0]);
+ assert.equal(original.fromPersonId,'blair');assert.equal(original.toPersonId,'alex');
+ state=group(state,'family',['alex','blair']);assert.equal(accountNet(state).family,0);assert.equal(api.balances(state,'SGD').accounts.family.sent,200);assert.equal(api.balances(state,'SGD').accounts.family.received,200);assert.deepEqual(api.plan(state,'SGD'),[]);
+ state=group(state,'family',['alex']);assert.equal(accountNet(state).family,300);assert.equal(accountNet(state).a_blair,-300);assert.deepEqual(state.payments[0],original);assert.deepEqual(state.expenses,expenses);assert.deepEqual(api.balances(state,'SGD').people,personal,'Personal contribution view excludes family repayments');checkPlanClears(state);
+ state=apply(state,'reverse',{id:original.id});assert.equal(accountNet(state).family,500);assert.equal(accountNet(state).a_blair,-500);assert.deepEqual({...state.payments[0],reversed:false},original);
+});
+test('payment credits move with designated people when members change families',()=>{
+ let state=expense(initial(3),{total:1200});state=apply(state,'payment',{id:'moving-payment',from:'a_blair',to:'a_alex',amount:250,currency:'SGD',date:day});const original=clone(state.payments[0]);
+ state=group(state,'blair-casey',['blair','casey']);assert.equal(accountNet(state)['blair-casey'],-550);assert.equal(accountNet(state).a_alex,550);
+ state=group(state,'alex-blair',['alex','blair']);assert.equal(accountNet(state)['alex-blair'],400);assert.equal(accountNet(state)['blair-casey'],-400);assert.deepEqual(state.payments[0],original);checkPlanClears(state);
+ state=group(state,'alex-blair',['blair']);assert.equal(api.balances(state,'SGD').accounts.a_alex.received,250);assert.equal(api.balances(state,'SGD').accounts['alex-blair'].sent,250);assert.equal(accountNet(state).a_alex,550);assert.equal(accountNet(state)['alex-blair'],-150);assert.equal(accountNet(state)['blair-casey'],-400);checkPlanClears(state);
+});
+test('renaming and changing the designated contact cannot reassign a recorded payment',()=>{
+ let state=group(initial(3),'family',['alex','blair']);state=expense(state,{total:1200,payer:'casey',included:['alex','blair']});state=apply(state,'payment',{id:'family-payment',from:'family',to:'a_casey',amount:300,currency:'SGD',date:day});
+ const original=clone(state.payments[0]),before=accountNet(state);
+ state=apply(state,'group',{id:'family',name:['Renamed family','家庭改名'],members:['alex','blair'],contactId:'blair'});assert.deepEqual(accountNet(state),before);assert.deepEqual(state.payments[0],original);assert.equal(state.payments[0].fromPersonId,'alex');
+ state=group(state,'family',['blair']);assert.equal(api.balances(state,'SGD').accounts.a_alex.sent,300);assert.equal(api.balances(state,'SGD').accounts.family.sent,0);assert.equal(accountNet(state).a_alex,-300);assert.equal(accountNet(state).family,-600);assert.equal(accountNet(state).a_casey,900);checkPlanClears(state);
+});
+test('legacy active and reversed payments freeze contacts before the first group event',()=>{
+ let state=group(initial(3),'family',['alex','blair']);state=expense(state,{total:1200,payer:'casey',included:['alex','blair']});state=apply(state,'payment',{id:'legacy-active',from:'family',to:'a_casey',amount:200,currency:'SGD',date:day});state=apply(state,'payment',{id:'legacy-reversed',from:'family',to:'a_casey',amount:100,currency:'SGD',date:day});state=apply(state,'reverse',{id:'legacy-reversed'});
+ for(const payment of state.payments){delete payment.fromPersonId;delete payment.toPersonId;}const previous=clone(state),expected=accountNet(state);assert.doesNotThrow(()=>api.validate(state));
+ state=apply(state,'group',{id:'family',name:['Legacy renamed','历史改名'],members:['alex','blair'],contactId:'blair'});assert.deepEqual(previous.payments.map(p=>p.fromPersonId),[undefined,undefined]);assert.deepEqual(accountNet(state),expected);
+ for(const p of state.payments){assert.equal(p.fromPersonId,'alex');assert.equal(p.toPersonId,'casey');assert.deepEqual(Object.fromEntries(Object.entries(p).filter(([key])=>!['fromPersonId','toPersonId'].includes(key))),previous.payments.find(x=>x.id===p.id));}
+ const audit=JSON.parse(state.audit.at(-1).before);assert.deepEqual(audit.payments,previous.payments);assert.deepEqual(audit.accounts,previous.accounts);assert.equal(state.audit.at(-1).action,'group');
+ state=group(state,'family',['blair']);assert.equal(api.balances(state,'SGD').accounts.a_alex.sent,200);assert.equal(api.balances(state,'SGD').accounts.family.sent,0);state=apply(state,'reverse',{id:'legacy-active'});assert.equal(api.balances(state,'SGD').accounts.a_alex.sent,0);checkPlanClears(state);
+});
+test('legacy reversed payments tolerate coincident historical contacts without blocking regrouping',()=>{
+ let state=group(initial(2),'family',['alex']);state=expense(state,{total:1000,payer:'blair',included:['alex']});state=apply(state,'payment',{id:'old-reversed',from:'family',to:'a_blair',amount:200,currency:'SGD',date:day});state=apply(state,'reverse',{id:'old-reversed'});state=group(state,'family',['blair']);
+ // Older v1 grouped after reversal without recording original people. Its two
+ // retained account contacts can now coincide; this inert history stays valid.
+ delete state.payments[0].fromPersonId;delete state.payments[0].toPersonId;assert.equal(state.accounts.find(a=>a.id==='family').contactId,'blair');assert.equal(state.accounts.find(a=>a.id==='a_blair').contactId,'blair');assert.doesNotThrow(()=>api.validate(state));const before=accountNet(state);
+ state=group(state,'renamed-family',['blair']);assert.equal(state.payments[0].fromPersonId,'blair');assert.equal(state.payments[0].toPersonId,'blair');assert.equal(state.payments[0].reversed,true);assert.equal(accountNet(state)['renamed-family'],before.family);checkPlanClears(state);
+});
+test('payment snapshot validation rejects partial, malformed and forged request identities',()=>{
+ let state=expense(initial(2),{total:1000});state=apply(state,'payment',{id:'strict-payment',from:'a_blair',to:'a_alex',amount:200,currency:'SGD',date:day});
+ for(const mutate of [p=>{delete p.fromPersonId;},p=>{delete p.toPersonId;},p=>{p.fromPersonId=undefined;},p=>{p.fromPersonId=null;},p=>{p.fromPersonId='missing';},p=>{p.toPersonId=12;},p=>{p.fromPersonId='bad/id';},p=>{p.fromPersonId=p.toPersonId;},p=>{p.contactId='alex';}]){const bad=clone(state);mutate(bad.payments[0]);assert.throws(()=>api.validate(bad));}
+ assert.throws(()=>apply(state,'payment',{id:'forged-payment',from:'a_blair',to:'a_alex',amount:1,currency:'SGD',date:day,fromPersonId:'alex',toPersonId:'blair'}),/invalid/);
+ const old=clone(state);delete old.payments[0].fromPersonId;delete old.payments[0].toPersonId;assert.doesNotThrow(()=>api.validate(old));assert.deepEqual(api.balances(old,'SGD'),api.balances(state,'SGD'));
+});
+test('regrouped payment reconciliation preserves independent original and converted currencies',()=>{
+ let state=expense(initial(3),{total:1200});state=expense(state,{total:600,currency:'JPY',payer:'blair'});state=expense(state,{total:10000,currency:'MYR',fx:{rate1e8:30000000,feeBps:0,source:'manual',date:day},payer:'casey'});
+ state=apply(state,'payment',{id:'sgd-move',from:'a_alex',to:'a_casey',amount:100,currency:'SGD',date:day});state=apply(state,'payment',{id:'jpy-move',from:'a_casey',to:'a_blair',amount:50,currency:'JPY',date:day});const payments=clone(state.payments),expenses=clone(state.expenses),oldSGD=accountNet(state),oldJPY=accountNet(state,'JPY');
+ state=group(state,'couple',['alex','casey']);assert.equal(accountNet(state).couple,oldSGD.a_alex+oldSGD.a_casey);assert.equal(accountNet(state,'JPY').couple,oldJPY.a_alex+oldJPY.a_casey);
+ state=group(state,'couple',['alex']);assert.equal(accountNet(state).couple,oldSGD.a_alex);assert.equal(accountNet(state).a_casey,oldSGD.a_casey);assert.equal(accountNet(state,'JPY').couple,oldJPY.a_alex);assert.equal(accountNet(state,'JPY').a_casey,oldJPY.a_casey);assert.deepEqual(state.payments,payments);assert.deepEqual(state.expenses,expenses);checkPlanClears(state);checkPlanClears(state,'JPY');
 });
 test('overpayments and payments between settled or same accounts are rejected',()=>{
  const state=expense(initial(2),{total:1000});
@@ -194,6 +241,48 @@ test('partial and full refunds reverse original payment and allocation contribut
  assert.equal(state.expenses[1].refundOf,'purchase');assert.equal(Object.values(api.balances(state,'SGD').people).reduce((n,p)=>n+p.share,0),501);
  state=apply(state,'refund',{id:'refund-two',originalId:'purchase',amount:501,date:day});assert.ok(Object.values(accountNet(state)).every(value=>value===0));
  assert.throws(()=>apply(state,'refund',{id:'refund-three',originalId:'purchase',amount:1,date:day}),/refund/);
+});
+test('partial void records a distinct adjustment without changing the original expense',()=>{
+ let state=expense(initial(3),{id:'cancel-original',total:1001,payers:[{personId:'alex',amount:501},{personId:'blair',amount:500}]}),before=clone(state),original=clone(state.expenses[0]);
+ state=apply(state,'partial_void',{id:'cancel-part',originalId:'cancel-original',amount:501,date:day});const adjustment=state.expenses[1];
+ assert.equal(adjustment.adjustment,'void');assert.equal(adjustment.refundOf,original.id);assert.equal(adjustment.total,501);assert.equal(adjustment.currency,'SGD');assert.equal(adjustment.void,false);assert.deepEqual(state.expenses[0],original);assert.equal(before.expenses.length,1);assert.equal(state.audit.at(-1).action,'partial_void');
+ for(const key of ['payers','allocations'])assert.equal(adjustment[key].reduce((n,p)=>n+p.amount,0),501);
+ assert.equal(Object.values(api.balances(state,'SGD').people).reduce((n,p)=>n+p.share,0),500);checkPlanClears(state);
+ assert.throws(()=>expense(state,{id:original.id,total:1200}),/refund/);assert.throws(()=>apply(state,'void',{id:original.id}),/refund/);
+});
+test('refunds and partial voids share remaining amount and per-person rounding caps',()=>{
+ let state=expense(initial(3),{id:'mixed-cancellation',total:1001});const original=clone(state.expenses[0]);
+ state=apply(state,'partial_void',{id:'mixed-void-one',originalId:original.id,amount:1,date:day});state=apply(state,'refund',{id:'mixed-refund',originalId:original.id,amount:500,date:day});assert.equal(state.expenses[2].adjustment,undefined,'Actual refunds retain their existing shape');
+ assert.deepEqual(Object.fromEntries(Object.entries(api.balances(state,'SGD').people).map(([id,p])=>[id,p.share])),{alex:166,blair:167,casey:167});
+ assert.throws(()=>apply(state,'partial_void',{id:'mixed-over',originalId:original.id,amount:501,date:day}),/refund/);assert.throws(()=>apply(state,'refund',{id:'mixed-over-refund',originalId:original.id,amount:501,date:day}),/refund/);
+ state=apply(state,'partial_void',{id:'mixed-void-rest',originalId:original.id,amount:500,date:day});assert.ok(Object.values(api.balances(state,'SGD').people).every(p=>p.paid===0&&p.share===0));assert.deepEqual(state.expenses[0],original);
+ for(const type of ['refund','partial_void'])assert.throws(()=>apply(state,type,{id:'mixed-extra-'+type,originalId:original.id,amount:1,date:day}),/refund/);
+});
+test('partial void reversal restores the remaining amount and permits later full original void',()=>{
+ let state=expense(initial(2),{id:'undo-cancellation',total:1000});const before=accountNet(state);
+ state=apply(state,'partial_void',{id:'undo-part',originalId:'undo-cancellation',amount:700,date:day});state=apply(state,'void',{id:'undo-part'});assert.deepEqual(accountNet(state),before);assert.equal(state.expenses[1].adjustment,'void');assert.equal(JSON.parse(state.audit.at(-1).before).void,false);
+ state=apply(state,'partial_void',{id:'undo-full-rest',originalId:'undo-cancellation',amount:1000,date:day});assert.deepEqual(api.plan(state,'SGD'),[]);state=apply(state,'void',{id:'undo-full-rest'});state=expense(state,{id:'undo-cancellation',total:1200});state=apply(state,'void',{id:'undo-cancellation'});assert.deepEqual(api.plan(state,'SGD'),[]);assert.equal(state.expenses.length,3);
+});
+test('FX partial voids inherit snapshots and conserve cumulative converted cents with refunds',()=>{
+ for(const [total,rate1e8,first,feeBps]of [[2,500000,1,0],[1001,900000,500,325]]){
+  let state=expense(initial(3),{id:'fx-cancel',total,currency:'JPY',fx:snapshot(rate1e8,feeBps)});const original=clone(state.expenses[0]),converted=api.converted(original);
+  state=apply(state,'partial_void',{id:'fx-part',originalId:original.id,amount:first,date:day});assert.deepEqual(state.expenses[1].fx,original.fx);assert.equal(api.converted(state.expenses[1],state).total,converted.total-api.convertedTotal(total-first,'JPY',original.fx));
+  state=apply(state,'refund',{id:'fx-rest',originalId:original.id,amount:total-first,date:day});assert.equal(state.expenses.slice(1).reduce((n,e)=>n+api.converted(e,state).total,0),converted.total);assert.ok(Object.values(api.balances(state,'SGD').people).every(p=>p.paid===0&&p.share===0));assert.deepEqual(api.plan(state,'JPY'),[]);
+  state=apply(state,'void',{id:'fx-part'});assert.equal(Object.values(api.balances(state,'SGD').people).reduce((n,p)=>n+p.share,0),api.convertedTotal(first,'JPY',original.fx));checkPlanClears(state);
+ }
+});
+test('partial cancellation after settlement retains actual repayments and can settle the resulting credit',()=>{
+ let state=expense(initial(2),{id:'paid-cancellation',total:1000});state=checkPlanClears(state);const payments=clone(state.payments);
+ state=apply(state,'partial_void',{id:'paid-part',originalId:'paid-cancellation',amount:400,date:day});assert.deepEqual(state.payments,payments);assert.deepEqual(api.plan(state,'SGD'),[{from:'a_alex',to:'a_blair',amount:200,currency:'SGD'}]);checkPlanClears(state);
+ state=apply(state,'void',{id:'paid-part'});assert.deepEqual(api.plan(state,'SGD'),[]);assert.deepEqual(state.payments,payments);
+});
+test('partial void requests are revision-safe and reject invalid amounts, markers and nested adjustments',()=>{
+ const original=expense(initial(2),{id:'strict-cancel',total:1000}),requestValue=request(original,'partial_void',{id:'strict-part',originalId:'strict-cancel',amount:200,date:day}),state=api.apply(original,requestValue);
+ assert.deepEqual(api.apply(state,requestValue),state);assert.throws(()=>api.apply(state,{...requestValue,type:'refund'}),/conflict/);assert.throws(()=>api.apply(state,{...requestValue,id:'stale-part'}),/stale/);
+ for(const amount of [0,-1,1.5,801,Infinity]){const before=clone(state);assert.throws(()=>apply(state,'partial_void',{id:'bad-part',originalId:'strict-cancel',amount,date:day}));assert.deepEqual(state,before);}
+ for(const type of ['refund','partial_void'])assert.throws(()=>apply(state,type,{id:'nested-part-'+type,originalId:'strict-part',amount:1,date:day}),/refund/);
+ assert.throws(()=>apply(state,'partial_void',{id:'spoof-part',originalId:'strict-cancel',amount:1,date:day,adjustment:'refund'}),/invalid/);
+ for(const mutate of [s=>{s.expenses[0].adjustment='void';},s=>{s.expenses[1].adjustment='refund';},s=>{s.expenses[1].adjustment=null;},s=>{s.expenses[1].adjustment=undefined;},s=>{delete s.expenses[1].refundOf;}]){const bad=clone(state);mutate(bad);assert.throws(()=>api.validate(bad),/refund/);}
 });
 test('repeated tiny refunds never over-refund one person because of rounding',()=>{
  let state=expense(initial(3),{id:'tiny',total:2});state=apply(state,'refund',{id:'r1',originalId:'tiny',amount:1,date:day});state=apply(state,'refund',{id:'r2',originalId:'tiny',amount:1,date:day});

@@ -34,6 +34,19 @@ by trip slug. Each value has exactly:
 An account appears in only one role per trip. Organizers manage people, grouping
 and payment reversals. Editors record, edit or void expenses, add refunds and
 record repayments. Viewers read balances/history and can export a backup.
+
+Repayments now pin `fromPersonId` / `toPersonId` in addition to historical
+account IDs. Group edits reconcile those people's transfers into their current
+accounts, freezing legacy contacts before editing. Deploy the matching engine
+in the authenticated service and client together before enabling this behavior
+there: older strict validators do not accept the added fields. Local-only
+previews use the updated engine directly; no Google activation is implied.
+
+The matching service also accepts editor/organizer `partial_void` requests with
+`id`, `originalId`, `amount` and `date`. It retains a linked negative adjustment
+marked `adjustment: 'void'` and applies the same cumulative caps as refunds.
+Viewers cannot cancel amounts. Include this updated engine and mutation whitelist
+in the coordinated client/service release; no service deployment is implied.
 All write types are independently checked by the service regardless of visible
 controls. Revocation is checked again after acquiring the save lock.
 
