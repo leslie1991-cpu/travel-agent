@@ -3754,10 +3754,10 @@ function dailyWalking(day){
  const steps=data.total,km=steps*.00065,minutes=Math.round(km/2.5*60);
  const number=value=>new Intl.NumberFormat(local('en','zh-CN'),{maximumFractionDigits:1}).format(value);
  const partial=Boolean(tripData.sections.route[day.date]?.scheduleAdjusted);
- const explanation=(partial?local('Recorded stop allowances only; revised transfers and unrecorded stops are excluded. ','仅合计已记录的停留点步行预留；不含调整后的接驳及未记录的停留点。'):'')+local('Estimated daily walking at 0.65 m per step and 2.5 km/h; moving time excludes stops.',
+ const explanation=(!data.complete?(partial?local('Recorded stop allowances only; revised transfers and unrecorded stops are excluded. ','仅合计已记录的停留点步行预留；不含调整后的接驳及未记录的停留点。'):local('Recorded walking allowances only; unrecorded walking is excluded. ','仅合计已记录的步行预留；不含未记录的步行。')):'')+local('Estimated daily walking at 0.65 m per step and 2.5 km/h; moving time excludes stops.',
   '按每步 0.65 米及每小时 2.5 公里估算全天步行；行走时间不含停留。');
  return '<p class="walking-summary" title="'+esc(explanation)+'">~'+number(km)+local(' km',' 公里')+' · '+number(steps)+local(' steps',' 步')+
-  ' · ~'+minutes+local(' min',' 分钟')+(data.complete?'':' · '+(partial?local('Partial planning estimate','部分规划估算'):local('Partial estimate','部分估算')))+'</p>';
+  ' · ~'+minutes+local(' min',' 分钟')+'</p>';
 }
 function journeyMap(group){
  const legs=group.legs??[];

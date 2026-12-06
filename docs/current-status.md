@@ -1,3 +1,13 @@
+## Walking summary wording, 6 December 2026 — local, pending publication
+
+Removed the trailing Partial planning estimate / 部分规划估算 and Partial estimate /
+部分估算 labels from the shared walking summary at Leslie's request. The row now
+ends with distance, steps and minutes; the existing approximate markers remain.
+Coverage and calculation details stay in the tooltip. Numeric aggregation,
+missing-data handling and source records are unchanged. Renderer regressions,
+source design contracts and 32 served-preview day/language/theme DOM cases pass.
+No Google writes, push or deployment; production remains `099d8c7`.
+
 ## Expanded PR #14 release, 6 December 2026 — published and verified
 
 Leslie requested integration and verified publication of regrouping, reversible

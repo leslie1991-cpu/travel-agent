@@ -223,7 +223,8 @@ function checkWalking() {
   assert.equal(incomplete.context.walkingSummaryData(incomplete.day).complete, false);
   assert.doesNotMatch(incomplete.context.dailyWalking(incomplete.day), /data-walking-optional/);
   assert.match(incomplete.context.dailyWalking(incomplete.day), /1,000 steps/);
-  assert.match(incomplete.context.dailyWalking(incomplete.day), /Partial estimate/, 'Incomplete coverage must not look like the full-day total');
+  assert.match(incomplete.context.dailyWalking(incomplete.day), /title="Recorded walking allowances only; unrecorded walking is excluded\./, 'Incomplete coverage remains explained in the tooltip');
+  assert.match(incomplete.context.dailyWalking(incomplete.day), / min<\/p>$/, 'Walking figures have no appended estimate label');
   const missing = walkingFixture([{ type: 'Visit' }]);
   assert.equal(missing.context.walkingSummaryData(missing.day), null);
   for (const language of ['en', 'zh-Hans']) {
@@ -258,7 +259,9 @@ function checkWalking() {
   },'Revised plans use current-date stable allowances once, excluding skipped stops, defaults and old-date totals');
   for(const language of ['en','zh-Hans']){
     revised.context.document.documentElement.lang=language;
-    assert.match(revised.context.dailyWalking(revised.day),language==='en'?/4,000 steps.*Partial planning estimate/:/4,000 步.*部分规划估算/);
+    const summary=revised.context.dailyWalking(revised.day);
+    assert.match(summary,language==='en'?/4,000 steps · ~62 min<\/p>$/:/4,000 步 · ~62 分钟<\/p>$/);
+    assert.match(summary,language==='en'?/revised transfers and unrecorded stops are excluded/:/不含调整后的接驳及未记录的停留点/);
   }
   assert.equal(JSON.stringify(revised.tripData),revisedBefore,'Partial display never changes source allowances or schedule flags');
   revised.route.stops=[{sourceOrder:1},{sourceOrder:2,parallelGroup:'choice'}];
