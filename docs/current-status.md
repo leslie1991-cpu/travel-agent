@@ -1,5 +1,25 @@
 # Current integration status
 
+## Automatic MYR and trip-window rate requests, 6 December 2026
+
+Leslie requested daily MYR→SGD collection, including the missing5December,
+and other supported currencies from one day before trip start through one day
+after trip end, inclusive. Both networks are requested; dates after today wait.
+The isolated Rates package now generates these requests on every daily run,
+catches missed dates and deduplicates overlaps with explicit Requests. It reads
+the published Sheet-derived trip catalog each run using the existing expense
+UI timezone/currency mapping. Unpublished source changes wait for catalog
+publication. A catalog failure reports tripPolicyPending while MYR/manual
+requests continue. Historical archive/manual rows remain fixed.
+
+The actual public catalog was read on6December: China25Dec–1Jan gives CNY
+24Dec–2Jan; Japan5–15Mar gives JPY4–16Mar. Penang remains covered by daily
+MYR. No trip source or expense ledger was edited. The isolated Google project source was uploaded and read back exactly. All47
+mocked acceptance checks, Apps Script grammar, docs and independent review pass.
+The existing installed trigger will execute this source on its next run; no new
+Google execution or added rate rows have yet been observed. To collect immediately,
+run backfillRequestedRates in that existing project. No new scopes are required.
+
 ## Daily rate backfill preference and Visa JPY sample, 6 December 2026
 
 Leslie selected a24-hour backfill interval. Uploaded and read back the daily

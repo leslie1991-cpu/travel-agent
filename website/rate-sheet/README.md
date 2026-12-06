@@ -27,6 +27,25 @@ observations but creates no workbook, changes no existing spreadsheet and instal
 no trigger. Existing six-hour installations switch to the daily schedule when
 their next scheduled backfill runs; no new user authorization is needed. The initial probe uses the pinned archive revision recorded in Code.gs.
 
+## Automatic collection policy
+
+Every daily run requests both Mastercard and Visa for MYR→SGD from
+5 December 2026 onwards (including the missing 5 December date). Missed days
+are caught up. For JPY/CNY, collection runs from one calendar day before each
+trip starts through one day after it ends, inclusive. Future dates wait.
+The current published Sheet-derived trip catalog supplies the trip dates on each
+run, honoring the configured expense currency before the same supported timezone
+mapping as the expense UI.
+This follows published itinerary dates, so unpublished Sheet changes take effect
+only after reaching the catalog. Unsupported trip currencies are not collected.
+
+Automatic requests are generated internally; Requests remains available for
+explicit extra dates. Unchecking a manual request does not disable standing
+MYR/trip policy. Overlapping windows and manual requests are deduplicated.
+A catalog failure is reported as `tripPolicyPending`; MYR/manual collection still
+continues and trip windows retry next run. Existing archived history remains
+fixed, while pending ECB estimates continue retrying after a trip ends.
+
 ## Daily use
 
 Add only needed expense dates/currencies to Requests and tick Mastercard and/or

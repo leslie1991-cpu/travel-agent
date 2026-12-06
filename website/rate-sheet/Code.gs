@@ -4,6 +4,9 @@ var REQUEST_HEADERS=['Date','Currency','Mastercard','Visa'];
 var RATE_CURRENCIES=['JPY','CNY','MYR'];
 var RATE_NETWORKS=['mastercard','visa'];
 var RATE_VERIFIED_SAMPLES={JPY:0.0080919,CNY:0.1946365,MYR:0.3114231};
+var RATE_TRIP_HEADERS=['Trip','Currency','Start date','End date'];
+var RATE_TRIP_CATALOG='https://go.emilie-travel.workers.dev/trips.json';
+var RATE_MYR_START='2026-12-05';
 var RATE_TEST_REVISION='e31b516ec8961465e2d1e2567687f56ad171b98f';
 
 function rateDate_(value) {
@@ -12,6 +15,39 @@ function rateDate_(value) {
   return value;
 }
 function rateToday_(){return Utilities.formatDate(new Date(),'Asia/Singapore','yyyy-MM-dd');}
+function rateShiftDate_(date,days){return new Date(Date.parse(rateDate_(date)) + days*86400000).toISOString().slice(0,10);}
+function rateTripRows_(){
+  var catalog=rateJSON_(RATE_TRIP_CATALOG,false),rows=[RATE_TRIP_HEADERS],seen=Object.create(null);
+  var currencies={'Asia/Tokyo':'JPY','Asia/Shanghai':'CNY','Asia/Kuala_Lumpur':'MYR','Asia/Kuching':'MYR'};
+  if(!catalog||!Array.isArray(catalog.registry)||catalog.registry.length>500||!catalog.trips||typeof catalog.trips!=='object')throw Error('Invalid published trip catalog');
+  catalog.registry.forEach(function(trip){
+    if(!trip||typeof trip.key!=='string'||!trip.key||seen[trip.key])throw Error('Invalid or duplicate published trip');seen[trip.key]=true;
+    var data=catalog.trips[trip.key],overview=data&&data.sections&&data.sections.overview,configured=overview&&overview.sharedExpenses&&overview.sharedExpenses.currency;
+    var currency=RATE_CURRENCIES.indexOf(configured)>=0?configured:currencies[trip.timezone];if(!currency)return;
+    if(!data||!Array.isArray(data.days)||!data.days.length||data.days.length>366)throw Error('Missing published trip dates');
+    var dates=data.days.map(function(day){return rateDate_(day.date);}).sort();
+    if(Date.parse(dates[dates.length-1])-Date.parse(dates[0])>366*86400000)throw Error('Invalid published trip window');
+    rows.push([trip.key,currency,dates[0],dates[dates.length-1]]);
+  });
+  return rows;
+}
+function ratePolicyRows_(tripRows,today){
+  rateDate_(today);if(!Array.isArray(tripRows)||JSON.stringify(tripRows[0])!==JSON.stringify(RATE_TRIP_HEADERS))throw Error('Invalid rate trip headers');
+  var requests=[],seen={};
+  function addDays(start,end,currency){
+    end=end<today?end:today;if(start>end)return;
+    if((Date.parse(end)-Date.parse(start))/86400000>36600)throw Error('Rate collection window too large');
+    for(var date=start;date<=end;date=rateShiftDate_(date,1)){var key=date+'|'+currency;if(!seen[key]){seen[key]=true;requests.push([date,currency,true,true]);}}
+  }
+  addDays(RATE_MYR_START,today,'MYR');
+  tripRows.slice(1).forEach(function(row){
+    if(row.every(function(value){return value==='';}))return;
+    if(typeof row[0]!=='string'||!row[0]||RATE_CURRENCIES.indexOf(row[1])<0)throw Error('Invalid rate trip currency');
+    var start=rateDate_(row[2]),end=rateDate_(row[3]);if(end<start||Date.parse(end)-Date.parse(start)>366*86400000)throw Error('Invalid rate trip window');
+    if(row[1]!=='MYR')addDays(rateShiftDate_(start,-1),rateShiftDate_(end,1),row[1]);
+  });
+  return requests;
+}
 function rateJSON_(url,optional) {
   var response=UrlFetchApp.fetch(url,{method:'get',muteHttpExceptions:true,followRedirects:false,headers:{Accept:'application/json'}}),status=response.getResponseCode();
   if(optional&&status===404)return null;
@@ -95,7 +131,10 @@ function rateECBFallback_(date,currency,network){
 function rateBackfill_(spreadsheet,preloaded){
   var requests=rateSheet_(spreadsheet,'Requests',REQUEST_HEADERS),rates=rateSheet_(spreadsheet,'Rates',RATE_HEADERS),rows=rates.getDataRange().getValues(),existing={},groups={},seen={},today=rateToday_();
   for(var i=1;i<rows.length;i++){if(rows[i].every(function(v){return v==='';}))continue;var key=rateKey_(rateDate_(rows[i][0]),rows[i][1],rows[i][3]);if(RATE_CURRENCIES.indexOf(rows[i][1])<0||rows[i][2]!=='SGD'||RATE_NETWORKS.indexOf(rows[i][3])<0||typeof rows[i][4]!=='number'||!isFinite(rows[i][4])||rows[i][4]<=0||['archive','ecb-estimate','manual'].indexOf(rows[i][5])<0)throw Error('Invalid saved rate row; no data overwritten');if(existing[key])throw Error('Duplicate saved rate key');existing[key]={index:i+1,row:rows[i]};}
-  var requestedRows=requests.getDataRange().getValues();requestedRows.slice(1).forEach(function(row){
+  var requestedRows=requests.getDataRange().getValues(),tripRows=[RATE_TRIP_HEADERS],tripPolicyPending=false;
+  try{tripRows=rateTripRows_();}catch(error){tripPolicyPending=true;console.warn('Published trip dates unavailable; MYR and explicit requests continue. Trip-window collection will retry next run.');}
+  var policyRows=ratePolicyRows_(tripRows,today);
+  requestedRows.slice(1).concat(policyRows).forEach(function(row){
     if(row.every(function(v){return v==='';}))return;var date=rateDate_(row[0]),currency=row[1];if(RATE_CURRENCIES.indexOf(currency)<0)throw Error('Requests accepts JPY, CNY or MYR only');
     if(date>today)return;
     RATE_NETWORKS.forEach(function(network,n){var flag=row[n+2];if(flag!==true&&flag!==false&&flag!=='')throw Error('Network request must use a checkbox');if(flag!==true)return;
@@ -104,11 +143,12 @@ function rateBackfill_(spreadsheet,preloaded){
       var groupKey=date+'|'+network;if(!groups[groupKey])groups[groupKey]={date:date,network:network,currencies:[]};groups[groupKey].currencies.push(currency);
     });
   });
-  var keys=Object.keys(groups);if(!keys.length)return {updated:0,pending:0};var revision=null,revisionError=null;
-  if(!preloaded)try{revision=rateRevision_();}catch(error){revisionError=error;}
+  var keys=Object.keys(groups);if(!keys.length)return {updated:0,pending:0,tripPolicyPending:tripPolicyPending};var revision=null,revisionError=null;
+  var needsArchive=keys.some(function(key){var group=groups[key];return !preloaded||!group.currencies.every(function(currency){return preloaded.some(function(rate){return rate.date===group.date&&rate.provider===group.network&&rate.from===currency;});});});
+  if(needsArchive)try{revision=rateRevision_();}catch(error){revisionError=error;}
   var staged=[],pending=0;
   keys.forEach(function(key){var group=groups[key],found=[];
-    try{if(preloaded)found=preloaded.filter(function(r){return r.provider===group.network&&r.date===group.date&&group.currencies.indexOf(r.from)>=0;});else{if(revisionError)throw revisionError;found=rateArchive_(group.network,group.date,group.currencies,revision);}}catch(error){console.warn('Selected archive batch unavailable; preserving saved rates and trying labelled estimates.');}
+    try{if(preloaded&&group.currencies.every(function(currency){return preloaded.some(function(rate){return rate.date===group.date&&rate.provider===group.network&&rate.from===currency;});}))found=preloaded.filter(function(r){return r.provider===group.network&&r.date===group.date&&group.currencies.indexOf(r.from)>=0;});else{if(revisionError)throw revisionError;found=rateArchive_(group.network,group.date,group.currencies,revision);}}catch(error){console.warn('Selected archive batch unavailable; preserving saved rates and trying labelled estimates.');}
     group.currencies.forEach(function(currency){var quote=found.filter(function(r){return r.from===currency;})[0];if(!quote){pending++;try{quote=rateECBFallback_(group.date,currency,group.network);}catch(error){return;}}staged.push(quote);});
   });
   if(JSON.stringify(rates.getDataRange().getValues())!==JSON.stringify(rows)||JSON.stringify(requests.getDataRange().getValues())!==JSON.stringify(requestedRows))throw Error('Rates or Requests changed during lookup; rerun to preserve newer edits');
@@ -121,7 +161,7 @@ function rateBackfill_(spreadsheet,preloaded){
     var actual=rates.getRange(index,1,1,RATE_HEADERS.length).getValues()[0];if(JSON.stringify(actual)!==JSON.stringify(row))throw Error('Rate write readback differs; inspect before retrying');
     existing[key]={index:index,row:row};expectedRows=rates.getDataRange().getValues();
   });
-  return {updated:staged.length,pending:pending};
+  return {updated:staged.length,pending:pending,tripPolicyPending:tripPolicyPending};
 }
 function rateEnsureDailySchedule_(){
   var properties=PropertiesService.getScriptProperties(),triggers=ScriptApp.getProjectTriggers().filter(function(trigger){return trigger.getHandlerFunction()==='backfillRequestedRates';});
