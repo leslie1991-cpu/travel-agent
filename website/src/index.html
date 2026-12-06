@@ -777,7 +777,7 @@
 .profile-summary p{margin:4px 0;font-size:var(--text-support);line-height:var(--leading-label)}
 .profile-summary ul{padding-left:18px;margin:8px 0;font-size:var(--text-support)}
 .profile-summary .profile-scope{color:var(--muted);font-size:var(--text-label)}
-.route-sketch{margin:12px 0;padding:0}
+.route-sketch{margin:0 0 12px;padding:0}
 .route-sketch p{margin:8px 0 0;font-size:var(--text-label);color:var(--muted)}
 .overview-route-map{background:#d8e5e8;border-radius:8px;z-index:0}
 :root .overview-route-map .leaflet-tile-pane{filter:none}
@@ -2892,7 +2892,7 @@ function overviewRouteMap(){
  if(!config?.points.length)return '<section class="route-sketch"><h3 class="route-map-title">'+local('Trip route','行程路线')+'</h3><p>'+local('Your route will appear here when trip locations are added.','加入行程地点后，这里将显示完整路线。')+'</p></section>';
  const visible=new Set(overviewMapPoints(config).map(point=>point.id));
  const modes=[...new Map(config.links.filter(link=>visible.has(link.from)&&visible.has(link.to)).map(link=>{const mode=overviewTransportMode(link.mode);return [mode.key,mode];})).values()];
- return '<section class="route-sketch" aria-label="'+local('Trip route','行程路线')+'"><h3 class="route-map-title">'+local('Your trip at a glance','行程一览')+'</h3><div id="overview-route-map" class="overview-route-map" role="region" aria-label="'+esc(mapLabel)+'"></div><div class="overview-map-legend"><span>'+lineIcon('bed')+local('Overnight city','过夜城市')+'</span><span><i class="overview-legend-dot" aria-hidden="true"></i>'+local('Visit','游览地点')+'</span>'+modes.map(mode=>'<span><i class="overview-legend-line is-'+mode.key+'" aria-hidden="true" style="border-color:'+mode.color+'"></i>'+(mode.icon?lineIcon(mode.icon):'')+mode.label+'</span>').join('')+'</div><p id="overview-map-status" role="status">'+local('Loading map…','正在载入地图…')+'</p></section>';
+ return '<section class="route-sketch" aria-label="'+local('Trip route','行程路线')+'"><div id="overview-route-map" class="overview-route-map" role="region" aria-label="'+esc(mapLabel)+'"></div><div class="overview-map-legend"><span>'+lineIcon('bed')+local('Overnight city','过夜城市')+'</span><span><i class="overview-legend-dot" aria-hidden="true"></i>'+local('Visit','游览地点')+'</span>'+modes.map(mode=>'<span><i class="overview-legend-line is-'+mode.key+'" aria-hidden="true" style="border-color:'+mode.color+'"></i>'+(mode.icon?lineIcon(mode.icon):'')+mode.label+'</span>').join('')+'</div><p id="overview-map-status" role="status">'+local('Loading map…','正在载入地图…')+'</p></section>';
 }
 function mountOverviewLocator(parent,points){
  if(!L.control||!L.DomUtil||!L.rectangle||!L.latLngBounds)return;
