@@ -1,4 +1,4 @@
-## Expanded PR #14 release, 6 December 2026 — checks passed, publishing
+## Expanded PR #14 release, 6 December 2026 — published and verified
 
 Leslie requested integration and verified publication of regrouping, reversible
 partial voids, dated/struck-through voids, family member names and compact
@@ -10,15 +10,31 @@ checks passed (247,918 ms). Fresh Japan/China/Penang feeds, schema/privacy and
 279-file local build passed. Exact renderer parity for all three generated
 routes, four reviewed asset byte checks and actual generated-app DOM smoke
 checks passed, including partial voids, family names and switch focus. Publishing
-through one native Git push; live verification remains pending. Browser geometry
-remains unverified under the existing device policy.
+through one native Git push completed successfully: release
+`099d8c782cab3e865a4cb265d462ccc922700f14`, native build
+`8bcda779-14d4-465a-b684-110e6f90c57f`, live at
+https://go.emilie-travel.workers.dev/ (6 December, 14:46 Singapore time).
+PR #14 is merged. Live receipt/snapshot digest, schema/privacy, all three served
+route byte comparisons, four asset byte checks and actual served-code expense
+DOM smoke checks pass. Earlier local app/UX changes are included and preserved.
+All three quiz catalogs/protocols/CORS pass; an initial static-fetch timeout and
+Japan query-page timeout were independently recovered with HTTP readback, exact
+committed-renderer parity, selected-trip identity and embedded-model checks. No
+personal quiz/expense result was written. Browser geometry remains unverified
+under the existing device policy.
+
+The platform started another native build for the same SHA after the successful
+build (`cbddf469-f82d-4858-9a4e-152d0994a5e9`, last observed in progress).
+Only one Git push was issued; no manual or duplicate deployment was requested.
+The verified successful release above is already serving the requested code.
+This publication record is committed locally without another push/build.
 Private release evidence: `website/.private/expense-release-20261206/`.
 
 Expenses remain device-only in the trip app. The matching authenticated expense
 service is not enabled; do not activate it or claim shared ledger saves. Automatic
 Mastercard/Visa quote capture remains unfinished. The available ECB fallback is
 explicitly a reference rate; provider API access/quote parity are unverified.
-Chongwu's asset is included in this code batch; its prepared source assignment
+Chongwu's asset is published and its live bytes are verified; its source assignment
 remains staged until the separate guarded structural activation after the asset
 is served. No Google source/service mutation is part of this expense release.
 
