@@ -435,6 +435,14 @@ batch change, available at http://127.0.0.1:8082/china/; no new Cloudflare push.
 
 ## Family itinerary editor without Google sign-in, 5–6 December 2026
 
+Rechecked 6 December for Leslie's edit-feature test: the published China snapshot
+and current accepted feed both select the existing family deployment. Fresh
+unauthenticated editor HTML and model reads succeeded without Google login;
+the model identifies the shared-family actor and retains seven history records.
+No gate, source, service or deployment change was needed. This open-link test
+access remains enabled for China. Browser interaction is still unverified.
+Private receipt: `website/.private/family-editor-recheck-20261206/verification-receipt.json`.
+
 Leslie explicitly authorized open-link ordinary itinerary editing. The separate
 anonymous owner-executed family deployment v43 is active in the same editor
 project; the authenticated administration route stays separate. CN4 Trip!E79 was
