@@ -227,7 +227,7 @@ function createExpenseUI(options) {
   if(action==='reload'){await reloadLedger();return;}
   if(!state||!allowed(action))return;
   if(action==='tab'){tab=control.dataset.tab;render();}
-  if(action==='personal'){personal=!personal;render();}
+  if(action==='personal'){personal=!personal;render();root.querySelector('[data-expense-action="personal"]')?.focus();}
   if(action==='new'){if(!currentPeople().length){tab='people';notice=tr('Add at least one person first.','请先添加至少一位成员。');render();return;}newExpense();}
   if(action==='edit')newExpense(state.expenses.find(e=>e.id===id));
   if(action==='person')open('person',{id:uid(),name:''},tr('Add person','添加成员'));

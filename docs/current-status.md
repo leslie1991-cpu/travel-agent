@@ -1,3 +1,22 @@
+## PR #14 expense payer labels and Families/People switch, 6 December 2026 — integrated locally
+
+Integrated PR #14 (`2ae1c1d8878656ebb6693ddf3212904b303e79c2`) into the
+release-owner branch as `2889a5e`, preserving the pending local UI/data work.
+Settlement suggestions, payment form and history show each family's designated
+payer; group cards and edit controls say Payer / 付款人. The balance view uses a
+labelled Families/People switch with native button keyboard behavior, switch
+semantics, state across language refreshes and reduced-motion styling. Ledger
+account/payment IDs and accounting stay unchanged. Independent review found
+no accounting or identity blockers; its focus-retention finding is fixed, with
+a regression assertion that the replacement switch keeps keyboard focus.
+
+All 69 expense DOM workflows, 43 expense engine checks, renderer regressions,
+source design contracts and diff checks passed. Browser geometry remains
+unverified under the existing device policy. The shared Google expense ledger
+remains undeployed; this change does not activate shared persistence. No Google
+writes, Git push, GitHub PR merge or Cloudflare deployment. PR #14 remains open;
+its exact commit is integrated locally for the next reviewed release batch.
+
 ## Day 3 Chongwu watercolor, 6 December 2026 — generated, local preview
 
 Leslie approved image generation and explicitly selected Figma. Generated the
