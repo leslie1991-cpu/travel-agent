@@ -466,41 +466,9 @@
  .atlas-region-key::before{border-radius:2px;opacity:.6}
  .atlas-caption a{color:inherit;text-underline-offset:3px}
 
- /* Travel passport: one shared, source-backed all-time history card. */
- .travel-passport{--passport-paper:#f8f2e8;--passport-muted:#c8bddf;--passport-gold:#edca85;margin:14px 0 0;padding:0;overflow:hidden;border:1px solid #645381;border-radius:22px;background:radial-gradient(ellipse at 80% 10%,#39215e,transparent 65%),linear-gradient(160deg,#251347,#120b29);color:var(--passport-paper);box-shadow:0 9px 28px #20103818}
- .passport-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 20px 10px}
- .passport-heading h3{margin:3px 0 0;color:inherit;font-size:var(--text-title);font-weight:var(--weight-heading);line-height:var(--leading-title);letter-spacing:-.035em}
- .passport-eyebrow{margin:0;color:var(--passport-muted);font-size:var(--text-label);line-height:var(--leading-label)}
- .passport-emblem{display:grid;place-items:center;flex:none;width:44px;height:52px;border:1px solid #edca8570;border-radius:9px;color:var(--passport-gold)}
- .passport-emblem .line-icon{width:28px;height:28px}
- .passport-period{display:flex;padding:5px 20px 14px}
- .passport-period span{padding:5px 11px;border:1px solid #baa3df40;border-radius:20px;background:#b99dde20;color:var(--passport-paper);font-size:var(--text-label)}
- .travel-passport .atlas-art{border:0;border-radius:0;background:#21103f}
- .travel-passport.passport-map-ready .atlas-art img{opacity:0}
- .passport-land{fill:#6947a4;stroke:#21103f;stroke-width:.65;pointer-events:none}
- .passport-pin{fill:var(--passport-gold);stroke:#fff4cf;stroke-width:.8;pointer-events:none}
- .passport-visit-area{fill:#b899d9;stroke:var(--passport-gold);stroke-width:1;pointer-events:none}
- .travel-passport .atlas-country-hit:hover,.travel-passport .atlas-country-hit:focus{fill:var(--passport-gold);fill-opacity:.15;stroke:var(--passport-gold)}
- .travel-passport .atlas-zoom-controls{border-color:#bea2e44a;background:#251347e8;box-shadow:none}
- .travel-passport .atlas-zoom-controls button{background:transparent;color:var(--passport-paper);border-color:#bea2e44a}
- .passport-stamps{display:flex;align-items:center;overflow-x:auto;padding:12px 20px 6px;scrollbar-width:thin;scrollbar-color:#796195 transparent}
- .passport-stamps[hidden]{display:none}
- .passport-stamps button{flex:0 0 44px;min-width:44px;min-height:44px;margin:0 0 0 -4px;padding:0;border:1px solid #9e86bc;border-radius:50%;background:#352252;color:var(--passport-paper);font-size:var(--text-micro);font-weight:var(--weight-medium);box-shadow:-2px 0 0 #1b1037}
- .passport-stamps button:first-child{margin-inline-start:0}
- .passport-stamps button:hover,.passport-stamps button:focus-visible{position:relative;background:#5a3d7d;border-color:var(--passport-gold);z-index:1}
- .travel-passport .atlas-stats{gap:8px;padding:22px 20px 18px;text-align:start;min-height:104px}
- .travel-passport .atlas-stats strong{font-size:var(--text-title);font-weight:var(--weight-heading);line-height:var(--leading-title);letter-spacing:-.025em}
- .travel-passport .atlas-stats span span{color:var(--passport-muted);font-size:var(--text-label);line-height:var(--leading-label);margin-top:6px}
- .passport-loading{grid-column:1/-1;margin:0;color:var(--passport-muted);font-size:var(--text-support)}
- .travel-passport .atlas-explore-control{padding:0 20px 18px;margin:0;color:var(--passport-muted)}
- .travel-passport .atlas-explore-control label{color:inherit}
- .travel-passport .atlas-explore-control select{min-width:0;max-width:100%;background:#24153d;color:var(--passport-paper);border-color:#78608e}
- .passport-footer{margin:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 20px;background:#ffffff07;color:var(--passport-muted);font-size:var(--text-label)}
- .passport-footer .atlas-open{color:var(--passport-paper);background:transparent;border:0;padding:4px 0;white-space:nowrap}
- .passport-footer .atlas-dark{display:none}
- [data-theme=dark] .passport-footer .atlas-dark{display:inline-flex}
- .atlas-sources{margin:8px 0 18px;font-size:var(--text-label);color:var(--muted)}
- .atlas-sources summary{font-size:inherit;font-weight:var(--weight-normal)}
+ .travel-atlas-heading .atlas-dark{display:none}
+ [data-theme=dark] .travel-atlas-heading .atlas-dark{display:inline-flex}
+ .atlas-loading{grid-column:1/-1;margin:0;color:var(--muted);font-size:var(--text-support)}
  @supports(grid-template-columns:subgrid){
   .flight-passengers{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,max-content);column-gap:6px;margin:0 var(--card-action-inset) 8px}
   .flight-passengers .flight-party{display:grid;grid-template-columns:subgrid;grid-column:1/-1;margin:0 0 8px}
@@ -1637,23 +1605,13 @@ function travelAtlas(){
  const language=local('en','zh');
  const asset=dark=>'/images/travel-history/world-overview-'+language+(dark?'-dark':'')+'.svg?v=alaska-point-20261202';
  const label=local('Open full-size travel map','打开完整旅行地图');
- const alt=local('Completed travel history: visited cities, landmarks and regions.','已完成的旅行足迹：到访城市、地标及区域。');
- const openLink=dark=>'<a class="action atlas-open '+(dark?'atlas-dark':'atlas-light')+'" href="'+asset(dark)+'" target="_blank" rel="noopener" aria-label="'+label+'">'+local('Full-size map','完整地图')+' <span aria-hidden="true">↗</span></a>';
- return '<section class="travel-atlas travel-passport" aria-labelledby="travel-atlas-title">'+
-  '<header class="passport-heading"><div><p class="passport-eyebrow">'+local('Travel history','旅行足迹')+'</p><h3 id="travel-atlas-title">'+local('Emilie passport','Emilie 旅行护照')+'</h3></div><span class="passport-emblem" aria-hidden="true">'+lineIcon('globe')+'</span></header>'+
-  '<div class="passport-period"><span>'+local('All-time','历年足迹')+'</span></div>'+
+ const alt=local('World map showing completed visits at their supplied level: city pins and shaded regions.','世界地图按所提供的层级显示旅行足迹：城市用点标记，区域按范围着色。');
+ const openLink=dark=>'<a class="action atlas-open '+(dark?'atlas-dark':'atlas-light')+'" href="'+asset(dark)+'" target="_blank" rel="noopener" aria-label="'+label+'">'+local('Full size','查看大图')+' <span aria-hidden="true">↗</span></a>';
+ return '<section class="travel-atlas" aria-labelledby="travel-atlas-title"><div class="travel-atlas-heading"><h3 id="travel-atlas-title">'+local('Where I’ve been','去过的地方')+'</h3>'+openLink(false)+openLink(true)+'</div>'+
   [false,true].map(dark=>'<div class="atlas-art '+(dark?'atlas-dark':'atlas-light')+'" tabindex="0" role="group" aria-label="'+local('World map · use plus and minus to zoom; arrow keys to pan','世界地图 · 用加减键缩放，方向键移动')+'"><div class="atlas-world-plane"><img src="'+asset(dark)+'" width="1600" height="800" loading="lazy" draggable="false" alt="'+alt+'"><div class="atlas-overlay"></div></div><div class="atlas-zoom-controls" role="group" aria-label="'+local('Map zoom','地图缩放')+'"><button type="button" data-atlas-zoom="in" aria-label="'+local('Zoom in','放大')+'" title="'+local('Zoom in','放大')+'">+</button><button type="button" data-atlas-zoom="out" aria-label="'+local('Zoom out','缩小')+'" title="'+local('Zoom out','缩小')+'">−</button><button type="button" data-atlas-zoom="reset" aria-label="'+local('Reset world view','重置世界视图')+'" title="'+local('Reset world view','重置世界视图')+'">↺</button></div></div>').join('')+
-  '<div class="passport-stamps" role="group" aria-label="'+local('Visited countries and regions','到访国家及地区')+'" hidden></div>'+
-  '<div class="atlas-stats" aria-label="'+local('Travel totals','旅行足迹统计')+'"><p class="passport-loading" role="status">'+local('Loading travel totals…','正在读取旅行统计…')+'</p></div>'+
   '<div class="atlas-explore-control" hidden></div>'+
-  '<footer class="passport-footer"><span>'+local('Our travel journal','我们的旅行手记')+'</span><div>'+openLink(false)+openLink(true)+'</div></footer></section>'+
-  '<details class="atlas-sources"><summary>'+local('Map sources','地图来源')+'</summary><p class="atlas-caption"><a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener">Natural Earth</a><a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a><a href="https://www.wikidata.org/wiki/Wikidata:Licensing" target="_blank" rel="noopener">Wikidata</a></p></details>';
-}
-function passportMapLayers(data){
- // The supplied history records visits, not flight paths. Never connect its pins
- // into invented flights or imply that visiting one city covers its whole country.
- return data.countries.map(country=>'<path class="passport-land" d="'+country.path+'"/>').join('')+
-  data.places.map(place=>atlasPlaceArea(place)?'<path class="passport-visit-area" d="'+place.area.path+'"/>':'<circle class="passport-pin" cx="'+place.point[0]+'" cy="'+place.point[1]+'" r="4"/>').join('');
+  '<div class="atlas-stats" aria-label="'+local('Travel totals','旅行足迹统计')+'"></div>'+
+  '<p class="atlas-caption"><span class="atlas-key">'+local('Cities & landmarks','城市及地标')+'</span><span class="atlas-key atlas-region-key">'+local('Areas','区域')+'</span><a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener">'+local('Map: Natural Earth','地图：Natural Earth')+'</a><a href="https://www.geonames.org/" target="_blank" rel="noopener">'+local('Places: GeoNames','地点：GeoNames')+'</a><a href="https://www.wikidata.org/wiki/Wikidata:Licensing" target="_blank" rel="noopener">Wikidata</a></p></section>';
 }
 function atlasExploreValid(data){
  const fields=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
@@ -1929,13 +1887,7 @@ async function mountAtlasExplore(){
   controls.innerHTML='<label for="atlas-country-select">'+local('Explore a country','探索国家或地区')+'</label><select id="atlas-country-select"><option value="">'+local('Choose…','请选择…')+'</option>'+countries.map(country=>'<option value="'+country.code+'">'+esc(text(country.name))+'</option>').join('')+'</select>';
   controls.hidden=false;
   controls.querySelector('select').addEventListener('change',event=>{if(event.target.value){openAtlasCountry(data,event.target.value);event.target.value='';}});
-  const hits='<svg viewBox="'+data.worldViewBox.join(' ')+'" role="group" aria-label="'+local('Choose a visited country on the map','在地图上选择去过的国家或地区')+'">'+(root.classList.contains('travel-passport')?'<g aria-hidden="true">'+passportMapLayers(data)+'</g>':'')+countries.map(country=>'<path class="atlas-country-hit" role="button" tabindex="0" data-atlas-country="'+country.code+'" aria-label="'+esc(text(country.name))+'" d="'+country.path+'"><title>'+esc(text(country.name))+'</title></path>').join('')+data.places.map(place=>atlasPlaceArea(place)?'<path class="atlas-country-hit" data-atlas-country="'+place.country+'" d="'+place.area.path+'"/>':'<circle class="atlas-country-hit" data-atlas-country="'+place.country+'" cx="'+place.point[0]+'" cy="'+place.point[1]+'" r="7"/>').join('')+'</svg>';
-  if(root.classList.contains('travel-passport')){
-   const stamps=root.querySelector('.passport-stamps');
-   stamps.innerHTML=countries.map(country=>'<button type="button" data-passport-country="'+country.code+'" title="'+esc(text(country.name))+'" aria-label="'+esc(local('Explore ','探索')+text(country.name))+'">'+country.code+'</button>').join('');
-   stamps.hidden=false;stamps.addEventListener('click',event=>{const button=event.target.closest('[data-passport-country]');if(button)openAtlasCountry(data,button.dataset.passportCountry);});
-   root.classList.add('passport-map-ready');
-  }
+  const hits='<svg viewBox="'+data.worldViewBox.join(' ')+'" role="group" aria-label="'+local('Choose a visited country on the map','在地图上选择去过的国家或地区')+'">'+countries.map(country=>'<path class="atlas-country-hit" role="button" tabindex="0" data-atlas-country="'+country.code+'" aria-label="'+esc(text(country.name))+'" d="'+country.path+'"><title>'+esc(text(country.name))+'</title></path>').join('')+data.places.map(place=>atlasPlaceArea(place)?'<path class="atlas-country-hit" data-atlas-country="'+place.country+'" d="'+place.area.path+'"/>':'<circle class="atlas-country-hit" data-atlas-country="'+place.country+'" cx="'+place.point[0]+'" cy="'+place.point[1]+'" r="7"/>').join('')+'</svg>';
   root.querySelectorAll('.atlas-overlay').forEach(overlay=>{
    overlay.innerHTML=hits;
    overlay.addEventListener('click',event=>{const hit=event.target.closest('[data-atlas-country]');if(hit)openAtlasCountry(data,hit.dataset.atlasCountry);});
@@ -1956,7 +1908,7 @@ async function renderAtlasStats(){
   if(!target.isConnected||document.documentElement.lang!==language)return;
   const labels={countries:local('countries & regions','个国家及地区'),places:local('places visited','处足迹'),continents:local('continents','大洲')};
   target.innerHTML=keys.map(key=>'<span><strong>'+data[key]+'</strong><span>'+esc(labels[key])+'</span></span>').join('');
- }catch{if(target.isConnected)target.innerHTML='<p class="passport-loading" role="status">'+local('Travel totals unavailable','旅行统计暂不可用')+'</p>';}
+ }catch{if(target.isConnected)target.innerHTML='<p class="atlas-loading" role="status">'+local('Travel totals unavailable','旅行统计暂不可用')+'</p>';}
 }
 const tripFeedStates=new Map();
 function tripFeedContext(){
@@ -2061,7 +2013,7 @@ function about(){
  const formatter=new Intl.DateTimeFormat(local('en-GB','zh-CN'),{dateStyle:'medium',timeStyle:'short',timeZone:activeTrip.timezone});
  const date=formatter.format(new Date(snapshotDate));
  panel.innerHTML='<section class="about-page"><h2 class="view-title">'+local('About','关于')+'</h2>'+
-  travelAtlas()+'<p>'+local('Emilie Travel keeps trip plans, bookings and maps in one place.','Emilie Travel 汇集行程、预订和地图。')+'</p>'+
+  '<p>'+local('Emilie Travel keeps trip plans, bookings and maps in one place.','Emilie Travel 汇集行程、预订和地图。')+'</p>'+travelAtlas()+
   '<p id="snapshot-date">'+local('Sheet snapshot','行程表快照')+' · '+esc(date)+snapshotAgeMarkup(snapshotDate)+(snapshotVersion?' · '+esc(snapshotVersion):'')+'</p>'+
   '<p>'+local('Last verified Sheets refresh','最近验证的表格同步')+' · '+(sourceVerifiedAt?esc(formatter.format(new Date(sourceVerifiedAt))):
    local('Unverified preview snapshot','未经验证的预览快照'))+'<span id="trip-feed-status" role="status">'+esc(feedStatus())+'</span></p>'+

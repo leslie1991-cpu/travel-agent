@@ -1544,7 +1544,7 @@ function checkTravelAtlasAbout() {
   for (const language of ['en', 'zh-Hans']) {
     const panel = { innerHTML: '' }, menu = { open: true }, visibility = {};
     let selected, credits = 0;
-    const ctx = renderer(['travelAtlas', 'about', 'snapshotAge', 'snapshotAgeMarkup', 'lineIcon'], {
+    const ctx = renderer(['travelAtlas', 'about', 'snapshotAge', 'snapshotAgeMarkup'], {
       document: { documentElement: { lang: language }, getElementById: () => menu },
       panel, todayPanel: visibility, dateNav: {}, dayHeading: {}, map: null,
       snapshotDate: '2099-01-01', snapshotVersion: 'synthetic-preview', sourceVerifiedAt: null,
@@ -1564,8 +1564,9 @@ function checkTravelAtlasAbout() {
       assert.ok(panel.innerHTML.includes('src="' + asset + '"'));
       assert.equal(panel.innerHTML.split('href="' + asset + '"').length - 1, 1, 'Full size uses the same ocean-trimmed artwork as the interactive overview');
     }
-    assert.equal((panel.innerHTML.match(/class="travel-atlas travel-passport"/g) ?? []).length, 1);
-    assert.match(panel.innerHTML, language === 'en' ? /Emilie passport/ : /Emilie 旅行护照/);
+    assert.equal((panel.innerHTML.match(/class="travel-atlas"/g) ?? []).length, 1);
+    assert.match(panel.innerHTML, language === 'en' ? /Where I’ve been/ : /去过的地方/);
+    assert.doesNotMatch(panel.innerHTML, /travel-passport|passport-stamps|Emilie passport|Emilie 旅行护照/, 'About uses the restored atlas layout');
     assert.match(panel.innerHTML, /<img[^>]*loading="lazy"[^>]*alt="[^"]+"/);
     assert.doesNotMatch(panel.innerHTML, /<iframe|<object|maps\.google|tile\.openstreetmap|api[_-]?key/i, 'Atlas does not need a map API or embedded service');
   }

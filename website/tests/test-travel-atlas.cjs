@@ -451,20 +451,11 @@ console.log('Visit granularity passed: explicit regions/countries shade their so
 // Image geometry and country hit targets must use the same focused viewBox.
 async function checkOverviewHits(){
  const overlays=[{innerHTML:'',addEventListener(){}}],controls={innerHTML:'',hidden:true,querySelector:()=>({addEventListener(){}})};
- const stamps={innerHTML:'',hidden:true,addEventListener(){}},classes=new Set(['travel-passport']);
- const root={isConnected:true,classList:{contains:name=>classes.has(name),add:name=>classes.add(name)},querySelector:selector=>selector==='.passport-stamps'?stamps:controls,querySelectorAll:selector=>selector==='.atlas-overlay'?overlays:[]};
+ const root={isConnected:true,querySelector:()=>controls,querySelectorAll:selector=>selector==='.atlas-overlay'?overlays:[]};
  context.document.documentElement.lang='en';vm.runInContext('panel',context).querySelector=()=>root;context.fetch=async url=>{assert.equal(url,'/images/travel-history/explore.json?v=alaska-point-20261202','Overlay geometry uses the same cache revision as the north-up artwork');return {ok:true,json:async()=>explore};};
  await context.mountAtlasExplore();
  assert.ok(overlays[0].innerHTML.includes('viewBox="'+explore.worldViewBox.join(' ')+'"'),'Clicks stay aligned with the visible map after framing');
  assert.equal(controls.hidden,false);
- assert.equal(stamps.hidden,false);
- assert.equal((stamps.innerHTML.match(/data-passport-country=/g)||[]).length,new Set(explore.places.map(p=>p.country)).size,'Only recorded visited countries get passport stamps');
- assert.ok(classes.has('passport-map-ready'));
- assert.equal((overlays[0].innerHTML.match(/class="passport-land"/g)||[]).length,explore.countries.length,'Retain every source country as map context');
- assert.equal((overlays[0].innerHTML.match(/class="passport-pin"/g)||[]).length,explore.places.filter(p=>!context.atlasPlaceArea(p)).length,'Only point-level visits become pins');
- assert.equal((overlays[0].innerHTML.match(/class="passport-visit-area"/g)||[]).length,explore.places.filter(p=>context.atlasPlaceArea(p)).length,'Only supplied region boundaries are shaded');
- assert.doesNotMatch(overlays[0].innerHTML,/flight-path|passport-route|NaN|Infinity/,'No invented historical flights');
- assert.equal(JSON.stringify(explore),frozen,'Passport styling never modifies the supplied history');
  console.log('World overview: tighter proportional frame, all visit extents, complete full-size fallback, both languages/themes and aligned country hit targets passed.');
 }
 
@@ -652,5 +643,5 @@ console.log('World zoom: shared image/hit plane, bounded controls, reset, theme 
 
 checkOverviewHits().catch(error=>{console.error(error.message);process.exitCode=1;});
 
-assert.match(template,/\.passport-footer \.atlas-dark\{display:none\}/,'The alternate full-size link stays hidden in light mode despite generic action display rules');
-assert.match(template,/\[data-theme=dark\] \.passport-footer \.atlas-dark\{display:inline-flex\}/,'Dark theme exposes only its corresponding full-size link');
+assert.match(template,/\.travel-atlas-heading \.atlas-dark\{display:none\}/,'The restored heading hides the dark full-size link in light mode');
+assert.match(template,/\[data-theme=dark\] \.travel-atlas-heading \.atlas-dark\{display:inline-flex\}/,'Dark mode exposes its corresponding full-size link');

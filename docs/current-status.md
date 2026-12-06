@@ -1,3 +1,18 @@
+## About atlas restored, 6 December 2026 — local, pending publication
+
+Leslie rejected the passport view and requested the previous About layout.
+Restored the “Where I’ve been” / “去过的地方” heading, original theme-aware
+world-map artwork, full-size links, map legend and visible source attribution.
+Removed the purple/gold passport treatment and stamps. Country exploration,
+zoom/pan, supplied visit geometry, totals, source-refresh status and photo
+credits remain; unavailable totals retain their explicit bilingual state.
+No trip data, Google services or existing pending changes were modified.
+The existing 8082 preview picks up the renderer on reload. No deployment.
+Renderer and atlas regressions, served-preview checks and diff whitespace
+checks passed. The design gate reports the same eight pre-existing caption-token
+errors as HEAD (no new findings); resolve before publication. Browser verification
+remains blocked by the established device policy.
+
 ## CN4 Dongjiekou transfer corrected, 6 December 2026
 
 Saved and read back only `Journeys!J45:K45`: about 4 km, allow 20 minutes driving
