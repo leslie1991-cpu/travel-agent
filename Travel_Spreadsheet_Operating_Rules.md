@@ -14,6 +14,13 @@ Bring genuinely new conflicts or unexplained destructive changes to the user.
 ## Before Any Write
 Read spreadsheet metadata, target tab, headers, nearby rows, formulas and validations where relevant. Determine formula-derived fields, manually entered fields, sorted/calculated fields and dropdown-controlled fields.
 
+For feed-backed content edits, preflight the exact candidate against the accepted
+preservation baseline before writing. Replacing descriptive wording can require
+a reviewed content approval even when no rows or itinerary items disappear.
+Prepare that bounded approval first; do not briefly break the feed and discover
+the requirement after the source write. Preserve the previous accepted state,
+source history and protections through the existing coordinated process.
+
 ## Connector diagnostics
 Follow AGENTS.md's "Connector diagnostics and access claims". A failed listing
 does not establish a workbook-wide access failure. Test metadata/structure and

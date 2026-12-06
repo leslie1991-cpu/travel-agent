@@ -1,3 +1,17 @@
+## CN4 Dongjiekou transfer corrected, 6 December 2026
+
+Saved and read back only `Journeys!J45:K45`: about 4 km, allow 20 minutes driving
+plus 5–10 minutes for DiDi pickup, retaining the 18:15–18:45 transfer window.
+Road distance comes from OSRM between the prepared district anchors; 20 minutes
+is a conservative allowance, not a live-traffic ETA. Independent review confirmed
+all other public/source content, bookings, protections and seven scheduling
+records unchanged. The exact content-only preservation approval is installed;
+the public feed accepts revision
+`451e6c5b3410965076a36e8f14d5cf623f2d48d3944e8a08896fc3eb5bd12769`.
+Normal owner v45/feed v48 and original project heads are restored. The pinned
+local preview is updated; no Cloudflare build or publication was needed.
+Private receipts: `website/.private/dongjiekou-drive-20261206/`.
+
 ## Local timeline booking captions, 6 December 2026
 
 Pending the next publication: replace repeated Planned captions with explicit
