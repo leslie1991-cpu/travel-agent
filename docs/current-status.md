@@ -28,6 +28,13 @@ schema/privacy, documentation and design checks pass. Independent review approve
 the implementation, including 69 mixed-FX cancellation/refund/undo scenarios.
 Preview regenerated and HTTP200 verified; still localhost only.
 
+Card-rate follow-up research found Mastercard's Standard Currency Conversion
+Calculator API and current Visa FX documentation explicitly covering independent
+developers (live docs HTTP200). Use authenticated provider adapters with zero
+bank fee and matched currency/date snapshots as the proposed automatic capture
+path; confirm production access and calculator parity first. Neither provider
+has supplied a verified live quote to this app. Automatic capture remains pending.
+
 ## Shared trip expenses, 5 December 2026
 
 Latest local batch: Expenses now lives in the hamburger menu; the bottom bar
@@ -42,7 +49,7 @@ Foreign entries save original amount, immutable FCY→SGD rate/date and processi
 fee (default 3.25%, overridable to 0%). Converted debts consolidate in SGD, with
 bounded cumulative original-currency refunds. Rate/fee controls stay compact.
 Official Mastercard/Visa converter links are included. Both official webpages
-returned HTTP403 from this environment; Visa's documented API is restricted.
+returned HTTP403 from this environment; production card-network API access is not configured.
 No live daily provider fetching is active. The separate authenticated service
 supports dated paired quote imports, freshness checks, fixed private cache and
 an optional scheduled staging validator. It does not manufacture missing quotes.
