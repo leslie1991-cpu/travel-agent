@@ -120,11 +120,12 @@
  .transfer-step>summary{grid-template-columns:20px 1fr 12px}
  .timed-stop .stop-number{display:none}
  .timed-stop-card{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:14px}
- .timed-stop-card>summary{display:flex;align-items:center;gap:.65rem;list-style:none;padding:.6rem;cursor:pointer}
+ .timed-stop-card>summary,.timed-stop-card>.timed-stop-header{display:flex;align-items:center;gap:.65rem;list-style:none;padding:.6rem}
+ .timed-stop-card>summary{cursor:pointer}
  .timed-stop-card>summary::-webkit-details-marker{display:none}
  .timed-stop-card>summary:after{content:'›';margin-inline-start:auto;font-size:var(--icon-control)}
  .timed-stop-card[open]>summary:after{transform:rotate(90deg)}
- .timed-stop-card>summary img{width:clamp(70px,21vw,110px);aspect-ratio:4/3;object-fit:cover;border-radius:8px;flex:none}
+ .timed-stop-card>summary img,.timed-stop-card>.timed-stop-header img{width:clamp(70px,21vw,110px);aspect-ratio:4/3;object-fit:cover;border-radius:8px;flex:none}
  .timed-stop-card h3{margin:0 0 .2rem}
  .stop-heading{display:flex;align-items:center;gap:.5rem}
  .stop-heading>h3{flex:1;min-width:0;margin:0}
@@ -287,12 +288,12 @@
  }
  .grouped-pin{border-radius:13px;font-size:var(--text-micro)}
  .stop-copy{flex:1;min-width:0}
- .timed-stop-card>summary .stop-card-time{display:block;margin:0 0 .25rem;color:var(--muted);font-size:var(--text-label);line-height:var(--leading-heading);font-variant-numeric:tabular-nums}
+ .timed-stop-card>summary .stop-card-time,.timed-stop-card>.timed-stop-header .stop-card-time{display:block;margin:0 0 .25rem;color:var(--muted);font-size:var(--text-label);line-height:var(--leading-heading);font-variant-numeric:tabular-nums}
  .timed-stop-card>summary:after{flex:none}
  .timed-stop.stop .timed-stop-card{margin:0;padding:0}
  @media(max-width:360px){
   .trip-intro{gap:8px}
-  .timed-stop-card>summary{gap:.5rem}
+  .timed-stop-card>summary,.timed-stop-card>.timed-stop-header{gap:.5rem}
  }
  @media (display-mode: standalone) and (max-width: 600px) {
   .masthead{margin-block-start:10px}
@@ -499,13 +500,13 @@
 
  .schedule-card{position:relative;min-width:0;border:1px solid var(--border);border-radius:14px;background:var(--card)}
  .schedule-card>.timed-stop-card,.schedule-card>.skipped-stop{border:0;background:none;margin:0}
- .schedule-card>.timed-stop-card>summary{padding-inline-end:88px;min-height:52px}
+ .schedule-card>.timed-stop-card>summary,.schedule-card>.timed-stop-card>.timed-stop-header{padding-inline-end:88px;min-height:52px}
  .schedule-stop-tools{position:absolute;z-index:1;top:8px;right:8px;display:flex;gap:4px}
  .schedule-stop-action{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);text-decoration:none}
  .schedule-stop-action svg{width:16px;height:16px}
  .schedule-stop-action:hover{color:var(--accent);background:var(--paper)}
  .schedule-stop-action:focus-visible{outline-offset:-3px}
- .schedule-stop-tools[data-schedule-tools="time"]+.timed-stop-card>summary{padding-inline-end:52px}
+ .schedule-stop-tools[data-schedule-tools="time"]+.timed-stop-card>summary,.schedule-stop-tools[data-schedule-tools="time"]+.timed-stop-card>.timed-stop-header{padding-inline-end:52px}
  .schedule-skipped-card{border-style:dotted}
  .schedule-skipped-card>.skipped-stop{padding:0 12px}
  .schedule-skipped-card>.skipped-stop>summary{margin-inline:-12px}
@@ -3077,13 +3078,17 @@ function timedStop(title,label,body,{schedule,photo,description,flight=false,typ
  const time=startTime?timelineTime(start,timingLabel):'';
  if(accommodation)return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker('bed')+accommodationWidget(accommodation.stay,accommodation.headline)+'</div>';
  const tools=editorStop?scheduleStopActions(editorStop,editorDate):'';
- return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+(tools?'<div class="schedule-card">'+tools:'')+
-  '<details class="timed-stop-card"><summary class="compact-row">'+image(photo)+
-  '<span class="stop-copy">'+(!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
+ const content=String(body??'').replace(/<!--[\s\S]*?-->/g,'').trim();
+ const plain=value=>String(value??'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;|&#x0*a0;/gi,' ').replace(/\s+/g,' ').trim().replace(/[.。]+$/u,'');
+ const bodyText=plain(content),summaryText=[title,description,duration,timeLabel,title+' '+duration].map(value=>plain(esc(value)));
+ const expandable=/<(?:a|img|picture|video|audio|iframe|canvas|button|input|select|textarea)\b/i.test(content)||Boolean(bodyText&&!summaryText.includes(bodyText));
+ const heading=image(photo)+'<span class="stop-copy">'+(!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
   '<span class="stop-heading"><h3>'+esc(title)+'</h3>'+
   (duration?'<span class="stop-duration">'+lineIcon('clock')+'<span>'+esc(duration)+'</span></span>':'')+
-  '</span>'+(description?'<span class="stop-description">'+esc(widgetSubtext(description))+'</span>':'')+
-  '</span></summary><div class="timed-stop-body">'+body+'</div></details>'+(tools?'</div>':'')+'</div>';
+  '</span>'+(description?'<span class="stop-description">'+esc(widgetSubtext(description))+'</span>':'')+'</span>';
+ const card=expandable?'<details class="timed-stop-card"><summary class="compact-row">'+heading+'</summary><div class="timed-stop-body">'+content+'</div></details>':
+  '<div class="timed-stop-card"><div class="timed-stop-header compact-row">'+heading+'</div></div>';
+ return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+(tools?'<div class="schedule-card">'+tools:'')+card+(tools?'</div>':'')+'</div>';
 }
 function simpleDay(day){
  const d=translatedDay(trip[day]);

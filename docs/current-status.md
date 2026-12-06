@@ -1,3 +1,23 @@
+## Expand only for additional information, 6 December 2026 — local, pending publication
+
+Saved Leslie's rule in the canonical design rules and linked it from the style
+guide: empty or summary-only cards have no expansion action or arrow. The shared
+timed-stop renderer now uses a static header for empty/whitespace or exact
+summary-only bodies. Immigration and baggage collection retains its inline45m
+without an empty disclosure. Static cards retain the standard photo, time,
+timeline marker, wrapping and reserved edit-button space. Useful notes, links,
+media, choices, controls and missing-field information remain expandable.
+No source data or schedule calculations changed. Also reconciled the canonical
+walking rule with Leslie's preceding request: coverage belongs in the tooltip,
+without a trailing estimate label in the visible row.
+
+Renderer regressions, source design contracts and independent review pass.
+Actual served-preview DOM checks pass96 day/language/theme cases across China,
+Japan and Penang, with immutable source models and no empty timed-stop bodies.
+Browser geometry remains unverified under the existing device policy. No Google
+writes, push or deployment; production remains `099d8c7`. Private DOM evidence:
+`website/.private/expense-release-20261206/static-card-dom-receipt.json`.
+
 ## Walking summary wording, 6 December 2026 — local, pending publication
 
 Removed the trailing Partial planning estimate / 部分规划估算 and Partial estimate /

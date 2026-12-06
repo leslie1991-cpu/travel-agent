@@ -22,6 +22,18 @@ across current and future trips, views, languages and themes.
   source/DOM checks do not establish actual browser geometry. Existing specific
   component contracts and accessibility requirements still apply.
 
+## Expand only to reveal additional information
+
+A card must reveal useful information or actions beyond its visible summary to
+be expandable. If its body is empty, whitespace-only, or merely repeats the
+visible title, subtitle, time or duration, render the same compact static card:
+no disclosure arrow, pointer cursor, keyboard tab stop or expansion action.
+Keep its heading, clock/duration, photo, timeline position and separate edit or
+other controls. Do not invent filler to justify an expansion or remove genuine
+notes, links, maps, photos, choices or missing-field information. Apply this
+shared rule across trips, views, languages and themes. Purposeful asynchronous
+content retains its loading/empty state within its existing control.
+
 ## No blanket planning disclaimers
 
 Do not show “Planning times · opening hours and travel unverified” or its Chinese
@@ -44,12 +56,14 @@ allowances, retaining the shared conversion of 0.65 m per step and 2.5 km/h;
 minutes mean moving time, excluding stops. Deduplicate split displays and parallel
 alternatives, and exclude skipped stops. Keep the row visible when evidence is
 absent or stale after a schedule change, with the shared Missing / 缺失 indicator
-instead of invented numbers or zero. Label partial coverage explicitly. Updating
+instead of invented numbers or zero. Explain partial coverage in the tooltip;
+the visible row ends with the walking figures, without a redundant estimate label
+(Leslie, 6 December 2026). Updating
 an itinerary includes reviewing this day's estimates; never reuse stale totals
 as if they describe the changed plan. For revised plans, a partial planning
 estimate may sum explicit current-date stop allowances matched by stable source
 ID, excluding skipped stops and duplicate displays and retaining parallel rules.
-Keep the adjusted flag and partial label even when all stop records match:
+Keep the adjusted flag and tooltip coverage explanation even when all stop records match:
 changed connectors are not reverified. Never use importer defaults, order-only
 matches or stale daily aggregates for this subtotal. No valid stable allowances
 means Missing. This deliberate daily summary is part of

@@ -1546,6 +1546,7 @@ function checkTimelineIcons() {
   assert.match(actions,/target="_blank" rel="noopener"/);assert.match(actions,language==='en'?/Change day or time/:/调整日期或时间/);assert.match(actions,language==='en'?/Skip for everyone/:/全组跳过/);
   assert.equal((actions.match(/<svg /g)||[]).length,2,'Editable attraction uses exactly pencil and X');assert.doesNotMatch(actions,/<\/svg>[^<]+<\/a>/,'Action labels stay accessible without visible text');
   const active=ctx.routeStop(stop,0,day);assert.match(active,/class="schedule-card"/);assert.ok(active.indexOf('schedule-stop-tools')<active.indexOf('<details class="timed-stop-card">'),'Inset controls are siblings before the disclosure, not nested in its summary');assert.match(active,/Original note|原始备注/);
+  const staticCard=ctx.routeStop({...stop,note:['','']},0,day);assert.match(staticCard,/<div class="timed-stop-card"><div class="timed-stop-header compact-row">/);assert.ok(staticCard.indexOf('schedule-stop-tools')<staticCard.indexOf('<div class="timed-stop-card">'));assert.match(staticCard,/intent=time/);assert.match(staticCard,/intent=skip/);assert.doesNotMatch(staticCard,/<details|<summary/);
   const skipped=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:true}},0,day);assert.match(skipped,/schedule-card schedule-skipped-card/);assert.match(skipped,language==='en'?/Add to day/:/加入当天/);assert.match(skipped,/intent=restore/);assert.doesNotMatch(skipped,/intent=skip|intent=time/);assert.match(skipped,/images\/example.jpg/);assert.match(skipped,/Original note|原始备注/);assert.ok(skipped.indexOf('schedule-stop-tools')<skipped.indexOf('<details class="skipped-stop">'));
   for(const meal of ['lunch','dinner']){const tools=ctx.scheduleStopActions({...stop,type:'Food',meal});assert.match(tools,/intent=time/);assert.doesNotMatch(tools,/intent=skip|intent=restore/);assert.match(tools,language==='en'?/Change time/:/调整时间/);}
   for(const invalid of [{...stop,sourceId:undefined},{...stop,sourceId:'bad&intent=skip'},{...stop,timing:undefined},{...stop,type:'Unknown'},{...stop,type:'Flight'},{...stop,type:'Transit'},{...stop,type:'Transfer'},{...stop,type:'Accommodation'},{...stop,type:'Hotel'},{...stop,sourcePart:1},{...stop,leg:{}},{...stop,guide:{bookingInfo:{status:'confirmed'}}},{...stop,type:'Food',meal:'lunch',scheduleState:{skipped:true}}])assert.equal(ctx.scheduleStopActions(invalid),'','Missing identities, unknown/fixed/booked activities and skipped meals never get false enabled tools');
@@ -1881,6 +1882,26 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.deepEqual(Array.from(augmented.gallery,item=>item.image),['first','second']);
  }
  assert.equal(JSON.stringify({images,guide}),before,'Photo identity never modifies source evidence');
+}
+
+// An activity expands only when its body adds information or a useful action.
+{
+ const ctx=renderer(['timedStop','timelineTime','timelineMarker','timelineIcon','activityIcon','lineIcon','formatTimes'],{image:key=>key?'<img src="/images/example.jpg" alt="">':''});
+ for(const language of ['en','zh-Hans'])for(const photo of [undefined,'photo']){
+  ctx.document.documentElement.lang=language;
+  const title=language==='en'?'Immigration and baggage collection':'入境与领取行李',duration=language==='en'?'45m':'45分钟';
+  for(const body of ['', '  ', '<p> &nbsp; </p><!-- empty -->', '<p>'+title+'</p>', '<p>'+duration+'</p>']){
+   const out=ctx.timedStop(title,'12:00–12:45',body,{photo,sourceId:'arrival-bags'});
+   assert.match(out,/<div class="timed-stop-card"><div class="timed-stop-header compact-row">/);
+   assert.doesNotMatch(out,/<details|<summary|timed-stop-body|tabindex=|role="button"/);
+   assert.match(out,/data-event-id="arrival-bags"/);assert.match(out,/datetime="12:00"/);assert.ok(out.includes(title));assert.ok(out.includes(duration));
+   assert.equal(out.includes('/images/example.jpg'),Boolean(photo),'Static card keeps its prepared image');
+  }
+  for(const body of ['<p>Keep your arrival slip.</p>','<a href="https://example.org/">'+title+'</a>','<img src="/images/extra.jpg" alt="Extra view">','<p>Meeting point missing</p>']){
+   const out=ctx.timedStop(title,'12:00–12:45',body,{photo});assert.match(out,/<details class="timed-stop-card"><summary/);assert.ok(out.includes(body),'Additional details and actions are retained');
+  }
+ }
+ assert.match(html,/\.schedule-card>\.timed-stop-card>\.timed-stop-header\{padding-inline-end:88px;min-height:52px\}/,'Static cards reserve the same edit-control space');
 }
 
 // Primary photography stays visible before expansion in either language.

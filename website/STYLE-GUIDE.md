@@ -17,6 +17,10 @@ representative populated/missing cases, and add meaningful regression coverage.
 Bring genuine conflicts to Leslie before making exceptions; never invent data
 or bypass privacy, preservation or release checks to force consistency.
 
+Follow [the disclosure rule](../docs/website-design-rules.md#expand-only-to-reveal-additional-information):
+expand only when a card reveals useful additional information or actions. Empty
+or summary-only cards use the same static layout without an arrow or click target.
+
 ## Typography
 
 Follow [the compact screen-space rule](../docs/website-design-rules.md#fit-more-useful-content-on-screen):
