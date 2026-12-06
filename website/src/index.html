@@ -562,7 +562,7 @@
  .journey-map-references summary,.journey-map-references a{font-size:var(--text-label)}
  .agent-suggestion>summary{min-height:var(--action-size-dense)}
  .journey-map-references>summary{min-height:var(--action-size-dense)}
- .journey-map-references a,.journey-leg-map{color:var(--muted);overflow-wrap:anywhere;font-size:var(--text-label)}
+ .journey-map-references a{color:var(--muted);overflow-wrap:anywhere;font-size:var(--text-label)}
  .highlight-card.text-only{grid-column:1/-1}
  .highlight-card.text-only figure{margin:0}
  .highlight-card.text-only figcaption{font-size:var(--text-main)}
@@ -3806,7 +3806,7 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
   readableParagraph(group.note)+(index===0?supplementalBody:'')+(map?mapsButton(local('Route','全程'),map):'')+
   '<ol class="journey-steps">'+group.legs.map((leg,legIndex)=>'<li><p><strong>'+esc(text(leg.mode))+'</strong> · '+esc(text(leg.duration))+'</p>'+
    '<p class="journey-path">'+esc(origin(leg,legIndex))+' → '+esc(text(leg.to))+'</p>'+readableParagraph(leg.note)+
-   (map?'':'<a class="journey-leg-map" href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+esc(mapLabel(leg,legIndex))+'</a>')+'</li>').join('')+'</ol>'+
+   (map?'':mapsButton(mapLabel(leg,legIndex),externalUrl(leg.map)))+'</li>').join('')+'</ol>'+
   (map?'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+'</details></div>'+journeyMeals(group,'after',date);
  }).join('');
 }
