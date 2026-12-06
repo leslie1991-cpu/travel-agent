@@ -1,3 +1,33 @@
+## CN4 28/30 December pacing saved, 6 December 2026
+
+Leslie approved moving the full Xiamen Zhongshan Road shopping hour from
+28 to 30 December. Sheets now has a direct return after 28 December dinner,
+targeting the hotel at 21:15. On 30 December, retain hotel rest 16:00–17:30,
+allow 15 minutes to dinner 17:45–19:15, then 15 minutes to shopping 19:30–20:30
+and a 30-minute return allowance, targeting the hotel at 21:00. Transfer allowances
+remain planning estimates. South Putuo stays inactive: after-rest entry is not
+dependable, while a direct ferry detour still needs official passport admission,
+last-entry and transfer evidence and would delay the full evening.
+
+The existing coordinated writer checked exact originals and reread CN4 Trip,
+Days, Plan, Journeys, Attractions, Bookings, Planning and Source layout, plus
+Registry Service routes!E3. All 56 stops, visit/meal durations, guides/artwork,
+27 December's named Quanzhou Zhongshan Road arcades, booking records, private
+finance/quiz inputs, protections and all seven scheduling records were preserved.
+Only the train checklist's derived return time changed; status/release details
+are intact. Maps and the existing walking allowance follow the moved stop;
+adjusted walking totals remain unavailable rather than gaining false precision.
+
+Independent review passed 13 checks. Source/schema/privacy/preservation, exact
+physical readback, the accepted public feed and published-client decode passed;
+both-language local DOM checks and quiz catalogs/protocol/CORS passed. Japan and
+Penang feeds are unchanged. Owner v45/feed v48 and their exact heads are restored,
+temporary helpers removed and China editing reopened. Source revision 3a37c51a…,
+public revision aa22ddb0…. Evidence is under the private
+`cn4-late-finish-20261206/` folder; the stable Chat 2 owner sidecar records exact
+receipts and the feasibility blocker. The source window is closed. No Cloudflare
+push/deployment was performed; this is a Sheets/feed update.
+
 ## PNG7 prepared-source activation, 6 December 2026
 
 This release-owner chat owns PNG7 integration, starting from local8232f38. Sheets
