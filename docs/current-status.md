@@ -1,4 +1,42 @@
-## Booking requirement wording, 6 December 2026 — verified locally; publication pending
+## Booking batch publication, 6 December 2026 — verified live
+
+Leslie explicitly requested “fix all and deploy”. Production now serves
+`2abb3022fcec199da7fcd247600a577772ed2869` at
+https://go.emilie-travel.workers.dev/china/. One normal production-branch push
+triggered native Cloudflare build `c6e14d24-44ab-4e54-81f8-083162e7b2b0`;
+success and the exact served commit were verified (built 13:51:48 UTC).
+
+The fixed category order is Flights, Accommodation, Transport, Activities &
+dining. Priority sorts individual items inside each widget. Future-sale items
+stay in their own category, last after actionable/check/ordinary/confirmed
+records; the separate Not on sale yet section is removed. All 20 prepared China
+booking captions now render, including the six ticket-specific captions.
+Unresolved requirements use Check booking requirements / 确认预订要求; the old
+missing-status wording is absent. Booking-only status/check-date metadata no
+longer creates an empty disclosure. Useful conditions and unknown closure/status
+prose remain. Source, optional/skipped states, booking links, rates, history,
+assets, filters and existing edit controls are preserved.
+
+Independent exact-commit review, all 139 Node24 regressions, release wrapper and
+fresh Google-feed build passed. Local and actual served-build checks pass on all
+three routes, four preserved assets, expense DOM smoke and 148 edit-popup cases.
+Actual served China client refreshes the real canonical Google feed, verifies
+its digest and matches the exact reviewed data. Final live checks pass for 32
+day/language/theme cases and 80 captions, fixed category order, exact record
+membership and future-sale placement, with four arrangements, three future
+windows and two reviews unchanged. No JavaScript errors or remote saves were
+created. Read-only live quiz-client/catalog/protocol/CORS checks pass on all
+three trips with no findings. Browser geometry remains unverified under the
+existing device policy.
+
+No Google setup, source migration or further source writes were repeated for
+this release. Private evidence: `website/.private/cn4-booking-labels-20261206/`
+(final-test-receipt, live-release-receipt, native-build-checks and ui/final-live-proof).
+The following three preparation records describe their earlier local state;
+this publication supersedes their pending-code statements. This documentation
+receipt is local after publication and does not trigger a duplicate build.
+
+## Booking requirement wording, 6 December 2026 — historical preparation; published above
 
 Leslie does not want “Booking status missing” shown anywhere. Use source-backed
 booking/ticket captions when prepared; use the actionable Check booking
@@ -12,7 +50,7 @@ No old missing-status wording remains in the application source. Browser geometr
 remains unverified under the existing policy block. Saved for the next authorized
 batched publication; the live application has not received this code change.
 
-## Booking order clarification, 6 December 2026 — verified locally; publication pending
+## Booking order clarification, 6 December 2026 — historical preparation; published above
 
 Leslie clarified that priority applies to the individual items inside each
 booking widget. Keep the existing Flights, Accommodation, Transport and
@@ -30,7 +68,7 @@ the existing remote-debugging policy block. This correction is queued for the
 next authorized batched publication; no production push has occurred. Private
 receipts remain under `website/.private/cn4-booking-labels-20261206/` (ui and review).
 
-## China day-card booking labels, 6 December 2026 — source saved; code pending
+## China day-card booking labels, 6 December 2026 — historical source cutover; code published above
 
 Corrected all 20 missing active CN4 day-guide booking statuses in the registered
 China source: 12 public walks/shopping stops need no booking, Kinmen/Tulou need
