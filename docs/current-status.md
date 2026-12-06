@@ -1,3 +1,24 @@
+## Compact shared widget headers, 6 December 2026 — local, pending publication
+
+Leslie clarified that the chevron belongs at the extreme right below the pencil/×
+controls, with subtitles using the available width beneath them. Shared timed-stop
+cards now reserve edit-control space only beside the headline. Supporting copy
+and the explicit chevron share the lower full-width row; title and clock/duration
+stay together. Cards without subtitles or edit controls keep their arrow on the
+heading row. Static cards retain no expansion arrow. Natural wrapping, original
+content, images, sibling edit controls and native disclosure semantics remain.
+The canonical design, attraction and style rules record this preference for all
+compatible widgets across trips.
+
+Renderer and design checks pass, including subtitle/no-subtitle, editable/static
+and expandable cases. Served-preview DOM checks pass for 96 day/language/theme
+combinations across China, Japan and Penang; source data remains immutable.
+Private evidence: `website/.private/compact-widget-20261206/`. Device policy still
+prevents browser geometry verification; DOM checks do not establish pixel layout.
+No Google writes, push or deployment. These changes and the earlier local batch
+remain pending; the last verified production code is `099d8c782cab3e865a4cb265d462ccc922700f14`.
+Chat 2 producer remains unchanged with `needsReview: []`.
+
 ## Pencil editor popup check, 6 December 2026 — anonymous access verified
 
 Leslie confirmed the pencil opens the working Lunch on the train editor in a

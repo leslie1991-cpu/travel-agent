@@ -5,8 +5,10 @@ prepared bilingual visitor content, optional alternatives, closure/booking cavea
 images, links and source fields. This is presentation, not a content rewrite.
 
 The closed attraction card shows title, prepared short description and duration.
-Keep the chevron immediately after the naturally sized text area with the shared
-compact gap; do not stretch short copy to push the chevron to the far edge.
+Place the chevron at the extreme trailing edge of the subtitle row, below any
+edit/skip controls. Reserve control space only beside the headline so the subtitle
+uses the full remaining card width. Keep title and clock/duration together when
+they fit; allow prose to wrap naturally on narrow screens without clipping.
 Prepare a concise bilingual introduction, normally one or two lines at typical
 phone widths, without clipping or a forced line limit. If that exact introduction
 also prefixes the source note, display it once in the summary and retain the

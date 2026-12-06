@@ -19,7 +19,11 @@ across current and future trips, views, languages and themes.
 - Reduce unnecessary card height, empty space, repeated labels and stacked
   metadata. Keep closely related information on one row when it fits naturally;
   for example, an activity title beside its clock/duration, with the disclosure
-  arrow at the trailing edge. Keep icons with their labels.
+  arrow at the trailing edge. Keep icons with their labels. For cards with edit/skip
+  controls, reserve their space only beside the headline: let the subtitle stretch
+  beneath them, with the arrow at the far right of that lower row. Aim for a single
+  subtitle line where the available width permits, without truncation or forced
+  overflow. Apply this shared layout wherever the widget structure supports it.
 - Use restrained padding and gaps. Keep essential summary information visible;
   put longer secondary detail in the existing disclosures without hiding useful
   actions, missing information or actionable warnings.

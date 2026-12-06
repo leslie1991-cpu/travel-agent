@@ -25,7 +25,10 @@ or summary-only cards use the same static layout without an arrow or click targe
 
 Follow [the compact screen-space rule](../docs/website-design-rules.md#fit-more-useful-content-on-screen):
 reduce unnecessary height and scrolling through layout, spacing and inline
-metadata while preserving readable type, full content and usable controls.
+metadata while preserving readable type, full content and usable controls. Reserve
+edit/skip space beside the headline only; subtitles use the width beneath those
+controls, with the chevron at the far right of that lower row. Prefer one subtitle
+line when it fits naturally; retain wrapping on narrow screens.
 
 Use sentence case for ordinary website text, including headings, buttons, labels and booking statuses. Never use ALL CAPS for emphasis or force uppercase with CSS. Preserve official brand capitalization and meaningful acronyms/codes (for example, JI Hotel, SGD, flight numbers and booking references). Format source booking states for display without changing their stored values.
 
