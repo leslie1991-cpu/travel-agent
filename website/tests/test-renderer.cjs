@@ -1820,7 +1820,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  }
  assert.doesNotMatch(html,/guide-photo-grid\.is-three/,'No three-column layout that collapses into an orphan image on phones');
  assert.match(html,/\.guide-photo-grid\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/,'Four images use two columns at every width');
- assert.match(html,/\.guide-photo figcaption p\{[^}]*font-size:var\(--text-support\)/,'Photo descriptions use supporting typography');
+ assert.match(html,/\.guide-photo figcaption p\{[^}]*font-size:var\(--text-caption\)/,'Photo descriptions use the shared smaller caption typography');
  assert.match(html,/if\(guidePhoto\)\{guidePhoto.classList.add\('is-missing-photo'\);img.remove\(\);return;\}/,'A failed image retains its caption and source links');
  console.log('Attraction photo grids: 2/4-photo grids, single-photo fallback, no surplus-photo links or orphan captions, retained meaningful highlight text/warnings, caption typography, aliases and bilingual source immutability passed.');
 }

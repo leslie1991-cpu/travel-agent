@@ -57,7 +57,7 @@ Leslie’s current layout rule is two photos in one row or four photos in two
 rows of two, at every width. This replaces the earlier three-across option.
 Select distinct relevant source photos without duplicating an image to fill a slot. Keep captions
 and their brief supporting copy beneath their own image, using the shared
-`--text-support` role (14px), medium weight for the caption title and normal
+`--text-caption` role (13px), medium weight for the caption title and normal
 weight for its supporting copy. Do not shrink text further to force a layout.
 Full guide prose, facts and text-only highlight headings retain their body roles.
 Story & context and Visit details remain initially collapsed.

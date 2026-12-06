@@ -42,7 +42,7 @@ highlight descriptions at the body role instead of shrinking them per card.
 Guide subsection labels use the support role with medium weight; item names
 use the body role with heading weight.
 
-Attraction photo captions use `--text-support` (14px), with medium-weight titles
+All photo captions use `--text-caption` (13px), with medium-weight titles
 and normal-weight supporting copy. Full guide prose and text-only highlight
 headings keep their body roles. Use two photos in one row or four in a 2 × 2 grid at every width.
 With three photos, show two; with four or more, show four. Do not turn surplus
