@@ -1,3 +1,27 @@
+## East Street shopping English name, 6 December 2026 — saved and verified
+
+Renamed Dongjiekou shopping to East Street shopping in CN4 `Plan!E10` and the
+matching Day 1 English summary `Days!E6`, as Leslie requested. All other public
+and private content is exact: Chinese text, original IDs, Dongjiekou crossroads /
+东街口 map label, coordinates, destination links, schedules, bookings, finance,
+images, Sanfang booking metadata, protections and seven history records.
+Saved the preference for readable English place names in the canonical design
+rules, preserving original/local names in location details and map searches.
+
+Exact candidate, atomic writer/drift tests and independent preservation review
+pass. Native readback matches exactly two changed cells; the normal public feed
+accepts source `ef8e54d2a9070d717fc0bf9d47b8ffa48ee1b3dbd431f1d05186453590c10f45`,
+public revision `e6beb57d034545e0c65720dc1d915169de0554201ff5cf658aba4f96ae4fd143`.
+Manifest remains `57bb74fa3e3ae42514f0d1ba9346c88bc39a232b2f9f46ffb87aaa8ade76fdb6`.
+Both the served preview and actual published-code DOM checks show the new English
+card/overview name after normal feed decode/apply, with Chinese and map names
+retained, in both themes. This is DOM validation; browser geometry remains
+unverified under device policy. Anonymous family editing reads the current source
+with seven records. Normal owner editor v45/feed v48 and exact original project
+heads are restored; editing remains open. No Cloudflare push/deployment or personal
+result writes. The preview preserves all staged artwork and other pending changes.
+Private receipts: `website/.private/east-street-name-20261206/`.
+
 ## Hide internal guide audit prose, 6 December 2026 — local, pending publication
 
 Removed `verification` and `researchStatus` prose from the shared attraction-guide

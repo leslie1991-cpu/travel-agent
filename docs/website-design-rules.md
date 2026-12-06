@@ -1,5 +1,15 @@
 # Website design rules
 
+## Readable English place names
+
+English headings should make sense to a traveller who does not speak Chinese.
+Prefer an established English name or a clear, accurate English description over
+pinyin alone, such as “East Street shopping”. Retain the original/local name in
+location details or map destinations for finding the place. Preserve official
+booking names, stable source IDs, coordinates and search links; do not invent an
+official English name or change a destination while translating its display name
+(Leslie, 6 December 2026).
+
 ## Fit more useful content on screen
 
 Leslie's standing preference, 6 December 2026: reduce scrolling and make things
