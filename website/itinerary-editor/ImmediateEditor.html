@@ -12,13 +12,14 @@ html[data-embedded] main{padding:12px 16px}html[data-embedded] main>h1,html[data
 <div class="actions"><button id="save" disabled></button><button id="retry" hidden></button><button id="discard" hidden></button></div>
 <details><summary id="history-label"></summary><section id="history"></section></details>
 </main><dialog id="focus-dialog" class="focus-dialog" aria-labelledby="focus-title"></dialog>
-<script id="focus-config" type="application/json"><?!= JSON.stringify({stop:typeof initialStop==='string'?initialStop:'',intent:typeof initialIntent==='string'?initialIntent:'time',lang:typeof initialLang==='string'?initialLang:'en',embedded:typeof embedded==='boolean'&&embedded}).replace(/</g,'\\u003c') ?></script>
+<script id="focus-config" type="application/json"><?!= JSON.stringify({stop:typeof initialStop==='string'?initialStop:'',intent:typeof initialIntent==='string'?initialIntent:'time',lang:typeof initialLang==='string'?initialLang:'en',embedded:typeof embedded==='boolean'&&embedded,bridge:typeof bridgeToken==='string'?bridgeToken:'',parent:typeof parentOrigin==='string'?parentOrigin:''}).replace(/</g,'\\u003c') ?></script>
 <script>
 'use strict';
 const trip=<?!= JSON.stringify(trip) ?>;
 const text={en:{title:'Adjust schedule',intro:'Save linked time changes together. Meals, travel and fixed bookings are checked before anything changes. Day moves and skips need prepared replacement routes.',day:'Day',move:'Move to day',skip:'Skip for everyone',restore:'Restore for everyone',add:'Add to day',skipped:'Skipped for everyone',candidate:'Dates reflect prepared availability; all routes and timings are checked on save.',reload:'Reload Sheet',save:'Save changes',retry:'Retry this save',discard:'Reload without retrying',history:'Saved changes',undo:'Undo',start:'Start',minutes:'Minutes',fixed:'Fixed booking or essential transfer',minimum:'Minimum',shortLunch:'Short lunch',relaxedLunch:'Relaxed lunch',reading:'Reading current Sheet…',loaded:'Current Sheet loaded.',saving:'Checking and saving…',saved:'Saved and verified in Sheets.',unknown:'Save not confirmed. Retry keeps the same request ID.',pending:'An unfinished save is stored in this browser. Retry to check its outcome.',storage:'Browser storage is unavailable. Saving is disabled to protect retry recovery.',discardQuestion:'Reload and discard unsaved times? An unconfirmed save may already be in Sheets; it will remain in history.',empty:'No saved changes yet.',changed:'Changes saved. The Sheet has since changed; reload before editing again.'},zh:{title:'调整行程时间',intro:'关联的时间调整会一起保存。写入前会检查用餐、交通和固定预订。跨日移动和跳过活动须先准备替代路线。',day:'日期',move:'移至日期',skip:'全组跳过',restore:'全组恢复',add:'加入行程',skipped:'全组已跳过',candidate:'日期来自已准备的开放时段；保存时仍须检查全部路线和时间。',reload:'重新读取',save:'保存修改',retry:'重试此次保存',discard:'重新读取，不重试',history:'修改记录',undo:'撤销',start:'开始',minutes:'分钟',fixed:'固定预订或必要接送',minimum:'至少',shortLunch:'缩短午餐',relaxedLunch:'悠闲午餐',reading:'正在读取最新表格…',loaded:'已读取最新表格。',saving:'正在检查并保存…',saved:'已保存至表格并回读验证。',unknown:'尚未确认保存结果。重试将保留同一请求编号。',pending:'此浏览器保留了未完成的保存。重试可确认结果。',storage:'无法使用浏览器存储。为确保重试安全，暂时停用保存。',discardQuestion:'重新读取并放弃未保存时间？未确认的保存可能已经写入表格，可在修改记录中查看。',empty:'暂无修改记录。',changed:'修改已保存，但表格随后有更新。请重新读取后再编辑。'}};
 let focusConfig={};try{focusConfig=JSON.parse(document.getElementById('focus-config').textContent||'{}');}catch(_){}
 let focusOpened=false,focusEpoch=0;
+const scheduleBridge=focusConfig.embedded===true&&/^[-a-f0-9]{36}$/.test(focusConfig.bridge||'')&&['https://go.emilie-travel.workers.dev','http://127.0.0.1:8082'].includes(focusConfig.parent)?{started:false,confirmed:false}:null;
 if(focusConfig.embedded===true)document.documentElement.setAttribute('data-embedded','');
 let lang=focusConfig.lang==='zh'?'zh':'en',model=null,busy=false,blocked=false,drafts={},pending=null,storageOK=true,corrupt=false;
 const el=id=>document.getElementById(id),t=key=>text[lang][key],copy=value=>JSON.parse(JSON.stringify(value));
@@ -83,8 +84,8 @@ function load(force=false,message=''){
  if(!force&&(pending||Object.keys(drafts).length)&&!confirm(t('discardQuestion')))return;
  busy=true;controls();status(t('reading'));
  google.script.run.withSuccessHandler(next=>{model=next;drafts={};blocked=false;corrupt=false;busy=false;const saved=local.get(key());pending=null;if(saved){try{const request=JSON.parse(saved);if(request.v!==1||request.trip!==trip||typeof request.attempt!=='string')throw Error();pending=request;}catch(_){blocked=true;corrupt=true;status(t('unknown'));}}
-  accept(next);if(!focusOpened&&!pending&&!blocked&&storageOK&&typeof focusConfig.stop==='string'&&focusConfig.stop){focusOpened=true;openFocusedStop(focusConfig.stop,['time','skip','restore'].includes(focusConfig.intent)?focusConfig.intent:'time');}status(!storageOK?t('storage'):corrupt?t('unknown'):pending?t('pending'):message||t('loaded'));controls();
- }).withFailureHandler(error=>{busy=false;blocked=true;status(error.message||t('unknown'));controls();}).getImmediateEditor(trip);
+  accept(next);if(!scheduleBridge&&!focusOpened&&!pending&&!blocked&&storageOK&&typeof focusConfig.stop==='string'&&focusConfig.stop){focusOpened=true;openFocusedStop(focusConfig.stop,['time','skip','restore'].includes(focusConfig.intent)?focusConfig.intent:'time');}status(!storageOK?t('storage'):corrupt?t('unknown'):pending?t('pending'):message||t('loaded'));controls();bridgeStatus();
+ }).withFailureHandler(error=>{busy=false;blocked=true;status(error.message||t('unknown'));controls();bridgeStatus();}).getImmediateEditor(trip);
 }
 function begin(action){
  if(busy||blocked||pending||!model||!storageOK)return;
@@ -95,9 +96,25 @@ function begin(action){
 function send(){
  if(!pending||busy||!storageOK)return;busy=true;controls();status(t('saving'));const sent=copy(pending);
  google.script.run.withSuccessHandler(result=>{
-  busy=false;if(result.v!==1||result.trip!==trip||result.transaction!==sent.attempt||result.status!=='committed'){blocked=true;status(t('unknown'));controls();return;}
-  if(!local.remove(key())){blocked=true;status(t('storage'));controls();return;}pending=null;drafts={};load(true,result.currentRevision===result.revision?savedStatus():t('changed'));
- }).withFailureHandler(error=>{busy=false;blocked=true;status((error.message||t('unknown'))+'\n'+t('unknown'));controls();}).saveImmediateEditor(sent);
+  busy=false;if(result.v!==1||result.trip!==trip||result.transaction!==sent.attempt||result.status!=='committed'){blocked=true;status(t('unknown'));controls();bridgeStatus();return;}
+  if(!local.remove(key())){blocked=true;status(t('storage'));controls();bridgeStatus();return;}pending=null;drafts={};if(scheduleBridge)scheduleBridge.confirmed=true;load(true,result.currentRevision===result.revision?savedStatus():t('changed'));
+ }).withFailureHandler(error=>{busy=false;blocked=true;status((error.message||t('unknown'))+'\n'+t('unknown'));controls();bridgeStatus();}).saveImmediateEditor(sent);
+}
+function bridgeStatus(){
+ if(!scheduleBridge)return;
+ const state=blocked||pending||!storageOK||!model?'recovery':scheduleBridge.confirmed?'saved':'ready';
+ window.top.postMessage({v:1,bridge:focusConfig.bridge,trip,stop:focusConfig.stop,state},focusConfig.parent);
+}
+function bridgeCommand(event){
+ if(!scheduleBridge||scheduleBridge.started||event.source!==window.top||event.origin!==focusConfig.parent)return;
+ const value=event.data;if(!value||Object.keys(value).sort().join()!=='bridge,type,v'||value.v!==1||value.type!=='execute-schedule-action'||value.bridge!==focusConfig.bridge)return;
+ if(!model||busy||blocked||pending||!storageOK){bridgeStatus();return;}
+ scheduleBridge.started=true;
+ const stop=model.stops.find(item=>item.id===focusConfig.stop),plan=model.plan.find(item=>item.id===focusConfig.stop),intent=focusConfig.intent;
+ if(!stop||!plan||!stop.canEdit||model.fixed.includes(stop.id)||!((stop.sourceKind||stop.kind)==='attraction'||!stop.sourceKind&&stop.kind==='flexible')||!['skip','restore'].includes(intent)){blocked=true;bridgeStatus();return;}
+ if(Boolean(plan.skipped)===(intent==='skip')){scheduleBridge.confirmed=true;bridgeStatus();return;}
+ const operation=intent==='skip'?{id:stop.id,kind:'skip'}:{id:stop.id,kind:'restore',date:plan.date,start:plan.start,minutes:plan.minutes};
+ begin({kind:'apply',operations:[operation]});if(!pending)bridgeStatus();
 }
 
 function openFocusedStop(id,intent='time'){
@@ -143,5 +160,6 @@ el('day').addEventListener('change',render);el('language').addEventListener('cli
  google.script.run.withSuccessHandler(result=>{busy=false;if(result.v!==1||result.trip!==trip||result.transaction!==sent.attempt||!['committed','aborted','not_saved'].includes(result.status)){status(t('unknown'));controls();return;}clear(result.status==='committed'?t('saved'):'');}).withFailureHandler(error=>{busy=false;status(error.message||t('unknown'));controls();}).cancelImmediateEditor(sent);
 });
 window.addEventListener('beforeunload',event=>{if(Object.keys(drafts).length){event.preventDefault();event.returnValue='';}});
+window.addEventListener('message',bridgeCommand);
 render();load();
 </script></body></html>

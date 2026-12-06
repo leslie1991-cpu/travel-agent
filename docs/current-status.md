@@ -1,3 +1,27 @@
+## Direct attraction skip/Revert, 6 December 2026 — local UI; service patch prepared
+
+Leslie clarified that attraction × should skip directly, retaining a dotted,
+slightly faded card with visible Revert. The shared renderer now retains the
+card/content at 78% content opacity, keeps controls fully visible and exposes
+Revert plus the pencil for a checked alternative date/time. Revert targets the
+same retained visit/date/start/duration; it never chooses a new slot or undoes an
+unrelated transaction. The existing coordinator still checks the whole plan.
+
+A nonce-bound embedded family bridge transports only an explicit button command
+to the existing save/outbox path. GET remains read-only. The website shows a
+pending indication until committed acknowledgement, fresh editor reread and
+validated feed refresh. Duplicate commands, untrusted origins/sources and old
+outboxes cannot start another save. Uncertain saves reveal the same iframe for
+exact retry. Focus follows the same card after refresh. The 8082 pinned preview
+has no live feed, so direct writes there are disabled rather than leaving a stale
+card after a real save. This is not a real-source end-to-end skip proof.
+
+Node 24 renderer, popup/bridge, focused editor/retry, family package/parser,
+feed and design checks pass. Browser verification remains blocked by device
+policy. The narrow service patch is prepared from exact family v66; source and
+history are unchanged. Website publication is pending; live code is `3c3d00f`.
+Private evidence: `website/.private/skip-revert-20261206/`.
+
 ## In-page schedule editor, 6 December 2026 — preview ready; service active
 
 Leslie clarified that editing must open a simple popup inside the trip page,

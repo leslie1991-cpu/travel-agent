@@ -19,6 +19,17 @@ restores focus. Opening/closing performs no schedule write. Embedded mode retain
 save acknowledgements, the durable outbox, exact retries and Undo; unavailable
 browser storage continues to block saving safely.
 
+Leslie subsequently clarified that attraction × saves a skip directly. Keep the
+retained card with a dotted border and slightly faded content, plus a visible
+Revert action. Revert restores that same visit to its retained date/time through
+the existing constraints; the pencil still offers checked day/time choices.
+These explicit button presses authorize their save without another confirmation.
+The embedded family client accepts only a nonce-bound command from its exact
+allowed top-level parent. GET/iframe load remains read-only. Preserve outbox and
+same-request recovery; show the skipped/restored state only from the validated
+feed after a committed save and fresh editor reread. Never use latest/global Undo
+for a card's Revert or silently choose another slot when its retained slot conflicts.
+
 The separate family package runs as the deployment owner with anonymous access,
 in the existing editor project so both deployments share ScriptLock and history.
 The original authenticated deployment remains the administration route. Build
@@ -529,7 +540,8 @@ Eligible timeline cards expose inset pencil and attraction-only skip/restore
 links. Fixed arrangements receive no editing tools; meal/rest changes remain on
 their existing day. A link opens the signed Google editor with `trip`, stable
 `stop`, `intent` and `lang` parameters. GET only selects the stop and opens the
-review popup. Skip/restore still needs an explicit save and all normal checks.
+review popup. The family site's direct ×/Revert buttons follow the explicit-click
+rule above; standalone editor controls retain explicit save and all normal checks.
 
 `DemoSnapshot.gs` authenticates before caller input and again under the same
 ScriptLock used by scheduling. It checks the activated demo/protection guard,

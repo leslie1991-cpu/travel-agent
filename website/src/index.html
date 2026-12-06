@@ -507,6 +507,8 @@
  .schedule-stop-action svg{width:16px;height:16px}
  .schedule-stop-action:hover{color:var(--accent);background:var(--paper)}
  .schedule-stop-action:focus-visible{outline-offset:-3px}
+ .schedule-revert{width:auto;padding:0 8px;font-size:var(--text-caption)}
+ .schedule-action-status{margin:6px 12px;font-size:var(--text-caption);color:var(--muted)}
  .schedule-editor-dialog{width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--border);border-radius:16px;background:var(--paper);color:var(--ink);overflow:hidden;box-shadow:0 16px 60px #0003}
  .schedule-editor-dialog::backdrop{background:#0006;backdrop-filter:blur(3px)}
  .schedule-editor-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--border)}
@@ -514,9 +516,10 @@
  .schedule-editor-frame{display:block;width:100%;height:min(620px,calc(100dvh - 84px));border:0;background:var(--paper)}
  .schedule-stop-tools[data-schedule-tools="time"]+.timed-stop-card .stop-heading{padding-inline-end:42px}
  .schedule-skipped-card{border-style:dotted}
+ .skipped-stop-wrap>.skipped-stop{opacity:.78}
  .schedule-skipped-card>.skipped-stop{padding:0 12px}
  .schedule-skipped-card>.skipped-stop>summary{margin-inline:-12px}
- .schedule-skipped-card>.skipped-stop>summary{padding:12px 52px 12px 12px;min-height:52px}
+ .schedule-skipped-card>.skipped-stop>summary{padding:12px 124px 12px 12px;min-height:52px}
  .skipped-stop{border-style:dotted}.schedule-reference{font-size:var(--text-support);color:var(--muted)}
  .walking-summary{margin:8px 0 12px;padding:0;color:var(--muted);font-size:var(--text-support);white-space:normal;overflow-wrap:anywhere}
  .walking-details{color:var(--muted);font-size:var(--text-label)}
@@ -2073,11 +2076,12 @@ function scheduleStopDate(id,date){
  for(const routes of [tripData.sections.route,tripData.sections.arrival])for(const [date,route]of Object.entries(routes??{}))if((route.stops??[]).some(stop=>(stop.sourceId??stop.id)===id)||route.lunch?.id===id||route.dinner?.id===id||(route.journey??[]).some(group=>(group.meals??[]).some(meal=>meal.id===id)))matches.add(date);
  return matches.size===1?[...matches][0]:undefined;
 }
-function openScheduleEditor(control){
+function openScheduleEditor(control,bridge=null){
  const id=control?.dataset.scheduleStop,intent=control?.dataset.scheduleIntent,url=scheduleEditorUrl(id,intent);
  if(!id||!url)return;
  const existing=document.getElementById('schedule-editor-dialog');if(existing){existing.focus();return;}
  const target=new URL(url);target.searchParams.set('embed','1');
+ if(bridge){target.searchParams.set('bridge',bridge);target.searchParams.set('parent',location.origin);}
  const dialog=document.createElement('dialog');dialog.id='schedule-editor-dialog';dialog.className='schedule-editor-dialog';dialog.setAttribute('aria-labelledby','schedule-editor-title');
  const heading=document.createElement('div');heading.className='schedule-editor-heading';
  const title=document.createElement('h2');title.id='schedule-editor-title';title.textContent=local('Adjust schedule','调整行程');
@@ -2085,7 +2089,28 @@ function openScheduleEditor(control){
  const frame=document.createElement('iframe');frame.className='schedule-editor-frame';frame.title=control.getAttribute('aria-label')||title.textContent;frame.referrerPolicy='no-referrer';frame.src=target.href;
  heading.append(title,close);dialog.append(heading,frame);close.addEventListener('click',()=>dialog.close());
  dialog.addEventListener('close',()=>{dialog.remove();if(panel.contains(document.activeElement))document.activeElement.blur();Promise.resolve(refreshTripFeed(true)).finally(()=>{const next=control.isConnected?control:[...panel.querySelectorAll('[data-schedule-stop]')].find(node=>node.dataset.scheduleStop===id);next?.focus();});},{once:true});
- document.body.append(dialog);dialog.showModal();close.focus();
+ document.body.append(dialog);if(!bridge){dialog.showModal();close.focus();}return {dialog,frame};
+}
+function runScheduleAction(control){
+ const intent=control?.dataset.scheduleIntent;if(!['skip','restore'].includes(intent))return;
+ if(!tripFeedContext()){const note=document.createElement('p');note.className='schedule-action-status';note.setAttribute('role','status');note.textContent=local('This preview cannot refresh saved changes. Direct skip and Revert will work after publication.','此预览无法刷新已保存的修改。发布后可直接跳过及恢复。');control.closest('.schedule-card')?.querySelector('.schedule-action-status')?.remove();control.closest('.schedule-card')?.append(note);return;}
+ const token=crypto.randomUUID(),editor=openScheduleEditor(control,token);if(!editor)return;
+ const card=control.closest('.schedule-card'),tools=card?.querySelector('.schedule-stop-tools'),buttons=[...tools?.querySelectorAll('button')??[]];
+ const status=document.createElement('p');status.className='schedule-action-status';status.setAttribute('role','status');status.textContent=intent==='skip'?local('Skipping…','正在跳过…'):local('Restoring…','正在恢复…');card?.append(status);card?.setAttribute('aria-busy','true');buttons.forEach(button=>{button.disabled=true;});
+ let source,origin,executed=false,done=false;
+ const recover=()=>{if(done)return;status.textContent=local('Check the save in the editor.','请在编辑窗口确认保存结果。');if(editor.dialog.isConnected&&!editor.dialog.open)editor.dialog.showModal();};
+ const clean=()=>{clearTimeout(timer);window.removeEventListener('message',receive);card?.removeAttribute('aria-busy');buttons.forEach(button=>{button.disabled=false;});};
+ const receive=async event=>{
+  const value=event.data;if(!value||value.v!==1||value.bridge!==token||value.trip!==activeTrip.key||value.stop!==control.dataset.scheduleStop||!/^https:\/\/n-[a-z0-9-]+-script\.googleusercontent\.com$/.test(event.origin)||!event.source)return;
+  if(source&&(source!==event.source||origin!==event.origin))return;
+  if(!['ready','saved','recovery'].includes(value.state))return;
+  if(!source){source=event.source;origin=event.origin;}
+  if(value.state==='ready'){if(!executed){executed=true;source.postMessage({v:1,type:'execute-schedule-action',bridge:token},origin);}return;}
+  if(value.state==='recovery'){recover();return;}
+  if(!executed||done)return;done=true;clean();editor.dialog.remove();status.textContent=local('Saved · refreshing…','已保存 · 正在刷新…');if(panel.contains(document.activeElement))document.activeElement.blur();await refreshTripFeed(true);status.textContent=local('Saved · waiting for itinerary refresh','已保存 · 等待行程刷新');const next=[...panel.querySelectorAll('[data-schedule-stop]')].find(node=>node.dataset.scheduleStop===control.dataset.scheduleStop&&node.dataset.scheduleIntent===(intent==='skip'?'restore':'time'));next?.focus();
+ };
+ const timer=setTimeout(recover,90000);window.addEventListener('message',receive);
+ editor.dialog.addEventListener('close',()=>{done=true;clean();status.remove();},{once:true});
 }
 function scheduleDateSupported(date){
  const dates=tripData.sections.overview?.scheduleEditor?.supportedDates;
@@ -2099,8 +2124,8 @@ function scheduleStopActions(stop,date){
  if([stop.guide?.bookingInfo?.status].flat().some(value=>/^(confirmed(?:_paid|_unpaid)?|booked|prepaid|paid|已预订|已確認|已确认|已付款)$/i.test(value??'')))return '';
  const meal=Boolean(stop.meal)||/food|meal|lunch|dinner|用餐|餐饮|餐飲|午餐|晚餐/i.test(types),attraction=!meal&&/attraction|visit|sightseeing|shopping|景点|景點|参观|參觀|游览|遊覽|观光|觀光|购物|購物/i.test(types),rest=!meal&&!attraction&&/(?:^|\s)(rest|休息)(?:$|\s)/i.test(types);
  if(!meal&&!attraction&&!rest||stop.scheduleState?.skipped&&!attraction)return '';
- const link=(intent,label,icon)=>{const name=label+' · '+text(stop.title??local('Food choices','美食选择'));return '<button type="button" class="schedule-stop-action" data-schedule-stop="'+esc(id)+'" data-schedule-intent="'+intent+'" title="'+esc(name)+'" aria-label="'+esc(name)+'" aria-haspopup="dialog">'+(icon?lineIcon(icon):esc(label))+'</button>';};
- const actions=stop.scheduleState?.skipped?link('restore',local('Add to day','加入当天'),'edit'):link('time',meal||rest?local('Change time','调整时间'):local('Change day or time','调整日期或时间'),'edit')+(attraction?link('skip',local('Skip for everyone','全组跳过'),'close'):'');
+ const link=(intent,label,icon)=>{const name=label+' · '+text(stop.title??local('Food choices','美食选择'));return '<button type="button" class="schedule-stop-action" data-schedule-stop="'+esc(id)+'" data-schedule-intent="'+intent+'" title="'+esc(name)+'" aria-label="'+esc(name)+'"'+(intent==='time'?' aria-haspopup="dialog"':'')+'>'+(icon?lineIcon(icon):esc(label))+'</button>';};
+ const actions=stop.scheduleState?.skipped?'<button type="button" class="schedule-stop-action schedule-revert" data-schedule-stop="'+esc(id)+'" data-schedule-intent="restore" aria-label="'+esc(local('Revert skip','撤销跳过')+' · '+text(stop.title))+'">'+local('Revert','恢复')+'</button>'+link('time',local('Add to day at another time','选择时间加入当天'),'edit'):link('time',meal||rest?local('Change time','调整时间'):local('Change day or time','调整日期或时间'),'edit')+(attraction?link('skip',local('Skip for everyone','全组跳过'),'close'):'');
  return '<div class="schedule-stop-tools" data-schedule-tools="'+(stop.scheduleState?.skipped?'restore':attraction?'attraction':'time')+'">'+actions+'</div>';
 }
 function photoCreditEntries(){
@@ -4074,7 +4099,7 @@ function show(day){
 }
 todayPanel.addEventListener('click',event=>{if(event.target.closest('[data-launch-quiz]'))openTripQuiz();});
 panel.addEventListener('click',event=>{
- const edit=event.target.closest('[data-schedule-stop]');if(edit){openScheduleEditor(edit);return;}
+ const edit=event.target.closest('[data-schedule-stop]');if(edit){if(['skip','restore'].includes(edit.dataset.scheduleIntent))runScheduleAction(edit);else openScheduleEditor(edit);return;}
  const checkIn=event.target.closest('[data-flight-checkin]');if(checkIn){toggleFlightCheckIn(checkIn);return;}
  if(event.target.closest('[data-launch-quiz]'))openTripQuiz();
  const vote=event.target.closest('[data-dinner-choice]');if(vote){const key=vote.dataset.dinnerDate,meal=key.startsWith('lunch:')?'lunch':'dinner',date=key.replace(/^lunch:/,'');castDinnerVote(tripData.sections.route[date]?.[meal],date,vote.dataset.dinnerChoice);}
