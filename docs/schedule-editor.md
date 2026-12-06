@@ -6,6 +6,9 @@ Leslie explicitly removed Google sign-in for ordinary itinerary editing. Everyon
 with the family editor link may make the same supported time/day/skip/restore
 changes. This supersedes the owner-only requirement for those actions; it does
 not enable general content editing, trip creation, enrollment or administration.
+Leslie reaffirmed on 6 December that this access stays open until she explicitly
+asks to gate it again; do not add an automatic expiry or restore sign-in on a
+timer.
 
 The separate family package runs as the deployment owner with anonymous access,
 in the existing editor project so both deployments share ScriptLock and history.

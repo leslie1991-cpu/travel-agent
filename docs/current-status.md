@@ -1,3 +1,37 @@
+## China UX corrections, 6 December 2026 — saved and verified
+
+Leslie approved the spot-check cleanup. Saved exactly 36 CN4 source cells:
+shortened six bilingual attraction subtitles, removed stale meal descriptions
+and repeated timetable/edit-history prose, corrected the canonical hotel match,
+and bound the arcades card to its existing licensed photo and attraction type.
+Exact ranges: `Attractions!F11:G13,F21:G22,F25:G25,F30:G31,E327:F327`;
+`Days!I9:J9,I11:J11,D37:E37,D39:I39,H41:I41`;
+`Plan!E43,F32,L32,R96`.
+All other cells, dates/times, bookings, finance, protections, quiz fingerprints,
+food catalogs and seven scheduling records are preserved. Independent review,
+exact source readback, preservation/schema/privacy preflight, normal public-feed
+acceptance and 32 served-preview day/language/theme DOM cases passed. These DOM
+checks do not verify browser geometry under the existing device restriction.
+
+Accepted source revision:
+`06e3dc211b5fc971a2207b6afad290adc7e57e6892034c8c5c91c417a437d5d5`.
+Accepted public revision:
+`b449301890f0bfc75e6c91e9abc8c1890dee1692fca3dd6663c590ce5189fe4d`.
+Manifest unchanged:
+`95f5ab1865ab04f6710899fdf929aa140d4bdb36b85e657a90543e75c2f541c4`.
+Normal owner editor v45 and feed v48, including exact original project heads,
+are restored. Anonymous family editor v43 reads the updated source, with China
+WRITE/HISTORY scopes unchanged. Keep editing open until Leslie explicitly asks
+to gate it again; no automatic expiry. Pinned China preview refreshed while
+preserving all other trips. No Cloudflare deployment or Git push.
+
+Distinct Day 3 Chongwu artwork remains prepared, pending Leslie's explicit choice
+of the image API fallback because built-in generation is unavailable. Missing
+booking statuses and restaurant candidates remain honest missing inputs.
+Chat 2 producer is unchanged with no new review items. Private receipts:
+`website/.private/china-ux-cleanup-20261206/` (source, independent review, feed,
+service checks, restoration, photo and served-render receipts).
+
 ## Entire China UX spot check, 6 December 2026 — reviewed, local fixes
 
 Reviewed all eight dates in English/Chinese and both themes (32 served DOM
@@ -11,13 +45,14 @@ articles and validated scheduling-link language, preserving endpoint/record/acti
 comparisons. Focused mutation tests, renderer regressions and independent review
 passed; full-China bilingual view/theme round trips also passed.
 
-Source findings remain open: 28 Dec stale lunch/dinner descriptions and generic
+Original source findings (resolved by the cleanup above): 28 Dec stale lunch/dinner descriptions and generic
 hotel card from an exact-name binding mismatch; 30 Dec timetable narration;
 1 Jan duplicated airport target; several long subtitles; 27 Dec arcades typed Rest
 without attraction-photo treatment. The known 26/27 Dec duplicate banner remains
 the existing pending image-generation choice. 20 booking captions and six
 food-choice panels honestly expose missing inputs; do not infer replacements.
-No Sheets, bookings, services or deployment changed. Browser geometry remains
+This original review made no Sheets, booking, service or deployment changes;
+see the subsequent saved cleanup above. Browser geometry remains
 unverified under the established device policy. Private day-by-day report and
 evidence: `website/.private/china-ux-spotcheck-20261206/REVIEW.md`.
 
