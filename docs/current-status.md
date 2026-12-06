@@ -20,6 +20,10 @@ issue; it was fixed and regression-covered. No rendered-browser claim.
 
 Website integration is prepared on feat/trip-card-rate-capture for the release
 owner; actual Cloudflare publication is pending. The public rate endpoint is live.
+Integration commit324f380 is pushed and the feature branch is clean. Automatic
+handoff to the old and continuation owner threads failed with context-budget and
+active-writer errors; no deployment receipt was obtained. A fresh owner turn can
+integrate324f380 from PR15 without repeating Google setup.
 Authenticated shared expense saving remains undeployed. Daily trigger migration
 and new MYR Dec5/6 row writes have not yet been observed.
 
