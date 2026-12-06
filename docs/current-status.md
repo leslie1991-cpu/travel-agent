@@ -1,3 +1,21 @@
+## Walking allowances restored on revised days, 6 December 2026 — local
+
+China's eight revised days showed Walking estimate missing because the renderer
+rejected all scheduleAdjusted days, including retained stable stop allowances.
+The shared renderer now sums only explicit current-date stable-ID allowances
+on those days, always labelled Partial planning estimate / 部分规划估算.
+Skipped stops and duplicate displays are excluded; parallel alternatives retain
+their maximum. Importer 1,000-step defaults, row-order matches and stale day
+totals are excluded. No valid records still means Missing. Revised connectors
+and unrecorded walking remain unresolved; these are not complete daily estimates.
+No Sheets, itinerary, service or deployment changes. Fresh public feed read
+confirmed the accepted China revision 451e6c5b…. Renderer regressions and
+independent review passed. Served DOM checks passed all eight China days in
+both languages and themes, exact recorded subtotals and source immutability.
+Chat 2 handoff is unchanged with no new review items. Browser geometry remains
+unverified under the existing policy; the earlier caption-token design-gate
+findings remain a separate release blocker.
+
 ## About atlas restored, 6 December 2026 — local, pending publication
 
 Leslie rejected the passport view and requested the previous About layout.

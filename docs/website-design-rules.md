@@ -24,7 +24,13 @@ alternatives, and exclude skipped stops. Keep the row visible when evidence is
 absent or stale after a schedule change, with the shared Missing / 缺失 indicator
 instead of invented numbers or zero. Label partial coverage explicitly. Updating
 an itinerary includes reviewing this day's estimates; never reuse stale totals
-as if they describe the changed plan. This deliberate daily summary is part of
+as if they describe the changed plan. For revised plans, a partial planning
+estimate may sum explicit current-date stop allowances matched by stable source
+ID, excluding skipped stops and duplicate displays and retaining parallel rules.
+Keep the adjusted flag and partial label even when all stop records match:
+changed connectors are not reverified. Never use importer defaults, order-only
+matches or stale daily aggregates for this subtotal. No valid stable allowances
+means Missing. This deliberate daily summary is part of
 the day layout, not an unsolicited helper caption (Leslie, 5 December 2026).
 
 ## Hotel nightly cost currency

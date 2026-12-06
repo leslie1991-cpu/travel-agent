@@ -3673,8 +3673,8 @@ function routeStop(stop,index,day){
 }
 function walkingSummaryData(day){
  const route=tripData.sections.route[day.date];
- // A changed plan has no fresh aggregate walking evidence. Keep source estimates intact.
- if(route?.scheduleAdjusted)return null;
+ // Revised plans may retain stop allowances, but never a fresh full-day total.
+ const adjusted=Boolean(route?.scheduleAdjusted);
  const estimates=tripData.sections.estimatedSteps??{};
  const optionalOrders=new Set(route?.walkingPlan?.optionalSourceOrders??[]);
  const detailed=route?.stops?.length?route.stops:day.stops;
@@ -3685,11 +3685,16 @@ function walkingSummaryData(day){
   const source=order?day.stops[order-1]:null;
   const stop={...source,...overlay};
   if(stop.scheduleState?.skipped)continue;
-  const estimate=estimates.perStopByDate?.[day.date]?.find(item=>item.sourceId?item.sourceId===source?.id:item.sourceOrder===order);
-  let steps=stop.estimatedSteps??stop.walking?.steps;
-  if(steps===undefined&&order&&!seenSources.has(order))steps=estimate?.steps;
-  if(steps===undefined&&order&&seenSources.has(order))continue;
-  if(order)seenSources.add(order);
+  const records=estimates.perStopByDate?.[day.date]??[];
+  const identity=stop.sourceId??stop.id;
+  const matches=adjusted?records.filter(item=>identity&&item.sourceId===identity):[];
+  const estimate=adjusted?(matches.length===1?matches[0]:undefined):records.find(item=>item.sourceId?item.sourceId===source?.id:item.sourceOrder===order);
+  const keySource=adjusted?identity:order;
+  if(adjusted&&identity&&seenSources.has(identity))continue;
+  let steps=adjusted?estimate?.steps:stop.estimatedSteps??stop.walking?.steps;
+  if(!adjusted&&steps===undefined&&order&&!seenSources.has(order))steps=estimate?.steps;
+  if(!adjusted&&steps===undefined&&order&&seenSources.has(order))continue;
+  if(keySource)seenSources.add(keySource);
   if(!Number.isSafeInteger(steps)||steps<0){missing++;continue;}
   const optional=stop.optional??(optionalOrders.has(order)||/optional|可选/i.test(String(text(stop.type)))||
    /^\s*(optional|可选)/i.test(String(text(stop.note))));
@@ -3701,12 +3706,13 @@ function walkingSummaryData(day){
   groups.set(key,entry);
  }
  if(!groups.size){
+  if(adjusted)return null;
   const legacy=day.estimatedSteps??estimates.byDate?.[day.date];
   return Number.isSafeInteger(legacy)&&legacy>=0?{total:legacy,core:null,optional:null,complete:false,parallel:false}:null;
  }
  const total=[...groups.values()].reduce((sum,item)=>sum+item.total,0);
  const core=[...groups.values()].reduce((sum,item)=>sum+item.core,0);
- return {total,core,optional:total-core,complete:missing===0,parallel:[...groups.values()].some(item=>item.parallel)};
+ return {total,core,optional:total-core,complete:missing===0&&!adjusted,parallel:[...groups.values()].some(item=>item.parallel)};
 }
 function walkingDetails(info){
  if(!info)return '';
@@ -3732,10 +3738,11 @@ function dailyWalking(day){
  if(!data)return '<p class="walking-summary"><span class="flight-missing">'+local('Walking estimate missing','步行估算缺失')+'</span></p>';
  const steps=data.total,km=steps*.00065,minutes=Math.round(km/2.5*60);
  const number=value=>new Intl.NumberFormat(local('en','zh-CN'),{maximumFractionDigits:1}).format(value);
- const explanation=local('Estimated daily walking at 0.65 m per step and 2.5 km/h; moving time excludes stops.',
+ const partial=Boolean(tripData.sections.route[day.date]?.scheduleAdjusted);
+ const explanation=(partial?local('Recorded stop allowances only; revised transfers and unrecorded stops are excluded. ','仅合计已记录的停留点步行预留；不含调整后的接驳及未记录的停留点。'):'')+local('Estimated daily walking at 0.65 m per step and 2.5 km/h; moving time excludes stops.',
   '按每步 0.65 米及每小时 2.5 公里估算全天步行；行走时间不含停留。');
  return '<p class="walking-summary" title="'+esc(explanation)+'">~'+number(km)+local(' km',' 公里')+' · '+number(steps)+local(' steps',' 步')+
-  ' · ~'+minutes+local(' min',' 分钟')+(data.complete?'':' · '+local('Partial estimate','部分估算'))+'</p>';
+  ' · ~'+minutes+local(' min',' 分钟')+(data.complete?'':' · '+(partial?local('Partial planning estimate','部分规划估算'):local('Partial estimate','部分估算')))+'</p>';
 }
 function journeyMap(group){
  const legs=group.legs??[];

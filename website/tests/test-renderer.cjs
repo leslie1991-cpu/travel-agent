@@ -241,6 +241,37 @@ function checkWalking() {
   assert.equal(missing.context.walkingSummaryData(missing.day).complete, false);
   assert.match(zero.context.dailyWalking(zero.day), /~0 km · 0 steps · ~0 min/, 'Recorded zero remains distinct from missing');
 
+  const revised = walkingFixture([
+    {id:'garden',estimatedSteps:9000},{id:'shopping',estimatedSteps:1000},
+    {id:'skipped',estimatedSteps:4000},{id:'unknown',estimatedSteps:1000}
+  ],[{sourceOrder:1},{sourceOrder:1},{sourceOrder:2,optional:true},
+     {sourceOrder:3,scheduleState:{skipped:true}},{sourceOrder:4}]);
+  revised.route.scheduleAdjusted=true;
+  revised.tripData.sections.estimatedSteps={defaultPerStop:1000,byDate:{[revised.day.date]:99000},perStopByDate:{
+    [revised.day.date]:[{sourceId:'garden',steps:1800},{sourceId:'shopping',steps:2200},
+      {sourceId:'skipped',steps:4000},{sourceOrder:4,steps:1000}],
+    '2098-12-31':[{sourceId:'shopping',steps:8800}]
+  }};
+  const revisedBefore=JSON.stringify(revised.tripData);
+  assert.deepEqual(plain(revised.context.walkingSummaryData(revised.day)),{
+    total:4000,core:1800,optional:2200,complete:false,parallel:false
+  },'Revised plans use current-date stable allowances once, excluding skipped stops, defaults and old-date totals');
+  for(const language of ['en','zh-Hans']){
+    revised.context.document.documentElement.lang=language;
+    assert.match(revised.context.dailyWalking(revised.day),language==='en'?/4,000 steps.*Partial planning estimate/:/4,000 步.*部分规划估算/);
+  }
+  assert.equal(JSON.stringify(revised.tripData),revisedBefore,'Partial display never changes source allowances or schedule flags');
+  revised.route.stops=[{sourceOrder:1},{sourceOrder:2,parallelGroup:'choice'}];
+  revised.tripData.sections.estimatedSteps.perStopByDate[revised.day.date][0].parallelGroup='choice';
+  assert.equal(revised.context.walkingSummaryData(revised.day).total,2200,'Revised alternatives retain parallel maximum aggregation');
+  revised.tripData.sections.estimatedSteps.perStopByDate[revised.day.date]=[{sourceId:'garden',steps:1800}];
+  revised.route.stops=[{sourceOrder:1}];
+  assert.equal(revised.context.walkingSummaryData(revised.day).complete,false,'All matched stops still do not verify revised connectors');
+  revised.tripData.sections.estimatedSteps.perStopByDate[revised.day.date].push({sourceId:'garden',steps:2800});
+  assert.equal(revised.context.walkingSummaryData(revised.day),null,'Ambiguous duplicate allowances are not silently selected');
+  revised.tripData.sections.estimatedSteps.perStopByDate[revised.day.date]=[{sourceOrder:1,steps:1000}];
+  assert.equal(revised.context.walkingSummaryData(revised.day),null,'Revised days never fall back to row order, injected steps or stale day totals');
+
   const warning = context.walkingDetails({ distanceKm: 1.2, movingMinutes: 30, measurement: 'verified_route',
     stairs: true, uphill: false, terrain: ['Uneven <stone>', '不平石路'], accessibility: ['Check the side entrance', '请核对侧门'] });
   assert.match(warning, /Planning estimate/, 'A measurement without a source is not claimed as verified');
