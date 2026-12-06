@@ -1,32 +1,33 @@
 # Current integration status
 
-## Shared Rates-sheet backfill prepared, 6 December 2026
+## Shared Rates-sheet backfill activated, 6 December 2026
 
-Leslie supplied official Mastercard calculator samples for4Dec JPY, CNY and MYR;
-all three match the independently archived values exactly. The blank fee field
-in the pasted samples does not itself confirm fee0; archive metadata supplies
-separate zero-fee request evidence. Visa calculator comparison remains pending.
+Leslie ran setupRatesSheet in Google at16:37–16:38SGT and supplied its complete
+successful execution log. Apps Script fetched all six pinned archive observations,
+then reported updated6/pending0, the new workbook URL and an every-six-hours
+schedule. Its write/readback checks completed before the successful return.
+The deployed test-project HEAD was independently reread and matches Code.gs.
+Drive metadata confirms the actual Exchange Rates workbook exists, is owned by
+Leslie, is not trashed or shared, and its permission list contains only its owner.
+Direct cell reads/export via the local connection returned403 (Sheets API disabled;
+Drive export also refused), so no independent cell-read or trigger-list inspection
+is claimed beyond the verified source and real setup execution result.
 
-Added standalone website/rate-sheet package and uploaded Rates.gs to the isolated
-Google test project, preserving the original connectivity probe and MYSELF-only
-deployments. Source/manifest readback matches exactly. Setup validates the six
-archive observations before creating a workbook, seeds only the three approved
-4Dec currency/date requests, and prepares one six-hour backfill trigger.
-Requests are grouped by needed network/date; future dates wait, historical archive
-and manual rows stay fixed, and missing archives use labelled ECB estimates.
-Provenance keeps archive revision, retrieval time and source response date.
-Human-edit drift stops writes; unknown row types and duplicate keys are rejected.
+The standalone package seeds only4Dec JPY/CNY/MYR for Mastercard and Visa.
+All three Mastercard values match Leslie's official calculator samples; the pasted
+blank fee field does not itself confirm fee0, which is checked separately through
+archive metadata. Visa remains Awaiting calculator comparison. Needed requests
+are grouped by network/date; future dates wait, historical archive/manual rows
+stay fixed, and missing archives use labelled ECB estimates. The real setup run
+installed the six-hour scheduled backfill; its first scheduled execution has not
+yet been observed. No need to grant local API access merely to repeat setup.
 
-Independent review approved the bounded prototype after fixing sample labels,
-manual-row preservation and edit-drift checks. All28 mocked acceptance checks,
-Apps Script grammar and repository documentation checks pass on Node24. Running the parser locally against actual pinned archive
-and provenance files returns all six expected observations. This is not Google
-execution. The existing owner connection can upload/read this project but cannot
-remotely execute its new permissions. Leslie must select setupRatesSheet and Run
-in the project editor, approving Google Sheets/scheduling scopes. Until that run
-succeeds, no Rates workbook or scheduled trigger is claimed. No trip workbook,
-expense ledger, shared feed or production website was changed. App-to-Rates-sheet
-integration remains separate from this standalone backfill setup.
+Independent review approved the bounded prototype after sample-label, manual-row
+and edit-drift repairs. All28 mocked acceptance checks, Apps Script grammar and
+documentation checks pass on Node24. Actual pinned archive/provenance responses
+also pass the local parser. Raw logs, workbook identifier and access evidence stay
+in private local state. No trip workbook, expense ledger, shared feed or production
+website changed. The app-to-Rates-sheet connection is still pending.
 
 ## Official rate-source research, 6 December 2026
 

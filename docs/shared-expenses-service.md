@@ -326,14 +326,17 @@ retrieval. Missing rows retain separately labelled ECB estimates. Manual overrid
 stay fixed. No archive-backed automatic expense resolution has been activated.
 
 
-## Standalone Rates-sheet prototype
+## Standalone Rates-sheet backfill
 
 [The package](../website/rate-sheet/README.md) prepares an isolated Rates workbook
-and demand-driven six-hour backfill. It has been uploaded to the separate Google
-test project with exact readback; Google execution, workbook creation and schedule
-activation require Leslie’s setupRatesSheet run. All28 mocked checks and the parser
-against actual pinned archive/provenance responses pass. Mastercard’s three4Dec
-archive values match Leslie’s pasted official calculator rates; Visa comparison
-remains pending. No app-to-sheet adapter or automatic ledger resolution from
-this source is activated by the prototype. The existing official-import contract
-is unchanged.
+and demand-driven six-hour backfill. Leslie's6Dec Google execution successfully
+retrieved all six archived observations, saved six rates and returned the new
+workbook URL and schedule. Code readback matches exactly; Drive metadata and
+permissions independently verify the workbook is owned by Leslie and unshared.
+Local cell-read/export operations are unavailable, so independent cell inspection
+and a separate trigger listing are not claimed. The first scheduled execution
+has not yet been observed. All28 mocked checks and actual pinned response/parser
+checks pass. Mastercard's three4Dec values match Leslie's official calculator
+samples; Visa comparison remains pending. No app-to-sheet adapter or automatic
+ledger resolution from this source is activated by the standalone setup. The
+existing official-import contract is unchanged.
