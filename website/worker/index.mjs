@@ -2,6 +2,7 @@
 import {createD1Store} from './d1-store.mjs';
 import {handleExpenses} from './expenses.mjs';
 import {handleQuiz,handleVotes} from './results.mjs';
+import {createCatalogProvider} from './catalog.mjs';
 
 const scopes={expenses:'expenses',quiz:'quiz',lunch:'votes-lunch',dinner:'votes-dinner'};
 const slug=value=>typeof value==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(value);
@@ -38,7 +39,8 @@ function writeOrigin(request){
  const origin=request.headers.get('origin'),site=request.headers.get('sec-fetch-site');
  return (!origin||origin===new URL(request.url).origin)&&site!=='cross-site';
 }
-export async function handleRuntime(request,env){
+export function createRuntime({catalogProvider=createCatalogProvider()}={}){
+return async function handleRuntime(request,env){
  const url=new URL(request.url);
  if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(request);
  if(request.method!=='GET'&&request.method!=='POST')return denied('method_not_allowed',405);
@@ -63,13 +65,24 @@ export async function handleRuntime(request,env){
   // Active services must have a verified imported head. Never create an empty
   // replacement because a migration/import or binding is missing.
   if(!await store.load(scope,trip))return denied('migration_incomplete');
-  const config={...data,aliases:setting.aliases};
-  let response;
-  if(feature==='expenses')response=await handleExpenses(request,{trip,store,config:expenseConfig(data,entry)});
-  else if(feature==='quiz')response=await handleQuiz(request,{trip,store,config});
-  else response=await handleVotes(request,{trip,meal:feature,store,config});
+  let current=feature==='expenses'?data:await catalogProvider.load(data,{trip});
+  const execute=()=>{
+   const config={...current,aliases:setting.aliases};
+   if(feature==='expenses')return handleExpenses(request,{trip,store,config:expenseConfig(current,entry)});
+   if(feature==='quiz')return handleQuiz(request.clone(),{trip,store,config});
+   return handleVotes(request.clone(),{trip,meal:feature,store,config});
+  };
+  let response=await execute();
+  if(request.method==='POST'&&feature!=='expenses'&&data.sections?.overview?.dataFeed){
+   const reply=await response.clone().json();
+   if(reply.ok===false&&['source_changed','unknown_player_or_quiz','unknown_player_or_dinner','unknown_choice'].includes(reply.error)){
+    current=await catalogProvider.load(data,{trip,force:true});response=await execute();
+   }
+  }
   const headers=new Headers(response.headers);headers.set('Cache-Control','private, no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
   return new Response(response.body,{status:response.status,headers});
  }catch{return denied('service_unavailable');}
+};
 }
+export const handleRuntime=createRuntime();
 export default {fetch:handleRuntime};

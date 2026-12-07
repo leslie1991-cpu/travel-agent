@@ -18,9 +18,20 @@ become D1-owned after their exact history is imported and activated:
 | `votes-dinner` | All raw Dinner Votes rows | `/api/trips/<slug>/votes/dinner` |
 
 After cutover, old result tabs are frozen archives. There is no ongoing
-D1-to-Sheets export or dual write. Current catalog checks use verified published
-trip assets from the existing feed; the runtime never reads or writes Sheets.
+D1-to-Sheets export or dual write. Deployed trip assets pin the read-only public feed endpoint. Quiz and meal
+catalog checks use that verified live projection through a bounded server
+cache, so supported question/choice/participant edits need no deployment.
+The runtime never reads raw Sheets or writes trip content. Expense persistence
+and discovery remain independent of Google feed availability.
 Selected traveller profiles remain self-reported family-link identities.
+A source fingerprint mismatch triggers one forced verified catalog refresh
+before refusing the request; questions, answer keys and feed URLs never come
+from client submissions. Old result rows remain intact across catalog changes.
+The cache lasts60seconds, coalesces concurrent reads, bounds the complete
+upstream operation to30seconds and16MiB, and retries only exact busy responses.
+Missing or expired live catalogs fail closed for quiz/vote operations. A
+configured feed reporting validation_blocked requires owner source/service
+repair before activation; a published snapshot cannot override that guard.
 
 ## Storage and discovery
 

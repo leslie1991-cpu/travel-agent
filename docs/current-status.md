@@ -1,3 +1,21 @@
+## D1 live-catalog compatibility repair, 8 December 2026
+
+PR16 adds a server-owned verified public-feed cache for quiz and meal catalogs.
+Sheet question, answer-key, choice and participant changes reach D1 result
+validation without redeployment; a fingerprint mismatch forces one refresh.
+Discovery and expense storage stay independent of that upstream. Synthetic
+journeys cover new catalog acknowledgements/scoring and retained old rows.
+The published endpoint pin remains trusted; browser-supplied catalogs are never
+accepted. Full159-file CI and exact new-commit review are required for this repair.
+Prior2437ef2 full GitHub regression passed; the new code supersedes that receipt.
+
+Live Chinese pinned-feed reads returned validation_blocked and, separately,
+busy. The precise source/service cause remains unverified. Native Workers build
+logs are inaccessible with this lane’s D1-only token (403/code12004); the GitHub
+check itself reports failure without detailed logs. Both are release-owner
+verification/repair needs before cutover. No Google source/deployment or live
+binding/activation was changed here. Owner notification is queued.
+
 ## D1 runtime migration in progress, 7 December 2026
 
 Leslie authorized moving app-managed shared expenses, lunch/dinner votes and
