@@ -36,8 +36,14 @@ the canonical deployment `/exec` URL through its current source format. The
 app then loads and saves directly to the shared ledger. It displays Shared trip
 ledger and offers Refresh. A configured service failure shows a retry state;
 it never silently saves entries only on the device. Preferences remain per
-profile/trip on the device. Changes from another device appear on Refresh;
-concurrent saves reject stale revisions while retaining the open draft.
+profile/trip on the device. Changes from another device appear on Refresh.
+When a save encounters a newer revision, the client fetches the ledger once
+automatically. A new expense retries once with the same request ID and payload
+only if its ID is absent in both snapshots and people/accounts are unchanged.
+Edits, repayments and grouping changes stay open with a review message before
+another explicit Save; they are never blindly resubmitted. Recovery failures
+retain the draft and manual retry controls. Successful saves already return the
+complete ledger and do not cause an extra read before the next transaction.
 
 A compact status beside Refresh distinguishes checking, saving, a checked
 trip sheet, an acknowledged save with its local time, unavailable connection,
@@ -45,8 +51,12 @@ stale data and an unconfirmed save. The time records this device's latest
 acknowledged read/write, not other users' activity. A lost reply never displays
 Saved. The dialog reveals its status only when saving starts, so an unsaved
 draft cannot inherit a previous entry's saved label. Failed saves retain the
-draft and same-ID retry behavior. This does not add background polling or an
-offline save queue. The selected profile remains the default payer.
+draft and same-ID retry behavior. An uncertain family save triggers one automatic
+read: only the exact request ID and payload receipt can confirm it. Without that
+receipt the original request stays available for retry; absence is not proof of
+failure. Fields are locked during Save, including language rerenders, so input
+cannot change underneath a pending request. This does not add background polling
+or an offline save queue. The selected profile remains the default payer.
 
 GET accepts only `v=1&trip=<registered-slug>` and returns
 `{v:1,ok:true,state,currency,currencies}`. POST accepts bounded plain-text JSON

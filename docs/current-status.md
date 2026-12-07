@@ -1,3 +1,32 @@
+## Shared-expense stale recovery, 7 December 2026 — local, not deployed
+
+Leslie reported lag on a following transaction and confirmed the exact
+Changed elsewhere / ledger changed, reload and review message. The deployed
+client required manual stale recovery; the message establishes a revision
+conflict, not which other tab/device/rate update caused it. Existing acknowledged
+sequential saves already advance their local revision.
+
+The family client now makes one automatic ledger read on stale or unconfirmed
+saves. Only an exact request ID and payload receipt acknowledges a lost reply.
+An independent new expense retries once with the same ID/payload and latest
+revision only when absent from both snapshots and people/accounts are unchanged.
+Edits, repayments and grouping-dependent entries remain open for explicit review
+and Save, with bilingual review copy retained through language changes. Failed
+recovery retains the draft and retry identity. There is no polling or added read
+after a normal successful save. Form fields lock during Save and language
+rerenders to prevent losing input typed under a pending request. Backend CAS,
+readback, service deployments and existing data are unchanged; no Google writes
+or synthetic real-trip financial transactions were performed.
+
+Node24 checks pass: 138 expense DOM workflows, 17 adapter checks, 67 engine
+checks, repository documentation and diff whitespace. Independent review approved
+the recovery/freeze behavior; its minor stuck-checking validation finding is
+fixed and covered. Rendered-browser verification remains blocked by the existing
+device policy, and Google write latency has not been measured or claimed fixed.
+Chat2 stable handoff has no new approved patches. This is a local batched fix;
+production remains the verified 2d03332 shared-expense release. Await the normal
+publication trigger, then run release checks and verify the actual served client.
+
 ## Shared expenses and local editing release, 7 December 2026
 
 Leslie requested deployment. The UI batch is verified live at `0fc0269`:

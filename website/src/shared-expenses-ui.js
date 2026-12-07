@@ -14,7 +14,7 @@ function createExpenseUI(options) {
  let sharedConnected=false,loading=false,loadRequest=0,migration=null,migrationError='';
  let syncPhase='loading',lastSyncedAt=null;
  function syncLabel(phase=syncPhase,at=lastSyncedAt){
-  const labels={loading:['Checking trip sheet…','正在检查行程表…'],saving:['Saving to trip sheet…','正在保存至行程表…'],checked:['Trip sheet checked','已检查行程表'],saved:['Saved to trip sheet','已保存至行程表'],unknown:['Save unconfirmed · retry unchanged','保存尚未确认 · 请原样重试'],stale:['Changed elsewhere · refresh','其他设备已更改 · 请刷新'],error:['Not saved · retry','尚未保存 · 请重试'],unavailable:['Cannot connect · retry','无法连接 · 请重试']};
+  const labels={loading:['Checking trip sheet…','正在检查行程表…'],saving:['Saving to trip sheet…','正在保存至行程表…'],checked:['Trip sheet checked','已检查行程表'],saved:['Saved to trip sheet','已保存至行程表'],review:['Review entry · ledger refreshed','请检查输入 · 账本已刷新'],unknown:['Save unconfirmed · retry unchanged','保存尚未确认 · 请原样重试'],stale:['Changed elsewhere · refresh','其他设备已更改 · 请刷新'],error:['Not saved · retry','尚未保存 · 请重试'],unavailable:['Cannot connect · retry','无法连接 · 请重试']};
   const label=text(labels[phase]);return label+(at&&['checked','saved'].includes(phase)?' · '+at.toLocaleTimeString(tr('en-SG','zh-SG'),{hour:'2-digit',minute:'2-digit',hour12:false}):'');
  }
  function syncMarkup(inDialog=false){const phase=inDialog?(modal?.syncPhase||syncPhase):syncPhase,at=inDialog?modal?.syncedAt:lastSyncedAt;return familyShared?'<p'+(inDialog&&!modal?.syncVisible?' hidden':'')+' class="expense-muted expense-sync" data-expense-sync="'+phase+'" role="status" aria-live="polite" aria-atomic="true">'+esc(syncLabel(phase,at))+'</p>':'';}
@@ -27,6 +27,7 @@ function createExpenseUI(options) {
  const errors={fx:['Enter a rate above 0 (for example, 0.008) and a fee between 0% and 100%.','请输入有效的新币汇率，手续费须为0%至100%。'],invalid:['This record is invalid.','此记录无效。'],amount:['Enter a valid amount with the correct currency precision.','请按币种精度输入有效金额。'],currency:['Choose a supported currency.','请选择支持的币种。'],description:['Add a description (up to 160 characters).','请填写说明（最多160个字符）。'],participants:['Choose the people involved.','请选择参与成员。'],percent:['Percentages must add up to 100%.','百分比合计必须为100%。'],exact:['Amounts must add up to the expense total.','金额合计必须等于支出总额。'],shares:['Enter at least one positive share.','请至少输入一个大于零的份数。'],split:['Check the split values.','请检查分摊数值。'],group:['Choose group members and a payment contact.','请选择组员和收付款联系人。'],name:['Enter a name (up to 120 characters).','请输入姓名或名称（最多120个字符）。'],date:['Enter a valid date.','请输入有效日期。'],refund:['Check the remaining expense amount. Undo its refunds or partial voids before editing or voiding the original.','请检查支出剩余金额。编辑或作废原支出前须先撤销相关退款或部分作废。'],payment:['The payment exceeds the current amount owed or received. Refresh the balances.','还款超过当前应付或应收金额，请刷新余额。'],stale:['The ledger changed. Reload it, then review your entry before saving again.','账本已更改，请重新加载并检查输入后再保存。'],conflict:['This save ID was already used for a different change. Reload the ledger.','此保存编号已用于其他更改，请重新加载账本。'],group_history:['These accounts appear in payment history. Keep their account IDs when regrouping.','这些账户存在还款历史，重新分组时须保留其账户编号。'],limit:['This ledger has reached its record limit. Export a backup and start a new ledger.','账本已达记录上限，请导出备份并建立新账本。']};
  Object.assign(errors,{rate_pending:['No matching estimated expense needs this rate.','没有需要此汇率的匹配估算支出。'],rate_quote:['This official quote is invalid or out of date.','此官方汇率无效或已过期。'],rate_older:['A newer capture is already saved for this network and date.','已保存此卡组织及日期的更新汇率。'],rate_import:['Use a fresh rate file for the selected network, currency and date.','请使用与所选卡组织、币种及日期相符的新汇率文件。'],access:['Google sign-in and permission for this trip are required.','请使用拥有此行程权限的Google账号登录。'],ledger:['The shared ledger could not be read. Ask its organizer to check the file.','无法读取共享账本，请让组织者检查文件。'],busy:['Someone else is saving. Keep your entry open and retry.','其他人正在保存，请保留输入后重试。'],save_unknown:['This may already be saved. Retry the unchanged entry, or reload and check the ledger before adding it again.','此记录可能已保存。请原样重试，或重新加载并检查账本后再添加。']});
  if(familyShared)Object.assign(errors,{access:['The shared trip ledger cannot be opened. Retry this family trip link.','无法打开共享行程账本，请重试此家庭行程链接。'],ledger:['The shared ledger could not be read. Check the Shared Expenses tab in the trip sheet.','无法读取共享账本，请检查行程表中的Shared Expenses标签页。']});
+ errors.refreshed=['Ledger refreshed automatically. Your entry is kept; review it and press Save again.','账本已自动刷新，输入已保留；请检查后再次保存。'];
  const message=error=>Object.prototype.hasOwnProperty.call(errors,error.message)?text(errors[error.message]):tr('Unable to save or load. Your entry is still open; retry or reload.','无法保存或加载，输入仍保留，请重试或重新加载。');
  async function loadStoredRate(currency,date,provider){
   const loader=options.rates||options.adapter?.rates;
@@ -249,9 +250,9 @@ function createExpenseUI(options) {
   else if(modal.type==='partial_void')content='<p class="expense-muted">'+tr('Only this amount is cancelled. The rest stays active; recorded repayments stay in history.','仅取消指定金额，其余金额保持有效，已记录还款保留在历史中。')+'</p>'+input(tr('Amount to void','作废金额')+' ('+esc(d.currency)+')','amount',d.amount,'inputmode="decimal" required')+'<p class="expense-muted">'+tr('Available to void: ','可作废金额：')+esc(api.money(d.remaining,d.currency,tr('en','zh-Hans')))+'</p>'+dateInput();
   else if(modal.type==='refund')content=input(tr('Refund amount','退款金额')+' ('+esc(d.currency)+')','amount',d.amount,'inputmode="decimal" required')+dateInput();
   else content='<p>'+esc(d.explanation)+'</p>';
-  dialog.innerHTML='<form><div class="expense-heading"><h2 id="expense-dialog-heading">'+esc(modal.heading)+'</h2>'+button('close',tr('Cancel','取消'))+'</div>'+content+syncMarkup(true)+'<p class="expense-error" role="alert"></p><div class="expense-actions"><button type="submit">'+tr('Save','保存')+'</button>'+button('close',tr('Cancel','取消'))+button('reload',tr('Reload ledger','重新加载账本'))+'</div></form>';
+  dialog.innerHTML='<form><div class="expense-heading"><h2 id="expense-dialog-heading">'+esc(modal.heading)+'</h2>'+button('close',tr('Cancel','取消'))+'</div>'+content+syncMarkup(true)+'<p class="expense-error" role="alert">'+(modal.reviewRequired?esc(text(errors.refreshed)):'')+'</p><div class="expense-actions"><button type="submit">'+tr('Save','保存')+'</button>'+button('close',tr('Cancel','取消'))+button('reload',tr('Reload ledger','重新加载账本'))+'</div></form>';
   dialog.addEventListener('click',onDialogClick);dialog.addEventListener('input',onInput);dialog.addEventListener('change',onChange);dialog.addEventListener('submit',submit);
-  preview();if(modal.type==='expense'&&modal.draft.currency!=='SGD'&&!modal.draft.fxRate)loadCardRate();
+  preview();if(busy)lockSaveFields(true);if(modal.type==='expense'&&modal.draft.currency!=='SGD'&&!modal.draft.fxRate)loadCardRate();
  }
  function expensePeople(){const included=modal?.draft?.included||[],payer=modal?.draft?.payer;return state.expenses.some(e=>e.id===modal?.draft?.id)?state.people.filter(p=>currentPeople().some(x=>x.id===p.id)||included.includes(p.id)||p.id===payer||Object.hasOwn(modal.draft.payers,p.id)):currentPeople();}
  function participantChoices(){
@@ -335,7 +336,7 @@ function createExpenseUI(options) {
   dialog.querySelector('[type="submit"]').disabled=busy||familyShared&&loading||!units.length||!total;
  }
  function capture(){
-  if(!modal||!dialog)return;const data=new FormData(dialog.querySelector('form')),d=modal.draft;
+  if(!modal||!dialog||dialog.querySelector('[data-expense-save-locked]'))return;const data=new FormData(dialog.querySelector('form')),d=modal.draft;
   if(modal.type==='expense'){
    for(const field of ['description','total','currency','date','payer','mode','basis','note','fxRate','fxFee'])d[field]=String(data.get(field)||'');d.currency=d.currency.toUpperCase();d.included=data.getAll('included');d.multiple=data.has('multiple');
    for(const [key,value]of data){if(key.startsWith('split_'))d.values[key.slice(6)]=value;if(key.startsWith('paid_'))d.payers[key.slice(5)]=api.decimal(Number(value),d.currency);}
@@ -419,8 +420,37 @@ function createExpenseUI(options) {
   if(busy)return;capture();notice='';const savedRequest=modal?.requestId;if(!await load())return;
   if(modal){const recorded=state.requests.find(r=>r.id===savedRequest);let currentPayload;try{currentPayload=JSON.stringify(mutation());}catch{}if(recorded&&recorded.payload===currentPayload){close();notice=tr('Your previous save is already recorded.','上次保存的记录已存在。');render();return;}modal.revision=state.revision;modal.requestId=uid();modal.syncVisible=false;mergeResolvedDraft();renderDialog();dialog.querySelector('.expense-error').textContent=recorded?tr('Your previous save is recorded. Your newer edits are still here; review them before saving again.','上次保存的记录已存在，较新的修改仍保留在此，请检查后再保存。'):tr('Ledger reloaded. Review your entry before saving again.','账本已重新加载，请检查输入后再保存。');}
  }
- async function commit(request){
-  if(options.adapter){const attempt=modal?.requestId===request.id?modal:null;setSync('saving',attempt);try{const value=api.validate(await options.adapter.save(request));if(value.tripId!==options.tripId)throw new Error('invalid');state=value;setSync('saved',attempt);return;}catch(error){setSync(failedSync(error),attempt);throw error;}}
+ async function commit(request,recover=true){
+  if(options.adapter){
+   const attempt=modal?.requestId===request.id?modal:null,base=state;
+   setSync('saving',attempt);
+   try{const value=api.validate(await options.adapter.save(request));if(value.tripId!==options.tripId)throw new Error('invalid');state=value;setSync('saved',attempt);return;}
+   catch(error){
+    if(familyShared&&recover&&['stale','save_unknown'].includes(error.message)){
+     setSync('loading',attempt);
+     let fresh;
+     try{fresh=api.validate(await options.adapter.load());if(fresh.tripId!==options.tripId||fresh.revision<base.revision)throw new Error('invalid');}
+     catch{setSync(failedSync(error),attempt);throw error;}
+     if(destroyed)throw error;
+     const recorded=fresh.requests.find(record=>record.id===request.id);
+     if(recorded?.payload===JSON.stringify({type:request.type,payload:request.payload})){state=fresh;setSync('saved',attempt);return;}
+     if(recorded){setSync('error',attempt);throw new Error('conflict');}
+     // A missing receipt after an uncertain write is not proof that it failed.
+     if(error.message==='save_unknown'){setSync('unknown',attempt);throw error;}
+     state=fresh;render();
+     const independent=request.type==='expense'&&!base.expenses.some(e=>e.id===request.payload.id)&&!fresh.expenses.some(e=>e.id===request.payload.id)&&JSON.stringify(base.people)===JSON.stringify(fresh.people)&&JSON.stringify(base.accounts)===JSON.stringify(fresh.accounts);
+     if(independent){
+      const retry={...request,revision:fresh.revision};try{api.apply(fresh,retry);}catch(invalid){setSync('error',attempt);throw invalid;}
+      if(attempt&&modal===attempt)attempt.revision=fresh.revision;
+      return commit(retry,false);
+     }
+     // Edits, repayments and grouping changes need an explicit review, never a blind retry.
+     if(attempt&&modal===attempt){attempt.revision=fresh.revision;attempt.requestId=uid();attempt.reviewRequired=true;mergeResolvedDraft();}
+     setSync('review',attempt);if(attempt&&modal===attempt)renderDialog();throw new Error('refreshed');
+    }
+    setSync(failedSync(error),attempt);throw error;
+   }
+  }
   const perform=()=>{const fresh=storageOK?localLoad():sessions.get(key)||state;if(fresh.revision!==state.revision)throw new Error('stale');const next=api.apply(fresh,request);if(storageOK){const raw=JSON.stringify(next);localStorage.setItem(key,raw);if(localStorage.getItem(key)!==raw)throw new Error('stale');storageRaw=raw;}state=next;sessions.set(key,state);};
   if(globalThis.navigator?.locks)await navigator.locks.request(key,perform);else perform();
  }
@@ -434,12 +464,19 @@ function createExpenseUI(options) {
    else payload={id:d.id};
    return {type,payload};
  }
+ function lockSaveFields(locked){
+  if(!dialog)return;
+  for(const node of dialog.querySelectorAll('button,input,select,textarea')){
+   if(locked&&!node.disabled){node.dataset.expenseSaveLocked='';node.disabled=true;}
+   else if(!locked&&node.hasAttribute('data-expense-save-locked')){node.disabled=false;delete node.dataset.expenseSaveLocked;}
+  }
+ }
  async function submit(event){
   event.preventDefault();if(busy||familyShared&&loading)return;if(modal.type==='expense'&&[...dialog.querySelectorAll('[data-payer-entry]')].some(n=>!n.disabled&&!n.checkValidity()))return;capture();const d=modal.draft;
   try{
-   const {type,payload}=mutation(),request={id:modal.requestId,revision:modal.revision,type,payload};api.apply(state,request);busy=true;dialog.querySelectorAll('button').forEach(b=>b.disabled=true);
+   const {type,payload}=mutation(),request={id:modal.requestId,revision:modal.revision,type,payload};api.apply(state,request);busy=true;lockSaveFields(true);
    await commit(request);if(type==='expense')currency=payload.fx?'SGD':d.currency;busy=false;close();notice=tr('Saved.','已保存。');render();
-  }catch(error){busy=false;if(dialog){dialog.querySelectorAll('button').forEach(b=>b.disabled=false);dialog.querySelector('.expense-error').textContent=message(error);if(modal.type==='expense')updateSplitControls();}}
+  }catch(error){busy=false;if(dialog){lockSaveFields(false);dialog.querySelector('.expense-error').textContent=message(error);if(modal.type==='expense'){preview();}}}
  }
  function applyFixedDefault(d){
   const prefs=d.entryDefaults;if(!prefs||prefs.rateMode!=='fixed'||d.currency==='SGD')return false;
