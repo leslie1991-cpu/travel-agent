@@ -87,7 +87,26 @@ change and its reconciliation save atomically under the normal revision check.
 
 ## Add or edit an expense
 
-Use a full-height dialog on phones, with a readable bounded dialog on desktop.
+Use a compact, bounded dialog on phones and desktop. Optimize the ordinary
+four-person equal-split entry for one phone screen: tight field gaps, paired
+amount/currency and date/payer controls, family-selection buttons beside Select
+all/Clear selection, and two columns of participant chips. Keep editable text at
+the shared 16px body size to avoid iOS input zoom. Do not force text to overflow.
+
+Keep the heading and Save/Cancel footer outside the independently scrolling
+body, inside the same form. Save and its error alert stay available when the
+keyboard reduces the visual viewport or FX, multiple payers, split values or
+notes need more room. Use the current visual viewport height/offset and detach
+its listeners when the dialog closes. Put allocation details and the optional
+note in adjacent collapsed disclosures; omit the redundant equal-share sentence
+and an amount error before the user enters an amount. Keep normal validation.
+
+Participant portraits inside expense dialogs are decorative, with no profile
+button or profile-opening attributes. Photo, name and checkbox taps select the
+same person exactly once. Preserve portraits and real family-selection controls.
+This is an explicit exception to the general clickable-profile portrait rule
+(Leslie, 7 December 2026); other app portrait inspection remains available.
+
 Keep the same fields and behavior at both sizes:
 
 | Field | Behavior |

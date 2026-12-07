@@ -1,5 +1,11 @@
 # Shared traveller profile
 
+Expense form exception (Leslie, 7 December 2026): portraits inside expense
+dialogs are decorative parts of the participant-selection label. Tapping the
+photo selects that person; it must not open profile details or create a second
+interactive target. Keep the portrait and accessible checkbox/name. This does
+not change the account chooser or portrait inspection elsewhere in the app.
+
 ## Account chooser and profile details
 
 Leslie's approved interaction separates identity selection from inspecting a

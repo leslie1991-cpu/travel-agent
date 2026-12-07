@@ -215,6 +215,18 @@ await test('missing public network rates keep labelled ECB fallback and manual o
 await test('add expense defaults payer from profile and saves only the selected participants',async()=>{
  const f=await fixture({profile:()=> 'blair'});try{assert.match(f.root.textContent,/Saved on this device/);await saveExpense(f);assert.equal(f.dialog().querySelector('[name="payer"]').value,'blair');await f.click('select-none','',f.dialog());f.check('included','alex',true);f.check('included','casey',true);await f.submit();assert.equal(f.dialog(),null);const e=f.ledger().expenses[0];assert.deepEqual(e.allocations,[{personId:'alex',amount:6000},{personId:'casey',amount:6000}]);assert.deepEqual(e.payers,[{personId:'blair',amount:12000}]);assert.match(f.root.textContent,/Synthetic lunch/);}finally{f.destroy();}
 });
+await test('entry keeps Save and errors outside the scrolling body and follows keyboard viewport changes',async()=>{
+ const f=await fixture({count:4});try{
+  const viewport=new f.w.EventTarget();viewport.height=720;viewport.offsetTop=0;Object.defineProperty(f.w,'visualViewport',{value:viewport});
+  await f.click('new');const dialog=f.dialog(),body=dialog.querySelector('.expense-form-body'),save=dialog.querySelector('[type="submit"]'),footer=save.closest('.expense-form-footer');
+  assert.ok(footer);assert.equal(body.contains(save),false);assert.equal(save.form,body.closest('form'));assert.ok(footer.querySelector('[role="alert"]'));
+  assert.equal(dialog.querySelector('[data-expense-preview]').textContent,'','Blank new entries must not start with an amount error');assert.equal(dialog.querySelector('.expense-allocation').open,false);
+  assert.equal(dialog.style.getPropertyValue('--expense-viewport-height'),'720px');viewport.height=340;viewport.offsetTop=120;viewport.dispatchEvent(new f.w.Event('resize'));
+  assert.equal(dialog.style.getPropertyValue('--expense-viewport-height'),'340px');assert.equal(dialog.style.getPropertyValue('--expense-viewport-top'),'120px');
+  f.set('description','Compact keyboard entry');f.set('total','40');await f.submit();assert.equal(f.dialog(),null);assert.equal(f.ledger().expenses[0].total,4000);
+  viewport.height=800;viewport.dispatchEvent(new f.w.Event('resize'));assert.equal(dialog.style.getPropertyValue('--expense-viewport-height'),'340px','Closed dialogs detach viewport listeners');
+ }finally{f.destroy();}
+});
 await test('participant picker lists single people once in one shared grid and keeps real family controls',async()=>{
  const f=await fixture({count:6});try{await saveExpense(f);const grid=f.dialog().querySelector('.expense-participant-grid');assert.ok(grid);assert.equal(grid.children.length,6);assert.equal(grid.querySelectorAll('[name="included"]').length,6);assert.equal(grid.querySelectorAll('[data-expense-action="select-group"]').length,0);for(const person of people)assert.equal([...grid.querySelectorAll('label')].filter(label=>label.textContent.trim()===person.id).length,1);await f.refresh();assert.equal(f.dialog().querySelector('.expense-participant-grid').querySelectorAll('label').length,6);}finally{f.destroy();}
  const g=await fixture({state:grouped()});try{await saveExpense(g);assert.equal(g.dialog().querySelectorAll('[data-expense-action="select-group"]').length,2);await g.click('select-group','[data-id="family"]',g.dialog());assert.deepEqual([...g.dialog().querySelectorAll('[name="included"]:checked')].map(n=>n.value),['erin','fran']);}finally{g.destroy();}
@@ -555,7 +567,11 @@ await test('shipped trip page integrates Expenses navigation, language, persiste
   const click=async(selector,scope=d)=>{if(selector==='#expenses-menu')d.querySelector('#trip-menu').open=true;const button=scope.querySelector(selector);assert.ok(button,'Missing shipped control '+selector);button.click();await wait();if(selector==='#expenses-menu')assert.equal(d.querySelector('#trip-menu').open,false);};
   const set=(name,value)=>{const node=d.querySelector('dialog [name="'+name+'"]');assert.ok(node);node.value=value;node.dispatchEvent(new w.Event('input',{bubbles:true}));};
   const submit=async()=>{d.querySelector('dialog form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await wait();await wait();};
-  await click('[data-expense-action="new"]');assert.equal(d.querySelectorAll('dialog').length,1);set('description','Shipped synthetic expense');set('total','60');await submit();assert.equal(d.querySelector('dialog'),null);const storageKey='emilie-expenses:v1:example';assert.equal(JSON.parse(w.localStorage.getItem(storageKey)).expenses.length,1);
+  await click('[data-expense-action="new"]');assert.equal(d.querySelectorAll('dialog').length,1);
+  const entry=d.querySelector('dialog');assert.equal(entry.querySelector('[data-view-profile],.profile-photo-action'),null,'Expense form has no profile inspection actions');
+  const person=entry.querySelector('label.expense-check:has([name="included"])'),included=person.querySelector('input'),portrait=person.querySelector('.traveller-portrait'),name=person.querySelector('.traveller-name');assert.ok(portrait,'Shipped portrait must remain visible');
+  assert.equal(included.checked,true);portrait.click();await wait();assert.equal(included.checked,false,'Photo tap selects once');assert.equal(d.querySelectorAll('dialog').length,1,'Photo tap never opens a profile');name.click();await wait();assert.equal(included.checked,true,'Name tap selects once');included.click();await wait();assert.equal(included.checked,false);included.click();await wait();assert.equal(included.checked,true);
+  set('description','Shipped synthetic expense');set('total','60');await submit();assert.equal(d.querySelector('dialog'),null);const storageKey='emilie-expenses:v1:example';assert.equal(JSON.parse(w.localStorage.getItem(storageKey)).expenses.length,1);
   await click('#language');assert.equal(d.documentElement.lang,'zh-Hans');assert.equal(d.querySelector('[data-view="expenses"]').getAttribute('aria-current'),'page');assert.equal(d.querySelector('#expenses-title').textContent,'分账');assert.match(d.querySelector('#expense-root').textContent,/Shipped synthetic expense/);
   // Repeated view transitions exercise real selectView/destroy/mount logic.
   for(const view of ['day','bookings','overview','day','overview','bookings']){

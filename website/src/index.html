@@ -896,10 +896,34 @@
 .expense-participant-grid>.expense-participant-group{grid-column:1/-1}
 .expense-participant-grid .traveller-identity{min-width:0}
 .expense-participant-group>button{grid-column:1/-1}
+.expense-entry-dialog{position:fixed;inset:calc(var(--expense-viewport-top,0px) + 12px) 0 auto;max-height:calc(var(--expense-viewport-height,100dvh) - 24px);height:auto;width:min(560px,calc(100vw - 16px));margin:0 auto;padding:0;overflow:hidden;border-radius:12px}
+.expense-entry-dialog[open]{display:flex;flex-direction:column}
+.expense-entry-dialog .expense-form{display:flex;flex-direction:column;max-height:inherit;min-height:0;width:100%;overflow:hidden}
+.expense-entry-dialog .expense-form-heading{flex:none;padding:6px 12px;margin:0;border-bottom:1px solid var(--border);gap:8px}
+.expense-entry-dialog .expense-form-heading h2{margin:0}
+.expense-entry-dialog .expense-form-heading>button{width:var(--action-size-compact);padding:0;background:transparent;color:var(--ink);border-color:transparent}
+.expense-entry-dialog .expense-form-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 12px}
+.expense-entry-dialog .expense-form-body>label,.expense-entry-dialog .expense-field-pair>label{margin:4px 0;gap:2px}
+.expense-entry-dialog .expense-field-pair{gap:8px}
+.expense-entry-dialog input:not([type=checkbox]):not([type=range]):not([type=hidden]),.expense-entry-dialog select,.expense-entry-dialog textarea{font-size:var(--text-main);min-height:var(--action-size-nav);padding:6px 8px}
+.expense-entry-dialog .expense-check{min-height:var(--action-size-compact);gap:6px;margin:2px 0}
+.expense-entry-dialog fieldset{margin:4px 0;padding:4px 8px 8px}
+.expense-entry-dialog .expense-selection-actions{gap:4px;margin:0 0 4px}
+.expense-entry-dialog .expense-selection-actions button{padding:4px 6px}
+.expense-entry-dialog .expense-participant-grid,.expense-entry-dialog .expense-participant-group{gap:4px 6px}
+.expense-entry-dialog .expense-participant-group{padding:0;border:0}
+.expense-entry-dialog .expense-participant-grid .expense-check{margin:0;padding:4px 6px}
+.expense-extra-options{display:flex;flex-wrap:wrap;gap:4px 8px;margin:4px 0}
+.expense-extra-options>details{min-width:0;margin:0;padding:6px 8px;flex:1 1 auto;font-size:var(--text-label)}
+.expense-extra-options>details[open]{flex-basis:100%}
+.expense-entry-dialog .expense-form-footer{flex:none;padding:6px 12px max(6px,env(safe-area-inset-bottom));border-top:1px solid var(--border);background:var(--paper)}
+.expense-entry-dialog .expense-form-footer .expense-actions{margin:0;gap:6px}
+.expense-entry-dialog .expense-form-footer .expense-error{margin:0 0 4px}
+.expense-entry-dialog .expense-form-refresh{margin-inline-start:auto;display:inline-flex;align-items:center;justify-content:center;width:var(--action-size-compact);padding:0}
 [data-split-total]{font-size:var(--text-support);font-weight:var(--weight-medium)}
 .expense-owes,.expense-sync:is([data-expense-sync=error],[data-expense-sync=unknown],[data-expense-sync=stale],[data-expense-sync=review],[data-expense-sync=unavailable]){color:#ab3434}.expense-receives,.expense-sync[data-expense-sync=saved]{color:#216946}.expense-settled{color:var(--muted)}
 [data-theme=dark] .expense-owes,[data-theme=dark] .expense-sync:is([data-expense-sync=error],[data-expense-sync=unknown],[data-expense-sync=stale],[data-expense-sync=review],[data-expense-sync=unavailable]){color:#ffaaa5}[data-theme=dark] .expense-receives,[data-theme=dark] .expense-sync[data-expense-sync=saved]{color:#8bd5aa}
-.expense-summary{background:linear-gradient(120deg,color-mix(in srgb,var(--primary) 9%,var(--card)),var(--card));border-inline-start:3px solid var(--primary);border-radius:14px;padding:12px 14px}
+.expense-summary{background:linear-gradient(120deg,color-mix(in srgb,var(--primary) 9%,var(--card)),var(--card));border-inline-start:3px solid var(--primary);border-radius:14px}
 .expense-summary strong{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .expense-fx{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:8px 10px;margin:6px 0}
 .expense-fx .expense-section-heading{margin:0;font-size:var(--text-support)}.expense-fx [data-fx-total]{font-weight:var(--weight-heading);font-variant-numeric:tabular-nums}
@@ -3359,7 +3383,7 @@ function expenses(){
  if(expenseController){expenseController.refresh();return;}
  panel.innerHTML='<div id="expense-root"></div>';
  const settings=tripData.sections.overview?.sharedExpenses??{};
- expenseController=globalThis.createExpenseUI({root:document.getElementById('expense-root'),tripId:activeTrip.key,people:profileParticipants(),tripParticipants:true,currencies:currentTripExpenseCurrencies(),currency:'SGD',endpoint:settings.endpoint,familyShared:Boolean(settings.endpoint),local,profile:userProfile,identity:(id,name)=>travellerIdentity(id,name)});
+ expenseController=globalThis.createExpenseUI({root:document.getElementById('expense-root'),tripId:activeTrip.key,people:profileParticipants(),tripParticipants:true,currencies:currentTripExpenseCurrencies(),currency:'SGD',endpoint:settings.endpoint,familyShared:Boolean(settings.endpoint),local,profile:userProfile,identity:(id,name,settings)=>travellerIdentity(id,name,undefined,settings)});
 }
 function overview(){
  selectView('overview');
@@ -4495,10 +4519,11 @@ function profileAvatar(person,images=tripData.images){
 function profileActionAttributes(person,profileTrip){
  return 'data-view-profile="'+esc(person.id??'')+'"'+(profileTrip?' data-profile-trip="'+esc(profileTrip)+'"':'')+' data-profile-name="'+esc(JSON.stringify(Array.isArray(person.name)?person.name:[person.name,person.name]))+'"'+(person.image?' data-profile-portrait="'+esc(person.image)+'"':'')+' aria-haspopup="dialog" aria-label="'+esc(local('View profile: ','查看个人资料：')+text(person.name))+'"';
 }
-function travellerIdentity(id,name,portrait){
+function travellerIdentity(id,name,portrait,{interactive=true}={}){
  const prepared=profileParticipants().find(person=>person.id===id),label=esc(text(name));
  const person=typeof portrait==='string'&&Object.hasOwn(tripData.images??{},portrait)?{...prepared,id,name,image:portrait}:prepared;
  if(!person)return label;
+ if(!interactive)return '<span class="traveller-identity"><span class="traveller-portrait" aria-hidden="true">'+profileAvatar(person)+'</span><span class="traveller-name">'+label+'</span></span>';
  return '<span class="traveller-identity"><button type="button" class="profile-photo-action traveller-portrait" '+profileActionAttributes(person)+'><span aria-hidden="true">'+profileAvatar(person)+'</span></button><span class="traveller-name">'+label+'</span></span>';
 }
 function profileTrips(person){

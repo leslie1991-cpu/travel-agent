@@ -1,3 +1,27 @@
+## Compact mobile expense form — local, not deployed, 7 December 2026
+
+Leslie requested normal mobile entry without scrolling down to submit, and no
+profile popup when selecting a participant. Add/Edit expense now has a compact
+heading, paired fields, family buttons beside Select all/Clear, tighter chips
+and adjacent collapsed allocation/note details. The default equal-share prose
+and blank-amount preview error are omitted. Save and its alert are outside the
+scrolling body in the same native form. Visual-viewport resize/offset handling
+keeps the bounded dialog in the keyboard viewport; listeners detach on close.
+Inputs retain the shared 16px body size and original validation/save operations.
+
+Expense dialog identities use decorative portraits with no profile action or
+opening attributes. Photo/name/checkbox taps each select exactly once; profile
+inspection elsewhere remains intact. Both contracts record the explicit exception.
+The later summary style's padding override was also removed, preserving the
+previous compact-layout batch below.
+
+Node24 passed 139 expense DOM workflows,15 local-first journeys, profile,
+renderer, design, docs and whitespace checks. Added journeys exercise the actual
+generated client's portrait/name selection and viewport resize/cleanup. These
+are DOM checks; real phone/keyboard geometry remains browser-policy-blocked.
+Production remains b7e0053; this and fcf1dbf are pending the normal publication
+trigger. No Sheets, financial data, sync service or deployment was changed.
+
 ## Compact expense layout — local, not deployed, 7 December 2026
 
 Leslie requested less wasted space and more natural one-line placement. The
