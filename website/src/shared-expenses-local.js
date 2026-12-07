@@ -10,7 +10,7 @@ function createExpenseLocalSync(options) {
  const debounce=options.debounceMs??3000,maxWait=options.maxWaitMs??15000,retryDelays=options.retryDelays||[5000,15000,30000,60000];
  const owner=options.ownerId||globalThis.crypto?.randomUUID?.()||('device_'+Math.random().toString(36).slice(2)),leaseMs=60000;
  const eventTarget=options.eventTarget||globalThis,listeners=new Set();
- let record=null,phase='loading',error=null,sending=false,destroyed=false,boot=null,job=null,timer=null,heartbeat=null,retries=0,forceAgain=false;
+ let record=null,phase='loading',error=null,sending=false,destroyed=false,boot=null,job=null,timer=null,heartbeat=null,retries=0,retryNotBefore=0,forceAgain=false;
  let channel=null;
  const empty=()=>({v:1,key:namespace,tripId,base:null,context:null,entries:[],lease:null,syncedAt:null});
  function validate(value){
@@ -60,7 +60,7 @@ function createExpenseLocalSync(options) {
  function schedule(){
   if(destroyed||!record?.entries.some(e=>e.status!=='review'))return;
   if(sending){forceAgain=true;return;}
-  const active=record.entries.filter(e=>e.status!=='review'),oldest=Math.min(...active.map(e=>e.createdAt));arm(Math.min(debounce,Math.max(0,oldest+maxWait-clock())));
+  const active=record.entries.filter(e=>e.status!=='review'),oldest=Math.min(...active.map(e=>e.createdAt));arm(Math.max(Math.min(debounce,Math.max(0,oldest+maxWait-clock())),retryNotBefore-clock()));
  }
  function context(){return clone(record?.context||remote.context||{currency:'SGD',currencies:['SGD']});}
  function receipt(state,entry){const found=state.requests.find(item=>item.id===entry.id);return found?found.payload===JSON.stringify({type:entry.type,payload:entry.payload})?'same':'conflict':'missing';}
@@ -125,12 +125,12 @@ function createExpenseLocalSync(options) {
      }
     }
     api.validate(saved);if(saved.tripId!==tripId||receipt(saved,entry)!=='same')fail('save_unknown');
-    await adoptFresh(saved);retries=0;emit();
+    await adoptFresh(saved);retries=0;retryNotBefore=0;emit();
    }
-   phase=record.entries.some(e=>e.status==='review')?'review':record.entries.length?'device':'saved';error=phase==='review'?record.entries.find(e=>e.status==='review')?.error:null;retries=0;
+   phase=record.entries.some(e=>e.status==='review')?'review':record.entries.length?'device':'saved';error=phase==='review'?record.entries.find(e=>e.status==='review')?.error:null;retries=0;retryNotBefore=0;
   }catch(cause){
    phase=/^local_storage_/.test(cause.message)?'unavailable':'offline';error=cause.message;
-   if(!destroyed&&record?.entries.some(e=>e.status!=='review')){arm(retryDelays[Math.min(retries++,retryDelays.length-1)]);}
+   if(!destroyed&&record?.entries.some(e=>e.status!=='review')){const delay=retryDelays[Math.min(retries++,retryDelays.length-1)];retryNotBefore=clock()+delay;arm(delay);}
   }finally{
    sending=false;if(heartbeat!==null){cancel(heartbeat);heartbeat=null;}try{await release();}catch(cause){phase='unavailable';error=cause.message;}
    emit();if(!destroyed&&phase!=='offline'&&phase!=='unavailable'&&(forceAgain||record?.entries.some(e=>e.status!=='review'))){forceAgain=false;schedule();}
@@ -143,9 +143,9 @@ function createExpenseLocalSync(options) {
  }
  async function load(){if(destroyed)fail('local_destroyed');if(record?.base)return clone(project(record));if(!boot)boot=initialize().catch(cause=>{boot=null;throw cause;});return boot;}
  async function save(request,settings={}){
-  if(destroyed)fail('local_destroyed');await load();
+  if(destroyed)fail('local_destroyed');
   const profile=typeof options.profile==='function'?options.profile():options.profile,chosen=typeof profile==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(profile)?profile:null;
-  const original=clone(request),stamp=new Date(clock()).toISOString();
+  const original=clone(request),stamp=new Date(clock()).toISOString();await load();
   await update(current=>{
    const state=project(current);if(!state)fail('ledger');
    const prior=current.entries.find(entry=>entry.id===original.id);if(prior){if(prior.type!==original.type||!same(prior.payload,original.payload))fail('conflict');return current;}
