@@ -140,7 +140,7 @@ async function test(name, run) {
         assert.ok(header.querySelector('[data-expense-action="reload"] svg'));
         await f.timer.advance(2999); assert.equal(f.server.posts().length, 0);
         await f.timer.advance(1);
-        await until(() => f.adapter.status.pending === 0, 'automatic sync acknowledgement');
+        await until(() => f.adapter.status.pending === 0 && f.status()?.dataset.expenseSync === 'saved', 'automatic sync acknowledgement');
         assert.equal(f.server.state.expenses.length, 5);
         assert.match(f.status().textContent, language === 'en' ? /Saved to Sheets/ : /表/);
         assert.equal(f.errors.length, 0, f.errors.map(error => error.message).join('\n'));
@@ -159,7 +159,7 @@ async function test(name, run) {
       assert.ok(f.dialog()); assert.equal(f.dialog().querySelector('[name="description"]').value, 'Still typing while sync finishes');
       assert.equal(f.dialog().querySelector('[name="total"]').value, '7');
       await f.submit(); await until(() => !f.dialog(), 'new draft device save after acknowledgement');
-      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0, 'next automatic batch');
+      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0 && f.status()?.dataset.expenseSync === 'saved', 'next automatic batch');
       assert.equal(f.server.state.expenses.length, 3);
     } finally { f.destroy(); }
   });
@@ -172,7 +172,7 @@ async function test(name, run) {
       assert.equal(f.adapter.status.pending, 1); assert.equal(f.root.querySelector('[data-expense-action="new"]').disabled, false);
       await f.add('Second offline cost');
       f.server.offline = false; f.w.dispatchEvent(new f.w.Event('online'));
-      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0, 'reconnected automatic sync');
+      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0 && f.status()?.dataset.expenseSync === 'saved', 'reconnected automatic sync');
       assert.equal(f.server.state.expenses.length, 2);
     } finally { f.destroy(); }
   });
@@ -180,7 +180,7 @@ async function test(name, run) {
     const f = await fixture({initialProfile: 'alex'});
     try {
       await f.add('Alex entered this'); f.setProfile('blair');
-      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0, 'profile-attributed sync');
+      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0 && f.status()?.dataset.expenseSync === 'saved', 'profile-attributed sync');
       const sent = JSON.parse(f.server.posts()[0].options.body); assert.equal(sent.profile, 'alex');
       assert.equal(f.server.state.expenses.length, 1);
     } finally { f.destroy(); }
@@ -189,7 +189,7 @@ async function test(name, run) {
     const f = await fixture();
     try {
       await f.add('Exactly once cost'); f.server.loseReply = true;
-      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0, 'lost reply recovery');
+      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0 && f.status()?.dataset.expenseSync === 'saved', 'lost reply recovery');
       assert.equal(f.server.state.expenses.length, 1);
       assert.doesNotMatch(f.root.textContent, /The ledger changed\. Reload it/);
       assert.equal(f.root.querySelector('[data-expense-action="new"]').disabled, false);
@@ -225,7 +225,7 @@ async function test(name, run) {
       await until(() => f.adapter.status.pending === 1, 'local rate resolution');
       assert.equal(f.server.posts().length, 0, 'Background FX lookup must not directly write Google');
       assert.equal(f.server.state.expenses[0].fx.source, 'reference');
-      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0, 'rate-resolution delayed sync');
+      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0 && f.status()?.dataset.expenseSync === 'saved', 'rate-resolution delayed sync');
       assert.equal(f.server.state.expenses[0].fx.source, 'card-network');
     } finally { f.destroy(); }
   });
