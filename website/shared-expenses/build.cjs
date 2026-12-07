@@ -2,10 +2,14 @@ const fs=require('node:fs'),path=require('node:path');
 const {check}=require('../scripts/apps-script-syntax.cjs');
 const root=path.resolve(__dirname,'..');
 
-function build(destination=path.join(__dirname,'generated')){
+function ledgerSource(){
  const engine=fs.readFileSync(path.join(root,'src/shared-expenses.js'),'utf8').replace(/\nif\(typeof module!==[\s\S]*$/,'');
  const engineBundle='// Generated from src/shared-expenses.js; do not edit.\nvar ExpenseLedger=(function(){\nconst structuredClone=value=>JSON.parse(JSON.stringify(value));\n'+engine+'\nreturn createExpenseLedger();\n})();\n';
  check(engineBundle,'Shared expense ledger');
+ return engineBundle;
+}
+function build(destination=path.join(__dirname,'generated')){
+ const engineBundle=ledgerSource();
  const rates=fs.readFileSync(path.join(root,'src/expense-rates.js'),'utf8').replace(/\nif\(typeof module!==[\s\S]*$/,'');
  const ratesBundle='// Generated from src/expense-rates.js; do not edit.\nvar ExpenseRates=(function(){\n'+rates+'\nreturn createExpenseRates();\n})();\n';
  check(ratesBundle,'Card-network expense rates');
@@ -20,7 +24,7 @@ function build(destination=path.join(__dirname,'generated')){
  const script=source=>source.replace(/<\/script/gi,'<\\/script');
  const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shared expenses · Emilie Travel</title><style>'+css+'</style></head><body><main><header><h1>Emilie Travel</h1><div class="expense-actions"><button type="button" id="expense-language">中文</button><button type="button" id="expense-theme">Dark mode</button></div></header><div id="expense-root"></div></main><script id="expense-context" type="application/json"><?!= expenseContext ?></script><script>'+script(browserEngine)+'\n'+script(browserRates)+'\n'+script(ui)+'\n'+script(client.toString())+'\nclient();</script></body></html>';
  fs.mkdirSync(destination,{recursive:true});
- for(const [name,content]of [['Ledger.gs',engineBundle],['Rates.gs',ratesBundle],['ExpenseRates.gs',ratesService],['Code.gs',service],['Expenses.html',html],['appsscript.json',fs.readFileSync(path.join(__dirname,'appsscript.json'),'utf8')]])fs.writeFileSync(path.join(destination,name),content);
+ for(const [name,content]of [['Ledger.gs',engineBundle],['Rates.gs',ratesBundle],['ExpenseRates.gs',ratesService],['Code.gs',service],['SheetStorage.gs',check(fs.readFileSync(path.join(__dirname,'SheetStorage.gs'),'utf8'),'Expense Sheet storage')],['Expenses.html',html],['appsscript.json',fs.readFileSync(path.join(__dirname,'appsscript.json'),'utf8')]])fs.writeFileSync(path.join(destination,name),content);
  return destination;
 }
 function client(){
@@ -33,4 +37,4 @@ function client(){
  document.getElementById('expense-theme').addEventListener('click',()=>{dark=!dark;document.documentElement.dataset.theme=dark?'dark':'light';document.getElementById('expense-theme').textContent=dark?local('Light mode','浅色模式'):local('Dark mode','深色模式');});
 }
 if(require.main===module)console.log('Built authenticated shared expense package at '+build()+'. No deployment or financial writes performed.');
-module.exports={build};
+module.exports={build,ledgerSource};

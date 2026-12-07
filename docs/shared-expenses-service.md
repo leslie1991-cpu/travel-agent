@@ -1,6 +1,75 @@
-# Authenticated shared expense ledger
+# Shared trip expense ledger
 
-The trip Expenses view has device storage by default. Its optional Open shared
+Leslie explicitly requested on7December2026 that shared expenses use a
+**Shared Expenses** tab in each normal trip workbook, with the same anonymous
+family-link access as the trip. The in-trip client now uses this family service
+when `overview.sharedExpenses.endpoint` is configured. No Google sign-in is
+required. A selected traveller is self-reported, never a verified Google actor.
+The older authenticated private service below remains a separate optional
+package; its Google identity checks have not been relaxed.
+
+## Family-link service
+
+Build with `node website/shared-expenses/build-family.cjs`. Upload the resulting
+six-file `generated-family/` package to a separate service deployment, executing
+as its owner with anonymous access. Its sole OAuth scope is spreadsheets.
+Existing quiz, voting, feed, scheduling and rate deployments stay unchanged.
+Do not deploy the legacy USER_ACCESSING manifest for this route.
+
+Set the server-owned `EXPENSE_FAMILY_TRIPS` Script Property (or private generated
+global of that name) from the current Registry and prepared trip participants.
+Each registered trip maps to exactly `{sheetId,currency,currencies,people}`.
+`people` contains `{id,name:[English,Chinese]}`. Currency lists include SGD and
+the trip currency. Workbook IDs and roster configuration stay out of client
+requests. Never choose a workbook by a browser-supplied ID. The only writable
+tab is **Shared Expenses**; itinerary, bookings, finance queries and existing
+results are outside this service.
+
+First access initializes only a missing or entirely empty Shared Expenses tab
+from that trusted roster, under the service lock. An existing malformed tab
+fails closed. The tab is application-managed: six columns hold a checksummed,
+chunked canonical ledger and migration metadata. Do not manually edit chunks.
+Reads do not export arbitrary worksheet cells or the workbook ID.
+
+Set the reviewed trip's `overview.sharedExpenses` to `{currency,endpoint}` with
+the canonical deployment `/exec` URL through its current source format. The
+app then loads and saves directly to the shared ledger. It displays Shared trip
+ledger and offers Refresh. A configured service failure shows a retry state;
+it never silently saves entries only on the device. Preferences remain per
+profile/trip on the device. Changes from another device appear on Refresh;
+concurrent saves reject stale revisions while retaining the open draft.
+
+GET accepts only `v=1&trip=<registered-slug>` and returns
+`{v:1,ok:true,state,currency,currencies}`. POST accepts bounded plain-text JSON
+containing a trip, optional self-reported profile and an engine request. Normal
+success returns `{v:1,ok:true,state}`. Every save holds a lock, rechecks the
+fixed configuration and current snapshot, validates the operation, and reads
+back the exact stored data. Same-ID retries recover lost replies without
+duplicate entries. All family-link members can manage expenses and groups;
+this link access is the explicitly chosen access model.
+
+Existing device entries are not automatically merged. **Move device entries**
+persists the exact snapshot and migration ID before sending an import. Import
+requires an empty remote history and the configured participant IDs. A success
+includes `migration:{id,hash}`, checked against the submitted UTF-8 SHA-256.
+Retrying after later shared edits returns the original migration receipt and
+latest state, without restoring old data. The original local backup remains.
+A populated remote ledger refuses a different import. Export remains available.
+
+Before activation, coordinate the fixed-tab writes with the release owner,
+inspect existing tabs, retain a before-image and verify exact read-back. Check
+the anonymous deployed response, CORS and actual published endpoint. Synthetic
+checks do not establish Google activation or a real two-device save. Do not
+write fabricated expenses into a real trip to claim verification.
+
+Family checks: `test-expense-family-service.cjs`,
+`test-expense-family-package.cjs`, `test-expense-sheet-storage.cjs`,
+`test-expense-shared-sync.cjs` and `test-shared-expenses-ui.cjs` under
+`website/tests/`.
+
+## Legacy authenticated private service
+
+Without an endpoint, the trip Expenses view has device storage. The legacy Open shared
 ledger link opens a separate Google-authenticated Apps Script page using the
 same expense controller and calculation module. The public travel site never
 receives the shared ledger or private financial records. Google sign-in and
@@ -66,7 +135,7 @@ email supplied by the client, anonymous access or an execute-as-owner fallback.
 ## Build and activation
 
 1. Run `node website/shared-expenses/build.cjs`. It creates `generated/Code.gs`,
-   `Ledger.gs`, `Rates.gs`, `ExpenseRates.gs`, `Expenses.html` and `appsscript.json`; the shared Apps Script
+   `Ledger.gs`, `Rates.gs`, `ExpenseRates.gs`, `SheetStorage.gs`, `Expenses.html` and `appsscript.json`; the shared Apps Script
    ES2020 syntax gate validates the server files. Generated files are derived
    build artifacts, not independently editable sources.
 2. Create a separate Apps Script project and upload that generated package.

@@ -1,7 +1,7 @@
 # Shared trip expenses
 
-Status: implemented feature contract. The in-trip device ledger and authenticated
-shared-service package are built; deployment and publication remain separate.
+Status: implemented feature contract. The in-trip device ledger, family-link
+Sheet sync and legacy authenticated service are built; activation and publication remain separate.
 Live Website Schema documentation was extended at A103:C105 and verified. No real
 expense records, trip source data or reference-sheet entries were changed.
 
@@ -243,9 +243,10 @@ ledger revision so concurrent changes cannot silently save an obsolete plan.
 
 Settings use the active compact authority (optional Expense settings in Trip)
 or normalized Trip setup keys; frozen Website Data is not an independent editing
-source. Participant identities remain source-linked. The shared financial ledger
-uses a separate authenticated service and fixed private Drive JSON file; see
-[the service contract](shared-expenses-service.md). Public trip exports contain no raw
+source. Participant identities remain source-linked. Per Leslie's7December
+instruction, the shared financial ledger uses a fixed Shared Expenses tab in the
+normal trip workbook, accessed by an anonymous family-link service; see
+[the service contract](shared-expenses-service.md). Public trip catalog exports contain no raw
 expenses, balances, payment records or private notes. Do not put this ledger
 into the public Website Data export or extend the quiz, dinner-vote or scheduling
 services to accept financial writes. Publish only explicitly allowlisted feature
@@ -253,10 +254,10 @@ configuration; retain the existing finance-query boundary.
 
 A browser-only prototype must say “Saved on this device” and cannot claim shared
 sync. The existing traveller profile is self-identification, not authentication.
-In the shared version, the organizer grants access, viewers inspect, and editors
-add or amend entries under an auditable actor identity. Grouping, participant
-management and payment reversal are organizer actions. Manual payer selection
-does not impersonate that payer as the actor who made the change.
+In the family-link version, link holders can record entries, manage groups and
+reverse repayments. Audits label the family link or self-reported profile;
+manual payer selection never impersonates an authenticated editor. The optional
+legacy authenticated service retains its organizer/editor/viewer roles.
 
 ## Delivery and acceptance
 
