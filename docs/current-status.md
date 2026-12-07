@@ -1,3 +1,16 @@
+## Scoot Singapore–Penang seat layout, 7 December 2026 — local, not live
+
+Leslie supplied the reusable ABC / aisle / DEF layout rule. The shared seat popup
+now applies it to every Scoot Singapore–Penang record in either direction,
+including pre/post-trip connections, when no explicit source layout exists.
+Prepared layouts take precedence; mixed-cabin, duplicate-seat and incompatible
+seat-letter guards remain. Other airlines/routes keep their existing behavior.
+No recorded assignments, cabin values or Sheets were changed. Node 24 renderer,
+design and documentation checks pass, with bilingual route/scope coverage and
+source immutability. Browser verification remains policy-blocked. The rule is
+saved in the canonical flight/widget design instructions; external plugin sync
+is pending. This joins the pending batched release below; no deployment occurred.
+
 ## Local itinerary drafts, 7 December 2026 — release candidate, not live
 
 Leslie requests immediate local pencil/skip/Revert editing, syncing to Google

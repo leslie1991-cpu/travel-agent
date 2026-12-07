@@ -1218,12 +1218,17 @@ function flightPassenger(person,{flightIndex,passengerIndex}={}){
    '<button type="button" class="action" data-missing="true" disabled aria-label="'+local('E-ticket missing','电子机票缺失')+'">'+local('E-ticket','电子机票')+'</button>')+flightCheckInButton(person,flightIndex)+'</span></div>';
 }
 function flightSeatLayout(flight){
- if(!flight||flight.scope==='pre-trip')return null;
+ if(!flight)return null;
+ // Leslie's route-wide layout rule, 7 December 2026. Explicit source layouts win.
+ const endpoints=String(flight.route??'').split(/\s*(?:→|->)\s*/),singapore=value=>/^(?:Singapore(?: Changi)?|SIN)(?:\s*\([^)]*\))?$/i.test(value.trim()),penang=value=>/^(?:Penang|PEN)(?:\s*\([^)]*\))?$/i.test(value.trim());
+ const scootPenang=/^TR\s*\d{1,4}$/i.test(String(flight.number??'').trim())&&endpoints.length===2&&((singapore(endpoints[0])&&penang(endpoints[1]))||(penang(endpoints[0])&&singapore(endpoints[1])));
+ if(flight.scope==='pre-trip'&&!scootPenang)return null;
  // The prepared groups describe a flight, not separate cabin geometries.
  // A missing cabin is its own unknown scope and cannot inherit a known layout.
  if(new Set((flight.travellers??[]).map(person=>flightCabin(person.cabin))).size>1)return null;
- if(!flight.aircraftLayout||Object.keys(flight.aircraftLayout).length!==1||!Object.hasOwn(flight.aircraftLayout,'seatGroups'))return null;
- const groups=flight.aircraftLayout?.seatGroups;
+ const aircraftLayout=flight.aircraftLayout??(scootPenang?{seatGroups:[['A','B','C'],['D','E','F']]}:null);
+ if(!aircraftLayout||Object.keys(aircraftLayout).length!==1||!Object.hasOwn(aircraftLayout,'seatGroups'))return null;
+ const groups=aircraftLayout.seatGroups;
  if(!Array.isArray(groups)||!groups.length||groups.some(group=>!Array.isArray(group)||!group.length))return null;
  const letters=groups.flat();
  if(letters.some(letter=>typeof letter!=='string'||!/^[A-Z]$/.test(letter))||new Set(letters).size!==letters.length)return null;

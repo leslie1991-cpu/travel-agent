@@ -76,8 +76,9 @@ Normalize the recorded cabin with the shared cabin formatter, including its
 existing fare-suffix handling; do not infer a missing or unknown cabin. Unknown
 cabins have their own assignment summary and never borrow a known cabin's seats.
 Do not add a separate Our seats action
-or another action row. Pre-trip cards have no seat diagram; recorded seats can
-still open the assignment summary.
+or another action row. Pre-trip cards normally have no seat diagram; the explicit
+Scoot Singapore–Penang rule below also applies to those connections. Other recorded
+seats can still open the assignment summary.
 Keep buttons in the existing seat column, with a quiet solid border, shared
 3px/6px passenger-row inner-padding, 4px icon gap and the dense 28px minimum target height.
 Use the shared compact-label typography and visible keyboard focus; expose
@@ -93,6 +94,16 @@ indicators in the normal passenger rows; never invent positions in the diagram.
 
 Use the verified `aircraftLayout.seatGroups` in Sheets to draw the seat groups and
 aisles, preserving source order. Show only rows containing recorded assignments.
+Leslie's 7 December rule: “for scoot sin-pen they always use the same seat layout,
+a,b,c aisle, d,e,f so apply this seat layout knowledge to all”. Apply the approved
+ABC / aisle / DEF default to all Scoot Singapore–Penang records, in either direction,
+across dates/trips and pre/post-trip connections when no explicit layout is prepared.
+Match the Scoot flight prefix and both route endpoints; do not extend this route
+rule to other Scoot destinations or airlines. Explicit source layouts take
+precedence. Retain mixed-cabin, duplicate-seat and incompatible-letter guards;
+never infer assignments, aircraft type or availability. This is an explicit
+user-provided layout rule, superseding the no-inference restriction only for this
+route. External plugin synchronization remains pending.
 Highlight assigned seats using the passenger's explicit `portrait` image key;
 leave other seats neutral, without implying availability. Explicit portrait keys
 may differ from profile IDs and must resolve through the image mapping rather

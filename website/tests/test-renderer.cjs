@@ -783,6 +783,23 @@ function checkFlightSeatPopup() {
  const previousCount=dialogs.length;ctx.openFlightSeats(999);assert.equal(dialogs.length,previousCount);
  assert.equal(focusCount,4,'Closing returns focus to the trigger');
  assert.equal(JSON.stringify(tripData),before,'Seat popup never changes source assignments');
+ // Leslie's reusable Scoot SIN–PEN rule applies across trips/dates and connections.
+ for(const route of ['Singapore → Penang','Penang → Singapore (T1)','SIN -> PEN','PEN → SIN'])for(const scope of [undefined,'pre-trip','post-trip']){
+  const scoot={...flight,number:'TR424',route,scope,aircraftLayout:undefined},original=JSON.stringify(scoot);
+  for(const language of ['en','zh-Hans']){
+   doc.documentElement.lang=language;const content=ctx.flightSeatContent(scoot,0);
+   for(const seat of ['17A','17B','17C','17D','17E','17F'])assert.ok(content.includes('data-seat="'+seat+'"'));
+   assert.equal((content.match(/class="seat-aisle"/g)??[]).length,2);
+   assert.ok(content.indexOf('data-seat="17C"')<content.indexOf('class="seat-aisle"')&&content.indexOf('class="seat-aisle"')<content.indexOf('data-seat="17D"'),'Aisle separates C and D');
+  }
+  assert.equal(JSON.stringify(scoot),original,'Reusable layout leaves source assignments and metadata untouched');
+ }
+ for(const flightOverride of [{number:'SQ138',route:'Singapore → Penang'},{number:'TR174',route:'Singapore → Fuzhou'},{number:'TR424',route:'Singapore → Penang → Bangkok'}]){
+  assert.doesNotMatch(ctx.flightSeatContent({...flight,...flightOverride,aircraftLayout:undefined},0),/class="seat-layout"/,'Route rule never leaks to other airlines or routes');
+ }
+ const explicitScoot=ctx.flightSeatContent({...flight,number:'TR424',route:'Singapore → Penang',aircraftLayout:{seatGroups:[['F','D','E'],['C','A','B']]}},0);
+ assert.ok(explicitScoot.indexOf('data-seat="17F"')<explicitScoot.indexOf('data-seat="17D"'),'Explicit prepared layout takes precedence over route default');
+ assert.doesNotMatch(ctx.flightSeatContent({...flight,number:'TR424',route:'Singapore → Penang',aircraftLayout:undefined,travellers:[{en:'Example',seat:'17K'}]},0),/class="seat-layout"/,'Conflicting recorded letters cannot produce a misleading default diagram');
  const pending=ctx.flightSeatContent({...flight,travellers:[{en:'Example',cabin:'Business'}]},0);assert.equal(pending,'');
  for(const invalid of [{...flight,aircraftLayout:undefined},{...flight,scope:'pre-trip'},{...flight,aircraftLayout:{seatGroups:[['A'],['A']]}},{...flight,aircraftLayout:{...flight.aircraftLayout,unexpected:true}},{...flight,travellers:[{seat:'17D'},{seat:'17D'}]},{...flight,travellers:[{seat:'17K'}]}]){
   for(const language of ['en','zh-Hans']){
