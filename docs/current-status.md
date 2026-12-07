@@ -19,8 +19,11 @@ draft destinations, retained journey instructions and language-switch locking.
 The expanded Node 24 DOM suite passes in both languages/themes, including zero
 per-edit Google bridges, reload/exact retries, matching and unrelated newer feeds,
 unchanged-feed acknowledgement, recovery Details and safe cancellation. Focused
-backend/editor/source-header checks pass. Full Node 24 release regression is
-running; the new code builds from fresh validated public feeds for all three trips.
+backend/editor/source-header checks pass. All 140 Node 24 release regressions and
+the release-wrapper checks pass. Independently approved UI commit `85d5e42` builds
+from fresh validated public feeds for all three trips. The actual built CN4 client
+also passes local popup/save checks in both languages/themes, without an editor
+iframe or source mutation; private receipt is `cn4-client-check.json` in the task folder.
 Browser verification is unavailable because remote debugging is policy-blocked;
 DOM checks do not claim browser geometry. No private constraints or result history
 are added to public exports, and no itinerary source changes are needed.
@@ -29,7 +32,12 @@ Fresh GET-only service backups and immutable owner/family packages are prepared
 under ignored `website/.private/local-draft-edit-20261207/service-release-v2/`.
 Current services remain owner68/family69/feed63, with their original HEADs,
 properties, source/history and protections preserved. Exact independent service
-review and the normal checked batched publication trigger remain before activation.
+review approved the byte-bound owner/family packages, runner and backups. The
+normal checked batched publication trigger remains before activation; the latest
+message's 30-minute inactivity threshold was not reached during this turn. No
+unattended release runner was started. Recheck freshness/shared state before the
+next release, activate the reviewed owner/family packages, restore exact original
+HEAD, publish the website once and verify its actual served batch bridge.
 Do not claim this interaction live. External travel-plugin instruction sync has
 not been performed.
 
