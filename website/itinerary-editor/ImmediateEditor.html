@@ -240,10 +240,10 @@ el('focus-dialog').addEventListener('cancel',()=>{focusEpoch++;});
 
 el('day').addEventListener('change',render);el('language').addEventListener('click',()=>{lang=lang==='en'?'zh':'en';render();});el('reload').addEventListener('click',()=>load());el('save').addEventListener('click',()=>begin({kind:'apply',operations:changes()}));el('retry').addEventListener('click',send);el('discard').addEventListener('click',()=>{
  if(busy||!confirm(t('discardQuestion')))return;
- const clear=message=>{if(!local.remove(key())){status(t('storage'));return;}pending=null;corrupt=false;drafts={};load(true,message);};
+ const clear=(message,cancellation=null)=>{if(!local.remove(key())){status(t('storage'));return;}pending=null;corrupt=false;drafts={};if(scheduleBridge&&focusConfig.intent==='batch'&&cancellation){scheduleBridge.started=false;scheduleBridge.confirmed=false;scheduleBridge.saved=null;scheduleBridge.draft=null;scheduleBridge.epoch++;bridgePost({state:'cancelled',attempt:cancellation.transaction,cancelStatus:cancellation.status});}load(true,message);};
  if(corrupt){clear('');return;}
  if(!pending)return;busy=true;controls();const sent=copy(pending);
- google.script.run.withSuccessHandler(result=>{busy=false;if(result.v!==1||result.trip!==trip||result.transaction!==sent.attempt||!['committed','aborted','not_saved'].includes(result.status)){status(t('unknown'));controls();return;}clear(result.status==='committed'?t('saved'):'');}).withFailureHandler(error=>{busy=false;status(error.message||t('unknown'));controls();}).cancelImmediateEditor(sent);
+ google.script.run.withSuccessHandler(result=>{busy=false;if(result.v!==1||result.trip!==trip||result.transaction!==sent.attempt||!['committed','aborted','not_saved'].includes(result.status)){status(t('unknown'));controls();return;}if(result.status==='committed'&&scheduleBridge){scheduleBridge.confirmed=true;scheduleBridge.saved=copy(result);drafts={};load(true,t('saved'));}else clear(result.status==='committed'?t('saved'):'',result.status==='committed'?null:result);}).withFailureHandler(error=>{busy=false;status(error.message||t('unknown'));controls();}).cancelImmediateEditor(sent);
 });
 window.addEventListener('beforeunload',event=>{if(Object.keys(drafts).length){event.preventDefault();event.returnValue='';}});
 window.addEventListener('message',bridgeCommand);

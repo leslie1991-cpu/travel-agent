@@ -157,3 +157,22 @@ for(const override of [{operations:[]},{originals:[]},{operations:[{id:'syntheti
  const message=batchMessage(h);message.operations.push({id:'second-stop',kind:'skip'});message.originals.push({...message.originals[0],id:'second-stop',start:'15:00'});postBatch(h,message);const save=h.rpc.shift();assert.equal(save.kind,'save');assert.equal(save.request.action.operations.length,2);assert.equal(h.rpc.length,0,'Multiple local edits use one atomic server request');
 }
 console.log('Local-draft batch bridge passed: read-only startup, exact trusted parent command, 100-operation bound, touched-source conflict checks, fixed/meal guards, one batch, durable parent attempt and exact retry across ACK/read failure and iframe recreation.');
+
+for(const cancelStatus of ['aborted','not_saved']){
+ const h=popupHarness({embedded:true,bridge:true,intent:'batch'}),message=batchMessage(h);postBatch(h,message);h.rpc.shift().failure({message:'Known constraint rejected this batch'});
+ assert.equal(h.messages.at(-1).value.state,'recovery');assert.equal(h.storage.size,1);h.get('discard').handlers.click();const cancel=h.rpc.shift();assert.equal(cancel.kind,'cancel');assert.equal(cancel.request.attempt,message.attempt);
+ cancel.success({v:1,trip:'demo',transaction:message.attempt,status:cancelStatus});const cancelled=h.messages.at(-1).value;assert.equal(cancelled.state,'cancelled');assert.equal(cancelled.attempt,message.attempt);assert.equal(cancelled.cancelStatus,cancelStatus);assert.equal(h.storage.size,0);
+ assert.equal(h.rpc[0].kind,'load');h.rpc.shift().success(JSON.parse(JSON.stringify(h.model)));assert.equal(h.messages.at(-1).value.state,'ready');
+ const corrected=batchMessage(h,{attempt:'synthetic-corrected-batch-0002',operations:[{id:'synthetic-stop',kind:'time',date:'2030-01-01',start:'13:00',minutes:45}]});postBatch(h,corrected);const save=h.rpc.shift();assert.equal(save.kind,'save');assert.equal(save.request.attempt,corrected.attempt,'Successful not-saved cancellation unlocks a new corrected batch');
+}
+{
+ const h=popupHarness({embedded:true,bridge:true,intent:'batch'}),message=batchMessage(h);postBatch(h,message);const first=h.rpc.shift();first.failure({message:'Outcome unknown'});h.get('discard').handlers.click();const cancel=h.rpc.shift();
+ cancel.success({v:1,trip:'demo',transaction:message.attempt,status:'committed',revision:'b'.repeat(64),currentRevision:'b'.repeat(64)});assert.notEqual(h.messages.at(-1).value.state,'cancelled','Cancellation cannot mislabel a transaction that committed');assert.equal(h.storage.size,1,'Committed cancellation retains exact recovery until fresh read');
+ h.rpc.shift().success({...JSON.parse(JSON.stringify(h.model)),sourceRevision:'b'.repeat(64),publicRevision:'c'.repeat(64)});assert.equal(h.messages.at(-1).value.state,'saved');assert.equal(h.messages.at(-1).value.attempt,message.attempt);assert.equal(h.storage.size,0);
+}
+for(const bad of ['failure','wrong-attempt','wrong-status']){
+ const h=popupHarness({embedded:true,bridge:true,intent:'batch'}),message=batchMessage(h);postBatch(h,message);h.rpc.shift().failure({message:'Outcome unknown'});h.get('discard').handlers.click();const cancel=h.rpc.shift();
+ if(bad==='failure')cancel.failure({message:'Cancellation uncertain'});else cancel.success({v:1,trip:'demo',transaction:bad==='wrong-attempt'?'unrelated-attempt':message.attempt,status:bad==='wrong-status'?'unknown':'not_saved'});
+ assert.ok(h.messages.every(item=>item.value.state!=='cancelled'));assert.equal(h.storage.size,1,'Unconfirmed cancellation never discards the exact original request');postBatch(h,message);assert.equal(h.rpc.shift().kind,'save','Same original attempt remains retryable after unconfirmed cancellation');
+}
+console.log('Batch cancellation recovery passed: rejected→coordinator-confirmed not-saved→fresh corrected batch, committed-cancel ACK recovery, and failed/mismatched cancellation retains the original attempt.');
