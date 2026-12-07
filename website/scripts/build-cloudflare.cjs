@@ -50,13 +50,21 @@ async function load(url,{fetchImpl=fetch,timeoutMs=180000,onStage=()=>{},delayIm
  };
  onStage('reading public trip catalog');
  const first=validateCatalog(await request({v:'1',catalog:'1'}));fresh(first.checkedAt);
- const trips={},reads=[];
+ const trips={},reads=[],scheduleOptions={v:1,trips:{}};
  // Existing Google service has a shared lock: keep requests sequential.
  for(const entry of [...first.registry,...(first.drafts??[])]){
   onStage('reading '+entry.key+' feed');
   const reply=await request({v:'1',trip:entry.key});
   onStage('validating '+entry.key+' feed');
   trips[entry.key]=validateTrip(reply,entry.key,base.href);reads.push({trip:entry.key,checkedAt:reply.checkedAt,revision:reply.revision});
+  const editor=trips[entry.key].sections.overview.scheduleEditor;
+  if(editor){
+   onStage('reading '+entry.key+' scheduling options');
+   const response=await fetchImpl(endpoint(editor.endpoint).href,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({v:1,action:'getEditor',trip:entry.key}),signal:AbortSignal.timeout(timeoutMs)});
+   assert.ok(response.ok,'Read-only scheduling options are unavailable');const body=await response.text();assert.ok(Buffer.byteLength(body)<=4*1024*1024,'Scheduling response too large');
+   let model;try{const value=JSON.parse(body);assert.equal(value.v,1);assert.equal(value.ok,true);model=value.result;}catch{throw Error('Invalid read-only scheduling response');}
+   scheduleOptions.trips[entry.key]=require('../src/schedule-options.js').project(model,trips[entry.key],entry.key,reply.revision,digest(require('../src/schedule-options.js').identity(trips[entry.key])));
+  }
  }
  onStage('rechecking public trip catalog');
  const second=validateCatalog(await request({v:'1',catalog:'1'}));fresh(second.checkedAt);
@@ -66,13 +74,13 @@ async function load(url,{fetchImpl=fetch,timeoutMs=180000,onStage=()=>{},delayIm
  const data={registry:[...second.registry,...(second.drafts??[])],pastTrips:second.pastTrips,trips,
   updated:sourceVerifiedAt.slice(0,10),sourceVerified:true,sourceVerifiedAt,lastSuccessfulRefreshAt:sourceVerifiedAt,
   sourceDigest:digest({catalog:content(second),reads})};
- checkPrivacy(data,{includePublicFlightDetails:true});return {data,reads};
+ checkPrivacy(data,{includePublicFlightDetails:true});return {data,reads,scheduleOptions};
 }
 function trackedAssets(){
  const repo=path.dirname(root),files=cp.execFileSync('git',['ls-files','-z','--','website/dist'],{cwd:repo,encoding:'utf8'}).split('\0').filter(Boolean);
  return files.map(file=>({source:path.join(repo,file),relative:file.slice('website/dist/'.length)}));
 }
-function write({data,reads},output,{assets=trackedAssets(),template=fs.readFileSync(path.join(root,'src/index.html'),'utf8'),commit=process.env.CF_PAGES_COMMIT_SHA||process.env.WORKERS_CI_COMMIT_SHA||cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.dirname(root),encoding:'utf8'}).trim()}={}){
+function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{assets=trackedAssets(),template=fs.readFileSync(path.join(root,'src/index.html'),'utf8'),commit=process.env.CF_PAGES_COMMIT_SHA||process.env.WORKERS_CI_COMMIT_SHA||cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.dirname(root),encoding:'utf8'}).trim()}={}){
  assert.match(commit??'',/^[a-f0-9]{40}$/,'Expected exact build commit');
  output=path.resolve(output);assert.notEqual(output,path.join(root,'dist'),'Do not replace tracked assets');
  const repo=path.dirname(root),inside=(base,target)=>target===base||target.startsWith(base+path.sep);
@@ -95,7 +103,9 @@ function write({data,reads},output,{assets=trackedAssets(),template=fs.readFileS
    const target=path.join(stage,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,html);
   }
   fs.writeFileSync(path.join(stage,'trips.json'),JSON.stringify(data));
-  fs.writeFileSync(path.join(stage,'_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/trips.json\n  Cache-Control: no-cache\n');
+  assert.ok(Object.keys(scheduleOptions).sort().join()==='trips,v'&&scheduleOptions.v===1&&scheduleOptions.trips&&Object.keys(scheduleOptions.trips).every(key=>data.trips[key]&&require('../src/schedule-options.js').validate(scheduleOptions.trips[key],data.trips[key],key)),'Invalid scheduling options projection');
+  fs.writeFileSync(path.join(stage,'schedule-options.json'),JSON.stringify(scheduleOptions));
+  fs.writeFileSync(path.join(stage,'_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/trips.json\n  Cache-Control: no-cache\n/schedule-options.json\n  Cache-Control: no-cache\n');
   const files=[];const visit=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())visit(file);else{assert.ok(entry.isFile(),'Non-file static output');assert.ok(fs.statSync(file).size<=25*1024*1024,'Static asset exceeds Pages Free size limit');files.push(file);}}};visit(stage);
   assert.ok(files.length+1<=20000,'Static output exceeds Pages Free file limit');
   for(const trip of Object.values(data.trips))for(const asset of Object.values(trip.images))if(asset.path.startsWith('/')){
@@ -103,7 +113,7 @@ function write({data,reads},output,{assets=trackedAssets(),template=fs.readFileS
   }
   const receipt={v:1,codeSha:commit,builtAt:new Date().toISOString(),sourceAuthority:'validated-public-google-feed',
    sourceVerifiedAt:data.sourceVerifiedAt,sourceDigest:data.sourceDigest,trips:data.registry.map(e=>e.key),reads,
-   publicSnapshotDigest:digest(data),fileCount:files.length+1,browserVerified:false};
+   publicSnapshotDigest:digest(data),scheduleOptionsDigest:digest(scheduleOptions),fileCount:files.length+1,browserVerified:false};
   fs.writeFileSync(path.join(stage,'build-info.json'),JSON.stringify(receipt));
   const previous=output+'.previous-'+process.pid;
   assert.ok(!fs.existsSync(previous),'Previous build swap is unresolved');

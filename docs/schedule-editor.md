@@ -66,6 +66,42 @@ that draft is resolved. Returning an unchanged feed response can confirm the
 already-validated base after acknowledgement; the local overlay never counts as
 source confirmation.
 
+## Local city options and connected changes — 7 December 2026
+
+The pencil offers prepared days and nearby free times instead of a calendar.
+Source windows define when each city is reachable, including arrival processing,
+hotel access and the departure-transfer phase. A city name on a day heading is
+not an availability rule. Flexible visits may cross days only within their own
+prepared windows; meals and rest stay on their day, and fixed arrangements remain
+locked. A day appears when a current gap fits; local skips and moves immediately
+change the available gaps.
+
+When a typed delay clashes with a later stop, offer explicit alternatives:
+shorten this visit to its prepared minimum or shift the affected following stops.
+Preview every changed start and duration before Save. Use free gaps first and
+stop propagation as soon as a gap absorbs the delay. Preserve following visit,
+meal and rest durations; never silently shorten them or shift a fixed commitment.
+Every moved stop must still fit its own prepared city/service window. Block the
+chain at a fixed stop or invalid window and retain any feasible shorter option.
+Independent party branches require separate planning rather than an inferred
+cross-branch cascade.
+
+A connected proposal is one atomic device save and one Undo step. Cancel and
+preview never change the draft. Reload retains the complete chosen batch;
+explicit Refresh uses the existing whole-plan server validator and conflict
+checks before any Sheet write. Known prepared travel allowances remain protected.
+Unknown travel stays unknown, with planning uncertainty; do not turn every idle
+gap into a fabricated travel buffer or claim these options are verified routes.
+
+The build reads existing editor metadata once and publishes a strict public
+allowlist of stop IDs, editability, kinds, minimum durations and date/time windows.
+Private revisions, actor details, history and source rules are excluded. The
+client preloads that file and computes options locally. It checks record identity
+against its verified public base; local projections and ordinary timing edits do
+not change the rule authority. A missing or incompatible options file disables
+new timing saves with an explanation while preserving existing device edits.
+Authoritative validation remains mandatory on Refresh.
+
 ## Family-link editing — 5 December 2026
 
 Leslie explicitly removed Google sign-in for ordinary itinerary editing. Everyone

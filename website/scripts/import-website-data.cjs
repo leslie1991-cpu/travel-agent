@@ -557,7 +557,7 @@ async function main() {
 function inlineExpenseScripts(template) {
   // Inline the shared expense modules so published trip pages remain self-contained.
   return template.replace('/*EXPENSE_BUNDLE*/', () =>
-    ['expense-rates.js', 'shared-expenses.js', 'shared-expenses-sync.js', 'shared-expenses-local.js', 'shared-expenses-ui.js'].map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n'));
+    ['schedule-options.js', 'schedule-adjustments.js', 'expense-rates.js', 'shared-expenses.js', 'shared-expenses-sync.js', 'shared-expenses-local.js', 'shared-expenses-ui.js'].map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n'));
 }
 
 function renderPages(data, template) {

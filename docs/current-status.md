@@ -1,3 +1,40 @@
+## City-window editor and connected changes — in progress, 7 December 2026
+
+Timing edits now use a local day/time chooser with explicit shorter-visit or
+following-stop alternatives. Preview lists every affected start/duration; one
+Save durably stages the entire chain and one Undo restores it, including after
+reload. Free gaps absorb delays; known travel allowances, fixed commitments,
+city windows and complete following meals/rest are retained. Pencil/preview/Save
+make no Google call. Explicit Refresh remains the authoritative full-plan save.
+Prepared days with feasible connected alternatives remain selectable even when
+there is no direct gap. Existing ×/icon Revert behavior is preserved.
+
+The public build projects an allowlist of scheduling windows from the existing
+read-only editor; private actor/history/rule/revision fields remain excluded.
+The client preloads it once and evaluates options against local drafts. A missing
+or incompatible file visibly blocks new timing saves while retaining drafts.
+Independent UI review approved the current code after two bounded fixes.
+13 option checks, 24 adjustment checks and expanded local-draft DOM journeys pass,
+including both-language chain preview, Save/reload/one Undo and cross-day options.
+Renderer, design, Cloudflare build and existing popup/quick-editor checks pass.
+The full Node24 suite passed148/148 regressions and the release wrapper; browser
+geometry remains policy-blocked.
+
+A separately frozen China source capability candidate adds Day1 Fuzhou options,
+protects the hotel-to-Yantai allowance and retains the onward Day2 luggage/station
+phase. It limits Quanzhou sightseeing to hotel arrival on26Dec through the07:30
+station-transfer phase on28Dec, retaining the hotel-to-mosque allowance.
+Independent source review passed12 unsafe-case rejections and conditional Day1
+move/recompute proofs; every existing itinerary time, booking and prior Plan row
+is unchanged. This is prepared only: activation and exact readback remain pending.
+Fresh native inspection retained8 history records,16 protected sheets and all
+source values; the temporary owner-only inspector has been removed, with exact
+owner82 config/deployed code and original divergent HEAD verified restored.
+
+Production remains **eebda410b9bc476a025891a3f39a902a0188c14c**. These changes
+are local and have not been published. No Google setup or earlier migration was
+repeated. Private evidence:website/.private/stop-edit-options-20261207/.
+
 ## In-place × / restore and Day2 compact card — verified live, 7 December 2026
 
 Leslie requested publication. Production now serves

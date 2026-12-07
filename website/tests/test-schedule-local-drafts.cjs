@@ -6,6 +6,7 @@ const {projectExport}=require('../scripts/export-policy.cjs');
 const {fixture}=require('./fixtures/schedule.cjs');
 const template=fs.readFileSync(process.env.EMILIE_TEST_SITE_HTML||path.join(__dirname,'../src/index.html'),'utf8');
 const editorEndpoint='https://script.google.com/macros/s/synthetic-family-editor-0001/exec',feedEndpoint='https://script.google.com/macros/s/synthetic-public-feed-000001/exec';
+const optionsEngine=require('../src/schedule-options.js');
 const storageKey='emilie-schedule-draft:v1:example',copy=v=>JSON.parse(JSON.stringify(v)),tick=()=>new Promise(r=>setImmediate(r));
 const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
 const digest=v=>crypto.createHash('sha256').update(JSON.stringify(canonical(v))).digest('hex');
@@ -19,17 +20,18 @@ function publicFixture(){
  return data;
 }
 function html(data){return inlineExpenseScripts(template).replaceAll('__TRIP_SLUG__','example').replace('<!--TRIP_DATA-->',()=>JSON.stringify({updated:'2099-01-01T00:00:00Z',registry:[{key:'example',href:'/example/',name:'Synthetic trip',nameZh:'示例行程',flag:'',code:'SYN',timezone:'Asia/Singapore'}],pastTrips:[],trips:{example:data}}).replaceAll('<','\\u003c'));}
-async function harness({lang='en',theme='light',storage=new Map(),data=publicFixture(),storageFailure=false}={}){
+async function harness({lang='en',theme='light',storage=new Map(),data=publicFixture(),storageFailure=false,optionRules={}}={}){
+ const optionModel={publicRevision:digest(data),evidenceMode:'planning',fixed:[],stops:optionsEngine.records(data).map(r=>({id:r.id,canEdit:true,kind:r.meal??(/food/i.test(r.type)?'lunch':'flexible'),minimumMinutes:1,windows:data.days.filter(d=>!r.meal||d.date===r.date).map(d=>({date:d.date,start:'07:00',end:'23:00'}))}))};for(const rule of optionModel.stops)Object.assign(rule,optionRules[rule.id]??{});const metadata={v:1,trips:{example:optionsEngine.project(optionModel,data,'example',digest(data),digest(optionsEngine.identity(data)))}};
  const errors=[],requests=[],console=new VirtualConsole();console.on('jsdomError',e=>{if(e.type==='unhandled exception')errors.push(e.message);});
  const dom=new JSDOM(html(data),{url:'https://synthetic.invalid/example/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:console,beforeParse(w){
   w.structuredClone=structuredClone;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.AbortSignal=AbortSignal;w.AbortController=AbortController;Object.defineProperty(w.crypto,'subtle',{value:crypto.webcrypto.subtle});
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});w.setInterval=()=>1;w.scrollTo=()=>{};w.open=()=>{throw Error('Editing must stay in this page');};
   Object.defineProperty(w,'localStorage',{value:{getItem:k=>{if(storageFailure)throw Error('Storage unavailable');return storage.get(k)??null;},setItem:(k,v)=>{if(storageFailure)throw Error('Storage unavailable');storage.set(k,String(v));},removeItem:k=>{if(storageFailure)throw Error('Storage unavailable');storage.delete(k);}}});
   storage.set('travel-language',lang);storage.set('travel-theme',theme);
-  w.fetch=(url,options={})=>new Promise((resolve,reject)=>{requests.push({url:String(url),options,resolve,reject,settled:false});});
+  w.fetch=(url,options={})=>String(url)==='/schedule-options.json'?Promise.resolve(new Response(JSON.stringify(metadata))):new Promise((resolve,reject)=>{requests.push({url:String(url),options,resolve,reject,settled:false});});
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
  }});
- await tick();const w=dom.window,d=w.document,ev=code=>w.eval(code);ev('show(0)');
+ await tick();const w=dom.window,d=w.document,ev=code=>w.eval(code);await ev('loadScheduleOptions()');ev('show(0)');
  assert.equal(ev('activeTrip.key'),'example');assert.equal(d.documentElement.lang,lang);assert.equal(d.documentElement.dataset.theme,theme);assert.doesNotMatch(d.getElementById('itinerary').textContent,/Interactive controls are unavailable/);assert.deepEqual(errors,[]);
  const google=()=>requests.filter(r=>new URL(r.url,'https://synthetic.invalid').hostname.endsWith('google.com'));
  const control=(id,intent)=>d.querySelector('[data-schedule-stop="'+id+'"][data-schedule-intent="'+intent+'"]');
@@ -53,7 +55,7 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
   const button=control(id,'time');assert.ok(button,'Pencil exists for '+id);button.click();
   const dialog=d.querySelector('dialog[open]');assert.ok(dialog,'Pencil opens a modal immediately');assert.equal(dialog.querySelector('iframe'),null,'Local editing never loads Google');
   const form=dialog.querySelector('form'),fields=[...form.querySelectorAll('input')],time=fields.find(n=>n.type==='time'),duration=fields.find(n=>n.type==='number');assert.ok(time&&duration);
-  if(dateValue){const date=fields.find(n=>n.type==='date');assert.equal(date.disabled,false);date.value=dateValue;date.dispatchEvent(new w.Event('input',{bubbles:true}));}
+  if(dateValue){const date=fields.find(n=>n.name==='schedule-date');assert.equal(date.disabled,false);date.value=dateValue;date.dispatchEvent(new w.Event('input',{bubbles:true}));}
   time.value=start;time.dispatchEvent(new w.Event('input',{bubbles:true}));duration.value=String(minutes);duration.dispatchEvent(new w.Event('input',{bubbles:true}));const save=form.querySelector('[type="submit"]');assert.equal(save.disabled,false,'Valid local fields can save before any network reply');
   form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));assert.equal(d.querySelector('dialog[open]'),null,'Saving a local edit closes the popup');
  };
@@ -88,6 +90,16 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    assert.equal(h.ev('tripData.days[1].stops[0].title[0]'),'New remote title','Unrelated fresh content still updates');
    assert.equal(h.draft().operations.length,2);
    const stored=copy(h.draft()),shared=h.storage;h.close();const restored=await harness({lang,theme,storage:shared});try{assert.deepEqual(restored.draft().operations,stored.operations);assert.equal(restored.ev('scheduleEditRecord("stop-0-0").start'),'11:00');assert.equal(restored.ev('scheduleEditRecord("stop-0-1").start'),'12:30');assert.equal(restored.d.querySelector('iframe'),null,'Reload restores drafts without starting a sync');assert.deepEqual(restored.errors,[]);}finally{restored.close();}
+  }finally{h.close();}
+ }
+ // Day choices replace the calendar and follow stop-specific city/departure windows.
+ for(const lang of ['en','zh-Hans'])for(const theme of ['light','dark']){
+  const data=publicFixture(),date=data.days[0].date,route=data.sections.route[date];route.stops[0].timing={start:'09:30',minutes:45};route.journey.push({id:'morning-drive',placement:'before',sourceOrder:1,suggestedStart:'08:45',title:['Hotel to garden','酒店到花园'],legs:[]});
+  for(const [id,start,minutes,type]of [['morning-breakfast','08:00',45,'Food'],['station-transfer','10:15',165,'Transit']]){data.days[0].stops.push({id,title:id,titleZh:id,type,typeZh:type});route.stops.push({sourceId:id,sourceOrder:data.days[0].stops.length,timing:{start,minutes},type});}
+  const h=await harness({lang,theme,data});try{
+   await h.feedReply();h.ev('scheduleOptionContext().metadata.stops.forEach(s=>{if(s.id==="stop-0-0")s.windows=s.windows.filter(w=>w.date==="'+date+'").map(w=>({...w,end:"12:45"}));if(["morning-breakfast","station-transfer"].includes(s.id)){s.canEdit=false;s.kind="fixed";}})');
+   h.control('stop-0-0','time').click();const dialog=h.d.querySelector('dialog[open]');assert.equal(dialog.querySelector('[type="date"]'),null,'No calendar input');assert.deepEqual([...dialog.querySelectorAll('[data-schedule-date]')].map(b=>b.dataset.scheduleDate),[date],'No later-city or unprepared-day choices');assert.equal(dialog.querySelector('[data-schedule-suggested-time]'),null,'Breakfast, drive and train transfer leave no earlier or later gap');assert.equal(dialog.querySelector('[type="submit"]').disabled,false,'The current slot remains valid');
+   const start=dialog.querySelector('[type="time"]');start.value='08:45';start.dispatchEvent(new h.w.Event('input',{bubbles:true}));assert.equal(dialog.querySelector('[type="submit"]').disabled,true,'Known inbound travel is preserved');dialog.querySelector('form').dispatchEvent(new h.w.Event('submit',{bubbles:true,cancelable:true}));assert.equal(h.draft(),null,'An impossible local choice is not staged');assert.equal(h.d.querySelector('iframe'),null);assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
  // Skip holds the effective slot in place; icon Revert restores only that stop.
@@ -166,7 +178,7 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
  for(const missing of ['route','stops']){
   const data=publicFixture(),target=data.days[1].date;if(missing==='route')delete data.sections.route[target];else delete data.sections.route[target].stops;
   const h=await harness({data});try{
-   await h.feedReply();const before=JSON.stringify(h.ev('tripData'));h.control('stop-0-0','time').click();const dialog=h.d.querySelector('dialog[open]'),form=dialog.querySelector('form'),date=form.querySelector('[type="date"]');date.value=target;date.dispatchEvent(new h.w.Event('input',{bubbles:true}));form.dispatchEvent(new h.w.Event('submit',{bubbles:true,cancelable:true}));
+   await h.feedReply();const before=JSON.stringify(h.ev('tripData'));h.control('stop-0-0','time').click();const dialog=h.d.querySelector('dialog[open]'),form=dialog.querySelector('form'),date=form.querySelector('[name="schedule-date"]');date.value=target;date.dispatchEvent(new h.w.Event('input',{bubbles:true}));form.dispatchEvent(new h.w.Event('submit',{bubbles:true,cancelable:true}));
    assert.equal(dialog.open,true,'A rejected move keeps the form available to correct');assert.equal(h.draft()?.operations.length??0,0,'A missing destination '+missing+' never becomes a durable draft');assert.equal(JSON.stringify(h.ev('tripData')),before,'A rejected move cannot vanish from the current day');assert.match(form.textContent,/not been saved|尚未保存/);assert.equal(h.d.querySelector('iframe'),null);assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
@@ -180,13 +192,46 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    h.d.querySelector('[data-draft-'+resolution+']').click();assert.equal(h.draft().operations.length,0,'The retained draft can be resolved through '+resolution);assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
+ // A delay previews the whole chain and saves it as one reversible device edit.
+ for(const lang of ['en','zh-Hans'])for(const strategy of ['shift','shorten']){
+  const data=publicFixture(),date=data.days[0].date,route=data.sections.route[date];route.journey=[];
+  for(const [index,start,minutes]of [[0,'14:00',60],[1,'15:00',30],[2,'15:30',30]]){
+   data.days[0].stops[index].type='Visit';data.days[0].stops[index].typeZh='游览';delete route.stops[index].meal;route.stops[index].timing={start,minutes};
+  }
+  let h=await harness({data,lang});try{
+   await h.feedReply();const requests=h.google().length;h.control('stop-0-0','time').click();
+   const dialog=h.d.querySelector('dialog[open]'),form=dialog.querySelector('form'),start=form.querySelector('[type=time]'),save=form.querySelector('[type=submit]');
+   start.value='14:30';start.dispatchEvent(new h.w.Event('input',{bubbles:true}));
+   assert.equal(save.disabled,true,'A conflicting time needs an explicit strategy');assert.equal(h.draft(),null,'Preview never mutates the device plan');
+   assert.ok(form.querySelector('[data-schedule-strategy=shorten]'));assert.ok(form.querySelector('[data-schedule-strategy=shift]'));
+   form.querySelector('[data-schedule-strategy='+strategy+']').click();assert.equal(save.disabled,false);
+   const preview=form.querySelector('.schedule-change-preview');assert.equal(preview.children.length,strategy==='shift'?3:1);
+   if(strategy==='shift'){assert.match(preview.textContent,lang==='en'?/03:00pm.*03:30pm/:/15:00.*15:30/);assert.match(preview.textContent,lang==='en'?/03:30pm.*04:00pm/:/15:30.*16:00/);}
+   assert.equal(h.ev('scheduleEditRecord("stop-0-1").start'),'15:00','Neighbors stay unchanged until Save');
+   form.dispatchEvent(new h.w.Event('submit',{bubbles:true,cancelable:true}));assert.equal(h.d.querySelector('dialog[open]'),null);
+   assert.equal(h.draft().operations.length,strategy==='shift'?3:1);assert.equal(h.draft().undo.length,1,'The whole chain is one Undo step');assert.equal(h.google().length,requests,'Preview and local Save never call Google');assert.equal(h.d.querySelector('iframe'),null);
+   assert.equal(h.ev('scheduleEditRecord("stop-0-0").minutes'),strategy==='shift'?60:30);assert.equal(h.ev('scheduleEditRecord("stop-0-1").start'),strategy==='shift'?'15:30':'15:00');assert.equal(h.ev('scheduleEditRecord("stop-0-2").start'),strategy==='shift'?'16:00':'15:30');
+   const storage=h.storage;h.close();h=await harness({data,lang,storage});await h.feedReply();assert.equal(h.draft().operations.length,strategy==='shift'?3:1,'The chosen chain survives reload');
+   h.d.querySelector('[data-draft-undo]').click();assert.equal(h.draft().operations.length,0);assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'14:00');assert.equal(h.ev('scheduleEditRecord("stop-0-1").start'),'15:00');assert.equal(h.ev('scheduleEditRecord("stop-0-2").start'),'15:30');assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // A prepared day stays selectable when moving its neighbors is the only way to fit.
+ {
+  const data=publicFixture(),[first,second]=data.days.map(day=>day.date),id='stop-0-0';
+  for(const day of data.days){const route=data.sections.route[day.date];route.journey=[];for(const [index,start]of ['14:00','14:30','15:00'].entries()){route.stops[index].timing={start,minutes:30};delete route.stops[index].meal;day.stops[index].type='Visit';}}
+  data.sections.route[first].stops[0].timing={start:'14:00',minutes:60};
+  data.days[1].stops.shift();data.sections.route[second].stops.shift();
+  const h=await harness({data,optionRules:{[id]:{windows:[{date:first,start:'14:00',end:'16:00'},{date:second,start:'14:00',end:'16:00'}]}}});try{
+   await h.feedReply();h.control(id,'time').click();const form=h.d.querySelector('dialog[open] form'),day=form.querySelector('[data-schedule-date="'+second+'"]');assert.ok(day,'A day needing shortening or a ripple remains visible');assert.equal(day.disabled,false);day.click();assert.ok(form.querySelector('[data-schedule-strategy=shorten]'));assert.ok(form.querySelector('[data-schedule-strategy=shift]'));assert.equal(h.draft(),null);form.querySelector('[data-schedule-strategy=shift]').click();form.dispatchEvent(new h.w.Event('submit',{bubbles:true,cancelable:true}));assert.equal(h.ev('scheduleEditRecord("'+id+'").date'),second);assert.equal(h.draft().undo.length,1);assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
  // A meal attached to a journey stays on its day when its anchor is skipped or moved.
  for(const action of ['skip','move']){
   const data=publicFixture(),date=data.days[0].date,meal={id:'anchored-lunch',kind:'lunch',title:['Anchored lunch','衔接午餐'],note:['Preserved meal detail','保留餐点说明'],timing:{start:'08:00',minutes:40},placement:'before'};
   data.sections.route[date].journey.push({id:'meal-route',placement:'before',sourceOrder:1,suggestedStart:'08:40',title:['Meal to garden','午餐到花园'],legs:[{from:['Lunch stop','午餐地点'],to:['Garden','花园'],mode:['Walk','步行'],duration:['10 min','10分钟'],map:'https://example.org/synthetic-route'}],meals:[copy(meal)]});
   const h=await harness({data});try{
    await h.feedReply();assert.equal(h.d.querySelectorAll('[data-schedule-stop="anchored-lunch"][data-schedule-intent="time"]').length,1);
-   if(action==='skip')h.control('stop-0-0','skip').click();else h.edit('stop-0-0','10:00',45,data.days[1].date);
+   if(action==='skip')h.control('stop-0-0','skip').click();else h.edit('stop-0-0','10:30',45,data.days[1].date);
    const projected=copy(h.ev('tripData')),meals=Object.entries(projected.sections.route).flatMap(([day,route])=>(route.journey??[]).flatMap(g=>(g.meals??[]).filter(m=>m.id===meal.id).map(m=>({day,meal:m}))));
    assert.deepEqual(meals,[{day:date,meal}],'The journey meal is preserved exactly once on its original date');assert.equal(h.d.querySelectorAll('[data-schedule-stop="anchored-lunch"][data-schedule-intent="time"]').length,1,'The meal remains rendered once after changing its attraction anchor');h.ev('show(1)');assert.equal(h.d.querySelectorAll('[data-schedule-stop="anchored-lunch"]').length,0,'A moved attraction never carries a meal into the next day');assert.deepEqual(h.errors,[]);
   }finally{h.close();}
@@ -203,7 +248,7 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
  {
   const h=await harness();try{
    await h.feedReply();h.failStorage();h.control('stop-0-0','time').click();const dialog=h.d.querySelector('dialog[open]'),form=dialog.querySelector('form');
-   const time=form.querySelector('[type="time"]');time.value='11:15';time.dispatchEvent(new h.w.Event('input',{bubbles:true}));form.dispatchEvent(new h.w.Event('submit',{bubbles:true,cancelable:true}));
+   const time=form.querySelector('[type="time"]');time.value='10:15';time.dispatchEvent(new h.w.Event('input',{bubbles:true}));form.dispatchEvent(new h.w.Event('submit',{bubbles:true,cancelable:true}));
    assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'09:00','Failed storage cannot present an unpersisted edit as saved');assert.equal(h.draft(),null);assert.match(h.d.body.textContent,/storage|save|保存|存储|储存/i,'Storage failure has a visible explanation');assert.equal(h.d.querySelector('iframe'),null);
   }finally{h.close();}
  }
