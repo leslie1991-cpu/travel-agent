@@ -45,7 +45,7 @@ another explicit Save; they are never blindly resubmitted. Recovery failures
 retain the draft and manual retry controls. Successful saves already return the
 complete ledger and do not cause an extra read before the next transaction.
 
-A compact status beside Refresh distinguishes checking, saving, a checked
+A compact status beneath the expense heading distinguishes checking, saving, a checked
 trip sheet, an acknowledged save with its local time, unavailable connection,
 stale data and an unconfirmed save. The time records this device's latest
 acknowledged read/write, not other users' activity. A lost reply never displays

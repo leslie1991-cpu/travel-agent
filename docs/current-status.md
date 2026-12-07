@@ -1,3 +1,45 @@
+## Compact expense refresh action, 7 December 2026 — local, not deployed
+
+Leslie requested Refresh as an icon beside Add expense, instead of its own
+button row. The shared expense header now groups both controls on one row with
+the existing monochrome reload glyph and translated accessible label/tooltip.
+The compact live sync status remains beneath the heading, and loading still
+disables refresh. Shared styles preserve the primary Add action in both themes.
+No service, ledger, source, queue or deployment change. Existing latency research
+and automatic-recovery commit e1a946f remain preserved. Node24 checks pass:
+138 expense DOM workflows, design contracts, renderer, repository documentation
+and diff whitespace. Browser geometry remains unverified under the existing
+policy block. This joins the normal local release batch; production remains
+2d03332. Background queue design is still a recommendation, not implemented.
+
+## Shared-expense latency investigation, 7 December 2026 — recommendation only
+
+Leslie asked how to make expense entry lag-free. Three sequential anonymous
+read-only calls to the actual published China ledger took 2,898ms, 2,073ms and
+2,999ms on this machine; all returned HTTP200, ok:true and CORS*. The site snapshot
+read took195ms in a separate sample. These are end-to-end read timings, not save
+benchmarks or Leslie's device timings. No financial write was performed.
+
+Source inspection confirms the popup waits for the complete save acknowledgement
+and global busy blocks the next entry. Independent read-only design review
+recommends a durable device queue over a separate acknowledged shared base:
+validate and persist before closing the popup, project pending entries/balances,
+allow consecutive independent expenses, serialize sync with frozen request IDs/
+payloads/revisions and exact receipts, retain pending work through reloads, and
+show Pending sync until acknowledged. Use transactional storage/tab coordination;
+fall back to acknowledged Save if durable storage fails. Conflicting edits,
+repayments and grouping changes require review; no blind rebase. Browser closure
+can stop syncing, so resume durable pending work on reopen. This can make local
+entry feel immediate; it does not eliminate Google/network or cross-device delay.
+
+Backend workbook-handle reuse and decoding the already verified readback may
+remove redundant work, but source-level calls are not proof of physical network
+round trips. A proxy alone cannot remove the Google wait; migrating the shared
+ledger to a different database is larger than needed for the initial UX fix.
+This research does not implement an offline queue, change the service contract,
+write Google state or authorize a storage migration. Local automatic recovery
+commit e1a946f remains intact and unpublished; production remains2d03332.
+
 ## Shared-expense stale recovery, 7 December 2026 — local, not deployed
 
 Leslie reported lag on a following transaction and confirmed the exact

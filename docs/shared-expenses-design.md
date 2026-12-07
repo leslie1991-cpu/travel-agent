@@ -32,7 +32,10 @@ English/Chinese labels and light/dark palettes.
 
 Reading order:
 
-1. Expenses heading and a primary Add expense / 添加支出 action.
+1. Expenses heading and a primary Add expense / 添加支出 action. For shared
+   ledgers, place the monochrome Refresh icon immediately beside Add expense in
+   the same heading row, with a translated accessible label and tooltip. Keep
+   sync status compact beneath the heading; do not create a separate button row.
 2. Selected person's settlement account summary: “Your family owes SGD 85.00”,
    “Your family receives SGD 40.00” or “Settled up”. A Guest sees the overall
    ledger summary. An individual account says “You owe/receive”.
