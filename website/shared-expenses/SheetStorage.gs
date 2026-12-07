@@ -25,7 +25,7 @@ function expenseSheet_(access){
 function expenseSheetRows_(state,migration){
   var raw=expenseStoredEncode_(state,migration),hash=expenseSHA_(raw),parts=[],start=0;
   while(start<raw.length){var end=Math.min(start+29998,raw.length),last=raw.charCodeAt(end-1),next=raw.charCodeAt(end);if(end<raw.length&&last>=55296&&last<=56319&&next>=56320&&next<=57343)end--;parts.push(raw.slice(start,end));start=end;}
-  var rows=[EXPENSE_SHEET_HEADERS.slice(),['ledger',state.tripId,state.revision,hash,parts.length,String(raw.length)]];
+  var rows=[EXPENSE_SHEET_HEADERS.slice(),['ledger',state.tripId,state.revision,hash,parts.length,raw.length]];
   // The literal prefix prevents a chunk starting with '=' from becoming a formula.
   for(var i=0;i<parts.length;i++)rows.push(['chunk',state.tripId,state.revision,hash,i,'j:'+parts[i]]);return rows;
 }
@@ -33,7 +33,7 @@ function expenseSheetRead_(sheet,trip){
   try{
     var count=sheet.getLastRow();if(count<3||count>103)throw new Error('ledger');
     var rows=sheet.getRange(1,1,count,6).getValues(),meta=rows[1];
-    if(JSON.stringify(rows[0])!==JSON.stringify(EXPENSE_SHEET_HEADERS)||!meta||meta[0]!=='ledger'||meta[1]!==trip||!Number.isSafeInteger(meta[2])||meta[2]<0||typeof meta[3]!=='string'||!/^[a-f0-9]{64}$/.test(meta[3])||!Number.isSafeInteger(meta[4])||meta[4]<1||meta[4]>101||typeof meta[5]!=='string'||!/^\d+$/.test(meta[5])||Number(meta[5])>3000000||Number(meta[5])<1||meta[4]<Math.ceil(Number(meta[5])/29998)||meta[4]>Math.ceil(Number(meta[5])/29997)||count!==meta[4]+2)throw new Error('ledger');
+    if(JSON.stringify(rows[0])!==JSON.stringify(EXPENSE_SHEET_HEADERS)||!meta||meta[0]!=='ledger'||meta[1]!==trip||!Number.isSafeInteger(meta[2])||meta[2]<0||typeof meta[3]!=='string'||!/^[a-f0-9]{64}$/.test(meta[3])||!Number.isSafeInteger(meta[4])||meta[4]<1||meta[4]>101||!(typeof meta[5]==='string'&&/^\d+$/.test(meta[5])||Number.isSafeInteger(meta[5]))||Number(meta[5])>3000000||Number(meta[5])<1||meta[4]<Math.ceil(Number(meta[5])/29998)||meta[4]>Math.ceil(Number(meta[5])/29997)||count!==meta[4]+2)throw new Error('ledger');
     var parts=[];for(var i=0;i<meta[4];i++){var row=rows[i+2];if(row[0]!=='chunk'||row[1]!==trip||row[2]!==meta[2]||row[3]!==meta[3]||row[4]!==i||typeof row[5]!=='string'||row[5].slice(0,2)!=='j:'||row[5].length<=2||row[5].length>30000||i<meta[4]-1&&row[5].length<29999)throw new Error('ledger');parts.push(row[5].slice(2));}
     var raw=parts.join('');if(raw.length!==Number(meta[5])||expenseSHA_(raw)!==meta[3])throw new Error('ledger');
     var stored=expenseStoredDecode_(raw,trip);if(stored.state.revision!==meta[2])throw new Error('ledger');
