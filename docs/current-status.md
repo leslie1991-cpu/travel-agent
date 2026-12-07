@@ -24,6 +24,12 @@ Pending local code sits above47f3603 and preserves its Day2 breakfast spacing
 fix. Production remains5c48123; this task has not been pushed or deployed.
 Independent frozen-candidate review is recorded with the completion receipt.
 
+Publication preflight on the actual China data caught an unrelated Day4 card
+reorder from sorting every skip. The bounded repair now sorts only when a time
+operation changes the layout; skip alone preserves the existing source order.
+A reversed-source-order regression covers this case. Release verification is
+in progress; no publication success is claimed yet.
+
 ## Title-only timeline cards: remove empty arrow row — local, 7 December 2026
 
 Leslie identified wasted space beneath Breakfast and hotel check-out on China

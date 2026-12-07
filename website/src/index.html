@@ -2098,7 +2098,7 @@ function scheduleDraftProjectable(data,operation){
 }
 function projectScheduleDrafts(base,operations,slots=[]){
  if(!operations.length&&!slots.length)return base;
- const data=structuredClone(base),affected=new Set(),draftDates=new Set(),pendingIds=new Set(operations.map(op=>op.id)),routes=data.sections.route??{};
+ const data=structuredClone(base),affected=new Set(),draftDates=new Set(),reorderDates=new Set(),pendingIds=new Set(operations.map(op=>op.id)),routes=data.sections.route??{};
  const config=date=>routes[date]??data.sections.arrival?.[date];
  // Keep original anchors so moving a visit cannot move or hide a journey meal.
  const anchors=new Map();for(const day of data.days)for(const group of config(day.date)?.journey??[])if(group.placement==='before')anchors.set(group,{ids:(day.stops??[]).slice(Math.max(0,group.sourceOrder-1)).map(stop=>stop.id)});
@@ -2111,6 +2111,7 @@ function projectScheduleDrafts(base,operations,slots=[]){
   const record=scheduleDraftRecord(data,op.id);if(!record)continue;
   const origin=data.days.find(day=>day.date===record.date),target=data.days.find(day=>day.date===(op.date??record.date));if(!target)continue;
   affected.add(origin.date);affected.add(target.date);
+  if(['time','restore'].includes(op.kind)&&(!held.some(slot=>slot.id===op.id)||record.date!==target.date||record.start!==op.start||record.minutes!==op.minutes)){reorderDates.add(origin.date);reorderDates.add(target.date);}
   if(pendingIds.has(op.id)){draftDates.add(origin.date);draftDates.add(target.date);}
   const old=config(origin.date),next=config(target.date),canonical=origin.stops?.find(stop=>stop.id===op.id),overlay=old?.stops?.find(stop=>(stop.sourceId??stop.id)===op.id);
   if(op.date&&op.date!==origin.date&&canonical&&overlay&&Array.isArray(next?.stops)){
@@ -2134,7 +2135,7 @@ function projectScheduleDrafts(base,operations,slots=[]){
    if(group.placement==='before'){const match=anchors.get(group)?.ids.find(id=>day.stops.some(stop=>stop.id===id));const index=day.stops.findIndex(stop=>stop.id===match);if(index<0)group.placement='end';else group.sourceOrder=index+1;}
   }
   // Clock order responds immediately; the server rebuilds checked route connections on sync.
-  route.stops?.sort((a,b)=>{const inactive=s=>Boolean(s.scheduleState?.unscheduled||s.scheduleState?.skipped&&!s.scheduleState?.slotHeld);return Number(inactive(a))-Number(inactive(b))||String(a.timing?.start??'').localeCompare(String(b.timing?.start??''));});
+  if(reorderDates.has(date))route.stops?.sort((a,b)=>{const inactive=s=>Boolean(s.scheduleState?.unscheduled||s.scheduleState?.skipped&&!s.scheduleState?.slotHeld);return Number(inactive(a))-Number(inactive(b))||String(a.timing?.start??'').localeCompare(String(b.timing?.start??''));});
  }
  return data;
 }

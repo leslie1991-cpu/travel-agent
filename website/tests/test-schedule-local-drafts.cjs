@@ -144,6 +144,12 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    await h.feedReply();if(priorEdit)h.edit('stop-0-0','10:15',45);h.control('stop-0-0','skip').click();h.edit('stop-0-1','12:30',60);const storage=h.storage,saved=copy(h.draft());delete saved.slots;delete saved.confirmedSlots;for(const item of saved.undo)delete item.slots;storage.set(storageKey,JSON.stringify(saved));h.close();h=await harness({storage});const expected=priorEdit?'10:15':'09:00';h.d.querySelector('[data-draft-undo]').click();assert.equal(h.draft().operations.some(op=>op.id==='stop-0-1'),false);assert.equal(h.control('stop-0-0','restore').closest('.timed-stop').querySelector('time').dateTime,expected);h.control('stop-0-0','restore').click();assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),expected);assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
+ // Skip alone cannot reorder other source cards, including untimed backups.
+ {
+  const data=publicFixture(),date=data.days[0].date;data.sections.route[date].stops.reverse();const h=await harness({data});try{
+   await h.feedReply();const before=[...h.d.querySelectorAll('.timed-stop[data-event-id]')].map(n=>n.dataset.eventId);h.control('stop-0-0','skip').click();assert.deepEqual([...h.d.querySelectorAll('.timed-stop[data-event-id]')].map(n=>n.dataset.eventId),before,'Skip preserves source order even where it differs from clock order');h.control('stop-0-0','restore').click();assert.deepEqual([...h.d.querySelectorAll('.timed-stop[data-event-id]')].map(n=>n.dataset.eventId),before);assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
  // Cross-day drafts preserve stable IDs, content and source-order joins.
  {
   const h=await harness();try{
