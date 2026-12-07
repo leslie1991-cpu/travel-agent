@@ -1250,8 +1250,11 @@ remains explicit, checksummed and retry-safe, retaining the original backup.
 Independent exact-code review approved `6bfabed`. Node 24 checks pass: 129 expense
 DOM journeys, 67 engine checks, 49 storage checks, 37 family backend/client checks,
 17 adapter checks, family-package isolation, legacy authenticated service and
-local-draft UI regressions. Full release regression is running. The README now
-describes direct in-trip shared saving and the separate legacy service correctly.
+local-draft UI regressions. All 144 Node 24 release regressions and release-wrapper
+checks pass. The fresh-feed build at `25cf004` covers all three current trips;
+the actual built CN4 client passes both-language/theme local editing, embedded
+sync-module and expense-settings checks (DOM only). The README now describes
+direct in-trip shared saving and the separate legacy service correctly.
 
 No expense service, normal trip Sheet or production website was mutated. Fresh
 read-only activation planning is private under
@@ -1259,6 +1262,12 @@ read-only activation planning is private under
 endpoints are unset. JP3/CN4 currently lack both the new ledger tab and optional
 Expense settings source section; endpoint activation needs a reviewed additive
 source/layout change and dependent reader acceptance, not a Services-row insert.
+PNG7's workbook exists and native Drive metadata reports edit capability, while
+connector metadata/named Trip reads return `notFound` and direct Sheets metadata
+returns `403 accessNotConfigured`; native tab inventory remains unverified.
+This does not establish a sharing/account problem. No expense service was found
+among the checked project candidates. Its new service/tab/config activation is
+still required, with real read-back before claiming shared saving.
 Preserve source baselines, financial queries, schedule/result history and all
 existing device entries. Real shared saves/two-device acceptance remain unverified;
 do not fabricate expenses to claim them. Publication remains batched under AGENTS.
@@ -1267,7 +1276,9 @@ Adding the sync module changed a frozen scheduling importer input, so the prior
 v2 scheduling service proof is superseded by freshly built `service-release-v3/`
 in the local-draft task folder. The only bundle change is its inline-module list;
 Google owner68/family69/feed63 and original HEADs remain unchanged. Exact v3
-independent stage approval and final release evidence are tracked separately.
+independent stage approval is recorded in its private approval receipt. The
+published site still reports `2abb302` (fresh GET verified); no publication trigger
+was reached this turn and no unattended release runner was started.
 
 ## Compact shared expense sync status, 7 December 2026
 
