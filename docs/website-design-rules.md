@@ -86,6 +86,18 @@ notes, links, maps, photos, choices or missing-field information. Apply this
 shared rule across trips, views, languages and themes. Purposeful asynchronous
 content retains its loading/empty state within its existing control.
 
+## Meaningful travel copy
+
+Leslie, 7 December 2026: “make every word meaningful”. A single journey leg
+has no numbered marker. Show its route once and concise mode/duration, such as
+“Walk · ~20 min”; omit repeated “walking allowance”, “hotel reference” and
+“Suggested start” labels. Keep the actual time pill. Preserve source evidence,
+planning estimates and their qualifications privately; show concrete unresolved
+restaurant or navigation details where they affect the traveller's decision.
+Do not turn an estimate into an exact claim or discard distinct multi-leg routes.
+Unknown hotel amenities must look different from confirmed unavailable amenities;
+breakfast availability and inclusion in a booking are separate facts.
+
 ## No blanket planning disclaimers
 
 Attraction guides omit internal verification and research-status prose, including

@@ -493,6 +493,10 @@ function checkHotelWidgetStandard() {
     const overviewLabel=ctx.overnightLabel(0,{overview:true});
     assert.ok(overviewLabel.includes(language==='en'?'(1/1 night)':'(1/1晚)'));
     assert.doesNotMatch(overviewLabel,/Prepaid|已预付|stay-payment|stay-amenities/,'Overview only shows the hotel name and night count');
+    const unknown=ctx.stayAmenities({laundry:true,dryer:null,gym:false,breakfast:true});
+    assert.equal((unknown.match(/class="amenity-unconfirmed"/g)??[]).length,1,'Unknown amenities have their own visible marker');
+    assert.match(unknown,language==='en'?/Dryer · Missing · availability unconfirmed/:/烘干机 · 缺失 · 是否提供未确认/);
+    assert.match(unknown,language==='en'?/Gym · Unavailable/:/健身房 · 无/);
     const currentStay = ctx.stayFor(day);
     for (const context of ['day', 'bookings', 'standalone']) {
       const widget = ctx.accommodationWidget(currentStay, '<strong>Example Hotel</strong>', { context });
@@ -951,7 +955,8 @@ function checkJourneyTimelineAndGuideSources() {
     const out = route.stops.map((stop, index) => ctx.routeStop(stop, index, day)).join('');
     assert.equal((out.match(/class="journey-group"/g) ?? []).length, 1, 'Split source cards show the transport once');
     assert.equal((out.match(/class="journey-stop has-suggested-start"/g) ?? []).length, 1, 'Travel gets a single timeline anchor before its activity');
-    assert.match(out, lang === 'en' ? /07:00am.*Suggested start/ : /07:00.*建议出发/);
+    assert.match(out, lang === 'en' ? /07:00am/ : /07:00/);
+    assert.doesNotMatch(out, /Suggested start|建议出发/);
     assert.ok(out.indexOf('journey-time') < out.indexOf('journey-group'), 'Suggested departure precedes the travel disclosure');
     assert.ok(out.indexOf('journey-group') < out.indexOf('<article>'));
     assert.match(out, /INTRA-ATTRACTION-LEG/, 'Keep the existing walk between split attraction cards');
@@ -1006,6 +1011,20 @@ function checkContinuousJourney() {
     assert.doesNotMatch(rendered, /Google Maps may suggest different services|Google 地图可能推荐不同班次/);
     assert.match(rendered, language === 'en' ? /Use the north exit/ : /请从北出口出站/);
   }
+  const single={id:'single',placement:'before',sourceOrder:1,suggestedStart:'12:25',title:['Airport T2 → Example Hotel','机场T2 → 示例酒店'],legs:[{from:['Example Airport T2','示例机场T2'],to:['Example Hotel','示例酒店'],mode:['DiDi / private car','滴滴／专车'],duration:['~20 min','约20分钟'],note:['Exit 30 → P2 pickup','30号出口 → P2上车区'],map:'https://uri.amap.com/search?keyword=example'}]};
+  const singleBefore=JSON.stringify(single);
+  for(const language of ['en','zh-Hans']){
+    ctx.document.documentElement.lang=language;
+    const out=ctx.journeyGroups({journey:[single]},'before',1);
+    assert.match(out,/<ul class="journey-steps single-journey-leg">/);
+    assert.doesNotMatch(out,/class="journey-path"|Suggested start|建议出发|private car|专车/);
+    assert.match(out,/datetime="12:25"/);
+    assert.match(out,/30.*P2/);
+    assert.ok(out.includes(single.legs[0].map));
+    const distinct={...single,title:['Lunch → Garden','午餐 → 花园']};
+    assert.match(ctx.journeyGroups({journey:[distinct]},'before',1),/class="journey-path"/,'Different endpoints stay visible');
+  }
+  assert.equal(JSON.stringify(single),singleBefore);
   assert.equal(JSON.stringify(group), original, 'Presentation must not rewrite the saved journey');
   const staged={...group,suggestedStart:'10:15',title:['Hill → hotel bags → station → train boarding','山丘 → 酒店取行李 → 车站 → 列车上车']};
   const stagedBefore=JSON.stringify(staged);

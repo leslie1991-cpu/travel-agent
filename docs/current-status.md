@@ -1,3 +1,49 @@
+## Journey copy and hotel amenities — local preview, 7 December 2026
+
+Leslie continues reviewing http://127.0.0.1:8082/china/; no push/deployment.
+Production remains e37a31b5691a1e1377fd5b4b23e64ce9579618ca. Earlier local
+commits, photo candidate and all source/scheduling history are preserved.
+
+Shared journeys now omit numbering for a single leg, suppress a route already
+covered by its heading (including city-qualified names), shorten DiDi/private-car
+labels and omit Suggested start while retaining the existing time pill. Distinct
+routes, named stages, multi-leg numbering, durations, notes and maps remain.
+Unknown hotel amenities now have a visible question marker, distinct from false.
+The meaningful-copy lesson is recorded in docs/website-design-rules.md; external
+travel-plugin synchronization is still pending/unverified.
+
+Private preview-only source candidates: T2 once in the airport heading, Exit30
+→P2 ride-hailing pickup per existing official government evidence, ~20min walking
+estimate without verbose hotel-reference prose, compact Dongjiekou→Shangxiahang
+DiDi duration, and exact28 Shangbin Road hotel laundry/gym/breakfast availability.
+Ctrip70893546 confirms free self-service laundry and gym; breakfast is offered,
+booking inclusion is unconfirmed; dryer remains unknown. Sheets/feed unchanged.
+Before-image/patch and research are in website/.private/journey-copy-20261207/.
+These source changes and the earlier photo still require authoritative Sheet
+integration/read-back/feed acceptance before a future release; no migrations or
+recovery should be repeated.
+
+Lunch has time-edit only because meals are protected; no approved restaurant
+choices exist for arrival-lunch. Research candidates are Juchunyuan at2 Dongjie
+and Lao Fuzhou at72 Jibi Lane (further into Sanfang); hours, holiday availability
+and actual meal-to-attraction route remain unverified. Do not claim options were
+activated, silently omit lunch, or replace the planned hotel-area endpoint.
+
+Requested macOS-style action exploration is a separate interactive local mockup:
+http://127.0.0.1:8082/mockups/attraction-card.html. Red skip/restore, yellow edit,
+green expand, persistent symbols, bilingual/theme controls. File is local-only
+website/dist/mockups/attraction-card.html, intentionally excluded from this code
+commit; do not include the experiment in a release without Leslie's decision.
+No global traffic-light template change is approved yet.
+
+Targeted renderer/design checks passed. Actual served8082 DOM checks passed
+English/Chinese and light/dark for concise journeys, retained times/maps,
+correct amenity states and the preceding screenshot batch. Mockup interactions
+passed in both languages/themes, with no trip writes. Browser geometry remains
+device-policy blocked; no browser launch or visual verification is claimed.
+Evidence: website/.private/journey-copy-20261207/preview-verification.json and
+renderer.log. Chat2 final checkpoint needsReview[]; producer unchanged4666891….
+
 ## Screenshot UX batch — ready in local preview, 7 December 2026
 
 Leslie requested changes at http://127.0.0.1:8082/china/. The existing preview
