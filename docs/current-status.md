@@ -1,4 +1,4 @@
-## City-window editor and connected changes — in progress, 7 December 2026
+## City-window editor and connected changes — local; source activated, 7 December 2026
 
 Timing edits now use a local day/time chooser with explicit shorter-visit or
 following-stop alternatives. Preview lists every affected start/duration; one
@@ -26,14 +26,43 @@ phase. It limits Quanzhou sightseeing to hotel arrival on26Dec through the07:30
 station-transfer phase on28Dec, retaining the hotel-to-mosque allowance.
 Independent source review passed12 unsafe-case rejections and conditional Day1
 move/recompute proofs; every existing itinerary time, booking and prior Plan row
-is unchanged. This is prepared only: activation and exact readback remain pending.
-Fresh native inspection retained8 history records,16 protected sheets and all
-source values; the temporary owner-only inspector has been removed, with exact
-owner82 config/deployed code and original divergent HEAD verified restored.
+is unchanged. The exact China `Planning!A1:O7922` and `Source layout!A1:B122` update,
+Registry `Service routes!E3` pin and owner source pin are written and reread,
+retaining all 8 history records and protections. The normal public feed accepts
+source revision `5b09a3f72660f656835afaebcc753513f7d9978e198985c73a306fc90a8013b0`
+and public revision `b7e920a0f4d11b872d3d4daf4a11b150b624a5325eff6749063fb25257569480`.
+China timing sync is reopened; the normal editor confirms Day1 and Yantai editing.
+Owner82, feed63, their original divergent HEADs and unrelated deployments are
+restored with two matching readbacks. No itinerary was rescheduled for testing.
+
+Activation recovery encountered stale Google deployment records and a circular
+precheck that tried to read the editor while its gate was closed. A separately
+reviewed gate-only helper verified paired exact source/Registry/root/history and
+protection snapshots before restoring only the original gate property. Its first
+uncompressed upload was rejected before creating a version or opening the gate;
+normal services were restored. The existing gzip helper pattern succeeded, and
+normal editor/feed verification passed at08:34UTC. No source write was repeated,
+baseline reset, Google setup or earlier migration performed. Evidence:
+website/.private/stop-edit-options-20261207/gate-recovery-v2/verified.json.
 
 Production remains **eebda410b9bc476a025891a3f39a902a0188c14c**. These changes
-are local and have not been published. No Google setup or earlier migration was
-repeated. Private evidence:website/.private/stop-edit-options-20261207/.
+are local and have not been published. Code commit: `8f2b46d`. Fresh public-feed
+build passed for Japan, China and Penang. Final read-only audit confirms exact
+normal services, accepted feed and editor source, history, protections and gate.
+The existing8082 preview was refreshed to that accepted China source and restarted
+to replace its cached old renderer; its served page now includes both new editor
+modules. Both-language DOM journeys on the actual served preview passed: explicit
+Sanfang skip creates room for a Day2 Yantai move to Day1 at15:45, retaining the45m
+approach, two durable local operations and authoritative pure-plan verification.
+All network writes were intercepted; no real itinerary edit was made. Browser
+geometry remains policy-blocked. Receipts:final-local-build.json,
+final-activation-verified.json, final-preview-receipt.json and
+final-served-preview-dom.json under the private evidence directory above.
+
+The latest user message reset the30-minute release window; no push or website
+deployment was performed during this recovery. The preview is available at
+http://127.0.0.1:8082/china/. No release blocker remains; publication is pending
+the next authorized trigger. Chat2 final handoff has no new needsReview items.
 
 ## In-place × / restore and Day2 compact card — verified live, 7 December 2026
 
