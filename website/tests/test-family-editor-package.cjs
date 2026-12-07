@@ -41,6 +41,8 @@ try{
  const beforeReads=reads;for(const e of [{parameter:{trip:'china',embed:'0'}},{parameter:{trip:'china',embed:'1',other:'forged'}},{parameter:{trip:'china',embed:'1'},parameters:{trip:['china'],embed:['1','1']}}])assert.match(context.doGet(e).html,/unavailable/);assert.equal(reads,beforeReads);
  const bridge={trip:'china',stop:'museum',intent:'skip',embed:'1',bridge:'a'.repeat(36),parent:'https://go.emilie-travel.workers.dev'};rendered=context.doGet({parameter:bridge});assert.equal(rendered.frame,'allowall');assert.equal(lastTemplate.bridgeToken,bridge.bridge);assert.equal(lastTemplate.parentOrigin,bridge.parent);
  rendered=context.doGet({parameter:{...bridge,intent:'time'}});assert.equal(rendered.frame,'allowall');assert.equal(lastTemplate.initialIntent,'time','Time bridge GET stays read-only and embedded');
+ const batch={...bridge,intent:'batch'};delete batch.stop;rendered=context.doGet({parameter:batch});assert.equal(rendered.frame,'allowall');assert.equal(lastTemplate.initialIntent,'batch');assert.equal(lastTemplate.initialStop,'','Batch bridge GET does not select or edit a stop');
+ assert.match(context.doGet({parameter:{...batch,stop:'museum'}}).html,/unavailable/,'Batch bridge cannot carry an unrelated focused stop');
  const bridgeReads=reads;for(const patch of [{embed:undefined},{parent:'https://evil.invalid'},{bridge:'short'},{intent:'unknown'},{stop:''}])assert.match(context.doGet({parameter:{...bridge,...patch}}).html,/unavailable/);assert.equal(reads,bridgeReads,'Rejected bridges never read source');
  // google.script.run bypasses doPost, so every public method independently
  // validates its shape/trip and replaces private implementation errors.

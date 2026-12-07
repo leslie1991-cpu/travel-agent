@@ -15,7 +15,7 @@ function load(envelope,{now=Date.now(),publicFlightDetails=false}={}){
 }
 function describe(envelope,options){
  const value=load(envelope,options),model=value.adapter.describe(value.source.rows);
- return {...model,sourceRevision:value.current.sourceRevision,sourceFormat:feed.format,mode:'compact_structural_candidate',writesEnabled:false};
+ return {...model,sourceRevision:value.current.sourceRevision,publicRevision:value.current.revision,sourceFormat:feed.format,mode:'compact_structural_candidate',writesEnabled:false};
 }
 function choices(envelope,id,minutes,options){
  const value=load(envelope,options);

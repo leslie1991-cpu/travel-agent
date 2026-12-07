@@ -85,20 +85,21 @@ function load(force=false,message=''){
  if(scheduleBridge){scheduleBridge.draft=null;scheduleBridge.epoch++;}
  busy=true;controls();status(t('reading'));
  google.script.run.withSuccessHandler(next=>{model=next;drafts={};blocked=false;corrupt=false;busy=false;const saved=local.get(key());pending=null;if(saved){try{const request=JSON.parse(saved);if(request.v!==1||request.trip!==trip||typeof request.attempt!=='string')throw Error();pending=request;}catch(_){blocked=true;corrupt=true;status(t('unknown'));}}
+  if(scheduleBridge?.confirmed&&pending?.attempt===scheduleBridge.saved?.transaction){if(local.remove(key()))pending=null;else{blocked=true;storageOK=false;}}
   accept(next);if(!scheduleBridge&&!focusOpened&&!pending&&!blocked&&storageOK&&typeof focusConfig.stop==='string'&&focusConfig.stop){focusOpened=true;openFocusedStop(focusConfig.stop,['time','skip','restore'].includes(focusConfig.intent)?focusConfig.intent:'time');}status(!storageOK?t('storage'):corrupt?t('unknown'):pending?t('pending'):message||t('loaded'));controls();bridgeStatus();
  }).withFailureHandler(error=>{busy=false;blocked=true;status(error.message||t('unknown'));controls();bridgeStatus();}).getImmediateEditor(trip);
 }
-function begin(action){
+function begin(action,attempt=crypto.randomUUID()){
  if(busy||blocked||pending||!model||!storageOK)return;
  if(![...el('stops').querySelectorAll('input')].every(input=>input.reportValidity()))return;
- const request={v:1,trip,attempt:crypto.randomUUID(),before:model.sourceRevision,action};
+ const request={v:1,trip,attempt,before:model.sourceRevision,action};
  if(!local.set(key(),JSON.stringify(request))){status(t('storage'));controls();return;}pending=request;send();
 }
 function send(){
  if(!pending||busy||!storageOK)return;busy=true;controls();status(t('saving'));const sent=copy(pending);
  google.script.run.withSuccessHandler(result=>{
   busy=false;if(result.v!==1||result.trip!==trip||result.transaction!==sent.attempt||result.status!=='committed'){blocked=true;status(t('unknown'));controls();bridgeStatus();return;}
-  if(!local.remove(key())){blocked=true;status(t('storage'));controls();bridgeStatus();return;}pending=null;drafts={};if(scheduleBridge)scheduleBridge.confirmed=true;load(true,result.currentRevision===result.revision?savedStatus():t('changed'));
+  if(!scheduleBridge){if(!local.remove(key())){blocked=true;status(t('storage'));controls();return;}pending=null;}drafts={};if(scheduleBridge){scheduleBridge.confirmed=true;scheduleBridge.saved=copy(result);}load(true,result.currentRevision===result.revision?savedStatus():t('changed'));
  }).withFailureHandler(error=>{busy=false;blocked=true;status((error.message||t('unknown'))+'\n'+t('unknown'));controls();bridgeStatus();}).saveImmediateEditor(sent);
 }
 function bridgeSelection(){
@@ -108,12 +109,13 @@ function bridgeSelection(){
  return {stop,plan,canMove};
 }
 function bridgePost(value){
- window.top.postMessage({v:1,bridge:focusConfig.bridge,trip,stop:focusConfig.stop,supportsUntimed:true,supportsTime:true,...value},focusConfig.parent);
+ window.top.postMessage({v:1,bridge:focusConfig.bridge,trip,stop:focusConfig.stop,supportsUntimed:true,supportsTime:true,supportsBatch:true,...value},focusConfig.parent);
 }
 function bridgeStatus(){
  if(!scheduleBridge)return;
- const selected=bridgeSelection(),state=blocked||pending||!storageOK||!model||!selected?'recovery':scheduleBridge.confirmed?'saved':'ready';
+ const selected=bridgeSelection(),batch=focusConfig.intent==='batch',state=blocked||pending||!storageOK||!model||!batch&&!selected?'recovery':scheduleBridge.confirmed?'saved':'ready';
  const extra={};
+ if(batch){extra.attempt=pending?.attempt||scheduleBridge.saved?.transaction||'';if(state==='saved')Object.assign(extra,{publicRevision:model.publicRevision,sourceRevision:model.sourceRevision,transaction:scheduleBridge.saved?.transaction});}
  if(state==='ready'&&focusConfig.intent==='time'){
   const {stop,plan,canMove}=selected;
   extra.editable={date:plan.date,start:plan.skipped||plan.unscheduled?'':plan.start,minutes:plan.minutes,unscheduled:Boolean(plan.skipped||plan.unscheduled),canMove,minimumMinutes:stop.minimumMinutes};
@@ -148,9 +150,47 @@ function bridgeTimeCommand(value){
   begin({kind:'apply',operations:[{id:focusConfig.stop,kind:checked.kind,date:checked.date,start:checked.start,minutes:checked.minutes}]});if(!pending)bridgeStatus();
  }
 }
+// A batch is staged by the parent only. GET/load never creates a transaction.
+// The original public values bind every edited ID; unrelated newer changes are
+// retained by using the fresh private revision and revalidating the whole plan.
+function bridgeBatchCommand(value){
+ const exact=(item,keys)=>item&&typeof item==='object'&&!Array.isArray(item)&&Object.keys(item).sort().join()===keys.slice().sort().join();
+ const day=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+ const clock=value=>typeof value==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+ const duration=value=>Number.isSafeInteger(value)&&value>=1&&value<=1439;
+ const reject=state=>bridgePost({state,attempt:typeof value.attempt==='string'?value.attempt:'',error:state==='conflict'?'source_changed':'invalid_batch'});
+ if(focusConfig.intent!=='batch'||!exact(value,['v','type','bridge','attempt','operations','originals'])||typeof value.attempt!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(value.attempt)||!Array.isArray(value.operations)||!value.operations.length||value.operations.length>100||!Array.isArray(value.originals)||value.originals.length!==value.operations.length){reject('recovery');return;}
+ const ids=new Set(),originals=new Map();
+ for(const original of value.originals){
+  if(!exact(original,['id','date','start','minutes','skipped','unscheduled'])||typeof original.id!=='string'||original.id.length<1||original.id.length>160||originals.has(original.id)||!day(original.date)||!clock(original.start)||!duration(original.minutes)||typeof original.skipped!=='boolean'||typeof original.unscheduled!=='boolean'){reject('recovery');return;}
+  originals.set(original.id,original);
+ }
+ for(const operation of value.operations){
+  const positioned=operation&&(operation.kind==='time'||operation.kind==='restore');
+  if(!exact(operation,positioned?['id','kind','date','start','minutes']:['id','kind'])||typeof operation.id!=='string'||ids.has(operation.id)||!originals.has(operation.id)||!['time','restore','skip','unschedule'].includes(operation.kind)||positioned&&(!day(operation.date)||!clock(operation.start)||!duration(operation.minutes))){reject('recovery');return;}ids.add(operation.id);
+ }
+ if(pending){
+  // Never turn an uncertain request into a new attempt or rebase its revision.
+  if(pending.attempt!==value.attempt||pending.action?.kind!=='apply'||JSON.stringify(pending.action.operations)!==JSON.stringify(value.operations)){bridgePost({state:'recovery',attempt:pending.attempt});return;}
+  scheduleBridge.started=true;send();return;
+ }
+ if(scheduleBridge.started){if(scheduleBridge.saved?.transaction===value.attempt)bridgeStatus();else reject('recovery');return;}
+ if(!model||busy||blocked||!storageOK||Object.keys(drafts).length){bridgeStatus();return;}
+ for(const operation of value.operations){
+  const stop=model.stops.find(item=>item.id===operation.id),plan=model.plan.find(item=>item.id===operation.id),original=originals.get(operation.id);
+  if(!stop||!plan||!stop.canEdit||model.fixed.includes(operation.id)){reject('conflict');return;}
+  const current={id:plan.id,date:plan.date,start:plan.start,minutes:plan.minutes,skipped:Boolean(plan.skipped),unscheduled:Boolean(plan.unscheduled)};
+  if(Object.keys(current).some(key=>current[key]!==original[key])){reject('conflict');return;}
+  const attraction=(stop.sourceKind||stop.kind)==='attraction'||!stop.sourceKind&&stop.kind==='flexible';
+  if(!attraction&&(operation.kind!=='time'||operation.date!==plan.date)||['time','restore'].includes(operation.kind)&&operation.minutes<stop.minimumMinutes){reject('conflict');return;}
+ }
+ scheduleBridge.started=true;begin({kind:'apply',operations:copy(value.operations)},value.attempt);if(!pending)bridgeStatus();
+}
 function bridgeCommand(event){
- if(!scheduleBridge||scheduleBridge.started||event.source!==window.top||event.origin!==focusConfig.parent)return;
+ if(!scheduleBridge||event.source!==window.top||event.origin!==focusConfig.parent)return;
  const value=event.data;if(!value||typeof value!=='object'||Array.isArray(value)||value.v!==1||value.bridge!==focusConfig.bridge)return;
+ if(value.type==='sync-schedule-batch'){bridgeBatchCommand(value);return;}
+ if(scheduleBridge.started)return;
  if(value.type==='check-schedule-time'||value.type==='save-schedule-time'){bridgeTimeCommand(value);return;}
  if(Object.keys(value).sort().join()!=='bridge,type,v'||value.type!=='execute-schedule-action')return;
  if(focusConfig.intent==='time')return;

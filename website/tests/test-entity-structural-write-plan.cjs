@@ -29,3 +29,27 @@ assert.equal(after.get(100)[1][4],'committed');assert.deepEqual(JSON.parse(after
 const changedRow=physical.Plan.findIndex(row=>row[0]===e.tabs.Plan[1][0]);
 for(const mutate of [c=>{c.formulas.Plan[changedRow][2]='=1';},c=>{c.formulas.Plan[changedRow][2]='Changed after read';},c=>{delete c.formulas.Plan;},c=>{c.history.current[4]='committed';},c=>{c.history.sheetId=c.metadata.Plan.id;},c=>{c.history.record.proof='0'.repeat(64);}]){const invalid=clone(context);mutate(invalid);assert.throws(()=>writer.plan(e,request,revision.candidate,invalid,options));}
 console.log('Compact structural batch planning passed: marker-relative section resizing, complete typed/layout reconstruction, formula and stale-read guards, one atomic source/history request, exact read-back revision, unchanged inputs and fail-closed prepared-history checks. Authentication, actual Google commit/Undo and pin adoption remain separate.');
+
+// Optional Card State columns must grow AND shrink in the physical batch. A
+// matching manifest alone is insufficient: the normal feed reads real headers.
+function headerStep(before,operation,attempt){
+ const beforeRevision=feed.read(before,options).sourceRevision,request={v:1,before:beforeRevision,operations:[operation]},revision=planner.plan(before,request,options),physical=compact.pack(before.tabs,reader.readManifest(before.manifestTable).physical.groups).sheets;
+ const metadata=Object.fromEntries([...Object.keys(physical),'Source layout'].map((name,i)=>[name,{id:i+1,rows:name==='Source layout'?before.manifestTable.length:physical[name].length,columns:64}]));
+ const touched=compact.groupsFor(reader.readManifest(before.manifestTable).physical,revision.changedTables),formulas=Object.fromEntries(touched.map(name=>[name,clone(physical[name])]));formulas['Source layout']=clone(before.manifestTable);
+ const command={v:1,trip:'example',attempt,before:beforeRevision,action:{kind:'apply',operations:[operation]}},record=require('../scripts/entity-structural-transactions.cjs').prepare(before,command,'a'.repeat(64),[],options).record;
+ const history={sheetId:100,row:1,record,current:[record.id,record.trip,record.requestHash,record.createdAt,'prepared',JSON.stringify(record)]},context={physical,layout:before.manifestTable,formulas,metadata,history},batch=writer.plan(before,request,revision.candidate,context,options);
+ const initial=new Map(Object.entries(physical).map(([name,grid])=>[metadata[name].id,clone(grid)]));initial.set(metadata['Source layout'].id,clone(before.manifestTable));initial.set(100,[[],clone(history.current)]);
+ const after=applyAtomic(initial,batch.requests),actualLayout=trim(after.get(metadata['Source layout'].id)),actualPhysical=Object.fromEntries(Object.keys(physical).map(name=>[name,after.get(metadata[name].id)])),actualTabs=compact.split(reader.readManifest(actualLayout),actualPhysical);
+ assert.deepEqual(actualTabs,revision.candidate.tabs,'Physical headers and data must reproduce the entire validated candidate');assert.equal(feed.read({...revision.candidate,tabs:actualTabs,manifestTable:actualLayout},options).sourceRevision,batch.sourceRevision);
+ assert.equal(after.get(100)[1][4],'committed');assert.deepEqual(JSON.parse(after.get(100)[1][5]),batch.committed);
+ const headerIndex=physical.Plan.findIndex(row=>row[0]==='Section'&&row[1]==='Card State')+1;
+ const invalid=clone(context);invalid.formulas.Plan[headerIndex][0]='=1';assert.throws(()=>writer.plan(before,request,revision.candidate,invalid,options),/formula/,'Changed headers receive the same formula guards as their data');
+ return {envelope:{...revision.candidate,tabs:actualTabs,manifestTable:actualLayout},physical:actualPhysical};
+}
+const original=model.plan[0],untimed=headerStep(e,{id:original.id,kind:'unschedule'},'synthetic-header-grow-0001');
+assert.deepEqual(untimed.envelope.tabs['Card State'][0],['Card ID','Original date','Skipped','Unscheduled']);
+const restored=headerStep(untimed.envelope,{id:original.id,kind:'time',date:original.date,start:original.start,minutes:original.minutes},'synthetic-header-shrink-0001');
+assert.deepEqual(restored.envelope.tabs['Card State'][0],e.tabs['Card State'][0]);
+const stateHeader=restored.physical.Plan.findIndex(row=>row[0]==='Section'&&row[1]==='Card State')+1;
+assert.equal(restored.physical.Plan[stateHeader][3],'','Removed header columns are explicitly cleared, rather than left as stale values');
+console.log('Physical Card State header growth/shrink passed: unschedule and timed restore reconstruct the exact candidate, clear removed columns, guard formulas and commit history atomically.');

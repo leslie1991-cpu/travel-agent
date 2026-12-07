@@ -20,7 +20,7 @@ function plan(before,request,candidate,context,options){
  for(const name of names){
   const grid=physical[name],sheet=prefix+name;assert.ok(meta(sheet).rows>=grid.length,'Source grid dimensions changed');
   for(let r=2;r<grid.length;r++)if(grid[r][0]==='Section'){
-   const table=grid[r][1],start=r+2;let end=start;while(end<grid.length&&grid[end][0]!=='End section')end++;
+   const table=grid[r][1],start=r+1;let end=start+1;while(end<grid.length&&grid[end][0]!=='End section')end++;
    assert.ok(end<grid.length,'Missing section boundary');
    if(digest(normalize({table:before.tabs[table]}))!==digest(normalize({table:candidate.tabs[table]})))sections.push({sheet,table,start,end});
    r=end;
@@ -36,10 +36,11 @@ function plan(before,request,candidate,context,options){
   }
  };
  // Descending physical positions keep later sections stable while a changed
- // section grows/shrinks. Section labels, headers and unrelated blanks stay put.
+ // section grows/shrinks. Include its header so optional column changes are
+ // committed with their data; section labels and unrelated blanks stay put.
  sections.sort((a,b)=>a.sheet.localeCompare(b.sheet)||b.start-a.start);
  for(const section of sections){
-  const {sheet,table,start,end}=section,m=meta(sheet),rows=candidate.tabs[table].slice(1),width=candidate.tabs[table][0].length;
+  const {sheet,table,start,end}=section,m=meta(sheet),rows=candidate.tabs[table],width=Math.max(before.tabs[table][0].length,candidate.tabs[table][0].length);
   assert.ok(m.columns>=width,'Source column dimensions changed');formulaFree(sheet,start,end);touched.add(sheet);
   const delta=rows.length-(end-start);
   if(delta>0){
