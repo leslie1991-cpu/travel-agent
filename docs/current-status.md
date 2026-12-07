@@ -32,9 +32,13 @@ IDs, profiles and payloads survive remount and cutover; cached expenses open
 offline. An independent review’s same-revision divergent grouping case is
 repaired: remote authority is loaded and different allocations require draft
 review. Focused checks pass:148DOM,19queue,16local-UI,21remote-sync,10discovery,
-5polling; all D1 backend/migration checks also pass. The original preview fixture
-missing its origin was repaired. Full production-based integration regression
-is running; exact-commit final review remains pending. Final owner cutover must freeze all
+5polling; all D1 backend/migration checks also pass. Independent review cleared
+exact implementation51e4a4e with no blockers. A later CI run reached131/158
+before finding a second VM fixture missing its synthetic origin; renderer
+fixtures are repaired without changing application code. Full-suite receipts
+and their exact tested SHA are recorded on [PR16](https://github.com/leslie1991-cpu/travel-agent/pull/16).
+Require successful checks there before cutover; a focused pass is not a full
+regression receipt. Worker bundling and repository documentation checks pass. Final owner cutover must freeze all
 legacy writable deployments, drain outstanding old-version requests, reread the
 sources, import exact matching data, bind/deploy the reviewed Worker and activate
 only verified scopes. Verify public discovery/readback and published client
