@@ -250,5 +250,43 @@ async function test(name, run) {
       assert.equal(f.server.state.expenses[0].fx.source, 'card-network');
     } finally { f.destroy(); }
   });
+  for (const draft of ['fresh', 'matching-estimate', 'manual-override', 'finalized']) {
+    await test('an open ' + draft + ' draft saves after delayed local FX resolution without losing its rate', async () => {
+      const date = new Date().toISOString().slice(0, 10), prior = new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
+      const reference = {provider: 'ECB', from: 'JPY', to: 'SGD', date: prior, rate1e8: 800000, sourceUrl: 'https://api.frankfurter.dev/v2/rates', quotedAt: new Date().toISOString()};
+      const payload = {id: 'delayed-estimate', description: 'Existing delayed estimate', note: '', total: 10000, currency: 'JPY', date, payers: [{personId: 'alex', amount: 10000}], split: {mode: 'equal', basis: 'person', entries: [{personId: 'alex', value: 1}, {personId: 'blair', value: 1}]}, fx: {rate1e8: 800000, feeBps: 0, source: 'reference', date: prior, reference, pendingCard: 'mastercard'}};
+      const quote = {provider: 'mastercard', from: 'JPY', to: 'SGD', date, rate1e8: 1000000, sourceUrl: 'https://www.mastercard.com/global/en/personal/get-support/convert-currency.html', quotedAt: new Date().toISOString()};
+      let initial = api.apply(api.initial(tripId, people), {id: 'delayed-estimate-request', revision: 0, type: 'expense', payload});
+      if (draft === 'finalized') initial = api.apply(initial, {id: 'finalized-request', revision: initial.revision, type: 'expense', payload: {...payload, id: 'finalized-entry', description: 'Existing final rate', fx: {rate1e8: 900000, feeBps: 0, source: 'card-network', date, quotes: [{...quote, provider: 'visa', rate1e8: 900000, sourceUrl: 'https://www.visa.com.sg/support/consumer/travel-support/exchange-rate-calculator.html'}]}}});
+      const finalizedFX = draft === 'finalized' ? copy(initial.expenses.find(expense => expense.id === 'finalized-entry').fx) : null;
+      let release;
+      const f = await fixture({server: backend(initial), rates: () => new Promise(resolve => { release = () => resolve({quotes: [quote]}); })});
+      try {
+        await until(() => Boolean(release), 'delayed rate request starts');
+        if (draft === 'fresh') { await f.click('new'); f.set('total', '9'); }
+        else await f.click('edit', '[data-id="' + (draft === 'finalized' ? 'finalized-entry' : 'delayed-estimate') + '"]');
+        f.set('description', 'Draft retained through delayed ' + draft);
+        if (draft === 'manual-override') { f.set('fxRate', '0.01234567'); f.set('fxFee', '1'); }
+        release();
+        await until(() => f.adapter.status.pending === 1, 'rate resolution saved locally');
+        await settle();
+        assert.ok(f.dialog(), 'Background rate acknowledgement must keep the draft open');
+        assert.equal(f.dialog().querySelector('[name="description"]').value, 'Draft retained through delayed ' + draft);
+        if (draft !== 'fresh') assert.equal(Number(f.dialog().querySelector('[name="fxRate"]').value), draft === 'manual-override' ? 0.01234567 : draft === 'finalized' ? 0.009 : 0.01);
+        assert.equal(f.server.posts().length, 0, 'Rate resolution stays queued while the form remains open');
+        await f.submit();
+        await until(() => !f.dialog(), 'one Save succeeds after known local rate mutation');
+        assert.equal(f.adapter.status.pending, 2);
+        await f.timer.advance(3000);
+        await until(() => f.adapter.status.pending === 0 && f.status()?.dataset.expenseSync === 'saved', 'resolved rate and retained draft sync');
+        const saved = f.server.state.expenses.find(expense => expense.description === 'Draft retained through delayed ' + draft);
+        assert.ok(saved, 'Retained draft reaches the shared ledger');
+        if (draft === 'manual-override') { assert.equal(saved.fx.source, 'manual'); assert.equal(saved.fx.rate1e8, 1234567); assert.equal(saved.fx.feeBps, 100); assert.equal(saved.fx.pendingCard, undefined); }
+        if (draft === 'finalized') assert.deepEqual(saved.fx, finalizedFX);
+        if (draft === 'matching-estimate') { assert.equal(saved.fx.source, 'card-network'); assert.equal(saved.fx.rate1e8, 1000000); }
+        assert.equal(f.errors.length, 0, f.errors.map(error => error.message).join('\n'));
+      } finally { f.destroy(); }
+    });
+  }
   console.log('Local-first expense UI: ' + passed + ' synthetic DOM journeys passed; no live save/browser claim.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
