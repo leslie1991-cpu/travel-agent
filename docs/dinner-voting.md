@@ -1,5 +1,23 @@
 # Food-choice voting
 
+The current implementation supports independent D1 `votes-lunch` and
+`votes-dinner` scopes through `/api/trips/<slug>/votes/lunch` and
+`/api/trips/<slug>/votes/dinner` in the existing `go` Worker. As of 7 December
+2026, `emilie-travel-sync` is created with schemas but empty, unbound and not
+live. Existing configured Google vote services remain authoritative until their
+exact raw histories are imported and activated. Restaurant choices, meal timing
+and participant identities remain Sheets-owned and reach D1 through verified
+published trip assets.
+
+Follow [the D1 owner cutover runbook](travel-d1-sync.md), including freezing every
+old deployment, draining queued old-version requests and taking a fresh final
+snapshot. Preserve all historical option-set rows and verified routing aliases.
+Old tabs become frozen archives; there is no ongoing export or dual write.
+After D1 accepts votes, stale Sheets is not a rollback authority. Activated meal
+scopes poll every five seconds for the displayed day while the document is
+visible. This is polling, not server push; pending outboxes and exact ACK rules
+remain in force. Service errors do not downgrade an activated client to Sheets.
+
 Use the existing prepared `route.<date>.dinner.groups` restaurant choices and
 `overview.participants` in Website Data. Never hardcode an Osaka date or infer a
 restaurant from a meal note. Every prepared dinner-option card uses the same
@@ -12,13 +30,16 @@ counts and the prepared names of voters. Preserve all cuisines, restaurants,
 photos, descriptions, queues, map/source links and meal timing. A preference
 vote does not book a restaurant or edit the itinerary.
 
-Without shared configuration, votes stay in first-party browser storage,
+Without shared configuration or an activated D1 scope, votes stay in first-party browser storage,
 separated by trip/dinner/options/player, with an in-memory fallback when storage
 is blocked/full. Label this scope clearly. No cookies or new identity system.
 Choosing a prepared traveller name is self-identification, not authentication;
 this is a casual family poll, not verified identity or a secure ballot.
 
-## Optional shared votes
+## Legacy pre-cutover Google shared votes
+
+The following service/tab contracts describe existing Sheets-backed deployments
+and the histories that must be preserved during D1 cutover.
 
 `overview.dinnerVoting: {"endpoint":"https://script.google.com/macros/s/<deployment-id>/exec"}`
 enables the Food Votes Google Apps Script deployment from `website/dinner-voting/`.
@@ -62,7 +83,7 @@ their original scopes. This dinner-results exception cannot write Website Data,
 bookings, finance, quiz answers or scheduling requests. Keep credentials and raw
 trip snapshots out of GitHub.
 
-## Owner deployment and activation
+## Legacy Google-owner deployment and activation
 
 1. Restore fresh Registry/Website Schema access and verify both trip mappings.
    Do not substitute cached data as a fresh release read.
@@ -88,7 +109,9 @@ trip snapshots out of GitHub.
    Node 24/CI and mobile/desktop light/dark keyboard/browser review. Work Chat
    publishes the existing Sites project only after explicit authorization.
 
-Removing only the endpoint disables shared mode and preserves all result rows.
+For an unactivated legacy scope, removing only the endpoint disables shared mode
+and preserves all result rows. It does not disable or roll back a D1-owned scope;
+that scope remains selected through same-origin discovery and ownership markers.
 Local votes are not silently uploaded when shared mode is enabled. Deployment,
 live source verification, CORS/CSP and browser QA are separate activation gates;
 Node mocks cannot certify them.

@@ -27,7 +27,8 @@ status notices everywhere.
 - [Japan migration range audit](japan-entity-migration-ranges.json) and [China migration range audit](china-entity-migration-ranges.json)
 - [Google Sheets → Emilie Travel](sheets-website-workflow.md)
 - [Automatic trip-data feed](trip-data-feed.md)
-- [Cloudflare static hosting preparation](cloudflare-pages.md)
+- [Cloudflare hosting and runtime](cloudflare-pages.md)
+- [D1 shared results and cutover](travel-d1-sync.md)
 - [Dummy table connector activation package](table-feed-activation.md)
 
 ## Shared design and feature contracts
@@ -44,7 +45,7 @@ status notices everywhere.
 - [Shared traveller profile](user-profile-standard.md)
 - [About-page travel atlas](travel-atlas.md)
 - [Trip knowledge quizzes](trip-quiz-standard.md)
-- [Shared quiz results in Google Sheets](quiz-results-sync.md)
+- [Shared quiz results](quiz-results-sync.md)
 - [Food-choice voting](dinner-voting.md)
 - [Shared trip expenses](shared-expenses-design.md)
 - [Family-link shared expense service and legacy private ledger](shared-expenses-service.md)

@@ -1,3 +1,52 @@
+## D1 runtime migration in progress, 7 December 2026
+
+Leslie authorized moving app-managed shared expenses, lunch/dinner votes and
+quiz results to D1 for quicker shared saves. Trip content, participants, quiz
+questions, restaurant choices, rates and existing finance remain Sheet-owned.
+Integration lane `feat/trip-d1-sync` is based on production e37a31b; original
+implementation is5359627 on `feat/trip-card-rate-capture`. This lane owns the
+bounded D1 implementation;
+the release-owner continuation is `01a25048-6efc-7ff1-a6b9-182899be5d35`.
+
+Implemented same-origin Worker APIs, revision-safe chunked D1 storage, server
+quiz scoring, historical-row preservation, explicit per-service activation,
+strict client discovery and five-second refresh while visible. There is no
+ongoing results export to Sheets; old result tabs become pre-cutover archives.
+Personal entry defaults remain on the device. Known D1 services fail closed
+rather than reverting to legacy writes after an error.
+
+**Provisioned, not activated:** separate `emilie-travel-sync` database and
+additive schema created; database is empty, unbound and all services inactive.
+No shared Google source/deployment was changed by this migration lane. Latest
+read-only source observation at2026-12-07T13:04:19.390Z found all three Shared
+Expenses tabs already active through the owner's Google service: China rev5,
+four expenses, five audit rows, no repayments; Japan/Penang rev0. China has one
+real Quiz Results row. This supersedes the earlier expense activation-pending
+notes below. Private observation and validated12-scope snapshot are outside Git
+in `~/.local/share/emilie-travel-sync/`; they are preparation evidence, not a
+final frozen import. Never overwrite newer live history with this snapshot.
+
+Integration preserves production’s IndexedDB intent queue and adds dynamic D1
+routing to every remote path, including adapter prewarm. Frozen/unknown request
+IDs, profiles and payloads survive remount and cutover; cached expenses open
+offline. An independent review’s same-revision divergent grouping case is
+repaired: remote authority is loaded and different allocations require draft
+review. Focused checks pass:148DOM,19queue,16local-UI,21remote-sync,10discovery,
+5polling; all D1 backend/migration checks also pass. The original preview fixture
+missing its origin was repaired. Full production-based integration regression
+is running; exact-commit final review remains pending. Final owner cutover must freeze all
+legacy writable deployments, drain outstanding old-version requests, reread the
+sources, import exact matching data, bind/deploy the reviewed Worker and activate
+only verified scopes. Verify public discovery/readback and published client
+before reporting live. Legacy tabs must stay frozen once D1 accepts writes;
+rollback must reconcile those new writes rather than restore stale Sheets.
+
+Owner coordination messages were successfully queued via the underlying Codex
+binary, including01a250a2-99a0-7af2-83eb-d94b37132b9d. Automatic resume failed
+because no local daemon was available; no owner acknowledgement/delegation is
+claimed. This lane must not independently mutate owner deployments or publish.
+
+
 ## Fuzhou Day2 options — verified; release in progress, 7 December 2026
 
 East Street, Sanfang and Shangxia Hang had only Day1 source windows. All three

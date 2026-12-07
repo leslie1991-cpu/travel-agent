@@ -36,7 +36,10 @@ implementation statements do not override current verified status.
 
 ## Data and evidence priority
 
-Google Sheets is the sole trip-data interface used by the renderer and Codex.
+Google Sheets owns prepared trip content used by the renderer and Codex.
+App-managed expenses, quiz results and meal votes may use the explicitly
+activated D1 service described in [D1 sync](travel-d1-sync.md); source catalogs
+and participants remain in Sheets. D1 is not a generic trip-content editor.
 Normal Chat / Travel Agent reconciles current booking confirmations and official
 sources into Sheets, verifies writes, and resolves cancellation/supersession.
 The evidence ranking in GPT_Instructions.txt applies to that research process;
@@ -57,11 +60,11 @@ receipt, loyalty and other private metadata; preserve them privately in source.
 | Path | Allowed scope | Activation boundary |
 | --- | --- | --- |
 | Data feed | Read-only validated public projection | Real Google endpoint, trusted baseline and host/browser verification |
-| Quiz service | Fixed Quiz Results tab, server-scored bounded progress/results | Deployment and actual acknowledged write/read-back |
-| Dinner service | Fixed Dinner Votes tab, reversible preferences | Separate deployed service; preferences are not bookings |
-| Lunch service | Fixed Lunch Votes tab, isolated meal profile | Separate deployment/configuration; never reuse dinner storage |
+| Quiz service | Server-scored bounded progress/results in activated trip D1 scope; fixed Quiz Results tab before cutover | Explicit migration/activation and acknowledged write/read-back |
+| Dinner service | Reversible preferences in activated dinner D1 scope; fixed Dinner Votes tab before cutover | Separate scope; preferences are not bookings |
+| Lunch service | Reversible preferences in activated lunch D1 scope; fixed Lunch Votes tab before cutover | Isolated meal profile; never reuse dinner storage |
 | Default owner editor | Fixed Schedule Requests review queue | Real Google identities for Leslie/Emily; requests are not applied changes |
-| Shared expenses | Fixed Shared Expenses tab in each registered trip workbook; no existing finance-query writes | Family-link service explicitly authorized by Leslie, revision-safe acknowledged save/read-back; legacy Google-authenticated private service remains separate |
+| Shared expenses | Activated trip D1 ledger; fixed Shared Expenses tab before cutover; no existing finance-query writes | Family-link service authorized by Leslie; exact history import, revision-safe acknowledgement/read-back; legacy authenticated private service remains separate |
 | Optional immediate editor | Narrow coordinated source/history transactions under the scheduling contracts | Existing source/constraint and preservation gates; ordinary edits may use the explicitly authorized family-link deployment without sign-in; administration stays authenticated |
 
 See [quiz sync](quiz-results-sync.md), [food voting](dinner-voting.md),
@@ -70,6 +73,11 @@ and [flexible scheduling](scheduling-flexible-source.md). Profile selection is
 self-identification, never edit authentication. No generic content/booking/finance
 writer is authorized by these service-specific exceptions. Skips affect the
 whole group and retain content/history. Fixed commitments and meals are protected.
+
+After D1 activation, legacy result tabs are frozen pre-cutover archives. There
+is no automatic ongoing Sheets export. Never resume their writers or fall back
+to them without reconciling all later D1 writes. [D1 sync](travel-d1-sync.md) owns
+the activation, discovery and preservation contract.
 
 ## Instruction distribution and memory
 

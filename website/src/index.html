@@ -2324,6 +2324,30 @@ async function syncScheduleDrafts(){
 }
 // End local schedule drafts.
 
+const appSyncStates=new Map(),appSyncServices=['expenses','quiz','lunch','dinner'];
+function appSyncState(tripKey){
+ if(!appSyncStates.has(tripKey))appSyncStates.set(tripKey,{active:new Set(),verified:null,legacy404:false,checked:0,job:null,error:false});
+ const state=appSyncStates.get(tripKey);
+ try{const saved=JSON.parse(localStorage.getItem('emilie-app-sync:v1:'+tripKey)||'[]');if(Array.isArray(saved)&&saved.every(service=>appSyncServices.includes(service)))saved.forEach(service=>state.active.add(service));}catch{}
+ // Separate immutable markers keep two tabs from overwriting each other's activation.
+ try{for(const service of appSyncServices)if(localStorage.getItem('emilie-app-sync:v1:'+tripKey+':'+service)==='1')state.active.add(service);}catch{}
+ return state;
+}
+function appSyncRoute(tripKey,service){return location.origin+'/api/trips/'+encodeURIComponent(tripKey)+(service==='expenses'?'/expenses':service==='quiz'?'/quiz':'/votes/'+service);}
+async function discoverAppSync(tripKey,{force=false}={}){
+ const state=appSyncState(tripKey);if(state.job)return state.job;if(!force&&state.checked&&Date.now()-state.checked<30000)return state;
+ state.job=(async()=>{try{
+  const url=new URL('/api/sync/config',location.origin);url.searchParams.set('trip',tripKey);
+  const response=await fetch(url.href,{method:'GET',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+  if(response.status===404){state.legacy404=true;state.verified=null;state.error=false;return state;}
+  if(!response.ok)throw Error('sync_unavailable');const body=await response.text();if(body.length>4096)throw Error('sync_unavailable');const data=JSON.parse(body);
+  if(!data||Object.keys(data).sort().join(',')!=='ok,services,trip,v'||data.v!==1||data.ok!==true||data.trip!==tripKey||!data.services||Object.keys(data.services).sort().join(',')!=='dinner,expenses,lunch,quiz'||!appSyncServices.every(service=>typeof data.services[service]==='boolean'))throw Error('sync_unavailable');
+  state.verified=data.services;state.legacy404=false;state.error=false;for(const service of appSyncServices)if(data.services[service])state.active.add(service);
+  appSyncState(tripKey);try{for(const service of state.active)localStorage.setItem('emilie-app-sync:v1:'+tripKey+':'+service,'1');localStorage.setItem('emilie-app-sync:v1:'+tripKey,JSON.stringify([...state.active]));}catch{}
+ }catch{state.error=true;state.legacy404=false;state.verified=null;}finally{state.checked=Date.now();}return state;})();const job=state.job;job.finally(()=>{if(state.job===job)state.job=null;});return job;
+}
+function appSyncEndpoint(tripKey,service,legacy){const state=appSyncState(tripKey);return state.active.has(service)||state.error||!state.verified&&!state.legacy404?appSyncRoute(tripKey,service):legacy||'';}
+async function resolveAppSyncEndpoint(tripKey,service,legacy){await discoverAppSync(tripKey);const state=appSyncState(tripKey);if(state.active.has(service))return appSyncRoute(tripKey,service);if(state.error||!state.verified&&!state.legacy404)throw Error('sync_unavailable');return legacy||'';}
 const tripFeedStates=new Map();
 function tripFeedContext(){
  const endpoint=tripData?.sections.overview?.dataFeed?.endpoint;
@@ -2410,8 +2434,25 @@ async function refreshTripFeed(force=false){
 function refreshSharedData(force=false){
  if(document.hidden)return;
  refreshTripFeed(force);
- quizSyncRefresh();
- for(const day of trip??[])for(const meal of ['lunch','dinner']){const dinner=tripData.sections.route?.[day.date]?.[meal];if(dinner&&tripData.sections.overview?.[meal+'Voting'])syncDinnerVotes(dinner,day.date);}
+ discoverAppSync(activeTrip.key,{force}).then(()=>{
+  quizSyncRefresh();
+  for(const day of trip??[])for(const meal of ['lunch','dinner']){const dinner=tripData.sections.route?.[day.date]?.[meal];if(dinner)syncDinnerVotes(dinner,day.date);}
+  if(view==='expenses')expenseController?.refreshShared?.();
+ });
+}
+let appResultPollJob=null;
+async function pollAppResults(){
+ if(document.hidden||appResultPollJob||!activeTrip?.key)return;
+ const tripKey=activeTrip.key,state=appSyncState(tripKey),tasks=[];
+ if(view==='expenses'&&state.active.has('expenses')&&expenseController){const controller=expenseController;tasks.push(()=>view==='expenses'&&expenseController===controller?controller.refreshShared?.():undefined);}
+ if(state.active.has('quiz')&&document.getElementById('trip-quiz-dialog')?.open)tasks.push(()=>document.getElementById('trip-quiz-dialog')?.open?quizSyncRefresh():undefined);
+ if(view==='day'){
+  const day=trip?.[selectedDay],route=tripData.sections.route?.[day?.date];
+  for(const meal of ['lunch','dinner'])if(state.active.has(meal)&&route?.[meal])tasks.push(()=>view==='day'&&trip?.[selectedDay]?.date===day.date?syncDinnerVotes(route[meal],day.date):undefined);
+ }
+ if(!tasks.length)return;
+ const job=Promise.allSettled(tasks.map(run=>Promise.resolve().then(()=>!document.hidden&&activeTrip.key===tripKey?run():undefined)));appResultPollJob=job;
+ try{await job;}finally{if(appResultPollJob===job)appResultPollJob=null;}
 }
 function snapshotAge(value,now=Date.now()){
  const elapsed=now-Date.parse(value);
@@ -3060,9 +3101,9 @@ function quizLaunch({compact=false}={}){
 function quizScore(quiz,state){return quiz.questions.reduce((score,question,index)=>score+(state.checked[index]&&state.answers[index]===question.answer?1:0),0);}
 const tripQuizSync=new Map(),tripQuizOutbox=new Map(),tripQuizSyncTimers=new Map(),tripQuizSyncJobs=new Map(),tripQuizSyncRefreshes=new Map();
 function quizSyncContext(){
- const endpoint=tripData.sections.overview?.quiz?.sync?.endpoint;
- if(typeof endpoint!=='string'||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/.test(endpoint))return null;
- return {trip:activeTrip.key,endpoint,players:quizPlayers().filter(player=>player.id!=='device').map(player=>player.id),quizzes:quizVersions(true)};
+ const configured=tripData.sections.overview?.quiz?.sync?.endpoint,legacy=typeof configured==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/.test(configured)?configured:'';
+ const endpoint=appSyncEndpoint(activeTrip.key,'quiz',legacy);if(!endpoint)return null;
+ return {trip:activeTrip.key,endpoint,legacyEndpoint:legacy,players:quizPlayers().filter(player=>player.id!=='device').map(player=>player.id),quizzes:quizVersions(true)};
 }
 function quizSyncBox(context){
  const signature=context.endpoint+JSON.stringify(context.quizzes.map(quiz=>[quiz.id,quizFingerprint(quiz)]))+JSON.stringify(context.players);
@@ -3120,7 +3161,7 @@ function quizSyncDecode(data,context,payload,hash){
 async function quizSyncRequest(context,payload){
  const timeoutMs=60000,controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
  try{
-  const endpoint=new URL(context.endpoint);
+  const resolved=await resolveAppSyncEndpoint(context.trip,'quiz',context.legacyEndpoint??context.endpoint);if(!resolved)throw Error('sync_unavailable');const endpoint=new URL(resolved);
   let hash;
   if(payload){
    if(!globalThis.crypto?.subtle)throw Error('sync_unavailable');
@@ -3484,10 +3525,26 @@ function expenses(){
  selectView('expenses');
  if(map){map.remove();map=null;}
  todayPanel.hidden=true;dateNav.hidden=true;dayHeading.hidden=true;
- if(expenseController){expenseController.refresh();return;}
+ if(expenseController){expenseController.refresh();expenseController.refreshShared?.();return;}
  panel.innerHTML='<div id="expense-root"></div>';
  const settings=tripData.sections.overview?.sharedExpenses??{};
- expenseController=globalThis.createExpenseUI({root:document.getElementById('expense-root'),tripId:activeTrip.key,people:profileParticipants(),tripParticipants:true,currencies:currentTripExpenseCurrencies(),currency:'SGD',endpoint:settings.endpoint,familyShared:Boolean(settings.endpoint),local,profile:userProfile,identity:(id,name,settings)=>travellerIdentity(id,name,undefined,settings)});
+ const root=document.getElementById('expense-root'),tripKey=activeTrip.key;let inner=null,cancelled=false,job=null,failed=false;
+ const pending=()=>{root.innerHTML='<section class="expenses-view"><h2>'+local('Expenses','分账')+'</h2><p role="status">'+local('Connecting shared expenses…','正在连接共享分账…')+'</p></section>';};
+ const unavailable=()=>{root.innerHTML='<section class="expenses-view"><h2>'+local('Expenses','分账')+'</h2><p role="status">'+local('Shared expenses cannot connect. Retry; no device ledger will be used.','共享分账无法连接，请重试，不会改用设备账本。')+'</p><button type="button" data-expense-bootstrap-retry>'+local('Retry','重试')+'</button></section>';};
+ const connect=async(force=false)=>{
+  if(cancelled||job)return job;failed=false;pending();
+  job=(async()=>{try{
+   if(force)await discoverAppSync(tripKey,{force:true});
+   // A configured route is also the durable queue namespace. Its remote resolver
+   // still waits for discovery; cached device work can open while offline.
+   const candidate=settings.endpoint||(appSyncState(tripKey).active.has('expenses')?appSyncRoute(tripKey,'expenses'):''),endpoint=candidate||await resolveAppSyncEndpoint(tripKey,'expenses',settings.endpoint);
+   if(cancelled||!root.isConnected)return;
+   inner=globalThis.createExpenseUI({root,tripId:tripKey,people:profileParticipants(),tripParticipants:true,currencies:currentTripExpenseCurrencies(),currency:'SGD',endpoint,queueEndpoint:settings.endpoint||endpoint,refreshOnMount:true,familyShared:Boolean(endpoint),sourceLabel:()=>appSyncState(tripKey).active.has('expenses')?'app':'sheet',resolveSharedEndpoint:()=>resolveAppSyncEndpoint(tripKey,'expenses',settings.endpoint),local,profile:userProfile,identity:(id,name,settings)=>travellerIdentity(id,name,undefined,settings)});
+  }catch{failed=true;if(!cancelled&&root.isConnected)unavailable();}})();
+  const current=job;current.finally(()=>{if(job===current)job=null;});return current;
+ };
+ const retry=event=>{if(event.target.closest('[data-expense-bootstrap-retry]'))connect(true);};root.addEventListener('click',retry);
+ expenseController={refresh(){if(inner)inner.refresh();else if(!job){if(failed)unavailable();else pending();}},refreshShared(){return inner?inner.refreshShared?.():connect();},destroy(){cancelled=true;inner?.destroy();root.removeEventListener('click',retry);}};connect();
 }
 function overview(){
  selectView('overview');
@@ -3622,11 +3679,11 @@ function dinnerVoteContext(dinner,date){
  if(!dinner||!/^\d{4}-\d\d-\d\d$/.test(date??'')||!players.length)return null;
  const choices=[...new Set(dinner.groups.flatMap(([,places])=>places.map(dinnerChoice)))],fingerprint=foodFingerprint(choices,dinner.meal);
  if(new Set(choices).size!==choices.length)return null;
- const endpoint=tripData.sections.overview?.[dinner.meal==='lunch'?'lunchVoting':'dinnerVoting']?.endpoint??'',key=JSON.stringify([activeTrip.key,date,fingerprint,endpoint]);
+ const legacyEndpoint=tripData.sections.overview?.[dinner.meal==='lunch'?'lunchVoting':'dinnerVoting']?.endpoint??'',endpoint=appSyncEndpoint(activeTrip.key,dinner.meal==='lunch'?'lunch':'dinner',legacyEndpoint),key=JSON.stringify([activeTrip.key,date,fingerprint,endpoint]);
  let state=dinnerVoteStates.get(key);
  if(!state){
   state={records:{},pending:null,pendingIntents:null,intents:{},loaded:!endpoint,busy:false,error:'',storage:true};
-  try{const saved=JSON.parse(localStorage.getItem('emilie-dinner:v1:'+key)||'null');
+  try{const legacyKey=JSON.stringify([activeTrip.key,date,fingerprint,legacyEndpoint]),saved=(endpoint!==legacyEndpoint?dinnerVoteStates.get(legacyKey):null)||JSON.parse(localStorage.getItem('emilie-dinner:v1:'+key)||(endpoint!==legacyEndpoint?localStorage.getItem('emilie-dinner:v1:'+legacyKey):null)||'null');
    if(!endpoint&&saved?.records)for(const [player,row]of Object.entries(saved.records))if(players.some(p=>p.id===player)&&dinnerSelections(row.choice).every(id=>choices.includes(id))&&new Set(dinnerSelections(row.choice)).size===dinnerSelections(row.choice).length&&Number.isSafeInteger(row.revision)&&row.revision>0)state.records[player]={choice:dinnerSelections(row.choice),revision:row.revision};
    const p=saved?.pending;if(endpoint&&(p?.v===1||p?.v===2)&&p.trip===activeTrip.key&&p.date===date&&p.fingerprint===fingerprint&&players.some(person=>person.id===p.player)&&dinnerSelections(p.choice).every(id=>choices.includes(id))&&new Set(dinnerSelections(p.choice)).size===dinnerSelections(p.choice).length&&Number.isSafeInteger(p.before)&&p.before>=0&&/^[A-Za-z0-9-]{16,80}$/.test(p.request))state.pending={v:p.v,trip:p.trip,date,player:p.player,fingerprint,choice:p.choice,before:p.before,request:p.request};
    if(endpoint&&saved?.intents&&typeof saved.intents==='object'&&!Array.isArray(saved.intents))for(const [player,intent]of Object.entries(saved.intents)){
@@ -3637,7 +3694,7 @@ function dinnerVoteContext(dinner,date){
   dinnerVoteStates.set(key,state);
  }
  const player=userProfile();
- return {meal:dinner.meal??'dinner',trip:activeTrip.key,date,players,choices,fingerprint,endpoint,key,state,player:players.some(p=>p.id===player)?player:''};
+ return {meal:dinner.meal??'dinner',trip:activeTrip.key,date,players,choices,fingerprint,endpoint,legacyEndpoint,key,state,player:players.some(p=>p.id===player)?player:''};
 }
 function dinnerPersist(context){try{localStorage.setItem('emilie-dinner:v1:'+context.key,JSON.stringify({records:context.endpoint?{}:context.state.records,pending:context.state.pending,pendingIntents:context.state.pendingIntents,intents:context.state.intents}));}catch{context.state.storage=false;}}
 function dinnerDesired(context,player=context.player){
@@ -3665,9 +3722,9 @@ function dinnerReply(reply,c,request){
 }
 async function dinnerTransport(c,body){
  const timeoutMs=60000;
- const url=new URL(c.endpoint);url.searchParams.set('v','2');url.searchParams.set('trip',c.trip);url.searchParams.set('meal',c.meal);
+ const resolved=await resolveAppSyncEndpoint(c.trip,c.meal,c.legacyEndpoint??c.endpoint);if(!resolved)throw Error('offline');const url=new URL(resolved);url.searchParams.set('v','2');url.searchParams.set('trip',c.trip);url.searchParams.set('meal',c.meal);
  if(body?.meal!==undefined&&body.meal!==c.meal)throw Error('invalid_reply');
- const response=await fetch(body?c.endpoint:url.href,{method:body?'POST':'GET',mode:'cors',credentials:'omit',signal:AbortSignal.timeout(timeoutMs),...(body?{headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,meal:c.meal})}:{})});
+ const response=await fetch(body?resolved:url.href,{method:body?'POST':'GET',mode:'cors',credentials:'omit',signal:AbortSignal.timeout(timeoutMs),...(body?{headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,meal:c.meal})}:{})});
  if(!response.ok||response.type==='opaque')throw Error('offline');const reply=await response.json();
  if(reply?.ok===false)throw Error(['revision_conflict','source_changed','request_conflict'].includes(reply.error)?reply.error:'offline');return reply;
 }
@@ -4801,6 +4858,7 @@ function init(){
   document.getElementById('language').addEventListener('click',changeLanguage);
   setInterval(()=>updateSnapshotAge(),60000);
   setInterval(()=>refreshSharedData(),60000);
+  setInterval(()=>pollAppResults(),5000);
   window.addEventListener?.('focus',()=>refreshSharedData());
   window.addEventListener?.('online',()=>refreshSharedData(true));
   document.addEventListener('close',()=>{const c=tripFeedContext();if(c?.state.pending)applyTripFeed(c,c.state.pending);},true);
@@ -4808,7 +4866,7 @@ function init(){
   loadScheduleOptions();
   refreshSharedData(true);
   const expenseEndpoint=tripData.sections.overview?.sharedExpenses?.endpoint;
-  if(expenseEndpoint)globalThis.createExpenseUI.sharedAdapter({tripId:activeTrip.key,endpoint:expenseEndpoint,profile:userProfile}).load().catch(()=>{});
+  if(expenseEndpoint){const tripKey=activeTrip.key;globalThis.createExpenseUI.sharedAdapter({tripId:tripKey,endpoint:expenseEndpoint,queueEndpoint:expenseEndpoint,resolveSharedEndpoint:()=>resolveAppSyncEndpoint(tripKey,'expenses',expenseEndpoint),profile:userProfile}).load().catch(()=>{});}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateSnapshotAge();refreshSharedData();}});
   const popup=document.querySelector('#trip-menu .popup');
   popup.addEventListener('error',participantImageFallback,true);

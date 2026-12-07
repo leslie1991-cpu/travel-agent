@@ -94,7 +94,7 @@ function runRegressionTest(file, { quiet = false, index, total } = {}) {
 async function main({ report } = {}) {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
   if (!process.argv.includes('--preview')) {
-    const tests = fs.readdirSync(path.join(root, 'tests')).filter(file => /^test-.*\.cjs$/.test(file)).sort();
+    const tests = fs.readdirSync(path.join(root, 'tests')).filter(file => /^test-.*\.(?:cjs|mjs)$/.test(file)).sort();
     assert.ok(tests.length, 'Regression suite must discover tests');
     if (report) report.discoveredTests = tests.length;
     for (const [index, test] of tests.entries()) {

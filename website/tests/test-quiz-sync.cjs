@@ -95,18 +95,19 @@ delete server.tableConfig_;tripProperties=JSON.stringify({example:'syntheticWork
 tabs.get('Quiz Results').rows=[HEADER.slice()];writes.length=0;
 const template=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),script=template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n');
 let offline=false,invalidResponse=false,replyOverride=null,holdNext=null,requests=[];
-function browser(store=new Map(),input=source){
+function browser(store=new Map(),input=source,appServices=null){
  const element=()=>({open:false,addEventListener(){},querySelectorAll:()=>[],classList:{add(){},toggle(){}}});
  const document={documentElement:{lang:'en'},getElementById:element,querySelectorAll:()=>[],querySelector:element};
  const localStorage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value)),removeItem:key=>store.delete(key)};
  let timer=0,clock=0;const timers=new Map();
- const context=vm.createContext({document,localStorage,URL,URLSearchParams,Intl,Date,AbortController,AbortSignal,Map,crypto:{randomUUID:()=>crypto.randomUUID(),subtle:crypto.webcrypto.subtle},TextEncoder,Uint8Array,setTimeout:(fn,ms)=>{timers.set(++timer,{fn,ms,at:clock+ms});return timer;},clearTimeout:id=>timers.delete(id),window:{matchMedia:()=>({matches:false})},fetch:async(url,options)=>{
+ const context=vm.createContext({document,location:{origin:'https://synthetic.invalid'},localStorage,URL,URLSearchParams,Intl,Date,AbortController,AbortSignal,Map,crypto:{randomUUID:()=>crypto.randomUUID(),subtle:crypto.webcrypto.subtle},TextEncoder,Uint8Array,setTimeout:(fn,ms)=>{timers.set(++timer,{fn,ms,at:clock+ms});return timer;},clearTimeout:id=>timers.delete(id),window:{matchMedia:()=>({matches:false})},fetch:async(url,options)=>{
+  if(new URL(url).pathname==='/api/sync/config')return appServices?{ok:true,status:200,text:async()=>JSON.stringify({v:1,ok:true,trip:'example',services:{expenses:false,quiz:false,lunch:false,dinner:false,...appServices}})}:{ok:false,status:404};
   if(offline)throw Error('Offline');assert.equal(options.mode,'cors');assert.equal(options.credentials,'omit');assert.notEqual(options.mode,'no-cors');requests.push({url,options});
   const output=replyOverride ? replyOverride(options) : options.method==='POST'?response(server.doPost({postData:{contents:options.body}})):response(server.doGet({parameter:Object.fromEntries(new URL(url).searchParams)}));
   if(holdNext){const gate=holdNext;holdNext=null;gate.started();await gate.wait;}
   return {ok:true,type:'cors',json:async()=>invalidResponse?{v:1,ok:true,trip:'example',rows:[{player:'unknown',quiz:'theme-0',best:999}]}:output};
  }});
- vm.runInContext(script,context);context.sourceTrip=input;vm.runInContext("tripData=sourceTrip;trip=sourceTrip.days;activeTrip={key:'example'};",context);
+ vm.runInContext(script,context);if(!appServices)vm.runInContext("Object.assign(appSyncState('example'),{legacy404:true,checked:Date.now()});",context);context.sourceTrip=input;vm.runInContext("tripData=sourceTrip;trip=sourceTrip.days;activeTrip={key:'example'};",context);
  context.store=store;context.timers=timers;context.advanceTime=ms=>{
   const end=clock+ms;
   while(true){const next=[...timers].filter(([,item])=>item.at<=end).sort(([,a],[,b])=>a.at-b.at)[0];if(!next)break;const[id,item]=next;clock=item.at;timers.delete(id);item.fn();}
@@ -292,6 +293,9 @@ async function main(){
  assert.match(failedFast.quizStorageNote(),/Sync unavailable/);
  assert.ok([...failedFast.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')));
  replyOverride=null;
+ const app=browser(new Map(),source,{quiz:true});await app.discoverAppSync('example');const appBefore=requests.length;choose(app,'beta');answer(app);await app.quizSyncRefresh();
+ assert.ok(requests.slice(appBefore).some(r=>r.options.method==='POST'),'D1 routing retains the existing quiz save protocol');assert.ok(requests.slice(appBefore).every(r=>new URL(r.url).origin==='https://synthetic.invalid'&&new URL(r.url).pathname==='/api/trips/example/quiz'));
+ app.fetch=async(url)=>{assert.equal(new URL(url).pathname,'/api/sync/config');return {ok:false,status:404};};await app.discoverAppSync('example',{force:true});assert.equal(app.quizSyncContext().endpoint,'https://synthetic.invalid/api/trips/example/quiz','Known app quiz never returns to legacy after404');
  const frozen=JSON.stringify(source);await otherPhone.quizSyncRefresh();assert.equal(JSON.stringify(source),frozen,'No itinerary/config data is modified by sync');
  assert.ok(writes.every(([name,r,c,n,m])=>name==='Quiz Results'&&r>=2&&c===1&&n===1&&m===11));
  console.log('Quiz sync passed: strict endpoint/schema and payloads, server scoring, fixed-tab writes, idempotency/locks, shared progress/completion/rankings, bounded delayed-response transport, persisted-before-timeout exact ACK replay, durable offline retry, stale-source guard and local-only fallback. Actual Google deployment/CORS/browser validation remains required.');

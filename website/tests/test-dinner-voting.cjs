@@ -50,16 +50,17 @@ const beforeSetup=JSON.stringify(tabs.get('Dinner Votes').rows);server.setupDinn
 tabs.get('Dinner Votes').rows=[headers.slice()];writes.length=0;
 const template=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),script=template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n');
 let offline=false,loseReply=false,invalidReply=false,holdPost=null;
-function browser(store=new Map(),input=trip){
- const nodes=new Map(),element=id=>{if(!nodes.has(id))nodes.set(id,{listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},querySelector:()=>null,querySelectorAll:()=>[],classList:{add(){},toggle(){}}});return nodes.get(id);};
+function browser(store=new Map(),input=trip,appServices=null){
+ const calls=[],nodes=new Map(),element=id=>{if(!nodes.has(id))nodes.set(id,{listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},querySelector:()=>null,querySelectorAll:()=>[],classList:{add(){},toggle(){}}});return nodes.get(id);};
  const document={documentElement:{lang:'en'},getElementById:element,querySelector:()=>null,querySelectorAll:()=>[]};
- const ctx=vm.createContext({document,URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,crypto:{randomUUID:()=>crypto.randomUUID()},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},fetch:async(url,options)=>{
-  assert.equal(options.credentials,'omit');assert.equal(options.mode,'cors');if(offline)throw Error('Offline');
+ const ctx=vm.createContext({document,location:{origin:'https://synthetic.invalid'},URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,crypto:{randomUUID:()=>crypto.randomUUID()},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},fetch:async(url,options)=>{
+  if(new URL(url).pathname==='/api/sync/config')return appServices?{ok:true,status:200,text:async()=>JSON.stringify({v:1,ok:true,trip:'example',services:{expenses:false,quiz:false,lunch:false,dinner:false,...appServices}})}:{ok:false,status:404};
+  calls.push({url,options});assert.equal(options.credentials,'omit');assert.equal(options.mode,'cors');if(offline)throw Error('Offline');
   if(options.method==='POST'&&holdPost){const gate=holdPost;holdPost=null;gate.started();await gate.wait;}
   const result=options.method==='POST'?post(JSON.parse(options.body)):decode(server.doGet({parameter:Object.fromEntries(new URL(url).searchParams)}));if(options.method==='POST'&&loseReply){loseReply=false;throw Error('Reply lost after save');}
   return {ok:true,type:'cors',json:async()=>invalidReply?{v:1,ok:true,trip:'wrong',catalog:[],votes:[]}:result};
  }});
- vm.runInContext(script,ctx);ctx.fixture=copy(input);vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",ctx);ctx.dinner=ctx.fixture.sections.route[date].dinner;ctx.store=store;return ctx;
+ vm.runInContext(script,ctx);if(!appServices)vm.runInContext("Object.assign(appSyncState('example'),{legacy404:true,checked:Date.now()});",ctx);ctx.fixture=copy(input);vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",ctx);ctx.dinner=ctx.fixture.sections.route[date].dinner;ctx.store=store;ctx.calls=calls;return ctx;
 }
 async function main(){
  const a=browser(),b=browser();a.store.set('emilie-profile:v1','alpha');b.store.set('emilie-profile:v1','beta');
@@ -247,6 +248,10 @@ async function main(){
  assert.throws(()=>server.dWithMeal_('lunch',()=>{throw Error('synthetic failure');}),/synthetic failure/);assert.equal(server.dMeal(),'dinner');
  serviceMeal='lunch';assert.equal(get().catalog[0].fingerprint,lunchCatalog.catalog[0].fingerprint,'Legacy lunch profile still handles omitted meal');serviceMeal=null;
  serviceMeal='breakfast';assert.equal(get().error,'not_configured');serviceMeal=null;
- console.log('Lunch and dinner voting passed: strict schema/export, separate fixed-tab writes, multi-cuisine selections/independent withdrawal, source identities, two-device totals, offline/reload/unknown-save retries, conflict rejection, safe replies, local fallback, bilingual existing dinner content and privacy boundaries. Google/browser activation remains unverified.');
+ const app=browser(new Map(),sharedTrip,{lunch:true,dinner:true});await app.discoverAppSync('example');app.store.set('emilie-profile:v1','alpha');const appLunch=app.fixture.sections.route[date].lunch;await app.syncDinnerVotes(appLunch,date);await app.syncDinnerVotes(app.dinner,date);await app.castDinnerVote(appLunch,date,choice);await app.castDinnerVote(app.dinner,date,choice);
+ assert.ok(app.calls.some(c=>c.options.method==='POST'));assert.ok(app.calls.every(c=>new URL(c.url).origin==='https://synthetic.invalid'&&['/api/trips/example/votes/lunch','/api/trips/example/votes/dinner'].includes(new URL(c.url).pathname)),'Both meals use their own same-origin authority');
+ const services={lunch:false},transition=browser(new Map(),sharedTrip,services);await transition.discoverAppSync('example');transition.store.set('emilie-profile:v1','alpha');const transitionalLunch=transition.fixture.sections.route[date].lunch;await transition.syncDinnerVotes(transitionalLunch,date);loseReply=true;await transition.castDinnerVote(transitionalLunch,date,choice);const pending=transition.dinnerVoteContext(transitionalLunch,date).state.pending;assert.ok(pending);
+ transition.localStorage.getItem=()=>{throw Error('Storage blocked');};transition.localStorage.setItem=()=>{throw Error('Storage blocked');};services.lunch=true;await transition.discoverAppSync('example',{force:true});const switched=transition.dinnerVoteContext(transitionalLunch,date);assert.equal(switched.state.pending.request,pending.request,'Activation keeps the same pending request even without persistent storage');await transition.syncDinnerVotes(transitionalLunch,date);assert.equal(transition.calls.at(-1).options.method,'POST');assert.equal(new URL(transition.calls.at(-1).url).pathname,'/api/trips/example/votes/lunch');assert.equal(JSON.parse(transition.calls.at(-1).options.body).request,pending.request);
+ console.log('Lunch and dinner voting passed: strict schema/export, separate fixed-tab writes, multi-cuisine selections/independent withdrawal, source identities, two-device totals, offline/reload/unknown-save retries, conflict rejection, safe replies, local fallback, D1 routes/pending transition, bilingual existing dinner content and privacy boundaries. Google/browser activation remains unverified.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
