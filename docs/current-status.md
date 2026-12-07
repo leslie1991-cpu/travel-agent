@@ -1,5 +1,49 @@
 # Current integration status
 
+## Shared Expenses tab and family-link sync, 7 December 2026
+
+Leslie requested shared expense saving in a **Shared Expenses** tab on each
+normal trip workbook and explicitly accepted the family-link access model
+("its notihng donficential"). This supersedes the private/authenticated-only
+design for this new route. The legacy authenticated service remains separate
+with its identity/ACL checks intact. Expense sharing never writes Booking
+finance, itinerary, source feeds or existing result tabs.
+
+Feature lane `feat/trip-card-rate-capture`, based on314b0f6, owns the expense
+service/storage, public sync adapter, UI wiring, package builders, scoped tests
+and expense contracts. New family package uses a fixed server-owned mapping
+from Registry trip IDs/workbooks and prepared participant IDs. Only missing or
+empty Shared Expenses tabs initialize; malformed/nonempty data is preserved.
+Locking, revision checks, exact read-back and same-ID replay protect saves.
+Anonymous audits explicitly say family-link/self-reported profile. No Google
+login is implied. Shared failures do not fall back to device saving.
+
+Existing device history can explicitly move into an empty remote ledger.
+The exact snapshot/ID is persisted before POST, import metadata survives later
+edits, and the client verifies the migration ID/SHA-256 receipt. Original device
+data remains. Personal defaults remain per-profile/trip on the device. Refresh
+loads other devices' changes; no automatic polling is claimed.
+
+Node24:124DOM workflows,67engine checks,49storage checks,37family backend/client
+checks,17adapter checks and family package/legacy service/schema/design/bilingual
+checks pass. Independent review reproduced a delayed-refresh race and missing
+import receipt; both were fixed and regression-covered. No rendered browser
+claim under Leslie's no-agents-with-eyes instruction.
+
+**Activation pending.** No normal trip workbook, Google project or production
+website was changed in this build. Before live writes the release owner must
+reserve the fixed new-tab/config ranges, resolve current Registry mappings,
+upload/deploy the family package, verify anonymous/CORS/read-back and set each
+trip's reviewed `overview.sharedExpenses.endpoint`. Preserve source baselines
+and all existing finance/history. Do not test with fabricated real-trip expenses.
+Actual two-device save and published-client verification remain separate.
+
+Attempts to notify owner continuation01a23fa3-ed43-7261-83f8-245d078607ac
+failed with active-writer errors; `codex queue` also rejected an injected
+`--sandbox` option. No delivered handoff or ownership delegation is claimed.
+Concrete activation instructions are in shared-expenses-service.md; the
+feature commit is intended for the owner's existing PR15 integration lane.
+
 ## Personal trip expense defaults, 6 December 2026
 
 Leslie requested a separate Settings button to reduce repeated expense entry,

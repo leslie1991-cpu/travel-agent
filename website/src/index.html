@@ -2970,7 +2970,7 @@ function expenses(){
  if(expenseController){expenseController.refresh();return;}
  panel.innerHTML='<div id="expense-root"></div>';
  const settings=tripData.sections.overview?.sharedExpenses??{};
- expenseController=globalThis.createExpenseUI({root:document.getElementById('expense-root'),tripId:activeTrip.key,people:profileParticipants(),tripParticipants:true,currencies:currentTripExpenseCurrencies(),currency:'SGD',endpoint:settings.endpoint,local,profile:userProfile,identity:(id,name)=>travellerIdentity(id,name)});
+ expenseController=globalThis.createExpenseUI({root:document.getElementById('expense-root'),tripId:activeTrip.key,people:profileParticipants(),tripParticipants:true,currencies:currentTripExpenseCurrencies(),currency:'SGD',endpoint:settings.endpoint,familyShared:Boolean(settings.endpoint),local,profile:userProfile,identity:(id,name)=>travellerIdentity(id,name)});
 }
 function overview(){
  selectView('overview');

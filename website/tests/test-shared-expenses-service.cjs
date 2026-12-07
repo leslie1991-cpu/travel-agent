@@ -42,7 +42,7 @@ const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../shared-expense
 assert.equal(manifest.webapp.executeAs,'USER_ACCESSING');
 assert.equal(manifest.webapp.access,'ANYONE');
 assert.equal(manifest.exceptionLogging,'NONE');
-assert.deepEqual(manifest.oauthScopes,['https://www.googleapis.com/auth/drive','https://www.googleapis.com/auth/userinfo.email']);
+assert.deepEqual(manifest.oauthScopes,['https://www.googleapis.com/auth/drive','https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/userinfo.email']);
 assert.doesNotMatch(service,/SpreadsheetApp|Sheets\.|UrlFetchApp|setSharing|addEditor|addViewer|createFile|console\.|Logger\./);
 
 {
@@ -174,7 +174,7 @@ for(const actor of ['editor@example.invalid','organizer@example.invalid']){
    assert.ok(Object.values(generated.balances(foreign,'SGD').people).every(p=>p.paid===0&&p.share===0));
   }
   const html=fs.readFileSync(path.join(output,'Expenses.html'),'utf8');assert.match(html,/google\.script\.run/);assert.match(html,/readOnly:context\.role==='viewer'/);assert.match(html,/importRates:context\.role==='organizer'\?quotes=>call\('importExpenseRates',context\.tripId,quotes\):undefined/);assert.match(html,/\/\* Shared expenses \*\//);assert.doesNotMatch(html,/private-expense-ledger-00001|organizer@example.invalid/);
-  assert.equal(fs.readdirSync(output).length,6);
+  assert.equal(fs.readdirSync(output).length,7);
  }finally{fs.rmSync(output,{recursive:true,force:true});}
 }
 console.log('Shared expense service: Google identity/ACLs, role scope, private fixed-file storage, conflict/replay, lock, read-back and no public financial export checks passed.');

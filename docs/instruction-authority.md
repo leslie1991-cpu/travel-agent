@@ -57,7 +57,7 @@ receipt, loyalty and other private metadata; preserve them privately in source.
 | Dinner service | Fixed Dinner Votes tab, reversible preferences | Separate deployed service; preferences are not bookings |
 | Lunch service | Fixed Lunch Votes tab, isolated meal profile | Separate deployment/configuration; never reuse dinner storage |
 | Default owner editor | Fixed Schedule Requests review queue | Real Google identities for Leslie/Emily; requests are not applied changes |
-| Shared expenses | Separate private Drive JSON ledger per trip; no existing finance-query writes | Google user-executed service, per-trip roles, private fixed file, acknowledged revision-safe save/read-back and two-browser verification |
+| Shared expenses | Fixed Shared Expenses tab in each registered trip workbook; no existing finance-query writes | Family-link service explicitly authorized by Leslie, revision-safe acknowledged save/read-back; legacy Google-authenticated private service remains separate |
 | Optional immediate editor | Narrow coordinated source/history transactions under the scheduling contracts | Disabled until verified constraints, authenticated coordinated writes, Google/read-back and browser checks pass |
 
 See [quiz sync](quiz-results-sync.md), [food voting](dinner-voting.md),

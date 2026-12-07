@@ -542,7 +542,7 @@ async function main() {
 function renderPages(data, template) {
   // Inline the shared expense modules so published trip pages remain self-contained.
   if (template.includes('/*EXPENSE_BUNDLE*/')) template = template.replace('/*EXPENSE_BUNDLE*/', () =>
-    ['expense-rates.js', 'shared-expenses.js', 'shared-expenses-ui.js'].map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n'));
+    ['expense-rates.js', 'shared-expenses.js', 'shared-expenses-sync.js', 'shared-expenses-ui.js'].map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n'));
   assert.ok(template.includes('<!--TRIP_LINKS-->') && template.includes('<!--TRIP_DATA-->') &&
     template.includes('<!--FALLBACK-->'), 'Missing page template placeholders');
   const json = JSON.stringify(data).replaceAll('<', '\\u003c');
