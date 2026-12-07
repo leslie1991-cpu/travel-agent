@@ -8,6 +8,7 @@
   "devDependencies": {
     "acorn": "8.15.0",
     "core-js-pure": "3.47.0",
+    "fake-indexeddb": "6.2.7",
     "jsdom": "26.1.0"
   }
 }

@@ -8,10 +8,13 @@ Every trip has an Expenses view in its hamburger menu, using the trip roster
 and SGD plus its supported foreign currency. It supports family grouping, equal/percentage/
 exact/weighted allocation, multiple payers, refunds and consolidated repayments.
 Unconfigured trips use labelled device storage with JSON backup export/import.
-Configured trips load/save the ledger in their normal workbook's **Shared Expenses**
-tab through the family link, without another Google sign-in. Existing device
+Configured trips save changes immediately to IndexedDB on the device, then sync
+automatically after a short pause to their normal workbook's **Shared Expenses**
+tab through the family link, without another Google sign-in. The compact status
+distinguishes Saved on device from Saved to Sheets. Pending work resumes after
+reload/reconnect; the icon beside Add expense optionally syncs now. Existing device
 entries stay available for an explicit move into an empty shared ledger; the
-original backup remains. A failed shared save never silently becomes device-only.
+original backup remains. A failed sync preserves pending device entries for safe automatic retry and review.
 Currency
 balances retain original currency unless a saved rate and fee convert the
 expense into SGD settlement. The fee defaults to 3.25% and can be overridden.
@@ -21,7 +24,7 @@ use an explicitly labelled ECB estimate; manual and final rates stay fixed.
 Legacy card-average snapshots remain supported. See the
 [expense rates README](rate-sheet/README.md) for usage, fallback and maintenance.
 The ledger never changes the existing finance query.
-The importer embeds the rates, engine, sync and UI modules in each generated page;
+The importer embeds the rates, engine, remote sync, local queue and UI modules in each generated page;
 there are no additional hosted script dependencies. Settings keep personal trip
 defaults on this device and affect new entries only.
 

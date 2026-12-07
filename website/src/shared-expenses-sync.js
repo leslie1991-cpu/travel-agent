@@ -11,7 +11,7 @@ function createExpenseSync(options) {
  function byteLength(text){return typeof TextEncoder==='function'?new TextEncoder().encode(text).length:unescape(encodeURIComponent(text)).length;}
  function state(value,error){let validated;try{validated=api.validate(value);check(validated.tripId===tripId);}catch{throw Error(error);}return JSON.parse(JSON.stringify(validated));}
  function serialize(value,error){let body;try{body=JSON.stringify(value);check(typeof body==='string'&&byteLength(body)<=maxBytes,error);}catch{throw Error(error);}return body;}
- function selectedProfile(){const selected=typeof options.profile==='function'?options.profile():options.profile;return id(selected)&&latest?.people.some(person=>person.id===selected)?selected:undefined;}
+ function selectedProfile(context){const selected=context&&Object.prototype.hasOwnProperty.call(context,'profile')?context.profile:typeof options.profile==='function'?options.profile():options.profile;return id(selected)&&latest?.people.some(person=>person.id===selected)?selected:undefined;}
  function requestValid(request){check(exact(request,['id','revision','type','payload'])&&id(request.id)&&Number.isSafeInteger(request.revision)&&request.revision>=0&&typeof request.type==='string'&&['person','group','expense','void','refund','partial_void','payment','reverse','resolve_rate'].includes(request.type)&&request.payload&&typeof request.payload==='object'&&!Array.isArray(request.payload),'invalid');}
  function readContext(reply){
   const code=value=>typeof value==='string'&&/^[A-Z]{3}$/.test(value);check(code(reply.currency)&&Array.isArray(reply.currencies)&&reply.currencies.length>0&&reply.currencies.length<=12&&reply.currencies.every(code)&&new Set(reply.currencies).size===reply.currencies.length&&reply.currencies.includes('SGD')&&reply.currencies.includes(reply.currency));
@@ -41,8 +41,8 @@ function createExpenseSync(options) {
   }finally{if(timer!==undefined)clearTimeout(timer);}
  }
  async function load(){return adopt(await transport('GET'));}
- async function save(request){
-  requestValid(request);const savedRequest=JSON.parse(serialize(request,'invalid')),payload=JSON.stringify({type:savedRequest.type,payload:savedRequest.payload}),profile=selectedProfile();
+ async function save(request,context){
+  requestValid(request);const savedRequest=JSON.parse(serialize(request,'invalid')),payload=JSON.stringify({type:savedRequest.type,payload:savedRequest.payload}),profile=selectedProfile(context);
   const body=serialize({v:1,trip:tripId,...(profile?{profile}:{}),request:savedRequest},'invalid'),saved=await transport('POST',body);
   check(saved.requests.some(record=>record.id===savedRequest.id&&record.payload===payload),'save_unknown');return adopt(saved);
  }

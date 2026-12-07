@@ -890,8 +890,8 @@
 .expense-participant-grid .traveller-identity{min-width:0}
 .expense-participant-group>button{grid-column:1/-1}
 [data-split-total]{font-size:var(--text-support);font-weight:var(--weight-medium)}
-.expense-owes,.expense-sync:is([data-expense-sync=error],[data-expense-sync=unknown],[data-expense-sync=stale],[data-expense-sync=unavailable]){color:#ab3434}.expense-receives,.expense-sync[data-expense-sync=saved]{color:#216946}.expense-settled{color:var(--muted)}
-[data-theme=dark] .expense-owes,[data-theme=dark] .expense-sync:is([data-expense-sync=error],[data-expense-sync=unknown],[data-expense-sync=stale],[data-expense-sync=unavailable]){color:#ffaaa5}[data-theme=dark] .expense-receives,[data-theme=dark] .expense-sync[data-expense-sync=saved]{color:#8bd5aa}
+.expense-owes,.expense-sync:is([data-expense-sync=error],[data-expense-sync=unknown],[data-expense-sync=stale],[data-expense-sync=review],[data-expense-sync=unavailable]){color:#ab3434}.expense-receives,.expense-sync[data-expense-sync=saved]{color:#216946}.expense-settled{color:var(--muted)}
+[data-theme=dark] .expense-owes,[data-theme=dark] .expense-sync:is([data-expense-sync=error],[data-expense-sync=unknown],[data-expense-sync=stale],[data-expense-sync=review],[data-expense-sync=unavailable]){color:#ffaaa5}[data-theme=dark] .expense-receives,[data-theme=dark] .expense-sync[data-expense-sync=saved]{color:#8bd5aa}
 .expense-summary{background:linear-gradient(120deg,color-mix(in srgb,var(--primary) 9%,var(--card)),var(--card));border-inline-start:3px solid var(--primary);border-radius:14px;padding:12px 14px}
 .expense-summary strong{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .expense-fx{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:8px 10px;margin:6px 0}
@@ -4669,6 +4669,8 @@ function init(){
   document.addEventListener('close',()=>{const c=tripFeedContext();if(c?.state.pending)applyTripFeed(c,c.state.pending);},true);
   document.addEventListener('focusout',()=>queueMicrotask(()=>{const c=tripFeedContext();if(c?.state.pending)applyTripFeed(c,c.state.pending);}),true);
   refreshSharedData(true);
+  const expenseEndpoint=tripData.sections.overview?.sharedExpenses?.endpoint;
+  if(expenseEndpoint)globalThis.createExpenseUI.sharedAdapter({tripId:activeTrip.key,endpoint:expenseEndpoint,profile:userProfile}).load().catch(()=>{});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateSnapshotAge();refreshSharedData();}});
   const popup=document.querySelector('#trip-menu .popup');
   popup.addEventListener('error',participantImageFallback,true);

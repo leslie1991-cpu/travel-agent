@@ -33,6 +33,12 @@ await test('POST uses plain JSON and the exact caller request with optional rost
 await test('unrecognized profile ids are omitted and cannot become a different trip identity',async()=>{
  const server=backend(),client=adapter({profile:()=> 'not-in-roster',fetchImpl:server.fetchImpl});await client.load();await client.save(request());assert.equal(Object.hasOwn(JSON.parse(server.calls.at(-1).options.body),'profile'),false);
 });
+await test('delayed sends preserve their captured profile including an explicit guest',async()=>{
+ const server=backend(),client=adapter({profile:()=> 'blair',fetchImpl:server.fetchImpl});await client.load();
+ await client.save(request('captured',0),{profile:'alex'});assert.equal(JSON.parse(server.calls.at(-1).options.body).profile,'alex');
+ await client.save(request('guest',1),{profile:undefined});assert.equal(Object.hasOwn(JSON.parse(server.calls.at(-1).options.body),'profile'),false);
+ await client.save(request('current',2));assert.equal(JSON.parse(server.calls.at(-1).options.body).profile,'blair');
+});
 await test('two clients see the same backend, stale writes fail and reload permits an intentional new request',async()=>{
  const server=backend(),first=adapter({fetchImpl:server.fetchImpl}),second=adapter({fetchImpl:server.fetchImpl});assert.deepEqual(await first.load(),await second.load());await first.save(request('first',0));await assert.rejects(second.save(request('second',0)),/^Error: stale$/);assert.equal(server.state.expenses.length,1);const reloaded=await second.load();assert.equal(reloaded.revision,1);await second.save(request('second-after-reload',reloaded.revision));const final=await first.load();assert.equal(final.expenses.length,2);assert.equal(final.revision,2);
 });

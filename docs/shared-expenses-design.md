@@ -262,6 +262,119 @@ reverse repayments. Audits label the family link or self-reported profile;
 manual payer selection never impersonates an authenticated editor. The optional
 legacy authenticated service retains its organizer/editor/viewer roles.
 
+## Local save and automatic delayed sync
+
+**Client implementation contract, 7 December 2026.** Leslie requested fast
+everyday expense use with automatic Google Sheets sync after a short delay.
+This supersedes the earlier manual-sync proposal. The durable client queue
+replaces the per-save Google wait; publication and actual live verification are
+recorded separately in current status.
+
+### User flow
+
+- Open the last verified device-cached ledger immediately when available. Fetch
+  newer shared data asynchronously without discarding pending work. The first
+  uncached load still needs a network read; full offline page launch is not
+  promised by this design.
+- Save validates and commits the expense to transactional IndexedDB before the
+  dialog closes. Update rows, allocations and balances from that local change.
+  No Google read, write or FX lookup is awaited by the Save path. Local write
+  failure keeps the form open and never reports success.
+- Keep the existing compact refresh icon beside Add expense, with the translated
+  accessible action Sync to Sheets. Show one compact pending count/status rather
+  than adding a toolbar or repeated banners. Pending entries say Saved on this
+  device; only acknowledged entries say Synced to Sheets.
+- Allow consecutive additions and edits to never-sent changes immediately.
+  Automatic sync starts about three seconds after the latest local Save. Further
+  saves reset that short debounce, with a fifteen-second maximum wait from the
+  oldest eligible pending change while the page is active, so continual entry
+  does not indefinitely postpone sharing. These are scheduling targets, not
+  guarantees for throttled/background tabs. No Save awaits the sync operation.
+- Reopening or reloading restores pending work and resumes automatic sync after
+  restoring the queue and checking shared state. Resume on connection recovery
+  and return to the app too. The Refresh icon is an optional Sync now shortcut,
+  never a required step. It may bypass the debounce, not conflict/retry checks.
+- Each automatic or requested sync freezes its current eligible batch. Run it in
+  the background while browsing and independent additions remain available.
+  Changes saved during that batch are eligible for the next automatic cycle.
+  Coalesce timer/reload/online/focus/manual triggers behind one sender. An
+  in-flight entry is held for reconciliation before further edits to that entry.
+- Retry transient connectivity failures with bounded, capped backoff, pause while
+  offline, and resume when online. Do not repeatedly send a known conflict or
+  validation failure; retain it for review while allowing new local entry.
+  Closing the browser cannot be relied on to finish an upload. Persist every
+  intent/attempt before acknowledgement and resume safely on the next opening;
+  unloading must never be the only sync trigger.
+- A real concurrent edit keeps both versions for a compact review. An unrelated
+  expense addition should merge without asking the user to reload. Failed or
+  uncertain sync leaves entries intact and provides a bounded retry; it never
+  replaces the list with a connection-error screen.
+
+### Storage and correctness
+
+Use separate acknowledged shared state and pending intents, keyed by trip and
+service/configuration identity. Derive a local projection with the existing
+ledger engine. Keep legacy device entries/exports separate and preserve their
+explicit migration flow. No whole-device snapshot may overwrite the shared
+ledger, and endpoint changes must not redirect existing pending financial writes.
+Cache only the data needed for this approved device workflow; never credentials
+or tokens. Device persistence does not mean another device has received a change.
+
+Commit each local change atomically, coordinate multiple tabs, and allow one
+sender per trip. At dispatch persist an immutable request ID, payload, attempted
+server revision and originating profile. Keep uncertain attempts unchanged until
+an exact receipt confirms them. Never use projected local revisions as confirmed
+server revisions. Each acknowledged request advances the confirmed base before
+the next operation is dispatched.
+
+Coalesce repeated edits only while never sent, preserving their original shared
+conflict baseline. Ordered refunds, voids, reversals and repayments retain their
+financial meaning. Recheck affected records, family memberships and repayment
+balances against fresh shared state; do not blindly rebase a conflicting financial
+operation. Independent valid new additions can use the existing guarded retry.
+A conflicted draft stays available for review and cannot silently contribute an
+invalid settlement total. New independent local work stays available even when
+one uncertain request blocks the sender.
+
+All ledger mutations must follow the same delayed-sync queue, including family
+grouping, partial voids, repayments and rate resolution. Current resolveQuote
+calls during rate lookup/import/background refresh can write directly to Sheets;
+those paths must be routed through local intents or deferred before rollout.
+Quote reads can remain asynchronous and cached by network/currency/date. Preserve
+manual and finalized FX; failed lookups must not freeze an otherwise valid form.
+Capture the profile at local Save, rather than attributing a delayed change to
+whichever profile happens to be selected when syncing.
+
+Reuse PRISM's IndexedDB transaction/outbox pattern and Travel's existing pure
+ledger validation and exact-request idempotency. Keep the normal trip Sheets and
+family-link service initially; a backend/database migration is not required.
+
+### Acceptance before publication
+
+1. With Google delayed or unavailable after a verified load, add five expenses
+   consecutively; each survives local persistence and the form has no network
+   wait. Rows and provisional balances update before network sync; immediate
+   repeated submissions do not block behind Google or duplicate one local intent.
+2. Check the three-second idle schedule and fifteen-second maximum wait with a
+   controlled clock. Reload/reopen and restore pending work with correct trip/
+   service isolation, then resume automatically. Online/focus/manual triggers
+   must not start competing sends or duplicate an existing frozen attempt.
+3. Repeatedly edit a never-sent entry, then automatically sync its intended final
+   value once. Preserve ordered adjustments and the original conflict baseline.
+4. Lose an acknowledgement and reopen. Reconcile the exact original request
+   without duplicates or lost input, retaining its originating profile.
+5. Merge an unrelated second-device addition; retain both versions for review
+   when the same expense, relevant grouping or repayment state changed.
+6. Add another independent expense while syncing. It remains safely outside the
+   frozen batch and syncs on the next eligible cycle; two tabs cannot corrupt
+   the queue or run competing senders. Verify offline/capped-backoff recovery
+   without a reload prompt or retry storm.
+7. Validate refunds, partial voids, repayments, groups, currencies and final/manual
+   FX with the same engine invariants as the current acknowledged-save flow.
+8. Demonstrate actual published client behavior and a real authorized save/readback
+   separately from synthetic tests. Report device-save, Google acknowledgement
+   and cross-device visibility distinctly; network timing is not zero latency.
+
 ## Delivery and acceptance
 
 The calculation module, shared application UI and authenticated service package

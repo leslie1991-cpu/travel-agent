@@ -1,3 +1,77 @@
+## Local-first expense implementation and release — candidate, 7 December 2026
+
+Leslie explicitly authorized build and deployment. The client now commits valid
+expense mutations to transactional IndexedDB, updates the local projection and
+closes forms before Google sync. It syncs after3s idle/max15s active-page wait,
+resumes on reload/reconnect/focus, preserves immutable attempted requests and
+originating profiles, and distinguishes Saved on device / Syncing / Saved to
+Sheets. Per-trip/service storage, single-sender leases, frozen batches and capped
+backoff retain pending work while consecutive entry continues. No new Google
+setup, service redeployment, Sheet migration or ledger reset is required.
+
+Root integrated core96149fa+6643137, independent UI tests and the earlier
+local e1a946f/f79bcb4 fixes. Root owns UI/bundling, safe profile overrides,
+startup resume outside the Expenses view and compact conflict comparison/actions.
+Independent review repaired missing conflict rendering, open-form FX baselines
+and cooldown bypass; targeted unit/UI checks cover those cases. First uncached
+loading and acknowledged cross-device visibility still require Google/network.
+The browser policy block remains; no rendered-browser claim is made.
+
+Candidate source is being frozen for exact review. Node24 full146-regression
+suite plus release wrapper, docs checks, fresh public-feed build, native Git
+push/build and actual served verification remain required. Production starts
+at2d03332; no new deployment/source write yet. Private publication evidence will
+be recorded under website/.private/local-first-expense-20261207/. Synthetic
+queued financial journeys use in-memory transport only and do not invent actual
+trip expenses. Real live ledger reads are kept distinct from save verification.
+
+## Automatic delayed expense sync clarification, 7 December 2026 — design only
+
+Leslie corrected the previous manual-sync recommendation: Google Sheets should
+sync automatically after a pause and when the page reloads, while immediate
+consecutive submissions remain local and fast. The proposed contract now uses
+about three seconds after the last local Save, a fifteen-second maximum pending
+wait in an active page, automatic startup/reconnect/return resume and optional
+Refresh to sync now. One sender coalesces triggers; local entry stays available
+while the frozen batch syncs. New changes join the next automatic cycle. Capped
+retry/backoff preserves uncertain attempts and never repeats known conflicts.
+Pending work persists before success; app closure is not an upload guarantee.
+These timings are design targets, not implemented or measured behavior. This
+supersedes the earlier manual-default/no-upload-on-reload recommendation; it does
+not change PRISM's observed behavior. No queue code, Sheet write or deployment
+has occurred. Production remains2d03332, with e1a946f/f79bcb4 preserved locally.
+
+## Local-save UX design, 7 December 2026 — reviewed proposal, not implemented
+
+Leslie asked for fast expense use with the option to sync to Google Sheets later.
+The concrete design is recorded under Proposed local save and automatic delayed
+sync in shared-expenses-design.md: durable device Save, immediate local rows/
+balances, automatic delayed sync and resume on reload (per Leslie’s subsequent
+clarification), optional Sync now icon, frozen batches with continued independent
+entry, and bounded
+conflict/uncertain-write recovery. First uncached loading and confirmed sharing
+still need network time. Independent read-only review found two essential gaps
+for implementation: FX resolution must also stop direct writes, and delayed
+requests must retain their originating profile. Both are included with trip/
+service isolation, tab coordination, immutable attempts and eight acceptance
+journeys. No queue code, financial/source/service write or deployment is included.
+Existing local recovery/compact-header commits e1a946f and f79bcb4 remain intact;
+production remains2d03332. This design does not claim delivery of the new flow.
+
+## PRISM sync comparison, 7 December 2026 — read-only code findings
+
+Leslie asked to inspect PRISM as a local-save/sync-later reference. Its source at
+/Users/leslielim/Projects/finance-agent confirms expense-outbox.js commits pending
+Add/Edit requests to transactional IndexedDB before success, overlays rows/totals
+immediately, retains exact uncertain requests and serializes sync. app.js
+saveLiveExpense closes the form after the device transaction; refreshLiveData
+flushes pending requests on explicit Refresh, and startup also flushes them.
+This is Refresh/page-load sync, not automatic sync after each Save. localStorage
+holds small reference/preferences data, not the expense outbox. PERFORMANCE.md
+confirms the same contract. No PRISM data or code was modified; no browser or
+published-PRISM verification is claimed. This is a concrete reference for the
+Travel expense queue recommendation above; that feature remains unimplemented.
+
 ## Compact expense refresh action, 7 December 2026 — local, not deployed
 
 Leslie requested Refresh as an icon beside Add expense, instead of its own

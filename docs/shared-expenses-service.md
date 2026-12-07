@@ -33,30 +33,39 @@ Reads do not export arbitrary worksheet cells or the workbook ID.
 
 Set the reviewed trip's `overview.sharedExpenses` to `{currency,endpoint}` with
 the canonical deployment `/exec` URL through its current source format. The
-app then loads and saves directly to the shared ledger. It displays Shared trip
-ledger and offers Refresh. A configured service failure shows a retry state;
-it never silently saves entries only on the device. Preferences remain per
-profile/trip on the device. Changes from another device appear on Refresh.
-When a save encounters a newer revision, the client fetches the ledger once
-automatically. A new expense retries once with the same request ID and payload
-only if its ID is absent in both snapshots and people/accounts are unchanged.
-Edits, repayments and grouping changes stay open with a review message before
-another explicit Save; they are never blindly resubmitted. Recovery failures
-retain the draft and manual retry controls. Successful saves already return the
-complete ledger and do not cause an extra read before the next transaction.
+family client saves each valid change to transactional IndexedDB before closing
+the form, then syncs to the same shared ledger automatically. The local namespace
+includes trip and endpoint identity, separate from legacy device entries. A
+verified cached ledger opens without waiting for Google. An uncached first load
+still requires a read. Storage failure never claims a successful device save.
 
-A compact status beneath the expense heading distinguishes checking, saving, a checked
-trip sheet, an acknowledged save with its local time, unavailable connection,
-stale data and an unconfirmed save. The time records this device's latest
-acknowledged read/write, not other users' activity. A lost reply never displays
-Saved. The dialog reveals its status only when saving starts, so an unsaved
-draft cannot inherit a previous entry's saved label. Failed saves retain the
-draft and same-ID retry behavior. An uncertain family save triggers one automatic
-read: only the exact request ID and payload receipt can confirm it. Without that
-receipt the original request stays available for retry; absence is not proof of
-failure. Fields are locked during Save, including language rerenders, so input
-cannot change underneath a pending request. This does not add background polling
-or an offline save queue. The selected profile remains the default payer.
+The existing monochrome Refresh icon beside Add expense offers optional Sync now.
+Automatic sync starts about three seconds after the latest device save, with a
+fifteen-second maximum pending wait while the page is active. Each batch freezes
+its eligible entries while independent new local entry continues. Startup,
+reload, reconnect and focus resume safe sync; one sender coalesces triggers.
+Transient failures use capped backoff, and closing the browser is not relied on
+to complete writes. Pending work survives for the next opening. Preferences stay
+per profile/trip on the device.
+
+The compact live status distinguishes Saved on device, Syncing and Saved to
+Sheets. Only an exact server acknowledgement or saved request receipt confirms
+Sheets persistence. Local totals include valid pending projections; genuine
+conflicts retain drafts for a compact comparison and explicit Keep my change /
+Use Sheets version review. Unrelated additions merge automatically. Unknown
+attempts cannot be changed or discarded before reconciliation, while independent
+new expenses remain available. Pending counts and review status stay visible.
+
+The client persists the last acknowledged shared base, ordered pending intents,
+originating profiles and immutable attempted requests. Projected local revisions
+are never confused with server revisions. Repeat never-sent expense edits can
+coalesce; financial adjustments retain their order. All ledger mutations,
+including rate finalization, pass through the local queue. Manual/final FX is
+preserved and reusable same-network/date quotes avoid unnecessary lookups.
+A lost reply retries the original ID/payload/revision until an exact receipt is
+known. Every successful POST already returns the complete ledger, so there is
+no redundant read after each successful write. Backend conflict and readback
+checks, family-link scope and existing source responsibilities remain intact.
 
 GET accepts only `v=1&trip=<registered-slug>` and returns
 `{v:1,ok:true,state,currency,currencies}`. POST accepts bounded plain-text JSON
@@ -81,7 +90,8 @@ the anonymous deployed response, CORS and actual published endpoint. Synthetic
 checks do not establish Google activation or a real two-device save. Do not
 write fabricated expenses into a real trip to claim verification.
 
-Family checks: `test-expense-family-service.cjs`,
+Family checks include `test-expense-local-queue.cjs`,
+`test-expense-local-ui.cjs`, `test-expense-family-service.cjs`,
 `test-expense-family-package.cjs`, `test-expense-sheet-storage.cjs`,
 `test-expense-shared-sync.cjs` and `test-shared-expenses-ui.cjs` under
 `website/tests/`.
