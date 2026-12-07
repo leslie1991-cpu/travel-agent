@@ -1,3 +1,34 @@
+## Compact expenses and mobile form — verified live, 7 December 2026
+
+Leslie asked whether the changes were deployed; the release owner completed
+publication. Production now serves **5c4812362d631e27bc3c082d1b1f99e8c6772b3d**
+at https://go.emilie-travel.workers.dev/. This includes the compact expense
+header/balance/backup layout, mobile Add/Edit form with separate Save/error
+footer, decorative selection portraits and permanent proactive UX instructions.
+Prior local-only entries below are history, superseded by this publication.
+
+Exact-candidate independent review approved the unchanged application code.
+Node24 passed all146 regressions and the release wrapper; docs/whitespace and
+a fresh validated public Google-feed build passed. One normal branch push
+triggered successful native Cloudflare build
+e6fe176b-1786-4acb-a74e-3e0eeef72951. No manual deployment was used.
+
+Actual served commit/snapshot digest and renderer parity passed for China,
+Japan and Penang. Twelve published-client DOM journeys covered both languages
+and themes, separate Save footer, closed allocation details and portrait/name
+selection without a profile popup. Sixty synthetic device saves and automatic
+acknowledgements passed; three actual Google ledger reads passed schema/identity
+and CORS. All test writes were intercepted in memory. No fabricated financial
+write, migration, source change or Google service deployment occurred.
+Physical phone/keyboard geometry remains unverified under the browser policy;
+DOM verification does not establish exact screen fit. No release blocker remains.
+Final Chat2 stable handoff has no newly approved work.
+
+Private evidence: website/.private/compact-mobile-expense-20261207/ contains
+final-candidate-review.json, release-tests.log, prepublication.json,
+native-checks.json, production-build-info.json and live-verification.json.
+This receipt is a local documentation-only follow-up, without another deployment.
+
 ## Proactive mobile UX rules — recorded, 7 December 2026
 
 Leslie explicitly asked that compact/mobile interaction rules apply without
