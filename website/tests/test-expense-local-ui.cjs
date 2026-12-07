@@ -1,0 +1,213 @@
+// Synthetic DOM/controller journeys. No real trip records, Google writes,
+// browser geometry, or production save is certified by these checks.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const dependencyPaths = [path.resolve(__dirname, '../itinerary-editor')];
+const {JSDOM, VirtualConsole} = require(require.resolve('jsdom', {paths: dependencyPaths}));
+const {IDBFactory} = require(require.resolve('fake-indexeddb', {paths: dependencyPaths}));
+const api = require('../src/shared-expenses.js')();
+const sourceFiles = ['expense-rates.js', 'shared-expenses.js', 'shared-expenses-sync.js', 'shared-expenses-local.js', 'shared-expenses-ui.js'];
+const source = sourceFiles.map(file => fs.readFileSync(path.resolve(__dirname, '../src', file), 'utf8'));
+const people = ['alex', 'blair', 'casey'].map(id => ({id, name: [id, id + '中']}));
+const tripId = 'synthetic-local-ui';
+const endpoint = 'https://script.google.com/macros/s/synthetic-local-ui/exec';
+const copy = value => JSON.parse(JSON.stringify(value));
+const turn = () => new Promise(resolve => setImmediate(resolve));
+async function settle() { for (let i = 0; i < 6; i++) await turn(); }
+async function until(predicate, label = 'controller state') {
+  const deadline = Date.now() + 4000;
+  while (!predicate()) { assert.ok(Date.now() < deadline, 'Timed out waiting for ' + label); await turn(); }
+}
+function clock() {
+  let time = Date.now(), next = 0;
+  const timers = new Map();
+  return {
+    now: () => time,
+    setTimeout(fn, ms) { const id = ++next; timers.set(id, {at: time + ms, fn}); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    async advance(ms) {
+      const target = time + ms;
+      for (let count = 0; count < 1000; count++) {
+        const nextTimer = [...timers].filter(([, timer]) => timer.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!nextTimer) { time = target; await settle(); return; }
+        timers.delete(nextTimer[0]); time = nextTimer[1].at;
+        nextTimer[1].fn(); await settle();
+      }
+      throw Error('Unexpected timer loop');
+    }
+  };
+}
+function backend(initial = api.initial(tripId, people)) {
+  let state = copy(initial);
+  const server = {
+    calls: [], offline: false, holdPosts: false, loseReply: false, held: [],
+    get state() { return copy(state); },
+    change(type, payload) { state = api.apply(state, {id: 'external-' + (server.calls.length + state.revision), revision: state.revision, type, payload}); },
+    posts() { return server.calls.filter(call => call.options.method === 'POST'); },
+    async fetch(url, options) {
+      server.calls.push({url, options: {...options}});
+      const response = value => ({ok: true, text: async () => JSON.stringify(value)});
+      if (server.offline) throw Error('Synthetic offline');
+      if (options.method === 'GET') return response({v: 1, ok: true, state, currency: 'SGD', currencies: ['SGD', 'JPY']});
+      const body = JSON.parse(options.body);
+      const complete = () => {
+        try {
+          state = api.apply(state, body.request, body.profile || 'family-link');
+          if (server.loseReply) { server.loseReply = false; throw Error('lost-reply'); }
+          return response({v: 1, ok: true, state});
+        } catch (error) {
+          if (error.message === 'lost-reply') throw error;
+          return response({v: 1, ok: false, error: error.message});
+        }
+      };
+      if (server.holdPosts) return new Promise((resolve, reject) => server.held.push(() => { try { resolve(complete()); } catch (error) { reject(error); } }));
+      return complete();
+    }
+  };
+  return server;
+}
+async function fixture({server = backend(), indexedDB = new IDBFactory(), timer = clock(), language = 'en', theme = 'light', initialProfile = 'alex', rates, ...extra} = {}) {
+  const errors = [], virtualConsole = new VirtualConsole();
+  virtualConsole.on('jsdomError', error => { if (error.type === 'unhandled exception') errors.push(error); });
+  const dom = new JSDOM('<!doctype html><html><body><article id="root"></article></body></html>', {url: 'https://synthetic.invalid/local-expenses', runScripts: 'outside-only', virtualConsole});
+  const w = dom.window, root = w.document.getElementById('root');
+  w.structuredClone = structuredClone; w.TextEncoder = TextEncoder;
+  Object.defineProperty(w.crypto, 'subtle', {value: require('node:crypto').webcrypto.subtle});
+  w.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
+  w.HTMLDialogElement.prototype.close = function() { this.open = false; };
+  for (const script of source) w.eval(script);
+  let profile = initialProfile, controller, adapter;
+  w.document.documentElement.dataset.theme = theme;
+  const mount = async () => {
+    const remote = w.createExpenseSync({api: w.EmilieExpenses, endpoint, tripId, profile: () => profile, fetchImpl: server.fetch});
+    adapter = w.createExpenseLocalSync({remote, api: w.EmilieExpenses, endpoint, tripId, profile: () => profile, indexedDB, now: timer.now, setTimeout: timer.setTimeout, clearTimeout: timer.clearTimeout, eventTarget: w});
+    controller = w.createExpenseUI({root, adapter, familyShared: true, tripId, people: copy(people), tripParticipants: true, currency: 'SGD', currencies: ['SGD', 'JPY'], profile: () => profile, rates, referenceRates: async () => ({status: 'unavailable'}), local: (en, zh) => language === 'en' ? en : zh, ...extra});
+    await until(() => root.querySelector('[data-expense-action="new"]'), 'initial local ledger');
+    await settle();
+  };
+  await mount();
+  const f = {
+    w, dom, root, server, timer, indexedDB, errors,
+    get adapter() { return adapter; },
+    dialog: () => w.document.querySelector('dialog'),
+    status: () => root.querySelector('[data-expense-sync]'),
+    setProfile(value) { profile = value; },
+    async click(action, selector = '', scope = root) {
+      const node = scope.querySelector('[data-expense-action="' + action + '"]' + selector);
+      assert.ok(node, 'Missing action ' + action + selector); assert.equal(node.disabled, false, action + ' unexpectedly disabled');
+      node.click(); await settle(); return node;
+    },
+    set(name, value, event = 'input') {
+      const field = f.dialog()?.querySelector('[name="' + name + '"]');
+      assert.ok(field, 'Missing field ' + name); assert.equal(field.disabled, false, name + ' unexpectedly disabled');
+      field.value = value; field.dispatchEvent(new w.Event(event, {bubbles: true})); return field;
+    },
+    async submit() {
+      const form = f.dialog()?.querySelector('form'); assert.ok(form, 'Missing form');
+      form.dispatchEvent(new w.Event('submit', {bubbles: true, cancelable: true})); await settle();
+    },
+    async add(description, amount = '12') {
+      await f.click('new'); f.set('description', description); f.set('total', amount); await f.submit();
+      await until(() => !f.dialog(), 'device save closes dialog');
+    },
+    async language(value) { language = value; w.document.documentElement.lang = value; controller.refresh(); await settle(); },
+    async remount() { controller.destroy(); adapter.destroy(); await mount(); },
+    destroy() { controller.destroy(); adapter.destroy(); w.close(); }
+  };
+  return f;
+}
+let passed = 0;
+async function test(name, run) {
+  try { await run(); passed++; }
+  catch (error) { error.message = name + ': ' + error.message; throw error; }
+}
+(async () => {
+  for (const language of ['en', 'zh-Hans']) for (const theme of ['light', 'dark']) {
+    await test('five consecutive immediate device saves and delayed shared acknowledgements: ' + language + '/' + theme, async () => {
+      const f = await fixture({language, theme});
+      try {
+        for (let i = 1; i <= 5; i++) await f.add('Queued cost ' + i, String(i));
+        assert.equal(f.server.posts().length, 0, 'Save must not synchronously send to Google');
+        assert.equal(f.server.state.expenses.length, 0);
+        assert.equal(f.adapter.status.pending, 5);
+        for (let i = 1; i <= 5; i++) assert.match(f.root.textContent, new RegExp('Queued cost ' + i));
+        assert.match(f.status().textContent, language === 'en' ? /Saved on device/ : /设备/);
+        assert.doesNotMatch(f.status().textContent, language === 'en' ? /Saved to Sheets/ : /已保存至.*表/);
+        assert.equal(f.root.querySelector('[data-expense-action="new"]').disabled, false);
+        const header = f.root.querySelector('.expense-header-actions');
+        assert.ok(header.querySelector('[data-expense-action="new"]'));
+        assert.ok(header.querySelector('[data-expense-action="reload"] svg'));
+        await f.timer.advance(2999); assert.equal(f.server.posts().length, 0);
+        await f.timer.advance(1);
+        await until(() => f.adapter.status.pending === 0, 'automatic sync acknowledgement');
+        assert.equal(f.server.state.expenses.length, 5);
+        assert.match(f.status().textContent, language === 'en' ? /Saved to Sheets/ : /表/);
+        assert.equal(f.errors.length, 0, f.errors.map(error => error.message).join('\n'));
+      } finally { f.destroy(); }
+    });
+  }
+  await test('a held Google save permits another expense and preserves an open draft on acknowledgement', async () => {
+    const f = await fixture();
+    try {
+      await f.add('First queued cost'); f.server.holdPosts = true;
+      await f.timer.advance(3000); await until(() => f.server.held.length === 1, 'held first POST');
+      await f.add('Next queued cost');
+      assert.equal(f.dialog(), null); assert.match(f.root.textContent, /Next queued cost/);
+      await f.click('new'); f.set('description', 'Still typing while sync finishes'); f.set('total', '7');
+      f.server.holdPosts = false; f.server.held.shift()(); await settle();
+      assert.ok(f.dialog()); assert.equal(f.dialog().querySelector('[name="description"]').value, 'Still typing while sync finishes');
+      assert.equal(f.dialog().querySelector('[name="total"]').value, '7');
+      await f.submit(); await until(() => !f.dialog(), 'new draft device save after acknowledgement');
+      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0, 'next automatic batch');
+      assert.equal(f.server.state.expenses.length, 3);
+    } finally { f.destroy(); }
+  });
+  await test('pending work survives language changes and cached remount while Google is offline', async () => {
+    const f = await fixture();
+    try {
+      await f.add('Retained offline cost'); f.server.offline = true;
+      await f.language('zh-Hans'); assert.match(f.root.textContent, /Retained offline cost/);
+      await f.remount(); assert.match(f.root.textContent, /Retained offline cost/);
+      assert.equal(f.adapter.status.pending, 1); assert.equal(f.root.querySelector('[data-expense-action="new"]').disabled, false);
+      await f.add('Second offline cost');
+      f.server.offline = false; f.w.dispatchEvent(new f.w.Event('online'));
+      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0, 'reconnected automatic sync');
+      assert.equal(f.server.state.expenses.length, 2);
+    } finally { f.destroy(); }
+  });
+  await test('delayed sends retain the profile selected at device save', async () => {
+    const f = await fixture({initialProfile: 'alex'});
+    try {
+      await f.add('Alex entered this'); f.setProfile('blair');
+      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0, 'profile-attributed sync');
+      const sent = JSON.parse(f.server.posts()[0].options.body); assert.equal(sent.profile, 'alex');
+      assert.equal(f.server.state.expenses.length, 1);
+    } finally { f.destroy(); }
+  });
+  await test('lost acknowledgement is reconciled without duplicate expenses or a reload prompt', async () => {
+    const f = await fixture();
+    try {
+      await f.add('Exactly once cost'); f.server.loseReply = true;
+      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0, 'lost reply recovery');
+      assert.equal(f.server.state.expenses.length, 1);
+      assert.doesNotMatch(f.root.textContent, /The ledger changed\. Reload it/);
+      assert.equal(f.root.querySelector('[data-expense-action="new"]').disabled, false);
+    } finally { f.destroy(); }
+  });
+  await test('estimated-rate finalization is queued locally instead of bypassing the delay', async () => {
+    const date = new Date().toISOString().slice(0, 10), prior = new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
+    const reference = {provider: 'ECB', from: 'JPY', to: 'SGD', date: prior, rate1e8: 800000, sourceUrl: 'https://api.frankfurter.dev/v2/rates', quotedAt: new Date().toISOString()};
+    const initial = api.apply(api.initial(tripId, people), {id: 'initial-estimate', revision: 0, type: 'expense', payload: {id: 'estimated-entry', description: 'Existing estimated cost', note: '', total: 10000, currency: 'JPY', date, payers: [{personId: 'alex', amount: 10000}], split: {mode: 'equal', basis: 'person', entries: [{personId: 'alex', value: 1}, {personId: 'blair', value: 1}]}, fx: {rate1e8: 800000, feeBps: 0, source: 'reference', date: prior, reference, pendingCard: 'mastercard'}}});
+    const quote = {provider: 'mastercard', from: 'JPY', to: 'SGD', date, rate1e8: 1000000, sourceUrl: 'https://www.mastercard.com/global/en/personal/get-support/convert-currency.html', quotedAt: new Date().toISOString()};
+    const f = await fixture({server: backend(initial), rates: async () => ({quotes: [quote]})});
+    try {
+      await until(() => f.adapter.status.pending === 1, 'local rate resolution');
+      assert.equal(f.server.posts().length, 0, 'Background FX lookup must not directly write Google');
+      assert.equal(f.server.state.expenses[0].fx.source, 'reference');
+      await f.timer.advance(3000); await until(() => f.adapter.status.pending === 0, 'rate-resolution delayed sync');
+      assert.equal(f.server.state.expenses[0].fx.source, 'card-network');
+    } finally { f.destroy(); }
+  });
+  console.log('Local-first expense UI: ' + passed + ' synthetic DOM journeys passed; no live save/browser claim.');
+})().catch(error => { console.error(error); process.exitCode = 1; });
