@@ -1,3 +1,17 @@
+## Frozen design source batch — 7 December2026
+
+Independent review approved exact China128-cell plan96ebfafe… and Japan72-cell
+planad474eb8…, with exact temporary writer stages28f4a50a…/63db3369….
+Owner will apply sequentially and restore normal owner82 plus original divergent
+HEAD after each. Exact cells and before/after values are privately retained in
+website/.private/design-source-20261207/plan.json and
+website/.private/design-source-jp-20261207/plan.json. Scope: bilingual guide
+About/More detail preserving originals; China amenity availability, journey copy
+and corresponding retained Schedule-field copy, stable existing photo alias.
+No appended records, itinerary/time/constraint/history/booking/finance changes.
+Chat2 checked clean at freeze; writer rechecks before source mutation.
+Source writes, feed acceptance and publication are not yet claimed.
+
 ## Both-trip design review and accepted attraction layout — in progress, 7 December2026
 
 User approved applying the mockup to all attractions, requested independent

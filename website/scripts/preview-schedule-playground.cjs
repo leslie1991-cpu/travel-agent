@@ -98,7 +98,7 @@ function playgroundUI(){
    tools=iconAction('move',event.id,'edit',(event.meal?tr('Change time for ','调整时间：'):tr('Change day or time for ','调整日期或时间：'))+title)+
     (event.meal?'':skipped?iconAction('restore',event.id,'reload',tr('Restore ','恢复：')+title):iconAction('skip',event.id,'close',tr('Skip ','跳过：')+title));
   }
-  if(status)html=html.replace('<h3>','<span class="schedule-state">'+esc(status)+'</span><h3>');
+  if(status)html=html.replace(/<h3\b[^>]*>/,heading=>'<span class="schedule-state">'+esc(status)+'</span>'+heading);
   if(event.fixed&&!event.follows&&event.id!=='rest')html=html.replace('</h3>',' <span class="schedule-state">· '+tr('Fixed','固定')+'</span></h3>');
   if(event.follows)html=html.replace('</h3>',' <span class="schedule-state">· '+tr('Follows dinner','随晚餐调整')+'</span></h3>');
   html=html.replace('class="stop timed-stop"','class="stop timed-stop'+(ghost||skipped?' schedule-dotted':'')+'" data-event="'+event.id+'"');

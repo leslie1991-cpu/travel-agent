@@ -124,6 +124,7 @@ assert.equal(node('rest').value,'210','UI applies longer rest after dinner and a
 node('language').onclick();assert.ok(node('timeline').innerHTML.includes('随晚餐调整'));
 node('language').onclick();node('reset').onclick();
 click({skip:'lanes'});assert.ok(node('timeline').innerHTML.includes('Skipped'));
+assert.match(node('timeline').innerHTML,/<span class="schedule-state">Skipped<\/span><h3 title="Sanfang Qixiang">Sanfang Qixiang<\/h3>/,'Skip status preserves the shared heading attributes and accessible full title');
 assert.ok(node('timeline').innerHTML.includes('schedule-dotted'));assert.equal(node('undo').disabled,false);
 node('language').onclick();assert.ok(node('timeline').innerHTML.includes('已跳过'));
 assert.ok(node('timeline').innerHTML.includes('aria-label="恢复：三坊七巷"'));
