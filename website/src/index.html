@@ -4598,7 +4598,6 @@ function show(day){
  if(arrival)panel.innerHTML=mapPanel(mapConfig)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival,entry)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current,mapConfig)+recommendation+cards;
  else panel.innerHTML=mapPanel(mapConfig)+simpleDay(day)+cards+recommendation;
- if(header?.localDraft)panel.insertAdjacentHTML('afterbegin','<p class="schedule-local-note">'+local('Local edits · routes checked when synced','本地修改 · 同步时检查路线')+'</p>');
  panel.insertAdjacentHTML('afterbegin',renderPlaceGuides(header,{firstDay:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),lastDay:day===trip.length-1})+flightCards(current.date,undefined,'',{includePreTrip:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),includePostTrip:day===trip.length-1,includeStopNotes:true}));
  panel.insertAdjacentHTML('beforeend',backupOptionsPanel(current.date)+planningItems(current.date));
  fitPlaceGuideLabels(panel.querySelector('.place-guide-actions'));

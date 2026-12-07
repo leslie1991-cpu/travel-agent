@@ -76,6 +76,7 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
   const h=await harness({lang,theme});try{
    await h.feedReply();const baseline=h.google().length,original=JSON.stringify(h.data);h.edit('stop-0-0','10:15',45);
    const previous=[...h.d.querySelectorAll('.journey-group')].find(n=>/Previous route|原路线/.test(n.textContent));assert.ok(previous);assert.match(previous.textContent,lang==='en'?/Walk/:/步行/);assert.match(previous.textContent,lang==='en'?/Use the garden side entrance/:/请使用花园侧门/);assert.doesNotMatch(previous.textContent,/10 min|10分钟|08:30/,'Previous route retains useful guidance without stale travel timings');assert.equal(previous.querySelector('a'),null,'Previous route does not expose stale map links');
+   assert.equal(h.d.querySelector('.schedule-local-note'),null,'Local changes use their existing status control without a loose planning caption');
    assert.equal(h.google().length,baseline,'Pencil and local Save add no Google requests');assert.equal(h.d.querySelector('iframe'),null);
    assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'10:15');assert.equal(h.ev('scheduleEditRecord("stop-0-0").minutes'),45);
    assert.ok(h.draft()?.operations.some(o=>o.id==='stop-0-0'&&o.start==='10:15'&&o.minutes===45));
