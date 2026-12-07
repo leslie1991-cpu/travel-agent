@@ -1,14 +1,23 @@
-## Fuzhou Day2 options — verified; release in progress, 7 December 2026
+## Fuzhou Day2 options — verified live, 7 December 2026
+
+Production now serves **e37a31b5691a1e1377fd5b4b23e64ce9579618ca** at
+https://go.emilie-travel.workers.dev/china/. One normal branch push triggered
+successful native Cloudflare build `a2109ef4-23c6-4d08-a114-981c0961010c`
+(completed10:36:38UTC). A separate same-SHA build
+`8831a05c-58d8-42ff-9b90-0bc2defa0013` failed immediately; the successful build
+and actual served version were independently verified using all check history.
+No manual deployment/retry or second push was used. This documentation receipt
+is local after publication and does not require a build solely to record it.
 
 East Street, Sanfang and Shangxia Hang had only Day1 source windows. All three
 now also allow26Dec08:45–10:15, between fixed breakfast and the station/train
-phase. App commit `e0c8f8e9ad17ead88869c93c2ae61163af833f32` also fixes an
-unrelated onward-travel proxy: a new East→Yantai leg no longer borrows the
-hotel→Yantai45m allowance. The selected visit retains its prepared approach;
-changed onward travel remains unknown with a planning warning. Initial East60
-can now offer Day2 with explicit Shorten to45m at08:45, keeping Yantai09:30 and
-station departure10:15. A full60m requires making room first. No stop was moved,
-skipped or shortened on Leslie's behalf; opening/travel uncertainties remain.
+phase. App commit `e0c8f8e` also fixes an unrelated onward-travel proxy: a new
+East→Yantai leg no longer borrows the hotel→Yantai45m allowance. The selected
+visit retains its prepared approach; changed onward travel remains unknown with
+a planning warning. Initial East60 now offers Day2 with explicit Shorten to45m
+at08:45, keeping Yantai09:30 and station departure10:15. A full60m requires
+making room first. No stop was moved, skipped or shortened on Leslie's behalf;
+opening/travel uncertainties remain.
 
 The accepted source is `4ca86cccbf124934511d59d05dedb5dbe2c29d6347e25658c099c84cebf99ca8`,
 manifest `a30cef794eb8f9dfd2b286540b6765201433a7df4cc3b35aab1a97935359037d`;
@@ -16,35 +25,35 @@ public data remains `b7e920a0f4d11b872d3d4daf4a11b150b624a5325eff6749063fb252575
 Exact writes: China `Planning!A1:O8677`, `Source layout!A1:B122`,755 appended
 Planning rows, Registry `Service routes!E3`, and matching owner/feed source pins.
 Every existing plan/fixed time, all8 history records and all33 native
-metadata/protection records are unchanged. China timing sync is open; normal
-owner82/feed63 and their original divergent HEADs/unrelated deployments are
-restored with paired readbacks. Final native model/feed verification passed
-at10:23UTC. Source proof:
-website/.private/stop-edit-options-20261207/fuzhou-owner-recovery-v1/post-success-source-proof.json.
+metadata/protection records were preserved. China timing sync is open; normal
+owner82/feed63, original divergent HEADs and unrelated deployments are restored
+with paired readbacks. Final native model/feed verification passed at10:23UTC.
 
 Management503/429 and later network timeouts interrupted initial feed acceptance
 and cleanup after the Sheet write. Fresh classification and expiry-tolerant
-cleanup restored known services. A separately reviewed, freshly bounded
-accepted-before/physical-after inspection and owner-only root/gate recovery
-completed acceptance without repeating source/Registry writes or resetting a
-baseline. Old nonces remain expired. Recovery itself wrote only owner root/gate
-properties and existing feed acceptance state; no source, Registry or ledger
-cells. Private evidence remains under fuzhou-feed-recovery-v1 and
-fuzhou-owner-recovery-v1 in the directory above.
+cleanup restored known services. Separately reviewed fresh accepted-before /
+physical-after inspection and owner-only root/gate recovery completed acceptance
+without repeating source/Registry writes or resetting a baseline. Old nonces
+remain expired. Recovery itself wrote only owner root/gate properties and
+existing feed acceptance state, with no source, Registry or ledger cell writes.
 
 Independent exact-commit review and Node24 all148 regression files plus release
-wrapper passed for `e0c8f8e`. Initial East45 is independently recomputed through
-the authoritative planner with all other records unchanged. Fresh public-feed
-build passed for Japan, China and Penang. The actual8082 served page/options
-passed six English/Chinese DOM journeys, including initial East45 with Yantai
-retained, explicit full-East60 after making room, and Sanfang120→60 with its20m
-approach. Durable reload and pure authoritative plan/verify passed; no real trip
-was edited for testing. Preview: http://127.0.0.1:8082/china/. Receipt:
-website/.private/stop-edit-options-20261207/fuzhou-symmetric-independent-v1/final-served-ui-verification.json.
-Production remains `eebda410b9bc476a025891a3f39a902a0188c14c` until the native
-checked release, now in progress under the elapsed30-minute publication trigger.
-Chat2 has no new needsReview items; no release blocker remains. Browser geometry
-remains policy-blocked.
+wrapper passed. Fresh public-feed build and actual published snapshot/schema/
+privacy/renderer parity passed for Japan, China and Penang. The production HTML
+and scheduling options passed six English/Chinese DOM journeys: initial East45
+with Yantai retained, full East60 after making room, and Sanfang120→60 with20m
+approach, plus durable reload and authoritative pure plan/verify.92 published
+skip/restore pairs across both languages/themes and the served-client recovery
+suite passed. All network writes were intercepted; no real trip was edited for
+testing. Browser geometry remains policy-blocked; no visual claim is made.
+
+Private evidence: website/.private/stop-edit-options-20261207/,
+including final-release-receipt.json, native-checks.json, production-build-info.json,
+live-verification.json, fuzhou-owner-recovery-v1/post-success-source-proof.json
+and fuzhou-symmetric-independent-v1/live-served-ui-verification.json.
+The verified local preview remains http://127.0.0.1:8082/china/.
+Chat2 final handoff is checked separately before completion. No release blocker
+remains; existing venue/travel uncertainty stays visible in planning options.
 
 ## City-window editor and connected changes — local; source activated, 7 December 2026
 
