@@ -15,7 +15,7 @@ function publicFixture(){
  data.sections.arrival={};
  data.sections.overview.scheduleEditor={endpoint:editorEndpoint,supportedDates:data.days.map(d=>d.date)};
  data.sections.overview.dataFeed={endpoint:feedEndpoint};
- for(const day of data.days){const route=data.sections.route[day.date];for(const [i,stop]of route.stops.entries())stop.sourceId=day.stops[i].id;}
+ for(const day of data.days){const route=data.sections.route[day.date];for(const [i,stop]of route.stops.entries())stop.sourceId=day.stops[i].id;route.journey[0].legs[0].note=['Use the garden side entrance','请使用花园侧门'];}
  return data;
 }
 function html(data){return inlineExpenseScripts(template).replaceAll('__TRIP_SLUG__','example').replace('<!--TRIP_DATA-->',()=>JSON.stringify({updated:'2099-01-01T00:00:00Z',registry:[{key:'example',href:'/example/',name:'Synthetic trip',nameZh:'示例行程',flag:'',code:'SYN',timezone:'Asia/Singapore'}],pastTrips:[],trips:{example:data}}).replaceAll('<','\\u003c'));}
@@ -39,8 +39,15 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
   const pending=feedRequests()[0];assert.ok(pending,'A normal feed request is waiting');pending.settled=true;
   const revision=digest(next),now=new Date().toISOString();
   pending.resolve(new Response(JSON.stringify({v:1,ok:true,contract:1,trip:'example',revision,checkedAt:now,changedAt:now,data:next})));
-  for(let i=0;i<20;i++){await tick();if(!ev('tripFeedContext().state.busy'))break;}
+  await Promise.race([ev('tripFeedContext().state.finished'),new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('Validated feed request timed out')),3000);timer.unref();})]);
   assert.equal(ev('tripFeedContext().state.busy'),false,'The actual validated feed request completed');return revision;
+ };
+ const unchangedReply=async()=>{
+  const pending=feedRequests()[0];assert.ok(pending,'A normal conditional feed request is waiting');pending.settled=true;
+  const revision=ev('tripFeedContext().state.revision'),now=new Date().toISOString();assert.ok(revision);assert.equal(new URL(pending.url).searchParams.get('revision'),revision);
+  pending.resolve(new Response(JSON.stringify({v:1,ok:true,contract:1,trip:'example',revision,checkedAt:now,changedAt:now,unchanged:true})));
+  await Promise.race([ev('tripFeedContext().state.finished'),new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('Validated feed request timed out')),3000);timer.unref();})]);
+  assert.equal(ev('tripFeedContext().state.busy'),false,'The validated unchanged response completed');
  };
  const edit=(id,start,minutes=60,dateValue)=>{
   const button=control(id,'time');assert.ok(button,'Pencil exists for '+id);button.click();
@@ -59,12 +66,13 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
   send('ready');await tick();const sync=commands.filter(c=>c.value.type==='sync-schedule-batch');assert.equal(sync.length,1,'Only one batch command is sent when the bridge is ready');
   return {frame,token,commands,request:sync[0].value,send};
  };
- return {dom,w,d,ev,storage,errors,requests,google,control,draft,edit,feedRequests,feedReply,startSync,data,failStorage:()=>{storageFailure=true;},close:()=>dom.window.close()};
+ return {dom,w,d,ev,storage,errors,requests,google,control,draft,edit,feedRequests,feedReply,unchangedReply,startSync,data,failStorage:()=>{storageFailure=true;},close:()=>dom.window.close()};
 }
 (async()=>{
  for(const lang of ['en','zh-Hans'])for(const theme of ['light','dark']){
   const h=await harness({lang,theme});try{
    await h.feedReply();const baseline=h.google().length,original=JSON.stringify(h.data);h.edit('stop-0-0','10:15',45);
+   const previous=[...h.d.querySelectorAll('.journey-group')].find(n=>/Previous route|原路线/.test(n.textContent));assert.ok(previous);assert.match(previous.textContent,lang==='en'?/Walk/:/步行/);assert.match(previous.textContent,lang==='en'?/Use the garden side entrance/:/请使用花园侧门/);assert.doesNotMatch(previous.textContent,/10 min|10分钟|08:30/,'Previous route retains useful guidance without stale travel timings');assert.equal(previous.querySelector('a'),null,'Previous route does not expose stale map links');
    assert.equal(h.google().length,baseline,'Pencil and local Save add no Google requests');assert.equal(h.d.querySelector('iframe'),null);
    assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'10:15');assert.equal(h.ev('scheduleEditRecord("stop-0-0").minutes'),45);
    assert.ok(h.draft()?.operations.some(o=>o.id==='stop-0-0'&&o.start==='10:15'&&o.minutes===45));
@@ -92,6 +100,24 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    const moved=projected.sections.route[target.date].stops.find(s=>s.sourceId===id),content=value=>{const result=copy(value);for(const k of ['sourceOrder','timing','scheduleState'])delete result[k];return result;};
    assert.deepEqual(content(moved),content(oldOverlay),'Guide, photo and descriptive content travel intact');assert.deepEqual(projected.days[1].stops.find(s=>s.id===id),original.days[0].stops.find(s=>s.id===id),'Canonical source content remains unchanged');
    assert.deepEqual(moved.timing,{start:'10:30',minutes:45});h.ev('show(1)');assert.ok(h.control(id,'time'));assert.match(h.control(id,'time').closest('.schedule-card').textContent,/Fixed guide content/);assert.equal(h.google().length,google);assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // Unsupported destination layouts cannot persist an invisible cross-day move.
+ for(const missing of ['route','stops']){
+  const data=publicFixture(),target=data.days[1].date;if(missing==='route')delete data.sections.route[target];else delete data.sections.route[target].stops;
+  const h=await harness({data});try{
+   await h.feedReply();const before=JSON.stringify(h.ev('tripData'));h.control('stop-0-0','time').click();const dialog=h.d.querySelector('dialog[open]'),form=dialog.querySelector('form'),date=form.querySelector('[type="date"]');date.value=target;date.dispatchEvent(new h.w.Event('input',{bubbles:true}));form.dispatchEvent(new h.w.Event('submit',{bubbles:true,cancelable:true}));
+   assert.equal(dialog.open,true,'A rejected move keeps the form available to correct');assert.equal(h.draft()?.operations.length??0,0,'A missing destination '+missing+' never becomes a durable draft');assert.equal(JSON.stringify(h.ev('tripData')),before,'A rejected move cannot vanish from the current day');assert.match(form.textContent,/not been saved|尚未保存/);assert.equal(h.d.querySelector('iframe'),null);assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // A retained cross-day draft survives a missing destination on reload or passive feed.
+ for(const update of ['reload','passive'])for(const resolution of ['undo','discard']){
+  let h=await harness();try{
+   await h.feedReply();const data=copy(h.data),target=data.days[1].date;h.edit('stop-0-0','10:30',45,target);const saved=copy(h.draft()),storage=h.storage;delete data.sections.route[target].stops;
+   if(update==='reload'){h.close();h=await harness({storage,data});await h.feedReply();}else{h.d.getElementById('reload-page').focus();h.ev('refreshTripFeed(true)');await h.feedReply(data);}
+   assert.deepEqual(h.draft().operations,saved.operations,'Unavailable destination retains the durable move');assert.equal(h.ev('scheduleDraftContext().storage'),true,'A well-shaped unavailable draft is recoverable rather than corrupt');assert.match(h.d.getElementById('schedule-draft-status').textContent,/no longer available/);assert.equal(h.ev('tripData.days[0].stops.some(s=>s.id==="stop-0-0")'),true,'Defensive projection keeps the original stop visible');assert.ok(h.d.querySelector('[data-draft-undo]'));assert.ok(h.d.querySelector('[data-draft-discard]'));
+   h.d.getElementById('reload-page').click();await tick();assert.equal(h.d.querySelector('iframe'),null,'An unavailable move cannot start a batch');assert.equal(h.draft().attempt,null);
+   h.d.querySelector('[data-draft-'+resolution+']').click();assert.equal(h.draft().operations.length,0,'The retained draft can be resolved through '+resolution);assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
  // A meal attached to a journey stays on its day when its anchor is skipped or moved.
@@ -138,6 +164,39 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    await h.feedReply(accepted);await tick();assert.equal(h.draft()?.operations.length??0,0,'Only a matching accepted feed clears the acknowledged local edits');assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
+ // An active attempt stays visibly locked through language and view changes.
+ {
+  const h=await harness();try{
+   await h.feedReply();h.edit('stop-0-0','10:00',45);const before=copy(h.draft().operations),sync=await h.startSync();
+   const locked=()=>{const buttons=[...h.d.querySelectorAll('#itinerary [data-schedule-stop]')];assert.ok(buttons.length);assert.ok(buttons.every(b=>b.disabled),'Every rendered edit control remains disabled during the attempt');};locked();
+   h.d.getElementById('language').click();assert.equal(h.d.documentElement.lang,'zh-Hans');locked();assert.match(h.d.getElementById('schedule-draft-status').textContent,/同步/);
+   h.d.querySelector('.bottom-nav [data-view="overview"]').click();assert.match(h.d.getElementById('schedule-draft-status').textContent,/同步/);h.d.querySelector('.bottom-nav [data-view="day"]').click();locked();h.ev('show(1)');locked();
+   h.d.getElementById('language').click();assert.equal(h.d.documentElement.lang,'en');locked();assert.match(h.d.getElementById('schedule-draft-status').textContent,/Syncing/);assert.deepEqual(h.draft().operations,before);assert.equal(sync.commands.filter(c=>c.value.type==='sync-schedule-batch').length,1);
+   sync.send('recovery',{attempt:sync.request.attempt});await tick();const details=h.d.querySelector('[data-draft-recovery]');assert.ok(details);details.click();const dialog=h.d.getElementById('schedule-sync-dialog');assert.equal(dialog.open,true);assert.equal(dialog.querySelector('iframe'),sync.frame,'Recovery uses the exact same iframe and outbox');assert.equal(sync.frame.hidden,false);details.click();assert.equal(h.d.querySelectorAll('#schedule-sync-dialog').length,1);dialog.querySelector('button').click();assert.equal(h.d.getElementById('schedule-sync-dialog'),dialog);assert.equal(dialog.open,false);assert.equal(sync.frame.parentElement,dialog);assert.equal(h.ev('scheduleDraftContext().bridge.source===scheduleDraftContext().bridge.frame.contentWindow'),true,'Opening and closing Details preserves the authenticated iframe context');assert.deepEqual(h.draft().operations,before);locked();assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // Proven no-commit cancellation unlocks the retained draft for a distinct next batch.
+ {
+  const h=await harness();try{
+   await h.feedReply();h.edit('stop-0-0','10:00',45);const before=copy(h.draft()),sync=await h.startSync();
+   sync.send('recovery',{attempt:sync.request.attempt});await tick();h.d.querySelector('[data-draft-recovery]').click();const dialog=h.d.getElementById('schedule-sync-dialog');assert.equal(dialog.querySelector('iframe'),sync.frame);
+   sync.send('cancelled',{attempt:'wrong-attempt',cancelStatus:'aborted'});await tick();assert.equal(h.draft().attempt.id,sync.request.attempt,'Cancellation for another attempt is ignored');assert.equal(sync.frame.isConnected,true);assert.equal(h.control('stop-0-0','time').disabled,true);
+   sync.send('cancelled',{attempt:sync.request.attempt});await tick();assert.equal(h.draft().attempt.id,sync.request.attempt,'An unproven cancellation cannot unlock a possibly committed attempt');
+   sync.send('cancelled',{attempt:sync.request.attempt,cancelStatus:'aborted'});await tick();assert.equal(h.draft().attempt,null);assert.deepEqual(h.draft().operations,before.operations,'Cancellation retains the saved local edits');assert.deepEqual(h.draft().originals,before.originals);assert.deepEqual(h.draft().undo,before.undo);assert.equal(sync.frame.isConnected,false);assert.equal(h.control('stop-0-0','time').disabled,false,'Proven cancellation unlocks editing');
+   if(dialog.isConnected)dialog.querySelector('button').click();h.edit('stop-0-0','11:15',30);const next=await h.startSync();assert.notEqual(next.request.attempt,sync.request.attempt,'The revised batch gets a fresh durable UUID');assert.notDeepEqual(next.request.operations,sync.request.operations);assert.deepEqual(next.request.operations,[{id:'stop-0-0',kind:'time',date:h.data.days[0].date,start:'11:15',minutes:30}]);assert.deepEqual(next.request.originals,sync.request.originals,'The revised batch still checks the original confirmed source');assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // A passive verified feed can precede ACK; the next conditional GET may be unchanged.
+ for(const touchedMatches of [true,false]){
+  const h=await harness();try{
+   await h.feedReply();h.edit('stop-0-0','10:00',45);const intended=copy(h.ev('tripData')),sync=await h.startSync(),passive=copy(intended);if(!touchedMatches)passive.sections.route[passive.days[0].date].stops.find(s=>s.sourceId==='stop-0-0').timing.start='10:30';
+   h.ev('refreshTripFeed(true)');await h.feedReply(passive);assert.equal(h.draft().operations.length,1,'A feed observed before ACK cannot clear the attempt');
+   sync.send('recovery',{attempt:sync.request.attempt});await tick();h.d.querySelector('[data-draft-recovery]').click();const dialog=h.d.getElementById('schedule-sync-dialog');assert.equal(dialog.open,true);
+   sync.send('saved',{attempt:sync.request.attempt,transaction:sync.request.attempt,publicRevision:digest(intended),sourceRevision:'e'.repeat(64)});await tick();await h.unchangedReply();
+   assert.equal(h.draft().operations.length,1,'An open recovery dialog defers feed application without losing local edits');assert.equal(h.ev('Boolean(tripFeedContext().state.pending)'),true);dialog.querySelector('button').click();for(let i=0;i<5;i++)await tick();
+   assert.equal(h.ev('Boolean(tripFeedContext().state.pending)'),false,'Closing the dialog applies the pending unchanged reply');assert.equal(h.draft()?.operations.length??0,touchedMatches?0:1,touchedMatches?'The verified pre-ACK base confirms the unchanged response and clears the intended batch':'An unchanged response with differing touched states cannot clear the draft');assert.equal(h.ev('scheduleDraftContext().attempt===null'),touchedMatches);assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
  // A later unrelated server update cannot strand an already acknowledged sync.
  for(const touchedChanged of [false,true]){
   const h=await harness();try{
@@ -154,5 +213,5 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    sync.send('conflict',{attempt:sync.request.attempt,error:'source_changed'});await tick();assert.deepEqual(h.draft().operations,before);assert.equal(sync.commands.filter(c=>c.value.type==='sync-schedule-batch').length,1,'A conflict never silently retries or overwrites newer source');assert.match(h.d.body.textContent,/conflict|changed|冲突|更改|变化/i,'The sync conflict is visible');
   }finally{h.close();}
  }
- console.log('Local itinerary drafts passed: immediate native edits/skip/untimed Revert, durable collapsed drafts and reload, passive-feed merge, storage failure, explicit batch Refresh, frozen in-flight edits, cross-day joins/content, anchored journey meals, skipped restore coalescing, same-attempt recovery across reload, newer-feed acknowledgement and conflict retention. Both languages/themes; DOM only.');
+ console.log('Local itinerary drafts passed: immediate native edits/skip/untimed Revert, durable collapsed drafts and reload, passive-feed merge, storage failure, explicit batch Refresh, frozen in-flight edits, cross-day joins/content, anchored journey meals, skipped restore coalescing, same-attempt recovery across reload, newer-feed acknowledgement, unchanged-response verification, unavailable-destination recovery, language/view locking, same-context recovery details, cancellation/re-edit and conflict retention. Both languages/themes; DOM only.');
 })().catch(e=>{console.error(e.stack);process.exitCode=1;});
