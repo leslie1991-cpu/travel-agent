@@ -97,6 +97,9 @@ A connected proposal is one atomic device save and one Undo step. Cancel and
 preview never change the draft. Reload retains the complete chosen batch;
 explicit Refresh uses the existing whole-plan server validator and conflict
 checks before any Sheet write. Known prepared travel allowances remain protected.
+Keep a selected stop's prepared approach when moving it. An onward allowance
+belongs to its original directed pair; a different predecessor creates an unknown
+leg with a visible planning warning, rather than inheriting another journey's time.
 Unknown travel stays unknown, with planning uncertainty; do not turn every idle
 gap into a fabricated travel buffer or claim these options are verified routes.
 

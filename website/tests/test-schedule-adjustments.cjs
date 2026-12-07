@@ -57,6 +57,29 @@ test('A cross-day visit retains its prepared inbound allowance after a new prede
  const early=adjustments.propose(data,metadata,'selected',draft('15:00',45,dates[1]));assert.equal(early.direct,null);assert.equal(early.alternatives.length,0,'A changed day does not erase the prepared45m approach');
  const safe=adjustments.propose(data,metadata,'selected',draft('15:45',45,dates[1]));assert.ok(safe.direct);assert.equal(safe.direct.operations[0].start,'15:45');
 });
+test('A new morning visit offers explicit shortening with unknown onward travel and no prerequisite skip',()=>{
+ const {data,metadata}=setup([
+  ['selected','14:00',60,{windows:[{date:dates[0],start:'08:00',end:'23:59'},{date:dates[1],start:'08:45',end:'10:15'}]}],
+  ['breakfast','08:00',45,{kind:'fixed',day:1}],['hill','09:30',45,{day:1}],['train','10:15',165,{kind:'transfer',day:1}]
+ ]);
+ data.sections.route[dates[1]].journey.push({placement:'before',sourceOrder:2,suggestedStart:'08:45'});
+ const before=JSON.stringify(data),result=adjustments.propose(data,metadata,'selected',draft('08:45',60,dates[1])),short=option(result,'shorten');
+ assert.equal(result.direct,null,'The original60m duration cannot overlap the retained hill');assert.ok(short);
+ assert.deepEqual(short.operations,[{id:'selected',kind:'time',date:dates[1],start:'08:45',minutes:45}]);
+ assert.ok(short.uncertainties.some(item=>item.code==='unknown_travel'&&item.from==='selected'&&item.to==='hill'&&item.minutes===null),'A different directed leg is explicitly unknown, never verified zero');
+ assert.equal(option(result,'shift'),undefined,'The fixed departure prevents shifting the hill later');
+ assert.equal(JSON.stringify(data),before,'Preview does not skip the hill, move departure, or silently shorten the selected visit');
+});
+test('The selected visit retains a known20m inbound allowance after changing day',()=>{
+ const {data,metadata}=setup([
+  ['selected','14:00',60,{windows:dates.map(date=>({date,start:'08:00',end:'23:59'}))}],
+  ['breakfast','08:00',45,{kind:'fixed',day:1}],['train','10:15',165,{kind:'transfer',day:1}]
+ ],[{placement:'before',sourceOrder:1,suggestedStart:'13:40'}]);
+ assert.equal(adjustments.propose(data,metadata,'selected',draft('08:45',60,dates[1])).direct,null);
+ const safe=adjustments.propose(data,metadata,'selected',draft('09:05',60,dates[1]));assert.ok(safe.direct);
+ assert.deepEqual(safe.direct.operations,[{id:'selected',kind:'time',date:dates[1],start:'09:05',minutes:60}]);
+ assert.ok(!safe.direct.uncertainties.some(item=>item.to==='selected'),'The prepared20m approach remains known');
+});
 test('A required meal may shift only with its full duration on its own day',()=>{
  const {data,metadata}=setup([['selected','14:00',60],['lunch','15:00',90,{kind:'lunch'}],['next','16:30',30]]),shift=option(adjustments.propose(data,metadata,'selected',draft()),'shift');
  assert.ok(shift);const meal=shift.operations.find(operation=>operation.id==='lunch');assert.deepEqual(meal,{id:'lunch',kind:'time',date:dates[0],start:'15:30',minutes:90});

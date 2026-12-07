@@ -61,11 +61,26 @@ test('Local skips create gaps and restoring the stop occupies them again',()=>{
  overlay(data,'day3-museum').scheduleState={skipped:false};
  assert.equal(engine.choices(data,options,'new-city-temple',45,base).dates[0].times.includes('10:00'),false);
 });
-test("A new insertion preserves the next stop's prepared inbound travel interval",()=>{
+test('An insertion does not borrow a different directed travel interval',()=>{
  const data=makeTrip(),model=makeModel(data);model.stops.find(record=>record.id==='new-city-temple').windows=[{date:dates[2],start:'08:45',end:'18:00'}];
  data.sections.route[dates[2]].journey.push({id:'hotel-to-museum',placement:'before',sourceOrder:2,suggestedStart:'09:00'});model.publicRevision=digest(data);
  const result=engine.choices(data,metadata(data,model),'new-city-temple',45);
- assert.equal(result.dates[0].times.includes('09:00'),false,'A suggested insertion cannot occupy the retained 09:00–10:00 trip to the museum');
+ assert.equal(result.dates[0].times.includes('09:00'),true,'The new temple→museum leg cannot inherit the different breakfast→museum allowance');
+ const breakfast=model.stops.find(record=>record.id==='day3-breakfast');breakfast.canEdit=true;breakfast.kind='flexible';model.fixed=model.fixed.filter(id=>id!==breakfast.id);
+ const retained=engine.choices(data,metadata(data,model),breakfast.id,45);
+ assert.equal(retained.dates[0].valid('09:00'),false,'Moving the original breakfast predecessor still retains its prepared60m museum approach');
+ assert.equal(retained.dates[0].valid('08:00'),true);
+});
+test('A shorter morning visit is discoverable without skipping the hill or moving departure',()=>{
+ const data=makeTrip(),before=JSON.stringify(data),model=makeModel(data),rule=model.stops.find(record=>record.id==='day1-garden');
+ rule.windows.push({date:dates[1],start:'08:45',end:'10:15'});const options=metadata(data,model);
+ const full=engine.choices(data,options,rule.id,60).dates.find(day=>day.date===dates[1]);
+ const shorter=engine.choices(data,options,rule.id,45).dates.find(day=>day.date===dates[1]);
+ assert.deepEqual(full.times,[],'A full60m visit cannot overlap the retained09:30hill');
+ assert.ok(shorter.times.includes('08:45'),'The separate unknown visit→hill leg does not borrow hotel→hill45m');
+ assert.equal(shorter.valid('09:00'),false,'Shortening cannot erase the hill occupancy');
+ assert.equal(shorter.valid('10:15'),false,'Departure remains a fixed barrier');
+ assert.equal(JSON.stringify(data),before,'Discovering a shorter option never skips or moves another stop');
 });
 test('Manual time entry preserves the prepared inbound interval for the first stop',()=>{
  const data=makeTrip();data.days[0].stops=data.days[0].stops.filter(record=>record.id!=='day1-breakfast');data.sections.route[dates[0]].stops=data.sections.route[dates[0]].stops.filter(record=>record.sourceId!=='day1-breakfast');data.sections.route[dates[0]].stops.forEach((record,index)=>record.sourceOrder=index+1);

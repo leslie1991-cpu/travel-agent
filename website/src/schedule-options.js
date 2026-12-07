@@ -46,7 +46,9 @@
     if(day.date===original.date&&!before&&!originalBefore&&inbound&&n<minute(original.timing.start))return false;
     const after=occupied.filter(r=>minute(r.timing.start)>=end).sort((a,b)=>minute(a.timing.start)-minute(b.timing.start))[0],referenceAfter=after&&reference.find(r=>r.id===after.id&&r.date===day.date);
     const outbound=referenceAfter&&(referenceData.sections.route?.[day.date]??referenceData.sections.arrival?.[day.date])?.journey?.find(g=>g.placement==='before'&&g.sourceOrder===referenceAfter.sourceOrder&&clock.test(g.suggestedStart));
-    if(outbound&&end+Math.max(0,minute(referenceAfter.timing.start)-minute(outbound.suggestedStart))>minute(after.timing.start))return false;
+    const referencePredecessor=referenceAfter&&reference.filter(r=>r.id!==after.id&&r.date===referenceAfter.date&&!r.scheduleState?.skipped&&!r.scheduleState?.unscheduled&&clock.test(r.timing?.start)&&(!r.parallelGroup||!referenceAfter.parallelGroup||r.parallelGroup===referenceAfter.parallelGroup)&&minute(r.timing.start)+r.timing.minutes<=minute(referenceAfter.timing.start)).sort((a,b)=>minute(b.timing.start)-minute(a.timing.start))[0];
+    // An existing allowance belongs to its directed leg, not every new predecessor.
+    if(outbound&&referencePredecessor?.id===stopId&&end+Math.max(0,minute(referenceAfter.timing.start)-minute(outbound.suggestedStart))>minute(after.timing.start))return false;
     return true;
    };
    const starts=new Set([current.timing.start,...windows.map(w=>w.start),...active.map(r=>time(minute(r.timing.start)+r.timing.minutes))]);

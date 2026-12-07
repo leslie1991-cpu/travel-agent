@@ -32,7 +32,9 @@
   function allowance(previous,next){
    const nextReference=reference.find(record=>record.id===next.id),route=nextReference&&(referenceData.sections.route?.[nextReference.date]??referenceData.sections.arrival?.[nextReference.date]);
    const journey=nextReference&&route?.journey?.find(group=>group.placement==='before'&&group.sourceOrder===nextReference.sourceOrder&&clock.test(group.suggestedStart)&&minute(group.suggestedStart)<=begin(nextReference));
-   if(journey)return {minutes:begin(nextReference)-minute(journey.suggestedStart),certainty:'prepared'};
+   const originalPrevious=nextReference&&sorted(reference.filter(record=>record.id!==next.id&&record.date===nextReference.date&&active(record)&&compatible(record,nextReference)&&end(record)<=begin(nextReference))).at(-1);
+   // Keep the selected stop's approach; changed onward legs remain unverified.
+   if(journey&&(next.id===id||originalPrevious&&previous?.id===originalPrevious.id))return {minutes:begin(nextReference)-minute(journey.suggestedStart),certainty:'prepared'};
    return {minutes:null,certainty:'unknown'};
   }
   // Unknown travel has no verified duration. In planning mode it warns rather
