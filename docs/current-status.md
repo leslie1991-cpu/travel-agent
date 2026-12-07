@@ -1,3 +1,35 @@
+## Shared expenses and pending UI release, 7 December 2026 — publication underway
+
+Leslie explicitly requested deployment. The release includes local itinerary
+drafts, the Scoot Singapore–Penang seat rule, PR #15 expense sync client and
+personal defaults. All 144 Node 24 regressions plus the release wrapper passed;
+independent exact-code review approved `6bfabed`. Actual built CN4 DOM checks
+passed both languages/themes. Browser verification remains policy-blocked.
+Production was still `2abb302` before this release; served commit verification
+will determine publication, not the push alone.
+
+The scheduling backend is installed as normal owner82/family83. Exact original
+divergent project HEAD and feed63 were verified restored. Anonymous read-only
+batch page and editor-model checks passed, with unchanged CN4 public revision.
+No real scheduling change was fabricated for testing.
+
+The isolated Shared Expenses service v1 has been created, installed and deployed;
+its exact six-file package, sole spreadsheets scope and owner-executed anonymous
+deployment pass native verification. Runtime probes currently return Google
+HTML403 for both anonymous and owner requests, rather than service JSON. The
+endpoint remains disconnected from all trips and no Shared Expenses tab has been
+initialized. This activation blocker does not block publishing independent UI
+changes. Existing device entries remain available; no migration or real shared
+expense save is claimed. Private evidence is under
+`website/.private/shared-expense-integration-20261207/`.
+
+Source inspection confirms the CN4 eight-record scheduling history and existing
+trip sources are preserved. Temporary owner/feed inspection packages are bounded
+and must be restored before this release finishes. No trip endpoint/layout/source
+changes are part of this publication. Chat 2's whole-trip report is read-only
+proposals (`sourceChanges:[]`), recorded PENDING_FEASIBILITY; it is not an
+itinerary activation request. External plugin instruction sync remains pending.
+
 ## Scoot Singapore–Penang seat layout, 7 December 2026 — local, not live
 
 Leslie supplied the reusable ABC / aisle / DEF layout rule. The shared seat popup
