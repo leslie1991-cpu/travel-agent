@@ -67,7 +67,7 @@ function backend(initial = api.initial(tripId, people)) {
   };
   return server;
 }
-async function fixture({server = backend(), indexedDB = new IDBFactory(), timer = clock(), language = 'en', theme = 'light', initialProfile = 'alex', rates, ...extra} = {}) {
+async function fixture({server = backend(), indexedDB = new IDBFactory(), timer = clock(), language = 'en', theme = 'light', initialProfile = 'alex', rates, localOptions = {}, ...extra} = {}) {
   const errors = [], virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => { if (error.type === 'unhandled exception') errors.push(error); });
   const dom = new JSDOM('<!doctype html><html><body><article id="root"></article></body></html>', {url: 'https://synthetic.invalid/local-expenses', runScripts: 'outside-only', virtualConsole});
@@ -81,7 +81,7 @@ async function fixture({server = backend(), indexedDB = new IDBFactory(), timer 
   w.document.documentElement.dataset.theme = theme;
   const mount = async () => {
     const remote = w.createExpenseSync({api: w.EmilieExpenses, endpoint, tripId, profile: () => profile, fetchImpl: server.fetch});
-    adapter = w.createExpenseLocalSync({remote, api: w.EmilieExpenses, endpoint, tripId, profile: () => profile, indexedDB, now: timer.now, setTimeout: timer.setTimeout, clearTimeout: timer.clearTimeout, eventTarget: w});
+    adapter = w.createExpenseLocalSync({remote, api: w.EmilieExpenses, endpoint, tripId, profile: () => profile, indexedDB, now: timer.now, setTimeout: timer.setTimeout, clearTimeout: timer.clearTimeout, eventTarget: w, ...localOptions});
     controller = w.createExpenseUI({root, adapter, familyShared: true, tripId, people: copy(people), tripParticipants: true, currency: 'SGD', currencies: ['SGD', 'JPY'], profile: () => profile, rates, referenceRates: async () => ({status: 'unavailable'}), local: (en, zh) => language === 'en' ? en : zh, ...extra});
     await until(() => root.querySelector('[data-expense-action="new"]'), 'initial local ledger');
     await settle();
@@ -193,6 +193,26 @@ async function test(name, run) {
       assert.equal(f.server.state.expenses.length, 1);
       assert.doesNotMatch(f.root.textContent, /The ledger changed\. Reload it/);
       assert.equal(f.root.querySelector('[data-expense-action="new"]').disabled, false);
+    } finally { f.destroy(); }
+  });
+  await test('a failed device transaction keeps the complete entry open and sends nothing', async () => {
+    let value = null, fail = false;
+    const store = {read: async () => copy(value), update: async change => {
+      if (fail) throw Error('local_storage_write_failed');
+      value = copy(change(copy(value))); return copy(value);
+    }};
+    const f = await fixture({localOptions: {store}});
+    try {
+      await f.click('new'); f.set('description', 'Keep after storage failure'); f.set('total', '19.25');
+      fail = true; await f.submit();
+      assert.ok(f.dialog());
+      assert.equal(f.dialog().querySelector('[name="description"]').value, 'Keep after storage failure');
+      assert.equal(f.dialog().querySelector('[name="total"]').value, '19.25');
+      assert.equal(f.dialog().querySelector('[type="submit"]').disabled, false);
+      assert.match(f.dialog().querySelector('.expense-error').textContent, /save on this device/);
+      assert.equal(f.server.posts().length, 0);
+      fail = false; await f.submit(); await until(() => !f.dialog(), 'retry successful device transaction');
+      assert.equal(f.adapter.status.pending, 1);
     } finally { f.destroy(); }
   });
   await test('estimated-rate finalization is queued locally instead of bypassing the delay', async () => {
