@@ -1,17 +1,44 @@
-## Screenshot UX batch — local preview in progress, 7 December 2026
+## Screenshot UX batch — ready in local preview, 7 December 2026
 
-Primary owner recovered at623e1c8; production remains e37a31b. Leslie is reviewing
-http://127.0.0.1:8082/china/ and requested a compact timing editor, replacement
-Quanzhou beef-lunch photo, no loose onward-flight text, no final-day stray hotel
-and a compact title-only meal card with pencil/disclosure controls on one row.
-Preserve source records, local drafts and the existing preview process. No
-publication is requested for this batch.
+Leslie requested changes at http://127.0.0.1:8082/china/. The existing preview
+process serves the updated shared template on reload; no server restart, browser
+storage reset, Google setup or deployment was performed. Production remains
+**e37a31b5691a1e1377fd5b4b23e64ce9579618ca**. The earlier documentation-only623e1c8
+receipt remains preserved. Reviewed local application candidate:
+**cfea5df4ec4f59733dd79db1a548fb4e7ef9288c**; later status receipts are docs only.
 
-Implementation is in progress in the shared renderer and synthetic regressions.
-The new sourced regional dish image is a private source candidate, not a verified
-Quanzhou restaurant/menu image. No shared Sheet write has occurred. Independent
-review and final preview interaction checks remain pending. Browser geometry is
-still device-policy blocked; do not retry or claim visual verification.
+The timing popup is narrow, with Start/Duration, primary Save, quieter Cancel,
+optional start-time suggestions anchored to the edited time, concrete missing-leg
+details and a separate scrolling body with viewport-aware actions. Explicit
+shorten/shift previews, durable local saves and authoritative Refresh remain.
+Text-only editable cards keep controls alongside the heading instead of stacking
+the pencil above the arrow. Matched-flight notes now belong once inside the
+shared flight widget; the distinct SQ142 onward information is preserved.
+Checkout-date metadata no longer appends a standalone hotel when the day has no
+overnight lodging; the departure journey, hotel records and Bookings remain.
+The redundant loose local-draft caption is removed; the existing draft status
+control retains actual errors, saved state and Refresh guidance.
+
+The preview also shows a new real CC BY-SA4.0 Fujian beef-ball soup photograph,
+honestly labelled as an illustrative regional dish, not a Quanzhou restaurant or
+menu claim. Old photo/credits and every itinerary/booking/scheduling record remain.
+The asset and credit are committed; its primary-photo/gallery/image reference is
+**a private prepared preview candidate only**. Sheets and the live feed have not
+changed. Before publishing this photo change, integrate the candidate through the
+current authoritative Sheet source with fresh inspection, preservation and feed
+acceptance. Do not reuse expired migration/recovery helpers or redo setup.
+Private source diff/rollback: website/.private/beef-photo-20261207/.
+
+Node24 passed all148 regression files and the release wrapper. Independent
+review approved exact cfea5df with no blocking findings. The actual served8082
+HTML passed all five requested journeys in English/Chinese and light/dark, with
+network writes intercepted and no real itinerary edit. Candidate schema/privacy,
+all26 stored attraction-photo checks and exact photo-only preservation passed.
+Browser geometry remains device-policy blocked; DOM checks do not establish
+screen fit. Evidence: website/.private/screenshot-ux-20261207/, including
+preview-verification.json, independent-review-cfea5df.json and regression.log.
+Chat2 stable handoff remains unchanged with no needsReview items. This batch is
+local preview work; nothing was pushed or deployed.
 
 ## Fuzhou Day2 options — verified live, 7 December 2026
 
