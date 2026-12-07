@@ -1,5 +1,19 @@
 # Current integration status
 
+## Compact shared expense sync status, 7 December 2026
+
+Built a single compact status beside Refresh and a save-attempt status in the
+dialog: checking, saving, trip sheet checked, saved with local time, connection
+failure, stale data or unconfirmed save. Only acknowledged reads/writes set a
+time. Lost replies never claim Saved; retries keep the original request/draft.
+Unsaved dialogs do not show a previous entry's saved status. Both languages
+and themes use existing supporting typography and balance colors. The selected
+profile continues to default the payer; no extra entry-default work added.
+
+Node24 expense DOM128 workflows, design, bilingual and legacy-service checks
+pass. No browser/Google/production mutation claimed. Shared service activation
+and the ordinary owner-controlled publication batch remain pending.
+
 ## Shared Expenses tab and family-link sync, 7 December 2026
 
 Leslie requested shared expense saving in a **Shared Expenses** tab on each

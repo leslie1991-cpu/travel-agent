@@ -772,6 +772,10 @@
 .expense-heading>button,.expense-dialog button[type=submit]{background:var(--primary);border-color:var(--primary);color:#fff}
 [data-theme=dark] .expense-heading>button,[data-theme=dark] .expense-dialog button[type=submit]{color:var(--paper)}
 .expense-muted{display:block;color:var(--muted);font-size:var(--text-support);line-height:var(--leading-body)}
+.expense-sync-row{gap:4px 12px}
+.expense-sync{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:var(--text-label);line-height:var(--leading-label)}
+.expense-sync[hidden]{display:none}
+.expense-sync::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
 .expenses-view>p.expense-muted{margin:4px 0 12px}
 .expense-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--card);margin:12px 0}
 .expense-summary>div{min-width:0}
@@ -863,8 +867,8 @@
 .expense-participant-grid .traveller-identity{min-width:0}
 .expense-participant-group>button{grid-column:1/-1}
 [data-split-total]{font-size:var(--text-support);font-weight:var(--weight-medium)}
-.expense-owes{color:#ab3434}.expense-receives{color:#216946}.expense-settled{color:var(--muted)}
-[data-theme=dark] .expense-owes{color:#ffaaa5}[data-theme=dark] .expense-receives{color:#8bd5aa}
+.expense-owes,.expense-sync:is([data-expense-sync=error],[data-expense-sync=unknown],[data-expense-sync=stale],[data-expense-sync=unavailable]){color:#ab3434}.expense-receives,.expense-sync[data-expense-sync=saved]{color:#216946}.expense-settled{color:var(--muted)}
+[data-theme=dark] .expense-owes,[data-theme=dark] .expense-sync:is([data-expense-sync=error],[data-expense-sync=unknown],[data-expense-sync=stale],[data-expense-sync=unavailable]){color:#ffaaa5}[data-theme=dark] .expense-receives,[data-theme=dark] .expense-sync[data-expense-sync=saved]{color:#8bd5aa}
 .expense-summary{background:linear-gradient(120deg,color-mix(in srgb,var(--primary) 9%,var(--card)),var(--card));border-inline-start:3px solid var(--primary);border-radius:14px;padding:12px 14px}
 .expense-summary strong{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .expense-fx{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:8px 10px;margin:6px 0}

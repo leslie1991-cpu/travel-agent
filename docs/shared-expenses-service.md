@@ -39,6 +39,15 @@ it never silently saves entries only on the device. Preferences remain per
 profile/trip on the device. Changes from another device appear on Refresh;
 concurrent saves reject stale revisions while retaining the open draft.
 
+A compact status beside Refresh distinguishes checking, saving, a checked
+trip sheet, an acknowledged save with its local time, unavailable connection,
+stale data and an unconfirmed save. The time records this device's latest
+acknowledged read/write, not other users' activity. A lost reply never displays
+Saved. The dialog reveals its status only when saving starts, so an unsaved
+draft cannot inherit a previous entry's saved label. Failed saves retain the
+draft and same-ID retry behavior. This does not add background polling or an
+offline save queue. The selected profile remains the default payer.
+
 GET accepts only `v=1&trip=<registered-slug>` and returns
 `{v:1,ok:true,state,currency,currencies}`. POST accepts bounded plain-text JSON
 containing a trip, optional self-reported profile and an engine request. Normal
