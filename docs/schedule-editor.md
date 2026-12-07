@@ -76,6 +76,13 @@ prepared windows; meals and rest stay on their day, and fixed arrangements remai
 locked. A day appears when a current gap fits; local skips and moves immediately
 change the available gaps.
 
+Prepare every flexible visit against all eligible dates in its city's stay,
+intersected with that visit's own availability and travel constraints. Its
+original itinerary date alone must not restrict it to that day. Check both move
+directions across the whole city; enabling another date for one attraction does
+not establish that its neighbors have the same capability. Meals, rest and fixed
+arrangements retain their separate restrictions.
+
 When a typed delay clashes with a later stop, offer explicit alternatives:
 shorten this visit to its prepared minimum or shift the affected following stops.
 Preview every changed start and duration before Save. Use free gaps first and

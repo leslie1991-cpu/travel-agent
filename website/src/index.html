@@ -2243,7 +2243,8 @@ function openLocalScheduleEditor(control){
   if(available.status!=='ready'){note.textContent=local('No prepared day options for this stop.','此活动暂无已准备的可选日期。');return;}
   const records=engine.records(tripData),dayChoices=available.dates.map(option=>{
    if(option.times.length)return {...option,first:option.times[0]};
-   const candidates=[start.value,...option.windows.map(window=>window.start),...records.filter(stop=>stop.date===option.date&&!stop.scheduleState?.skipped&&!stop.scheduleState?.unscheduled&&stop.id!==id).map(stop=>engine.time(engine.minute(stop.timing.start)+stop.timing.minutes))];
+   const minimum=context.metadata.stops.find(stop=>stop.id===id).minimumMinutes,shorter=engine.choices(tripData,context.metadata,id,minimum,state.base).dates.find(day=>day.date===option.date);
+   const candidates=[start.value,...option.windows.map(window=>window.start),...(shorter?.times??[]),...records.filter(stop=>stop.date===option.date&&!stop.scheduleState?.skipped&&!stop.scheduleState?.unscheduled&&stop.id!==id).map(stop=>engine.time(engine.minute(stop.timing.start)+stop.timing.minutes))];
    const first=[...new Set(candidates)].filter(value=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)).sort().find(value=>{const plans=globalThis.scheduleAdjustments.propose(tripData,context.metadata,id,{date:option.date,start:value,minutes:Number(minutes.value)},state.base);return plans.direct||plans.alternatives.length;});
    return {...option,first};
   });

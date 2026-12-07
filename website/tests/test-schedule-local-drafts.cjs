@@ -225,6 +225,18 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    await h.feedReply();h.control(id,'time').click();const form=h.d.querySelector('dialog[open] form'),day=form.querySelector('[data-schedule-date="'+second+'"]');assert.ok(day,'A day needing shortening or a ripple remains visible');assert.equal(day.disabled,false);day.click();assert.ok(form.querySelector('[data-schedule-strategy=shorten]'));assert.ok(form.querySelector('[data-schedule-strategy=shift]'));assert.equal(h.draft(),null);form.querySelector('[data-schedule-strategy=shift]').click();form.dispatchEvent(new h.w.Event('submit',{bubbles:true,cancelable:true}));assert.equal(h.ev('scheduleEditRecord("'+id+'").date'),second);assert.equal(h.draft().undo.length,1);assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
+ // A shorter-visit day remains discoverable after its known inbound travel allowance.
+ for(const lang of ['en','zh-Hans']){
+  const data=publicFixture(),[first,second]=data.days.map(day=>day.date),id='stop-0-0',origin=data.sections.route[first],destination=data.sections.route[second];
+  origin.stops[0].timing={start:'15:15',minutes:120};origin.journey=[{id:'known-approach',placement:'before',sourceOrder:1,suggestedStart:'14:55',title:['Hotel to visit','酒店到景点'],legs:[]}];
+  destination.journey=[];destination.stops[0].timing={start:'08:00',minutes:45};destination.stops[1].timing={start:'10:15',minutes:165};delete destination.stops[1].meal;data.days[1].stops[1].type='Transit';
+  const h=await harness({lang,data,optionRules:{[id]:{minimumMinutes:45,windows:[{date:first,start:'14:00',end:'18:00'},{date:second,start:'08:45',end:'10:15'}]},'stop-1-0':{canEdit:false,kind:'fixed'},'stop-1-1':{canEdit:false,kind:'transfer'}}});try{
+   await h.feedReply();const requests=h.google().length;h.control(id,'time').click();const form=h.d.querySelector('dialog[open] form'),day=form.querySelector('[data-schedule-date="'+second+'"]');assert.ok(day&&!day.disabled,'A shorter visit can reveal a day beyond its inbound travel buffer');day.click();
+   assert.equal(form.querySelector('[type=number]').value,'120','Finding a day never silently shortens the visit');assert.equal(form.querySelector('[type=time]').value,'09:15','The candidate retains the known20m approach after breakfast');assert.equal(form.querySelector('[type=submit]').disabled,true);assert.equal(h.draft(),null);
+   const shorter=form.querySelector('[data-schedule-strategy=shorten]');assert.ok(shorter);shorter.click();assert.equal(form.querySelector('[type=submit]').disabled,false);assert.equal(h.draft(),null,'Choosing a preview still needs Save');form.dispatchEvent(new h.w.Event('submit',{bubbles:true,cancelable:true}));
+   assert.equal(h.ev('scheduleEditRecord("'+id+'").date'),second);assert.equal(h.ev('scheduleEditRecord("'+id+'").minutes'),60);assert.equal(h.ev('scheduleEditRecord("stop-1-1").start'),'10:15');assert.equal(h.draft().undo.length,1);assert.equal(h.google().length,requests);assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
  // A meal attached to a journey stays on its day when its anchor is skipped or moved.
  for(const action of ['skip','move']){
   const data=publicFixture(),date=data.days[0].date,meal={id:'anchored-lunch',kind:'lunch',title:['Anchored lunch','衔接午餐'],note:['Preserved meal detail','保留餐点说明'],timing:{start:'08:00',minutes:40},placement:'before'};
