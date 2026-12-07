@@ -42,15 +42,16 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
   for(let i=0;i<20;i++){await tick();if(!ev('tripFeedContext().state.busy'))break;}
   assert.equal(ev('tripFeedContext().state.busy'),false,'The actual validated feed request completed');return revision;
  };
- const edit=(id,start,minutes=60)=>{
+ const edit=(id,start,minutes=60,dateValue)=>{
   const button=control(id,'time');assert.ok(button,'Pencil exists for '+id);button.click();
   const dialog=d.querySelector('dialog[open]');assert.ok(dialog,'Pencil opens a modal immediately');assert.equal(dialog.querySelector('iframe'),null,'Local editing never loads Google');
   const form=dialog.querySelector('form'),fields=[...form.querySelectorAll('input')],time=fields.find(n=>n.type==='time'),duration=fields.find(n=>n.type==='number');assert.ok(time&&duration);
+  if(dateValue){const date=fields.find(n=>n.type==='date');assert.equal(date.disabled,false);date.value=dateValue;date.dispatchEvent(new w.Event('input',{bubbles:true}));}
   time.value=start;time.dispatchEvent(new w.Event('input',{bubbles:true}));duration.value=String(minutes);duration.dispatchEvent(new w.Event('input',{bubbles:true}));const save=form.querySelector('[type="submit"]');assert.equal(save.disabled,false,'Valid local fields can save before any network reply');
   form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));assert.equal(d.querySelector('dialog[open]'),null,'Saving a local edit closes the popup');
  };
  const startSync=async()=>{
-  d.getElementById('reload-page').click();await tick();
+  d.getElementById('reload-page').focus();d.getElementById('reload-page').click();await tick();
   const frames=[...d.querySelectorAll('iframe')].filter(f=>new URL(f.src).searchParams.get('intent')==='batch');
   assert.equal(frames.length,1,'Refresh opens exactly one batch bridge');const frame=frames[0],token=new URL(frame.src).searchParams.get('bridge'),commands=[];
   frame.contentWindow.postMessage=(value,origin)=>commands.push({value:copy(value),origin});
@@ -81,6 +82,37 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    const stored=copy(h.draft()),shared=h.storage;h.close();const restored=await harness({lang,theme,storage:shared});try{assert.deepEqual(restored.draft().operations,stored.operations);assert.equal(restored.ev('scheduleEditRecord("stop-0-0").start'),'11:00');assert.equal(restored.ev('scheduleEditRecord("stop-0-1").start'),'12:30');assert.equal(restored.d.querySelector('iframe'),null,'Reload restores drafts without starting a sync');assert.deepEqual(restored.errors,[]);}finally{restored.close();}
   }finally{h.close();}
  }
+ // Cross-day drafts preserve stable IDs, content and source-order joins.
+ {
+  const h=await harness();try{
+   await h.feedReply();const original=copy(h.data),origin=original.days[0],target=original.days[1],id='stop-0-0',oldOverlay=original.sections.route[origin.date].stops.find(s=>s.sourceId===id),google=h.google().length;
+   h.edit(id,'10:30',45,target.date);const projected=copy(h.ev('tripData'));
+   assert.equal(projected.days.flatMap(d=>d.stops).filter(s=>s.id===id).length,1,'A move retains exactly one visit');assert.equal(projected.days[0].stops.some(s=>s.id===id),false);assert.equal(projected.days[1].stops.some(s=>s.id===id),true);
+   for(const day of projected.days)for(const stop of projected.sections.route[day.date].stops)assert.equal(day.stops[stop.sourceOrder-1]?.id,stop.sourceId,'Every overlay keeps its exact canonical source-order join');
+   const moved=projected.sections.route[target.date].stops.find(s=>s.sourceId===id),content=value=>{const result=copy(value);for(const k of ['sourceOrder','timing','scheduleState'])delete result[k];return result;};
+   assert.deepEqual(content(moved),content(oldOverlay),'Guide, photo and descriptive content travel intact');assert.deepEqual(projected.days[1].stops.find(s=>s.id===id),original.days[0].stops.find(s=>s.id===id),'Canonical source content remains unchanged');
+   assert.deepEqual(moved.timing,{start:'10:30',minutes:45});h.ev('show(1)');assert.ok(h.control(id,'time'));assert.match(h.control(id,'time').closest('.schedule-card').textContent,/Fixed guide content/);assert.equal(h.google().length,google);assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // A meal attached to a journey stays on its day when its anchor is skipped or moved.
+ for(const action of ['skip','move']){
+  const data=publicFixture(),date=data.days[0].date,meal={id:'anchored-lunch',kind:'lunch',title:['Anchored lunch','衔接午餐'],note:['Preserved meal detail','保留餐点说明'],timing:{start:'08:00',minutes:40},placement:'before'};
+  data.sections.route[date].journey.push({id:'meal-route',placement:'before',sourceOrder:1,suggestedStart:'08:40',title:['Meal to garden','午餐到花园'],legs:[{from:['Lunch stop','午餐地点'],to:['Garden','花园'],mode:['Walk','步行'],duration:['10 min','10分钟'],map:'https://example.org/synthetic-route'}],meals:[copy(meal)]});
+  const h=await harness({data});try{
+   await h.feedReply();assert.equal(h.d.querySelectorAll('[data-schedule-stop="anchored-lunch"][data-schedule-intent="time"]').length,1);
+   if(action==='skip')h.control('stop-0-0','skip').click();else h.edit('stop-0-0','10:00',45,data.days[1].date);
+   const projected=copy(h.ev('tripData')),meals=Object.entries(projected.sections.route).flatMap(([day,route])=>(route.journey??[]).flatMap(g=>(g.meals??[]).filter(m=>m.id===meal.id).map(m=>({day,meal:m}))));
+   assert.deepEqual(meals,[{day:date,meal}],'The journey meal is preserved exactly once on its original date');assert.equal(h.d.querySelectorAll('[data-schedule-stop="anchored-lunch"][data-schedule-intent="time"]').length,1,'The meal remains rendered once after changing its attraction anchor');h.ev('show(1)');assert.equal(h.d.querySelectorAll('[data-schedule-stop="anchored-lunch"]').length,0,'A moved attraction never carries a meal into the next day');assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // Editing a retained skipped visit coalesces through untimed Revert into one restore.
+ {
+  const data=publicFixture();data.days[0].stops[0].scheduleState={skipped:true};data.sections.route[data.days[0].date].stops[0].scheduleState={skipped:true};
+  const h=await harness({data});try{
+   await h.feedReply();h.control('stop-0-0','restore').click();assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'');h.edit('stop-0-0','11:30',25);
+   assert.deepEqual(h.draft().operations,[{id:'stop-0-0',kind:'restore',date:data.days[0].date,start:'11:30',minutes:25}]);assert.equal(h.draft().originals.length,1);assert.equal(h.draft().originals[0].skipped,true);assert.equal(h.draft().originals[0].start,'09:00','The original reference time remains available for source conflict checks');assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'11:30');
+  }finally{h.close();}
+ }
  // A failed durable save must not look like a completed local edit.
  {
   const h=await harness();try{
@@ -106,6 +138,15 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    await h.feedReply(accepted);await tick();assert.equal(h.draft()?.operations.length??0,0,'Only a matching accepted feed clears the acknowledged local edits');assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
+ // A later unrelated server update cannot strand an already acknowledged sync.
+ for(const touchedChanged of [false,true]){
+  const h=await harness();try{
+   await h.feedReply();h.edit('stop-0-0','10:00',45);const accepted=copy(h.ev('tripData')),sync=await h.startSync();
+   sync.send('saved',{attempt:sync.request.attempt,transaction:sync.request.attempt,publicRevision:digest(accepted),sourceRevision:'d'.repeat(64)});await tick();
+   const newer=copy(accepted);newer.sections.overview.places=['A newer unrelated fact','较新的无关资料'];if(touchedChanged)newer.sections.route[newer.days[0].date].stops.find(s=>s.sourceId==='stop-0-0').timing.start='10:30';assert.notEqual(digest(newer),digest(accepted));
+   await h.feedReply(newer);await tick();assert.equal(h.draft()?.operations.length??0,touchedChanged?1:0,touchedChanged?'A newer conflicting touched state keeps the draft recoverable':'A newer validated feed with all intended touched states clears the acknowledged batch');assert.equal(h.ev('tripData.sections.overview.places[0]'),'A newer unrelated fact','Newer unrelated content is retained');assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
  // A changed touched source must leave a visible, recoverable local draft.
  {
   const h=await harness();try{
@@ -113,5 +154,5 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    sync.send('conflict',{attempt:sync.request.attempt,error:'source_changed'});await tick();assert.deepEqual(h.draft().operations,before);assert.equal(sync.commands.filter(c=>c.value.type==='sync-schedule-batch').length,1,'A conflict never silently retries or overwrites newer source');assert.match(h.d.body.textContent,/conflict|changed|冲突|更改|变化/i,'The sync conflict is visible');
   }finally{h.close();}
  }
- console.log('Local itinerary drafts passed: immediate native edits/skip/untimed Revert, durable collapsed drafts and reload, passive-feed merge, storage failure, explicit batch Refresh, frozen in-flight edits, same-attempt recovery across reload, acknowledged-feed clearing and conflict retention. Both languages/themes; DOM only.');
+ console.log('Local itinerary drafts passed: immediate native edits/skip/untimed Revert, durable collapsed drafts and reload, passive-feed merge, storage failure, explicit batch Refresh, frozen in-flight edits, cross-day joins/content, anchored journey meals, skipped restore coalescing, same-attempt recovery across reload, newer-feed acknowledgement and conflict retention. Both languages/themes; DOM only.');
 })().catch(e=>{console.error(e.stack);process.exitCode=1;});
