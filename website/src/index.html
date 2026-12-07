@@ -569,6 +569,28 @@
  .schedule-compact-card:has(>details)>.schedule-stop-tools[data-schedule-tools="time"]+.timed-stop-card .stop-heading{padding-inline-end:66px}
  .schedule-compact-card .stop-chevron[data-heading-only]{top:50%;bottom:auto;transform:translateY(-50%)}
  .schedule-compact-card>.timed-stop-card[open]>summary .stop-chevron[data-heading-only]{transform:translateY(-50%) rotate(90deg)}
+
+ /* Approved compact attraction layout: no fixed height or reserved copy rows. */
+ .attraction-style>.timed-stop-card>summary,.attraction-style>.timed-stop-card>.timed-stop-header{align-items:flex-start}
+ .attraction-style .stop-heading{padding-inline-end:100px;min-height:0;display:block}
+ .attraction-style:has(>.schedule-stop-tools>button:only-child) .stop-heading{padding-inline-end:36px}
+ .attraction-style:has(>.schedule-stop-tools>button:first-child:nth-last-child(2)) .stop-heading{padding-inline-end:68px}
+ .attraction-style .stop-heading>h3{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .attraction-style:not(:has(>.schedule-stop-tools)) .stop-heading{padding-inline-end:0}
+ .attraction-style .stop-caption{display:block}
+ .attraction-style .stop-description{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .attraction-style>.timed-stop-card[open] .stop-description{white-space:normal;overflow:visible}
+ .attraction-style .stop-duration{margin-top:4px}
+ .attraction-style>.schedule-stop-tools{top:.6rem;right:.6rem;gap:4px}
+ .attraction-style .schedule-stop-action{width:28px;min-width:28px;height:28px;min-height:28px;border:1px solid #847e70;color:#273129}
+ .attraction-style [data-schedule-intent=skip],.attraction-style [data-schedule-intent=restore]{background:#dfb3ad}
+ .attraction-style [data-schedule-intent=time]{background:#dfc791}
+ .attraction-style [data-attraction-expand]{background:#abc5a8}
+ .attraction-style:has(>.timed-stop-card[open]) [data-attraction-expand]{transform:rotate(180deg)}
+ .attraction-style .schedule-stop-action:hover{filter:brightness(.94)}
+ .attraction-style .schedule-stop-action:focus-visible{outline-offset:2px}
+ .attraction-style .timed-stop-body{border-top:0}
+ @media(max-width:480px){.attraction-style .schedule-stop-action{width:24px;min-width:24px;height:24px;min-height:24px}.attraction-style .stop-heading{padding-inline-end:88px}.attraction-style:has(>.schedule-stop-tools>button:first-child:nth-last-child(2)) .stop-heading{padding-inline-end:60px}.attraction-style:has(>.schedule-stop-tools>button:only-child) .stop-heading{padding-inline-end:32px}}
  .schedule-skipped-card{border-style:dotted}
  .schedule-skipped-card>.timed-stop-card{opacity:.65}
  .skipped-stop{border-style:dotted}.schedule-reference{font-size:var(--text-support);color:var(--muted)}
@@ -1061,6 +1083,7 @@ function lineIcon(name, modifier=''){
   'cabin-business':'<rect x="6" y="3" width="12" height="12" rx="4"/><path d="M6 11H4a2 2 0 0 0-2 2v3a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-3a2 2 0 0 0-2-2h-2M6 11v4h12v-4M6 19v2m12-2v2"/>',
   'cabin-first':'<path d="M3 5h3l5 8h10v5H8L3 5Zm7 13v3m9-3v3M8 21h13M13 9h8v4"/><path d="m14 5 1-2 1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/>',
   'cabin-suite':'<rect x="2" y="3" width="20" height="18" rx="2"/><path d="M5 15h14v3H5v-6m0 1h5v2m0 3v2m7-2v2M17 6v5"/>',
+  chevron:'<path d="m6 9 6 6 6-6"/>',
   attraction:'<path d="m3 9 9-6 9 6H3Zm2 2v8m5-8v8m4-8v8m5-8v8M3 21h18"/>',
   food:'<path d="M3 3v5a3 3 0 0 0 6 0V3M6 3v18M18 12v9"/><ellipse cx="18" cy="7" rx="3.5" ry="5"/>',
   flight:'<path d="M12 2c-1 0-2 1-2 2v5l-8 4v2l8-2v6l-3 2v1l5-1 5 1v-1l-3-2v-6l8 2v-2l-8-4V4c0-1-1-2-2-2Z"/>',
@@ -2310,7 +2333,7 @@ function openLocalScheduleEditor(control){
  };
  start.addEventListener('input',refresh);minutes.addEventListener('input',refresh);dialog.addEventListener('schedule-options-ready',refresh);
  form.onsubmit=event=>{event.preventDefault();refresh();if(!save.disabled){if(!selectedProposal.operations.length||stageScheduleDraftBatch(selectedProposal.operations))dialog.close();else note.textContent=local('This edit has not been saved. Check the selected day and device storage.','此修改尚未保存，请检查所选日期及设备存储。');}};refresh();
- dialog.addEventListener('close',()=>{viewport?.removeEventListener('resize',fitViewport);viewport?.removeEventListener('scroll',fitViewport);dialog.remove();[...panel.querySelectorAll('[data-schedule-stop]')].find(node=>node.dataset.scheduleStop===id)?.focus();},{once:true});document.body.append(dialog);dialog.showModal();heading.focus();
+ dialog.addEventListener('close',()=>{viewport?.removeEventListener('resize',fitViewport);viewport?.removeEventListener('scroll',fitViewport);dialog.remove();[...panel.querySelectorAll('[data-schedule-stop]')].find(node=>node.dataset.scheduleStop===id&&node.dataset.scheduleIntent==='time')?.focus();},{once:true});document.body.append(dialog);dialog.showModal();heading.focus();
 }
 function runLocalScheduleAction(control){
  const intent=control?.dataset.scheduleIntent;if(!['skip','restore'].includes(intent))return;
@@ -2608,7 +2631,7 @@ function scheduleDateSupported(date){
  const dates=tripData.sections.overview?.scheduleEditor?.supportedDates;
  return dates===undefined||Array.isArray(dates)&&typeof date==='string'&&dates.includes(date);
 }
-function scheduleStopActions(stop,date){
+function scheduleStopActions(stop,date,{traffic=false}={}){
  const id=stop?.sourceId??stop?.id;
  if(!stop||typeof id!=='string'||!scheduleDateSupported(scheduleStopDate(id,date))||!scheduleEditorUrl(id,'time')||stop.sourcePart||stop.leg||!stop.timing||!(/^(?:[01]\d|2[0-3]):[0-5]\d$/).test(stop.timing.start)||!Number.isSafeInteger(stop.timing.minutes)||stop.timing.minutes<1||stop.timing.minutes>1439)return '';
  const types=[stop.type,stop.typeZh].flat().filter(Boolean).join(' ');
@@ -2616,9 +2639,10 @@ function scheduleStopActions(stop,date){
  if([stop.guide?.bookingInfo?.status].flat().some(value=>/^(confirmed(?:_paid|_unpaid)?|booked|prepaid|paid|已预订|已確認|已确认|已付款)$/i.test(value??'')))return '';
  const meal=Boolean(stop.meal)||/food|meal|lunch|dinner|用餐|餐饮|餐飲|午餐|晚餐/i.test(types),attraction=!meal&&/attraction|visit|sightseeing|shopping|景点|景點|参观|參觀|游览|遊覽|观光|觀光|购物|購物/i.test(types),rest=!meal&&!attraction&&/(?:^|\s)(rest|休息)(?:$|\s)/i.test(types);
  if(!meal&&!attraction&&!rest||stop.scheduleState?.skipped&&!attraction)return '';
- const link=(intent,label,icon)=>{const name=label+' · '+text(stop.title??local('Food choices','美食选择'));return '<button type="button" class="schedule-stop-action" data-schedule-stop="'+esc(id)+'" data-schedule-intent="'+intent+'" title="'+esc(name)+'" aria-label="'+esc(name)+'"'+(intent==='time'?' aria-haspopup="dialog"':'')+'>'+(icon?lineIcon(icon):esc(label))+'</button>';};
+ const link=(intent,label,icon)=>{const name=label+' · '+text(stop.title??local('Food choices','美食选择'));return '<button type="button" class="schedule-stop-action'+(intent==='restore'?' schedule-revert':'')+'" data-schedule-stop="'+esc(id)+'" data-schedule-intent="'+intent+'" title="'+esc(name)+'" aria-label="'+esc(name)+'"'+(intent==='time'?' aria-haspopup="dialog"':'')+'>'+(icon?lineIcon(icon):esc(label))+'</button>';};
  const actions=stop.scheduleState?.skipped?'<button type="button" class="schedule-stop-action schedule-revert" data-schedule-stop="'+esc(id)+'" data-schedule-intent="restore" title="'+esc(local('Revert skip','撤销跳过')+' · '+text(stop.title))+'" aria-label="'+esc(local('Revert skip','撤销跳过')+' · '+text(stop.title))+'">'+lineIcon('revert')+'</button>'+link('time',local('Add to day at another time','选择时间加入当天'),'edit'):link('time',meal||rest?local('Change time','调整时间'):local('Change day or time','调整日期或时间'),'edit')+(attraction?link('skip',local('Skip for everyone','全组跳过'),'close'):'');
- return '<div class="schedule-stop-tools" data-schedule-tools="'+(stop.scheduleState?.skipped?'restore':attraction?'attraction':'time')+'">'+actions+'</div>';
+ const visible=traffic&&attraction?(stop.scheduleState?.skipped?link('restore',local('Revert skip','撤销跳过'),'revert'):link('skip',local('Skip for everyone','全组跳过'),'close'))+link('time',stop.scheduleState?.skipped?local('Add to day at another time','选择时间加入当天'):local('Change day or time','调整日期或时间'),'edit'):actions;
+ return '<div class="schedule-stop-tools" data-schedule-tools="'+(stop.scheduleState?.skipped?'restore':attraction?'attraction':'time')+'">'+visible+'</div>';
 }
 function photoCreditEntries(){
  const entries=new Map();
@@ -3628,22 +3652,25 @@ function timedStop(title,label,body,{schedule,photo,description,flight=false,typ
  const timeLabel=esc(formatTimes(start));
  const time=!untimed&&startTime?timelineTime(start,timingLabel):'';
  if(accommodation)return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker('bed')+accommodationWidget(accommodation.stay,accommodation.headline)+'</div>';
- const tools=editorStop?scheduleStopActions(editorStop,editorDate):'';
+ const attraction=!flight&&!/food|meal|lunch|dinner|餐饮|用餐|午餐|晚餐/i.test([type,editorStop?.type].flat().join(' '))&&/attraction|visit|sightseeing|shopping|景点|景點|参观|參觀|游览|遊覽|观光|觀光|购物|購物/i.test([type,editorStop?.type].flat().join(' '));
+ let tools=editorStop?scheduleStopActions(editorStop,editorDate,{traffic:attraction}):'';
  const content=String(body??'').replace(/<!--[\s\S]*?-->/g,'').trim();
  const plain=value=>String(value??'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;|&#x0*a0;/gi,' ').replace(/\s+/g,' ').trim().replace(/[.。]+$/u,'');
  const bodyText=plain(content),summaryText=[title,description,duration,timeLabel,title+' '+duration].map(value=>plain(esc(value)));
  const expandable=/<(?:a|img|picture|video|audio|iframe|canvas|button|input|select|textarea)\b/i.test(content)||Boolean(bodyText&&!summaryText.includes(bodyText));
- const headingOnlyArrow=Boolean(expandable&&tools&&!description);
+ const headingOnlyArrow=Boolean(!attraction&&expandable&&tools&&!description);
+ if(attraction&&expandable){const expand='<button type="button" class="schedule-stop-action attraction-expand" data-attraction-expand aria-expanded="false" title="'+esc(local('Expand details','展开详情')+' · '+title)+'" aria-label="'+esc(local('Expand details','展开详情')+' · '+title)+'">'+lineIcon('chevron')+'</button>';tools=tools?tools.replace('</div>',expand+'</div>'):'<div class="schedule-stop-tools">'+expand+'</div>';}
+ const displayTitle=attraction?String(title).replace(/\band\b/gi,'&'):title;
  const chevron=expandable?'<span class="stop-chevron"'+(headingOnlyArrow?' data-heading-only':'')+' aria-hidden="true">›</span>':'';
  const inlineChevron=!description&&!tools;
- const heading=image(photo)+'<span class="stop-copy">'+(!untimed&&!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
+ const heading=attraction?image(photo)+'<span class="stop-copy"><span class="stop-heading"><h3 title="'+esc(title)+'">'+esc(displayTitle)+'</h3></span>'+(description?'<span class="stop-caption"><span class="stop-description" title="'+esc(description)+'">'+esc(widgetSubtext(description))+'</span></span>':'')+(duration?'<span class="stop-duration">'+lineIcon('clock')+'<span>'+esc(duration)+'</span></span>':'')+'</span>':image(photo)+'<span class="stop-copy">'+(!untimed&&!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
   '<span class="stop-heading"><h3>'+esc(title)+'</h3>'+
   (duration?'<span class="stop-duration">'+lineIcon('clock')+'<span>'+esc(duration)+'</span></span>':'')+
   (inlineChevron?chevron:'')+'</span>'+(description?'<span class="stop-caption"><span class="stop-description">'+esc(widgetSubtext(description))+'</span>'+(inlineChevron?'':chevron)+'</span>':'')+'</span>'+(headingOnlyArrow?chevron:'');
  const card=expandable?'<details class="timed-stop-card"><summary class="compact-row'+(headingOnlyArrow?' stop-heading-only':'')+'">'+heading+'</summary><div class="timed-stop-body">'+content+'</div></details>':
   '<div class="timed-stop-card"><div class="timed-stop-header compact-row">'+heading+'</div></div>';
- const skipped=editorStop?.scheduleState?.skipped,framed=Boolean(tools||skipped);
- return '<div class="stop timed-stop'+(skipped?' skipped-stop-wrap':'')+'"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+(framed?'<div class="schedule-card'+(tools&&!description&&!photo?' schedule-compact-card':'')+(skipped?' schedule-skipped-card':'')+'"'+(skipped?' aria-label="'+local('Skipped attraction','已跳过的景点')+'"':'')+'>'+tools:'')+card+(framed?'</div>':'')+'</div>';
+ const skipped=editorStop?.scheduleState?.skipped,framed=Boolean(tools||skipped||attraction);
+ return '<div class="stop timed-stop'+(skipped?' skipped-stop-wrap':'')+'"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+(framed?'<div class="schedule-card'+(attraction?' attraction-style':'')+(tools&&!description&&!photo&&!attraction?' schedule-compact-card':'')+(skipped?' schedule-skipped-card':'')+'"'+(skipped?' aria-label="'+local('Skipped attraction','已跳过的景点')+'"':'')+'>'+tools:'')+card+(framed?'</div>':'')+'</div>';
 }
 function simpleDay(day){
  const d=translatedDay(trip[day]);
@@ -4130,16 +4157,18 @@ function guideSection(label,body){
 }
 function attractionGuide(guide,photoOptions={}){
  if(!guide)return '';
- const story=readableParagraph(guide.aboutExtended)+guideList(local('Fun facts','趣味知识'),guide.facts)+guideGallery((guide.gallery??[]).filter(item=>item.kind==='illustration'));
+ const fullName=photoOptions.fullTitle?'<h4>'+esc(photoOptions.fullTitle)+'</h4>':'';
+ const story=fullName+readableParagraph(guide.aboutExtended)+guideList(local('Fun facts','趣味知识'),guide.facts)+guideGallery((guide.gallery??[]).filter(item=>item.kind==='illustration'));
  const highlights=guideHighlights(guide,photoOptions);
  const food=guideShops(guide.shops)+guideRestaurants(guide.restaurants);
- const tips=Array.isArray(guide.tips?.[0])?guideList(local('Tips','游览建议'),guide.tips):
+ const sameTips=String(text(guide.tips)??'').trim()===String(text(guide.visitorInfo?.notes)??'').trim();
+ const tips=sameTips?'':Array.isArray(guide.tips?.[0])?guideList(local('Tips','游览建议'),guide.tips):
   guide.tips?'<h4>'+local('Tips','游览建议')+'</h4>'+readableParagraph(guide.tips):'';
- const visit=practicalInfo(local('Visitor information','参观信息'),guide.visitorInfo)+
+ const visit=readableParagraph(photoOptions.contextNote)+practicalInfo(local('Visitor information','参观信息'),guide.visitorInfo)+
   practicalInfo(local('Booking information','预订信息'),guide.bookingInfo,{omitStatus:true})+tips+guideAlternative(guide.alternative);
  const sections=guideSection(local('Story & context','历史与背景'),story)+guideSection(local('Highlights & photos','亮点与拍照'),highlights)+
   guideSection(local('Food & shops','餐饮与店铺'),food)+guideSection(local('Visit details','参观安排'),visit);
- return readableParagraph(guide.about)+(sections?'<div class="attraction-guide" role="group" aria-label="'+local('Attraction guide','景点指南')+'">'+sections+'</div>':'');
+ return (photoOptions.compactAbout?'':readableParagraph(guide.about))+(sections?'<div class="attraction-guide" role="group" aria-label="'+local('Attraction guide','景点指南')+'">'+sections+'</div>':'');
 }
 function bookedFlightForStop(stop,date,source=canonicalStop(stop,date)){
  if(!/flight|航班/i.test([source.type,stop.type].flat().join(' ')))return null;
@@ -4243,8 +4272,8 @@ function routeStop(stop,index,day,{flightNotesOnly=false}={}){
  const introduction=String(text(guide?.about)??'').trim(),originalNote=String(text(stop.note)??'').trim();
  const repeatedIntroduction=introduction&&(originalNote===introduction||originalNote.startsWith(introduction+' ')||/[。！？]$/.test(introduction)&&originalNote.startsWith(introduction));
  const note=repeatedIntroduction?originalNote.slice(introduction.length).trim():stop.note;
- const photoOptions={primaryPhotoPath:!flight&&!hotel&&!journeyCoversTransfer?tripData.images?.[photo]?.path:undefined};
- const body=readableParagraph(lunch&&text(note)===text(lunch.intro)?null:note)+warnings+(flight?'':walkingDetails(stop.walking))+attractionGuide(description?{...displayGuide,about:undefined}:displayGuide,photoOptions)+
+ const photoOptions={primaryPhotoPath:!flight&&!hotel&&!journeyCoversTransfer?tripData.images?.[photo]?.path:undefined,...(attraction?{compactAbout:true,contextNote:note,fullTitle:text(stop.title)}:{})};
+ const body=(attraction?'':readableParagraph(lunch&&text(note)===text(lunch.intro)?null:note))+warnings+(flight?'':walkingDetails(stop.walking))+attractionGuide(attraction?(displayGuide??{}):text(displayGuide?.about)===text(stop.title)?{...displayGuide,about:undefined}:displayGuide,photoOptions)+
   (choices?.length?'<div class="meal-choices">'+choiceLinks(choices)+'</div>':'')+
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
@@ -4616,6 +4645,8 @@ function show(day){
 }
 todayPanel.addEventListener('click',event=>{if(event.target.closest('[data-launch-quiz]'))openTripQuiz();});
 panel.addEventListener('click',event=>{
+ const expand=event.target.closest('[data-attraction-expand]');if(expand){const details=expand.closest('.attraction-style')?.querySelector(':scope>details.timed-stop-card');if(details){details.open=!details.open;expand.setAttribute('aria-expanded',String(details.open));expand.setAttribute('title',local(details.open?'Collapse details':'Expand details',details.open?'收起详情':'展开详情'));}return;}
+ const attractionCard=event.target.closest('.attraction-style');if(attractionCard&&!event.target.closest('summary,.timed-stop-body,button,a,input,select,textarea,label')){const details=attractionCard.querySelector(':scope>details.timed-stop-card');if(details)details.open=!details.open;}
  const edit=event.target.closest('[data-schedule-stop]');if(edit){if(['skip','restore'].includes(edit.dataset.scheduleIntent))runLocalScheduleAction(edit);else openLocalScheduleEditor(edit);return;}
  const checkIn=event.target.closest('[data-flight-checkin]');if(checkIn){toggleFlightCheckIn(checkIn);return;}
  if(event.target.closest('[data-launch-quiz]'))openTripQuiz();
@@ -4624,6 +4655,7 @@ panel.addEventListener('click',event=>{
  if(event.target.closest('[data-booking-attention]')){captureBookingState();const ui=bookingUi();ui.onlyAttention=!ui.onlyAttention;bookings(false);panel.querySelector('[data-booking-attention]')?.focus();}
  const button=event.target.closest('[data-place-guide]');if(button)togglePlaceGuide(button);
 });
+panel.addEventListener('toggle',event=>{const details=event.target;if(!details.matches?.('.attraction-style>details.timed-stop-card'))return;const button=details.parentElement.querySelector('[data-attraction-expand]');if(button){button.setAttribute('aria-expanded',String(details.open));const label=local(details.open?'Collapse details':'Expand details',details.open?'收起详情':'展开详情');button.title=label;button.setAttribute('aria-label',label+' · '+details.querySelector('h3')?.textContent);}},true);
 panel.addEventListener('error',event=>{
  const img=event.target;
  if(img.tagName!=='IMG')return;

@@ -4,18 +4,28 @@ All current and future trips use the same `attractionGuide` renderer. Preserve
 prepared bilingual visitor content, optional alternatives, closure/booking caveats,
 images, links and source fields. This is presentation, not a content rewrite.
 
-The closed attraction card shows title, prepared short description and duration.
-Place the chevron at the extreme trailing edge of the subtitle row, below any
-edit/skip controls. Reserve control space only beside the headline so the subtitle
-uses the full remaining card width. Keep title and clock/duration together when
-they fit; allow prose to wrap naturally on narrow screens without clipping.
-Prepare a concise bilingual introduction, normally one or two lines at typical
-phone widths, without clipping or a forced line limit. If that exact introduction
-also prefixes the source note, display it once in the summary and retain the
-remaining note inside the card; preserve the full source record.
-On opening the card, show useful operational notes and closure warnings first,
-then a compact list of meaningful reading sections. Remove the redundant outer
-Attraction guide disclosure and nested Read More gate.
+The closed attraction card uses the approved compact layout (Leslie,
+7 December2026): photo and heading align at the top, with muted red skip/restore,
+amber edit and sage expand controls at the top right. Controls retain symbols,
+accessible names and keyboard focus. Edit/skip require existing source support;
+green expansion works independently. Confirmed/fixed records retain protection.
+A card with no useful extra content has no expand action.
+
+Keep headings on one line, with standalone English “and” displayed as “&”. Use
+ellipsis if needed, retaining the complete canonical name accessibly and in the
+expanded context. Subtitles must be concise prepared bilingual copy and one line;
+ellipsis is a width fallback, not a substitute for editing verbose copy. Preserve
+longer source descriptions in More detail. These are explicit exceptions to the
+general wrapping rule. Keep readable shared typography, natural compact height
+and existing thumbnail size; do not reserve blank text rows, fix a card height
+or enlarge all cards to the tallest one. Duration sits below the description.
+
+The native summary/photo/subtitle toggles expansion, as does the green button.
+Edit/skip remain sibling controls, and links/forms/nested disclosures keep their
+own actions. Ordinary planning notes belong inside Visit details. Preserve
+prominent actionable closure warnings. On opening, show compact reading sections
+without a redundant outer Attraction guide or Read More gate. Identical visitor
+notes/tips render once; preserve all source records and distinct conditions.
 
 | Section | Prepared fields |
 | --- | --- |
@@ -28,8 +38,9 @@ Show only populated sections, each initially closed with its own native keyboard
 operable disclosure. Allow several sections open together so readers can compare
 content. Headings explain the content without requiring a second generic click.
 Keep the short about introduction once in its existing card position; guides
-rendered independently retain it. Do not truncate, summarize, slice sentences,
-remove source details or merge caveats just to shorten the panel.
+rendered independently retain it. The one-line heading/subtitle exceptions apply
+only to the collapsed summary. Expanded reading retains complete source details
+and distinct caveats; do not clip the reading panel or merge different facts.
 
 Use one system sans-serif stack. Section controls use the 16px body role with
 medium weight; paragraphs, bullets and highlight descriptions use the same body

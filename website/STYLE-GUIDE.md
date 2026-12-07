@@ -30,6 +30,14 @@ edit/skip space beside the headline only; subtitles use the width beneath those
 controls, with the chevron at the far right of that lower row. Prefer one subtitle
 line when it fits naturally; retain wrapping on narrow screens.
 
+Attraction cards follow the [approved compact attraction contract](../docs/attraction-guide-standard.md):
+one-line heading (“and” → “&”), concise one-line subtitle, natural height and
+muted red/amber/sage actions at the top right. Source-gated skip/edit stay outside
+the native summary; green expansion and card tapping operate the same disclosure.
+Duration follows the description. This specific layout supersedes the older
+subtitle-chevron rule above for attractions only. Keep full names accessible and
+preserve all detailed/source copy. Never equalize cards by making them taller.
+
 Text-only editable timeline cards keep their pencil/skip and disclosure alongside
 the title and duration, with reserved control space and natural title wrapping.
 Do not add an empty lower row or extra minimum height to stack the controls.

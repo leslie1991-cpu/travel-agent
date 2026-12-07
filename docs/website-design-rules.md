@@ -88,6 +88,38 @@ content retains its loading/empty state within its existing control.
 
 ## Meaningful travel copy
 
+Leslie’s accepted design outlook, consolidated from the 7 December review:
+
+- Prefer compact natural-height cards, fewer lines and useful inline information.
+  Equalize presentation through concise copy; never add fixed height, empty rows
+  or oversized padding to make every card as tall as the longest.
+- Align attraction headings with photo tops. Keep muted red skip/restore, amber
+  edit and sage expand controls at the top right, with clear symbols and labels.
+  Whole summaries/photos/subtitles expand; nested controls remain independent.
+- Use one-line attraction headings and genuinely concise one-line subtitles.
+  Full source names/details stay accessible. Ellipsis is a last width fallback;
+  never shrink type or hide booking/closure constraints to force a fit.
+- Every word must add information. Avoid repeated route/title/body facts,
+  numbered singleton legs, generic planning labels and loose research prose.
+  Put ordinary operational notes in their existing useful disclosure.
+- Distinguish unknown data from confirmed absence. Preserve meaningful missing
+  fields and source evidence; do not use empty expansions or invented content.
+
+Apply shared fixes across Japan/China, both languages/themes and incomplete
+records. Existing booking, meal and edit permissions remain. Browser geometry
+must be checked separately; source/DOM evidence cannot certify visual fit.
+
+
+Leslie, 7 December 2026: attraction card headings must stay on one line; use
+“&” instead of the standalone English word “and”. Keep the existing compact
+height and readable font size. If a heading still exceeds the available width,
+use an ellipsis for this heading only, with the complete name accessible and
+available in the expanded context. Preserve canonical/source names and both
+languages. This explicit heading exception supersedes the general no-truncation
+rule for attraction headings; it does not authorize clipping other fields,
+shrinking typography or adding fixed-height space to cards.
+
+
 Leslie, 7 December 2026: “make every word meaningful”. A single journey leg
 has no numbered marker. Show its route once and concise mode/duration, such as
 “Walk · ~20 min”; omit repeated “walking allowance”, “hotel reference” and

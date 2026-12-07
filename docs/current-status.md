@@ -1,3 +1,51 @@
+## Both-trip design review and accepted attraction layout — in progress, 7 December2026
+
+User approved applying the mockup to all attractions, requested independent
+whole-trip review for Japan/China based on the last2–3hours of feedback, and
+explicitly said to deploy after completion. This supersedes the earlier
+mockup-awaiting-acceptance lines below. Main owns integration/release; independent
+reviewer is read-only, source-helper worker owns only a new private helper folder.
+Production is still e37a31b5691a1e1377fd5b4b23e64ce9579618ca; no new push/deploy yet.
+
+Implemented in shared src/index.html: natural compact height (fixed-height
+experiment rejected/reverted), photo-top headings, one-line headings with and→&,
+one-line subtitle fallback, muted red skip/restore then amber edit then sage
+expand at top right, clock/duration below, native summary and whole-card padding
+expansion with nested actions isolated. Green expansion is independent of edit
+permission; Japan retains its existing read-only scheduling source. Missing or
+booked/fixed source records never gain fabricated edits. Ordinary attraction
+notes belong in Visit details, and distinct closure warnings remain prominent.
+Full names remain accessible and in context; source records remain unchanged.
+
+Both-trip reviewer inspected all19days and found duplicate visitor notes at
+Shirakawa-go/Oasis21 and Hida beef dinner's repeated heading. Shared presentation
+fixes are implemented. Owning design rules, attraction contract and STYLE-GUIDE
+now record the accepted preferences/exceptions; external plugin sync is pending.
+
+Actual served8082 DOM checked43 attraction cards across19days, both languages/
+themes, native/green/card-padding expansion, nested disclosures, source-gated
+controls and China editor cancellation with no real trip writes. Renderer and
+design checks pass; full148-regression run is active. Browser geometry remains
+device-policy blocked; do not claim visual fit or retry browser launches.
+Evidence: website/.private/attraction-mockup-20261207/.
+
+Next: finish concise prepared bilingual subtitle source integration and existing
+photo/amenity/journey source candidates through fresh owner-coordinated exact
+cells, preserving full original About in More detail. Source-helper package is
+being prepared locally only in website/.private/design-source-20261207. No
+remote Google mutation by that worker. Existing native owner/feed contracts,
+current manifest, bookings, scheduling history and protections must remain.
+Exact cells/before-after digests will be recorded before main writes. Source
+inspection/release remains separate from the successful local UI implementation.
+Arrival-lunch restaurant choices remain a concrete prepared-source gap, not
+resolved by cosmetic work; no meal deletion or invented restaurant selection.
+
+Release pending: final source acceptance, frozen-commit independent review,
+fresh-feed release/schema/privacy/preservation, clean dependency/full regression,
+native Cloudflare push and actual live build identity plus JP/CN route checks.
+No reauthorization needed. Untracked website/dist/mockups experiments must stay
+out of the release. Chat2 needsReview[] at the latest checkpoint.
+
 ## Journey copy and hotel amenities — local preview, 7 December 2026
 
 Leslie continues reviewing http://127.0.0.1:8082/china/; no push/deployment.
@@ -31,9 +79,39 @@ activated, silently omit lunch, or replace the planned hotel-area endpoint.
 
 Requested macOS-style action exploration is a separate interactive local mockup:
 http://127.0.0.1:8082/mockups/attraction-card.html. Red skip/restore, yellow edit,
-green expand, persistent symbols, bilingual/theme controls. File is local-only
+green expand, persistent symbols, bilingual/theme controls. Follow-up: controls
+are at top right beside the photo, with duration immediately before them; no
+separate full-width control row or added card-height minimum. Latest follow-up
+aligns grid rows to the top and reduces the controls-to-title gap to2px, lifting
+the title without increasing card height. File is local-only
 website/dist/mockups/attraction-card.html, intentionally excluded from this code
 commit; do not include the experiment in a release without Leslie's decision.
+The same mockup now lists all25 China attraction widgets grouped by their
+prepared day, including retained optional/skipped/unscheduled records. Titles
+align with the photo top; buttons remain in the heading at the right, with
+natural narrow-screen wrapping. Bilingual descriptions, photographs and full
+expanded guide HTML come from the actual served China renderer. Independent
+mockup state never writes the itinerary, Sheets or browser draft storage.
+Public attraction-only local projection: website/dist/mockups/china-attractions.json.
+Build/inventory/check receipts: website/.private/attraction-mockup-20261207/.
+All25 cards passed100 DOM interaction journeys across both languages/themes;
+all24 distinct primary-photo URLs returned200. Geometry remains policy-blocked.
+Leslie rejected the fixed124px summary experiment because it made cards taller.
+That experiment is reverted: original natural-height copy,96px desktop photos /
+88px narrow-screen photos, no fixed summary row, reserved title/subtitle rows or
+minimum card height. Subtitles have a two-line maximum without reserved space;
+expanded summaries show full wording once. Muted red/amber/sage buttons remain.
+Loose planning paragraphs are moved intact into Visit details, and the outer
+separator line is omitted. Tapping summary/photo/subtitle/card padding toggles
+expansion; the title is a keyboard-accessible button. Skip/edit, links, forms and
+expanded body controls remain isolated. Source wording and itinerary untouched.
+Browser geometry remains policy-blocked; DOM checks are not visual measurements.
+Latest LEARN: attraction headings are one line with standalone English “and”
+rendered as “&”, ellipsis if still needed, original name in accessible text and
+expanded Story & context. No source-name mutations, smaller typography or extra
+height. Applied to all25 local mockup cards and saved in the canonical design
+rules; production template adoption awaits mockup acceptance. External plugin
+sync remains pending/unverified.
 No global traffic-light template change is approved yet.
 
 Targeted renderer/design checks passed. Actual served8082 DOM checks passed

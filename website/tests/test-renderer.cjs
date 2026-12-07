@@ -1607,18 +1607,18 @@ function checkTimelineIcons() {
  const stop={sourceId:'stable-stop-1',sourceOrder:1,type:['Attraction','景点'],title:['Retained garden','保留花园'],time:['15:00','15:00'],timing:{start:'15:00',minutes:30},photo:'photo',note:['Original note','原始备注']};
  const day={date,stops:[{id:stop.sourceId,type:'Attraction',title:'Retained garden'}]},data={days:[day],sections:{overview:{scheduleEditor:{endpoint}},route:{[date]:{stops:[stop]}}},images:{photo:{path:'/images/example.jpg'}},schedules:{}};
  for(const language of ['en','zh-Hans']){
-  const ctx=renderer(['routeStop','timedStop','scheduleStopActions','activityIcon','lineIcon','timelineMarker','timelineIcon','formatTimes','readableParagraph','bookedFlightForStop','bookedHotelForStop'],{activeTrip:{key:'sample'},tripData:data,trip:[day],image:()=>'<img src="/images/example.jpg">',walkingDetails:()=>'',attractionGuide:()=>'',journeyGroups:()=>'',routeLeg:()=>''},language),before=JSON.stringify(data);
+  const ctx=renderer(['routeStop','timedStop','scheduleStopActions','activityIcon','lineIcon','timelineMarker','timelineIcon','formatTimes','readableParagraph','bookedFlightForStop','bookedHotelForStop'],{activeTrip:{key:'sample'},tripData:data,trip:[day],image:()=>'<img src="/images/example.jpg">',walkingDetails:()=>'',attractionGuide:(_guide,options)=>options.contextNote?'<p>'+options.contextNote[language==='en'?0:1]+'</p>':'',journeyGroups:()=>'',routeLeg:()=>''},language),before=JSON.stringify(data);
   const actions=ctx.scheduleStopActions(stop),links=['time','skip'].map(intent=>new URL(ctx.scheduleEditorUrl(stop.sourceId,intent)));
   assert.deepEqual(links.map(url=>url.searchParams.get('intent')),['time','skip']);
   for(const url of links){assert.equal(url.origin,'https://script.google.com');assert.equal(url.searchParams.get('trip'),'sample');assert.equal(url.searchParams.get('stop'),stop.sourceId);assert.equal(url.searchParams.get('lang'),language==='en'?'en':'zh');assert.equal(url.searchParams.has('date'),false);}
   assert.doesNotMatch(actions,/<a |target=|href=/);assert.match(actions,/aria-haspopup="dialog"/);assert.match(actions,/data-schedule-stop="stable-stop-1"/);assert.match(actions,language==='en'?/Change day or time/:/调整日期或时间/);assert.match(actions,language==='en'?/Skip for everyone/:/全组跳过/);
   assert.equal((actions.match(/<svg /g)||[]).length,2,'Editable attraction uses exactly pencil and X');assert.doesNotMatch(actions,/<\/svg>[^<]+<\/a>/,'Action labels stay accessible without visible text');
-  const active=ctx.routeStop(stop,0,day);assert.match(active,/class="schedule-card"/);assert.ok(active.indexOf('schedule-stop-tools')<active.indexOf('<details class="timed-stop-card">'),'Inset controls are siblings before the disclosure, not nested in its summary');assert.match(active,/Original note|原始备注/);
+  const active=ctx.routeStop(stop,0,day);assert.match(active,/class="schedule-card(?: attraction-style)?"/);assert.ok(active.indexOf('schedule-stop-tools')<active.indexOf('<details class="timed-stop-card">'),'Inset controls are siblings before the disclosure, not nested in its summary');assert.match(active,/Original note|原始备注/);
   const staticCard=ctx.routeStop({...stop,note:['','']},0,day);assert.match(staticCard,/<div class="timed-stop-card"><div class="timed-stop-header compact-row">/);assert.ok(staticCard.indexOf('schedule-stop-tools')<staticCard.indexOf('<div class="timed-stop-card">'));assert.match(staticCard,/data-schedule-intent="time"/);assert.match(staticCard,/data-schedule-intent="skip"/);assert.doesNotMatch(staticCard,/<details|<summary/);
-  const skipped=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:true}},0,day);assert.match(skipped,/schedule-card schedule-skipped-card/);assert.match(skipped,language==='en'?/aria-label="Revert skip/:/aria-label="撤销跳过/);assert.match(skipped,/<button[^>]*schedule-revert[^>]*><svg/);assert.match(skipped,/data-schedule-intent="restore"/);assert.match(skipped,/data-schedule-intent="time"/);assert.doesNotMatch(skipped,/data-schedule-intent="skip"/);assert.match(skipped,/images\/example.jpg/);assert.match(skipped,/Original note|原始备注/);assert.doesNotMatch(skipped,/rail-time|stop-card-time|<h3>[^<]*(?:Skipped|已跳过)/);const unscheduled=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:false,unscheduled:true}},0,day);assert.match(unscheduled,/timed-stop-card/);assert.doesNotMatch(unscheduled,/rail-time|stop-card-time|schedule-skipped-card/);assert.match(unscheduled,/data-schedule-intent="time"/);assert.ok(skipped.indexOf('schedule-stop-tools')<skipped.indexOf('<details class="timed-stop-card">'));
+  const skipped=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:true}},0,day);assert.match(skipped,/schedule-card(?: attraction-style)? schedule-skipped-card/);assert.match(skipped,language==='en'?/aria-label="Revert skip/:/aria-label="撤销跳过/);assert.match(skipped,/<button[^>]*schedule-revert[^>]*><svg/);assert.match(skipped,/data-schedule-intent="restore"/);assert.match(skipped,/data-schedule-intent="time"/);assert.doesNotMatch(skipped,/data-schedule-intent="skip"/);assert.match(skipped,/images\/example.jpg/);assert.match(skipped,/Original note|原始备注/);assert.doesNotMatch(skipped,/rail-time|stop-card-time|<h3>[^<]*(?:Skipped|已跳过)/);const unscheduled=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:false,unscheduled:true}},0,day);assert.match(unscheduled,/timed-stop-card/);assert.doesNotMatch(unscheduled,/rail-time|stop-card-time|schedule-skipped-card/);assert.match(unscheduled,/data-schedule-intent="time"/);assert.ok(skipped.indexOf('schedule-stop-tools')<skipped.indexOf('<details class="timed-stop-card">'));
   for(const meal of ['lunch','dinner']){const tools=ctx.scheduleStopActions({...stop,type:'Food',meal});assert.match(tools,/data-schedule-intent="time"/);assert.doesNotMatch(tools,/data-schedule-intent="skip"|data-schedule-intent="restore"/);assert.match(tools,language==='en'?/Change time/:/调整时间/);}
   for(const invalid of [{...stop,sourceId:undefined},{...stop,sourceId:'bad&data-schedule-intent="skip"'},{...stop,timing:undefined},{...stop,type:'Unknown'},{...stop,type:'Flight'},{...stop,type:'Transit'},{...stop,type:'Transfer'},{...stop,type:'Accommodation'},{...stop,type:'Hotel'},{...stop,sourcePart:1},{...stop,leg:{}},{...stop,guide:{bookingInfo:{status:'confirmed'}}},{...stop,type:'Food',meal:'lunch',scheduleState:{skipped:true}}])assert.equal(ctx.scheduleStopActions(invalid),'','Missing identities, unknown/fixed/booked activities and skipped meals never get false enabled tools');
-  delete data.sections.overview.scheduleEditor;assert.equal(ctx.scheduleStopActions(stop),'');const readOnly=ctx.routeStop(stop,0,day);assert.doesNotMatch(readOnly,/schedule-stop-tools|class="schedule-card"/);data.sections.overview.scheduleEditor={endpoint};
+  delete data.sections.overview.scheduleEditor;assert.equal(ctx.scheduleStopActions(stop),'');const readOnly=ctx.routeStop(stop,0,day);assert.doesNotMatch(readOnly,/data-schedule-stop/);assert.match(readOnly,/data-attraction-expand/);data.sections.overview.scheduleEditor={endpoint};
   assert.equal(JSON.stringify(data),before,'Rendering controls never rewrites source data');
  }
  assert.match(html,/\.schedule-stop-tools\{[^}]*top:8px;right:8px/);assert.match(html,/\.schedule-stop-action\{[^}]*min-width:32px;min-height:32px/);assert.match(html,/\.schedule-stop-action svg\{width:16px;height:16px/);assert.match(html,/\.schedule-stop-action:focus-visible\{outline-offset:-3px/);
@@ -2016,7 +2016,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
 {
  const tripData={sections:{route:{}},schedules:{},images:{actual:{path:'/images/example/photo.webp',alt:['Garden pond','花园池塘']},alias:{path:'/images/example/photo.webp',alt:['Same pond','同一池塘']},art:{path:'/images/example/art.webp',alt:['Illustration','插画']},photo2:{path:'/images/example/second.webp',alt:['Second view','第二景观']},photo3:{path:'/images/example/third.webp',alt:['Third view','第三景观']}}};
  const ctx=renderer(['routeStop','image','timedStop','timelineMarker','timelineIcon','activityIcon','lineIcon','formatTimes','readableParagraph'],{
-  tripData,journeyGroups:()=>'',routeLeg:()=>'',walkingDetails:()=>'',attractionGuide:guide=>ctx.readableParagraph(guide?.about)+ctx.readableParagraph(guide?.aboutExtended)+(guide?.gallery??[]).map(item=>ctx.image(item.image)).join(''),bookedFlightForStop:()=>null,bookedHotelForStop:()=>null
+  tripData,journeyGroups:()=>'',routeLeg:()=>'',walkingDetails:()=>'',attractionGuide:(guide,options)=>ctx.readableParagraph(options?.compactAbout?null:guide?.about)+ctx.readableParagraph(options?.contextNote)+ctx.readableParagraph(guide?.aboutExtended)+(guide?.gallery??[]).map(item=>ctx.image(item.image)).join(''),bookedFlightForStop:()=>null,bookedHotelForStop:()=>null
  });
  const stop={title:['Garden','花园'],type:['Attraction','景点'],time:['10:00','10:00'],photo:'actual',guide:{about:['A historic garden beside the river.','河边的历史园林。'],aboutExtended:['More garden history.','更多园林历史。'],gallery:[{image:'art'}]},timing:{start:'10:00',minutes:60}};
  const original=JSON.stringify({tripData,stop});
@@ -2029,16 +2029,16 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.doesNotMatch(summary,/art.webp/);
   const description=lang==='en'?'A historic garden beside the river':'河边的历史园林';
   assert.ok(summary.indexOf('</h3>')<summary.indexOf('class="stop-description"'));
-  assert.ok(summary.indexOf('class="stop-duration"')<summary.indexOf('class="stop-description"'),'The duration shares the heading row above supporting copy');
-  assert.match(summary,/<span class="stop-heading"><h3>[^<]+<\/h3><span class="stop-duration">/,'Title and clock duration use one shared row');
+  assert.ok(summary.indexOf('class="stop-duration"')>summary.indexOf('class="stop-description"'),'Compact attraction duration follows the one-line subtitle');
+  assert.match(summary,/<span class="stop-heading"><h3 title="[^"]+">[^<]+<\/h3><\/span>/,'Single-line attraction name retains its full accessible title');
   assert.match(html,/\.stop-copy\{flex:1;min-width:0\}/,'Summary copy fills the card so the chevron reaches its trailing edge');
   assert.match(html,/\.stop-chevron\{flex:none;margin-inline-start:auto;/,'The chevron stays at the trailing edge');
-  assert.match(summary,/<span class="stop-caption"><span class="stop-description">[^<]+<\/span><span class="stop-chevron" aria-hidden="true">›<\/span><\/span>/,'Subtitle and trailing arrow share the row below the heading');
+  assert.match(summary,/<span class="stop-caption"><span class="stop-description" title="[^"]+">[^<]+<\/span><\/span>/,'Subtitle retains its full text without a redundant chevron');assert.match(rendered,/data-attraction-expand/,'Green expansion control is independent of editing access');
   assert.match(html,/\.timed-stop-card \.stop-duration\{[^}]*flex:none;white-space:nowrap/,'The clock and duration stay together without shrinking');
-  assert.equal(rendered.split(description).length-1,1,'The introduction moves to the summary without duplication');
+  assert.equal(rendered.replace(/ title="[^"]*"/g,'').split(description).length-1,1,'The introduction moves to the summary without duplication');
   const repeatedNote={...stop,note:[stop.guide.about[0]+' Keep the optional visit flexible.',stop.guide.about[1]+'可选参观保持灵活。']};
   const repeatedBefore=JSON.stringify(repeatedNote),withNote=ctx.routeStop(repeatedNote,0,{date:'2099-01-01',stops:[]});
-  assert.equal(withNote.split(description).length-1,1,'An exact introduction copied from a note must appear only once');
+  assert.equal(withNote.replace(/ title="[^"]*"/g,'').split(description).length-1,1,'An exact introduction copied from a note must appear only once');
   assert.ok(withNote.includes(lang==='en'?'Keep the optional visit flexible.':'可选参观保持灵活。'),'The rest of the original operational note is retained');
   assert.equal(JSON.stringify(repeatedNote),repeatedBefore,'Display deduplication preserves the full source note');
   assert.ok(rendered.includes(lang==='en'?'More garden history.':'更多园林历史。'),'Extended guide remains inside the card');
@@ -2053,7 +2053,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.doesNotMatch(noDescription,/stop-description|undefined/,'Missing text creates no row or placeholder');
   const textOnly=ctx.routeStop({...stop,photo:undefined,guide:{...stop.guide,gallery:[]}},0,{date:'2099-01-01',stops:[]});
   assert.match(textOnly.split('</summary>')[0],/stop-description/,'Text-only attraction cards share the same introduction placement');
-  assert.equal(textOnly.split(description).length-1,1,'Text-only cards do not repeat the introduction');
+  assert.equal(textOnly.replace(/ title="[^"]*"/g,'').split(description).length-1,1,'Text-only cards do not repeat the introduction');
   assert.ok(textOnly.includes(lang==='en'?'More garden history.':'更多园林历史。'),'Text-only cards retain extended information');
   const optional=ctx.routeStop({...stop,photo:undefined,optional:true,guide:{...stop.guide,gallery:[]}},0,{date:'2099-01-01',stops:[]});
   assert.match(optional.split('</summary>')[0],/stop-description/,'Optional attractions share the same template');
@@ -2348,4 +2348,13 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  assert.match(sourceForFunction('simpleDay'),/dailyWalking/);assert.doesNotMatch(sourceForFunction('simpleDay'),/mapPanel\(null\)/,'Simple-day map is supplied by show rather than duplicated inside the timeline');
  assert.match(sourceForFunction('show'),/mapPanel\(mapConfig\)\+simpleDay\(day\)/,'Days without route overlays still receive a daily map');
  console.log('Ground itinerary maps passed: arrival airport first, both-city station order, departure airport last, excluded overseas flights/connections, singleton/empty maps, retained endpoints, skipped options and internal bilingual coverage without public missing-stop lists.');
+}
+
+// Accepted attraction controls and detail ownership stay independent of source editing.
+{
+ const ctx=renderer(['attractionGuide','guideSection','guideList','readableParagraph','formatTimes','guideGallery','guideShops','guideRestaurants','guideAlternative','guidePrice','practicalInfo'],{highlightCards:()=>''});
+ const guide={about:['Short intro','简短介绍'],aboutExtended:['Full history','完整历史'],visitorInfo:{notes:['Entry is through the east gate.','从东门进入。']},tips:['Entry is through the east gate.','从东门进入。']};
+ const before=JSON.stringify(guide);
+ for(const lang of ['en','zh-Hans']){ctx.document.documentElement.lang=lang;const out=ctx.attractionGuide(guide,{compactAbout:true,contextNote:['Bring cash.','携带现金。'],fullTitle:'Example Garden and Historic Museum Complex'});const note=lang==='en'?'Entry is through the east gate.':'从东门进入。';assert.equal(out.split(note).length-1,1,'Identical visitor notes/tips appear once');assert.ok(out.includes(lang==='en'?'Bring cash.':'携带现金。'));assert.ok(out.indexOf(lang==='en'?'Visit details':'参观安排')<out.indexOf(lang==='en'?'Bring cash.':'携带现金。'));assert.match(out,/Example Garden and Historic Museum Complex/);assert.ok(!out.startsWith('<p>'),'No loose introduction before the reading sections');}
+ assert.equal(JSON.stringify(guide),before);
 }
