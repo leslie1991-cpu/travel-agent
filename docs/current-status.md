@@ -1,3 +1,18 @@
+## Screenshot UX batch — local preview in progress, 7 December 2026
+
+Primary owner recovered at623e1c8; production remains e37a31b. Leslie is reviewing
+http://127.0.0.1:8082/china/ and requested a compact timing editor, replacement
+Quanzhou beef-lunch photo, no loose onward-flight text, no final-day stray hotel
+and a compact title-only meal card with pencil/disclosure controls on one row.
+Preserve source records, local drafts and the existing preview process. No
+publication is requested for this batch.
+
+Implementation is in progress in the shared renderer and synthetic regressions.
+The new sourced regional dish image is a private source candidate, not a verified
+Quanzhou restaurant/menu image. No shared Sheet write has occurred. Independent
+review and final preview interaction checks remain pending. Browser geometry is
+still device-policy blocked; do not retry or claim visual verification.
+
 ## Fuzhou Day2 options — verified live, 7 December 2026
 
 Production now serves **e37a31b5691a1e1377fd5b4b23e64ce9579618ca** at

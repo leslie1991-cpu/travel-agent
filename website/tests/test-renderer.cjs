@@ -1137,9 +1137,9 @@ function checkSingleFlightWidget() {
   const day = { date: '2099-01-01', stops: [{ title: ['ZZ101 Airport A → Airport B', 'ZZ101 机场甲 → 机场乙'],
     type: ['Flight', '航班'], time: '07:00–11:40', note: ['Parents connect the previous day.', '父母于前一天接驳。'] }] };
   const route = { stops: [{ sourceOrder: 1 }], journey: [] };
-  const tripData = { sections: { route: { [day.date]: route }, bookings: { flights: [{ date: day.date, number: 'ZZ101' }] } }, schedules: {}, images: {} };
-  const ctx = renderer(['routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
-    tripData, journeyGroups: () => '', routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => '',
+  const tripData = { days:[day], sections: { route: { [day.date]: route }, arrival:{}, bookings: { flights: [{ date: day.date, number: 'ZZ101' }] } }, schedules: {}, images: {} };
+  const ctx = renderer(['flightCards','flightStopNotes','routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
+    tripData, translatedDay:day=>day,flightHeading:f=>f.number,flightTime:f=>f.date,journeyGroups: () => '', routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => '',
     timedStop: title => '<details class="test-flight-stop">'+title+'</details>'
   });
   const before = JSON.stringify({ day, tripData });
@@ -1147,8 +1147,11 @@ function checkSingleFlightWidget() {
     ctx.document.documentElement.lang = language;
     const result = ctx.routeStop(route.stops[0], 0, day);
     assert.doesNotMatch(result, /test-flight-stop|ZZ101|07:00/);
-    assert.match(result, /^<div class="timeline-note"><p>/, 'Standalone flight notes stay in the content column beside the rail');
-    assert.match(result, language === 'en' ? /Parents connect the previous day/ : /父母于前一天接驳/);
+    assert.equal(result,'','Matched-flight notes never float between timeline widgets');
+    const card=ctx.flightCards(day.date,undefined,'',{includeStopNotes:true}),note=day.stops[0].note[language==='en'?0:1];
+    assert.ok(card.includes('<p>'+note+'</p></article>'),'Unique supplementary notes belong inside the matching shared flight card');
+    assert.equal(card.split(note).length-1,1,'Each supplementary note is displayed once');
+    assert.doesNotMatch(ctx.flightCards(day.date),/Parents connect|父母于/,'Standalone booking rendering adds no day notes by default');
   }
   assert.equal(JSON.stringify({ day, tripData }), before, 'Display deduplication preserves source records');
   for (const change of [{ number: 'ZZ10' }, { number: 'ZZ101', date: '2099-01-02' }]) {
@@ -1982,6 +1985,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   if(body){
    const lowerRow=Boolean(description);
    assert.equal(out.includes('class="stop-caption"'),lowerRow,'Only actual supporting copy requires a lower row');
+   assert.equal(out.includes('schedule-compact-card'),Boolean(editorStop&&!description),'Title-only editable cards share the compact control layout');
    if(lowerRow)assert.ok(out.indexOf('class="stop-chevron"')>out.indexOf('class="stop-caption"'),'Arrow follows the subtitle below the controls');
    assert.equal(out.includes('data-heading-only'),Boolean(editorStop&&!description),'Edited title-only cards position the arrow beside the heading instead of adding a row');
   }

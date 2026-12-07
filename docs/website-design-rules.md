@@ -25,8 +25,10 @@ across current and future trips, views, languages and themes.
   subtitle line where the available width permits, without truncation or forced
   overflow. Apply this shared layout wherever the widget structure supports it.
   When there is no subtitle, do not create an empty caption row solely for the
-  chevron. Place it in the existing trailing control space below edit/skip,
-  preserving clearance between the controls and arrow without adding a text row.
+  chevron. Text-only cards keep title, duration, pencil/skip and chevron on one
+  compact row where they fit, reserving separate space for each action. Do not
+  stack the pencil above the arrow or impose a second row's minimum height.
+  Let long titles wrap without overlapping controls; retain every useful detail.
 - Use restrained padding and gaps. Keep essential summary information visible;
   put longer secondary detail in the existing disclosures without hiding useful
   actions, missing information or actionable warnings.

@@ -25,6 +25,7 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
  const errors=[],requests=[],console=new VirtualConsole();console.on('jsdomError',e=>{if(e.type==='unhandled exception')errors.push(e.message);});
  const dom=new JSDOM(html(data),{url:'https://synthetic.invalid/example/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:console,beforeParse(w){
   w.structuredClone=structuredClone;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.AbortSignal=AbortSignal;w.AbortController=AbortController;Object.defineProperty(w.crypto,'subtle',{value:crypto.webcrypto.subtle});
+  w.visualViewport=Object.assign(new w.EventTarget(),{height:740,offsetTop:0});
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});w.setInterval=()=>1;w.scrollTo=()=>{};w.open=()=>{throw Error('Editing must stay in this page');};
   Object.defineProperty(w,'localStorage',{value:{getItem:k=>{if(storageFailure)throw Error('Storage unavailable');return storage.get(k)??null;},setItem:(k,v)=>{if(storageFailure)throw Error('Storage unavailable');storage.set(k,String(v));},removeItem:k=>{if(storageFailure)throw Error('Storage unavailable');storage.delete(k);}}});
   storage.set('travel-language',lang);storage.set('travel-theme',theme);
@@ -90,6 +91,45 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    assert.equal(h.ev('tripData.days[1].stops[0].title[0]'),'New remote title','Unrelated fresh content still updates');
    assert.equal(h.draft().operations.length,2);
    const stored=copy(h.draft()),shared=h.storage;h.close();const restored=await harness({lang,theme,storage:shared});try{assert.deepEqual(restored.draft().operations,stored.operations);assert.equal(restored.ev('scheduleEditRecord("stop-0-0").start'),'11:00');assert.equal(restored.ev('scheduleEditRecord("stop-0-1").start'),'12:30');assert.equal(restored.d.querySelector('iframe'),null,'Reload restores drafts without starting a sync');assert.deepEqual(restored.errors,[]);}finally{restored.close();}
+  }finally{h.close();}
+ }
+ // Compact local form: optional times, concrete route warnings, reachable actions and safe cancellation.
+ for(const lang of ['en','zh-Hans'])for(const theme of ['light','dark']){
+  const h=await harness({lang,theme});try{
+   await h.feedReply();const requests=h.google().length,trigger=h.control('stop-0-0','time');trigger.click();
+   const dialog=h.d.querySelector('dialog[open]'),form=dialog.querySelector('form'),body=form.querySelector('.schedule-local-body'),actions=form.querySelector('.schedule-quick-actions'),time=form.querySelector('[type=time]'),other=form.querySelector('.schedule-time-disclosure'),warnings=form.querySelector('.schedule-travel-warnings');
+   assert.ok(dialog.classList.contains('schedule-local-dialog'),'Compact layout is scoped away from sync/recovery dialogs');
+   assert.equal(dialog.getAttribute('aria-labelledby'),form.querySelector('h3').id);assert.equal(h.d.activeElement,form.querySelector('h3'),'Opening does not focus a time field and summon the phone keyboard');
+   assert.equal(body.contains(actions),false,'Save and Cancel sit outside the scrolling form body');assert.equal(actions.lastElementChild.type,'submit');
+   assert.match(time.labels[0].nextElementSibling.textContent,lang==='en'?/Duration \(min\)/:/时长（分钟）/);
+   assert.equal(other.open,false,'Extra time choices start collapsed');assert.equal(form.querySelector('.schedule-quick-status').textContent,'','Valid unchanged fields add no boilerplate status');assert.equal(warnings.hidden,true,'Unchanged schedule invents no changed-leg warning');
+   time.value='15:00';time.dispatchEvent(new h.w.Event('input',{bubbles:true}));
+   const expected=h.ev('(()=>{const c=scheduleOptionContext(),o=scheduleOptionsEngine.choices(tripData,c.metadata,"stop-0-0",60,scheduleDraftContext().base).dates[0],t=o.times;return [t.filter(v=>v<"15:00").at(-1),t.find(v=>v>"15:00")].filter(Boolean);})()');
+   assert.deepEqual([...form.querySelectorAll('[data-schedule-suggested-time]')].map(n=>n.dataset.scheduleSuggestedTime),copy(expected),'Available times follow the typed time rather than the original visit');
+   assert.equal(other.hidden,false);assert.equal(other.open,false);other.open=true;
+   const next=form.querySelector('[data-schedule-suggested-time="'+expected.at(-1)+'"]');assert.ok(next.getAttribute('aria-label'));next.click();assert.equal(time.value,expected.at(-1));assert.equal(other.open,true,'Choosing a time preserves the open disclosure');
+   assert.equal(warnings.hidden,false,'Changed unknown travel is still visible as a missing-data disclosure');assert.ok(warnings.querySelector('li').textContent.includes(' → '));assert.doesNotMatch(warnings.textContent,/stop-0-|day-start/,'Travel warnings identify places instead of internal IDs');
+   assert.doesNotMatch(form.textContent,/Planning · travel and opening hours|规划时段 · 交通及开放时间/);
+   h.w.visualViewport.height=350;h.w.visualViewport.offsetTop=80;h.w.visualViewport.dispatchEvent(new h.w.Event('resize'));
+   assert.equal(dialog.style.getPropertyValue('--schedule-viewport-height'),'350px');assert.equal(dialog.style.getPropertyValue('--schedule-viewport-top'),'80px');
+   h.ev('scheduleOptionContext().status="unavailable"');dialog.dispatchEvent(new h.w.Event('schedule-options-ready'));
+   assert.equal(form.querySelector('[type=submit]').disabled,true);assert.equal(warnings.hidden,true);assert.equal(other.hidden,true);assert.match(form.querySelector('[role=status]').textContent,lang==='en'?/unavailable/:/暂时无法读取/);
+   actions.querySelector('[type=button]').click();assert.equal(h.draft(),null,'Cancel stages nothing');assert.equal(h.d.activeElement,trigger,'Cancel restores the originating pencil');
+   h.w.visualViewport.height=700;h.w.visualViewport.dispatchEvent(new h.w.Event('resize'));assert.equal(dialog.style.getPropertyValue('--schedule-viewport-height'),'350px','Closing removes viewport listeners');
+   assert.equal(h.google().length,requests,'Opening, suggestions, validation and Cancel add no Google calls');assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // A checkout-date booking must not become another overnight card after the departure journey.
+ for(const lang of ['en','zh-Hans'])for(const theme of ['light','dark']){
+  const data=publicFixture(),last=data.days.at(-1),date=last.date;last.lodging=null;
+  data.sections.bookings={...data.sections.bookings,hotel:{name:'Example Hotel',nameZh:'示例酒店',dates:[data.days[0].date,date],address:'1 Example Road',addressZh:'示例路1号'}};
+  data.sections.stays={...data.sections.stays,'Example Hotel':{bookingHotel:true,nameZh:'示例酒店',address:['1 Example Road','示例路1号']}};
+  data.sections.route[date].journey=[{id:'departure',placement:'start',title:['Hotel check-out → airport','酒店退房 → 机场'],suggestedStart:'10:00',legs:[{from:['Example Hotel','示例酒店'],to:['Airport','机场'],mode:['Taxi','出租车'],duration:['30 min','30分钟'],map:'https://example.org/airport'}]}];
+  const original=JSON.stringify(data),h=await harness({lang,theme,data});try{
+   await h.feedReply();h.ev('show(trip.length-1)');const panel=h.d.getElementById('itinerary');
+   assert.equal(panel.querySelector('.hotel-booking'),null,'Checkout metadata does not append a legacy standalone hotel card');assert.equal(panel.querySelector('.hotel-endpoint'),null,'No overnight stay is invented');
+   assert.match(panel.textContent,lang==='en'?/Hotel check-out.*airport/:/酒店退房.*机场/,'Actual checkout/airport journey remains');
+   assert.equal(JSON.stringify(data),original,'Booking dates and hotel source records remain unchanged');assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
  // Day choices replace the calendar and follow stop-specific city/departure windows.

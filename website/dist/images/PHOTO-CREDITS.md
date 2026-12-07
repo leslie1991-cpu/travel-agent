@@ -131,6 +131,7 @@ illustrative and do not document a chosen vendor’s serving.
 | cn4/oyster-omelette-gallery.webp | No machine-readable author provided. Theorb assumed (based on copyright claims). | Public domain | [Source](https://commons.wikimedia.org/wiki/File:Oyster_omelette.JPG) |
 | cn4/siguo-soup-gallery.webp | Newbamboo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:Siguotang1.jpg) |
 | cn4/beef-soup-gallery.webp | SoHome Jacaranda Lilau | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Source](https://commons.wikimedia.org/wiki/File:Beef_thick_soup.jpg) |
+| cn4/fujian-beef-ball-soup.jpg | Lennartbj | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Source](https://commons.wikimedia.org/wiki/File:China_Fujian_Yongding_Tulou_Beef_Ball_Dish.jpg); resized from the original photograph. Illustrative Fujian dish, photographed in Yongding. |
 | cn4/five-spice-rolls-gallery.webp | Choo Yut Shing from Singapore, Singapore | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [Source](https://commons.wikimedia.org/wiki/File:Ngoh_Hiang_(52705597159).jpg) |
 
 ## Additional distinct gallery views

@@ -538,7 +538,34 @@
  .schedule-quick-actions button{font:inherit;font-size:var(--text-caption);border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:var(--ink);background:var(--paper);cursor:pointer}
  .schedule-quick-actions button:disabled{opacity:.6;cursor:default}
  .schedule-quick-form details{font-size:var(--text-caption);margin:8px 0}
+ .schedule-local-dialog{width:min(380px,calc(100vw - 24px));position:fixed;inset:calc(var(--schedule-viewport-top,0px) + 12px) 0 auto;margin:0 auto;max-height:calc(var(--schedule-viewport-height,100dvh) - 24px)}
+ .schedule-local-dialog[open]{display:flex;flex-direction:column}
+ .schedule-local-dialog .schedule-quick-form{display:flex;flex-direction:column;min-height:0;max-height:inherit;padding:0;width:100%}
+ .schedule-local-heading{flex:none;padding:10px 12px 0}
+ .schedule-local-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 8px}
+ .schedule-local-dialog .schedule-quick-fields{grid-template-columns:minmax(0,1fr) minmax(0,.65fr)}
+ .schedule-local-dialog .schedule-quick-fields input{font-size:var(--text-main);min-height:var(--action-size-nav)}
+ .schedule-local-dialog .schedule-day-options{gap:4px}
+ .schedule-local-dialog .schedule-day-options button{padding:4px 6px}
+ .schedule-local-dialog .schedule-quick-status{margin:6px 0 0;overflow-wrap:anywhere}
+ .schedule-local-dialog .schedule-quick-status:empty{display:none}
+ .schedule-local-dialog .schedule-quick-actions{flex:none;justify-content:flex-end;padding:8px 12px max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--border);background:var(--paper)}
+ .schedule-local-dialog .schedule-quick-actions button{min-height:var(--action-size-compact);font-weight:var(--weight-medium)}
+ .schedule-local-dialog .schedule-quick-actions button[type=submit]{background:var(--primary);border-color:var(--primary);color:var(--paper)}
+ .schedule-local-dialog .schedule-time-disclosure,.schedule-local-dialog .schedule-travel-warnings{margin:6px 0 0;padding:0;border:0;background:transparent}
+ .schedule-local-dialog details[hidden]{display:none}
+ .schedule-time-disclosure summary,.schedule-travel-warnings summary{width:fit-content;min-height:var(--action-size-compact);align-content:center;color:var(--muted)}
+ .schedule-travel-warnings ul{margin:4px 0;padding-inline-start:18px}
+ .schedule-time-disclosure .schedule-time-options{margin:4px 0 0}
  .schedule-stop-tools[data-schedule-tools="time"]+.timed-stop-card .stop-heading{padding-inline-end:42px}
+ .schedule-compact-card>.timed-stop-card>summary,.schedule-compact-card>.timed-stop-card>.timed-stop-header{padding:6px .6rem}
+ .schedule-compact-card>.timed-stop-card>summary.stop-heading-only{min-height:var(--action-size-nav)}
+ .schedule-compact-card>.schedule-stop-tools{top:6px}
+ .schedule-compact-card:has(>details)>.schedule-stop-tools{right:32px}
+ .schedule-compact-card:has(>details) .stop-heading{padding-inline-end:102px}
+ .schedule-compact-card:has(>details)>.schedule-stop-tools[data-schedule-tools="time"]+.timed-stop-card .stop-heading{padding-inline-end:66px}
+ .schedule-compact-card .stop-chevron[data-heading-only]{top:50%;bottom:auto;transform:translateY(-50%)}
+ .schedule-compact-card>.timed-stop-card[open]>summary .stop-chevron[data-heading-only]{transform:translateY(-50%) rotate(90deg)}
  .schedule-skipped-card{border-style:dotted}
  .schedule-skipped-card>.timed-stop-card{opacity:.65}
  .skipped-stop{border-style:dotted}.schedule-reference{font-size:var(--text-support);color:var(--muted)}
@@ -1344,18 +1371,19 @@ function openFlightSeats(index,passengerIndex){
  dialog.addEventListener('close',()=>{dialog.remove();previous?.focus();},{once:true});
  document.body.append(dialog);dialog.showModal();
 }
-function flightCards(date,number,extra='',{includePreTrip=false,includePostTrip=false}={}){
+function flightCards(date,number,extra='',{includePreTrip=false,includePostTrip=false,includeStopNotes=false}={}){
  const flights=tripData.sections.bookings?.flights??[];
  return flights.filter(flight=>(!date||flight.date===date||(includePreTrip&&flight.scope==='pre-trip'&&flight.date<date)||(includePostTrip&&flight.scope==='post-trip'&&flight.date>date))&&(!number||flight.number===number))
  .sort((a,b)=>includePreTrip||includePostTrip?a.date.localeCompare(b.date):0).map(flight=>{
   const flightIndex=flights.indexOf(flight);
+  const supplement=extra+(includeStopNotes?flightStopNotes(flight):'');
   const parties=new Map();
   for(const passenger of (flight.travellers??[]).filter(person=>[person.en,person.zh,person.seat,person.bookingCode,person.ticket].some(Boolean))){
    const key=passenger.bookingCode?.trim().toUpperCase()||'';
    if(!parties.has(key))parties.set(key,[]);
    parties.get(key).push(passenger);
   }
-  if(!parties.size)return '<article class="travel-doc flight-summary"><span class="flight-heading">'+flightHeading(flight)+'</span><span class="flight-time">'+flightTime(flight)+'</span>'+extra+'</article>';
+  if(!parties.size)return '<article class="travel-doc flight-summary"><span class="flight-heading">'+flightHeading(flight)+'</span><span class="flight-time">'+flightTime(flight)+'</span>'+supplement+'</article>';
   return '<details class="travel-doc flight-card"><summary class="compact-row"><span>'+
    '<span class="flight-heading">'+flightHeading(flight)+'</span>'+
    '<span class="flight-time">'+flightTime(flight)+'</span></span></summary>'+
@@ -1364,7 +1392,7 @@ function flightCards(date,number,extra='',{includePreTrip=false,includePostTrip=
     (reference?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+reference)+'">'+esc(reference)+'</strong>':
      local('Booking reference not on file','尚未收录预订编号'))+'</p>'+
     passengers.map(person=>flightPassenger(person,{flightIndex,passengerIndex:flight.travellers.indexOf(person)})).join('')+'</div>';
-   }).join('')+'</div>'+extra+'</details>';
+   }).join('')+'</div>'+supplement+'</details>';
  }).join('');
 }
 function accommodationCards(){
@@ -2220,22 +2248,27 @@ function openLocalScheduleEditor(control){
  const state=scheduleDraftContext(),id=control?.dataset.scheduleStop,record=scheduleDraftRecord(tripData,id);if(!record||!scheduleEditorUrl(id,'time'))return;
  if(state.attempt||!state.storage){updateScheduleDraftStatus();return;}
  const existing=document.getElementById('schedule-editor-dialog');if(existing){existing.focus();return;}
- const dialog=document.createElement('dialog');dialog.id='schedule-editor-dialog';dialog.className='schedule-editor-dialog';dialog.setAttribute('aria-label',local('Adjust schedule','调整行程'));
+ const dialog=document.createElement('dialog');dialog.id='schedule-editor-dialog';dialog.className='schedule-editor-dialog schedule-local-dialog';dialog.setAttribute('aria-labelledby','schedule-local-title');
  const form=document.createElement('form');form.className='schedule-quick-form';
- const heading=document.createElement('h3');heading.textContent=text(record.title);form.append(heading);
+ const heading=document.createElement('h3');heading.id='schedule-local-title';heading.tabIndex=-1;heading.setAttribute('autofocus','');heading.className='schedule-local-heading';heading.textContent=text(record.title);form.append(heading);
+ const body=document.createElement('div');body.className='schedule-local-body';form.append(body);
  const fields=document.createElement('div');fields.className='schedule-quick-fields';
  const input=(label,type,value)=>{const wrap=document.createElement('label'),field=document.createElement('input');wrap.textContent=label;field.type=type;field.value=value;field.required=true;wrap.append(field);fields.append(wrap);return field;};
  const date=document.createElement('input');date.type='hidden';date.name='schedule-date';date.value=record.date;
- const start=input(local('Start','开始时间'),'time',record.skipped||record.unscheduled?'':record.start),minutes=input(local('Minutes','分钟'),'number',record.minutes);minutes.min='1';minutes.max='1439';minutes.step='1';
+ const start=input(local('Start','开始时间'),'time',record.skipped||record.unscheduled?'':record.start),minutes=input(local('Duration (min)','时长（分钟）'),'number',record.minutes);minutes.min='1';minutes.max='1439';minutes.step='1';
  const days=document.createElement('div');days.className='schedule-day-options';days.setAttribute('role','group');days.setAttribute('aria-label',local('Move to day','移至日期'));
  const proposals=document.createElement('div');proposals.className='schedule-change-options';proposals.setAttribute('role','group');proposals.setAttribute('aria-label',local('Ways to fit this change','调整方式'));
  const preview=document.createElement('ul');preview.className='schedule-change-preview';preview.setAttribute('aria-live','polite');
- const suggestions=document.createElement('div');suggestions.className='schedule-time-options';suggestions.setAttribute('role','group');suggestions.setAttribute('aria-label',local('Suggested times','建议时间'));form.append(date,days,fields,suggestions,proposals,preview);
- const note=document.createElement('p');note.className='schedule-quick-status';note.setAttribute('role','status');form.append(note);
- const actions=document.createElement('div');actions.className='schedule-quick-actions';const save=document.createElement('button');save.type='submit';save.textContent=local('Save','保存');const cancel=document.createElement('button');cancel.type='button';cancel.textContent=local('Cancel','取消');cancel.onclick=()=>dialog.close();actions.append(save,cancel);form.append(actions);dialog.append(form);
+ const suggestions=document.createElement('div');suggestions.className='schedule-time-options';suggestions.setAttribute('role','group');suggestions.setAttribute('aria-label',local('Available start times','可用开始时间'));
+ const otherTimes=document.createElement('details');otherTimes.className='schedule-time-disclosure';const otherTimesTitle=document.createElement('summary');otherTimesTitle.textContent=local('Other start times','其他开始时间');otherTimes.append(otherTimesTitle,suggestions);
+ const warnings=document.createElement('details');warnings.className='schedule-travel-warnings';warnings.hidden=true;const warningTitle=document.createElement('summary'),warningList=document.createElement('ul');warnings.append(warningTitle,warningList);
+ body.append(date,days,fields,otherTimes,proposals,preview,warnings);
+ const note=document.createElement('p');note.className='schedule-quick-status';note.setAttribute('role','status');body.append(note);
+ const actions=document.createElement('div');actions.className='schedule-quick-actions';const save=document.createElement('button');save.type='submit';save.textContent=local('Save','保存');const cancel=document.createElement('button');cancel.type='button';cancel.textContent=local('Cancel','取消');cancel.onclick=()=>dialog.close();actions.append(cancel,save);form.append(actions);dialog.append(form);
+ const viewport=window.visualViewport,fitViewport=()=>{if(!viewport)return;dialog.style.setProperty('--schedule-viewport-height',viewport.height+'px');dialog.style.setProperty('--schedule-viewport-top',viewport.offsetTop+'px');};fitViewport();viewport?.addEventListener('resize',fitViewport);viewport?.addEventListener('scroll',fitViewport);
  let available,selectedProposal=null,selectedStrategy=null,lastDraftKey=null;
  const refresh=()=>{
-  const context=scheduleOptionContext(),engine=globalThis.scheduleOptionsEngine;days.replaceChildren();suggestions.replaceChildren();proposals.replaceChildren();preview.replaceChildren();selectedProposal=null;save.disabled=true;
+  const context=scheduleOptionContext(),engine=globalThis.scheduleOptionsEngine;days.replaceChildren();suggestions.replaceChildren();proposals.replaceChildren();preview.replaceChildren();selectedProposal=null;save.disabled=true;otherTimes.hidden=true;warningList.replaceChildren();warnings.hidden=true;
   if(context?.status!=='ready'||context.base!==state.base){note.textContent=context?.status==='loading'?local('Loading day options…','正在读取可选日期…'):local('Day options are unavailable. Your existing edits are kept.','暂时无法读取可选日期，已有修改仍保留。');return;}
   available=engine.choices(tripData,context.metadata,id,Number(minutes.value),state.base);
   if(available.status==='fixed'){note.textContent=local('This stop is locked in the current schedule.','此活动在当前行程中已锁定。');return;}
@@ -2252,9 +2285,9 @@ function openLocalScheduleEditor(control){
    const dayIndex=trip.findIndex(day=>day.date===option.date),button=document.createElement('button');button.type='button';button.dataset.scheduleDate=option.date;button.textContent=local('Day '+(dayIndex+1),'第'+(dayIndex+1)+'天')+' · '+new Intl.DateTimeFormat(document.documentElement.lang==='en'?'en-GB':'zh-CN',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(option.date+'T12:00:00Z'));button.setAttribute('aria-pressed',String(option.date===date.value));button.disabled=!option.first;
    button.onclick=()=>{date.value=option.date;if(!option.valid(start.value))start.value=option.first??'';refresh();};days.append(button);
   }
-  const selected=available.dates.find(option=>option.date===date.value),times=selected?.times??[],earlier=times.filter(value=>value<record.start).at(-1),later=times.find(value=>value>record.start);
-  const add=(label,value)=>{if(!value||value===start.value)return;const button=document.createElement('button');button.type='button';button.textContent=label+' · '+formatTimes(value);button.dataset.scheduleSuggestedTime=value;button.onclick=()=>{start.value=value;refresh();};suggestions.append(button);};
-  if(date.value===record.date){add(local('Earlier','提前'),earlier);add(local('Later','延后'),later);}else{add(local('First gap','最早空档'),times[0]);}
+  const selected=available.dates.find(option=>option.date===date.value),times=selected?.times??[],anchor=start.value||record.start,earlier=times.filter(value=>value<anchor).at(-1),later=times.find(value=>value>anchor);
+  const add=(label,value)=>{if(!value||value===start.value)return;const button=document.createElement('button');button.type='button';button.textContent=formatTimes(value);button.setAttribute('aria-label',label+' · '+formatTimes(value));button.dataset.scheduleSuggestedTime=value;button.onclick=()=>{start.value=value;refresh();};suggestions.append(button);};
+  add(local('Previous available time','上一个可用时间'),earlier);add(local('Next available time','下一个可用时间'),later);otherTimes.hidden=!suggestions.childElementCount;
   const draft={date:date.value,start:start.value,minutes:Number(minutes.value)},key=JSON.stringify(draft);if(key!==lastDraftKey){selectedStrategy=null;lastDraftKey=key;}
   const plans=globalThis.scheduleAdjustments.propose(tripData,context.metadata,id,draft,state.base);
   selectedProposal=plans.direct??plans.alternatives.find(plan=>plan.kind===selectedStrategy)??null;
@@ -2267,11 +2300,13 @@ function openLocalScheduleEditor(control){
   if(selectedProposal&&selectedProposal.kind!=='direct')for(const change of selectedProposal.changes){const row=document.createElement('li'),title=change.id===id?local('This visit','此活动'):text(change.title),before=change.before.start,after=change.after.start;row.textContent=title+' · '+(before===after?formatTimes(after):formatTimes(before)+' → '+formatTimes(after))+(change.before.minutes!==change.after.minutes?' · '+change.after.minutes+local('m','分钟'):'');preview.append(row);}
   save.disabled=!selectedProposal;
   const blocker=plans.blocked.find(item=>item.code==='fixed'),blockingStop=blocker&&engine.records(tripData).find(stop=>stop.id===blocker.id);
-  note.textContent=selectedProposal?local('Planning · travel and opening hours still need checking','规划时段 · 交通及开放时间仍须确认'):plans.alternatives.length?local('Choose how to fit this change.','请选择调整方式。'):blockingStop?local('Cannot move past ','不可顺延超过 ')+text(blockingStop.title)+' · '+formatTimes(blockingStop.timing.start):local('No room within this city window and the current commitments.','当前城市时段及固定安排内没有足够空档。');
+  for(const uncertainty of selectedProposal?.uncertainties??[]){if(uncertainty.code!=='unknown_travel')continue;const row=document.createElement('li'),name=id=>id==='day-start'?local('Day start','当天起点'):text(records.find(stop=>stop.id===id)?.title??id);row.textContent=name(uncertainty.from)+' → '+name(uncertainty.to);warningList.append(row);}
+  warnings.hidden=!warningList.childElementCount;warningTitle.textContent=local('Travel time missing','交通用时缺失')+' · '+warningList.childElementCount;
+  note.textContent=selectedProposal?'':plans.alternatives.length?local('Choose how to fit this change.','请选择调整方式。'):blockingStop?local('Cannot move past ','不可顺延超过 ')+text(blockingStop.title)+' · '+formatTimes(blockingStop.timing.start):local('No room within this city window and the current commitments.','当前城市时段及固定安排内没有足够空档。');
  };
  start.addEventListener('input',refresh);minutes.addEventListener('input',refresh);dialog.addEventListener('schedule-options-ready',refresh);
  form.onsubmit=event=>{event.preventDefault();refresh();if(!save.disabled){if(!selectedProposal.operations.length||stageScheduleDraftBatch(selectedProposal.operations))dialog.close();else note.textContent=local('This edit has not been saved. Check the selected day and device storage.','此修改尚未保存，请检查所选日期及设备存储。');}};refresh();
- dialog.addEventListener('close',()=>{dialog.remove();[...panel.querySelectorAll('[data-schedule-stop]')].find(node=>node.dataset.scheduleStop===id)?.focus();},{once:true});document.body.append(dialog);dialog.showModal();start.focus();
+ dialog.addEventListener('close',()=>{viewport?.removeEventListener('resize',fitViewport);viewport?.removeEventListener('scroll',fitViewport);dialog.remove();[...panel.querySelectorAll('[data-schedule-stop]')].find(node=>node.dataset.scheduleStop===id)?.focus();},{once:true});document.body.append(dialog);dialog.showModal();heading.focus();
 }
 function runLocalScheduleAction(control){
  const intent=control?.dataset.scheduleIntent;if(!['skip','restore'].includes(intent))return;
@@ -3604,7 +3639,7 @@ function timedStop(title,label,body,{schedule,photo,description,flight=false,typ
  const card=expandable?'<details class="timed-stop-card"><summary class="compact-row'+(headingOnlyArrow?' stop-heading-only':'')+'">'+heading+'</summary><div class="timed-stop-body">'+content+'</div></details>':
   '<div class="timed-stop-card"><div class="timed-stop-header compact-row">'+heading+'</div></div>';
  const skipped=editorStop?.scheduleState?.skipped,framed=Boolean(tools||skipped);
- return '<div class="stop timed-stop'+(skipped?' skipped-stop-wrap':'')+'"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+(framed?'<div class="schedule-card'+(skipped?' schedule-skipped-card':'')+'"'+(skipped?' aria-label="'+local('Skipped attraction','已跳过的景点')+'"':'')+'>'+tools:'')+card+(framed?'</div>':'')+'</div>';
+ return '<div class="stop timed-stop'+(skipped?' skipped-stop-wrap':'')+'"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+(framed?'<div class="schedule-card'+(tools&&!description&&!photo?' schedule-compact-card':'')+(skipped?' schedule-skipped-card':'')+'"'+(skipped?' aria-label="'+local('Skipped attraction','已跳过的景点')+'"':'')+'>'+tools:'')+card+(framed?'</div>':'')+'</div>';
 }
 function simpleDay(day){
  const d=translatedDay(trip[day]);
@@ -4176,7 +4211,13 @@ function stopBookingCaption(stop,date){
  }
  return caption;
 }
-function routeStop(stop,index,day){
+function flightStopNotes(flight){
+ const day=tripData.days.find(day=>day.date===flight.date);if(!day)return '';
+ const current=translatedDay(day),config=tripData.sections.route[day.date]??tripData.sections.arrival[day.date],stops=config?.stops??current.stops;
+ const notes=stops.flatMap((stop,index)=>{const source={...canonicalStop(stop,day.date),...stop};return bookedFlightForStop(source,day.date)===flight?[routeStop(stop,index,current,{flightNotesOnly:true})]:[];});
+ return [...new Set(notes)].join('');
+}
+function routeStop(stop,index,day,{flightNotesOnly=false}={}){
  const source=stop.sourceOrder?day.stops[stop.sourceOrder-1]:null;
  stop={...source,...stop};
  const preparedLunch=tripData.sections.route[day.date]?.lunch,lunch=preparedLunch?.id===stop.sourceId&&stop.meal==='lunch'?preparedLunch:null;
@@ -4204,13 +4245,14 @@ function routeStop(stop,index,day){
   (suggestions?.choices?.length?'<details class="agent-suggestion"><summary>'+esc(text(suggestions.title))+'</summary>'+
    choiceLinks(suggestions.choices)+'</details>':'');
 
+ if(flightNotesOnly)return flight?body:'';
  const inactive=Boolean(stop.scheduleState?.skipped||stop.scheduleState?.unscheduled);
  const groups=(!inactive||route?.localDraft)&&first?journeyGroups(route,'before',stop.sourceOrder,journeyCoversTransfer?body:''):'';
  if(journeyCoversTransfer)return groups;
  if(lunch)return groups+(groups?'':routeLeg(stop.leg))+dinnerOptions(lunch,day.date,(photo?image(photo,'photo'):'')+body);
  if(matchedStay)return groups+(groups?'':routeLeg(stop.leg))+timedStop(text(stop.title),text(stop.time),body,{schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules?.[day.date]?.[index],timingLabel,sourceId:stop.sourceId??stop.id,accommodation:{stay:matchedStay,date:day.date,headline:overnightLabel(trip.findIndex(entry=>entry.date===day.date),{showAmenities:true})}});
  if(hotel&&!(day.lodging&&stayFor(day).bookingHotel))return groups+(groups?'':routeLeg(stop.leg))+'<div class="timed-stop stop">'+timelineMarker('bed')+'<div><p class="stop-card-time">'+esc(text(stop.time))+'</p>'+hotelCard(hotel)+body+'</div></div>';
- return groups+(groups||inactive?'':routeLeg(stop.leg))+(flight||journeyCoversTransfer?(body?'<div class="timeline-note">'+body+'</div>':''):timedStop(text(stop.title),text(stop.time),body,{
+ return groups+(groups||inactive?'':routeLeg(stop.leg))+(flight?'':timedStop(text(stop.title),text(stop.time),body,{
     schedule:stop.timing?[stop.timing.start,stop.timing.minutes]:tripData.schedules?.[day.date]?.[index],untimed:Boolean(stop.scheduleState?.unscheduled||stop.scheduleState?.skipped&&!stop.scheduleState?.slotHeld),timingLabel:stop.scheduleState?.slotHeld?local('Skipped','已跳过'):timingLabel,photo,description,editorStop:stop,editorDate:day.date,sourceId:stop.sourceId??stop.id,type:stop.type,flight:/flight|航班/i.test(text(stop.type))
    }));
 }
@@ -4550,13 +4592,13 @@ function show(day){
  if(map){map.remove();map=null;}
  const hotel=tripData.sections.bookings?.hotel;
  const inlineHotel=route?.stops.some(stop=>bookedHotelForStop({...current.stops[stop.sourceOrder-1],...stop},current.date));
- const cards=hotel?.dates?.includes(current.date)&&!inlineHotel&&!(entry.lodging&&stayFor(entry).bookingHotel)?hotelCard(hotel):'';
+ const cards=entry.lodging&&hotel?.dates?.includes(current.date)&&!inlineHotel&&!(entry.lodging&&stayFor(entry).bookingHotel)?hotelCard(hotel):'';
  const recommendation=dayRecommendation(current,arrival?.agentRecommendation??route?.agentRecommendation??current.agentRecommendation);
  if(arrival)panel.innerHTML=mapPanel(mapConfig)+dailyWalking(entry)+cards+journeyGroups(arrival,'start')+airportTransfer(arrival,entry)+journeyGroups(arrival,'dinner')+journeyGroups(arrival,'end')+recommendation;
  else if(route)panel.innerHTML=routePanel(route,current,mapConfig)+recommendation+cards;
  else panel.innerHTML=mapPanel(mapConfig)+simpleDay(day)+cards+recommendation;
  if(header?.localDraft)panel.insertAdjacentHTML('afterbegin','<p class="schedule-local-note">'+local('Local edits · routes checked when synced','本地修改 · 同步时检查路线')+'</p>');
- panel.insertAdjacentHTML('afterbegin',renderPlaceGuides(header,{firstDay:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),lastDay:day===trip.length-1})+flightCards(current.date,undefined,'',{includePreTrip:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),includePostTrip:day===trip.length-1}));
+ panel.insertAdjacentHTML('afterbegin',renderPlaceGuides(header,{firstDay:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),lastDay:day===trip.length-1})+flightCards(current.date,undefined,'',{includePreTrip:day===trip.findIndex((entry,index)=>(entry.dayNumber??index+1)===1),includePostTrip:day===trip.length-1,includeStopNotes:true}));
  panel.insertAdjacentHTML('beforeend',backupOptionsPanel(current.date)+planningItems(current.date));
  fitPlaceGuideLabels(panel.querySelector('.place-guide-actions'));
  for(const meal of ['lunch','dinner'])if(route?.[meal]){mountDinnerVotes(route[meal],current.date);if(tripData.sections.overview?.[meal+'Voting'])syncDinnerVotes(route[meal],current.date);}

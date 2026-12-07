@@ -30,6 +30,10 @@ edit/skip space beside the headline only; subtitles use the width beneath those
 controls, with the chevron at the far right of that lower row. Prefer one subtitle
 line when it fits naturally; retain wrapping on narrow screens.
 
+Text-only editable timeline cards keep their pencil/skip and disclosure alongside
+the title and duration, with reserved control space and natural title wrapping.
+Do not add an empty lower row or extra minimum height to stack the controls.
+
 Apply the [mobile interaction acceptance checks](../docs/website-design-rules.md#mobile-interaction-acceptance-checks)
 without another user reminder: compact ordinary forms, primary actions reachable
 with the keyboard, secondary details disclosed, and one selection action for a

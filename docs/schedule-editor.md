@@ -66,6 +66,16 @@ that draft is resolved. Returning an unchanged feed response can confirm the
 already-validated base after acknowledgement; the local overlay never counts as
 source confirmation.
 
+The local popup uses a narrow shared form with Start and Duration (min), optional
+start-time suggestions in a closed disclosure, and a primary Save beside Cancel.
+Suggestions follow the edited time. Keep actions outside the scrolling form body
+and size the dialog against the visual viewport when the keyboard opens. Initial
+focus belongs on the title, avoiding an unsolicited phone keyboard. A valid
+selection has no generic planning status; list actual missing travel legs in its
+own compact disclosure. Keep explicit shortening/shift choices and every changed
+stop visible before Save, with availability/conflict/storage failures attached to
+the form. Sync/recovery iframes retain their separate layout.
+
 ## Local city options and connected changes — 7 December 2026
 
 The pencil offers prepared days and nearby free times instead of a calendar.
