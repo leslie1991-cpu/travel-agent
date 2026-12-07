@@ -27,6 +27,10 @@ across current and future trips, views, languages and themes.
 - Use restrained padding and gaps. Keep essential summary information visible;
   put longer secondary detail in the existing disclosures without hiding useful
   actions, missing information or actionable warnings.
+- Keep page actions beside their heading and routine status inline when space
+  allows. Pair balance labels with their amounts and field labels with compact
+  controls; avoid giving each its own row. Backup explanations belong in the
+  existing backup disclosure rather than occupying the main working area.
 - Let long titles, Chinese text and narrow screens wrap when needed. Preserve
   readable shared typography, usable touch targets, focus outlines, full content
   and reserved edit-control space. Do not clip, shrink text, force horizontal

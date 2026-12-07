@@ -35,7 +35,13 @@ Reading order:
 1. Expenses heading and a primary Add expense / 添加支出 action. For shared
    ledgers, place the monochrome Refresh icon immediately beside Add expense in
    the same heading row, with a translated accessible label and tooltip. Keep
-   sync status compact beneath the heading; do not create a separate button row.
+   the title and sync status inline when they fit; let the status wrap beside
+   the title on narrow screens. Use the shared section-heading size, compact
+   gaps and no separate button row. Balance label/amount and currency label/select
+   also share rows wherever space allows. Preserve readable text and wrapping.
+   Device-backup and migration details belong inside Backups and history, after
+   the main ledger, rather than adding a notice above the balances. Keep migration
+   controls and errors available there, retaining the original device backup.
 2. Selected person's settlement account summary: “Your family owes SGD 85.00”,
    “Your family receives SGD 40.00” or “Settled up”. A Guest sees the overall
    ledger summary. An individual account says “You owe/receive”.

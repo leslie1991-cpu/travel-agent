@@ -1,3 +1,19 @@
+## Compact expense layout — local, not deployed, 7 December 2026
+
+Leslie requested less wasted space and more natural one-line placement. The
+expense heading now uses the shared section size with inline sync status where
+it fits, keeping Add expense and the Refresh icon together. Balance label/amount
+and currency label/select share rows, with reduced summary/tab/disclosure gaps.
+Device-backup and migration details now live inside Backups and history below
+the ledger; original backups, migration actions/errors and sync behavior remain.
+Shared English/Chinese layouts retain wrapping and existing type/touch tokens.
+The rule is recorded in website-design-rules and shared-expenses-design.
+
+Node24 checks passed:138 expense DOM workflows,15 local-first UI journeys,
+renderer, design contracts, docs and whitespace. Browser geometry remains
+policy-blocked. This batch is local pending the normal publication trigger;
+production remains b7e0053. The separate b766c67 publication receipt is preserved.
+
 ## Local-first expenses — verified live, 7 December 2026
 
 Leslie explicitly authorized build and deployment. The client now commits valid
