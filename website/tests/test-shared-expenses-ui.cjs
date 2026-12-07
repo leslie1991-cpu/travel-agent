@@ -57,6 +57,12 @@ await test('shared stale and uncertain saves never claim saved and retain the dr
  const f=await fixture({familyShared:true,adapter:{load:async()=>api.initial(tripId,people.slice(0,3)),save:async()=>{throw Error(error);}}});
  try{await saveExpense(f,'13','Retain status draft');await f.submit();assert.equal(f.root.querySelector('[data-expense-sync]').dataset.expenseSync,phase);assert.match(f.dialog().querySelector('[data-expense-sync]').textContent,label);assert.equal(f.dialog().querySelector('[name="description"]').value,'Retain status draft');assert.equal(f.dialog().querySelector('[type="submit"]').disabled,false);}finally{f.destroy();}}
 });
+await test('a background rate save cannot mark an unrelated fresh or failed draft as saved',async()=>{
+ for(const attemptSave of [false,true]){
+ let remote=estimated(api.initial(tripId,people.slice(0,3)),'existing-estimate'),release;
+ const f=await fixture({familyShared:true,rates:(from,date)=>new Promise(resolve=>{release=()=>resolve(quotedRate(from,date));}),adapter:{load:async()=>copy(remote),save:async request=>{if(request.type==='expense')throw Error('busy');return copy(remote=api.apply(remote,request));}}});
+ try{await until(()=>Boolean(release));await saveExpense(f,'9','Unrelated unsaved draft');if(attemptSave)await f.submit();assert.equal(f.dialog().querySelector('[data-expense-sync]').hidden,!attemptSave);release();await until(()=>remote.expenses[0].fx.source==='card-network');assert.equal(remote.expenses.length,1);assert.equal(f.dialog().querySelector('[name="description"]').value,'Unrelated unsaved draft');const status=f.dialog().querySelector('[data-expense-sync]');assert.equal(status.hidden,!attemptSave);if(attemptSave)assert.equal(status.dataset.expenseSync,'error');await f.refresh();assert.equal(f.dialog().querySelector('[data-expense-sync]').hidden,!attemptSave);if(attemptSave)assert.equal(f.dialog().querySelector('[data-expense-sync]').dataset.expenseSync,'error');}finally{f.destroy();}}
+});
 await test('device ledgers retain device-only copy without shared sync status',async()=>{
  const f=await fixture();try{assert.equal(f.root.querySelector('[data-expense-sync]'),null);assert.match(f.root.textContent,/Saved on this device/);}finally{f.destroy();}
 });
