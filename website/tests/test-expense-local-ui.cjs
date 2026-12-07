@@ -195,6 +195,27 @@ async function test(name, run) {
       assert.equal(f.root.querySelector('[data-expense-action="new"]').disabled, false);
     } finally { f.destroy(); }
   });
+  await test('a conflicting shared edit retains both versions and requires explicit keep before sending', async () => {
+    const payload = {id: 'existing-cost', description: 'Original shared cost', note: '', total: 1200, currency: 'SGD', date: '2026-12-07', payers: [{personId: 'alex', amount: 1200}], split: {mode: 'equal', basis: 'person', entries: people.map(person => ({personId: person.id, value: 1}))}};
+    const initial = api.apply(api.initial(tripId, people), {id: 'original-request', revision: 0, type: 'expense', payload});
+    const f = await fixture({server: backend(initial)});
+    try {
+      await f.click('edit', '[data-id="existing-cost"]'); f.set('description', 'My retained correction'); await f.submit();
+      await until(() => !f.dialog(), 'local edit closes dialog');
+      f.server.change('expense', {...payload, description: 'Correction from another device'});
+      await f.timer.advance(3000);
+      await until(() => f.status()?.dataset.expenseSync === 'review', 'conflicting edit review');
+      assert.equal(f.server.posts().length, 0, 'A conflicting draft must not overwrite shared data');
+      assert.equal(f.server.state.expenses[0].description, 'Correction from another device');
+      const panel = f.root.querySelector('[data-expense-disclosure="sync-review"]');
+      assert.ok(panel); assert.match(panel.textContent, /My retained correction/); assert.match(panel.textContent, /Correction from another device/);
+      assert.equal(f.root.querySelector('[data-expense-action="new"]').disabled, false);
+      await f.click('sync-keep'); await f.timer.advance(3000);
+      await until(() => f.adapter.status.pending === 0 && f.status()?.dataset.expenseSync === 'saved', 'explicit conflict choice sync');
+      assert.equal(f.server.state.expenses[0].description, 'My retained correction');
+      assert.equal(f.server.state.expenses.length, 1);
+    } finally { f.destroy(); }
+  });
   await test('a failed device transaction keeps the complete entry open and sends nothing', async () => {
     let value = null, fail = false;
     const store = {read: async () => copy(value), update: async change => {
