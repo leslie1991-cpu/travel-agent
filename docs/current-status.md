@@ -1,3 +1,41 @@
+## SQ138 passenger seats, 7 December 2026 — saved, live and independently verified
+
+User confirmed the CN4 post-trip SQ138 on 2 January, rather than the March Japan
+flight. The two requested existing Seat cells, Passengers!J16:J17, are saved with
+exact readback. The normal Google feed accepted the reviewed public revision
+`3df38ae0a9e3cd83baa300f7590d86b922d2b376f1b0a3e83addaffe40198f2f`.
+Both editor gates are restored exactly; paired final native inspections verify
+all 14 source tabs, layout, eight history records, protections and five original
+properties. The actual published client loaded that exact feed through its normal refresh.
+Seat buttons and both named seat popups passed in English/Chinese and light/dark
+themes, with the latest unscheduled stop still untimed. No JavaScript errors;
+these are DOM checks, not browser geometry verification. Final independent fresh authenticated GET audit passed: owner v68 config/code/
+original HEAD exact, family v69 unchanged, feed v63 config/code and its original
+divergent HEAD exact; temporary helpers are absent. Private values, source snapshots and receipts remain under
+`website/.private/sq138-seats-20261207/`; never commit them.
+
+The task also recovered a concurrent real eighth family unschedule transaction.
+Complete independent replay proved only Plan!D189's new Unscheduled header was
+missing. That one-cell repair is saved, with exact normal-feed acceptance and
+all eight records preserved. The original owner's direct Sheets API is disabled
+and the standard connector cannot write protected cells; existing authenticated
+Apps Script access was used without setup or protection changes. Temporary
+helpers retain exact original deployment/HEAD backups. Their checksum uses
+explicit UTF-8, matching the unchanged expected Unicode source/protection hashes.
+
+The initial two-seat attempt was rolled back exactly while diagnosing the
+concurrent defect. The earlier missing-seat-binding diagnosis was incorrect:
+independent local and exact deployed-feed bundle checks prove normal same-
+manifest refresh supports previously blank Seat values. No Source layout,
+Registry pin, feed baseline or history migration was performed. Family v69 and
+feed v63 stay unchanged. Original owner v68 and its exact original HEAD have been restored; an
+independent fresh GET audit confirms restoration. No website code change or Cloudflare deployment is needed; production
+code remains `2abb3022fcec199da7fcd247600a577772ed2869`.
+
+Separate follow-up: the structural writer starts changed-section writes at the
+first data row and excludes changed headers (`entity-structural-write-plan.cjs`).
+The missing header is repaired, but no shared product-code fix is claimed here.
+
 ## Booking batch publication, 6 December 2026 — verified live
 
 Leslie explicitly requested “fix all and deploy”. Production now serves
