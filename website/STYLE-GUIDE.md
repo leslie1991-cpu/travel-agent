@@ -30,6 +30,12 @@ edit/skip space beside the headline only; subtitles use the width beneath those
 controls, with the chevron at the far right of that lower row. Prefer one subtitle
 line when it fits naturally; retain wrapping on narrow screens.
 
+Apply the [mobile interaction acceptance checks](../docs/website-design-rules.md#mobile-interaction-acceptance-checks)
+without another user reminder: compact ordinary forms, primary actions reachable
+with the keyboard, secondary details disclosed, and one selection action for a
+person's photo/name/checkbox. These checks apply across shared components, trips,
+languages and themes; they are not limited to Expenses.
+
 Use sentence case for ordinary website text, including headings, buttons, labels and booking statuses. Never use ALL CAPS for emphasis or force uppercase with CSS. Preserve official brand capitalization and meaningful acronyms/codes (for example, JI Hotel, SGD, flight numbers and booking references). Format source booking states for display without changing their stored values.
 
 Use the shared system sans-serif stack for every view, including map labels, form controls, and charts. Chinese text uses sans-serif system fallbacks. Define font families once in the `--font-family` token in `src/index.html`. Components inherit the stack. The static travel-atlas artwork uses the same sans-serif family as its country popups and surrounding app controls. Avoid component-specific font families and use explicit size, weight, and line-height properties to preserve that inheritance.

@@ -318,6 +318,15 @@ all instances; a new task does not require repeating an existing design approval
 Leslie's standing preference is less scrolling and better use of screen space.
 Follow [fit more useful content on screen](docs/website-design-rules.md#fit-more-useful-content-on-screen)
 for compact shared layouts, natural inline metadata and readable wrapping.
+Treat this as a default acceptance requirement, not a preference Leslie must
+repeat for each screen. Before completing UI work, apply the
+[mobile interaction checks](docs/website-design-rules.md#mobile-interaction-acceptance-checks):
+combine related fields/status/actions where they fit, keep ordinary forms compact
+and their primary action reachable with the keyboard, move secondary explanations
+into existing disclosures, and avoid competing profile actions in selection rows.
+Apply the fix to the shared component across trips, languages and themes. Verify
+normal and expanded states; report a real browser-policy block honestly without
+claiming screen fit from source/DOM checks.
 
 ## Website development scope
 

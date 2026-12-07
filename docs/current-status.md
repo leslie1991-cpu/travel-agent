@@ -1,3 +1,16 @@
+## Proactive mobile UX rules — recorded, 7 December 2026
+
+Leslie explicitly asked that compact/mobile interaction rules apply without
+repeated reminders. AGENTS.md now makes them default acceptance requirements,
+linked from STYLE-GUIDE to the canonical mobile interaction checks in
+website-design-rules. They cover natural one-line placement, restrained spacing,
+reachable primary actions during keyboard use, disclosed secondary detail and
+single-purpose selection rows without accidental profile inspection. Apply them
+to shared components across trips/languages/themes before completion. Actual
+screen-fit claims still require browser evidence; access restrictions remain.
+This is a repository-instruction update, not external plugin synchronization.
+The mobile form and compact expense layout below remain local; no deployment.
+
 ## Compact mobile expense form — local, not deployed, 7 December 2026
 
 Leslie requested normal mobile entry without scrolling down to submit, and no

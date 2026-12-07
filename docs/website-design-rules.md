@@ -40,6 +40,35 @@ across current and future trips, views, languages and themes.
   source/DOM checks do not establish actual browser geometry. Existing specific
   component contracts and accessibility requirements still apply.
 
+## Mobile interaction acceptance checks
+
+Leslie's standing instruction, 7 December 2026: apply these checks proactively
+to every new or changed UI. Do not wait for another screenshot or repeated
+request. They are acceptance criteria alongside the component's own contract.
+
+- Start with the ordinary phone journey. A short, common form should aim to fit
+  one visible screen. Keep Save/Submit and its actionable error reachable without
+  scrolling through fields; for longer content or an open keyboard, scroll the
+  form body while keeping its primary action outside that scroll area. Respect
+  the visual viewport and safe areas.
+- Put related information on one line whenever it fits naturally: heading and
+  actions, title and duration, label and amount, field label and compact control.
+  Remove stacked margins, oversized headings and gaps before reducing content.
+  Keep readable type, normal text wrapping and usable touch targets.
+- Show the information needed for the immediate task. Put backup mechanics,
+  optional notes and detailed breakdowns in existing useful disclosures. Avoid
+  repeated summaries, blank-state validation errors and explanatory filler;
+  keep actual missing fields, conflicts and failed saves visible and actionable.
+- Make a selection row one predictable target. In selection forms, tapping a
+  person's photo, name or checkbox should select that person once. Portraits are
+  decorative there, with no nested profile button or profile-opening attributes.
+  Profile inspection elsewhere follows its own explicit component contract.
+- Check the shared implementation in both languages/themes and representative
+  phone widths, including long names, keyboard changes and opened options. Check
+  normal and expanded states before calling the task complete. Source/DOM tests
+  support interaction checks but do not prove physical screen fit. Respect browser
+  access restrictions and record any resulting verification limit.
+
 ## Expand only to reveal additional information
 
 A card must reveal useful information or actions beyond its visible summary to
