@@ -129,7 +129,11 @@ browser interaction after a policy block and report that review as pending.
 Every major attraction on this timeline has a relevant photograph on the closed activity card. Follow [the attraction photo standard](attraction-photo-standard.md) for source fields, optional attractions, food-market coverage, release enforcement and the same day-review galleries.
 
 Skipped attractions retain the full standard attraction card, with a dotted
-frame, slightly faded content and visible Revert. Hide their start time and
-keep the title unchanged. Revert restores a normal, unscheduled card; the pencil
-assigns its time explicitly. Preserve the photo, duration, guide and details.
+frame, faded content and an icon-only Revert with an accessible label. × keeps
+an assigned stop in its effective position with its visible time/duration as an
+available gap; neighboring stops remain unchanged. Revert restores its held slot,
+solid frame and full opacity. Source-skipped backups without an assigned slot
+remain untimed; the pencil assigns their time explicitly. Preserve the title,
+photo, duration, guide and details. Device-local held-slot persistence and explicit
+Refresh follow [the local-draft contract](schedule-editor.md#local-drafts-and-explicit-batch-sync--7-december-2026).
 Unscheduled attractions contribute no active journey, map pin or walking total.

@@ -78,7 +78,7 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    assert.ok(h.draft()?.operations.some(o=>o.id==='stop-0-0'&&o.start==='10:15'&&o.minutes===45));
    assert.equal(JSON.stringify(h.data),original,'The confirmed input snapshot stays immutable');
    h.control('stop-0-0','skip').click();assert.equal(h.google().length,baseline);const skipped=h.control('stop-0-0','restore');assert.ok(skipped,'Skip immediately exposes Revert');assert.ok(skipped.closest('.schedule-skipped-card'),'Skipped card has its standard dotted style');
-   skipped.click();assert.equal(h.google().length,baseline);assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'','Revert restores the visit without a time');assert.ok(h.draft().operations.some(o=>o.id==='stop-0-0'&&o.kind==='unschedule'));
+   skipped.click();assert.equal(h.google().length,baseline);assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'10:15','Revert restores the last locally edited slot');assert.ok(h.draft().operations.some(o=>o.id==='stop-0-0'&&o.kind==='time'&&o.start==='10:15'&&o.minutes===45));
    h.edit('stop-0-0','11:00',30);h.edit('stop-0-1','12:30',60);assert.equal(h.google().length,baseline);assert.equal(h.draft().operations.length,2,'Repeated edits collapse to one final operation per stop');
    // A newer passive feed supplies unrelated content without erasing local edits.
    const newer=copy(h.data);newer.days[1].stops[0].title=['New remote title','远程新标题'];
@@ -88,6 +88,60 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    assert.equal(h.ev('tripData.days[1].stops[0].title[0]'),'New remote title','Unrelated fresh content still updates');
    assert.equal(h.draft().operations.length,2);
    const stored=copy(h.draft()),shared=h.storage;h.close();const restored=await harness({lang,theme,storage:shared});try{assert.deepEqual(restored.draft().operations,stored.operations);assert.equal(restored.ev('scheduleEditRecord("stop-0-0").start'),'11:00');assert.equal(restored.ev('scheduleEditRecord("stop-0-1").start'),'12:30');assert.equal(restored.d.querySelector('iframe'),null,'Reload restores drafts without starting a sync');assert.deepEqual(restored.errors,[]);}finally{restored.close();}
+  }finally{h.close();}
+ }
+ // Skip holds the effective slot in place; icon Revert restores only that stop.
+ for(const lang of ['en','zh-Hans'])for(const theme of ['light','dark']){
+  let h=await harness({lang,theme});try{
+   await h.feedReply();h.edit('stop-0-1','12:30',60);h.edit('stop-0-0','10:15',45);
+   const order=()=>[...h.d.querySelectorAll('.timed-stop[data-event-id]')].map(n=>n.dataset.eventId),before=order(),other=copy(h.draft().operations.find(o=>o.id==='stop-0-1')),google=h.google().length;
+   h.control('stop-0-0','skip').click();assert.deepEqual(order(),before,'Skip retains its neighbors and timeline position');
+   let card=h.control('stop-0-0','restore').closest('.timed-stop');assert.equal(card.querySelector('time.rail-time').dateTime,'10:15');assert.match(card.querySelector('.stop-duration').textContent,/45/);assert.ok(card.querySelector('.schedule-skipped-card'));
+   const revert=h.control('stop-0-0','restore');assert.ok(revert.querySelector('svg'),'Revert uses an icon');assert.equal(revert.textContent.trim(),'','No visible Revert word takes card space');assert.ok(revert.title&&revert.getAttribute('aria-label'));assert.equal(h.google().length,google,'Skip contacts no Google service');
+   const storage=h.storage;h.close();h=await harness({lang,theme,storage});await h.feedReply();assert.deepEqual(order(),before,'Reload preserves the held gap');assert.equal(h.control('stop-0-0','restore').closest('.timed-stop').querySelector('time').dateTime,'10:15');
+   h.control('stop-0-0','restore').click();assert.deepEqual(order(),before);assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'10:15');assert.equal(h.ev('scheduleEditRecord("stop-0-0").minutes'),45);assert.equal(h.control('stop-0-0','skip').closest('.schedule-card').classList.contains('schedule-skipped-card'),false,'Restored card returns to solid/full opacity style');assert.deepEqual(h.draft().operations.find(o=>o.id==='stop-0-1'),other,'Unrelated local changes survive');assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // A source-time skip/revert cancels itself; Undo and Discard retain other edits.
+ {
+  const h=await harness();try{
+   await h.feedReply();h.edit('stop-0-1','12:30',60);const other=copy(h.draft().operations);h.control('stop-0-0','skip').click();h.control('stop-0-0','restore').click();assert.deepEqual(h.draft().operations,other);assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'09:00');
+   h.d.querySelector('[data-draft-undo]').click();assert.ok(h.control('stop-0-0','restore'),'Undo returns to the held gap');assert.equal(h.control('stop-0-0','restore').closest('.timed-stop').querySelector('time').dateTime,'09:00');h.d.querySelector('[data-draft-discard]').click();assert.equal(h.draft().slots.length,0);assert.equal(h.draft().operations.length,0);assert.ok(h.control('stop-0-0','skip'));assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // A local cross-day move keeps its destination slot through skip and restore.
+ {
+  const h=await harness();try{
+   await h.feedReply();const date=h.data.days[1].date;h.edit('stop-0-0','10:30',45,date);h.ev('show(1)');const before=copy(h.ev('tripData.sections.route[trip[1].date].stops.map(s=>s.sourceId)'));h.control('stop-0-0','skip').click();assert.deepEqual(copy(h.ev('tripData.sections.route[trip[1].date].stops.map(s=>s.sourceId)')),before);assert.equal(h.control('stop-0-0','restore').closest('.timed-stop').querySelector('time').dateTime,'10:30');h.control('stop-0-0','restore').click();assert.equal(h.ev('scheduleEditRecord("stop-0-0").date'),date);assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'10:30');assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // Acknowledged skip retains the local gap without inventing another Sheet op.
+ {
+  let h=await harness();try{
+   await h.feedReply();h.edit('stop-0-0','10:15',45);h.control('stop-0-0','skip').click();const accepted=copy(h.data);accepted.days[0].stops[0].scheduleState={skipped:true};accepted.sections.route[accepted.days[0].date].stops[0].scheduleState={skipped:true};const sync=await h.startSync();assert.deepEqual(sync.request.operations,[{id:'stop-0-0',kind:'skip'}],'Held timing is presentation metadata, not an unsupported service payload');
+   sync.send('saved',{attempt:sync.request.attempt,transaction:sync.request.attempt,publicRevision:digest(accepted),sourceRevision:'c'.repeat(64)});await tick();await h.feedReply(accepted);assert.equal(h.draft().operations.length,0);assert.equal(h.draft().confirmedSlots[0].start,'10:15');assert.equal(h.control('stop-0-0','restore').closest('.timed-stop').querySelector('time').dateTime,'10:15');assert.equal(h.ev('Boolean(tripData.sections.route[trip[0].date].localDraft)'),false,'Acknowledged held card is not a pending edit');
+   const storage=h.storage;h.close();h=await harness({storage,data:accepted});await h.feedReply();assert.equal(h.control('stop-0-0','restore').closest('.timed-stop').querySelector('time').dateTime,'10:15');h.control('stop-0-0','restore').click();assert.deepEqual(h.draft().operations,[{id:'stop-0-0',kind:'restore',date:accepted.days[0].date,start:'10:15',minutes:45}]);assert.equal(h.draft().originals[0].skipped,true);h.d.querySelector('[data-draft-discard]').click();assert.ok(h.control('stop-0-0','restore'),'Discard retains the confirmed skipped gap');
+   h.ev('document.activeElement?.blur();refreshTripFeed(true)');await h.feedReply(publicFixture());assert.equal(h.draft().slots.length,0,'A remote active restore clears stale local gap metadata');assert.equal(h.draft().confirmedSlots.length,0);assert.ok(h.control('stop-0-0','skip'));assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // A newer remote skipped slot invalidates an older confirmed local gap.
+ {
+  const data=publicFixture(),id='stop-0-0',date=data.days[0].date;data.days[0].stops[0].scheduleState={skipped:true};data.sections.route[date].stops[0].scheduleState={skipped:true};
+  const source={id,date,start:'09:00',minutes:30,skipped:true,unscheduled:false},slot={...source,start:'10:15',minutes:45,skipped:false};source.minutes=data.sections.route[date].stops[0].timing.minutes;
+  const saved={v:1,trip:'example',endpoint:editorEndpoint,operations:[],originals:[],undo:[],slots:[slot],confirmedSlots:[slot],confirmedSlotSources:[source],attempt:null},storage=new Map([[storageKey,JSON.stringify(saved)]]),h=await harness({data,storage});try{
+   const newer=copy(data);newer.sections.route[date].stops[0].timing.start='14:00';await h.feedReply(newer);assert.equal(h.draft().slots.length,0,'Newer remote skipped timing supersedes stale held metadata');assert.equal(h.draft().confirmedSlots.length,0);assert.equal(h.draft().confirmedSlotSources.length,0);assert.equal(h.control(id,'restore').closest('.timed-stop').querySelector('time'),null);assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // Old v1 drafts remain readable; malformed gap metadata stays recoverable.
+ for(const malformed of [false,true]){
+  let h=await harness();try{
+   await h.feedReply();h.edit('stop-0-0','10:15',45);const storage=h.storage,saved=copy(h.draft());delete saved.slots;delete saved.confirmedSlots;for(const item of saved.undo)delete item.slots;if(malformed)saved.slots=[{id:'stop-0-0'}];const raw=JSON.stringify(saved);storage.set(storageKey,raw);h.close();h=await harness({storage});assert.equal(h.ev('scheduleDraftContext().storage'),!malformed);assert.equal(storage.get(storageKey),raw,'Loading never overwrites an incompatible retained draft');if(!malformed)assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'10:15');assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // Legacy pending skips recover their effective pre-skip slot from existing history.
+ for(const priorEdit of [false,true]){
+  let h=await harness();try{
+   await h.feedReply();if(priorEdit)h.edit('stop-0-0','10:15',45);h.control('stop-0-0','skip').click();h.edit('stop-0-1','12:30',60);const storage=h.storage,saved=copy(h.draft());delete saved.slots;delete saved.confirmedSlots;for(const item of saved.undo)delete item.slots;storage.set(storageKey,JSON.stringify(saved));h.close();h=await harness({storage});const expected=priorEdit?'10:15':'09:00';h.d.querySelector('[data-draft-undo]').click();assert.equal(h.draft().operations.some(op=>op.id==='stop-0-1'),false);assert.equal(h.control('stop-0-0','restore').closest('.timed-stop').querySelector('time').dateTime,expected);h.control('stop-0-0','restore').click();assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),expected);assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
  // Cross-day drafts preserve stable IDs, content and source-order joins.
@@ -136,7 +190,7 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
   const data=publicFixture();data.days[0].stops[0].scheduleState={skipped:true};data.sections.route[data.days[0].date].stops[0].scheduleState={skipped:true};
   const h=await harness({data});try{
    await h.feedReply();h.control('stop-0-0','restore').click();assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'');h.edit('stop-0-0','11:30',25);
-   assert.deepEqual(h.draft().operations,[{id:'stop-0-0',kind:'restore',date:data.days[0].date,start:'11:30',minutes:25}]);assert.equal(h.draft().originals.length,1);assert.equal(h.draft().originals[0].skipped,true);assert.equal(h.draft().originals[0].start,'09:00','The original reference time remains available for source conflict checks');assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'11:30');
+   assert.deepEqual(h.draft().operations,[{id:'stop-0-0',kind:'restore',date:data.days[0].date,start:'11:30',minutes:25}]);assert.equal(h.draft().originals.length,1);assert.equal(h.draft().originals[0].skipped,true);assert.equal(h.draft().originals[0].start,'09:00','The original reference time remains available for source conflict checks');assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'11:30');h.control('stop-0-0','skip').click();assert.equal(h.control('stop-0-0','restore').closest('.timed-stop').querySelector('time').dateTime,'11:30');h.control('stop-0-0','restore').click();assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'11:30');assert.equal(h.draft().operations[0].kind,'restore');
   }finally{h.close();}
  }
  // A failed durable save must not look like a completed local edit.
@@ -213,5 +267,5 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    sync.send('conflict',{attempt:sync.request.attempt,error:'source_changed'});await tick();assert.deepEqual(h.draft().operations,before);assert.equal(sync.commands.filter(c=>c.value.type==='sync-schedule-batch').length,1,'A conflict never silently retries or overwrites newer source');assert.match(h.d.body.textContent,/conflict|changed|冲突|更改|变化/i,'The sync conflict is visible');
   }finally{h.close();}
  }
- console.log('Local itinerary drafts passed: immediate native edits/skip/untimed Revert, durable collapsed drafts and reload, passive-feed merge, storage failure, explicit batch Refresh, frozen in-flight edits, cross-day joins/content, anchored journey meals, skipped restore coalescing, same-attempt recovery across reload, newer-feed acknowledgement, unchanged-response verification, unavailable-destination recovery, language/view locking, same-context recovery details, cancellation/re-edit and conflict retention. Both languages/themes; DOM only.');
+ console.log('Local itinerary drafts passed: immediate native edits, in-place skip gaps and icon timed Revert, durable collapsed drafts and reload, passive-feed merge, storage failure, explicit batch Refresh, frozen in-flight edits, cross-day joins/content, anchored journey meals, skipped restore coalescing, same-attempt recovery across reload, newer-feed acknowledgement, unchanged-response verification, unavailable-destination recovery, language/view locking, same-context recovery details, cancellation/re-edit and conflict retention. Both languages/themes; DOM only.');
 })().catch(e=>{console.error(e.stack);process.exitCode=1;});

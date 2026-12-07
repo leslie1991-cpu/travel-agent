@@ -1,3 +1,29 @@
+## In-place itinerary × and icon Revert — local, 7 December 2026
+
+Leslie limited this pass to ×/Revert UX. × now keeps an assigned attraction at
+its effective date/start/duration in the timeline, with a dotted frame and faded
+content. It leaves an available gap without shifting neighbors or extending an
+earlier stop. Revert is an accessible icon and restores its held slot with the
+normal solid/full-opacity card, including prior local time or cross-day edits.
+Default source-skipped backups without an assigned slot remain untimed.
+
+Held slots are device-local presentation metadata; narrow Google operations,
+original-value conflict checks and explicit Refresh stay unchanged. Reload and
+acknowledged skip/feed preserve the gap on that device. Undo/Discard and legacy
+v1 draft recovery retain other work. Newer remote active or skipped-time changes
+invalidate stale confirmed gap metadata. No source/backend/service writes occurred.
+
+Node24 local-draft DOM journeys passed in both languages/themes, including
+skip/restore order and neighbors, local edits, cross-day slots, icon labels,
+reload, normal Refresh acknowledgement, old drafts/Undo, malformed storage and
+newer-source cleanup. Renderer, design, existing family editor client, docs and
+whitespace checks passed. Browser review remains policy-blocked; no geometry
+claim is made. Chat2 stable handoff has no new needsReview items.
+
+Pending local code sits above47f3603 and preserves its Day2 breakfast spacing
+fix. Production remains5c48123; this task has not been pushed or deployed.
+Independent frozen-candidate review is recorded with the completion receipt.
+
 ## Title-only timeline cards: remove empty arrow row — local, 7 December 2026
 
 Leslie identified wasted space beneath Breakfast and hotel check-out on China

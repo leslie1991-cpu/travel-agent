@@ -45,10 +45,14 @@ route/map references and suppresses outdated aggregate walking estimates.
 - A skip retains the original dated row, ID and full overlay. It applies to the
   whole group. The shared renderer uses the normal attraction card with its
   photo, duration, subtitle, guide and notes, a dotted frame, faded content and
-  visible Revert. It shows no start time or appended Skipped title. Revert
-  applies `{id, kind:"unschedule"}`: the normal card returns without an active
-  time. The pencil requires an explicit checked time assignment before saving.
-  Historical `restore` operations retain their original timed semantics.
+  icon-only Revert. In the local-draft client, × retains its effective slot and
+  position as a visible gap; Revert uses a narrow timed operation to restore that
+  held slot. Device-local presentation metadata never widens the source schema.
+  Source-skipped backups without an assigned slot remain untimed; their Revert
+  applies `{id, kind:"unschedule"}` and the pencil assigns a checked time.
+  The [local-draft contract](schedule-editor.md#local-drafts-and-explicit-batch-sync--7-december-2026)
+  owns persistence and explicit Refresh semantics. No Skipped suffix is appended
+  to the title. Historical `restore` operations keep their timed semantics.
 - A move transfers one existing source record and overlay within verified city
   and availability windows. Its home day retains a moved-date reference derived
   from that same record. There is exactly one active visit, never a copied visit.

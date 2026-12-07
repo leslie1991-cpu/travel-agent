@@ -6,9 +6,26 @@ Leslie replaced per-click Google saves with local-first editing. Pencil opens a
 native in-page popup synchronously; Save, × and Revert update the browser's draft
 immediately without loading Google or creating a Sheet transaction. Drafts retain
 stable IDs and the original public scheduling values for each touched stop.
-Revert retains the visit without an active time. Assigning time to an originally
-skipped visit uses a complete targeted restore. Names, content, bookings, fixed
+× retains the card at its effective date/start/duration with a dotted outline
+and faded content. Its visible slot is an available gap: do not shift neighboring
+stops or extend earlier ones automatically. The icon-only Revert restores that
+same card at its held slot, with a solid outline and full opacity, including any
+prior local time edit. Keep a translated accessible label and tooltip.
+Source-skipped backups without an assigned slot remain untimed on Revert; the
+pencil assigns their time. Assigning time to an originally skipped visit uses a
+complete targeted restore. Names, content, bookings, fixed
 commitments and editing scope remain unchanged.
+
+Held slots are durable, device-local presentation metadata, separate from the
+narrow Google operations and conflict-check originals. Acknowledged skip plus
+validated feed clears pending operations but retains its held gap on that device
+through reload. Other devices see the authoritative skipped record without this
+local slot history. Remote active restore or changed skipped source timing clears
+stale held metadata, using its acknowledged source scheduling values as an anchor. Undo and
+Discard preserve confirmed gap metadata; malformed storage remains recoverable.
+Older v1 pending skips recover the effective slot from their existing original
+and pre-skip undo operation when available; never invent a slot for an untimed
+backup.
 
 The existing Refresh icon syncs the completed batch. Ordinary page load, popup
 close, focus, connectivity and background feed refresh never send draft writes.
@@ -68,6 +85,8 @@ restores focus. Opening/closing performs no schedule write. Embedded mode retain
 save acknowledgements, the durable outbox, exact retries and Undo; unavailable
 browser storage continues to block saving safely.
 
+The following per-click behavior is historical; the local-draft contract above
+supersedes its save timing, card position and held-slot Revert behavior.
 Leslie subsequently clarified that attraction × saves a skip directly. Keep the
 retained card with a dotted border and slightly faded content, plus a visible
 Revert action. Revert brings back that same visit as unscheduled, without an
