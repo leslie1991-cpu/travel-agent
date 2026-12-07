@@ -47,7 +47,7 @@ status notices everywhere.
 - [Shared quiz results in Google Sheets](quiz-results-sync.md)
 - [Food-choice voting](dinner-voting.md)
 - [Shared trip expenses](shared-expenses-design.md)
-- [Authenticated shared expense ledger](shared-expenses-service.md)
+- [Family-link shared expense service and legacy private ledger](shared-expenses-service.md)
 
 ## Scheduling and coordinated edits
 

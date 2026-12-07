@@ -1238,6 +1238,37 @@ This change is in the local batch at http://127.0.0.1:8082/china/; no deployment
 
 # Current integration status
 
+## Owner integration of PR #15 shared expenses, 7 December 2026 — local, not active
+
+Integrated the four new expense commits through upstream `4345619` as `6735c78`,
+`48e8b0e`, `3d8c70a` and `6bfabed`, preserving newer local itinerary drafts, Scoot
+seat rules, personal-toggle focus and the shared inline-module helper. Rates were
+already integrated/live; no rates setup was repeated. The service saves only its
+fixed **Shared Expenses** tab using family-link access. Device-history migration
+remains explicit, checksummed and retry-safe, retaining the original backup.
+
+Independent exact-code review approved `6bfabed`. Node 24 checks pass: 129 expense
+DOM journeys, 67 engine checks, 49 storage checks, 37 family backend/client checks,
+17 adapter checks, family-package isolation, legacy authenticated service and
+local-draft UI regressions. Full release regression is running. The README now
+describes direct in-trip shared saving and the separate legacy service correctly.
+
+No expense service, normal trip Sheet or production website was mutated. Fresh
+read-only activation planning is private under
+`website/.private/shared-expense-integration-20261207/`. The current public trip
+endpoints are unset. JP3/CN4 currently lack both the new ledger tab and optional
+Expense settings source section; endpoint activation needs a reviewed additive
+source/layout change and dependent reader acceptance, not a Services-row insert.
+Preserve source baselines, financial queries, schedule/result history and all
+existing device entries. Real shared saves/two-device acceptance remain unverified;
+do not fabricate expenses to claim them. Publication remains batched under AGENTS.
+
+Adding the sync module changed a frozen scheduling importer input, so the prior
+v2 scheduling service proof is superseded by freshly built `service-release-v3/`
+in the local-draft task folder. The only bundle change is its inline-module list;
+Google owner68/family69/feed63 and original HEADs remain unchanged. Exact v3
+independent stage approval and final release evidence are tracked separately.
+
 ## Compact shared expense sync status, 7 December 2026
 
 Built a single compact status beside Refresh and a save-attempt status in the
