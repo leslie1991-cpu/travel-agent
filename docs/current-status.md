@@ -1,3 +1,34 @@
+## In-place × / restore and Day2 compact card — verified live, 7 December 2026
+
+Leslie requested publication. Production now serves
+**eebda410b9bc476a025891a3f39a902a0188c14c** at
+https://go.emilie-travel.workers.dev/china/. This supersedes the local-only
+entries below. It includes the Day2 breakfast empty-row fix, in-place dotted/faded
+skip gaps and the accessible icon Revert that restores the held slot. Publication
+preflight caught and repaired an unrelated Day4 card reorder; skip alone now
+preserves source order. No source or Google-service changes were made.
+
+Final independent review approved the exact candidate. Node24 passed all146
+regressions and the release wrapper, plus fresh validated Google-feed build,
+docs and whitespace checks. A single normal branch push triggered successful
+native Cloudflare build1e918ef9-9859-4f9f-a2cd-7f429fdb5bb0; no manual deployment
+was used. Production build identity, public snapshot digest/schema/privacy and
+renderer parity passed across Japan, China and Penang.
+
+The actual published China client passed80 skip/restore pairs across every
+editable attraction in both languages/themes, preserving each card's position,
+time and neighboring cards. The published code also passed synthetic recovery,
+reload, cross-day, legacy-draft, conflict and explicit Refresh journeys. Network
+writes were intercepted; no real trip edit was made for verification. Browser
+review remains device-policy-blocked, so these are DOM checks without geometry
+claims. Chat2 final handoff has no new needsReview items. Local preview8082 was
+confirmed current and opened for Leslie's testing.
+
+Private evidence:website/.private/skip-slot-ux-20261207/, including final release
+log, native check receipt and live-verification.json. No release blocker remains.
+A later documentation receipt commit is local only and does not require another
+build solely to record this publication.
+
 ## In-place itinerary × and icon Revert — local, 7 December 2026
 
 Leslie limited this pass to ×/Revert UX. × now keeps an assigned attraction at
