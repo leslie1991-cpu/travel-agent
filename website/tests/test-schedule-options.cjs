@@ -158,7 +158,7 @@ async function testBuilder(){
   const parsed=new URL(url);let reply;
   if(options.method==='POST'){
    assert.equal(parsed.origin+parsed.pathname,editorEndpoint);assert.deepEqual(JSON.parse(options.body),{v:1,action:'getEditor',trip:'example'});seen.push('read-only-options');reply={v:1,ok:true,result:changedModel??model};
-  }else if(parsed.searchParams.has('catalog')){seen.push('catalog');reply=catalog;}else{seen.push('trip');reply={v:1,ok:true,contract:1,trip:'example',checkedAt:now(),changedAt:now(),revision:digest(data),data};}
+  }else if(parsed.searchParams.has('catalog')){seen.push('catalog');reply=catalog;}else{seen.push('trip');const checkedAt=now();reply={v:1,ok:true,contract:1,trip:'example',checkedAt,changedAt:checkedAt,revision:digest(data),data};}
   return {ok:true,headers:{get:()=>null},text:async()=>JSON.stringify(reply)};
  }});}
  const result=await run();assert.deepEqual(seen,['catalog','trip','read-only-options','catalog']);assert.equal(result.scheduleOptions.trips.example.publicRevision,digest(data));assert.doesNotMatch(JSON.stringify(result.scheduleOptions),/sourceRevision|actorKey|history|private@example/);
