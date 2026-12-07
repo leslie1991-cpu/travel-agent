@@ -4264,7 +4264,7 @@ function routeStop(stop,index,day,{flightNotesOnly=false}={}){
   (route?.journey??[]).some(group=>group.placement==='before'&&group.sourceOrder===stop.sourceOrder);
  const identity=canonicalStop({...stop,sourceOrder:stop.sourceOrder??(!route?.stops?.length?index+1:undefined)},day.date);
  const flight=bookedFlightForStop(stop,day.date,identity),hotel=bookedHotelForStop(stop,day.date,identity);
- const attraction=Boolean(photo)||/attraction|visit|shopping|景点|参观|购物/i.test([identity.type,stop.type].flat().join(' '));
+ const attraction=!flight&&!hotel&&!stop.meal&&!/food|meal|lunch|dinner|transit|transfer|餐饮|餐飲|用餐|午餐|晚餐|交通|接送/i.test([identity.type,stop.type].flat().join(' '))&&(Boolean(photo)||/attraction|visit|sightseeing|shopping|景点|景點|参观|參觀|游览|遊覽|观光|觀光|购物|購物/i.test([identity.type,stop.type].flat().join(' ')));
  const matchedStay=dayStayForStop(stop,day);
  const timingLabel=(stop.meal?text({breakfast:['Breakfast','早餐'],lunch:['Lunch','午餐'],dinner:['Dinner','晚餐']}[stop.meal]):attraction||flight||hotel||matchedStay?stopBookingCaption(stop,day.date):'')+(optional?local(' · Optional',' · 可选'):'');
  const description=attraction&&!flight&&!hotel&&!journeyCoversTransfer?text(guide?.about):undefined;

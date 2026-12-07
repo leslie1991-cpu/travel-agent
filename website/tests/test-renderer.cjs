@@ -2064,6 +2064,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.doesNotMatch(foodMarkup.split('</summary>')[0],/<img /,'A gallery alone cannot add a plain food thumbnail');
   assert.equal((foodMarkup.match(/<img /g)??[]).length,3,'All three meal-gallery images remain inside the disclosure');
   assert.equal(JSON.stringify(food),foodBefore);
+  assert.doesNotMatch(ctx.routeStop({...food,photo:'actual'},0,{date:'2099-01-01',stops:[]}),/attraction-style|data-attraction-expand/,'A food photograph never changes meal controls or layout');
   for(const prepared of [{photoRequired:true},{photo:'actual'},{images:['actual']}]){
    const configured=ctx.routeStop({...food,...prepared},0,{date:'2099-01-01',stops:[]});
    assert.match(configured.split('</summary>')[0],/<img /,'Prepared/required food photos stay visible');
