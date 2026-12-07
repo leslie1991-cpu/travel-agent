@@ -1,34 +1,54 @@
-## Shared expenses and pending UI release, 7 December 2026 — publication underway
+## Shared expenses and local editing release, 7 December 2026
 
-Leslie explicitly requested deployment. The release includes local itinerary
-drafts, the Scoot Singapore–Penang seat rule, PR #15 expense sync client and
-personal defaults. All 144 Node 24 regressions plus the release wrapper passed;
-independent exact-code review approved `6bfabed`. Actual built CN4 DOM checks
-passed both languages/themes. Browser verification remains policy-blocked.
-Production was still `2abb302` before this release; served commit verification
-will determine publication, not the push alone.
+Leslie requested deployment. The UI batch is verified live at `0fc0269`:
+local itinerary drafts, Scoot Singapore–Penang seat layouts, PR #15 expense sync
+client and personal defaults. Save / × / Revert act locally; explicit Refresh
+syncs the guarded batch. The actual served pages/assets passed schema/privacy,
+renderer parity and bilingual/light-dark CN4 DOM checks. Browser verification
+remains policy-blocked. All 144 application regressions and the release wrapper
+passed before publication.
 
-The scheduling backend is installed as normal owner82/family83. Exact original
-divergent project HEAD and feed63 were verified restored. Anonymous read-only
-batch page and editor-model checks passed, with unchanged CN4 public revision.
-No real scheduling change was fabricated for testing.
+**Google shared expenses activation is complete for Japan, China and Penang.**
+The isolated service uses the fixed **Shared Expenses** tab in each normal trip
+workbook, with owner execution and anonymous family JSON/CORS access. Leslie
+completed the new service's one-time owner grant; family members need no extra
+Google login. Exact participants/currencies and initial empty revision-zero
+ledgers passed repeated real anonymous reads. No financial transaction, payment,
+real expense save or device migration was fabricated to test activation.
 
-The isolated Shared Expenses service v1 has been created, installed and deployed;
-its exact six-file package, sole spreadsheets scope and owner-executed anonymous
-deployment pass native verification. Runtime probes currently return Google
-HTML403 for both anonymous and owner requests, rather than service JSON. The
-endpoint remains disconnected from all trips and no Shared Expenses tab has been
-initialized. This activation blocker does not block publishing independent UI
-changes. Existing device entries remain available; no migration or real shared
-expense save is claimed. Private evidence is under
-`website/.private/shared-expense-integration-20261207/`.
+The initial real initialization exposed Sheets converting the metadata length
+from text to a number. Independently reviewed `e86fe78` fixes the storage type,
+accepts existing decimal-text/numeric lengths and retains strict hash/chunk/
+revision checks. All 63 storage and 38 family-service checks pass. Service v2
+uses the same project, endpoint, grant, mappings and scope; China's existing
+initial ledger was recovered by reads, without reset or rewrite.
 
-Source inspection confirms the CN4 eight-record scheduling history and existing
-trip sources are preserved. Temporary owner/feed inspection packages are bounded
-and must be restored before this release finishes. No trip endpoint/layout/source
-changes are part of this publication. Chat 2's whole-trip report is read-only
-proposals (`sourceChanges:[]`), recorded PENDING_FEASIBILITY; it is not an
-itinerary activation request. External plugin instruction sync remains pending.
+Reviewed additive Expense settings / layout changes and three Registry pins are
+accepted by each normal feed. Only the already-enrolled China owner root was
+rebound; Japan/Penang were not added to editor scope. Exact source/readback checks
+preserve content, finance, bookings, protections and all eight China scheduling
+records. Raw and displayed ledger rows remain identical through activation.
+The original itinerary gate is reopened. All 69 independent activation checks
+pass. A China source write's first readback failed; read-only inspection proved
+it committed exactly, so it was not rewritten. Subsequent calls were spaced to
+stay within Sheets request limits.
+
+Normal owner82/family83/feed63 code and original divergent HEADs are restored
+and verified, retaining source pins/history and the reopened gate. The final
+native Git publication carries
+`e86fe78` and the activated trip snapshot. **The actual served commit and final
+12-case shared-client/normal-editor checks are recorded in the private
+`website/.private/shared-expense-integration-20261207/published-shared-verification.json`
+receipt when complete; use that receipt and live build-info rather than treating
+this checkpoint as publication proof.** No manual duplicate deployment is used.
+Existing device expense entries remain available for explicit safe migration.
+A real save/two-device journey remains unobserved; successful reads and DOM replay
+do not claim it. Native workbook styling can be tidied separately from activation.
+
+Chat 2's current whole-trip report is read-only proposals (`sourceChanges:[]`),
+recorded PENDING_FEASIBILITY; it is not an itinerary activation request. External
+travel-plugin instruction sync remains pending. Earlier local/not-live headings
+below are dated historical checkpoints superseded by this release record.
 
 ## Scoot Singapore–Penang seat layout, 7 December 2026 — local, not live
 
