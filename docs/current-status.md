@@ -1248,7 +1248,7 @@ Unsaved dialogs do not show a previous entry's saved status. Both languages
 and themes use existing supporting typography and balance colors. The selected
 profile continues to default the payer; no extra entry-default work added.
 
-Node24 expense DOM128 workflows, design, bilingual and legacy-service checks
+Node24 expense DOM129 workflows, design, bilingual and legacy-service checks
 pass. No browser/Google/production mutation claimed. Shared service activation
 and the ordinary owner-controlled publication batch remain pending.
 
