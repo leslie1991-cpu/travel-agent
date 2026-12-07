@@ -1,4 +1,4 @@
-## Local-first expense implementation and release — candidate, 7 December 2026
+## Local-first expenses — verified live, 7 December 2026
 
 Leslie explicitly authorized build and deployment. The client now commits valid
 expense mutations to transactional IndexedDB, updates the local projection and
@@ -17,13 +17,27 @@ and cooldown bypass; targeted unit/UI checks cover those cases. First uncached
 loading and acknowledged cross-device visibility still require Google/network.
 The browser policy block remains; no rendered-browser claim is made.
 
-Candidate source is being frozen for exact review. Node24 full146-regression
-suite plus release wrapper, docs checks, fresh public-feed build, native Git
-push/build and actual served verification remain required. Production starts
-at2d03332; no new deployment/source write yet. Private publication evidence will
-be recorded under website/.private/local-first-expense-20261207/. Synthetic
-queued financial journeys use in-memory transport only and do not invent actual
-trip expenses. Real live ledger reads are kept distinct from save verification.
+Production now serves **b7e005337532d5d9c8c50771c1173fd0be1dd7fa** at
+https://go.emilie-travel.workers.dev/. Exact-commit independent review approved
+the code and reran15 queue checks+15 UI journeys. Node24 passed all146 application
+regressions and the release wrapper; docs/whitespace and a fresh validated public
+Google-feed build passed. One normal production push triggered successful native
+Cloudflare build55ff68c7-47be-4868-aabb-57f8c870406e. No manual deploy was used.
+
+Actual served build/snapshot digests, renderer parity and all three routes passed.
+The published client passed12 DOM journeys across China/Japan/Penang, both
+languages and themes:60 durable device saves preceded delayed automatic test
+acknowledgements. Three real Google ledger reads passed schema/identity and CORS.
+Synthetic writes were intercepted in memory; no fabricated expense, repayment,
+device migration or financial write reached real Sheets. Browser geometry remains
+policy-blocked; these are DOM checks, not visual verification. No release blocker
+remains. Chat2's final stable handoff check has no new approved patches.
+
+Private evidence is under website/.private/local-first-expense-20261207/:
+independent-review.json, release-tests.log, prepublication.json,
+native-checks.json, production-build-info.json and live-verification.json.
+This publication receipt is a local documentation-only follow-up; the deployed
+application commit remains b7e0053. Earlier design-only entries below are history.
 
 ## Automatic delayed expense sync clarification, 7 December 2026 — design only
 
