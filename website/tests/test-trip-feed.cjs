@@ -64,14 +64,14 @@ locked=true;assert.equal(get().error,'busy');locked=false;
 // render is separated so these tests do not pretend to certify browser layout.
 const template=fs.readFileSync(path.resolve(__dirname,'../src/index.html'),'utf8');
 const script=template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n');
-// The control labelled Reload page must load new application code even when
-// automatic Sheet refresh is configured. Refreshing data alone keeps stale JS.
+// Explicit Refresh goes through the draft coordinator, which decides whether
+// to sync a batch or read the current feed. It must never discard local edits.
 const reloadBinding=template.slice(template.indexOf("  const reload=document.getElementById('reload-page');"),template.indexOf("  document.getElementById('language').addEventListener('click',changeLanguage);"));
 for(const configured of [false,true]){
- let click,reloads=0,dataReads=0;
+ let click,reloads=0,syncs=0;
  const control={addEventListener:(type,handler)=>{assert.equal(type,'click');click=handler;}};
- vm.runInNewContext(reloadBinding,{document:{getElementById:id=>{assert.equal(id,'reload-page');return control;}},lineIcon:()=>'',location:{reload:()=>reloads++},tripFeedContext:()=>configured?{}:null,refreshSharedData:()=>dataReads++});
- assert.equal(typeof click,'function');click();assert.equal(reloads,1,'Reload obtains current code for either source mode');assert.equal(dataReads,0,'Do not substitute a data-only refresh for the page reload');
+ vm.runInNewContext(reloadBinding,{document:{getElementById:id=>{assert.equal(id,'reload-page');return control;}},lineIcon:()=>'',location:{reload:()=>reloads++},tripFeedContext:()=>configured?{}:null,syncScheduleDrafts:()=>syncs++,updateScheduleDraftStatus(){}});
+ assert.equal(typeof click,'function');click();assert.equal(syncs,1,'Refresh uses the draft coordinator for either source mode');assert.equal(reloads,0,'Refresh must not discard local edits by reloading');
 }
 
 const element=()=>({addEventListener(){},querySelectorAll:()=>[],classList:{add(){},toggle(){}}});
@@ -96,7 +96,7 @@ async function main(){
  let calls=0,release;const gate=new Promise(resolve=>{release=resolve;});
  browser.fetch=async()=>{calls++;await gate;return{ok:true,type:'cors',json:async()=>response(state,'example',state.revision)};};
  browser.applyTripFeed=()=>{};
- const request=browser.refreshTripFeed(true);await browser.refreshTripFeed(true);assert.equal(calls,1,'No overlapping feed requests');release();await request;
+ const request=browser.refreshTripFeed(true),forced=browser.refreshTripFeed(true);assert.equal(calls,1,'No overlapping feed requests');release();await Promise.all([request,forced]);assert.equal(calls,2,'Explicit Refresh waits for the active read, then gets a fresh response');
  browser.fetch=async()=>({ok:true,type:'cors',json:async()=>({v:1,ok:false,error:'validation_blocked'})});
  await browser.refreshTripFeed(true);assert.equal(c.state.status,'blocked');assert.equal(c.state.revision,candidate.revision);
  console.log('Trip feed passed: shared validator bundle, strict source/export/privacy, full-source preservation, durable last-good retention, safe errors, source-only metadata exclusions, protocol/digest validation and client concurrency. Google deployment and rendered browser activation remain unverified.');

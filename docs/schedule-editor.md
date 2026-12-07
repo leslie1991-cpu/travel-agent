@@ -1,5 +1,54 @@
 # Itinerary scheduling editor
 
+## Local drafts and explicit batch sync — 7 December 2026
+
+Leslie replaced per-click Google saves with local-first editing. Pencil opens a
+native in-page popup synchronously; Save, × and Revert update the browser's draft
+immediately without loading Google or creating a Sheet transaction. Drafts retain
+stable IDs and the original public scheduling values for each touched stop.
+Revert retains the visit without an active time. Assigning time to an originally
+skipped visit uses a complete targeted restore. Names, content, bookings, fixed
+commitments and editing scope remain unchanged.
+
+The existing Refresh icon syncs the completed batch. Ordinary page load, popup
+close, focus, connectivity and background feed refresh never send draft writes.
+Local storage must succeed before a draft is shown as saved; pending drafts
+survive reload and project over a separate verified public base. New verified
+feed content can update unrelated fields without silently dropping local edits.
+Affected journey content remains an explicitly labelled previous-route reference;
+stale journey/hotel-arrival clocks and route directions are withheld until sync.
+Journey meals remain on their dates and are retained when an anchor moves/skips.
+
+Refresh persists one immutable attempt, then opens the existing family iframe in
+batch mode. The nonce-bound parent command carries only supported narrow
+operations and each touched stop's original date/start/duration/skipped/untimed
+state. The bridge compares those originals against a fresh authoritative editor
+model before creating a transaction. A mismatch retains local edits and performs
+no save. Unrelated newer changes survive through the fresh private revision and
+the normal whole-plan validator. All existing protections, constraints, atomic
+source/history writes, durable outbox and exact-retry rules remain mandatory.
+Private constraints and source revisions are not local draft authority.
+
+A pending attempt freezes further local editing. Timeout/reload retries the same
+attempt/body; no new transaction is generated to resolve an uncertain save.
+Recovery Details opens the same iframe in its existing in-page dialog, preserving
+its authenticated message channel and outbox. A coordinator-confirmed cancellation
+with no committed save unlocks the retained local edits; a subsequent Refresh
+uses a new attempt. Unknown or committed outcomes keep their original recovery.
+Acknowledgement plus a fresh editor reread exposes the expected public revision.
+The parent clears only the acknowledged draft after the normal validated feed
+confirms its saved state. Until then, local operations remain durable. No Google
+login or separate tab is added. Actual activation and publication are tracked in
+[current status](current-status.md); older per-click descriptions below are
+historical behavior superseded by this contract.
+
+If a saved draft's stop or destination day becomes unavailable, loading remains
+usable and retains the draft with a visible explanation and Undo/Discard. It
+does not pretend the unsupported move was displayed or send a new batch until
+that draft is resolved. Returning an unchanged feed response can confirm the
+already-validated base after acknowledgement; the local overlay never counts as
+source confirmation.
+
 ## Family-link editing — 5 December 2026
 
 Leslie explicitly removed Google sign-in for ordinary itinerary editing. Everyone

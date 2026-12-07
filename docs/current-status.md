@@ -1,3 +1,38 @@
+## Local itinerary drafts, 7 December 2026 — release candidate, not live
+
+Leslie requests immediate local pencil/skip/Revert editing, syncing to Google
+Sheets only after explicit Refresh. Root owns integration and website UI/docs;
+bounded backend and frontend-test lanes use isolated branches. Production website
+still serves `2abb3022fcec199da7fcd247600a577772ed2869`. Backend batch bridge/header-write
+fix integrated at `8a19a94`, cancellation recovery at `e3e200a`, extended frontend
+tests at `6e0db06`; no Google service or website deployment has occurred for this task.
+
+The candidate stores bounded per-trip drafts on this device, projects them over
+a separate verified base and freezes a durable exact attempt when Refresh is
+pressed. Background feed reads preserve local edits. Fresh server comparisons
+of original touched-stop values prevent overwriting newer scheduling changes;
+existing whole-plan constraints, atomic journal, protected source and exact retry
+remain. Success requires committed acknowledgement, fresh editor reread and the
+matching validated public feed. Pending attempts block further local edits.
+Independent review found and repaired cancellation recovery, unsupported restored
+draft destinations, retained journey instructions and language-switch locking.
+The expanded Node 24 DOM suite passes in both languages/themes, including zero
+per-edit Google bridges, reload/exact retries, matching and unrelated newer feeds,
+unchanged-feed acknowledgement, recovery Details and safe cancellation. Focused
+backend/editor/source-header checks pass. Full Node 24 release regression is
+running; the new code builds from fresh validated public feeds for all three trips.
+Browser verification is unavailable because remote debugging is policy-blocked;
+DOM checks do not claim browser geometry. No private constraints or result history
+are added to public exports, and no itinerary source changes are needed.
+
+Fresh GET-only service backups and immutable owner/family packages are prepared
+under ignored `website/.private/local-draft-edit-20261207/service-release-v2/`.
+Current services remain owner68/family69/feed63, with their original HEADs,
+properties, source/history and protections preserved. Exact independent service
+review and the normal checked batched publication trigger remain before activation.
+Do not claim this interaction live. External travel-plugin instruction sync has
+not been performed.
+
 ## SQ138 passenger seats, 7 December 2026 — saved, live and independently verified
 
 User confirmed the CN4 post-trip SQ138 on 2 January, rather than the March Japan

@@ -407,6 +407,14 @@ server-derived shared-family actor, not a person's email/profile identity. Updat
 all scheduling-history readers before enabling writes; preserve historical actor
 authority when disabling the link. Never widen native Sheet access.
 
+On 7 December Leslie changed ordinary itinerary editing to local drafts: pencil,
+Save, × and Revert respond locally without Google calls. The existing Refresh
+button syncs the finished batch through the same protected coordinator, with
+fresh conflicts/constraints, durable exact retries and acknowledged feed refresh.
+Background refresh never writes drafts. This supersedes per-click immediate-save
+interaction rules, without widening source/content scope or native permissions.
+See [local drafts](docs/schedule-editor.md#local-drafts-and-explicit-batch-sync--7-december-2026).
+
 ## Owner scheduling requests
 
 Editing covers dates/times of individual existing stops; names and information
