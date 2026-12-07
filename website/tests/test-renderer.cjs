@@ -1971,7 +1971,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  assert.doesNotMatch(html,/\.schedule-card>\.timed-stop-card>[^{}]+\{padding-inline-end:/,'Subtitles reclaim the width below edit controls');
 }
 
-// Edited cards put the arrow below their tools, including cards without subtitles.
+// Edited cards keep the arrow below tools without inventing an empty subtitle row.
 {
  const ctx=renderer(['timedStop','timelineTime','timelineMarker','timelineIcon','activityIcon','lineIcon','formatTimes'],{image:()=>''});
  ctx.scheduleStopActions=()=>'<div class="schedule-stop-tools"><a href="https://example.org/edit">Edit</a></div>';
@@ -1980,9 +1980,10 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   const arrows=out.match(/class="stop-chevron"/g)??[];
   assert.equal(arrows.length,body?1:0,'Only expandable cards have a single arrow');
   if(body){
-   const lowerRow=Boolean(description||editorStop);
-   assert.equal(out.includes('class="stop-caption"'),lowerRow,'Only supporting copy or edit controls require a lower row');
+   const lowerRow=Boolean(description);
+   assert.equal(out.includes('class="stop-caption"'),lowerRow,'Only actual supporting copy requires a lower row');
    if(lowerRow)assert.ok(out.indexOf('class="stop-chevron"')>out.indexOf('class="stop-caption"'),'Arrow follows the subtitle below the controls');
+   assert.equal(out.includes('data-heading-only'),Boolean(editorStop&&!description),'Edited title-only cards position the arrow beside the heading instead of adding a row');
   }
   if(editorStop)assert.ok(out.indexOf('class="schedule-stop-tools"')<out.indexOf('class="timed-stop-card"'),'Edit controls stay outside the disclosure or static card');
  }

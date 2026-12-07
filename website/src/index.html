@@ -124,6 +124,8 @@
  .timed-stop-card>summary{cursor:pointer}
  .timed-stop-card>summary::-webkit-details-marker{display:none}
  .stop-chevron{flex:none;margin-inline-start:auto;font-size:var(--icon-control);line-height:1}
+ .timed-stop-card>summary.stop-heading-only{position:relative;min-height:calc(var(--action-size-compact) + var(--icon-control) + 20px)}
+ .stop-chevron[data-heading-only]{position:absolute;inset-inline-end:.6rem;bottom:.6rem}
  .timed-stop-card[open]>summary .stop-chevron{transform:rotate(90deg)}
  .timed-stop-card>summary img,.timed-stop-card>.timed-stop-header img{width:clamp(70px,21vw,110px);aspect-ratio:4/3;object-fit:cover;border-radius:8px;flex:none}
  .timed-stop-card h3{margin:0 0 .2rem}
@@ -3490,13 +3492,14 @@ function timedStop(title,label,body,{schedule,photo,description,flight=false,typ
  const plain=value=>String(value??'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;|&#x0*a0;/gi,' ').replace(/\s+/g,' ').trim().replace(/[.。]+$/u,'');
  const bodyText=plain(content),summaryText=[title,description,duration,timeLabel,title+' '+duration].map(value=>plain(esc(value)));
  const expandable=/<(?:a|img|picture|video|audio|iframe|canvas|button|input|select|textarea)\b/i.test(content)||Boolean(bodyText&&!summaryText.includes(bodyText));
- const chevron=expandable?'<span class="stop-chevron" aria-hidden="true">›</span>':'';
+ const headingOnlyArrow=Boolean(expandable&&tools&&!description);
+ const chevron=expandable?'<span class="stop-chevron"'+(headingOnlyArrow?' data-heading-only':'')+' aria-hidden="true">›</span>':'';
  const inlineChevron=!description&&!tools;
  const heading=image(photo)+'<span class="stop-copy">'+(!untimed&&!startTime?'<span class="stop-card-time">'+timeLabel+'</span>':'')+
   '<span class="stop-heading"><h3>'+esc(title)+'</h3>'+
   (duration?'<span class="stop-duration">'+lineIcon('clock')+'<span>'+esc(duration)+'</span></span>':'')+
-  (inlineChevron?chevron:'')+'</span>'+((description||chevron&&!inlineChevron)?'<span class="stop-caption">'+(description?'<span class="stop-description">'+esc(widgetSubtext(description))+'</span>':'')+(inlineChevron?'':chevron)+'</span>':'')+'</span>';
- const card=expandable?'<details class="timed-stop-card"><summary class="compact-row">'+heading+'</summary><div class="timed-stop-body">'+content+'</div></details>':
+  (inlineChevron?chevron:'')+'</span>'+(description?'<span class="stop-caption"><span class="stop-description">'+esc(widgetSubtext(description))+'</span>'+(inlineChevron?'':chevron)+'</span>':'')+'</span>'+(headingOnlyArrow?chevron:'');
+ const card=expandable?'<details class="timed-stop-card"><summary class="compact-row'+(headingOnlyArrow?' stop-heading-only':'')+'">'+heading+'</summary><div class="timed-stop-body">'+content+'</div></details>':
   '<div class="timed-stop-card"><div class="timed-stop-header compact-row">'+heading+'</div></div>';
  const skipped=editorStop?.scheduleState?.skipped,framed=Boolean(tools||skipped);
  return '<div class="stop timed-stop'+(skipped?' skipped-stop-wrap':'')+'"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker(flight?'flight':activityIcon(type,title))+(framed?'<div class="schedule-card'+(skipped?' schedule-skipped-card':'')+'"'+(skipped?' aria-label="'+local('Skipped attraction','已跳过的景点')+'"':'')+'>'+tools:'')+card+(framed?'</div>':'')+'</div>';

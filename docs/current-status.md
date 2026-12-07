@@ -1,3 +1,19 @@
+## Title-only timeline cards: remove empty arrow row — local, 7 December 2026
+
+Leslie identified wasted space beneath Breakfast and hotel check-out on China
+Day2. The shared renderer created a caption row solely for the arrow whenever
+edit controls existed, even without a subtitle. Title-only editable cards now
+place their arrow in the trailing control space below edit/skip, without that
+extra flow row. Minimum control clearance remains; title, duration, content and
+all editor actions are preserved. Cards with subtitles retain their normal row.
+The permanent compact-layout rule records this case.
+
+Node24 renderer and design checks passed. The actual Day2 breakfast card passed
+four English/Chinese and light/dark DOM cases in the existing preview, retaining
+its arrow and controls with no caption row. Browser geometry remains unverified
+under the device policy. This is local pending publication; live remains5c48123.
+No source, itinerary, expense or Google-service changes were made.
+
 ## Compact expenses and mobile form — verified live, 7 December 2026
 
 Leslie asked whether the changes were deployed; the release owner completed

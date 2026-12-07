@@ -24,6 +24,9 @@ across current and future trips, views, languages and themes.
   beneath them, with the arrow at the far right of that lower row. Aim for a single
   subtitle line where the available width permits, without truncation or forced
   overflow. Apply this shared layout wherever the widget structure supports it.
+  When there is no subtitle, do not create an empty caption row solely for the
+  chevron. Place it in the existing trailing control space below edit/skip,
+  preserving clearance between the controls and arrow without adding a text row.
 - Use restrained padding and gaps. Keep essential summary information visible;
   put longer secondary detail in the existing disclosures without hiding useful
   actions, missing information or actionable warnings.
