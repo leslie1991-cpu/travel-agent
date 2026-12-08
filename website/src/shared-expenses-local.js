@@ -55,7 +55,7 @@ function createExpenseLocalSync(options) {
   const accounts=[...new Set(people.map(p=>p.accountId).filter(Boolean))].sort().map(id=>{
    const a=view.accounts.find(a=>a.id===id);return {id,contactId:a?.contactId??null,members:view.people.filter(p=>p.accountId===id).map(p=>p.id).sort()};
   });
-  return {people,accounts,expense:view.expense,adjustments:[...(view.adjustments||[])].sort((a,b)=>a.id.localeCompare(b.id))};
+  return {people,accounts,expense:view.expense,adjustments:view.adjustments};
  }
  function comparison(state,entry){
   const fresh=footprint(state,entry.type,entry.payload);
