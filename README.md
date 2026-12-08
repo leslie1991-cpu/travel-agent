@@ -30,8 +30,13 @@ trip.
 | Shared Registry workbook | Trips, users, profile media references and service routing |
 | Each trip's Google workbook | Itinerary, hotels, flights, guides, reading, quizzes and food choices |
 | GitHub | Shared rendering code, artwork, photographs and reusable profile assets |
-| Google Apps Script services | Validated public feeds and narrowly scoped quiz, food and authenticated editing services |
-| Cloudflare Worker `go` | Public website hosting |
+| Google Apps Script services | Validated public feeds, rate collection, editing and legacy result services before D1 cutover |
+| Cloudflare Worker `go` | Public website hosting and prepared same-origin result APIs |
+| Cloudflare D1 | Expenses, quiz results and meal votes after explicit per-scope import and activation |
+
+The D1 migration is prepared, with its separate database provisioned; it is not
+yet bound or active. See [D1 sync](docs/travel-d1-sync.md) for history preservation,
+activation and the boundary between Sheet content and app-managed results.
 
 Japan (JP3) and China (CN4) use labelled sections across **14 functional tabs** per
 workbook. Penang (PNG7) uses the new-trip template and currently has a deliberately
@@ -102,7 +107,8 @@ website/scripts/           Importers, validators, builders and audits
 website/tests/             Automated regression tests and synthetic fixtures
 website/itinerary-editor/  Authenticated itinerary-editor implementation
 memory/                    Existing profile/history memory and generated mirrors
-wrangler.jsonc             Cloudflare static-asset deployment configuration
+website/worker/            D1 result APIs and additive schemas
+wrangler.jsonc             Cloudflare Worker and static-asset configuration
 ```
 
 ## Status and publication

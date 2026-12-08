@@ -32,7 +32,7 @@ const group=structuredClone(tabs);group.Groups.push(['parents','missing-person']
 const element=()=>({innerHTML:'',hidden:false,open:false,dataset:{},addEventListener(){},querySelectorAll(){return []},querySelector(){return null},classList:{add(){},toggle(){},remove(){}},setAttribute(){},removeAttribute(){},toggleAttribute(){}});
 const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
 const document={documentElement:{lang:'en'},getElementById:get,querySelectorAll:()=>[],querySelector:()=>element()};
-const ctx=vm.createContext({document,URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:false}),scrollTo(){}},localStorage:{getItem:()=>null,setItem(){}},fetch:()=>Promise.reject(Error('Offline'))});
+const ctx=vm.createContext({document,location:{origin:"https://preview.invalid"},URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:false}),scrollTo(){}},localStorage:{getItem:()=>null,setItem(){}},fetch:()=>Promise.reject(Error('Offline'))});
 const script=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8').match(/<script>\n([\s\S]*?)<\/script>/)[1];
 vm.runInContext(script.replace(/\ninit\(\);\s*$/,'\n'),ctx);
 ctx.input=result.data;vm.runInContext("tripData=input.trips.demo;trip=tripData.days;activeTrip=input.registry[0];localDate='2026-12-03';snapshotDate=input.updated;pastTrips=[];",ctx);

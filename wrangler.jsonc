@@ -1,10 +1,15 @@
 {
   "name": "go",
+  "main": "website/worker/index.mjs",
   "workers_dev": true,
   "compatibility_date": "2026-12-04",
   "assets": {
-    "directory": "./website/cloudflare-dist"
+    "directory": "./website/cloudflare-dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
   },
+  "keep_vars": true,
+  "unsafe": { "metadata": { "keep_bindings": ["d1", "plain_text", "json", "secret_text", "secret_key"] } },
   "build": {
     "command": "npm --prefix website/itinerary-editor ci --ignore-scripts --no-audit --no-fund && node website/scripts/test-website.cjs --quiet && node website/scripts/build-cloudflare.cjs"
   }

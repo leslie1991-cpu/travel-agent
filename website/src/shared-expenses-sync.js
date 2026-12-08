@@ -7,7 +7,9 @@ function createExpenseSync(options) {
  const id=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(value);
  const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.prototype.hasOwnProperty.call(value,key));
  check(id(tripId),'trip');check(api&&typeof api.validate==='function');
- let endpoint;try{endpoint=new URL(options.endpoint);check(endpoint.origin==='https://script.google.com'&&/^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint.pathname)&&!endpoint.search&&!endpoint.hash&&!endpoint.username&&!endpoint.password,'endpoint');}catch{throw Error('endpoint');}
+ let endpoint,appBackend=false;
+ function selectEndpoint(value){try{const origin=options.origin||globalThis.location?.origin,url=new URL(value,origin),app=Boolean(origin&&url.origin===origin&&url.pathname==='/api/trips/'+encodeURIComponent(tripId)+'/expenses');check((app||url.origin==='https://script.google.com'&&/^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url.pathname))&&!url.search&&!url.hash&&!url.username&&!url.password,'endpoint');if(appBackend&&!app)return;endpoint=url;appBackend=app;}catch{throw Error('endpoint');}}
+ selectEndpoint(options.endpoint);
  function byteLength(text){return typeof TextEncoder==='function'?new TextEncoder().encode(text).length:unescape(encodeURIComponent(text)).length;}
  function state(value,error){let validated;try{validated=api.validate(value);check(validated.tripId===tripId);}catch{throw Error(error);}return JSON.parse(JSON.stringify(validated));}
  function serialize(value,error){let body;try{body=JSON.stringify(value);check(typeof body==='string'&&byteLength(body)<=maxBytes,error);}catch{throw Error(error);}return body;}
@@ -26,6 +28,7 @@ function createExpenseSync(options) {
  function adopt(value){if(!latest||value.revision>latest.revision)latest=value;return JSON.parse(JSON.stringify(latest));}
  async function transport(method,body,migrationProof){
   const writing=method==='POST',ambiguous=writing?'save_unknown':'ledger';check(typeof fetchImpl==='function',ambiguous);
+  if(typeof options.resolveEndpoint==='function'){try{selectEndpoint(await options.resolveEndpoint());}catch{throw Error(ambiguous);}}
   const url=new URL(endpoint.toString());if(!writing){url.searchParams.set('v','1');url.searchParams.set('trip',tripId);}
   let timer,signal;
   if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')signal=AbortSignal.timeout(writing?20000:8000);
@@ -50,7 +53,7 @@ function createExpenseSync(options) {
   check(id(requestId),'invalid');const snapshot=state(value,'invalid');check(snapshot.revision>0,'invalid');const profile=selectedProfile(),body=serialize({v:1,trip:tripId,...(profile?{profile}:{}),action:'import',migration:{id:requestId,revision:0,state:snapshot}},'invalid'),hash=await stateHash(snapshot);
   const imported=await transport('POST',body,{id:requestId,hash});check(imported.revision>=snapshot.revision,'save_unknown');return adopt(imported);
  }
- return {load,save,importDevice,get context(){return JSON.parse(JSON.stringify(contextValue));}};
+ return {load,save,importDevice,get source(){return appBackend?'app':'sheet';},get context(){return JSON.parse(JSON.stringify(contextValue));}};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=createExpenseSync;
 else globalThis.createExpenseSync=createExpenseSync;

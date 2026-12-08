@@ -1,14 +1,34 @@
 # Shared trip expense ledger
 
-Leslie explicitly requested on7December2026 that shared expenses use a
-**Shared Expenses** tab in each normal trip workbook, with the same anonymous
-family-link access as the trip. The in-trip client now uses this family service
-when `overview.sharedExpenses.endpoint` is configured. No Google sign-in is
-required. A selected traveller is self-reported, never a verified Google actor.
-The older authenticated private service below remains a separate optional
-package; its Google identity checks have not been relaxed.
+The current implementation supports same-origin D1 shared expenses in the
+existing `go` Worker. As of 7 December 2026, `emilie-travel-sync` is created with
+schemas but empty, unbound and not live. Until a trip's `expenses` scope is
+imported and activated, its configured **Shared Expenses** Apps Script service
+remains the authority. No Google sign-in is required for this family-link model;
+a selected traveller is self-reported, never a verified Google actor.
 
-## Family-link service
+Follow [the D1 architecture and owner cutover runbook](travel-d1-sync.md) before
+changing authority. It preserves the complete ledger, groups, payments, audit
+history and migration receipts, with SHA-256 read-back and atomic stale-revision
+checks. Freeze every legacy writer and drain queued old-version requests before
+the final snapshot; a pre-freeze copy is not a final migration. Old tabs then
+become frozen archives, with no ongoing export or dual write. Sheets continues
+to own trip participants, content, rates and finance. After D1 accepts writes,
+returning to stale Sheets is not a safe rollback.
+
+Activated expenses use `/api/trips/<slug>/expenses`, selected through same-origin
+discovery. They poll every five seconds while the expense view and document are
+visible, preserving open drafts. This is polling, not server push. Missing or
+uncertain service configuration fails closed; an activated client does not
+silently fall back to an old endpoint. Existing device-import receipts and local
+backups remain intact. The older authenticated private service below remains a
+separate optional package; its Google identity checks have not been relaxed.
+
+## Legacy pre-cutover family-link service
+
+The following describes the Sheets-backed service before D1 activation, retained
+for existing deployments and migration evidence. Do not activate another Sheets
+writer for an already D1-owned scope.
 
 Build with `node website/shared-expenses/build-family.cjs`. Upload the resulting
 six-file `generated-family/` package to a separate service deployment, executing
@@ -49,8 +69,9 @@ to complete writes. Pending work survives for the next opening. Preferences stay
 per profile/trip on the device.
 
 The compact live status distinguishes Saved on device, Syncing and Saved to
-Sheets. Only an exact server acknowledgement or saved request receipt confirms
-Sheets persistence. Local totals include valid pending projections; genuine
+the shared service (Sheets before cutover, app storage after D1 activation).
+Only an exact server acknowledgement or saved request receipt confirms remote
+persistence. Local totals include valid pending projections; genuine
 conflicts retain drafts for a compact comparison and explicit Keep my change /
 Use Sheets version review. Unrelated additions merge automatically. Unknown
 attempts cannot be changed or discarded before reconciliation, while independent

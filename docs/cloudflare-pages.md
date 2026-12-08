@@ -1,10 +1,20 @@
-# Cloudflare static hosting
+# Cloudflare hosting and trip-result runtime
 
 Leslie requested an alternative to Work Chat publishing on 4 December 2026.
-The existing `travel-agent` Worker hosts static assets without a Worker function; the existing Google feed, quiz, Food
-Votes and authenticated editor keep their existing responsibilities. The current
-Sites deployment remains available during migration and for rollback. Preparing
-this integration does not establish that a Cloudflare deployment is live.
+The existing Worker, now named `go`, serves static assets and same-origin
+trip-result APIs through `website/worker/index.mjs`. The Google feed remains the
+source of trip content, participants, question catalogs, restaurant choices,
+rates and finance; the authenticated editor retains its existing responsibilities.
+As of 7 December 2026, `emilie-travel-sync` D1 exists with schemas but is empty,
+unbound and not activated. Existing Google expense/quiz/vote services remain
+authoritative until each selected scope is imported and activated. Preparing
+this integration does not establish that the new runtime or D1 service is live.
+
+See [the D1 architecture and owner cutover runbook](travel-d1-sync.md) for the
+freeze/drain/final-snapshot procedure, exact history preservation and independent
+scope activation. Binding the database, importing histories and deploying code
+are separate operations. After D1 accepts writes, a static deployment rollback
+or old Sites link cannot safely return authority to stale Sheets.
 
 ## Routine publication authorization
 
@@ -71,8 +81,11 @@ nor a Wrangler asset directory. Reuse that project; no second Pages project is
 required. Cloudflare Workers Static Assets supports this static application.
 
 The root `wrangler.jsonc` sets the existing project name, the isolated static
-output and a custom build command. There is no Worker entry point or backend
-function in this configuration. The command installs pinned dependencies, runs
+output, `website/worker/index.mjs` entry point and a custom build command.
+`ASSETS` serves the generated site; `run_worker_first: ["/api/*"]` routes API
+requests through the Worker. The D1 runtime expects `TRAVEL_DB`, but a live
+binding has not yet been installed. The private management CLI does not bind or
+deploy it. The build command installs pinned dependencies, runs
 the regression/release-wrapper suite, then fetches the validated public Google
 feed and renders the site. The Google catalog prerequisite must be installed
 before a hosting build can succeed. Do not fall back to a raw Sheet export.
@@ -101,9 +114,10 @@ Only the exact feed `busy` envelope receives bounded read retries (five attempts
 No paid plan, custom domain purchase or new Google project is required by this
 implementation. Existing external services retain their own quotas.
 
-Cloudflare Pages remains an alternative: framework None, repository root,
-build output `website/cloudflare-dist`, the same two build environment variables,
-and this build command:
+For historical reference, a static-only Cloudflare Pages alternative used
+framework None, repository root, build output `website/cloudflare-dist`, the same
+two build environment variables, and this build command. It does not provide the
+current Worker's D1 APIs and is not a second deployment authority:
 
 ```sh
 npm --prefix website/itinerary-editor ci --ignore-scripts --no-audit --no-fund && node website/scripts/test-website.cjs && node website/scripts/build-cloudflare.cjs
@@ -123,7 +137,8 @@ Never invent personal scores/votes to claim a working save. Real-trip editing
 and PNG7 activation retain their existing source readiness restrictions.
 
 Changing hosting origin starts a separate browser-local storage namespace.
-Acknowledged shared results remain in Google; unsynced local progress, preferences
+Acknowledged shared results remain in their authoritative store (Google before
+scope cutover, D1 after activation); unsynced local progress, preferences
 and check-in state do not automatically move between origins. Keep the old host
 available while users finish pending saves. Do not claim local-state migration.
 
@@ -162,6 +177,6 @@ The official [Workers limits](https://developers.cloudflare.com/workers/platform
 list 20,000 static assets on Free and 25 MiB per asset. Reviewed tracked assets
 contain 251 files, about 50.1 MiB combined, with a maximum of about 2.48 MiB per
 file. [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
-serve the application without a Worker entry point. Check the account's build
+serve generated assets alongside the current Worker entry point. Check the account's build
 minute allowance separately; Pages' 500-build allowance does not describe this
 Workers Git project. See [custom builds](https://developers.cloudflare.com/workers/wrangler/custom-builds/).

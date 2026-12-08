@@ -71,12 +71,12 @@ function auditBilingual(data, template) {
     const element = id => { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); };
     const document = { documentElement: { lang: 'en', dataset: {} }, getElementById: element,
       createElement: () => new Element(), querySelectorAll: () => [], querySelector: element };
-    const context = vm.createContext({ document, window: { matchMedia: () => ({ matches: false }), scrollTo() {} },
+    const context = vm.createContext({ document, location:{origin:'https://synthetic.invalid'}, window: { matchMedia: () => ({ matches: false }), scrollTo() {} },
       localStorage: { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) },
       URL, URLSearchParams, Intl, Date, AbortSignal, setTimeout, clearTimeout, console,
       fetch: async () => { throw Error('Network disabled in bilingual source-render audit'); }, dataset: data, slug });
     vm.runInContext(script, context);
-    vm.runInContext("activeTrip=dataset.registry.find(item=>item.key===slug);tripData=dataset.trips[slug];trip=tripData.days;pastTrips=dataset.pastTrips??[];localDate='2099-01-01';snapshotDate=dataset.updated;snapshotVersion='audit';sourceVerifiedAt=null;", context);
+    vm.runInContext("Object.assign(appSyncState(slug),{legacy404:true,checked:Date.now()});activeTrip=dataset.registry.find(item=>item.key===slug);tripData=dataset.trips[slug];trip=tripData.days;pastTrips=dataset.pastTrips??[];localDate='2099-01-01';snapshotDate=dataset.updated;snapshotVersion='audit';sourceVerifiedAt=null;", context);
     const trip = data.trips[slug];
     const cases = [{ name: 'overview', run: 'overview()' }, { name: 'bookings', run: 'bookings()' },
       ...trip.days.map((day, index) => ({ name: day.date, run: 'show(' + index + ')', day, index }))];
