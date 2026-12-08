@@ -17,7 +17,7 @@
  .masthead-brand .brand{white-space:nowrap}
  @media(max-width:360px){.masthead .utilities{gap:0}}
  #reload-page{display:grid;place-items:center;min-width:44px;background:transparent;border:0}#reload-page .line-icon{width:19px;height:19px}
- #trip-menu #appearance{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;border:0;font-size:var(--text-support)}#appearance .line-icon{width:var(--icon-control);height:var(--icon-control)}#language{min-width:42px;background:transparent;border:0;font-weight:var(--weight-heading)}
+ .appearance-settings{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0;font-size:var(--text-label);font-weight:var(--weight-label)}.appearance-options{display:flex;gap:4px}.appearance-options button{min-height:32px;padding:4px 9px;border-radius:6px;font-size:var(--text-label);font-weight:var(--weight-label);line-height:var(--leading-compact)}.appearance-options button[aria-pressed=true]{background:color-mix(in srgb,var(--primary) 12%,var(--card));border-color:var(--primary);color:var(--ink)}#language{min-width:42px;background:transparent;border:0;font-weight:var(--weight-heading)}
  :root{--text-micro:.75rem;--text-main:1rem;--text-support:.875rem;--text-label:.8125rem;--text-caption:var(--text-label);--text-stop:1.0625rem;--text-title:clamp(1.5rem,5.8vw,2.4rem);--text-section:1.125rem;--text-stat:1.5rem;--text-brand:1rem;--text-weather:clamp(.8125rem,2.65cqw,1.125rem);--text-weather-action:.8125rem;--text-seat:clamp(1.0625rem,5vw,2rem);--icon-control:1.25rem;--icon-weather:1.5rem;--icon-flag:.76em;--weight-heading:650;--weight-medium:600;--weight-label:500;--weight-normal:400;--leading-title:1.12;--leading-compact:1.25;--leading-body:1.5;--leading-heading:1.28;--leading-label:1.35;--font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
  body{font-size:var(--text-main);line-height:var(--leading-body)}
  button,input,select,textarea{font:inherit}
@@ -256,7 +256,7 @@
 .leaflet-container,.leaflet-tooltip,.leaflet-popup-content{font-family:var(--font-family);font-size:var(--text-label);line-height:var(--leading-label)}
  .leaflet-control-zoom-in,.leaflet-control-zoom-out{font-family:var(--font-family);font-size:var(--icon-control)}
  #trip-menu :is(#about-menu,#expenses-menu){display:block;color:var(--ink);min-height:35px;width:100%;text-align:start}
- #trip-menu :is(#about-menu,#expenses-menu),#trip-menu #appearance{font-family:var(--font-family);font-size:var(--text-label);font-weight:var(--weight-label);line-height:var(--leading-compact)}
+ #trip-menu :is(#about-menu,#expenses-menu){font-family:var(--font-family);font-size:var(--text-label);font-weight:var(--weight-label);line-height:var(--leading-compact)}
  #trip-menu .popup a.trip-link[data-past]{font-size:var(--text-micro);font-weight:var(--weight-label)}
  #photo-credits{font-size:var(--text-label);line-height:var(--leading-label);margin-block-start:12px}
  #photo-credits summary{cursor:pointer;font-size:var(--text-micro);min-height:32px;align-content:center}
@@ -1024,7 +1024,7 @@
 </style></head><body data-trip="__TRIP_SLUG__"><main><header class="masthead"><div class="masthead-brand"><img src="/leslie-emily.jpeg" width="27" height="27" alt=""><span class="brand">Emilie Travel</span></div><div class="utilities"><button id="language" aria-label="Change language">EN | 中文</button><button id="reload-page" type="button" aria-label="Reload page"></button><details id="user-profile" name="masthead-menu"><summary aria-label="Choose profile"><span class="profile-guest" aria-hidden="true"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor" stroke="none"/><path d="M4 21v-2a8 8 0 0 1 16 0v2Z" fill="currentColor" stroke="none"/></svg></span><span>Guest</span></summary><div class="popup"></div></details><details id="trip-menu" name="masthead-menu"><summary aria-label="Menu">☰</summary><div class="popup"><strong id="switch-label">Present/Future Trips</strong>
 <!--TRIP_LINKS-->
 <strong id="past-label">Past Trips</strong>
-<p id="past-status" role="status" hidden></p><button id="expenses-menu" type="button" data-view="expenses">Shared Expense</button><button id="about-menu" type="button" data-view="about">About</button><button id="appearance" type="button" aria-label="Switch to dark mode"></button></div></details></div></header><div id="trip-range" hidden></div><h1 id="trip-title" hidden></h1><div id="day-heading" hidden></div><nav aria-label="Itinerary navigation" id="day-nav" hidden><div id="day-controls"></div></nav><section id="itinerary-fallback"><!--FALLBACK--></section><aside id="today" hidden></aside><article id="itinerary"></article></main><nav class="bottom-nav" aria-label="Views" hidden><button data-view="overview">Overview</button><button data-view="day">Day</button><button data-view="bookings">Bookings</button></nav><script id="trip-data" type="application/json"><!--TRIP_DATA--></script>
+<p id="past-status" role="status" hidden></p><button id="expenses-menu" type="button" data-view="expenses">Shared Expense</button><button id="about-menu" type="button" data-view="about">About</button></div></details></div></header><div id="trip-range" hidden></div><h1 id="trip-title" hidden></h1><div id="day-heading" hidden></div><nav aria-label="Itinerary navigation" id="day-nav" hidden><div id="day-controls"></div></nav><section id="itinerary-fallback"><!--FALLBACK--></section><aside id="today" hidden></aside><article id="itinerary"></article></main><nav class="bottom-nav" aria-label="Views" hidden><button data-view="overview">Overview</button><button data-view="day">Day</button><button data-view="bookings">Bookings</button></nav><script id="trip-data" type="application/json"><!--TRIP_DATA--></script>
 <script data-shared-expenses>/*EXPENSE_BUNDLE*/</script>
 <script>
 let tripData, activeTrip, trip, pastTrips, localDate, snapshotDate, snapshotVersion,sourceVerifiedAt;
@@ -1043,13 +1043,34 @@ const bilingual=(en,zh)=>local(en,zh||en);
 const preferences=key=>{try{return localStorage.getItem(key)}catch{return null}};
 const savePreference=(key,value)=>{try{localStorage.setItem(key,value)}catch{}};
 const systemTheme=window.matchMedia('(prefers-color-scheme: dark)');
+const validAppearance=value=>['system','dark','light'].includes(value);
+let appearanceChoice=preferences('travel-theme');
+if(!validAppearance(appearanceChoice))appearanceChoice='system';
+let systemThemeListening=false;
+function systemThemeChanged(){if(appearanceChoice==='system')theme();}
 function theme(value){
- const dark=value==='dark'||(value!=='light'&&systemTheme.matches);
- document.documentElement.dataset.theme=dark?'dark':'light';
- const button=document.getElementById('appearance');
- button.innerHTML=lineIcon('appearance')+'<span>'+ (dark?local('Light mode','浅色模式'):local('Dark mode','深色模式'))+'</span>';
- button.setAttribute('aria-label',dark?local('Switch to light mode','切换至浅色模式'):local('Switch to dark mode','切换至深色模式'));
+ if(value!==undefined)appearanceChoice=validAppearance(value)?value:'system';
+ const followSystem=appearanceChoice==='system';
+ if(followSystem&&!systemThemeListening){
+  if(systemTheme.addEventListener){systemTheme.addEventListener('change',systemThemeChanged);systemThemeListening=true;}
+  else if(systemTheme.addListener){systemTheme.addListener(systemThemeChanged);systemThemeListening=true;}
+ }else if(!followSystem&&systemThemeListening){
+  if(systemTheme.removeEventListener)systemTheme.removeEventListener('change',systemThemeChanged);
+  else systemTheme.removeListener?.(systemThemeChanged);
+  systemThemeListening=false;
+ }
+ document.documentElement.dataset.theme=appearanceChoice==='dark'||(followSystem&&systemTheme.matches)?'dark':'light';
+ document.querySelectorAll('[data-appearance-choice]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.appearanceChoice===appearanceChoice)));
 }
+function chooseAppearance(value){
+ if(!validAppearance(value))return;
+ theme(value);savePreference('travel-theme',appearanceChoice);
+}
+function appearanceControls(){
+ return '<div class="appearance-settings" role="group" aria-labelledby="appearance-label"><span id="appearance-label">'+local('Appearance','外观')+'</span><div class="appearance-options">'+
+  [['system',local('System','跟随系统')],['dark',local('Dark','深色')],['light',local('Light','浅色')]].map(([value,label])=>'<button type="button" data-appearance-choice="'+value+'" aria-pressed="'+(value===appearanceChoice)+'">'+label+'</button>').join('')+'</div></div>';
+}
+panel.addEventListener('click',event=>{const button=event.target.closest?.('[data-appearance-choice]');if(button)chooseAppearance(button.dataset.appearanceChoice);});
 function selectView(next){
  if(view==='expenses'&&next!=='expenses'){expenseController?.destroy();expenseController=null;}
  closeHeaderMenus();
@@ -1151,7 +1172,7 @@ function labels(){
  language.setAttribute('aria-label',local('Switch to Chinese','切换至英语'));
  document.getElementById('reload-page').setAttribute('aria-label',local('Refresh','刷新'));
  updateScheduleDraftStatus();
- theme(preferences('travel-theme'));
+ theme();
  renderUserProfile();
 
 }
@@ -2552,7 +2573,7 @@ function about(){
  const formatter=new Intl.DateTimeFormat(local('en-GB','zh-CN'),{dateStyle:'medium',timeStyle:'short',timeZone:activeTrip.timezone});
  const date=formatter.format(new Date(snapshotDate));
  panel.innerHTML='<section class="about-page"><h2 class="view-title">'+local('About','关于')+'</h2>'+
-  '<p>'+local('Emilie Travel keeps trip plans, bookings and maps in one place.','Emilie Travel 汇集行程、预订和地图。')+'</p>'+travelAtlas()+
+  '<p>'+local('Emilie Travel keeps trip plans, bookings and maps in one place.','Emilie Travel 汇集行程、预订和地图。')+'</p>'+appearanceControls()+travelAtlas()+
   '<p id="snapshot-date">'+local('Sheet snapshot','行程表快照')+' · '+esc(date)+snapshotAgeMarkup(snapshotDate)+(snapshotVersion?' · '+esc(snapshotVersion):'')+'</p>'+
   '<p>'+local('Last verified Sheets refresh','最近验证的表格同步')+' · '+(sourceVerifiedAt?esc(formatter.format(new Date(sourceVerifiedAt))):
    local('Unverified preview snapshot','未经验证的预览快照'))+'<span id="trip-feed-status" role="status">'+esc(feedStatus())+'</span></p>'+
@@ -3398,7 +3419,7 @@ function openTripQuiz(){
   if(action==='sync'){quizSyncRefresh();return;}
   if(action==='reload'){location.reload();return;}
   if(action==='language'){changeLanguage();renderQuizDialog(dialog);dialog.querySelector('[data-quiz-action="language"]')?.focus();return;}
-  if(action==='theme'){const next=document.documentElement.dataset.theme==='dark'?'light':'dark';savePreference('travel-theme',next);theme(next);return;}
+  if(action==='theme'){const next=document.documentElement.dataset.theme==='dark'?'light':'dark';chooseAppearance(next);return;}
   if(['restart','choose'].includes(action)){quizAction(action);renderQuizDialog(dialog,true);return;}
   if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();}
  });
@@ -4971,12 +4992,7 @@ function init(){
   localDate=new Intl.DateTimeFormat('sv-SE',{timeZone:activeTrip.timezone}).format(new Date());
  document.documentElement.lang=preferences('travel-language')==='zh-Hans'?'zh-Hans':'en';
   initUserProfile();
-  theme(preferences('travel-theme')||'system');
-  systemTheme.addEventListener?.('change',()=>theme(preferences('travel-theme')||'system'));
-  document.getElementById('appearance').addEventListener('click',()=>{
-   const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
-   savePreference('travel-theme',next);theme(next);
-  });
+  theme();
   const reload=document.getElementById('reload-page');
   reload.innerHTML=lineIcon('reload');
   reload.addEventListener('click',async()=>{await syncScheduleDrafts();if(view==='expenses')await expenseController?.refreshShared?.();});
