@@ -20,6 +20,19 @@ function backend(){
 }
 function adapter(options={}){return createSync({endpoint,tripId,api,...options});}
 (async()=>{
+await test('same-origin route requires the exact current trip without credentials, query or hash',async()=>{
+ const origin='https://synthetic.invalid',route=origin+'/api/trips/'+tripId+'/expenses',server=backend();
+ const client=adapter({origin,endpoint:'/api/trips/'+tripId+'/expenses',fetchImpl:server.fetchImpl});assert.equal(client.source,'app');await client.load();await client.save(request('same-origin'));assert.equal(server.calls.at(-1).url,route);
+ for(const bad of ['https://foreign.invalid/api/trips/'+tripId+'/expenses',origin+'/api/trips/another/expenses',route+'?token=secret',route+'#fragment','https://user:password@synthetic.invalid/api/trips/'+tripId+'/expenses',origin+'/api/trips/'+tripId+'/expenses/'])assert.throws(()=>adapter({origin,endpoint:bad}),/endpoint/);
+});
+await test('request-time activation preserves the controller and never returns to legacy',async()=>{
+ const origin='https://synthetic.invalid',route=origin+'/api/trips/'+tripId+'/expenses',server=backend();let authority=endpoint;
+ const client=adapter({origin,resolveEndpoint:async()=>authority,fetchImpl:server.fetchImpl});await client.load();assert.equal(client.source,'sheet');authority=route;await client.save(request('after-activation'));assert.equal(server.calls.at(-1).url,route);assert.equal(client.source,'app');authority=endpoint;await client.load();assert.ok(server.calls.at(-1).url.startsWith(route+'?'));assert.equal(client.source,'app');
+});
+await test('failed or invalid authority discovery cannot send a stale legacy request',async()=>{
+ const server=backend();let fail=false;const client=adapter({resolveEndpoint:async()=>{if(fail)throw Error('sync_unavailable');return endpoint;},fetchImpl:server.fetchImpl});await client.load();fail=true;await assert.rejects(client.save(request()),/save_unknown/);assert.equal(server.calls.length,1);await assert.rejects(client.load(),/ledger/);assert.equal(server.calls.length,1);
+ for(const bad of ['',null,'https://evil.invalid/exec']){const candidate=adapter({resolveEndpoint:async()=>bad,fetchImpl:server.fetchImpl});await assert.rejects(candidate.save(request()),/save_unknown/);}assert.equal(server.calls.length,1);
+});
 await test('canonical Googleexec endpoint is required without credentials, query or token',()=>{
  for(const bad of ['https://evil.invalid/exec','http://script.google.com/macros/s/id/exec','https://script.google.com.evil.invalid/macros/s/id/exec','https://script.google.com/macros/s/id/dev',endpoint+'?token=secret',endpoint+'#secret','https://user:password@script.google.com/macros/s/id/exec'])assert.throws(()=>adapter({endpoint:bad}),/endpoint/);
  for(const bad of ['',undefined,'../trip','trip?token=secret'])assert.throws(()=>adapter({tripId:bad}),/trip/);

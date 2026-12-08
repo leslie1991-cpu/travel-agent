@@ -1,12 +1,32 @@
-# Shared quiz results in Google Sheets
+# Shared quiz results
 
-This is a narrow, opt-in exception to the read-only trip-content workflow.
-The website may send quiz answer indexes/progress to the fixed **Quiz Results**
-tab in each existing trip workbook. It cannot edit Website Data, itinerary,
-booking, document, hotel or finance records. No second travel database or new
-website is introduced. Without a configured endpoint, quizzes remain browser-local.
+Quiz results can use the existing `go` Worker's D1 `quiz` scope through
+`/api/trips/<slug>/quiz`. As of 7 December 2026, `emilie-travel-sync` is created
+with schemas but empty, unbound and not live. Until an exact history import and
+activation, configured Google **Quiz Results** services retain their authority.
+Unconfigured, unactivated quizzes remain browser-local. Source question catalogs,
+answer keys and participant identities remain Sheets-owned. Published assets pin
+the verified read-only live feed used by the bounded runtime catalog cache;
+supported question and participant changes do not need an application deployment.
+Neither result service edits itinerary,
+bookings, documents, hotels or finance.
 
-## Components and source configuration
+Follow [the D1 owner cutover runbook](travel-d1-sync.md): freeze every legacy
+writer, drain old-version executions, take a fresh final snapshot, prepare,
+verify hashes/read-back and activate selected scopes. Import every raw historical
+row, including old fingerprints and verified routing aliases; do not reset epochs
+or recompute past scores. Old result tabs become frozen archives, with no ongoing
+export. After D1 accepts writes, stale Sheets cannot be rollback authority.
+
+Activated quiz results poll every five seconds while the quiz dialog and document
+are visible. This is polling, not push. Durable outboxes and exact write-ACK
+requirements remain; uncertain discovery or service failure cannot silently
+downgrade an activated client to old Sheets.
+
+## Legacy pre-cutover Google components and source configuration
+
+The following Google deployment and tab contracts remain relevant to existing
+unmigrated services and to preserving their complete histories during cutover.
 
 - `website/quiz-sync/Code.gs`: standalone Google Apps Script service.
 - `website/quiz-sync/appsscript.json`: V8 runtime and Sheets-only OAuth scope.
@@ -28,7 +48,7 @@ configuration rows through column L and reads only those M cells. It does not re
 finance formulas, emails or documents. Scores are calculated in the service from
 the current answer key, not accepted as a client-provided score.
 
-## Results tab contract
+## Legacy results tab contract
 
 Create one tab named `Quiz Results`, with these exact A1:K1 headers:
 
@@ -42,7 +62,7 @@ data, documents or credentials. The payload hash supports idempotency; it is not
 identity verification. Current progress and completion are written to that row;
 a retake gets a new attempt ID, preserving earlier completed results. The server
 aggregates best/latest scores across attempts from the current question version.
-Old-source rows stay in Sheets but do not affect current standings. Protocol v2
+Old-source rows stay in the authoritative store but do not affect current standings. Protocol v2
 also returns a separate bounded `history` summary for earlier fingerprints,
 including retired theme IDs. It retains recorded scores; it never recalculates
 them with the current answer key. The chooser shows these in a collapsed
@@ -122,7 +142,7 @@ be verified or uploaded as a claimed score; retake to establish it in shared res
 Selecting a player is self-identification, not authentication: this is a casual
 family scoreboard, not a secure examination or a verified identity system.
 
-## One-time Google-owner setup and activation
+## Legacy one-time Google-owner setup and activation
 
 1. Create a **standalone** project at <https://script.google.com/> under an account
    that can edit both existing trip workbooks. Copy `Code.gs` and the manifest.

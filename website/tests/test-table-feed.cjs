@@ -47,7 +47,7 @@ for(const mutate of [
 assert.equal(result.data.sections.route['2099-04-02'].stops.find(s=>s.sourceId==='event-2-4-all').scheduleState.originDate,'2099-04-02');
 const html=fs.readFileSync(path.resolve(__dirname,'../src/index.html'),'utf8');
 const node=()=>({hidden:false,innerHTML:'',querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){}});
-const ui=vm.createContext({document:{documentElement:{lang:'en',dataset:{}},getElementById:node,querySelector:node,querySelectorAll:()=>[]},window:{matchMedia:()=>({matches:false})},Intl,Date,URL,URLSearchParams,Map,AbortSignal,setTimeout,clearTimeout});
+const ui=vm.createContext({location:{origin:'https://synthetic.invalid'},document:{documentElement:{lang:'en',dataset:{}},getElementById:node,querySelector:node,querySelectorAll:()=>[]},window:{matchMedia:()=>({matches:false})},Intl,Date,URL,URLSearchParams,Map,AbortSignal,setTimeout,clearTimeout});
 vm.runInContext(html.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n'),ui);
 ui.fixture=result.data;vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'demo',timezone:'Asia/Singapore'};",ui);
 for(const language of ['en','zh-Hans']){

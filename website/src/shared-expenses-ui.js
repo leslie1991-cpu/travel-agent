@@ -1,11 +1,11 @@
 /* Trip-scoped sync survives view navigation; only the view subscription is disposable. */
 function expenseSharedAdapter(options){
  const api=options.api||globalThis.EmilieExpenses;
- if(options.localFirst===false)return globalThis.createExpenseSync({...options,api});
- const adapters=createExpenseUI.sharedAdapters||(createExpenseUI.sharedAdapters=new Map()),key=options.tripId+'|'+options.endpoint;
+ if(options.localFirst===false)return globalThis.createExpenseSync({...options,resolveEndpoint:options.resolveSharedEndpoint,api});
+ const adapters=createExpenseUI.sharedAdapters||(createExpenseUI.sharedAdapters=new Map()),queueEndpoint=options.queueEndpoint||options.endpoint,key=options.tripId+'|'+queueEndpoint;
  if(!adapters.has(key)){
-  const remote=globalThis.createExpenseSync({...options,api});
-  adapters.set(key,globalThis.createExpenseLocalSync({...options.localSyncOptions,remote,api,tripId:options.tripId,endpoint:options.endpoint,profile:options.profile}));
+  const remote=globalThis.createExpenseSync({...options,resolveEndpoint:options.resolveSharedEndpoint,api});
+  adapters.set(key,globalThis.createExpenseLocalSync({...options.localSyncOptions,remote,api,tripId:options.tripId,endpoint:queueEndpoint,profile:options.profile}));
  }
  return adapters.get(key);
 }
@@ -15,18 +15,34 @@ function createExpenseUI(options) {
  const api=options.api||globalThis.EmilieExpenses,root=options.root,tr=options.local,esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  if(options.endpoint&&!options.adapter){try{options={...options,familyShared:true,adapter:expenseSharedAdapter({...options,api})};}catch{options={...options,familyShared:true,adapter:{load:async()=>{throw Error('ledger');},save:async()=>{throw Error('save_unknown');}}};}}
  const text=pair=>tr(pair[0],pair[1]),key='emilie-expenses:v1:'+options.tripId;
- const familyShared=Boolean(options.familyShared||options.adapter?.importDevice),migrationKey='emilie-expense-migration:v1:'+options.tripId;
- const localFirst=Boolean(options.adapter?.localFirst);
+ let familyShared=Boolean(options.familyShared||options.adapter?.importDevice);const migrationKey='emilie-expense-migration:v1:'+options.tripId;
+ let localFirst=Boolean(options.adapter?.localFirst);
+ const appShared=()=>(typeof options.sourceLabel==='function'?options.sourceLabel():options.sourceLabel)==='app'||options.adapter?.source==='app';
+ async function ensureShared(){
+  if(options.adapter||typeof options.resolveSharedEndpoint!=='function')return;
+  const endpoint=await options.resolveSharedEndpoint();if(!endpoint)return;
+  const previous=state;options.adapter=expenseSharedAdapter({...options,endpoint,api});familyShared=true;localFirst=Boolean(options.adapter.localFirst);
+  if(modal&&previous)modal.base=copy(previous);
+  if(localFirst)unsubscribeLocal=options.adapter.subscribe(localChanged);
+  const fresh=api.validate(await options.adapter.load());if(fresh.tripId!==options.tripId)throw Error('invalid');state=fresh;sharedConnected=true;
+  const ledger=value=>JSON.stringify([value.people,value.accounts,value.expenses,value.payments]);
+  if(previous&&ledger(previous)!==ledger(fresh)){
+   if(modal){modal.base=copy(fresh);modal.revision=fresh.revision;modal.requestId=uid();modal.reviewRequired=true;render();renderDialog();throw Error('refreshed');}
+   throw Error('stale');
+  }
+ }
+
  const sessions=createExpenseUI.sessions||(createExpenseUI.sessions=new Map());
  const rateKey='emilie-expense-card-rates:v1:'+options.tripId;
  let importedRates=[],rateRefreshing=false;
  const sessionOnly=createExpenseUI.sessionOnly||(createExpenseUI.sessionOnly=new Set());
  const uid=()=>globalThis.crypto.randomUUID(),today=()=>new Date().toLocaleDateString('sv-SE');
  let state,tab='expenses',currency=options.currency||'SGD',preferredNetwork='mastercard',personal=false,modal=null,dialog=null,trigger=null,notice='',busy=false,storageOK=!sessionOnly.has(key),destroyed=false,storageRaw=null,rateRequest=0;
- let sharedConnected=false,loading=false,loadRequest=0,migration=null,migrationError='';
+ let sharedConnected=false,loading=false,loadRequest=0,migration=null,migrationError='',mounted=false;
  let syncPhase='loading',lastSyncedAt=null,unsubscribeLocal=null,localStatus=null;
  function syncLabel(phase=syncPhase,at=lastSyncedAt){
   const labels={loading:['Checking trip sheet…','正在检查行程表…'],saving:['Saving to trip sheet…','正在保存至行程表…'],checked:['Trip sheet checked','已检查行程表'],saved:localFirst?['Saved to Sheets','已保存至表格']:['Saved to trip sheet','已保存至行程表'],device:['Saved on device','已保存在设备'],syncing:['Syncing…','正在同步…'],offline:['Saved on device · sync will retry','已保存在设备 · 将重试同步'],review:['Review entry · ledger refreshed','请检查输入 · 账本已刷新'],unknown:['Save unconfirmed · retry unchanged','保存尚未确认 · 请原样重试'],stale:['Changed elsewhere · refresh','其他设备已更改 · 请刷新'],error:['Not saved · retry','尚未保存 · 请重试'],unavailable:['Cannot connect','无法连接']};
+  if(appShared())Object.assign(labels,{loading:['Checking shared expenses…','正在检查共享分账…'],saving:['Saving shared expenses…','正在保存共享分账…'],checked:['Shared expenses checked','已检查共享分账'],saved:['Saved in app','已保存至应用']});
   const label=localFirst&&phase==='review'?tr('Saved on device · review sync','已保存在设备 · 同步需检查'):text(labels[phase]||labels.error),count=localFirst&&localStatus?.pending?' · '+localStatus.pending+tr(' pending','条待同步'):'';return label+count+(at&&!localFirst&&['checked','saved'].includes(phase)?' · '+at.toLocaleTimeString(tr('en-SG','zh-SG'),{hour:'2-digit',minute:'2-digit',hour12:false}):'');
  }
  function syncMarkup(inDialog=false){const phase=inDialog?(modal?.syncPhase||syncPhase):syncPhase,at=inDialog?modal?.syncedAt:lastSyncedAt;return familyShared?'<p'+(inDialog&&!modal?.syncVisible?' hidden':'')+' class="expense-muted expense-sync" data-expense-sync="'+phase+'" role="status" aria-live="polite" aria-atomic="true">'+esc(syncLabel(phase,at))+'</p>':'';}
@@ -49,7 +65,11 @@ function createExpenseUI(options) {
  errors.refreshed=['Ledger refreshed automatically. Your entry is kept; review it and press Save again.','账本已自动刷新，输入已保留；请检查后再次保存。'];
  Object.assign(errors,{local_storage_unavailable:['Device storage is unavailable. Your entry is still open and has not been saved.','设备存储不可用，输入仍保留，尚未保存。'],local_storage_write_failed:['Could not save on this device. Keep your entry open and retry.','无法保存到此设备，请保留输入后重试。'],local_storage_blocked:['Device storage is busy in another tab. Keep your entry and retry.','另一标签页正使用设备存储，请保留输入后重试。'],local_queue_unreadable:['Pending device entries could not be read. They have been kept; do not clear this site’s data.','无法读取设备上的待同步记录，记录已保留；请勿清除此网站的数据。'],local_inflight:['This entry is syncing. Keep your edits open and save again after it finishes.','此记录正在同步，请保留修改，完成后再次保存。']});
  Object.assign(errors,{local_storage_invalid:['Pending device entries could not be read. They are retained; do not clear site data.','无法读取设备上的待同步记录，记录仍保留；请勿清除网站数据。'],local_storage_limit:['Device storage has reached its limit. Your entry is still open and has not been saved.','设备存储已达上限，输入仍保留，尚未保存。'],local_pending:['Sync the pending device changes before moving older entries. The original backup is retained.','请先同步待处理的设备修改，再迁移旧记录。原始备份仍保留。']});
- const message=error=>Object.prototype.hasOwnProperty.call(errors,error.message)?text(errors[error.message]):tr('Unable to save or load. Your entry is still open; retry or reload.','无法保存或加载，输入仍保留，请重试或重新加载。');
+ const message=error=>{
+  if(familyShared&&error.message==='access')return tr('The shared trip ledger cannot be opened. Retry this family trip link.','无法打开共享行程账本，请重试此家庭行程链接。');
+  if(familyShared&&appShared()&&error.message==='ledger')return tr('Shared expenses could not be loaded. Refresh this trip to reconnect.','无法加载共享分账，请刷新行程以重新连接。');
+  return Object.prototype.hasOwnProperty.call(errors,error.message)?text(errors[error.message]):tr('Unable to save or load. Your entry is still open; retry or reload.','无法保存或加载，输入仍保留，请重试或重新加载。');
+ };
  async function loadStoredRate(currency,date,provider,force=false){
   const rates=globalThis.EmilieExpenseRates;
   if(localFirst&&!force){const existing=rates.card(currency,date,provider,(state?.expenses||[]).flatMap(expense=>expense.fx?.quotes||[]));if(existing.status==='available')return existing;}
@@ -152,12 +172,13 @@ function createExpenseUI(options) {
  }
  function sharedUnavailable(){root.innerHTML='<section class="expenses-view"><h2>'+tr('Expenses','分账')+'</h2>'+syncMarkup()+'<p>'+(loading?tr('Loading shared ledger…','正在加载共享账本…'):tr('Entries cannot be saved on this device while disconnected.','连接中断时无法在此设备保存支出。'))+'</p>'+(!loading?button('reload',tr('Retry','重试')):'')+'</section>';}
  async function load(){
-  const request=++loadRequest;loading=true;setSync('loading');if(familyShared){if(!state)sharedUnavailable();else render();if(dialog)dialog.querySelectorAll('[type="submit"]').forEach(node=>node.disabled=true);}
-  try{const loaded=options.adapter?await options.adapter.load():localLoad();if(destroyed||request!==loadRequest)return false;state=api.validate(loaded);if(state.tripId!==options.tripId)throw new Error('invalid');sharedConnected=true;loading=false;setSync(localFirst?(options.adapter.status?.phase||'checked'):'checked');if(!options.adapter){sessions.set(key,state);if(storageOK){try{localStorage.setItem(key+':probe','1');localStorage.removeItem(key+':probe');}catch{storageOK=false;sessionOnly.add(key);}}}if(options.tripParticipants&&!options.adapter){for(const p of options.people||[]){if(!state.people.some(x=>x.id===p.id))await commit({id:uid(),revision:state.revision,type:'person',payload:{id:p.id,name:p.name}});}}render();if(!modal)refreshEstimates();}
+  if(destroyed)return false;
+  const refreshCached=options.refreshOnMount&&!mounted&&localFirst&&options.adapter.sharedState;const request=++loadRequest;loading=true;setSync('loading');if(familyShared){if(!state)sharedUnavailable();else render();if(dialog)dialog.querySelectorAll('[type="submit"]').forEach(node=>node.disabled=true);}
+  try{await ensureShared();const loaded=options.adapter?await options.adapter.load():localLoad();if(destroyed||request!==loadRequest)return false;state=api.validate(loaded);if(state.tripId!==options.tripId)throw new Error('invalid');sharedConnected=true;loading=false;setSync(localFirst?(options.adapter.status?.phase||'checked'):'checked');if(!options.adapter){sessions.set(key,state);if(storageOK){try{localStorage.setItem(key+':probe','1');localStorage.removeItem(key+':probe');}catch{storageOK=false;sessionOnly.add(key);}}}if(options.tripParticipants&&!options.adapter){for(const p of options.people||[]){if(!state.people.some(x=>x.id===p.id))await commit({id:uid(),revision:state.revision,type:'person',payload:{id:p.id,name:p.name}});}}render();mounted=true;if(refreshCached)options.adapter.syncNow().catch(()=>{});if(!modal)refreshEstimates();}
   catch(error){if(destroyed||request!==loadRequest)return false;loading=false;sharedConnected=false;setSync('unavailable');if(familyShared)sharedUnavailable();else root.innerHTML='<section class="expenses-view"><h2>'+tr('Expenses','分账')+'</h2><p role="alert">'+esc(message(error))+'</p>'+button('reload',tr('Reload ledger','重新加载账本'))+'</section>';return false;}
   return true;
  }
- function info(){return familyShared?tr('Shared · trip sheet','共享 · 行程表'):options.adapter?tr('Shared ledger · Google sign-in','共享账本 · Google登录'):storageOK?tr('Saved on this device · export a backup to transfer or share','保存在此设备 · 可导出备份以转移或分享'):tr('Saved for this visit only · device storage is unavailable; export before leaving','仅保留在本次访问 · 设备存储不可用，离开前请导出');}
+ function info(){return familyShared?(appShared()?tr('Shared · app','共享 · 应用'):tr('Shared · trip sheet','共享 · 行程表')):options.adapter?tr('Shared ledger · Google sign-in','共享账本 · Google登录'):storageOK?tr('Saved on this device · export a backup to transfer or share','保存在此设备 · 可导出备份以转移或分享'):tr('Saved for this visit only · device storage is unavailable; export before leaving','仅保留在本次访问 · 设备存储不可用，离开前请导出');}
  function netLabel(value){return value===0?tr('Settled up','已结清'):value<0?tr('Owes ','应付 ')+money(-value):tr('Receives ','应收 ')+money(value);}
  function render(captureDefaults=true){
   if(destroyed)return;if(familyShared&&!sharedConnected){sharedUnavailable();return;}if(!state)return;
@@ -170,7 +191,7 @@ function createExpenseUI(options) {
    (tab==='settings'?'':'<div class="expense-summary"><div><span class="expense-muted">'+(own?esc(accountLabel(own.id)):tr('Recorded shared costs','已记录的分摊支出'))+'</span><strong class="'+(own?netClass(own.net):'')+'">'+esc(own?netLabel(own.net):money(total))+'</strong></div><label>'+tr('Currency','币种')+'<select data-expense-currency aria-label="'+tr('Balance currency','余额币种')+'">'+currencies().map(c=>'<option'+(c===currency?' selected':'')+'>'+c+'</option>').join('')+'</select></label></div>')+
    '<div class="expense-tabs" role="group" aria-label="'+tr('Expense sections','分账栏目')+'">'+[['expenses','Expenses','支出'],['balances','Balances','余额'],['people','People','成员'],['settings','Settings','设置']].map(([id,en,zh])=>button('tab',tabIcon(id)+'<span>'+tr(en,zh)+'</span>','data-tab="'+id+'" aria-pressed="'+(tab===id)+'"')).join('')+'</div><p class="expense-notice" role="status" aria-live="polite">'+esc(notice)+'</p>'+
    (tab==='settings'?settingsView():tab==='expenses'?expenseList():tab==='balances'?balanceList(b):peopleList())+
-   (tab==='settings'?'':pendingRatesPanel()+'<details class="expense-tools" data-expense-disclosure="tools"><summary>'+tr('Backups and history','备份与历史')+'</summary>'+(familyShared?migrationPanel():'')+'<p class="expense-muted">'+(familyShared?localFirst?tr('Changes save on this device and sync to the trip sheet automatically. Exports are backups.','修改先保存在此设备，再自动同步至行程表。导出文件为备份。'):tr('Expenses are saved in the trip sheet. Exports are backups. Use Move device entries when shown.','支出保存在行程表中，导出文件为备份。如显示设备迁移按钮，可用它迁移设备记录。'):tr('Backups contain financial details. Keep them somewhere private. Import is available only into an empty device ledger for this trip.','备份包含财务明细，请妥善保管。仅可导入到本行程的空白设备账本。'))+'</p><div class="expense-actions">'+button('export',tr('Export backup','导出备份'))+(!options.adapter?button('import',tr('Import backup','导入备份')):'')+button('reload',tr('Reload ledger','重新加载账本'))+'</div><ol class="expense-history">'+[...state.audit].reverse().slice(0,30).map(a=>'<li>'+esc(a.at.slice(0,16).replace('T',' '))+' · '+esc(actionName(a.action))+' · '+esc(a.actor==='device'?tr('This device','此设备'):a.actor)+'</li>').join('')+'</ol></details>')+'</section>';
+   (tab==='settings'?'':pendingRatesPanel()+'<details class="expense-tools" data-expense-disclosure="tools"><summary>'+tr('Backups and history','备份与历史')+'</summary>'+(familyShared?migrationPanel():'')+'<p class="expense-muted">'+(familyShared&&appShared()?(localFirst?tr('Changes save on this device and sync to the app automatically. Exports are backups.','修改先保存在此设备，再自动同步至应用。导出文件为备份。'):tr('Expenses are shared in the app. Exports are backups. Use Move device entries when shown.','支出在应用中共享，导出文件为备份。如显示设备迁移按钮，可用它迁移设备记录。')):familyShared?localFirst?tr('Changes save on this device and sync to the trip sheet automatically. Exports are backups.','修改先保存在此设备，再自动同步至行程表。导出文件为备份。'):tr('Expenses are saved in the trip sheet. Exports are backups. Use Move device entries when shown.','支出保存在行程表中，导出文件为备份。如显示设备迁移按钮，可用它迁移设备记录。'):tr('Backups contain financial details. Keep them somewhere private. Import is available only into an empty device ledger for this trip.','备份包含财务明细，请妥善保管。仅可导入到本行程的空白设备账本。'))+'</p><div class="expense-actions">'+button('export',tr('Export backup','导出备份'))+(!options.adapter?button('import',tr('Import backup','导入备份')):'')+button('reload',tr('Reload ledger','重新加载账本'))+'</div><ol class="expense-history">'+[...state.audit].reverse().slice(0,30).map(a=>'<li>'+esc(a.at.slice(0,16).replace('T',' '))+' · '+esc(actionName(a.action))+' · '+esc(a.actor==='device'?tr('This device','此设备'):a.actor)+'</li>').join('')+'</ol></details>')+'</section>';
   for(const node of root.querySelectorAll('details[data-expense-disclosure]'))if(opened.has(node.dataset.expenseDisclosure))node.open=true;
  }
  function actionName(action){return text(({expense:['Expense saved','支出已保存'],person:['Person added','成员已添加'],group:['Grouping changed','分组已更改'],void:['Entry voided','记录已作废'],refund:['Refund added','退款已添加'],partial_void:['Part of expense voided','部分支出已作废'],resolve_rate:['Estimated rate finalized','估算汇率已更新为正式汇率'],payment:['Payment recorded','还款已记录'],reverse:['Payment reversed','还款已撤销']})[action]||[action,action]);}
@@ -460,6 +481,7 @@ function createExpenseUI(options) {
   if(modal){const recorded=state.requests.find(r=>r.id===savedRequest);let currentPayload;try{currentPayload=JSON.stringify(mutation());}catch{}if(recorded&&recorded.payload===currentPayload){close();notice=tr('Your previous save is already recorded.','上次保存的记录已存在。');render();return;}modal.revision=state.revision;modal.base=localFirst?copy(state):null;modal.requestId=uid();modal.syncVisible=false;mergeResolvedDraft();renderDialog();dialog.querySelector('.expense-error').textContent=recorded?tr('Your previous save is recorded. Your newer edits are still here; review them before saving again.','上次保存的记录已存在，较新的修改仍保留在此，请检查后再保存。'):tr('Ledger reloaded. Review your entry before saving again.','账本已重新加载，请检查输入后再保存。');}
  }
  async function commit(request,recover=true){
+  await ensureShared();
   if(localFirst){
    try{state=api.validate(await options.adapter.save(request,{base:modal?.requestId===request.id?modal.base:state}));if(state.tripId!==options.tripId)throw Error('invalid');localStatus=options.adapter.status;setSync(localStatus.phase||'device');return;}
    catch(error){
@@ -572,7 +594,7 @@ function createExpenseUI(options) {
  root.addEventListener('submit',onSettingsSubmit);root.addEventListener('click',onClick);root.addEventListener('change',onCurrency);globalThis.addEventListener?.('storage',onStorage);
  if(localFirst)unsubscribeLocal=options.adapter.subscribe(localChanged);
  load();
- return {refresh(){capture();render();if(modal){modal.heading=text(({expense:['Edit expense','编辑支出'],person:['Add person','添加成员'],group:['Group people','设置分组'],payment:['Record payment','记录还款'],refund:['Add refund','添加退款'],partial_void:['Void part of expense','部分作废支出'],void:['Void entry','作废记录'],reverse:['Reverse payment','撤销还款']})[modal.type]);renderDialog();}},destroy(){destroyed=true;busy=false;unsubscribeLocal?.();close();root.removeEventListener('submit',onSettingsSubmit);root.removeEventListener('click',onClick);root.removeEventListener('change',onCurrency);globalThis.removeEventListener?.('storage',onStorage);}};
+ return {refreshShared(){if(destroyed||busy||loading||modal)return Promise.resolve(false);return localFirst?options.adapter.syncNow():load();},refresh(){capture();render();if(modal){modal.heading=text(({expense:['Edit expense','编辑支出'],person:['Add person','添加成员'],group:['Group people','设置分组'],payment:['Record payment','记录还款'],refund:['Add refund','添加退款'],partial_void:['Void part of expense','部分作废支出'],void:['Void entry','作废记录'],reverse:['Reverse payment','撤销还款']})[modal.type]);renderDialog();}},destroy(){destroyed=true;busy=false;unsubscribeLocal?.();close();root.removeEventListener('submit',onSettingsSubmit);root.removeEventListener('click',onClick);root.removeEventListener('change',onCurrency);globalThis.removeEventListener?.('storage',onStorage);}};
 }
 createExpenseUI.sharedAdapter=expenseSharedAdapter;
 if(typeof module!=='undefined'&&module.exports)module.exports=createExpenseUI;

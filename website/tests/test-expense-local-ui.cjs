@@ -67,7 +67,7 @@ function backend(initial = api.initial(tripId, people)) {
   };
   return server;
 }
-async function fixture({server = backend(), indexedDB = new IDBFactory(), timer = clock(), language = 'en', theme = 'light', initialProfile = 'alex', rates, localOptions = {}, ...extra} = {}) {
+async function fixture({server = backend(), indexedDB = new IDBFactory(), timer = clock(), language = 'en', theme = 'light', initialProfile = 'alex', rates, localOptions = {}, factory = false, route = () => endpoint, queueEndpoint = endpoint, ...extra} = {}) {
   const errors = [], virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => { if (error.type === 'unhandled exception') errors.push(error); });
   const dom = new JSDOM('<!doctype html><html><body><article id="root"></article></body></html>', {url: 'https://synthetic.invalid/local-expenses', runScripts: 'outside-only', virtualConsole});
@@ -80,9 +80,15 @@ async function fixture({server = backend(), indexedDB = new IDBFactory(), timer 
   let profile = initialProfile, controller, adapter;
   w.document.documentElement.dataset.theme = theme;
   const mount = async () => {
+    if (factory) {
+      w.indexedDB = indexedDB; w.fetch = server.fetch;
+      controller = w.createExpenseUI({root, endpoint: route(), queueEndpoint, resolveSharedEndpoint: route, sourceLabel: () => route() === endpoint ? 'sheet' : 'app', localSyncOptions: {indexedDB, now: timer.now, setTimeout: timer.setTimeout, clearTimeout: timer.clearTimeout, eventTarget: w, ...localOptions}, familyShared: true, tripId, people: copy(people), tripParticipants: true, currency: 'SGD', currencies: ['SGD', 'JPY'], profile: () => profile, rates, referenceRates: async () => ({status: 'unavailable'}), local: (en, zh) => language === 'en' ? en : zh, ...extra});
+      adapter = w.createExpenseUI.sharedAdapters.get(tripId + '|' + queueEndpoint);
+    } else {
     const remote = w.createExpenseSync({api: w.EmilieExpenses, endpoint, tripId, profile: () => profile, fetchImpl: server.fetch});
     adapter = w.createExpenseLocalSync({remote, api: w.EmilieExpenses, endpoint, tripId, profile: () => profile, indexedDB, now: timer.now, setTimeout: timer.setTimeout, clearTimeout: timer.clearTimeout, eventTarget: w, ...localOptions});
     controller = w.createExpenseUI({root, adapter, familyShared: true, tripId, people: copy(people), tripParticipants: true, currency: 'SGD', currencies: ['SGD', 'JPY'], profile: () => profile, rates, referenceRates: async () => ({status: 'unavailable'}), local: (en, zh) => language === 'en' ? en : zh, ...extra});
+    }
     await until(() => root.querySelector('[data-expense-action="new"]'), 'initial local ledger');
     await settle();
   };
@@ -112,7 +118,7 @@ async function fixture({server = backend(), indexedDB = new IDBFactory(), timer 
       await until(() => !f.dialog(), 'device save closes dialog');
     },
     async language(value) { language = value; w.document.documentElement.lang = value; controller.refresh(); await settle(); },
-    async remount() { controller.destroy(); adapter.destroy(); await mount(); },
+    async remount() { controller.destroy(); if (!factory) adapter.destroy(); await mount(); },
     destroy() { controller.destroy(); adapter.destroy(); w.close(); }
   };
   return f;
@@ -123,6 +129,19 @@ async function test(name, run) {
   catch (error) { error.message = name + ': ' + error.message; throw error; }
 }
 (async () => {
+  await test('D1 remount and offline reload reuse the legacy queue namespace without losing pending entries', async () => {
+    let authority = endpoint; const route = () => authority, server = backend(), indexedDB = new IDBFactory(), timer = clock();
+    const first = await fixture({factory: true, route, server, indexedDB, timer}); let second;
+    try {
+      await first.add('Retained during D1 activation', '18'); const adapter = first.adapter, pending = copy(adapter.pendingChanges);
+      authority = 'https://synthetic.invalid/api/trips/' + tripId + '/expenses'; server.offline = true;
+      await first.remount(); assert.equal(first.adapter, adapter); assert.deepEqual(copy(first.adapter.pendingChanges), pending); assert.match(first.root.textContent, /Retained during D1 activation/);
+      first.destroy(); second = await fixture({factory: true, route, server, indexedDB, timer});
+      assert.deepEqual(copy(second.adapter.pendingChanges), pending); assert.match(second.root.textContent, /Retained during D1 activation/);
+      const boundary = server.calls.length; server.offline = false; await second.adapter.syncNow();
+      assert.equal(second.adapter.status.pending, 0); assert.equal(server.state.expenses.length, 1); assert.ok(server.calls.slice(boundary).every(call => new URL(call.url).pathname === '/api/trips/' + tripId + '/expenses')); assert.match(second.status().textContent, /Saved in app/);
+    } finally { first.destroy(); second?.destroy(); }
+  });
   for (const language of ['en', 'zh-Hans']) for (const theme of ['light', 'dark']) {
     await test('five consecutive immediate device saves and delayed shared acknowledgements: ' + language + '/' + theme, async () => {
       const f = await fixture({language, theme});
