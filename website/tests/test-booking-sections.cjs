@@ -47,6 +47,18 @@ ctx.document.documentElement.lang='en';
 assert.equal(model.history.length,1);assert.equal(model.findings.length,0);
 assert.equal(model.records.filter(r=>r.attention==='arrange').length,1,'Missing seats/tickets are not missing bookings');
 assert.equal(JSON.stringify(data),before,'Model never mutates source');
+// A prepared flight is not a generic checklist task when no checklist item is linked.
+for(const lang of ['en','zh-Hans']){
+ ctx.document.documentElement.lang=lang;
+ const prepared=fixture();prepared.sections.bookingChecklist.items=prepared.sections.bookingChecklist.items.filter(item=>item.record?.number!=='XY101');
+ const original=JSON.stringify(prepared),record=ctx.bookingModel(prepared,'2098-12-01').records.find(record=>record.flight?.number==='XY101');
+ assert.equal(record.state,'unknown','Absent checklist evidence never becomes a fabricated confirmation');assert.equal(record.attention,null,'No unspecified status-check task is invented');
+ const card=ctx.bookingRecordCard(record);assert.doesNotMatch(card,/is-unresolved|booking-record-state|Check status|核实状态/);assert.match(card,/XY101/);
+ assert.equal(JSON.stringify(prepared),original,'Prepared flight/passenger fields and source absence are preserved');
+ prepared.sections.bookingChecklist.items.push({id:'explicit-check',category:'flight',date,status:'pending_confirmation',name:pair('Flight confirmation'),record:{kind:'flight',date,number:'XY101'}});
+ const actual=ctx.bookingModel(prepared,'2098-12-01').records.find(record=>record.flight?.number==='XY101');assert.equal(actual.attention,'review');assert.match(ctx.bookingRecordCard(actual),/is-unresolved|booking-record-state/,'An explicit confirmation task still receives its normal warning');
+}
+ctx.document.documentElement.lang='en';
 const mixedCategories=fixture();mixedCategories.sections.bookingChecklist.items.push(
  {id:'car',category:'transport',date:'2099-01-07',status:'booking_required',bookingRequired:true,name:pair('Private car'),notes:pair('Arrange now')},
  {id:'other-action',category:'other',date:'2099-01-08',status:'booking_required',bookingRequired:true,name:pair('Other arrangement'),notes:pair('Arrange now')},

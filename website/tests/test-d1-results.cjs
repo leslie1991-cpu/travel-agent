@@ -10,7 +10,7 @@ class Store{
  key(scope,trip){return scope+'/'+trip;}
  async load(scope,trip){const row=copy(this.data.get(this.key(scope,trip))||null);if(this.onLoad)await this.onLoad(scope,trip);return row;}
  async commit(scope,trip,expected,state){if(this.beforeCommit)await this.beforeCommit(scope,trip,expected,state);const key=this.key(scope,trip),prior=this.data.get(key);if((prior?.revision??null)!==expected)throw Error('stale');const row={revision:prior?prior.revision+1:0,state:copy(state)};this.data.set(key,row);this.writes++;if(this.loseReply){this.loseReply=false;throw Error('Network uncertainty');}return copy(row);}
- seed(scope,rows){this.data.set(this.key(scope,trip),{revision:0,state:{v:1,rows:copy(rows)}});}
+ seed(scope,rows,resultsEpoch){this.data.set(this.key(scope,trip),{revision:0,state:{v:1,rows:copy(rows),...(resultsEpoch===undefined?{}:{resultsEpoch})}});}
  rows(scope){return copy(this.data.get(this.key(scope,trip))?.state.rows||[]);}
 }
 const get=(name,params)=>new Request('https://example.invalid/api/trips/'+trip+'/'+name+'?'+new URLSearchParams(params));
@@ -55,7 +55,23 @@ async function main(){
  });
  await run('theme epoch and archived fingerprint parity',async()=>{
   const config=fixture(),primary=config.sections.overview.quiz;primary.themes=[{id:'theme',title:['Theme','主题'],icon:'T',questionIds:questions.map(q=>q.id)}];primary.archivedThemes=[{...primary.themes[0],id:'previous'}];primary.resultsEpoch=2;
-  const response=await qread({trip,config,store:new Store()});assert.deepEqual(response.catalog.map(q=>q.id),['theme','previous']);assert.equal(response.catalog[0].fingerprint,legacy.qFingerprint({id:'theme',title:['Theme','主题'],icon:'T',questions,resultsEpoch:2}));
+  const store=new Store();store.seed('quiz',[],2);const response=await qread({trip,config,store});assert.deepEqual(response.catalog.map(q=>q.id),['theme','previous']);assert.equal(response.catalog[0].fingerprint,legacy.qFingerprint({id:'theme',title:['Theme','主题'],icon:'T',questions,resultsEpoch:2}));
+ });
+ await run('quiz epoch fences stale catalogs on reads and writes and survives new saves',async()=>{
+  const store=new Store(),config=fixture(),context={trip,config,store},old=(await qread(context)).catalog[0].fingerprint;
+  store.seed('quiz',[],1);assert.equal((await qread(context)).error,'source_changed');assert.equal((await qsave(context,qbody(old))).error,'source_changed');assert.equal(store.writes,0);
+  config.sections.overview.quiz.resultsEpoch=1;const current=await qread(context);assert.equal(current.ok,true);assert.notEqual(current.catalog[0].fingerprint,old);
+  assert.equal((await qsave(context,qbody(old))).error,'source_changed');assert.equal((await qsave(context,qbody(current.catalog[0].fingerprint))).ok,true);assert.equal((await store.load('quiz',trip)).state.resultsEpoch,1);
+  const missing=new Store();assert.equal((await qread({trip,config,store:missing})).error,'source_changed');
+  for(const epoch of [0,-1,1.5,'1',null]){store.seed('quiz',[],epoch);assert.equal((await qread(context)).error,'invalid_results');}
+ });
+ await run('quiz reset CAS race cannot restore a stale attempt',async()=>{
+  const store=new Store(),config=fixture(),context={trip,config,store},fp=(await qread(context)).catalog[0].fingerprint;
+  store.seed('quiz',[]);let reset=false;store.beforeCommit=()=>{if(!reset){reset=true;store.data.set(store.key('quiz',trip),{revision:1,state:{v:1,rows:[],resultsEpoch:1}});}};
+  assert.equal((await qsave(context,qbody(fp))).error,'source_changed');assert.equal(store.writes,0);assert.deepEqual((await store.load('quiz',trip)).state,{v:1,rows:[],resultsEpoch:1});
+ });
+ await run('vote scopes reject quiz epoch metadata',async()=>{
+  for(const meal of ['lunch','dinner']){const store=new Store(),context={trip,meal,config:fixture(),store};const ballot=(await vread(context)).catalog[0];store.seed('votes-'+meal,[],1);assert.equal((await vread(context)).error,'invalid_votes');assert.equal((await vsave(context,vbody(ballot))).error,'invalid_votes');assert.equal(store.writes,0);}
  });
  await run('quiz rejects malformed and client scoring inputs',async()=>{
   const context={trip,config:fixture(),store:new Store()},fp=(await qread(context)).catalog[0].fingerprint;
@@ -111,6 +127,17 @@ async function main(){
    for(const kind of ['lunch','dinner']){const votes={...context,meal:kind},ballot=(await vread(votes)).catalog[0];assert.ok((await vsave(votes,vbody(ballot,{meal:kind}))).ack);assert.equal((await store.load('votes-'+kind,trip)).state.rows.length,1);}
    assert.equal(await store.load('quiz','another-trip'),null);
   }finally{db.close();}
+ });
+ await run('meal reset fences old queued and in-flight votes; new votes retain generation',async()=>{
+  for(const kind of ['lunch','dinner']){
+   const store=new Store(),context={trip,config:fixture(),store,meal:kind},scope='votes-'+kind,ballot=(await vread(context)).catalog[0];
+   store.data.set(store.key(scope,trip),{revision:7,state:{v:1,rows:[],resetEpoch:100}});
+   const read=await vread(context);assert.equal(read.resetEpoch,100);assert.deepEqual(read.votes,[]);
+   assert.equal((await vsave(context,vbody(ballot,{meal:kind}))).error,'reset_required');assert.equal(store.writes,0);
+   const current=vbody(ballot,{meal:kind,resetEpoch:100});assert.equal((await vsave(context,current)).ok,true);assert.equal((await store.load(scope,trip)).state.resetEpoch,100);assert.equal((await vsave(context,current)).resetEpoch,100);
+   let reset=false;store.beforeCommit=()=>{if(!reset){reset=true;const old=store.data.get(store.key(scope,trip));store.data.set(store.key(scope,trip),{revision:old.revision+1,state:{v:1,rows:[],resetEpoch:101}});}};
+   assert.equal((await vsave(context,vbody(ballot,{meal:kind,resetEpoch:100,player:'bea'}))).error,'reset_required');assert.deepEqual((await store.load(scope,trip)).state,{v:1,rows:[],resetEpoch:101});
+  }
  });
  assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'../worker/results.mjs'),'utf8'),/SpreadsheetApp|fetch\(|eval\(|new Function/);
  console.log('D1 quiz/vote results: '+checks+' journeys passed (protocol parity, server scoring, two devices, CAS/retries, source changes, aliases and raw history).');

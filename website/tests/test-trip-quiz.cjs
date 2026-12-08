@@ -146,16 +146,20 @@ const oldFingerprint=archiveBrowser.quizFingerprint(archiveBrowser.currentQuiz()
 for(const question of archiveBrowser.currentQuiz().questions){archiveBrowser.quizAction('select',question.answer);archiveBrowser.quizAction('submit');}
 archiveBrowser=freshRuntime(six,archiveStorage);
 assert.equal(archiveBrowser.quizVersions().length,6);assert.equal(archiveBrowser.quizVersions(true).length,7);
-assert.match(archiveBrowser.quizChooserMarkup(),/<details class="quiz-archive"><summary>Previous quizzes<\/summary>/);
+assert.doesNotMatch(archiveBrowser.quizChooserMarkup(),/quiz-archive|Previous quizzes|data-quiz-open="theme-4"/);
 archiveBrowser.quizAction('version','theme-4');
-assert.equal(archiveBrowser.currentQuiz().id,'theme-4');assert.equal(archiveBrowser.quizFingerprint(archiveBrowser.currentQuiz()),oldFingerprint);
-assert.equal(archiveBrowser.quizState().best,10,'Existing progress survives theme archival and reload');
-assert.equal(archiveBrowser.quizLeaderboard(archiveBrowser.currentQuiz())[0].score,10);
+assert.equal(archiveBrowser.currentQuiz().id,'theme-0','An archived theme cannot be selected from the current chooser');
+vm.runInContext("tripQuizSelections.set(activeTrip.key,'theme-4')",archiveBrowser);
+assert.equal(archiveBrowser.currentQuiz().id,'theme-0','A stale archived selection falls back to an active theme');
+const archivedQuiz=archiveBrowser.quizVersions(true).find(quiz=>quiz.id==='theme-4');
+assert.equal(archiveBrowser.quizFingerprint(archivedQuiz),oldFingerprint);
+assert.equal(archiveBrowser.quizState(archivedQuiz).best,10,'Existing progress survives theme archival and reload');
+assert.equal(archiveBrowser.quizLeaderboard(archivedQuiz)[0].score,10);
 assert.equal(archiveBrowser.quizLeaderboard().length,0,'Archive scores do not inflate active-theme rankings');
 archiveBrowser.quizAction('version','theme-5');
 for(const question of archiveBrowser.currentQuiz().questions){archiveBrowser.quizAction('select',question.answer);archiveBrowser.quizAction('submit');}
 assert.equal(archiveBrowser.quizLeaderboard()[0].possible,60);assert.equal(archiveBrowser.quizLeaderboard()[0].completed,1);
-archiveBrowser.document.documentElement.lang='zh-Hans';assert.match(archiveBrowser.quizChooserMarkup(),/以前的测验/);
+archiveBrowser.document.documentElement.lang='zh-Hans';assert.doesNotMatch(archiveBrowser.quizChooserMarkup(),/quiz-archive|以前的测验|data-quiz-open="theme-4"/);
 let browser=freshRuntime();
 assert.equal(browser.quizVersions().length,5);assert.equal((browser.quizDialogMarkup().match(/data-quiz-open=/g)||[]).length,5);assert.doesNotMatch(browser.quizDialogMarkup(),/data-quiz-answer=|quiz-score/);
 assert.match(browser.quizDialogMarkup(),/Choose a theme/);assert.doesNotMatch(browser.quizDialogMarkup(),/Playing as|data-quiz-player/);assert.match(browser.quizDialogMarkup(),/Saved in this browser/);

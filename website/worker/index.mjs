@@ -73,7 +73,7 @@ return async function handleRuntime(request,env){
    return handleVotes(request.clone(),{trip,meal:feature,store,config});
   };
   let response=await execute();
-  if(request.method==='POST'&&feature!=='expenses'&&data.sections?.overview?.dataFeed){
+  if(feature!=='expenses'&&data.sections?.overview?.dataFeed){
    const reply=await response.clone().json();
    if(reply.ok===false&&['source_changed','unknown_player_or_quiz','unknown_player_or_dinner','unknown_choice'].includes(reply.error)){
     current=await catalogProvider.load(data,{trip,force:true});response=await execute();

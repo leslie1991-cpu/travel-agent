@@ -7,7 +7,8 @@ function createExpenseLocalSync(options) {
  if(!api||!remote||typeof remote.load!=='function'||typeof remote.save!=='function'||typeof tripId!=='string'||!/^[A-Za-z0-9_-]{1,120}$/.test(tripId))fail('invalid');
  const namespace=tripId+'|'+endpoint.toString(),store=options.store||createExpenseLocalSync.createStore(options.indexedDB||globalThis.indexedDB,namespace);
  const clock=options.now||Date.now,later=options.setTimeout||globalThis.setTimeout.bind(globalThis),cancel=options.clearTimeout||globalThis.clearTimeout.bind(globalThis);
- const debounce=options.debounceMs??3000,maxWait=options.maxWaitMs??15000,retryDelays=options.retryDelays||[5000,15000,30000,60000];
+ const debounce=options.debounceMs??0,maxWait=options.maxWaitMs??15000,retryDelays=options.retryDelays||[5000,15000,30000,60000];
+ const epoch=value=>value?.resetEpoch===undefined?{}:{resetEpoch:value.resetEpoch};
  const owner=options.ownerId||globalThis.crypto?.randomUUID?.()||('device_'+Math.random().toString(36).slice(2)),leaseMs=60000;
  const eventTarget=options.eventTarget||globalThis,listeners=new Set();
  let record=null,phase='loading',error=null,sending=false,destroyed=false,boot=null,job=null,timer=null,heartbeat=null,retries=0,retryNotBefore=0,forceAgain=false;
@@ -18,6 +19,7 @@ function createExpenseLocalSync(options) {
   if(value.base){api.validate(value.base);if(value.base.tripId!==tripId)fail('local_storage_invalid');}
   if(value.context&&(!Array.isArray(value.context.currencies)||!value.context.currencies.includes('SGD')))fail('local_storage_invalid');
   const ids=new Set();for(const entry of value.entries){if(!entry||typeof entry.id!=='string'||ids.has(entry.id)||!['queued','sending','unknown','review'].includes(entry.status)||typeof entry.type!=='string'||!entry.payload||typeof entry.baseline!=='string'||!Number.isFinite(entry.createdAt)||typeof entry.at!=='string'||(entry.profile!==null&&typeof entry.profile!=='string')||entry.attempt&&(!same(entry.attempt.payload,entry.payload)||entry.attempt.type!==entry.type||entry.attempt.id!==entry.id||!Number.isSafeInteger(entry.attempt.revision)))fail('local_storage_invalid');ids.add(entry.id);}
+  for(const entry of value.entries)if(entry.resetEpoch!==undefined&&(!Number.isSafeInteger(entry.resetEpoch)||entry.resetEpoch<=0)||entry.attempt&&entry.attempt.resetEpoch!==entry.resetEpoch)fail('local_storage_invalid');
   if(JSON.stringify(value).length>12*1024*1024)fail('local_storage_limit');return value;
  }
  async function read(){try{return validate(await store.read()||empty());}catch(cause){if(/^local_storage_/.test(cause.message))throw cause;fail('local_storage_unavailable');}}
@@ -38,9 +40,10 @@ function createExpenseLocalSync(options) {
  function project(value){
   if(!value.base)return null;let state=clone(value.base);
   for(const entry of value.entries){
+   if(entry.resetEpoch!==state.resetEpoch)continue;
    const receipt=state.requests.find(item=>item.id===entry.id);if(receipt){if(receipt.payload!==JSON.stringify({type:entry.type,payload:entry.payload}))continue;else continue;}
    if(entry.status==='review'||footprint(state,entry.type,entry.payload)!==entry.baseline)continue;
-   try{state=api.apply(state,{id:entry.id,revision:state.revision,type:entry.type,payload:entry.payload},entry.profile?'self-reported:'+entry.profile:'family-link',entry.at);}catch{}
+   try{state=api.apply(state,{id:entry.id,revision:state.revision,type:entry.type,payload:entry.payload,...epoch(entry)},entry.profile?'self-reported:'+entry.profile:'family-link',entry.at);}catch{}
   }
   return state;
  }
@@ -67,9 +70,9 @@ function createExpenseLocalSync(options) {
  async function adoptFresh(fresh){
   api.validate(fresh);if(fresh.tripId!==tripId)fail('invalid');
   await update(current=>{
-   if(current.base&&fresh.revision<current.base.revision)return current;
+   if(current.base&&(fresh.revision<current.base.revision||(fresh.resetEpoch??0)<(current.base.resetEpoch??0)))return current;
    current.base=clone(fresh);current.context=clone(remote.context||current.context||{currency:'SGD',currencies:['SGD']});current.syncedAt=clock();
-   current.entries=current.entries.filter(entry=>receipt(fresh,entry)!=='same');
+   current.entries=current.entries.filter(entry=>entry.resetEpoch===fresh.resetEpoch&&receipt(fresh,entry)!=='same');
    for(const entry of current.entries)if(receipt(fresh,entry)==='conflict'){entry.status='review';entry.error='conflict';}
    return current;
   });
@@ -95,7 +98,7 @@ function createExpenseLocalSync(options) {
      // Replaying a frozen uncertain request is safe only with its original bytes.
     }else{
      if(footprint(base,entry.type,entry.payload)!==entry.baseline){await markReview(id,'stale');continue;}
-     const request={id:entry.id,revision:base.revision,type:entry.type,payload:clone(entry.payload)};
+     const request={id:entry.id,revision:base.revision,type:entry.type,payload:clone(entry.payload),...epoch(entry)};
      try{api.apply(base,request,entry.profile?'self-reported:'+entry.profile:'family-link',entry.at);}catch(cause){await markReview(id,cause.message);continue;}
      await update(current=>{const next=current.entries.find(e=>e.id===id);if(next&&!next.attempt){next.attempt=request;next.status='sending';}return current;});entry=record.entries.find(e=>e.id===id);
     }
@@ -103,6 +106,7 @@ function createExpenseLocalSync(options) {
     let saved;
     try{saved=await remote.save(clone(entry.attempt),{profile:entry.profile});}
     catch(cause){
+     if(cause.message==='reset'){await adoptFresh(await remote.load());if(!record.entries.some(e=>e.id===id))continue;await markReview(id,'reset');continue;}
      if(cause.message==='stale'){
       const latest=await remote.load();await adoptFresh(latest);entry=record.entries.find(e=>e.id===id);if(!entry)continue;
       if(footprint(record.base,entry.type,entry.payload)===entry.baseline){
@@ -124,7 +128,7 @@ function createExpenseLocalSync(options) {
       await markReview(id,cause.message);continue;
      }
     }
-    api.validate(saved);if(saved.tripId!==tripId||receipt(saved,entry)!=='same')fail('save_unknown');
+    api.validate(saved);if(saved.tripId!==tripId||saved.resetEpoch!==entry.resetEpoch||receipt(saved,entry)!=='same')fail('save_unknown');
     await adoptFresh(saved);retries=0;retryNotBefore=0;emit();
    }
    phase=record.entries.some(e=>e.status==='review')?'review':record.entries.length?'device':'saved';error=phase==='review'?record.entries.find(e=>e.status==='review')?.error:null;retries=0;retryNotBefore=0;
@@ -150,12 +154,13 @@ function createExpenseLocalSync(options) {
    const state=project(current);if(!state)fail('ledger');
    const prior=current.entries.find(entry=>entry.id===original.id);if(prior){if(prior.type!==original.type||!same(prior.payload,original.payload))fail('conflict');return current;}
    const source=settings.base||state;api.validate(source);if(source.tripId!==tripId)fail('invalid');
+   if(source.resetEpoch!==state.resetEpoch||original.resetEpoch!==source.resetEpoch)fail('reset');
    if(footprint(source,original.type,original.payload)!==footprint(state,original.type,original.payload))fail('stale');
    const targetId=original.payload.id;
    if(current.entries.some(entry=>entry.attempt&&targetId&&(entry.payload.id===targetId||entry.payload.originalId===targetId)))fail('local_inflight');
    const rebased={...original,revision:state.revision};api.apply(state,rebased,chosen?'self-reported:'+chosen:'family-link',stamp);
    const last=current.entries.at(-1),coalesce=original.type==='expense'&&last?.type==='expense'&&last.payload.id===targetId&&!last.attempt&&last.status==='queued';
-   const entry={id:original.id,type:original.type,payload:clone(original.payload),profile:chosen,createdAt:coalesce?last.createdAt:clock(),at:stamp,baseline:coalesce?last.baseline:footprint(state,original.type,original.payload),attempt:null,status:'queued',error:null};
+   const entry={id:original.id,type:original.type,payload:clone(original.payload),profile:chosen,createdAt:coalesce?last.createdAt:clock(),at:stamp,baseline:coalesce?last.baseline:footprint(state,original.type,original.payload),attempt:null,status:'queued',error:null,...epoch(source)};
    if(coalesce)current.entries.pop();current.entries.push(entry);return current;
   });
   phase=sending?'syncing':'device';error=null;emit();schedule();return clone(project(record));
@@ -170,7 +175,7 @@ function createExpenseLocalSync(options) {
   await update(current=>{
    const entry=current.entries.find(e=>e.id===id);if(!entry||entry.status!=='review'||entry.attempt)fail('local_inflight');
    if(action==='discard')current.entries=current.entries.filter(e=>e.id!==id);
-   else{const before=clone(current);before.entries=before.entries.slice(0,before.entries.findIndex(e=>e.id===id));const state=project(before);entry.baseline=footprint(state,entry.type,entry.payload);entry.status='queued';entry.error=null;entry.createdAt=clock();api.apply(state,{id:entry.id,revision:state.revision,type:entry.type,payload:entry.payload},entry.profile?'self-reported:'+entry.profile:'family-link',entry.at);}
+   else{const before=clone(current);before.entries=before.entries.slice(0,before.entries.findIndex(e=>e.id===id));const state=project(before);if(entry.resetEpoch!==state.resetEpoch)fail('reset');entry.baseline=footprint(state,entry.type,entry.payload);entry.status='queued';entry.error=null;entry.createdAt=clock();api.apply(state,{id:entry.id,revision:state.revision,type:entry.type,payload:entry.payload,...epoch(entry)},entry.profile?'self-reported:'+entry.profile:'family-link',entry.at);}
    return current;
   });phase=record.entries.length?'device':'saved';error=null;emit();schedule();return clone(project(record));
  }

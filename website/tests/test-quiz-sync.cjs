@@ -134,6 +134,16 @@ function delayedTransport(context){
  return {entered,release:()=>release(),request:()=>request};
 }
 async function main(){
+ // Status describes the actual lifecycle without a permanent action/status row.
+ for(const lang of ['en','zh-Hans']){
+  const statusClient=browser();choose(statusClient);statusClient.document.documentElement.lang=lang;
+  assert.match(statusClient.quizStorageNote(),lang==='en'?/Loading scores…/:/载入成绩…/);assert.doesNotMatch(statusClient.quizStorageNote(),/data-quiz-action=/);
+  answer(statusClient);assert.match(statusClient.quizStorageNote(),lang==='en'?/Saving answers…/:/正在保存答案…/);assert.doesNotMatch(statusClient.quizStorageNote(),/data-quiz-action=/);
+  vm.runInContext("quizSyncBox(quizSyncContext()).status='offline'",statusClient);assert.match(statusClient.quizStorageNote(),/data-quiz-action="sync"/);assert.match(statusClient.quizStorageNote(),lang==='en'?/>Retry</:/>重试</);
+  vm.runInContext("quizSyncBox(quizSyncContext()).status='source_changed'",statusClient);const outbox=[...statusClient.store].filter(([key])=>key.startsWith('emilie-quiz-outbox:'));
+  assert.match(statusClient.quizStorageNote(),/data-quiz-action="reload"/);assert.doesNotMatch(statusClient.quizStorageNote(),/data-quiz-action="sync"/);assert.match(statusClient.quizStorageNote(),lang==='en'?/Quiz changed/:/测验已更新/);
+  answer(statusClient);assert.match(statusClient.quizStorageNote(),lang==='en'?/Quiz changed/:/测验已更新/,'Further local answers do not hide a known source mismatch');assert.equal([...statusClient.store].filter(([key])=>key.startsWith('emilie-quiz-outbox:')).length,outbox.length,'Status rendering retains pending attempts');
+ }
  const phone=browser(),otherPhone=browser();choose(phone);assert.equal(phone.quizFingerprint(phone.currentQuiz()),fingerprint,'Server and renderer share exact source fingerprints');
  for(let i=0;i<3;i++)answer(phone);
  assert.equal(phone.quizLeaderboard().filter(row=>row.completed).length,0,'Unacknowledged local results are not presented as shared');
@@ -142,7 +152,7 @@ async function main(){
  for(let i=3;i<10;i++)answer(phone);await phone.quizSyncFlush();await otherPhone.quizSyncRefresh();
  assert.match(otherPhone.quizDialogMarkup(),/Done · 10\/10/,'Another browser knows who completed the theme');
  assert.equal(otherPhone.quizLeaderboard().find(row=>row.id==='alpha').completed,1);assert.equal(otherPhone.quizLeaderboard().find(row=>row.id==='beta').completed,0,'Prepared players without results remain visible');
- assert.match(otherPhone.quizStorageNote(),/Shared results up to date/);assert.match(otherPhone.quizLeaderboardMarkup(),/shared|Shared/);assert.match(otherPhone.quizLeaderboardMarkup(),/data-quiz-leaderboard-player="beta"/);
+ assert.equal(otherPhone.quizStorageNote(),'','Acknowledged routine success adds no persistent banner or Refresh button');assert.match(otherPhone.quizLeaderboardMarkup(),/shared|Shared/);assert.match(otherPhone.quizLeaderboardMarkup(),/data-quiz-leaderboard-player="beta"/);
  assert.ok(requests.filter(request=>request.options.method==='POST').every(request=>request.options.headers['Content-Type'].startsWith('text/plain')),'Posts avoid preflight-only JSON content type');
  const anonymous=browser();choose(anonymous,'device');answer(anonymous);const requestCount=requests.length;await anonymous.quizSyncFlush();assert.equal(requests.length,requestCount,'This device never posts a named shared record');
  await anonymous.quizSyncRefresh();assert.doesNotMatch(anonymous.quizStorageNote(),/Shared results up to date/,'A successful shared read must not imply device-only scores were uploaded');
@@ -184,6 +194,7 @@ async function main(){
  assert.equal(post({...v2,revision:2}).ack.revision,2);
  assert.equal(post(v2).error,'revision_conflict');
  // Archived quizzes remain in the service catalog and retain exact fingerprints.
+ const beforeArchiveRows=structuredClone(tabs.get('Quiz Results').rows);
  const sixSource=structuredClone(source),sixPrimary=sixSource.sections.overview.quiz;
  sixPrimary.archivedThemes=[sixPrimary.themes.shift()];
  for(const v of [5,6]){
@@ -196,11 +207,13 @@ async function main(){
  assert.equal(get('example').catalog.length,7);
  assert.equal(get('example').catalog.find(q=>q.id==='theme-0').fingerprint,fingerprint);
  const archivedClient=browser(new Map(),sixSource);choose(archivedClient);await archivedClient.quizSyncRefresh();
- assert.match(archivedClient.quizStorageNote(),/Shared results up to date/);
- answer(archivedClient);await archivedClient.quizSyncFlush();
- assert.ok(![...archivedClient.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'Archived attempts still require and receive exact persisted ACKs');
+ assert.notEqual(archivedClient.currentQuiz().id,'theme-0','Archived choices fall back to an active theme while remaining in the sync catalog');
+ assert.equal(archivedClient.quizStorageNote(),'');
+ for(let i=0;i<10;i++)answer(archivedClient);await archivedClient.quizSyncFlush();
+ assert.ok(![...archivedClient.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'Active attempts retain exact persisted ACKs with an archived catalog');
  assert.equal(archivedClient.quizLeaderboard(archivedClient.currentQuiz()).find(p=>p.id==='alpha').score,10);
  sourceRows.splice(0,sourceRows.length,...savedRows);
+ tabs.get('Quiz Results').rows=beforeArchiveRows;
  // Historical fingerprints retain their recorded scores without being relabelled
  // as today's questions, replayed as answers or added to current standings.
  const resultsTab=tabs.get('Quiz Results'),savedResults=structuredClone(resultsTab.rows),historyWrites=writes.length;
@@ -245,9 +258,10 @@ async function main(){
  readGate.release();await pendingRead;assert.equal(slowRead.timers.size,0,'Successful reads clear their deadline timer');assert.equal(writes.length,beforeSlowRead,'Delayed GET never writes results');
  const slowPost=browser();choose(slowPost,'beta');answer(slowPost);slowPost.timers.clear();
  const postGate=delayedTransport(slowPost),pendingPost=slowPost.quizSyncFlush();await postGate.entered;
+ assert.match(slowPost.quizStorageNote(),/Saving answers…/);assert.doesNotMatch(slowPost.quizStorageNote(),/data-quiz-action=/,'An in-flight save has no competing manual refresh');
  assert.ok([...slowPost.timers.values()].some(timer=>timer.ms===60000),'POST uses the same bounded Apps Script budget');
  slowPost.advanceTime(16000);assert.equal(postGate.request().options.signal.aborted,false);postGate.release();await pendingPost;
- assert.match(slowPost.quizStorageNote(),/Shared results up to date/,'A delayed exact write ACK still marks the real attempted revision synced');
+ assert.equal(slowPost.quizStorageNote(),'','A delayed exact write ACK removes the saving status');
  assert.ok(![...slowPost.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')));
  const timedOut=browser();choose(timedOut,'beta');answer(timedOut);timedOut.timers.clear();
  const timeoutGate=delayedTransport(timedOut),beforeTimeoutRows=resultsTab.rows.length,pendingTimeout=timedOut.quizSyncFlush();await timeoutGate.entered;
@@ -262,7 +276,7 @@ async function main(){
   return {ok:true,type:'cors',json:async()=>post(JSON.parse(options.body))};
  };
  await timedOut.quizSyncFlush();assert.equal(resultsTab.rows.length,persistedCount,'An ACK lost to timeout must not create a second result row on retry');
- assert.match(timedOut.quizStorageNote(),/Shared results up to date/);
+ assert.equal(timedOut.quizStorageNote(),'','Only the exact retry ACK clears the failure status');
  assert.ok(![...timedOut.store.keys()].some(key=>key.startsWith('emilie-quiz-outbox:')),'Only the exact persisted duplicate ACK clears retry state');
  // Refresh uploads first and uses the acknowledged response as its shared read.
  const fast=browser();choose(fast,'beta');for(let i=0;i<10;i++)answer(fast);
@@ -275,13 +289,15 @@ async function main(){
  vm.runInContext("document.documentElement.lang='zh'",guestComplete);
  assert.doesNotMatch(guestComplete.quizChooserMarkup(),/等待同步/,'Chinese Guest completion also stays explicitly local');
  // Simultaneous opens/Refresh clicks share one in-flight read, not a GET queue.
- const coalesced=browser();let releaseRead,enteredRead;
+ const coalesced=browser();choose(coalesced);let releaseRead,enteredRead;
  const readEntered=new Promise(resolve=>{enteredRead=resolve;});
  holdNext={started:enteredRead,wait:new Promise(resolve=>{releaseRead=resolve;})};
  const beforeCoalesced=requests.length,refreshA=coalesced.quizSyncRefresh();await readEntered;
+ assert.match(coalesced.quizStorageNote(),/Loading scores…/);assert.doesNotMatch(coalesced.quizStorageNote(),/data-quiz-action=/);
  const refreshB=coalesced.quizSyncRefresh(),refreshC=coalesced.quizSyncRefresh();
  assert.equal(refreshA,refreshB);assert.equal(refreshA,refreshC);
  releaseRead();await Promise.all([refreshA,refreshB,refreshC]);
+ assert.equal(coalesced.quizStorageNote(),'','A successful first score read leaves no routine banner');
  assert.deepEqual(requests.slice(beforeCoalesced).map(request=>request.options.method),['GET'],'Duplicate refreshes make only one request');
  const afterCoalesced=requests.length;await coalesced.quizSyncRefresh();
  assert.equal(requests.length,afterCoalesced+1,'A later intentional Refresh still gets fresh results');

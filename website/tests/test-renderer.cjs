@@ -1034,11 +1034,12 @@ function checkContinuousJourney() {
     assert.equal((rendered.match(/data-journey-stage="outbound"/g)??[]).length,3,'Named stages have separate cards');
     assert.equal((rendered.match(/<details class="journey-group">/g)??[]).length,3);
     const titles=staged.title[language==='en'?0:1].split(' → ');
-    for(let i=0;i<3;i++)assert.ok(rendered.includes('<summary>'+titles[i]+' → '+titles[i+1]+'</summary>'),'Each short source stage is visible before expanding');
+    for(let i=0;i<3;i++)assert.ok(rendered.includes('>'+titles[i]+' → '+titles[i+1]+'</summary>'),'Each short source stage is visible before expanding');
     assert.ok(!rendered.includes('<summary>'+staged.title[language==='en'?0:1]+'</summary>'),'No combined chain card remains');
     assert.equal((rendered.match(/datetime="10:15"/g)??[]).length,1,'Only the existing departure time is displayed');
     assert.equal((rendered.match(/class="primary-journey-map"/g)??[]).length,1,'Combined directions remain one action');
-    assert.equal((rendered.match(/class="journey-path"/g)??[]).length,3,'All canonical leg destinations remain');
+    assert.equal((rendered.match(/class="journey-path"/g)??[]).length,0,'Explicit stage headings show the route once; complete endpoints remain in summary titles');
+    for(const leg of staged.legs)assert.ok(rendered.includes((leg.to[language==='en'?0:1]||leg.to).replaceAll('&','&amp;')),'Complete source endpoints remain accessible');
     assert.equal(rendered.split(extra).length-1,1,'Supplemental instructions remain once');
     assert.equal(rendered.split(staged.note[language==='en'?0:1]).length-1,1,'Original journey notes remain once');
     for(const leg of staged.legs)assert.ok(rendered.includes(leg.map.replaceAll('&','&amp;')),'Stage cards preserve every map reference');
@@ -1157,7 +1158,7 @@ function checkSingleFlightWidget() {
     type: ['Flight', '航班'], time: '07:00–11:40', note: ['Parents connect the previous day.', '父母于前一天接驳。'] }] };
   const route = { stops: [{ sourceOrder: 1 }], journey: [] };
   const tripData = { days:[day], sections: { route: { [day.date]: route }, arrival:{}, bookings: { flights: [{ date: day.date, number: 'ZZ101' }] } }, schedules: {}, images: {} };
-  const ctx = renderer(['flightCards','flightStopNotes','routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
+  const ctx = renderer(['flightCards','flightStopNotes','flightTimelineStop','routeStop', 'timelineMarker', 'timelineIcon', 'lineIcon', 'bookedFlightForStop', 'bookedHotelForStop', 'readableParagraph', 'formatTimes'], {
     tripData, translatedDay:day=>day,flightHeading:f=>f.number,flightTime:f=>f.date,journeyGroups: () => '', routeLeg: () => '', walkingDetails: () => '', attractionGuide: () => '',
     timedStop: title => '<details class="test-flight-stop">'+title+'</details>'
   });
@@ -1165,21 +1166,24 @@ function checkSingleFlightWidget() {
   for (const language of ['en', 'zh-Hans']) {
     ctx.document.documentElement.lang = language;
     const result = ctx.routeStop(route.stops[0], 0, day);
-    assert.doesNotMatch(result, /test-flight-stop|ZZ101|07:00/);
-    assert.equal(result,'','Matched-flight notes never float between timeline widgets');
+    assert.doesNotMatch(result, /test-flight-stop/);
+    assert.match(result,/data-timeline-icon="flight"/);assert.equal((result.match(/flight-summary/g)??[]).length,1,'The canonical timeline position reuses the standard booked flight widget');
+    assert.equal(ctx.flightCards(day.date,undefined,'',{excludeTimelineBound:true}),'','The top fallback omits flights already represented in the timeline');
     const card=ctx.flightCards(day.date,undefined,'',{includeStopNotes:true}),note=day.stops[0].note[language==='en'?0:1];
     assert.ok(card.includes('<p>'+note+'</p></article>'),'Unique supplementary notes belong inside the matching shared flight card');
     assert.equal(card.split(note).length-1,1,'Each supplementary note is displayed once');
     assert.doesNotMatch(ctx.flightCards(day.date),/Parents connect|父母于/,'Standalone booking rendering adds no day notes by default');
   }
   assert.equal(JSON.stringify({ day, tripData }), before, 'Display deduplication preserves source records');
+  route.stops.push({sourceOrder:1});assert.equal(ctx.routeStop(route.stops[1],1,day),'','Repeated bindings never duplicate the flight');route.stops.pop();
+  tripData.sections.arrival[day.date]={};assert.equal(ctx.routeStop(route.stops[0],0,day),'');assert.match(ctx.flightCards(day.date,undefined,'',{excludeTimelineBound:true}),/ZZ101/,'Dedicated arrival layouts retain their standard top flight fallback');delete tripData.sections.arrival[day.date];
   for (const change of [{ number: 'ZZ10' }, { number: 'ZZ101', date: '2099-01-02' }]) {
     Object.assign(tripData.sections.bookings.flights[0], { date: day.date, number: 'ZZ101' }, change);
     assert.match(ctx.routeStop(route.stops[0], 0, day), /test-flight-stop/, 'Different flights and dates keep their timeline cards');
   }
   tripData.sections.bookings.flights = [];
   assert.match(ctx.routeStop(route.stops[0], 0, day), /test-flight-stop/, 'Without a booking widget, keep the flight stop');
-  console.log('One flight widget per matched flight/date; unique bilingual notes and source data retained; unmatched flights keep timeline cards.');
+  console.log('Booked flights retain their chronological timeline position once; unique bilingual notes and source data retained; arrival/unmatched flights keep standard fallbacks.');
 }
 
 function checkTransferThenCheckIn() {
@@ -1618,6 +1622,9 @@ function checkTimelineIcons() {
   const skipped=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:true}},0,day);assert.match(skipped,/schedule-card(?: attraction-style)? schedule-skipped-card/);assert.match(skipped,language==='en'?/aria-label="Revert skip/:/aria-label="撤销跳过/);assert.match(skipped,/<button[^>]*schedule-revert[^>]*><svg/);assert.match(skipped,/data-schedule-intent="restore"/);assert.match(skipped,/data-schedule-intent="time"/);assert.doesNotMatch(skipped,/data-schedule-intent="skip"/);assert.match(skipped,/images\/example.jpg/);assert.match(skipped,/Original note|原始备注/);assert.doesNotMatch(skipped,/rail-time|stop-card-time|<h3>[^<]*(?:Skipped|已跳过)/);const unscheduled=ctx.routeStop({...stop,scheduleState:{originDate:date,skipped:false,unscheduled:true}},0,day);assert.match(unscheduled,/timed-stop-card/);assert.doesNotMatch(unscheduled,/rail-time|stop-card-time|schedule-skipped-card/);assert.match(unscheduled,/data-schedule-intent="time"/);assert.ok(skipped.indexOf('schedule-stop-tools')<skipped.indexOf('<details class="timed-stop-card">'));
   for(const meal of ['lunch','dinner']){const tools=ctx.scheduleStopActions({...stop,type:'Food',meal});assert.match(tools,/data-schedule-intent="time"/);assert.doesNotMatch(tools,/data-schedule-intent="skip"|data-schedule-intent="restore"/);assert.match(tools,language==='en'?/Change time/:/调整时间/);}
   for(const invalid of [{...stop,sourceId:undefined},{...stop,sourceId:'bad&data-schedule-intent="skip"'},{...stop,timing:undefined},{...stop,type:'Unknown'},{...stop,type:'Flight'},{...stop,type:'Transit'},{...stop,type:'Transfer'},{...stop,type:'Accommodation'},{...stop,type:'Hotel'},{...stop,sourcePart:1},{...stop,leg:{}},{...stop,guide:{bookingInfo:{status:'confirmed'}}},{...stop,type:'Food',meal:'lunch',scheduleState:{skipped:true}}])assert.equal(ctx.scheduleStopActions(invalid),'','Missing identities, unknown/fixed/booked activities and skipped meals never get false enabled tools');
+  const alternative={...stop,type:['Optional alternative','备选方案'],optional:true,photo:undefined,note:['',''],scheduleState:{skipped:true}};
+  const sparse=ctx.routeStop(alternative,0,day);assert.match(sparse,/attraction-style/);assert.match(sparse,/data-schedule-intent="restore"/);assert.match(sparse,/data-schedule-intent="time"/);assert.doesNotMatch(sparse,/data-attraction-expand|<details/,'An incomplete alternative keeps restore/edit without an empty disclosure');
+  assert.equal(ctx.scheduleStopActions({...alternative,timing:undefined}),'');assert.equal(ctx.scheduleStopActions({...alternative,guide:{bookingInfo:{status:'confirmed'}}}),'','Optional classification never bypasses timing or booking protection');
   delete data.sections.overview.scheduleEditor;assert.equal(ctx.scheduleStopActions(stop),'');const readOnly=ctx.routeStop(stop,0,day);assert.doesNotMatch(readOnly,/data-schedule-stop/);assert.match(readOnly,/data-attraction-expand/);data.sections.overview.scheduleEditor={endpoint};
   assert.equal(JSON.stringify(data),before,'Rendering controls never rewrites source data');
  }

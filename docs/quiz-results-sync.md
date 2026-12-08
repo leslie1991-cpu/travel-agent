@@ -18,7 +18,7 @@ row, including old fingerprints and verified routing aliases; do not reset epoch
 or recompute past scores. Old result tabs become frozen archives, with no ongoing
 export. After D1 accepts writes, stale Sheets cannot be rollback authority.
 
-Activated quiz results poll every five seconds while the quiz dialog and document
+Activated quiz results poll every second while the quiz dialog and document
 are visible. This is polling, not push. Durable outboxes and exact write-ACK
 requirements remain; uncertain discovery or service failure cannot silently
 downgrade an activated client to old Sheets.

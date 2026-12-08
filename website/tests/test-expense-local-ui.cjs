@@ -43,6 +43,7 @@ function backend(initial = api.initial(tripId, people)) {
   const server = {
     calls: [], offline: false, holdPosts: false, loseReply: false, held: [],
     get state() { return copy(state); },
+    reset() { state = {...api.initial(tripId, people), revision: state.revision + 1, resetEpoch: Date.now()}; },
     change(type, payload) { state = api.apply(state, {id: 'external-' + (server.calls.length + state.revision), revision: state.revision, type, payload}); },
     posts() { return server.calls.filter(call => call.options.method === 'POST'); },
     async fetch(url, options) {
@@ -129,6 +130,14 @@ async function test(name, run) {
   catch (error) { error.message = name + ': ' + error.message; throw error; }
 }
 (async () => {
+  for(const language of ['en','zh-Hans'])await test('reset retains an open draft but requires explicit reload before a new-epoch save: '+language,async()=>{
+    const f=await fixture({language});try{
+      await f.click('new');f.set('description','Intended after review');f.set('total','12');f.server.reset();await f.adapter.syncNow();await settle();
+      assert.equal(f.dialog().querySelector('[name="description"]').value,'Intended after review');assert.match(f.dialog().querySelector('.expense-error').textContent,language==='en'?/ledger was reset/:/账本已重置/);
+      await f.submit();assert.ok(f.dialog());assert.equal(f.server.posts().length,0);assert.equal(f.adapter.pendingChanges.length,0,'The old form is not silently rebased');
+      await f.click('reload','',f.dialog());await until(()=>!(/ledger was reset|账本已重置/.test(f.dialog().querySelector('.expense-error').textContent)),'reset reload finishes');await f.submit();await until(()=>!f.dialog(),'reviewed save closes');assert.equal(f.adapter.pendingChanges[0].resetEpoch,f.server.state.resetEpoch);await f.timer.advance(0);await until(()=>f.adapter.status.pending===0);assert.equal(f.server.state.expenses.length,1);assert.equal(JSON.parse(f.server.posts()[0].options.body).request.resetEpoch,f.server.state.resetEpoch);assert.deepEqual(f.errors,[]);
+    }finally{f.destroy();}
+  });
   await test('D1 remount and offline reload reuse the legacy queue namespace without losing pending entries', async () => {
     let authority = endpoint; const route = () => authority, server = backend(), indexedDB = new IDBFactory(), timer = clock();
     const first = await fixture({factory: true, route, server, indexedDB, timer}); let second;

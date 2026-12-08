@@ -123,7 +123,7 @@ function createExpenseLedger() {
   return {fromPersonId:payment.fromPersonId??state.accounts.find(a=>a.id===payment.from)?.contactId,toPersonId:payment.toPersonId??state.accounts.find(a=>a.id===payment.to)?.contactId};
  }
  function validate(state){
-  fields(state,'v tripId revision people accounts expenses payments audit requests');requireValue(state.v===1,'invalid');id(state.tripId);amount(state.revision,true);
+  fields(state,'v tripId revision people accounts expenses payments audit requests resetEpoch');requireValue(state.v===1,'invalid');id(state.tripId);amount(state.revision,true);if(own(state,'resetEpoch'))requireValue(Number.isSafeInteger(state.resetEpoch)&&state.resetEpoch>0,'invalid');
   for(const key of ['people','accounts','expenses','payments','audit','requests'])requireValue(Array.isArray(state[key]),'invalid');
   requireValue(state.people.length<=200&&state.accounts.length<=200&&state.expenses.length<=1000&&state.payments.length<=1000&&state.audit.length<=4000&&state.requests.length<=4000,'limit');
   const people=new Map(),accounts=new Map(),expenseIds=new Set(),paymentIds=new Set();
@@ -175,7 +175,8 @@ function createExpenseLedger() {
   return result;
  }
  function apply(state,request,actor='device',at=new Date().toISOString()){
-  validate(state);fields(request,'id revision type payload');id(request.id);amount(request.revision,true);requireValue(typeof actor==='string'&&actor.length<=200,'invalid');
+  validate(state);fields(request,'id revision type payload resetEpoch');id(request.id);amount(request.revision,true);requireValue(typeof actor==='string'&&actor.length<=200,'invalid');
+  if(own(request,'resetEpoch'))requireValue(Number.isSafeInteger(request.resetEpoch)&&request.resetEpoch>0,'invalid');requireValue(request.resetEpoch===state.resetEpoch,'reset');
   const payload=JSON.stringify({type:request.type,payload:request.payload}),prior=state.requests.find(r=>r.id===request.id);
   if(prior){requireValue(prior.payload===payload,'conflict');return clone(state);}
   requireValue(request.revision===state.revision,'stale');const next=clone(state),p=request.payload;requireValue(object(p),'invalid');let before='',recordId=p.id||request.id;

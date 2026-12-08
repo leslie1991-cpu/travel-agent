@@ -40,6 +40,15 @@ notes/tips render once; preserve all source records and distinct conditions.
 | Food & shops | shops, restaurants |
 | Visit details | visitorInfo, bookingInfo, tips, alternative |
 
+Story & context must explain the place: its history, architecture or cultural
+significance, with distinctive source-backed facts where useful. Leslie chose
+the Gulangyu/Bagua Building guide as the depth benchmark on 8 December 2026.
+Scale depth to the attraction; major sights such as Fujian Tulou need meaningful
+background, not a route-planning paragraph. Keep cluster choices, driving,
+walking and admission advice in Visit details. Do not repeat facts between the
+main story and Fun facts or impose a fixed count. Preserve bilingual meaning,
+evidence and uncertainty; never invent detail to fill the section.
+
 Show only populated sections, each initially closed with its own native keyboard
 operable disclosure. Allow several sections open together so readers can compare
 content. Headings explain the content without requiring a second generic click.

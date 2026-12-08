@@ -1,9 +1,18 @@
 # Trip result storage in Cloudflare D1
 
-As of 7 December 2026, `emilie-travel-sync` has been created with its schemas,
-but is empty, unbound to the live Worker and not activated. The implementation
-is prepared; this is not a claim that real histories have migrated. Binding,
-import, activation, deployment and actual save/read-back are separate steps.
+As of 8 December 2026, `emilie-travel-sync` is bound to the live `go` Worker
+at commit `3f81f2199863873a3084c51e929721532dea6955`. Expenses, quiz results,
+lunch votes and dinner votes are active for Japan, China and Penang. Legacy
+writers were fenced and drained before two fresh complete captures; the exact
+imported states were read back before activation at 02:12:51 UTC. All twelve
+live service GETs and discovery passed. Real phone saves and two-device
+acknowledgement remain unverified; no personal results were fabricated.
+
+Private cutover evidence is in
+`~/.local/share/emilie-travel-sync/owner-cutover-20261208/`, including
+`final-v2-d1-readback.json`, `final-v2-d1-activated.json` and
+`final-v2-live-service-verification.json`. Earlier empty/inactive receipts are
+historical. Do not repeat provisioning, import, activation or legacy unfreezing.
 
 The existing `go` Worker serves the app and the same-origin result APIs. Google
 Sheets remains the source for trip content, participant identities, quiz question
@@ -56,10 +65,10 @@ legacy configured endpoints only for scopes that have not been activated.
 Once a browser observes a scope active, it remembers that ownership and does
 not fall back to old Sheets on later errors. Uncertain discovery fails closed.
 
-The browser polls every five seconds while visible: expenses when its view is
+The browser polls every second while visible: expenses when its view is
 open, quiz when its dialog is open, and lunch/dinner for the displayed day.
 Polling skips hidden documents and overlapping polls. This is not server push
-or a guaranteed five-second delivery time. The separate source-content refresh
+or a guaranteed one-second delivery time. The separate source-content refresh
 continues at approximately 60 seconds. Expense refresh retains open drafts and the production device-first queue.
 Queued expense writes keep their original IDs and retries across activation;
 server revisions and local projected revisions remain distinct.

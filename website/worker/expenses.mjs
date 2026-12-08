@@ -5,7 +5,7 @@ const engine=createExpenseLedger(),encoder=new TextEncoder();
 // context/receipt fields; keep that allowance below the client's 3 MiB ceiling.
 const MAX_RESPONSE_BYTES=MAX_STATE_BYTES+8192;
 const TYPES=['person','group','expense','void','refund','partial_void','payment','reverse','resolve_rate'];
-const ERRORS=new Set(['access','ledger','busy','save_unknown','invalid','amount','currency','description','participants','percent','exact','shares','split','group','name','date','refund','payment','stale','conflict','group_locked','group_history','limit','rate_quote','fx']);
+const ERRORS=new Set(['access','ledger','busy','save_unknown','invalid','amount','currency','description','participants','percent','exact','shares','split','group','name','date','refund','payment','stale','reset','conflict','group_locked','group_history','limit','rate_quote','fx']);
 const check=(ok,code='invalid')=>{if(!ok)throw Error(code);};
 const identifier=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(value);
 function exact(value,required,optional=[]){check(value&&typeof value==='object'&&!Array.isArray(value)&&required.every(key=>Object.hasOwn(value,key))&&Object.keys(value).every(key=>required.includes(key)||optional.includes(key)));}
@@ -55,9 +55,10 @@ export async function handleExpenses(request,{trip,config,store}){
   if(request.method!=='POST')return response({v:1,ok:false,error:'invalid'},405);
   const body=await bodyFor(request),importing=body&&body.action==='import';exact(body,importing?['v','trip','action','migration']:['v','trip','request'],['profile']);check(body.v===1&&body.trip===trip);if(body.profile!==undefined)check(identifier(body.profile));
   if(importing){exact(body.migration,['id','revision','state']);check(identifier(body.migration.id)&&body.migration.revision===0);engine.validate(body.migration.state);check(body.migration.state.tripId===trip);roster(body.migration.state,initial);}
-  else{exact(body.request,['id','revision','type','payload']);check(identifier(body.request.id)&&Number.isSafeInteger(body.request.revision)&&body.request.revision>=0&&TYPES.includes(body.request.type)&&body.request.payload&&typeof body.request.payload==='object'&&!Array.isArray(body.request.payload));}
+  else{exact(body.request,['id','revision','type','payload'],['resetEpoch']);check(identifier(body.request.id)&&Number.isSafeInteger(body.request.revision)&&body.request.revision>=0&&TYPES.includes(body.request.type)&&body.request.payload&&typeof body.request.payload==='object'&&!Array.isArray(body.request.payload));}
   const loadedValue=await store.load('expenses',trip),loaded=loadedValue?record(loadedValue,trip):{revision:null,state:{ledger:initial,migration:null}},who=actor(body.profile,loaded.state.ledger);
   if(importing){
+   check(body.migration.state.resetEpoch===loaded.state.ledger.resetEpoch,'reset');
    const hash=await hashJSON(body.migration.state),id=body.migration.id;
    if(loaded.state.migration){check(loaded.state.migration.id===id&&loaded.state.migration.hash===hash,'conflict');return response({v:1,ok:true,state:loaded.state.ledger,migration:receipt(loaded.state.migration)});}
    check(empty(loaded.state.ledger),'conflict');const metadata={id,hash,actor:who,at:new Date().toISOString()},next={ledger:body.migration.state,migration:metadata};

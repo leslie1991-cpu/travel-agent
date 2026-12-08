@@ -88,6 +88,28 @@ content retains its loading/empty state within its existing control.
 
 ## Meaningful travel copy
 
+Leslie's standing rule, 8 December 2026: every word spends the reader's
+attention; attention is a budget. Judge value, not word count.
+
+- Logistics should make the next action clear. Show each route, place, time,
+  booking state and constraint once across the heading, metadata and expanded
+  notes. A full hotel/station name below an equivalent short route adds no
+  value unless it identifies a genuinely different pickup or entrance. Use
+  DiDi for an on-demand DiDi leg; do not label it an unbooked reservation.
+  Keep actual train/flight booking uncertainty and useful buffers once.
+- On important flight/train days, use separate chronological preparation,
+  checkout, ground transport, meal and flight/train steps. Default wake-up and
+  preparation to one hour, arranging the start around fixed departure times
+  without shortening meals or buffers. Derive stages from prepared source;
+  never extract invented event times from prose in renderer code.
+- Reading earns its space through useful, enjoyable history, cultural context,
+  architecture and distinctive facts. Do not shorten every passage. Use the
+  Gulangyu/Bagua Building story as the depth benchmark for major sights, while
+  removing repeated facts and keeping logistics in visitor information.
+- Audit the entire widget, including expanded content, skipped/optional and
+  missing-data states, in English and Chinese. Fix shared templates across
+  both trips; do not stop after correcting one screenshot.
+
 Leslie’s accepted design outlook, consolidated from the 7 December review:
 
 - Prefer compact natural-height cards, fewer lines and useful inline information.

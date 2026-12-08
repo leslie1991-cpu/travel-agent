@@ -47,6 +47,19 @@ async function main(){
    const refreshed=await(await h.get(quizPath+'?v=2&trip='+trip)).json();assert.equal(refreshed.ok,true);assert.equal(refreshed.catalog[0].fingerprint,next.fingerprint);const cam=await post(quizPath,{...next,player:'cam',attempt:crypto.randomUUID()});assert.equal(cam.ok,true);assert.ok(cam.rows.some(row=>row.player==='cam'));
   }finally{h.db.close();}
  });
+ await test('epoch reset forces fresh catalogs for GET and POST and rejects old attempts',async()=>{
+  const h=harness();try{
+   await h.register('quiz');const published=h.public.trips[trip],old=copy(published),fresh=copy(published);fresh.sections.overview.quiz.resultsEpoch=1;
+   published.sections.overview.dataFeed={endpoint:'https://script.google.com/macros/s/synthetic_epoch_catalog_000000/exec'};let forced=0;
+   h.runtime=createRuntime({catalogProvider:{load:async(_data,{force}={})=>{if(force)forced++;return copy(force?fresh:old);}}});
+   const store=createD1Store(h.db),prior=await store.load('quiz',trip);await store.commit('quiz',trip,prior.revision,{v:1,rows:[],resultsEpoch:1});
+   const url='/api/trips/'+trip+'/quiz',read=await(await h.get(url+'?v=2&trip='+trip)).json();assert.equal(read.ok,true);assert.equal(forced,1);assert.equal(read.catalog[0].fingerprint,resultFingerprint(fresh.sections.overview.quiz));
+   const body={v:2,trip,player:'alex',quiz:'mixed',fingerprint:resultFingerprint(old.sections.overview.quiz),attempt:crypto.randomUUID(),revision:1,answers:Array.from({length:10},(_,i)=>i%4),submitted:10};
+   const post=async body=>(await h.runtime(new Request('https://travel.invalid'+url,{method:'POST',headers:{Origin:'https://travel.invalid'},body:JSON.stringify(body)}),h.env)).json();
+   assert.equal((await post(body)).error,'source_changed');assert.equal(forced,2);assert.deepEqual((await store.load('quiz',trip)).state,{v:1,rows:[],resultsEpoch:1});
+   const saved=await post({...body,fingerprint:read.catalog[0].fingerprint});assert.equal(saved.ok,true);assert.equal(saved.rows[0].best,10);assert.equal(forced,3);assert.equal((await store.load('quiz',trip)).state.resultsEpoch,1);
+  }finally{h.db.close();}
+ });
  await test('upstream source failure isolates result reads from discovery and expense storage',async()=>{const h=harness();try{h.runtime=createRuntime({catalogProvider:{load:async()=>{throw Error('upstream unavailable');}}});await h.register('quiz');await h.register('expenses');assert.equal((await h.get('/api/sync/config?trip='+trip)).status,200);assert.equal((await h.get('/api/trips/'+trip+'/quiz?v=2&trip='+trip)).status,503);assert.equal((await(await h.get('/api/trips/'+trip+'/expenses?v=1&trip='+trip)).json()).ok,true);}finally{h.db.close();}});
  console.log('D1 runtime: '+checks+' route/catalog/activation/origin checks passed. No cloud writes.');
 }

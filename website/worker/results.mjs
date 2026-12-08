@@ -16,11 +16,18 @@ function playersOf(overview){
  return players;
 }
 async function digest(value){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(byte=>byte.toString(16).padStart(2,'0')).join('');}
-function storedRows(record,width,error){
+function storedRows(record,width,error,quiz=false){
  if(record===null)return [];
  const state=record.state;
- if(!state||state.v!==1||Object.keys(state).some(key=>!['v','rows'].includes(key))||!Array.isArray(state.rows)||state.rows.length>2000||state.rows.some(row=>!Array.isArray(row)||row.length!==width))fail(error);
+ if(!state||state.v!==1||Object.keys(state).some(key=>!(quiz?['v','rows','resultsEpoch']:['v','rows','resetEpoch']).includes(key))||!Array.isArray(state.rows)||state.rows.length>2000||state.rows.some(row=>!Array.isArray(row)||row.length!==width))fail(error);
+ if(quiz&&own(state,'resultsEpoch')&&(!Number.isSafeInteger(state.resultsEpoch)||state.resultsEpoch<=0))fail(error);
+ if(!quiz&&own(state,'resetEpoch')&&(!Number.isSafeInteger(state.resetEpoch)||state.resetEpoch<=0))fail(error);
  return copy(state.rows);
+}
+function quizRows(record,config){
+ const rows=storedRows(record,11,'invalid_results',true);
+ if(record?.state.resultsEpoch!==config.sections.overview.quiz.resultsEpoch)fail('source_changed');
+ return rows;
 }
 function output(value){return new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});}
 async function requestBody(request){
@@ -126,7 +133,7 @@ async function qSave(body,{trip,config,store}) {
   const catalog = qCatalog(trip,config), quiz = catalog.quizzes.find(item => item.id === body.quiz);
   if (!catalog.players.includes(body.player) || !quiz) qFail('unknown_player_or_quiz');
   if (body.fingerprint !== qFingerprint(quiz)) qFail('source_changed');
-  const record=await store.load('quiz',trip),rows=storedRows(record,11,'invalid_results');
+  const record=await store.load('quiz',trip),rows=quizRows(record,config);
   const canonical = JSON.stringify([body.fingerprint, body.answers, body.submitted]);
   const hash=await digest(canonical);
   const tripIds=catalog.ids;
@@ -156,11 +163,12 @@ async function qSave(body,{trip,config,store}) {
   const result = qResult(body.trip, catalog, candidate, body.v, body.v === 2 ? qAck(body, row) : undefined);
   const fresh = qCatalog(trip,config), current = fresh.quizzes.find(item => item.id === body.quiz);
   if (JSON.stringify(fresh.ids)!==JSON.stringify(catalog.ids)||!fresh.players.includes(body.player) || !current || qFingerprint(current) !== body.fingerprint) qFail('source_changed');
-  await persist(store,'quiz',trip,record,candidate);
+  await persist(store,'quiz',trip,record,candidate,record?.state.resultsEpoch);
   return result;
 }
 async function dSave(body,{trip,meal,config,store}){
- dObject(body,['v','trip','date','fingerprint','player','choice','before','request','meal']);
+ dObject(body,['v','trip','date','fingerprint','player','choice','before','request','meal','resetEpoch']);
+ if(own(body,'resetEpoch')&&(!Number.isSafeInteger(body.resetEpoch)||body.resetEpoch<=0))fail('invalid_request');
  if(![1,2].includes(body.v)||!dId(body.player)||typeof body.date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(body.date)||typeof body.fingerprint!=='string'||!Number.isSafeInteger(body.before)||body.before<0||body.before>1000000||typeof body.request!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(body.request)||(body.v===1?body.choice!==null&&!dId(body.choice):!Array.isArray(body.choice)||body.choice.length>100||new Set(body.choice).size!==body.choice.length||body.choice.some(id=>!dId(id))))dFail('invalid_request');
  requestedTrip(body.trip,trip,config);if(body.meal!==undefined&&body.meal!==meal)fail('invalid_request');
  const catalog=dCatalog(trip,meal,config),ballot=catalog.catalog.find(item=>item.date===body.date);
@@ -168,34 +176,35 @@ async function dSave(body,{trip,meal,config,store}){
  if(ballot.fingerprint!==body.fingerprint)dFail('source_changed');
  if(!dValidSelections(dSelections(body.choice),ballot.options))dFail('unknown_choice');
  const record=await store.load('votes-'+meal,trip),rows=storedRows(record,9,'invalid_votes');dResult(body.trip,catalog,rows);
+ if(body.resetEpoch!==record?.state.resetEpoch)fail('reset_required');
  const hash=await digest(JSON.stringify([body.trip,body.date,body.fingerprint,body.player,body.choice,body.before,body.request]));
  const index=rows.findIndex(row=>catalog.ids.includes(row[0])&&row[1]===body.date&&row[2]===body.fingerprint&&row[3]===body.player),previous=rows[index];
  const ack={request:body.request,date:body.date,player:body.player,fingerprint:body.fingerprint,revision:previous?.[5]||1};
- if(previous?.[6]===body.request){if(previous[7]!==hash)dFail('request_conflict');return dResult(body.trip,catalog,rows,ack);}
+ if(previous?.[6]===body.request){if(previous[7]!==hash)dFail('request_conflict');return {...dResult(body.trip,catalog,rows,ack),...(record?.state.resetEpoch===undefined?{}:{resetEpoch:record.state.resetEpoch})};}
  if(body.before!==(previous?.[5]||0))dFail('revision_conflict');
  if(!previous&&rows.length>=2000)dFail('votes_full');
  const latestCatalog=dCatalog(trip,meal,config),latest=latestCatalog.catalog.find(item=>item.date===body.date);if(latest?.fingerprint!==body.fingerprint||!latestCatalog.players.includes(body.player)||JSON.stringify(latestCatalog.ids)!==JSON.stringify(catalog.ids))dFail('source_changed');
  const row=[previous?previous[0]:body.trip,body.date,body.fingerprint,body.player,body.v===1?(body.choice||''):JSON.stringify(body.choice.slice().sort()),body.before+1,body.request,hash,new Date().toISOString()],candidate=rows.slice();
  if(previous)candidate[index]=row;else candidate.push(row);
  ack.revision=row[5];const result=dResult(body.trip,catalog,candidate,ack);
- await persist(store,'votes-'+meal,trip,record,candidate);
- return result;
+ await persist(store,'votes-'+meal,trip,record,candidate,record?.state.resetEpoch);
+ return {...result,...(record?.state.resetEpoch===undefined?{}:{resetEpoch:record.state.resetEpoch})};
 }
-async function persist(store,scope,trip,record,rows){
- const state={v:1,rows},saved=await store.commit(scope,trip,record===null?null:record.revision,state);
+async function persist(store,scope,trip,record,rows,resultsEpoch){
+ const state={v:1,rows,...(resultsEpoch===undefined?{}:scope==='quiz'?{resultsEpoch}:{resetEpoch:resultsEpoch})},saved=await store.commit(scope,trip,record===null?null:record.revision,state);
  if(!saved||JSON.stringify(saved.state)!==JSON.stringify(state)||saved.revision!==(record===null?0:record.revision+1))fail('write_not_verified');
 }
 // CAS collisions reload and reapply the original user request. Per-attempt and
 // per-ballot revisions still decide whether a retry is safe or conflicts.
 async function retry(save){for(let attempt=0;attempt<3;attempt++){try{return await save();}catch(error){if(error.message!=='stale')throw error;}}fail('busy');}
 const quizErrors=new Set(['invalid_request','not_configured','unknown_trip','source_unavailable','invalid_source','results_not_ready','results_full','invalid_results','unknown_player_or_quiz','source_changed','revision_conflict','attempt_conflict','write_not_verified','busy']);
-const voteErrors=new Set(['invalid_request','not_configured','unknown_trip','source_unavailable','invalid_source','votes_not_ready','votes_full','invalid_votes','unknown_player_or_dinner','source_changed','unknown_choice','revision_conflict','request_conflict','write_not_verified','busy']);
+const voteErrors=new Set(['invalid_request','not_configured','unknown_trip','source_unavailable','invalid_source','votes_not_ready','votes_full','invalid_votes','unknown_player_or_dinner','source_changed','unknown_choice','revision_conflict','request_conflict','write_not_verified','busy','reset_required']);
 export async function handleQuiz(request,context){
  try{
   if(request.method==='GET'){
    const params=paramsOf(request);qObject(params,['v','trip']);if(!['1','2'].includes(params.v))fail('invalid_request');
    requestedTrip(params.trip,context.trip,context.config);const catalog=qCatalog(context.trip,context.config),record=await context.store.load('quiz',context.trip);
-   return output(qResult(params.trip,catalog,storedRows(record,11,'invalid_results'),Number(params.v)));
+   return output(qResult(params.trip,catalog,quizRows(record,context.config),Number(params.v)));
   }
   if(request.method!=='POST')fail('invalid_request');
   const body=await requestBody(request);return output(await retry(()=>qSave(body,context)));
@@ -207,7 +216,7 @@ export async function handleVotes(request,context){
   if(request.method==='GET'){
    const params=paramsOf(request);dObject(params,['v','trip','meal']);if(params.v!=='2'||params.meal!==undefined&&params.meal!==context.meal)fail('invalid_request');
    requestedTrip(params.trip,context.trip,context.config);const catalog=dCatalog(context.trip,context.meal,context.config),record=await context.store.load('votes-'+context.meal,context.trip),result=dResult(params.trip,catalog,storedRows(record,9,'invalid_votes'));
-   return output(params.meal===undefined?result:{...result,meal:context.meal});
+   return output({...result,...(params.meal===undefined?{}:{meal:context.meal}),...(record?.state.resetEpoch===undefined?{}:{resetEpoch:record.state.resetEpoch})});
   }
   if(request.method!=='POST')fail('invalid_request');
   const body=await requestBody(request),result=await retry(()=>dSave(body,context));return output(body.meal===undefined?result:{...result,meal:context.meal});

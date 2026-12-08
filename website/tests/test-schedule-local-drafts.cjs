@@ -72,6 +72,25 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
  return {dom,w,d,ev,storage,errors,requests,google,control,draft,edit,feedRequests,feedReply,unchangedReply,startSync,data,failStorage:()=>{storageFailure=true;},close:()=>dom.window.close()};
 }
 (async()=>{
+ // Real shared flight cards occupy their prepared timeline slots, with one fallback.
+ for(const lang of ['en','zh-Hans']){
+  const data=publicFixture(),date=data.days[0].date,nextDate=data.days[1].date;
+  const stop=(id,title,type,start,minutes,note)=>({id,title,titleZh:title,type,typeZh:type==='Flight'?'航班':'用餐',time:start,note,noteZh:note});
+  data.days[0].stops=[stop('meal-before','Lunch before flight','Food','11:30',45,'Meal note'),stop('flight-one','ZZ101 airport connection','Flight','13:40',295,'First flight note'),stop('flight-two','ZZ202 onward flight','Flight','20:00',60,'Second flight note')];
+  data.sections.route[date]={stops:data.days[0].stops.map((s,index)=>({sourceId:s.id,sourceOrder:index+1,timing:{start:['11:30','13:40','20:00'][index],minutes:[45,295,60][index]}})),journey:[]};
+  data.days[1].stops=[stop('flight-next','ZZ101 next date','Flight','09:00',60,'Next-date note')];data.sections.route[nextDate]={stops:[{sourceId:'flight-next',sourceOrder:1,timing:{start:'09:00',minutes:60}}],journey:[]};
+  const passenger=(en,seat,bookingCode)=>({en,zh:en,seat,bookingCode,cabin:'Economy',ticket:'https://synthetic.invalid/'+seat});
+  data.sections.bookings={flights:[{date:nextDate,number:'ZZ101',time:'09:00–10:00',route:'C → D',travellers:[]},{date,number:'ZZ101',time:'13:40–18:35',route:'A → B',travellers:[passenger('Alpha','12A','PARTYA'),passenger('Beta','14C','PARTYB'),passenger('Gamma','12B','PARTYA')]},{date,number:'ZZ202',time:'20:00–21:00',route:'B → C',travellers:[]},{date,number:'ZZ999',time:'08:00–09:00',route:'X → Y',travellers:[]}]};
+  const before=JSON.stringify(data),h=await harness({lang,data});try{
+   await h.feedReply();const timeline=h.d.querySelector('.day-timeline'),first=h.d.querySelector('[data-event-id="flight-one"]'),second=h.d.querySelector('[data-event-id="flight-two"]');
+   assert.deepEqual([...timeline.querySelectorAll('[data-event-id]')].map(node=>node.dataset.eventId),['meal-before','flight-one','flight-two'],'Meal and flights retain prepared chronological order');
+   assert.equal(h.d.querySelectorAll('.flight-card').length,1);assert.equal(first.querySelectorAll('.flight-party').length,2,'Split booking parties stay inside the original standard widget');assert.equal(first.querySelector('time').dateTime,'13:40');assert.equal(second.querySelector('time').dateTime,'20:00');
+   assert.deepEqual([...first.querySelectorAll('[data-seat-flight]')].map(node=>[node.dataset.seatFlight,node.dataset.seatPassenger]),[['1','0'],['1','2'],['1','1']],'Seat actions retain original booking/passenger indices despite party grouping');
+   assert.equal((h.d.getElementById('itinerary').textContent.match(/First flight note/g)??[]).length,1);assert.equal(h.d.querySelectorAll('.flight-summary').length,2,'One onward flight plus one unmatched top fallback');const fallback=[...h.d.querySelectorAll('.flight-summary')].find(card=>card.textContent.includes('ZZ999'));assert.ok(fallback.compareDocumentPosition(timeline)&h.w.Node.DOCUMENT_POSITION_FOLLOWING,'Unmatched flight retains its top fallback');assert.doesNotMatch(timeline.textContent,/ZZ999|Next-date note/);
+   h.ev('show(1)');assert.equal(h.d.querySelectorAll('.flight-summary').length,1);assert.match(h.d.querySelector('[data-event-id="flight-next"]').textContent,/ZZ101/);assert.doesNotMatch(h.d.getElementById('itinerary').textContent,/First flight note|ZZ202|ZZ999/);
+   assert.equal(JSON.stringify(data),before);assert.equal(h.draft(),null);assert.equal(h.requests.some(request=>request.options.method==='POST'),false);assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
  for(const lang of ['en','zh-Hans'])for(const theme of ['light','dark']){
   const h=await harness({lang,theme});try{
    await h.feedReply();const baseline=h.google().length,original=JSON.stringify(h.data);h.edit('stop-0-0','10:15',45);
@@ -287,6 +306,30 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
    if(action==='skip')h.control('stop-0-0','skip').click();else h.edit('stop-0-0','10:30',45,data.days[1].date);
    const projected=copy(h.ev('tripData')),meals=Object.entries(projected.sections.route).flatMap(([day,route])=>(route.journey??[]).flatMap(g=>(g.meals??[]).filter(m=>m.id===meal.id).map(m=>({day,meal:m}))));
    assert.deepEqual(meals,[{day:date,meal}],'The journey meal is preserved exactly once on its original date');assert.equal(h.d.querySelectorAll('[data-schedule-stop="anchored-lunch"][data-schedule-intent="time"]').length,1,'The meal remains rendered once after changing its attraction anchor');h.ev('show(1)');assert.equal(h.d.querySelectorAll('[data-schedule-stop="anchored-lunch"]').length,0,'A moved attraction never carries a meal into the next day');assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // Retained optional alternatives use the same compact controls, even while skipped.
+ for(const lang of ['en','zh-Hans'])for(const theme of ['light','dark']){
+  const data=publicFixture(),date=data.days[0].date,id='stop-0-0';
+  for(const stop of [data.days[0].stops[0],data.sections.route[date].stops[0]])Object.assign(stop,{type:['Optional alternative','备选方案'],optional:true,scheduleState:{skipped:true}});
+  const original=JSON.stringify(data),h=await harness({lang,theme,data});try{
+   await h.feedReply();const google=h.google().length,card=h.control(id,'restore').closest('.timed-stop'),shell=card.querySelector('.attraction-style');
+   assert.ok(shell,'Optional alternatives retain the shared attraction layout');
+   assert.deepEqual([...shell.querySelectorAll('.schedule-stop-tools>button')].map(button=>button.dataset.scheduleIntent??'expand'),['restore','time','expand'],'Restore, edit and disclosure keep the normal traffic-control ordering');
+   const expand=shell.querySelector('[data-attraction-expand]'),details=shell.querySelector('details.timed-stop-card');
+   assert.ok(expand);assert.equal(details.open,false);expand.click();assert.equal(details.open,true);assert.equal(expand.getAttribute('aria-expanded'),'true');assert.equal(h.draft(),null,'Expansion does not change the itinerary');
+   h.control(id,'restore').click();assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'','Source-skipped alternatives restore untimed without fabricating a free slot');
+   h.edit(id,'11:30',25);assert.deepEqual(h.draft().operations,[{id,kind:'restore',date,start:'11:30',minutes:25}]);
+   assert.equal(h.google().length,google,'Restore and edit remain device-local until explicit Refresh');assert.equal(JSON.stringify(data),original,'Source records and skipped history are preserved');assert.deepEqual(h.errors,[]);
+  }finally{h.close();}
+ }
+ // Bottom navigation uses the same day renderer and retains pending drafts.
+ for(const lang of ['en','zh-Hans']){
+  const h=await harness({lang});try{
+   await h.feedReply();h.edit('stop-0-0','10:15',45);const draft=copy(h.draft()),google=h.google().length;
+   let nav=h.d.querySelector('.day-pagination');assert.equal(nav,h.d.getElementById('itinerary').lastElementChild,'Pagination follows all day content');assert.equal(nav.querySelector('button').disabled,true);assert.match(nav.lastElementChild.textContent,lang==='en'?/Day 2/:/第2天/);
+   assert.ok(nav.lastElementChild.textContent.includes(new Intl.DateTimeFormat(lang==='en'?'en-GB':'zh-CN',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(h.data.days[1].date+'T12:00:00Z'))));
+   nav.lastElementChild.click();assert.equal(h.ev('selectedDay'),1);nav=h.d.querySelector('.day-pagination');assert.equal(nav.lastElementChild.disabled,true);assert.match(nav.firstElementChild.getAttribute('aria-label'),lang==='en'?/Previous day/:/前一天/);nav.firstElementChild.click();assert.equal(h.ev('selectedDay'),0);assert.equal(h.ev('scheduleEditRecord("stop-0-0").start'),'10:15');assert.deepEqual(h.draft(),draft);assert.equal(h.google().length,google);assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
  // Editing a retained skipped visit coalesces through untimed Revert into one restore.
