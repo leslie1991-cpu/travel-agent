@@ -1,3 +1,17 @@
+## D1 owner cutover active — 8 December 2026
+
+Leslie explicitly requested owner execution of final PR16ea37f87495eaa74bd08ed3eb0033d8b5804d91c3, preserving deployedcfa003b UI/IndexedDB and refreshed final source. Root owns sequential mutations andpublication. Independent workers: separate integration82f191de4ed82145995fbcacf76ca0a4009a3f47 atop9518e82+ea37, full159suite running; exactcode independentlyapproved; read-onlylegacy deployment/HEAD/function inventory+freeze/drain plan running. No oldPR15 merge.
+
+CurrentD1status actualGET verified databaseemilie-travel-sync services[]; schemas alreadyinstalled, no repeatsetup/import. Fresh native-style publicfeed build atcfa003b has accepted all3trips includingChina; earlier validation_blocked/busy is not a currentglobal sourceblocker and no oldrecovery repeated. Prior unknownnativefeaturebuild failure remains withoutlogs, but currentnormalnative UI release works; next integratedcheckedbuild will verify actualnewruntime.
+
+Reviewed staging plan: add declarativeTRAVEL_DB binding through existingGitnativego deployment with allD1scopes inactive. Discovery then retains legacyendpoints/IndexedDB namespaces until lateractivation. This allows full legacywriterinventory/fence/drain/freshcapture/prepare/readback before atomic perscope activation, reducingoutage. No binding/push/freeze/Google/D1writes performed yet. Actualinventory sofar finds numbered+HEAD/test quizqSave and fooddSave mutators needing narrowfencing plusHTTP; repository-onlyoldexpenseRPC is not foundinactualdeployedpackages. Drain process API403 underdiagnosis; do not claim lockbarrier alone provesqueuedoldversions drained. Keep currentedits+source+schedulewriters intact. Privateowner lane: ~/.local/share/emilie-travel-sync/owner-cutover-20261208/.
+
+## D1 follow-up and native log access — 8 December 2026
+
+Owner acknowledges hold on earlier D1 candidates. PR16/localbranch currenthead ea37f87495eaa74bd08ed3eb0033d8b5804d91c3 already follows2437ef2 and is titled Refresh trusted quiz and meal catalogs from live Sheet feed. Recheck exact final code/review/CI at cutover; do not act on delayed earlier status messages. Current production remains cfa003b, with no owner D1 freeze/import/binding/activation.
+
+Investigated nativebuild3424053a-fd42-46f1-937e-960c7ffd5abe for2437ef2: failedGitHubcheck147012191398 has no error text or annotations; stalein-progress companion exists. Direct Cloudflare native logs unavailable through this owner too: no Cloudflare env auth, standard Wrangler OAuth or callable Cloudflare connector; existing historical owner diagnostics agree. KnownD1-only403/code12004 was not retried or generalized to account access. Failure cause remains unverified. Private diagnosis and requested export path: ~/.local/share/emilie-travel-sync/owner-cutover-review-20261208/native-build-3424053a-diagnosis.json ; actual native log must be exported to native-build-3424053a.log. No earlier unrelated logs substituted, no retrydeploy.
+
 ## Tinted controls deployed — 8 December 2026
 
 Production is cfa003b5313f3fce64d2da99111f986d6ad2383c. Successful nativeCloudflarebuild8d0cc200-9e67-4cb9-9365-209d63d11d49 completed2026-12-08T01:04:56Z; actual live build-info and all3routes verified. Same-push companion7f8ab603… failed immediately and stale in-progress checks remain; filter=all exposes actual success. No manual retry or second push. This subsequent documentation receipt remains local; do not deploy it merely to publish a receipt.
