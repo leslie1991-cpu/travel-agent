@@ -292,6 +292,7 @@ async function test(name, run) {
       assert.equal(f.adapter.pendingChanges[0].reviewDetails.reason,'entry_changed');
       assert.deepEqual(copy(f.adapter.pendingChanges[0].reviewDetails.fields),['description']);
       assert.equal(f.root.querySelector('[data-expense-action="new"]').disabled, false);
+      for(const tab of ['settings','balances','people','expenses']){await f.click('tab','[data-tab="'+tab+'"]');assert.ok(f.root.querySelector('[data-expense-disclosure="sync-review"]'),'Unsynced review stays visible on '+tab);assert.equal(Boolean(f.root.querySelector('[data-expense-disclosure="tools"]')),tab==='settings');}
       await f.click('sync-keep'); await f.timer.advance(3000);
       await until(() => f.adapter.status.pending === 0 && f.status()?.dataset.expenseSync === 'saved', 'explicit conflict choice sync');
       assert.equal(f.server.state.expenses[0].description, 'My retained correction');
