@@ -223,10 +223,37 @@ async function test(name, run) {
       assert.equal(f.root.querySelector('[data-expense-action="new"]').disabled, false);
     } finally { f.destroy(); }
   });
-  await test('a conflicting shared edit retains both versions and requires explicit keep before sending', async () => {
+  await test('two independent device entries sync together and refresh both panels without review',async()=>{
+    const server=backend(),fetch=server.fetch;let reads=0;
+    server.fetch=async(url,options)=>{
+      const response=await fetch(url,options),reply=JSON.parse(await response.text());
+      if(options.method==='GET'&&++reads%2===0){
+        reply.state.people=reply.state.people.map(person=>({accountId:person.accountId,name:person.name,id:person.id}));
+        reply.state.accounts=reply.state.accounts.map(account=>({contactId:account.contactId,name:account.name,id:account.id}));
+      }
+      return {ok:true,text:async()=>JSON.stringify(reply)};
+    };
+    const phone=await fixture({server,sourceLabel:'app'}),browser=await fixture({server,sourceLabel:'app',currencies:['SGD','CNY']});
+    try{
+      await phone.add('Independent phone expense','12');
+      await browser.click('new');browser.set('description','Independent browser expense');browser.set('currency','CNY','change');browser.set('total','10');browser.set('fxRate','0.19');browser.set('fxFee','0');await browser.submit();
+      await until(()=>!browser.dialog(),'browser device save closes');
+      assert.equal(phone.adapter.pendingChanges.length,1);assert.equal(browser.adapter.pendingChanges.length,1);
+      const ids=[phone.adapter.pendingChanges[0].id,browser.adapter.pendingChanges[0].id];assert.notEqual(ids[0],ids[1]);
+      await phone.adapter.syncNow();await browser.adapter.syncNow();await phone.adapter.syncNow();await settle();
+      for(const device of [phone,browser]){
+        assert.equal(device.adapter.pendingChanges.length,0);assert.equal(device.status().dataset.expenseSync,'saved');
+        assert.match(device.root.textContent,/Independent phone expense/);assert.match(device.root.textContent,/Independent browser expense/);
+        assert.equal(device.root.querySelector('[data-expense-disclosure="sync-review"]'),null);assert.deepEqual(device.errors,[]);
+      }
+      assert.equal(server.state.expenses.length,2);assert.equal(server.state.expenses.find(entry=>entry.description==='Independent browser expense').total,1000);
+      assert.deepEqual(server.state.requests.map(request=>request.id).sort(),ids.sort(),'Each device entry is acknowledged once under its original request ID');
+    }finally{phone.destroy();browser.destroy();}
+  });
+  for(const sourceLabel of ['sheet','app'])for(const language of ['en','zh-Hans'])for(const theme of ['light','dark'])await test('a conflicting shared edit retains both versions and requires explicit keep before sending: '+sourceLabel+'/'+language+'/'+theme, async () => {
     const payload = {id: 'existing-cost', description: 'Original shared cost', note: '', total: 1200, currency: 'SGD', date: '2026-12-07', payers: [{personId: 'alex', amount: 1200}], split: {mode: 'equal', basis: 'person', entries: people.map(person => ({personId: person.id, value: 1}))}};
     const initial = api.apply(api.initial(tripId, people), {id: 'original-request', revision: 0, type: 'expense', payload});
-    const f = await fixture({server: backend(initial)});
+    const f = await fixture({server: backend(initial),sourceLabel,language,theme});
     try {
       await f.click('edit', '[data-id="existing-cost"]'); f.set('description', 'My retained correction'); await f.submit();
       await until(() => !f.dialog(), 'local edit closes dialog');
@@ -237,12 +264,70 @@ async function test(name, run) {
       assert.equal(f.server.state.expenses[0].description, 'Correction from another device');
       const panel = f.root.querySelector('[data-expense-disclosure="sync-review"]');
       assert.ok(panel); assert.match(panel.textContent, /My retained correction/); assert.match(panel.textContent, /Correction from another device/);
+      assert.match(panel.textContent,language==='en'?(sourceLabel==='app'?/Shared entry: /:/In Sheets: /):(sourceLabel==='app'?/共享记录：/:/表格中的记录：/));
+      assert.equal(panel.querySelector('[data-expense-action="sync-discard"]').textContent,language==='en'?(sourceLabel==='app'?'Use shared version':'Use Sheets version'):(sourceLabel==='app'?'使用共享版本':'使用表格版本'));
+      if(sourceLabel==='app')assert.doesNotMatch(panel.textContent,/Sheets|表格/);
+      assert.match(panel.textContent,language==='en'?/Shared entry changed\. Changed: description\./:/共享记录已更改。 更改项：说明/);
+      assert.equal(f.adapter.pendingChanges[0].reviewDetails.reason,'entry_changed');
+      assert.deepEqual(copy(f.adapter.pendingChanges[0].reviewDetails.fields),['description']);
       assert.equal(f.root.querySelector('[data-expense-action="new"]').disabled, false);
       await f.click('sync-keep'); await f.timer.advance(3000);
       await until(() => f.adapter.status.pending === 0 && f.status()?.dataset.expenseSync === 'saved', 'explicit conflict choice sync');
       assert.equal(f.server.state.expenses[0].description, 'My retained correction');
       assert.equal(f.server.state.expenses.length, 1);
     } finally { f.destroy(); }
+  });
+  for(const sourceLabel of ['sheet','app'])for(const language of ['en','zh-Hans'])for(const theme of ['light','dark'])await test('retained review with no shared counterpart is explicit and preserves the pending record: '+sourceLabel+'/'+language+'/'+theme,async()=>{
+    let value=null;
+    const store={read:async()=>copy(value),update:async change=>{value=copy(change(copy(value)));return copy(value);}};
+    const f=await fixture({sourceLabel,language,theme,localOptions:{store}});
+    try{
+      await f.add('Retained independent device entry','10');
+      await store.update(record=>{record.entries[0].status='review';record.entries[0].error='stale';return record;});
+      const pending=copy(value.entries);
+      await f.remount();
+      const panel=f.root.querySelector('[data-expense-disclosure="sync-review"]');
+      assert.ok(panel);assert.match(panel.textContent,/Retained independent device entry/);
+      assert.match(panel.textContent,language==='en'?/Not in last shared read\./:/最近一次共享读取中未找到/);
+      assert.doesNotMatch(panel.textContent,/Changed on another device|其他设备已修改/);
+      if(sourceLabel==='app')assert.doesNotMatch(panel.textContent,/Sheets|表格/);
+      assert.deepEqual(copy(f.adapter.pendingChanges).map(({reviewDetails,...entry})=>entry),pending,'Displaying review keeps the exact pending payload and request ID');
+      assert.deepEqual(value.entries,pending,'Diagnostics never persist into the pending record');
+      assert.equal(f.server.posts().length,0,'Showing a missing counterpart never sends or discards the device entry');
+      const discard=panel.querySelector('[data-expense-action="sync-discard"]');
+      assert.equal(discard.textContent,language==='en'?(sourceLabel==='app'?'Use shared version':'Use Sheets version'):(sourceLabel==='app'?'使用共享版本':'使用表格版本'));
+      assert.equal(f.adapter.sharedState.expenses.length,0);
+    }finally{f.destroy();}
+  });
+  for(const language of ['en','zh-Hans'])await test('review diagnostics use bounded translated fields and protect an uncertain attempt: '+language,async()=>{
+    let value=null;
+    const store={read:async()=>copy(value),update:async change=>{value=copy(change(copy(value)));return copy(value);}};
+    const f=await fixture({sourceLabel:'app',language,localOptions:{store}});
+    try{
+      await f.add('Pending device entry','10');
+      await store.update(record=>{record.entries[0].status='review';record.entries[0].error='stale';return record;});
+      await f.remount();
+      const pending=copy(value.entries),original=Object.getOwnPropertyDescriptor(f.adapter,'pendingChanges').get;
+      let diagnostic;
+      Object.defineProperty(f.adapter,'pendingChanges',{get(){return original.call(f.adapter).map(entry=>({...entry,reviewDetails:diagnostic}));}});
+      const reasons=[['entry_changed','Shared entry changed.','共享记录已更改。'],['participants_changed','Participants changed.','成员已更改。'],['grouping_changed','Family grouping changed.','家庭分组已更改。'],['request_conflict','This save ID is already used for a different change.','此保存编号已用于其他更改。'],['dependencies_changed','Related entries changed.','相关记录已更改。']];
+      for(const [reason,en,zh]of reasons){
+        diagnostic={reason,fields:['description','total','total','<script>private raw diagnostic</script>']};await f.language(language);
+        const panel=f.root.querySelector('[data-expense-disclosure="sync-review"]');
+        assert.ok(panel.textContent.includes(language==='en'?en:zh));
+        assert.match(panel.textContent,language==='en'?/Changed: description, amount\./:/更改项：说明、金额/);
+        assert.doesNotMatch(panel.textContent,/private raw diagnostic|entry_changed|participants_changed|grouping_changed|request_conflict|dependencies_changed/);
+        assert.equal(panel.querySelector('script'),null);assert.deepEqual(value.entries,pending);
+      }
+      diagnostic={reason:'unknown_reason',fields:['description']};await f.language(language);
+      assert.match(f.root.querySelector('[data-expense-disclosure="sync-review"]').textContent,language==='en'?/This change needs review before syncing/:/此修改需要检查后才能同步/);
+      await store.update(record=>{const entry=record.entries[0];entry.status='unknown';entry.error='save_unknown';entry.attempt={id:entry.id,revision:record.base.revision,type:entry.type,payload:copy(entry.payload),...(entry.resetEpoch===undefined?{}:{resetEpoch:entry.resetEpoch})};return record;});
+      const uncertain=copy(value.entries);await f.remount();
+      const panel=f.root.querySelector('[data-expense-disclosure="sync-review"]');
+      assert.match(panel.textContent,language==='en'?/Save is being checked/:/正在检查保存结果/);
+      assert.equal(panel.querySelector('[data-expense-action="sync-keep"]'),null);assert.equal(panel.querySelector('[data-expense-action="sync-discard"]'),null);
+      assert.deepEqual(copy(f.adapter.pendingChanges),uncertain,'Uncertain attempts remain byte-for-byte intact');assert.equal(f.server.posts().length,0);
+    }finally{f.destroy();}
   });
   await test('a failed device transaction keeps the complete entry open and sends nothing', async () => {
     let value = null, fail = false;

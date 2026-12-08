@@ -37,12 +37,48 @@ function createExpenseLocalSync(options) {
   if(type==='resolve_rate'){const q=payload.quote,ids=new Set(state.expenses.filter(e=>!e.void&&!e.refundOf&&e.fx?.source==='reference'&&e.fx.pendingCard===q.provider&&e.currency===q.from&&e.date===q.date).map(e=>e.id));return JSON.stringify(state.expenses.filter(e=>ids.has(e.id)||ids.has(e.refundOf)));}
   return JSON.stringify({people,accounts,expenses:state.expenses,payments:state.payments});
  }
+ // Compare financial dependencies, not roster labels or serialization order.
+ // Retain original durable baselines so older queued intents remain recoverable.
+ function canonical(value){
+  if(Array.isArray(value))return value.map(canonical);
+  if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]));
+  return value;
+ }
+ const semanticSame=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+ function dependencies(view,payload){
+  if(!view||Object.keys(view).sort().join()!=='accounts,adjustments,expense,people'||!Array.isArray(view.people)||!Array.isArray(view.accounts)||!Array.isArray(view.adjustments)||!(view.expense===null||view.expense&&typeof view.expense==='object'&&!Array.isArray(view.expense)))throw Error('baseline');
+  // A partial footprint is still required to be a valid historical ledger slice.
+  // Invalid/unknown legacy bytes never authorize a more permissive comparison.
+  api.validate({v:1,tripId,revision:0,people:view.people,accounts:view.accounts,expenses:[...(view.expense?[view.expense]:[]),...view.adjustments],payments:[],audit:[],requests:[]});
+  const ids=new Set([...(payload.payers||[]),...(payload.split?.entries||[]),...(view.expense?.payers||[]),...(view.expense?.allocations||[]),...(view.expense?.split?.entries||[])].map(p=>p.personId));
+  const people=[...ids].sort().map(id=>{const p=view.people.find(p=>p.id===id);return {id,accountId:p?.accountId??null};});
+  const accounts=[...new Set(people.map(p=>p.accountId).filter(Boolean))].sort().map(id=>{
+   const a=view.accounts.find(a=>a.id===id);return {id,contactId:a?.contactId??null,members:view.people.filter(p=>p.accountId===id).map(p=>p.id).sort()};
+  });
+  return {people,accounts,expense:view.expense,adjustments:[...(view.adjustments||[])].sort((a,b)=>a.id.localeCompare(b.id))};
+ }
+ function comparison(state,entry){
+  const fresh=footprint(state,entry.type,entry.payload);
+  if(fresh===entry.baseline)return {matches:true};
+  if(!['expense','refund','partial_void'].includes(entry.type))return {matches:false,reason:'dependencies_changed',fields:[]};
+  try{
+   const before=dependencies(JSON.parse(entry.baseline),entry.payload),after=dependencies(JSON.parse(fresh),entry.payload);
+   if(semanticSame(before,after))return {matches:true};
+   if(!semanticSame(before.expense,after.expense)||!semanticSame(before.adjustments,after.adjustments))return {matches:false,reason:'entry_changed',fields:[...new Set([...Object.keys(before.expense||{}),...Object.keys(after.expense||{})])].filter(key=>!semanticSame(before.expense?.[key]??null,after.expense?.[key]??null)).concat(semanticSame(before.adjustments,after.adjustments)?[]:['adjustments'])};
+   if(before.people.some((p,i)=>(p.accountId===null)!==(after.people[i]?.accountId===null)))return {matches:false,reason:'participants_changed',fields:[]};
+   return {matches:false,reason:'grouping_changed',fields:[]};
+  }catch{return {matches:false,reason:'dependencies_changed',fields:[]};}
+ }
+ function safeNewReview(state,entry){
+  if(entry.status!=='review'||entry.error!=='stale'||entry.type!=='expense'||entry.attempt||entry.resetEpoch!==state.resetEpoch||receipt(state,entry)!=='missing')return false;
+  try{return JSON.parse(entry.baseline).expense===null&&!state.expenses.some(e=>e.id===entry.payload.id)&&comparison(state,entry).matches;}catch{return false;}
+ }
  function project(value){
   if(!value.base)return null;let state=clone(value.base);
   for(const entry of value.entries){
    if(entry.resetEpoch!==state.resetEpoch)continue;
    const receipt=state.requests.find(item=>item.id===entry.id);if(receipt){if(receipt.payload!==JSON.stringify({type:entry.type,payload:entry.payload}))continue;else continue;}
-   if(entry.status==='review'||footprint(state,entry.type,entry.payload)!==entry.baseline)continue;
+   if(entry.status==='review'||!comparison(state,entry).matches)continue;
    try{state=api.apply(state,{id:entry.id,revision:state.revision,type:entry.type,payload:entry.payload,...epoch(entry)},entry.profile?'self-reported:'+entry.profile:'family-link',entry.at);}catch{}
   }
   return state;
@@ -74,6 +110,7 @@ function createExpenseLocalSync(options) {
    current.base=clone(fresh);current.context=clone(remote.context||current.context||{currency:'SGD',currencies:['SGD']});current.syncedAt=clock();
    current.entries=current.entries.filter(entry=>entry.resetEpoch===fresh.resetEpoch&&receipt(fresh,entry)!=='same');
    for(const entry of current.entries)if(receipt(fresh,entry)==='conflict'){entry.status='review';entry.error='conflict';}
+   for(const entry of current.entries)if(safeNewReview(fresh,entry)){entry.status='queued';entry.error=null;}
    return current;
   });
  }
@@ -87,8 +124,8 @@ function createExpenseLocalSync(options) {
   sending=true;phase='syncing';error=null;emit();
   const pulse=()=>{if(destroyed||!sending)return;renew().catch(()=>{});heartbeat=later(pulse,10000);heartbeat?.unref?.();};pulse();
   try{
-   const batch=record.entries.filter(e=>e.status!=='review').map(e=>e.id);
    const fresh=await remote.load();await adoptFresh(fresh);emit();
+   const batch=record.entries.filter(e=>e.status!=='review').map(e=>e.id);
    for(const id of batch){
     if(destroyed)break;record=await read();let entry=record.entries.find(e=>e.id===id);if(!entry||entry.status==='review')continue;
     if(record.lease?.owner!==owner)fail('busy');
@@ -97,7 +134,7 @@ function createExpenseLocalSync(options) {
      const found=receipt(base,entry);if(found==='same'){await adoptFresh(base);continue;}if(found==='conflict'){await markReview(id,'conflict');continue;}
      // Replaying a frozen uncertain request is safe only with its original bytes.
     }else{
-     if(footprint(base,entry.type,entry.payload)!==entry.baseline){await markReview(id,'stale');continue;}
+     if(!comparison(base,entry).matches){await markReview(id,'stale');continue;}
      const request={id:entry.id,revision:base.revision,type:entry.type,payload:clone(entry.payload),...epoch(entry)};
      try{api.apply(base,request,entry.profile?'self-reported:'+entry.profile:'family-link',entry.at);}catch(cause){await markReview(id,cause.message);continue;}
      await update(current=>{const next=current.entries.find(e=>e.id===id);if(next&&!next.attempt){next.attempt=request;next.status='sending';}return current;});entry=record.entries.find(e=>e.id===id);
@@ -109,7 +146,7 @@ function createExpenseLocalSync(options) {
      if(cause.message==='reset'){await adoptFresh(await remote.load());if(!record.entries.some(e=>e.id===id))continue;await markReview(id,'reset');continue;}
      if(cause.message==='stale'){
       const latest=await remote.load();await adoptFresh(latest);entry=record.entries.find(e=>e.id===id);if(!entry)continue;
-      if(footprint(record.base,entry.type,entry.payload)===entry.baseline){
+      if(comparison(record.base,entry).matches){
        // The server definitively rejected this revision. Safe target dependencies
        // permit one revision refresh; any later race waits for the next cycle.
        await update(current=>{const next=current.entries.find(e=>e.id===id);if(next){next.attempt={...next.attempt,revision:current.base.revision};next.status='sending';}return current;});entry=record.entries.find(e=>e.id===id);
@@ -155,7 +192,7 @@ function createExpenseLocalSync(options) {
    const prior=current.entries.find(entry=>entry.id===original.id);if(prior){if(prior.type!==original.type||!same(prior.payload,original.payload))fail('conflict');return current;}
    const source=settings.base||state;api.validate(source);if(source.tripId!==tripId)fail('invalid');
    if(source.resetEpoch!==state.resetEpoch||original.resetEpoch!==source.resetEpoch)fail('reset');
-   if(footprint(source,original.type,original.payload)!==footprint(state,original.type,original.payload))fail('stale');
+   if(!comparison(state,{type:original.type,payload:original.payload,baseline:footprint(source,original.type,original.payload)}).matches)fail('stale');
    const targetId=original.payload.id;
    if(current.entries.some(entry=>entry.attempt&&targetId&&(entry.payload.id===targetId||entry.payload.originalId===targetId)))fail('local_inflight');
    const rebased={...original,revision:state.revision};api.apply(state,rebased,chosen?'self-reported:'+chosen:'family-link',stamp);
@@ -188,7 +225,7 @@ function createExpenseLocalSync(options) {
  eventTarget.addEventListener?.('online',resume);eventTarget.addEventListener?.('focus',resume);eventTarget.document?.addEventListener?.('visibilitychange',visibility);
  const BC=options.BroadcastChannel===undefined?globalThis.BroadcastChannel:options.BroadcastChannel;
  try{if(BC){channel=new BC('emilie-expenses:'+namespace);channel.onmessage=async()=>{if(destroyed)return;try{record=await read();emit(false);schedule();}catch(cause){phase='unavailable';error=cause.message;emit(false);}};}}catch{}
- return {localFirst:true,get source(){return remote.source||'sheet';},load,save,syncNow,resolve,importDevice,subscribe(listener){listeners.add(listener);if(record)listener({state:clone(project(record)),status:status()});return ()=>listeners.delete(listener);},get status(){return clone(status());},get context(){return context();},get sharedState(){return record?.base?clone(record.base):null;},get pendingChanges(){return clone(record?.entries||[]);},destroy(){destroyed=true;clearTimer();if(heartbeat!==null)cancel(heartbeat);eventTarget.removeEventListener?.('online',resume);eventTarget.removeEventListener?.('focus',resume);eventTarget.document?.removeEventListener?.('visibilitychange',visibility);channel?.close();listeners.clear();}};
+ return {localFirst:true,get source(){return remote.source||'sheet';},load,save,syncNow,resolve,importDevice,subscribe(listener){listeners.add(listener);if(record)listener({state:clone(project(record)),status:status()});return ()=>listeners.delete(listener);},get status(){return clone(status());},get context(){return context();},get sharedState(){return record?.base?clone(record.base):null;},get pendingChanges(){return clone((record?.entries||[]).map(entry=>{if(entry.status!=='review'||!record?.base)return entry;const detail=entry.error==='conflict'?{reason:'request_conflict',fields:[]}:comparison(record.base,entry);return detail.matches?entry:{...entry,reviewDetails:{reason:detail.reason||'dependencies_changed',fields:detail.fields||[]}};}));},destroy(){destroyed=true;clearTimer();if(heartbeat!==null)cancel(heartbeat);eventTarget.removeEventListener?.('online',resume);eventTarget.removeEventListener?.('focus',resume);eventTarget.document?.removeEventListener?.('visibilitychange',visibility);channel?.close();listeners.clear();}};
 }
 createExpenseLocalSync.createStore=function(indexedDB,key){
  let opening;
