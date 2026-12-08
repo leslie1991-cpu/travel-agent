@@ -69,6 +69,14 @@ Quiz/vote acknowledgement and durable outbox rules remain in force.
 
 Perform each selected trip/scope as an authority change, not a source reset.
 
+The owner may first publish the reviewed Worker with the exact `TRAVEL_DB`
+binding while the verified database has no active service rows. Verify live
+discovery returns inactive scopes and existing legacy saves remain selected.
+This staging step does not import or activate histories; it keeps the source
+freeze window short. A missing binding must never be staged with the new client,
+because discovery deliberately fails closed. Continue with the complete writer
+inventory, freeze, drain and fresh final snapshot below before activation.
+
 1. Inventory every legacy write deployment, URL and routing alias, including
    separate and combined meal deployments and older still-accessible versions.
    Preserve raw backups and provenance outside Git. Inspect actual canonical
@@ -100,6 +108,8 @@ Perform each selected trip/scope as an authority change, not a source reset.
    the existing `go` Worker using the approved deployment flow. The management
    CLI neither binds nor deploys. Publish through the existing native Git route,
    then verify the actual served receipt, routes and discovery response.
+   When the inactive Worker was staged first, verify its existing exact binding
+   and active discovery instead; do not trigger a second build for activation.
 8. Verify intended real saves and exact read-back, including two devices,
    retries and pending outboxes. Do not fabricate personal scores, votes or
    expenses to claim a working migration. Retain before-images and receipts.
