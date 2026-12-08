@@ -70,7 +70,7 @@ const reloadBinding=template.slice(template.indexOf("  const reload=document.get
 for(const configured of [false,true]){
  let click,reloads=0,syncs=0;
  const control={addEventListener:(type,handler)=>{assert.equal(type,'click');click=handler;}};
- vm.runInNewContext(reloadBinding,{document:{getElementById:id=>{assert.equal(id,'reload-page');return control;}},lineIcon:()=>'',location:{reload:()=>reloads++},tripFeedContext:()=>configured?{}:null,syncScheduleDrafts:()=>syncs++,updateScheduleDraftStatus(){}});
+ vm.runInNewContext(reloadBinding,{document:{getElementById:id=>{assert.equal(id,'reload-page');return control;}},lineIcon:()=>'',location:{reload:()=>reloads++},view:'day',expenseController:null,tripFeedContext:()=>configured?{}:null,syncScheduleDrafts:()=>syncs++,updateScheduleDraftStatus(){}});
  assert.equal(typeof click,'function');click();assert.equal(syncs,1,'Refresh uses the draft coordinator for either source mode');assert.equal(reloads,0,'Refresh must not discard local edits by reloading');
 }
 
