@@ -27,6 +27,45 @@ function routedBackend(){
 }
 async function test(name,run){try{await run();passed++;}catch(error){error.message=name+': '+error.message;throw error;}}
 (async()=>{
+await test('unchanged background checks stay saved and emit no repeated status or ledger event',async()=>{
+ let broadcasts=0;class Channel{postMessage(){broadcasts++;}close(){}}
+ const f=fixture({BroadcastChannel:Channel}),events=[];try{await f.client.load();f.client.subscribe(event=>events.push(event));assert.equal(events.length,1,'Each subscription receives its initial saved state');events.length=0;broadcasts=0;const syncedAt=f.client.status.syncedAt;
+  for(let i=0;i<3;i++){await f.clock.tick(1000);await f.client.syncNow();assert.equal(f.client.status.phase,'saved');}
+  assert.deepEqual(events,[]);assert.equal(broadcasts,0);assert.equal(f.client.status.syncedAt,syncedAt);assert.equal(f.remote.calls.filter(c=>c.method==='GET').length,4);assert.equal(f.remote.calls.filter(c=>c.method==='POST').length,0);
+  f.remote.external(expense('other-device'));await f.client.syncNow();assert.equal(events.length,1);assert.equal(events[0].status.phase,'saved');assert.equal(events[0].state.expenses[0].id,'other-device');
+  events.length=0;await f.client.save(expense('real-change',(await f.client.load()).revision));await f.client.syncNow();assert.ok(events.some(e=>e.status.phase==='device'));assert.ok(events.some(e=>e.status.phase==='syncing'));assert.equal(events.at(-1).status.phase,'saved');
+ }finally{f.client.destroy();}
+});
+await test('empty queue does not announce device-only state when another tab owns the sender lease',async()=>{
+ const f=fixture(),events=[];try{await f.client.load();f.client.subscribe(event=>events.push(event));events.length=0;
+  const store=create.createStore(f.indexedDB,tripId+'|'+new URL(endpoint).toString());await store.update(record=>{record.lease={owner:'other-tab',until:f.clock.now()+60000};return record;});
+  await f.client.syncNow();assert.equal(f.client.status.phase,'saved');assert.deepEqual(events,[]);
+  f.remote.external(expense('lease-external'));await f.client.syncNow();assert.equal(events.length,1);assert.equal(events[0].state.expenses[0].id,'lease-external');assert.equal(events[0].status.phase,'saved');
+  assert.equal((await store.read()).lease.owner,'other-tab','Read-only poll does not renew or release another sender lease');
+ }finally{f.client.destroy();}
+});
+await test('empty failed reads stay offline without saved pulses and recover once',async()=>{
+ const f=fixture(),events=[];try{await f.client.load();f.client.subscribe(event=>events.push(event));events.length=0;const syncedAt=f.client.status.syncedAt;f.remote.failRead=true;
+  await f.client.syncNow();assert.deepEqual(events.map(e=>e.status.phase),['offline']);assert.equal(events[0].status.error,'ledger');events.length=0;
+  for(let i=0;i<3;i++){await f.clock.tick(1000);await f.client.syncNow();}assert.deepEqual(events,[]);assert.equal(f.client.status.syncedAt,syncedAt);
+  f.remote.failRead=false;await f.client.syncNow();assert.deepEqual(events.map(e=>e.status.phase),['saved']);assert.equal(f.client.status.error,null);assert.equal(f.client.status.syncedAt,syncedAt);
+ }finally{f.client.destroy();}
+});
+await test('explicit offline polls remain honest and local storage failures are not hidden',async()=>{
+ let online=true;const f=fixture({online:()=>online}),events=[];try{await f.client.load();f.client.subscribe(e=>events.push(e));events.length=0;online=false;await f.client.syncNow();await f.client.syncNow();assert.deepEqual(events.map(e=>e.status.phase),['offline']);online=true;await f.client.syncNow();assert.deepEqual(events.map(e=>e.status.phase),['offline','saved']);}finally{f.client.destroy();}
+ let row=null,failRead=false;const g=fixture({store:{read:async()=>{if(failRead)throw Error('local_storage_unavailable');return clone(row);},update:async f=>{row=f(clone(row));return clone(row);}}});try{await g.client.load();failRead=true;await g.client.syncNow();assert.equal(g.client.status.phase,'unavailable');assert.equal(g.client.status.error,'local_storage_unavailable');}finally{g.client.destroy();}
+});
+await test('local save during an empty poll is durable immediately and automatically sent once',async()=>{
+ const f=fixture({debounceMs:undefined}),events=[];let release;try{await f.client.load();f.client.subscribe(e=>events.push(e));events.length=0;const originalLoad=f.remote.load;f.remote.load=()=>new Promise(resolve=>{release=()=>resolve(f.remote.state);});const poll=f.client.syncNow();await until(()=>Boolean(release));
+  const request=expense('during-empty-poll');await f.client.save(request);assert.equal(events.at(-1).status.phase,'device');assert.equal(events.at(-1).status.pending,1);const store=create.createStore(f.indexedDB,tripId+'|'+new URL(endpoint).toString());assert.equal((await store.read()).entries[0].id,request.id);
+  await f.clock.tick(0);assert.equal(f.remote.calls.filter(c=>c.method==='POST').length,0);f.remote.load=originalLoad;release();await poll;await f.clock.tick(0);await until(()=>f.client.status.pending===0);const posts=f.remote.calls.filter(c=>c.method==='POST');assert.equal(posts.length,1);assert.equal(posts[0].request.id,request.id);assert.equal(f.remote.state.requests.filter(r=>r.id===request.id).length,1);assert.ok(events.some(e=>e.status.phase==='syncing'));assert.equal(events.at(-1).status.phase,'saved');
+ }finally{release?.();f.client.destroy();}
+});
+await test('empty read recovery waits for success and source or context changes notify once',async()=>{
+ const f=fixture(),events=[];let release;try{await f.client.load();f.remote.failRead=true;await f.client.syncNow();f.client.subscribe(e=>events.push(e));events.length=0;const originalLoad=f.remote.load;f.remote.load=()=>new Promise(resolve=>{release=()=>resolve(f.remote.state);});const poll=f.client.syncNow();await until(()=>Boolean(release));assert.equal(f.client.status.phase,'offline');assert.deepEqual(events,[]);release();await poll;assert.deepEqual(events.map(e=>e.status.phase),['saved']);f.remote.load=originalLoad;f.remote.failRead=false;
+  events.length=0;f.remote.source='app';await f.client.syncNow();assert.equal(events.length,1);events.length=0;await f.client.syncNow();assert.deepEqual(events,[]);f.remote.context.currencies.push('USD');await f.client.syncNow();assert.equal(events.length,1);
+ }finally{release?.();f.client.destroy();}
+});
 await test('default automatic sharing starts immediately after the durable device save',async()=>{const f=fixture({debounceMs:undefined});try{await f.client.load();await f.client.save(expense('immediate'));assert.equal(f.client.status.pending,1);assert.equal(f.remote.calls.filter(c=>c.method==='POST').length,0,'Save acknowledges device durability before network work');await f.clock.tick(0);await until(()=>f.client.status.pending===0);assert.equal(f.remote.state.expenses.length,1);}finally{f.client.destroy();}});
 await test('two devices discard pre-reset queues and never resurrect offline or uncertain expenses',async()=>{
  const remote=backend(),first=fixture({remote}),second=fixture({remote});try{

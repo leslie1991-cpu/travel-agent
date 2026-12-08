@@ -12,7 +12,7 @@ function createExpenseLocalSync(options) {
  const owner=options.ownerId||globalThis.crypto?.randomUUID?.()||('device_'+Math.random().toString(36).slice(2)),leaseMs=60000;
  const eventTarget=options.eventTarget||globalThis,listeners=new Set();
  let record=null,phase='loading',error=null,sending=false,destroyed=false,boot=null,job=null,timer=null,heartbeat=null,retries=0,retryNotBefore=0,forceAgain=false;
- let channel=null;
+ let channel=null,lastEmission=null;
  const empty=()=>({v:1,key:namespace,tripId,base:null,context:null,entries:[],lease:null,syncedAt:null});
  function validate(value){
   if(!value||value.v!==1||value.key!==namespace||value.tripId!==tripId||!Array.isArray(value.entries)||value.entries.length>1000)fail('local_storage_invalid');
@@ -85,11 +85,11 @@ function createExpenseLocalSync(options) {
  }
  function status(){
   const entries=record?.entries||[];let current=phase;
-  if(entries.some(e=>e.status==='review'))current='review';else if(sending)current='syncing';else if(entries.length&&current!=='offline'&&current!=='unavailable')current='device';else if(!entries.length&&record?.base&&current!=='offline'&&current!=='unavailable'&&current!=='loading')current='saved';
+  if(entries.some(e=>e.status==='review'))current='review';else if(sending&&entries.length)current='syncing';else if(entries.length&&current!=='offline'&&current!=='unavailable')current='device';else if(!entries.length&&record?.base&&current!=='offline'&&current!=='unavailable'&&current!=='loading')current='saved';
   return {phase:current,pending:entries.length,error,syncedAt:record?.syncedAt||null};
  }
  function emit(broadcast=true){
-  if(destroyed)return;const value={state:record?project(record):null,status:status()};for(const listener of listeners){try{listener(clone(value));}catch{}}
+  if(destroyed)return;const value={state:record?project(record):null,status:status()},signature=JSON.stringify({value,context:record?.context,source:remote.source||'sheet'});if(signature===lastEmission)return;lastEmission=signature;for(const listener of listeners){try{listener(clone(value));}catch{}}
   if(broadcast)try{channel?.postMessage({changed:true});}catch{}
  }
  function clearTimer(){if(timer!==null){cancel(timer);timer=null;}}
@@ -107,7 +107,9 @@ function createExpenseLocalSync(options) {
   api.validate(fresh);if(fresh.tripId!==tripId)fail('invalid');
   await update(current=>{
    if(current.base&&(fresh.revision<current.base.revision||(fresh.resetEpoch??0)<(current.base.resetEpoch??0)))return current;
-   current.base=clone(fresh);current.context=clone(remote.context||current.context||{currency:'SGD',currencies:['SGD']});current.syncedAt=clock();
+   const nextContext=remote.context||current.context||{currency:'SGD',currencies:['SGD']};
+   if(!same(current.base,fresh)||!same(current.context,nextContext)||current.syncedAt===null)current.syncedAt=clock();
+   current.base=clone(fresh);current.context=clone(nextContext);
    current.entries=current.entries.filter(entry=>entry.resetEpoch===fresh.resetEpoch&&receipt(fresh,entry)!=='same');
    for(const entry of current.entries)if(receipt(fresh,entry)==='conflict'){entry.status='review';entry.error='conflict';}
    for(const entry of current.entries)if(safeNewReview(fresh,entry)){entry.status='queued';entry.error=null;}
@@ -118,9 +120,26 @@ function createExpenseLocalSync(options) {
  async function renew(){await update(current=>{if(current.lease?.owner===owner)current.lease.until=clock()+leaseMs;return current;});}
  async function release(){await update(current=>{if(current.lease?.owner===owner)current.lease=null;return current;});}
  async function markReview(id,code){await update(current=>{const entry=current.entries.find(e=>e.id===id);if(entry){entry.status='review';entry.error=code;entry.attempt=null;}return current;});phase='review';error=code;emit();}
+ async function pollEmpty(){
+  try{
+   await adoptFresh(await remote.load());
+   phase=record.entries.some(entry=>entry.status==='review')?'review':record.entries.length?'device':'saved';error=phase==='review'?record.entries.find(entry=>entry.status==='review')?.error:null;retries=0;retryNotBefore=0;
+  }catch(cause){phase=/^local_storage_/.test(cause.message)?'unavailable':'offline';error=cause.message;}
+  emit();schedule();
+ }
  async function processBatch(){
   if(options.online?.()===false||eventTarget.navigator?.onLine===false){phase='offline';error='offline';emit();return;}
-  if(!await acquire()){phase='device';record=await read();emit(false);arm(3000);return;}
+  // Polls only read shared state. A sender lease must not turn an empty
+  // queue into a local save, prevent fresh reads, or clear a prior read error.
+  try{record=await read();}catch(cause){phase='unavailable';error=cause.message;emit();return;}
+  if(!record.entries.length){await pollEmpty();return;}
+  try{
+   if(!await acquire()){
+    record=await read();if(!record.entries.length){await pollEmpty();return;}
+    if(phase!=='offline'&&phase!=='unavailable'){phase='device';error=null;}
+    emit(false);arm(3000);return;
+   }
+  }catch(cause){phase='unavailable';error=cause.message;emit();return;}
   sending=true;phase='syncing';error=null;emit();
   const pulse=()=>{if(destroyed||!sending)return;renew().catch(()=>{});heartbeat=later(pulse,10000);heartbeat?.unref?.();};pulse();
   try{
