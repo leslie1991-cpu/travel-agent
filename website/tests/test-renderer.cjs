@@ -1651,12 +1651,12 @@ function checkTimelineIcons() {
 }
 
 function checkTravelAtlasAbout() {
-  for (const language of ['en', 'zh-Hans']) {
-    const panel = { innerHTML: '' }, menu = { open: true }, visibility = {};
+  for (const language of ['en', 'zh-Hans']) for (const appearanceChoice of ['system', 'dark', 'light']) {
+    const panel = { innerHTML: '', addEventListener() {} }, menu = { open: true }, visibility = {};
     let selected, credits = 0;
-    const ctx = renderer(['travelAtlas', 'about', 'snapshotAge', 'snapshotAgeMarkup'], {
+    const ctx = renderer(['travelAtlas', 'appearanceControls', 'about', 'snapshotAge', 'snapshotAgeMarkup'], {
       document: { documentElement: { lang: language }, getElementById: () => menu },
-      panel, todayPanel: visibility, dateNav: {}, dayHeading: {}, map: null,
+      panel, appearanceChoice, todayPanel: visibility, dateNav: {}, dayHeading: {}, map: null,
       snapshotDate: '2099-01-01', snapshotVersion: 'synthetic-preview', sourceVerifiedAt: null,
       activeTrip: { timezone: 'UTC' }, window: { scrollTo() {} },
       feedStatus: () => '', selectView: value => { selected = value; }, renderPhotoCredits: () => { credits++; }, renderAtlasStats() {}, mountAtlasExplore() {}
@@ -1666,6 +1666,11 @@ function checkTravelAtlasAbout() {
     assert.equal(menu.open, false);
     assert.equal(visibility.hidden, true);
     assert.equal(credits, 1, 'Existing image credits remain available');
+    assert.match(panel.innerHTML, /role="group" aria-labelledby="appearance-label"/, 'About retains its accessible appearance selector');
+    assert.equal((panel.innerHTML.match(/data-appearance-choice=/g) ?? []).length, 3, 'Render the actual three-choice helper');
+    assert.match(panel.innerHTML, new RegExp('data-appearance-choice="' + appearanceChoice + '" aria-pressed="true"'), 'Retain the selected appearance');
+    assert.equal((panel.innerHTML.match(/aria-pressed="false"/g) ?? []).length, 2);
+    assert.match(panel.innerHTML, language === 'en' ? />System<.*>Dark<.*>Light</ : />跟随系统<.*>深色<.*>浅色</, 'All choices use the current language');
     assert.match(panel.innerHTML, /id="snapshot-date"/, 'Source refresh status remains available');
     assert.match(panel.innerHTML, /id="photo-credits"/, 'Existing license disclosure remains');
     const code = language === 'en' ? 'en' : 'zh';
