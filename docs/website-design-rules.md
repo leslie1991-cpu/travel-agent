@@ -93,9 +93,13 @@ Leslie’s accepted design outlook, consolidated from the 7 December review:
 - Prefer compact natural-height cards, fewer lines and useful inline information.
   Equalize presentation through concise copy; never add fixed height, empty rows
   or oversized padding to make every card as tall as the longest.
-- Align attraction headings with photo tops. Keep muted red skip/restore, amber
-  edit and sage expand controls at the top right, with clear symbols and labels.
-  Whole summaries/photos/subtitles expand; nested controls remain independent.
+- Align attraction headings with photo tops. Use Leslie’s selected “Tinted
+  outline” controls (8 December2026): 24px rounded squares with a 6px radius,
+  transparent backgrounds and 12px symbols at every viewport width. Keep muted
+  red skip/restore, amber edit and sage expand outlines/glyphs at the top right,
+  with accessible names and visible keyboard focus. This supersedes the filled
+  traffic-light circles. Whole summaries/photos/subtitles expand; nested
+  controls remain independent. Preserve the existing compact card height.
 - Use one-line attraction headings and genuinely concise one-line subtitles.
   Full source names/details stay accessible. Ellipsis is a last width fallback;
   never shrink type or hide booking/closure constraints to force a fit.

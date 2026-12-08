@@ -1,3 +1,104 @@
+## Approved tinted controls — release active, 8 December 2026
+
+Leslie selected mockup7 tinted outlines, then explicitly said apply and deploy. This supersedes the mockup-choice publication hold below. Apply24px rounded-square transparent controls with muted red/amber/sage outlines and glyphs,12px icons, preserving natural card height. Both trips/languages/themes share the component. Root owns integration, fresh livefeed build, nativeCloudflare publication and actual live verification; localmockups stay excluded. Production is still e37a31b until confirmed otherwise.
+
+D1 is a separate gated lane: owner reviewed docs/travel-d1-sync.md from handedoff51e4a4e on feat/trip-d1-sync; preserve main UI/source work and never merge oldPR15. Private final-handoff now references newer ea37f874…/PR16 with159CI files; verify that exact candidate/review before activation. The DB remains schema-only/unbound/unactivated per producer; root has performed no D1 import, freeze or binding. Final import must follow actual complete legacy result-writer inventory/freeze/drain and a new complete snapshot, never overwrite current values with earlier observations. Tinted UI publication does not activate D1.
+
+## Current owner state — 8 December 2026, 06:24 SGT
+
+Eight local quieter-control mockups delivered: http://127.0.0.1:8082/mockups/attraction-controls.html and /mockups/attraction-controls-sheet.png.32DOM journeys passed across8variants,EN/ZH,light/dark. Static AppKit design sheet inspected; browser geometry remains policy-blocked. Await Leslie’s chosen treatment; do not deploy the rejected large controls or publish mockups. Production remains e37a31b5691a1e1377fd5b4b23e64ce9579618ca; reviewed local app candidate remains a6181f20055532657419f85711e65e6008480fa9. No push/deploy performed.
+
+Source correction complete: China118 exact cells plus earlierChina128/Japan72 verified; existing120Media records,8history records and protections preserved. Accepted China source fdb997d18d227f7930f2c1460c86adb212c2225846a7d965ccdbe0b205baac93, manifest d05a23936877b35a39a647053a923d1915e27230cc9264c64c77ed3533803a54. Registry E3,owner/feed pins exact; original editor gates OPEN. Normal owner96/family97/feed77 active; both original divergent projectHEADs restored exactly, actual repair-restored.json/review-restored.json receipts confirm. A stale postrestore API assertion was classified by fresh GET as already-restored before the resumable final verifier completed; no source replay. Chat2 clear4666891b… at final check.
+
+Next: integrate selected quieter controls, proportionate verification, fresh build from livefeed and nativeCloudflare publication under existing authorization after design choice; exclude localmockups. Final exact-cell and lifecycle evidence: website/.private/design-media-repair-20261208/corrective-source-receipt.md and final-correction-lifecycle-verification.json; original200-cell receipt remains design-final-20261207/bilingualsource-change-receipt.md.
+
+## Eight quieter-control mockups ready — 8 December 2026
+
+Local review: http://127.0.0.1:8082/mockups/attraction-controls.html ; static design sheet: /mockups/attraction-controls-sheet.png. Eight variations share the same natural compact card geometry,24px hit areas,one-line title/subtitle and top-right actions. Quiet outline, paper circles, tiny traffic cues, sage capsule, warm stone, glyphs only, tinted outline and ink/sage. EN/ZH and light/dark;32DOM interactions passed, no network or storage writes. Static sheet rendered directly with AppKit; not a browser screenshot. Actual browser geometry remains device-policy blocked. Files are untracked local mockups, not released application code.
+
+User says existing filled circles are too large and attention seeking. Hold website publication for this new choice; deployed app remains e37a31b, local reviewed code a6181f2. No push. Normal source cleanup has actual final Registry+owner+feed pins AFTER and fresh exact feed receipt verified; original writer gates reopened HTTP200 at22:21UTC with physical/history/protections unchanged. Exact normal owner96/feed77 +originalHEAD restoration is now running. Fresh release build/live verification remain pending until final chosen control treatment is integrated.
+
+## New control mockups requested — 8 December 2026
+
+Leslie finds the current attraction buttons too large and attention seeking, and requests5–10 alternative layout/colour mockups. Root is preparing8 options in the existing local8082 mockup page, keeping the compact card height. Website deployment is held for this new design choice; no production push. Complete the already accepted source correction final bindings, reopen original writer gates, and restore normal owner96/feed77 plus original HEADs; do not strand maintenance gates while waiting for a design decision. Current actual Registry final pin is written; owner rebind is running. Source and history/protection verification remain valid. New mockups stay local/untracked, excluded from release.
+
+## China corrected source accepted — 8 December 2026, 06:14 SGT
+
+Actual atomic118-cell correction saved and matched complete physical AFTER; independent exact-cell verifier passed. China trusted feed accepted manifest d05a23936877b35a39a647053a923d1915e27230cc9264c64c77ed3533803a54 and source fdb997d18d227f7930f2c1460c86adb212c2225846a7d965ccdbe0b205baac93 through existing reviewed migration validator. All120 original image records,8history records and all protections preserved; new image is a separate retained identity. Private exact addresses: website/.private/design-media-repair-20261208/corrective-source-receipt.md (original200-cell receipt remains separate).
+
+Fresh actual trusted-state readback is ready for independent proof; next sequential writes are Registry Service routes!E3 final manifest pin, owner TABLE_TRIPS pin, then restore original editor gate properties after final feed readback. Writers remain temporarily closed. Root owns these writes and normal96/77 service+originalHEAD restoration. Website still old e37a31b; native release has not started.
+
+## Design release checkpoint — 8 December 2026, 06:09 SGT
+
+Production remains e37a31b5691a1e1377fd5b4b23e64ce9579618ca; reviewed code a6181f20055532657419f85711e65e6008480fa9 is local. Fresh owner/feed inspections completed and temporary inspection helpers restored exactly to normal96/77 and original HEADs. Corrective source plan5510ec9a… (118 cells,108 ranges, China Plan/Attractions/Media/Source layout) is independently reviewed against fresh physical/source/Registry/history/protection captures. It restores the original Media identity and credits, adds a separate photo identity and six manifest bindings, retaining131 layout rows. No itinerary scheduling, booking or finance changes.
+
+Root installed exact reviewed temporary source helper99 and feed review helper80; private approval installation and gate closure are running. Source correction and feed acceptance are not yet claimed. Root owns sequential mutations; release_inputs and asset_inventory independently verify receipts. The only permanent asset-inventory activation remains normal owner96/family97/feed77. All earlier expired helpers remain unused. Chat2 clear4666891b… at freeze. Native Cloudflare release follows actual accepted source, restored normal services and fresh build verification. Browser geometry remains policy-blocked.
+
+## Design release continuation — 8 December2026, active
+
+Website remains e37a31b5691a1e1377fd5b4b23e64ce9579618ca; local reviewed
+codecandidate a6181f20055532657419f85711e65e6008480fa9 is not deployed.
+Explicit deploy authorization persists. Execution was interrupted across an
+eight-hour wall-clock jump; no unattendedprogress claim is made. Expired13:xx
+nonces must not be replayed or retimestamped.
+
+Permanent single-asset inventory patches completed: normalowner96/family97/feed77;
+exactoriginalprojectHEADs preserved. Familyactivationreceipt confirms97 at13:48.
+Read-only/reviewhelper78 temporarily remains onfeed; rootrestore77+HEAD is
+running(session83996). Postassetownerinspectionprepared13:48 was NEVERinstalled
+and is expired. No118cell Media/manifest correction, privateapprovalfile write,
+feedacceptance or Registry/ownerpin changes have occurred. The earlier200source
+cells remain verified; Chinafeed stillretains its last acceptedstate.
+
+Freshprivate lanes: design-owner-20261208, design-feed-20261208,
+design-media-repair-20261208. Mainexecutesnewnonce stages only; independent
+reviewers recheck exactsource/config/physical/history/protection/approvalbindings.
+Reuse reviewed code and actualassetactivationreceipts; do not repeatinventory
+activation, setup, oldmigrations or historicalrecovery. Finishcorrective source
+acceptance, restorewriters+normalservices, freshfeedbuild, nativeCloudflarepush,
+liveverification, then localdocumentationreceipt. Chat2 remains checkpointed
+through its existingchecker beforewrites/finalreply.
+
+## Design batch source acceptance — 7 December2026, active
+
+Running checkpoint13:40UTC: fresh captures completed and normal owner82/feed63
+plus both original divergentHEADs restored exactly. Actual trustedfeedstate
+source4ca86ccc…/manifesta30cef…/root+derivedpina30cef… remains intact. Owner
+physical paired capture13:32:21 is in design-repair-inspection-20261207.
+Deployed normal bundles reject the new localasset because embeddedinventories
+predate it. Asset_inventory owns precise additive inventory/probe patch candidates
+for owner/family/feed in design-asset-inventory-20261207; no normalcodeactivation
+yet. New source correction118cells/108ranges and approvedreview remain local in
+design-media-repair-20261207; no repair writes yet. Earlier currentcompile
+observation failed on that exactmissingasset, not missingaccess or corruptedstate.
+
+Codecandidate a6181f20055532657419f85711e65e6008480fa9 is reviewed locally;
+production remains e37a31b5691a1e1377fd5b4b23e64ce9579618ca. Explicit deploy
+authorization remains active. Clean Node24/dependencies and148 regressions plus
+release wrapper passed at7ded94b; later expense-copy cleanup passed139
+DOM workflows independently and in the clean worktree. No new push yet.
+
+China128 and Japan72 exact Sheet cells are applied and read back, with full
+original guide prose retained, all clocks/bookings/finance/history/protections
+unchanged. CN RPC reported an after-write sparse-array prediction mismatch;
+independent postinspection reconciled precisely Stays!P8 empty-string versus
+JS hole, without repeat write. Both temporary owner helpers are restored to
+normal82 and original divergent project HEAD exactly. Exact200cells and source
+receipts: website/.private/design-final-20261207/bilingualsource-change-receipt.md.
+
+Japan livefeed accepted. China livefeed correctly rejected five destructive
+comparison classifications (journey copy and replaced photo/gallery) and immutable
+existingMedia changes. Earlier source review did not exercise trusted feed
+acceptance; its schema/physical proof was insufficient. Do not reset baseline
+or weaken media guards. Active repair: restore originalMedia row, append new
+photo identity and additive reviewed binding; prepare exact digest-bound review
+against trusted feed baseline using existing source-acceptance contracts. Main
+owns mutations; release_inputs owns private candidate, trip_design_review owns
+separate private feed inspection/review helper. No historical migration replay.
+Deployment waits for this bounded source repair and actualfeed acceptance.
+Browser geometry remains device-policy blocked; DOM checks are not visual fit.
+Chat2 clean4666891b… at latest checkpoint.
+
 ## Frozen design source batch — 7 December2026
 
 Independent review approved exact China128-cell plan96ebfafe… and Japan72-cell

@@ -5,11 +5,17 @@ prepared bilingual visitor content, optional alternatives, closure/booking cavea
 images, links and source fields. This is presentation, not a content rewrite.
 
 The closed attraction card uses the approved compact layout (Leslie,
-7 December2026): photo and heading align at the top, with muted red skip/restore,
-amber edit and sage expand controls at the top right. Controls retain symbols,
-accessible names and keyboard focus. Edit/skip require existing source support;
-green expansion works independently. Confirmed/fixed records retain protection.
-A card with no useful extra content has no expand action.
+7 December2026), with the selected “Tinted outline” controls (8 December2026):
+photo and heading align at the top, with muted red skip/restore, amber edit and
+sage expand controls at the top right. Controls are 24px rounded squares at every
+width, with a 6px radius, transparent backgrounds and 12px symbols; they replace
+the earlier filled traffic-light circles. Retain accessible names and keyboard
+focus. Reserve heading space only: 88px for three controls, 60px for two and 32px
+for one. Keep the existing card height and thumbnail size. The light/dark palette
+is defined in the [style guide](../website/STYLE-GUIDE.md#typography).
+Edit/skip require existing source support; sage expansion works independently.
+Confirmed/fixed records retain protection. A card with no useful extra content
+has no expand action.
 
 Keep headings on one line, with standalone English “and” displayed as “&”. Use
 ellipsis if needed, retaining the complete canonical name accessibly and in the
@@ -20,7 +26,7 @@ general wrapping rule. Keep readable shared typography, natural compact height
 and existing thumbnail size; do not reserve blank text rows, fix a card height
 or enlarge all cards to the tallest one. Duration sits below the description.
 
-The native summary/photo/subtitle toggles expansion, as does the green button.
+The native summary/photo/subtitle toggles expansion, as does the sage button.
 Edit/skip remain sibling controls, and links/forms/nested disclosures keep their
 own actions. Ordinary planning notes belong inside Visit details. Preserve
 prominent actionable closure warnings. On opening, show compact reading sections

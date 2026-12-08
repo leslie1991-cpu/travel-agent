@@ -32,11 +32,21 @@ line when it fits naturally; retain wrapping on narrow screens.
 
 Attraction cards follow the [approved compact attraction contract](../docs/attraction-guide-standard.md):
 one-line heading (“and” → “&”), concise one-line subtitle, natural height and
-muted red/amber/sage actions at the top right. Source-gated skip/edit stay outside
-the native summary; green expansion and card tapping operate the same disclosure.
+the selected “Tinted outline” actions at the top right (Leslie, 8 December2026).
+Use 24px rounded-square controls at all widths, a 6px radius, transparent
+backgrounds, 12px symbols and 4px gaps. These replace the filled traffic-light
+circles. Reserve 88/60/32px beside the heading for three/two/one controls, without
+adding card height. Source-gated skip/edit stay outside
+the native summary; sage expansion and card tapping operate the same disclosure.
 Duration follows the description. This specific layout supersedes the older
 subtitle-chevron rule above for attractions only. Keep full names accessible and
 preserve all detailed/source copy. Never equalize cards by making them taller.
+
+| Attraction control | Light border / symbol | Dark border / symbol |
+| --- | --- | --- |
+| Skip / restore | `#d7b6af` / `#936b63` | `#84675f` / `#d1ada3` |
+| Edit time | `#d5c49c` / `#8a784b` | `#81744e` / `#c7ba8c` |
+| Expand / collapse | `#b4c7af` / `#647f5e` | `#627a58` / `#b0c5a4` |
 
 Text-only editable timeline cards keep their pencil/skip and disclosure alongside
 the title and duration, with reserved control space and natural title wrapping.

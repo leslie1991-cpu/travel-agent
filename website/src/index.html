@@ -572,9 +572,9 @@
 
  /* Approved compact attraction layout: no fixed height or reserved copy rows. */
  .attraction-style>.timed-stop-card>summary,.attraction-style>.timed-stop-card>.timed-stop-header{align-items:flex-start}
- .attraction-style .stop-heading{padding-inline-end:100px;min-height:0;display:block}
- .attraction-style:has(>.schedule-stop-tools>button:only-child) .stop-heading{padding-inline-end:36px}
- .attraction-style:has(>.schedule-stop-tools>button:first-child:nth-last-child(2)) .stop-heading{padding-inline-end:68px}
+ .attraction-style .stop-heading{padding-inline-end:88px;min-height:0;display:block}
+ .attraction-style:has(>.schedule-stop-tools>button:only-child) .stop-heading{padding-inline-end:32px}
+ .attraction-style:has(>.schedule-stop-tools>button:first-child:nth-last-child(2)) .stop-heading{padding-inline-end:60px}
  .attraction-style .stop-heading>h3{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .attraction-style:not(:has(>.schedule-stop-tools)) .stop-heading{padding-inline-end:0}
  .attraction-style .stop-caption{display:block}
@@ -582,15 +582,18 @@
  .attraction-style>.timed-stop-card[open] .stop-description{white-space:normal;overflow:visible}
  .attraction-style .stop-duration{margin-top:4px}
  .attraction-style>.schedule-stop-tools{top:.6rem;right:.6rem;gap:4px}
- .attraction-style .schedule-stop-action{width:28px;min-width:28px;height:28px;min-height:28px;border:1px solid #847e70;color:#273129}
- .attraction-style [data-schedule-intent=skip],.attraction-style [data-schedule-intent=restore]{background:#dfb3ad}
- .attraction-style [data-schedule-intent=time]{background:#dfc791}
- .attraction-style [data-attraction-expand]{background:#abc5a8}
+ .attraction-style .schedule-stop-action{width:24px;min-width:24px;height:24px;min-height:24px;border:1px solid transparent;border-radius:6px;background:transparent}
+ .attraction-style .schedule-stop-action svg{width:12px;height:12px}
+ .attraction-style [data-schedule-intent=skip],.attraction-style [data-schedule-intent=restore]{border-color:#d7b6af;color:#936b63}
+ .attraction-style [data-schedule-intent=time]{border-color:#d5c49c;color:#8a784b}
+ .attraction-style [data-attraction-expand]{border-color:#b4c7af;color:#647f5e}
+ [data-theme=dark] .attraction-style [data-schedule-intent=skip],[data-theme=dark] .attraction-style [data-schedule-intent=restore]{border-color:#84675f;color:#d1ada3}
+ [data-theme=dark] .attraction-style [data-schedule-intent=time]{border-color:#81744e;color:#c7ba8c}
+ [data-theme=dark] .attraction-style [data-attraction-expand]{border-color:#627a58;color:#b0c5a4}
  .attraction-style:has(>.timed-stop-card[open]) [data-attraction-expand]{transform:rotate(180deg)}
- .attraction-style .schedule-stop-action:hover{filter:brightness(.94)}
+ .attraction-style .schedule-stop-action:hover{background:transparent;filter:brightness(.94)}
  .attraction-style .schedule-stop-action:focus-visible{outline-offset:2px}
  .attraction-style .timed-stop-body{border-top:0}
- @media(max-width:480px){.attraction-style .schedule-stop-action{width:24px;min-width:24px;height:24px;min-height:24px}.attraction-style .stop-heading{padding-inline-end:88px}.attraction-style:has(>.schedule-stop-tools>button:first-child:nth-last-child(2)) .stop-heading{padding-inline-end:60px}.attraction-style:has(>.schedule-stop-tools>button:only-child) .stop-heading{padding-inline-end:32px}}
  .schedule-skipped-card{border-style:dotted}
  .schedule-skipped-card>.timed-stop-card{opacity:.65}
  .skipped-stop{border-style:dotted}.schedule-reference{font-size:var(--text-support);color:var(--muted)}
