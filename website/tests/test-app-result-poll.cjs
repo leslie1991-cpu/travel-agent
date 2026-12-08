@@ -1,13 +1,13 @@
 // Virtual ticks exercise automatic results refresh without real timers or writes.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),source=html.slice(html.indexOf('let appResultPollJob='),html.indexOf('function snapshotAge('));
-assert.match(html,/setInterval\(\(\)=>pollAppResults\(\),5000\)/);
+assert.match(html,/setInterval\(\(\)=>pollAppResults\(\),1000\)/);
 assert.match(html,/setInterval\(\(\)=>refreshSharedData\(\),60000\)/,'Existing content refresh remains independent');
 let passed=0;
 async function test(name,run){try{await run();passed++;}catch(error){error.message=name+': '+error.message;throw error;}}
 function fixture(){
  const active=new Set(),calls=[],dialog={open:false},days=[{date:'2099-01-01'},{date:'2099-01-02'}],route=Object.fromEntries(days.map(day=>[day.date,{lunch:{meal:'lunch',id:day.date+'-lunch'},dinner:{meal:'dinner',id:day.date+'-dinner'}}]));
- const context=vm.createContext({Promise,document:{hidden:false,getElementById:id=>id==='trip-quiz-dialog'?dialog:null},activeTrip:{key:'example'},view:'overview',trip:days,selectedDay:0,tripData:{sections:{route}},appSyncState:()=>({active}),expenseController:{refreshShared:async()=>{calls.push('expenses');}},quizSyncRefresh:async()=>{calls.push('quiz');},syncDinnerVotes:async(meal,date)=>{calls.push(meal.meal+':'+date);},refreshSharedData(){throw Error('The5s poll must never refresh Google trip content');},fetch(){throw Error('Unexpected direct fetch from poll');}});vm.runInContext(source,context);
+ const context=vm.createContext({Promise,document:{hidden:false,getElementById:id=>id==='trip-quiz-dialog'?dialog:null},activeTrip:{key:'example'},view:'overview',trip:days,selectedDay:0,tripData:{sections:{route}},appSyncState:()=>({active}),expenseController:{refreshShared:async()=>{calls.push('expenses');}},quizSyncRefresh:async()=>{calls.push('quiz');},syncDinnerVotes:async(meal,date)=>{calls.push(meal.meal+':'+date);},refreshSharedData(){throw Error('The1s poll must never refresh Google trip content');},fetch(){throw Error('Unexpected direct fetch from poll');}});vm.runInContext(source,context);
  return {context,active,calls,dialog};
 }
 (async()=>{
