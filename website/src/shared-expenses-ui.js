@@ -39,22 +39,25 @@ function createExpenseUI(options) {
  const uid=()=>globalThis.crypto.randomUUID(),today=()=>new Date().toLocaleDateString('sv-SE');
  let state,tab='expenses',currency=options.currency||'SGD',preferredNetwork='mastercard',personal=false,modal=null,dialog=null,trigger=null,notice='',busy=false,storageOK=!sessionOnly.has(key),destroyed=false,storageRaw=null,rateRequest=0;
  let sharedConnected=false,loading=false,loadRequest=0,migration=null,migrationError='',mounted=false;
- let syncPhase='loading',lastSyncedAt=null,unsubscribeLocal=null,localStatus=null;
+ let syncPhase='loading',lastSyncedAt=null,unsubscribeLocal=null,localStatus=null,lastLocalView=null;
  function syncLabel(phase=syncPhase,at=lastSyncedAt){
   const labels={loading:['Checking trip sheet…','正在检查行程表…'],saving:['Saving to trip sheet…','正在保存至行程表…'],checked:['Trip sheet checked','已检查行程表'],saved:localFirst?['Saved to Sheets','已保存至表格']:['Saved to trip sheet','已保存至行程表'],device:['Saved on device','已保存在设备'],syncing:['Syncing…','正在同步…'],offline:['Saved on device · sync will retry','已保存在设备 · 将重试同步'],review:['Review entry · ledger refreshed','请检查输入 · 账本已刷新'],unknown:['Save unconfirmed · retry unchanged','保存尚未确认 · 请原样重试'],stale:['Changed elsewhere · refresh','其他设备已更改 · 请刷新'],error:['Not saved · retry','尚未保存 · 请重试'],unavailable:['Cannot connect','无法连接']};
   if(appShared())Object.assign(labels,{loading:['Checking shared expenses…','正在检查共享分账…'],saving:['Saving shared expenses…','正在保存共享分账…'],checked:['Shared expenses checked','已检查共享分账'],saved:['Saved in app','已保存至应用']});
+  if(localFirst&&phase==='offline'&&!localStatus?.pending)return tr('Offline · showing saved entries','离线 · 显示已保存记录');
   const label=localFirst&&phase==='review'?tr('Saved on device · review sync','已保存在设备 · 同步需检查'):text(labels[phase]||labels.error),count=localFirst&&localStatus?.pending?' · '+localStatus.pending+tr(' pending','条待同步'):'';return label+count+(at&&!localFirst&&['checked','saved'].includes(phase)?' · '+at.toLocaleTimeString(tr('en-SG','zh-SG'),{hour:'2-digit',minute:'2-digit',hour12:false}):'');
  }
  function syncMarkup(inDialog=false){const phase=inDialog?(modal?.syncPhase||syncPhase):syncPhase,at=inDialog?modal?.syncedAt:lastSyncedAt;return familyShared?'<p'+(inDialog&&!modal?.syncVisible?' hidden':'')+' class="expense-muted expense-sync" data-expense-sync="'+phase+'" role="status" aria-live="polite" aria-atomic="true">'+esc(syncLabel(phase,at))+'</p>':'';}
  function setSync(phase,attempt=null){
   if(!familyShared||destroyed)return;syncPhase=phase;if(['checked','saved'].includes(phase))lastSyncedAt=new Date();
   if(attempt&&modal===attempt){attempt.syncVisible=true;attempt.syncPhase=phase;attempt.syncedAt=lastSyncedAt;}
-  for(const scope of [root,dialog]){if(scope===dialog&&(!attempt||modal!==attempt))continue;for(const node of scope?.querySelectorAll('[data-expense-sync]')||[]){node.dataset.expenseSync=phase;node.textContent=syncLabel();if(scope===dialog)node.hidden=false;}}
+  for(const scope of [root,dialog]){if(scope===dialog&&(!attempt||modal!==attempt))continue;for(const node of scope?.querySelectorAll('[data-expense-sync]')||[]){if(node.dataset.expenseSync!==phase)node.dataset.expenseSync=phase;const label=syncLabel();if(node.textContent!==label)node.textContent=label;if(scope===dialog)node.hidden=false;}}
  }
  function localChanged(event){
   if(destroyed)return;
+  const status=event.status||options.adapter.status,signature=JSON.stringify({state:event.state,status,context:options.adapter.context,source:appShared()});
+  if(signature===lastLocalView)return;lastLocalView=signature;
   if(event.state){const next=api.validate(event.state);if(next.tripId!==options.tripId)return;if(modal&&modal.resetEpoch!==next.resetEpoch){capture();modal.resetRequired=true;modal.reviewRequired=true;if(dialog)renderDialog();}state=next;sharedConnected=true;}
-  localStatus=event.status||options.adapter.status;
+  localStatus=status;
   setSync(localStatus.phase||'loading');
   if(state&&!busy)render();
  }

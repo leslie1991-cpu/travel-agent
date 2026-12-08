@@ -78,7 +78,7 @@ async function fixture({server = backend(), indexedDB = new IDBFactory(), timer 
   w.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
   w.HTMLDialogElement.prototype.close = function() { this.open = false; };
   for (const script of source) w.eval(script);
-  let profile = initialProfile, controller, adapter;
+  let profile = initialProfile, controller, adapter, lastNotification, notifyLocal;
   w.document.documentElement.dataset.theme = theme;
   const mount = async () => {
     if (factory) {
@@ -88,6 +88,7 @@ async function fixture({server = backend(), indexedDB = new IDBFactory(), timer 
     } else {
     const remote = w.createExpenseSync({api: w.EmilieExpenses, endpoint, tripId, profile: () => profile, fetchImpl: server.fetch});
     adapter = w.createExpenseLocalSync({remote, api: w.EmilieExpenses, endpoint, tripId, profile: () => profile, indexedDB, now: timer.now, setTimeout: timer.setTimeout, clearTimeout: timer.clearTimeout, eventTarget: w, ...localOptions});
+    const subscribe=adapter.subscribe.bind(adapter);adapter.subscribe=listener=>subscribe(event=>{lastNotification=event;notifyLocal=listener;listener(event);});
     controller = w.createExpenseUI({root, adapter, familyShared: true, tripId, people: copy(people), tripParticipants: true, currency: 'SGD', currencies: ['SGD', 'JPY'], profile: () => profile, rates, referenceRates: async () => ({status: 'unavailable'}), local: (en, zh) => language === 'en' ? en : zh, ...extra});
     }
     await until(() => root.querySelector('[data-expense-action="new"]'), 'initial local ledger');
@@ -99,6 +100,8 @@ async function fixture({server = backend(), indexedDB = new IDBFactory(), timer 
     get adapter() { return adapter; },
     dialog: () => w.document.querySelector('dialog'),
     status: () => root.querySelector('[data-expense-sync]'),
+    controllerRefresh() { return controller.refreshShared(); },
+    repeatLocalNotification() { notifyLocal(copy(lastNotification)); },
     setProfile(value) { profile = value; },
     async click(action, selector = '', scope = root) {
       const node = scope.querySelector('[data-expense-action="' + action + '"]' + selector);
@@ -130,6 +133,24 @@ async function test(name, run) {
   catch (error) { error.message = name + ': ' + error.message; throw error; }
 }
 (async () => {
+  for(const language of ['en','zh-Hans'])for(const theme of ['light','dark'])await test('quiet checks retain DOM and live status while external revisions still render: '+language+'/'+theme,async()=>{
+    const f=await fixture({language,theme,sourceLabel:'app'});let observer;try{
+      await f.add('Acknowledged expense');await f.adapter.syncNow();await settle();
+      const status=f.status(),button=f.root.querySelector('[data-expense-action="new"]'),mutations=[];
+      observer=new f.w.MutationObserver(records=>mutations.push(...records));observer.observe(f.root,{subtree:true,childList:true,characterData:true,attributes:true});
+      const reads=f.server.calls.filter(call=>call.options.method==='GET').length;
+      for(let i=0;i<3;i++){await f.timer.advance(1000);await f.controllerRefresh();}
+      assert.equal(f.server.calls.filter(call=>call.options.method==='GET').length,reads+3,'Freshness remains one GET per refresh');
+      f.repeatLocalNotification();await settle();assert.equal(f.status(),status);assert.equal(f.root.querySelector('[data-expense-action="new"]'),button);assert.equal(mutations.length,0,'No unchanged DOM replacement or live-region announcement');
+      const {allocations,void:inactive,...payload}=f.server.state.expenses[0];f.server.change('expense',{...payload,id:'another-device',description:'New remote entry'});await f.controllerRefresh();await settle();
+      assert.match(f.root.textContent,/New remote entry/);assert.notEqual(f.root.querySelector('[data-expense-action="new"]'),button);assert.equal(f.status().dataset.expenseSync,'saved');
+      f.server.offline=true;await f.controllerRefresh();assert.equal(f.status().dataset.expenseSync,'offline');assert.doesNotMatch(f.status().textContent,/Saved on device|已保存在设备/);assert.match(f.root.textContent,/New remote entry/);
+      mutations.length=0;const offlineStatus=f.status();for(let i=0;i<2;i++)await f.controllerRefresh();await settle();assert.equal(f.status(),offlineStatus);assert.equal(mutations.length,0,'Repeated failed reads retain the existing offline notice quietly');
+      f.server.offline=false;await f.controllerRefresh();assert.equal(f.status().dataset.expenseSync,'saved');
+      assert.deepEqual(f.errors,[]);
+    }finally{observer?.disconnect();f.destroy();}
+  });
+
   for(const language of ['en','zh-Hans'])await test('reset retains an open draft but requires explicit reload before a new-epoch save: '+language,async()=>{
     const f=await fixture({language});try{
       await f.click('new');f.set('description','Intended after review');f.set('total','12');f.server.reset();await f.adapter.syncNow();await settle();
