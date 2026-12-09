@@ -41,7 +41,16 @@ to D1 on8December2026, including Trips, Users, profile-media references and
 Service routes after complete live inventory/preservation. All consumers must
 switch to one D1 Registry authority with no Sheets fallback after activation;
 stable identities, membership, historical records, source pins and permission
-boundaries remain protected. Per-trip itinerary/bookings remain Sheet-edited.
+boundaries remain protected. Per-trip itinerary remains Sheet-edited; bookings
+remain Sheet-owned until their separately authorized and verified D1 cutover.
+Leslie subsequently prioritized a bounded D1 quiz question-catalog cutover on
+9 December2026. Quiz-only D1 question and participant reads may activate through
+their dedicated reviewed flag without claiming that global Registry, profiles,
+editors or the broader content consumers have switched. Cold quiz reads and
+server scoring must be independent of Google. Legacy question versions and
+scores need not be carried forward; no reset is necessary for a loading repair.
+See [the quiz catalog cutover](quiz-results-sync.md#d1-question-catalog-cutover).
+
 Registry deletion is not authorized; retain its workbook/tabs as read-only
 archives after parity. See [shared data architecture](shared-trip-data-architecture.md).
 This authorization is not a claim that the cutover has been activated.

@@ -1,5 +1,37 @@
 # Shared quiz results
 
+## D1 question catalog cutover
+
+Leslie prioritized moving the question catalog to D1 on 9 December2026 and
+confirmed that legacy question versions and scores need not be carried forward.
+That authorization does not require a reset to repair a read failure. Preserve
+current fingerprints, epoch and acknowledged writes during the reader cutover;
+any intentional reset remains a separate coordinated generation change.
+
+The bounded quiz-only cutover uses `QUIZ_CATALOG_D1=active`, independently of the
+unfinished global Registry/content consumer switches. It reads the already
+validated D1 managed catalog and its D1 quiz roster. It does not activate global
+profile, itinerary, editor, booking or finance authority. Both quiz result GETs
+and server-scored POSTs must use that same D1 catalog, including cold requests,
+with no Google or asset fallback after activation. Other result services keep
+their existing gates. Legacy result writers remain fenced.
+
+`GET /api/trips/<slug>/quiz-catalog` exposes only the current public quiz bank,
+quiz-scoped public participants and version/digest metadata. The existing quiz
+result protocol and v2 discovery response stay unchanged for older clients.
+A new client overlays both quiz fields after initial, feed and draft composition,
+while preserving the raw Sheet itinerary/CAS base. Only the exact inactive404
+permits legacy question reads before the client has observed D1 authority;
+known-active catalog failures must fail closed. Cached question data never
+silently replaces active D1 authority. Changing the catalog is an owner-reviewed
+D1 update; copying stale Sheet question fields is not an update path.
+
+Implementation, deployment and activation must be reported separately. The
+current live release and actual flag/readback evidence are in current-status.md.
+The historical sections below describe older Google ownership where still
+inactive and the original protocols; they do not override this scoped cutover.
+
+
 Quiz results can use the existing `go` Worker's D1 `quiz` scope through
 `/api/trips/<slug>/quiz`. As of 8 December 2026, D1 is bound and active for Japan, China and Penang.
 Leslie explicitly authorized treating all prior results as test data: all three
