@@ -5,10 +5,19 @@ import {createMockD1} from './helpers/mock-d1.mjs';
 import {createRateCollector} from '../worker/rate-collector.mjs';
 import {createRateStore} from '../worker/rates.mjs';
 import {createAppJobs} from '../worker/app-jobs.mjs';
+import {createRegistryStore,createRegistryOwner,registryDigest} from '../worker/registry.mjs';
 function fixture(){
  const h={trips:[{key:'current',recordType:'trip',status:'Current',timezone:'Asia/Tokyo',start:'2026-12-01',end:'2026-12-30'},{key:'completed',recordType:'trip',status:'Past',timezone:'Asia/Shanghai',start:'2025-12-01',end:'2025-12-30'},{key:'archive',recordType:'archive',status:'Past',timezone:'',start:'',end:''}],calls:[],rateTrips:[],now:Date.parse('2026-12-08T00:00:00.000Z'),env:{TRAVEL_DB:{prepare(){}},REGISTRY_D1:'active',MANAGED_CONTENT_D1:'active',WEATHER_D1:'active',RATES_D1:'active',RATE_JOBS_D1:'active',WEATHER_JOBS_D1:'active'}};
  const app={discovery:async()=>({ok:true,trips:structuredClone(h.trips)}),entry:async trip=>{h.calls.push(['entry',trip]);return structuredClone(h.trips.find(value=>value.key===trip));},refreshWeather:async trip=>h.calls.push(['weather',trip])};
- h.run=createAppJobs({now:()=>h.now,servicesFactory:(_db,_env,options)=>{assert.equal(typeof options.fetchForecast,'function');return app;},providersFactory:()=>({fetchForecast(){throw Error('unexpected provider call');},fetchRevision(){},fetchArchive(){},fetchEstimate(){}}),collectorFactory:options=>{h.collectorOptions=options;return {run:async()=>{h.rateTrips=await options.loadTrips();return {active:true,generated:0,saved:0};}};}});h.app=app;return h;
+ const registry={status:async()=>({mode:'active',revision:1}),discovery:async()=>({revision:1,trips:structuredClone(h.trips)}),trip:async key=>({revision:1,trip:structuredClone(h.trips.find(value=>value.key===key))}),route:async key=>({revision:1,route:{trip:key}})};h.registry=registry;
+ h.run=createAppJobs({now:()=>h.now,registryFactory:()=>registry,servicesFactory:(_db,_env,options)=>{assert.equal(typeof options.fetchForecast,'function');return app;},providersFactory:()=>({fetchForecast(){throw Error('unexpected provider call');},fetchRevision(){},fetchArchive(){},fetchEstimate(){}}),collectorFactory:options=>{h.collectorOptions=options;return {run:async()=>{h.rateTrips=await options.loadTrips();return {active:true,generated:0,saved:0};}};}});h.app=app;return h;
+}
+async function nativeRegistry(db,now,trips){
+ db.sqlite.exec(readFileSync(new URL('../worker/migrations/0007_registry.sql',import.meta.url),'utf8'));
+ const sourceId='synthetic_registry_jobs_1234567890',projection={trips:trips.map(trip=>({code:trip.key.toUpperCase(),name:trip.key,nameZh:'示例行程',spreadsheet:'synthetic_book_'+trip.key,filename:'',flag:'',month:'',websiteState:'Sheet linked',...trip})),users:[{id:'alex',name:'Alex',nameZh:'甲',portrait:''}],media:[],memberships:trips.map(trip=>({trip:trip.key,user:'alex',order:1,participation:'planned'})),routes:trips.map(trip=>({trip:trip.key,sourceFormat:'normalized-entity-tables-v1',workbook:'synthetic_book_'+trip.key,registry:sourceId,manifestSheet:'Source layout',tablePrefix:'',manifestDigest:'a'.repeat(64),finance:{sheet:'Website Data',cell:'M17',provider:'prism'},quiz:'Enabled',dinner:'Enabled',lunch:'Enabled',reviewState:'Reviewed'}))};
+ const archive={runtimeProjection:structuredClone(projection)},snapshot={v:1,source:{registryId:sourceId,digest:await registryDigest(archive)},archive,projection};
+ const owner=createRegistryOwner(db,{now,authorizeOwner:async()=>true,validateSnapshot:async value=>value.source.digest===await registryDigest(value.archive)&&await registryDigest(value.projection)===await registryDigest(value.archive.runtimeProjection)});
+ await owner.prepare(snapshot,{expectedRevision:null,context:{synthetic:true}});await owner.transition({from:'prepared',to:'active',expectedRevision:0,context:{synthetic:true}});return {store:createRegistryStore(db,{now}),owner};
 }
 test('absent/disabled job switches touch no storage, services or providers',async()=>{const run=createAppJobs({servicesFactory:()=>{throw Error('unexpected service');},providersFactory:()=>{throw Error('unexpected provider');}});assert.deepEqual(await run({}),{active:false});assert.deepEqual(await run({RATE_JOBS_D1:'inactive',WEATHER_JOBS_D1:'inactive'}),{active:false});});
 test('active jobs require matching active authorities before obtaining providers',async()=>{for(const key of ['REGISTRY_D1','WEATHER_D1','MANAGED_CONTENT_D1','RATES_D1']){const h=fixture();delete h.env[key];await assert.rejects(()=>h.run(h.env),/jobs_unavailable/);assert.deepEqual(h.calls,[]);}const h=fixture();h.env.RATE_JOBS_D1='typo';await assert.rejects(()=>h.run(h.env),/jobs_unavailable/);});
@@ -44,8 +53,9 @@ test('actual rate collector stops an in-flight expired trip while retaining glob
   for(const [origin,owner,currency]of [['trip','stale-upcoming','JPY'],['global','myr-daily','MYR']])db.sqlite.prepare("INSERT INTO managed_rate_requests(origin,owner,requested_date,currency,network,due_at,status) VALUES(?,?,?,?,?,?,'pending')").run(origin,owner,'2026-12-07',currency,'visa','2026-12-07T00:00:00.000Z');
   const store=createRateStore(db),saved=['2026-12-06','JPY','SGD','visa',0.009,'manual','2026-12-06','2026-12-07T00:00:00.000Z','','','Retained manual quote'];await store.save(saved);
   const trip={key:'stale-upcoming',recordType:'trip',status:'Upcoming',timezone:'Asia/Tokyo',start:'2026-12-01',end:'2026-12-07'},before=structuredClone(trip);let archiveCalls=0;
-  const run=createAppJobs({now:()=>instant,servicesFactory:()=>({discovery:async()=>({ok:true,trips:[structuredClone(trip)]})}),providersFactory:()=>({fetchRevision:async()=>'a'.repeat(40),fetchArchive:async()=>{archiveCalls++;instant++;return null;}}),collectorFactory:options=>createRateCollector({...options,maxNewDates:0})});
-  const h=fixture();h.env.TRAVEL_DB=db;h.env.WEATHER_JOBS_D1='inactive';await run(h.env);
+  await nativeRegistry(db,()=>instant,[trip]);
+  const run=createAppJobs({now:()=>instant,servicesFactory:()=>{throw Error('Public services must remain inactive');},providersFactory:()=>({fetchRevision:async()=>'a'.repeat(40),fetchArchive:async()=>{archiveCalls++;instant++;return null;}}),collectorFactory:options=>createRateCollector({...options,maxNewDates:0})});
+  const env={TRAVEL_DB:db,RATES_D1:'active',RATE_JOBS_D1:'active'};await run(env);assert.deepEqual(Object.keys(env).sort(),['RATES_D1','RATE_JOBS_D1','TRAVEL_DB'],'No public authority flag is invented');
   assert.equal(archiveCalls,1);assert.equal(db.sqlite.prepare("SELECT status FROM managed_rate_requests WHERE origin='trip'").get().status,'stopped');
   const global=db.sqlite.prepare("SELECT status,attempts FROM managed_rate_requests WHERE origin='global'").get();assert.equal(global.status,'pending');assert.equal(global.attempts,1);
   assert.deepEqual((await store.load('2026-12-06','JPY','visa')).row,saved);assert.equal(await store.load('2026-12-07','JPY','visa'),null);assert.deepEqual(trip,before);
@@ -55,4 +65,32 @@ test('actual rate collector stops an in-flight expired trip while retaining glob
 test('weather dispatch respects a fresh route-owned Past classification after discovery',async()=>{
  const h=fixture();h.app.entry=async key=>({...h.trips.find(trip=>trip.key===key),status:'Past'});
  const result=await h.run(h.env);assert.deepEqual(result.weather,{checked:0,failed:0});assert.deepEqual(h.calls,[]);assert.equal(h.trips[0].status,'Current');
+});
+
+test('rate-only switches stay separate from public Registry and unchanged weather gates',async()=>{
+ const h=fixture();delete h.env.REGISTRY_D1;delete h.env.MANAGED_CONTENT_D1;delete h.env.WEATHER_D1;h.env.WEATHER_JOBS_D1='inactive';await h.run(h.env);assert.equal(h.rateTrips.length,2);assert.deepEqual(h.calls,[]);
+ for(const value of [undefined,'inactive']){const h=fixture();h.env.WEATHER_JOBS_D1='inactive';h.env.RATES_D1=value;await assert.rejects(()=>h.run(h.env),/jobs_unavailable/);}
+ for(const key of ['REGISTRY_D1','MANAGED_CONTENT_D1','WEATHER_D1']){const h=fixture();h.env.RATE_JOBS_D1='inactive';delete h.env[key];await assert.rejects(()=>h.run(h.env),/jobs_unavailable/);}
+});
+test('paused, missing, incoherent or unreviewed rate authority refuses before provider construction',async()=>{
+ for(const mutate of [h=>h.registry.status=async()=>null,h=>h.registry.status=async()=>({mode:'paused',revision:1}),h=>h.registry.discovery=async()=>({revision:2,trips:h.trips}),h=>h.registry.trip=async()=>({revision:1,trip:null}),h=>h.registry.route=async()=>({revision:1,route:null}),h=>h.registry.route=async()=>{throw Error('registry_route_not_reviewed');},h=>h.registry.trip=async()=>({revision:2,trip:h.trips[0]}),h=>h.registry.trip=async()=>({revision:1,trip:{...h.trips[0],end:'2027-01-01'}}),h=>{let reads=0;h.registry.status=async()=>({mode:++reads===1?'active':'paused',revision:1});}]){
+  const h=fixture();mutate(h);let providers=0;const run=createAppJobs({now:()=>h.now,registryFactory:()=>h.registry,providersFactory:()=>{providers++;throw Error('Provider should never initialize');}});
+  await assert.rejects(()=>run({TRAVEL_DB:h.env.TRAVEL_DB,RATES_D1:'active',RATE_JOBS_D1:'active'}));assert.equal(providers,0);
+ }
+});
+test('each rate lifecycle reload rechecks native source-route revision and mode',async()=>{
+ const h=fixture();h.env.WEATHER_JOBS_D1='inactive';await h.run(h.env);assert.equal((await h.collectorOptions.loadTrips()).length,2);
+ h.registry.route=async()=>({revision:2,route:{trip:'current'}});await assert.rejects(()=>h.collectorOptions.loadTrips(),/jobs_unavailable/);
+ h.registry.status=async()=>({mode:'paused',revision:1});await assert.rejects(()=>h.collectorOptions.loadTrips(),/jobs_unavailable/);
+});
+test('real indexed Registry corruption or unreviewed source pins fail before external providers',async()=>{
+ for(const corrupt of ['paused','source-pin','unreviewed']){
+  const db=createMockD1();try{
+   const now=()=>Date.parse('2026-12-08T00:00:00.000Z'),{store,owner}=await nativeRegistry(db,now,[fixture().trips[0]]);
+   if(corrupt==='paused')await owner.transition({from:'active',to:'paused',expectedRevision:1,context:{synthetic:true}});
+   else if(corrupt==='source-pin')db.sqlite.prepare("UPDATE registry_records SET data_json=json_set(data_json,'$.manifestDigest',?) WHERE kind='route'").run('b'.repeat(64));
+   else{const row=db.sqlite.prepare("SELECT data_json FROM registry_records WHERE kind='route'").get(),value=JSON.parse(row.data_json);value.reviewState='Prepared';const hash=await registryDigest(value);db.sqlite.prepare("UPDATE registry_records SET data_json=?,data_hash=? WHERE kind='route'").run(JSON.stringify(value),hash);db.sqlite.prepare("UPDATE registry_record_index SET expected_hash=? WHERE kind='route'").run(hash);db.sqlite.prepare("UPDATE registry_records SET linked_hash=? WHERE kind='trip'").run(hash);}
+   let providers=0;const batches=db.batches.length,run=createAppJobs({now,providersFactory:()=>{providers++;throw Error('External provider must not run');}});await assert.rejects(()=>run({TRAVEL_DB:db,RATES_D1:'active',RATE_JOBS_D1:'active'}));assert.equal(providers,0);assert.equal(db.batches.length,batches,'Readiness failure performs no app/result writes');assert.equal((await store.status()).mode,corrupt==='paused'?'paused':'active');
+  }finally{db.close();}
+ }
 });

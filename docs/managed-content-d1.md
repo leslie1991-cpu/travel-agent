@@ -63,6 +63,13 @@ provenance remains explicit. ECB estimates never become network quotes.
 Bound work and retries per run. Stop all automatic trip-specific collection and
 pending retries once a trip is complete; retain its saved history and requests.
 Standing global MYR daily collection is separate from completed-trip jobs.
+Rate jobs require `RATE_JOBS_D1` and `RATES_D1`, plus the active internal D1
+Registry and its reviewed website source routes. They do not require or activate
+public `REGISTRY_D1` consumers. Each lifecycle read brackets native discovery,
+trip and route reads with one active Registry revision; paused, changed or invalid
+pins stop the run before provider work. The existing sixteen-trip bound and
+collector limits/retry rules remain. Weather retains its separate public Registry,
+managed-content and weather gates. No cron or job switch is enabled by this code.
 Manual/final quotes and expense FX snapshots stay fixed. Collector never writes
 expense ledgers; existing audited resolution action handles provisional estimates.
 
