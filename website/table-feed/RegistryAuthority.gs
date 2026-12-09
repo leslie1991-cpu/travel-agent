@@ -35,8 +35,8 @@ var TableRegistryAuthority_=(function(){
   if(value.finance!==null){const f=value.finance;check(exact(f,['sheet','cell',...(own(f||{},'provider')?['provider']:[])])&&sheet(f.sheet)&&typeof f.cell==='string'&&/^[A-Z]{1,3}[1-9]\d*$/.test(f.cell)&&(!own(f,'provider')||f.provider==='prism'));}
  }
  function rows(value,header,max){check(Array.isArray(value)&&value.length>=1&&value.length<=max+1&&same(value[0],header)&&value.slice(1).every(row=>Array.isArray(row)&&row.length===header.length));return value.slice(1);}
- function tripPacket(value,trip){
-  check(exact(value,['v','ok','mode','revision','trip','record','route','participants','sharedProfiles'])&&value.trip===trip);record(value.record,true);check(value.record.key===trip&&value.record.recordType==='trip');route(value.route,value.record);
+ function tripPacket(value,trip,draft=false){
+  check(exact(value,['v','ok','mode','revision','trip','record',...(draft?[]:['route']),'participants','sharedProfiles'])&&value.trip===trip);record(value.record,true,draft);check(value.record.key===trip&&value.record.recordType===(draft?'draft':'trip'));if(!draft)route(value.route,value.record);
   check(exact(value.sharedProfiles,['Users','Profile media']));const users=rows(value.sharedProfiles.Users,userHeaders,200),media=rows(value.sharedProfiles['Profile media'],mediaHeaders,200),members=rows(value.participants,memberHeaders,200),ids=new Set(),assets=new Set(),portraits=new Set();
   check(users.length>0&&users.length===members.length);
   for(const row of media){check(row.every(cell=>typeof cell==='string')&&slug(row[0])&&!assets.has(row[0])&&[row[2],row[3],row[4]].every(text));https(row[1]);https(row[5]);assets.add(row[0]);}
@@ -84,12 +84,16 @@ var TableRegistryAuthority_=(function(){
   metadataRoutesRows:value=>safe(()=>metadataRoutesRows(value)),
   catalog:expectedRevision=>safe(()=>get('/catalog',expectedRevision,value=>{check(exact(value,['v','ok','mode','revision','trips'])&&Array.isArray(value.trips)&&value.trips.length<=500);const seen=new Set(),codes=new Set();value.trips.forEach(trip=>{record(trip,false);check(!seen.has(trip.key)&&!codes.has(trip.code));seen.add(trip.key);codes.add(trip.code);});})),
   trip:(trip,kind,expectedRevision)=>safe(()=>{kind=kind===undefined?'website':kind;check(slug(trip)&&['website','quiz','dinner','lunch'].includes(kind));return get('/trips/'+trip+'/'+kind,expectedRevision,value=>tripPacket(value,trip));}),
+  draft:(trip,expectedRevision)=>safe(()=>{check(slug(trip));return get('/drafts/'+trip,expectedRevision,value=>tripPacket(value,trip,true));}),
+  draftRows:value=>safe(()=>{record(value,true,true);check(value.recordType==='draft');return [tripHeaders.slice(),tripRow(value)];}),
   tripsRows:value=>safe(()=>{record(value,true);return [tripHeaders.slice(),tripRow(value)];})
  };
 })();
 function tableRegistryAuthorityEnabled_(){return TableRegistryAuthority_.enabled();}
 function tableRegistryAuthorityCatalog_(expectedRevision){return TableRegistryAuthority_.catalog(expectedRevision);}
 function tableRegistryAuthorityTrip_(trip,kind,expectedRevision){return TableRegistryAuthority_.trip(trip,kind,expectedRevision);}
+function tableRegistryAuthorityDraft_(trip,expectedRevision){return TableRegistryAuthority_.draft(trip,expectedRevision);}
+function tableRegistryAuthorityDraftRows_(record){return TableRegistryAuthority_.draftRows(record);}
 function tableRegistryAuthorityTripsRows_(record){return TableRegistryAuthority_.tripsRows(record);}
 
 function tableRegistryAuthorityMetadata_(expectedRevision){return TableRegistryAuthority_.metadata(expectedRevision);}

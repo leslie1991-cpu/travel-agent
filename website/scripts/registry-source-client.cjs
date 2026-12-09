@@ -30,6 +30,24 @@ function validateTripPacket(value,{trip,entry,expectedRevision,registryId}={}){
  const joined=profiles.join({Participants:value.participants,Media:[profiles.headers['Profile media']]},value.sharedProfiles);assert.ok(joined.members.length>0,'Missing D1 Registry roster');
  return value;
 }
+// Drafts deliberately have no published route or write-service enrollment.
+function validateDraftPacket(value,{trip,expectedRevision}={}){
+ envelope(value,['trip','record','participants','sharedProfiles'],expectedRevision);exact(value.record,fields);
+ const r=value.record;if(trip===undefined)trip=r.key;
+ assert.ok(value.trip===trip&&r.key===trip&&fields.every(key=>typeof r[key]==='string')&&r.recordType==='draft','Invalid D1 Registry draft record');
+ registry.read([registry.headers,[r.code,r.name,r.nameZh,r.start,r.end,r.status,r.websiteState,r.spreadsheet,r.filename,r.key,r.flag,r.timezone,r.month,r.recordType]]);
+ assert.match(r.spreadsheet,/^[A-Za-z0-9_-]{20,100}$/,'Invalid D1 Registry draft workbook');
+ exact(value.sharedProfiles,['Users','Profile media']);
+ for(const name of ['Users','Profile media'])assert.ok(Array.isArray(value.sharedProfiles[name])&&value.sharedProfiles[name].length<=201&&value.sharedProfiles[name].slice(1).every(row=>Array.isArray(row)&&row.length===profiles.headers[name].length&&row.every(cell=>typeof cell==='string')),'Invalid D1 Registry draft profiles');
+ assert.ok(Array.isArray(value.participants)&&value.participants.length>1&&value.participants.length<=201,'Invalid D1 Registry draft roster');
+ const joined=profiles.join({Participants:value.participants,Media:[profiles.headers['Profile media']]},value.sharedProfiles),directory=profiles.directory(value.sharedProfiles);
+ assert.equal(directory.users.size,joined.members.length,'Unscoped D1 Registry draft profiles');
+ assert.deepEqual(value.participants,[profiles.headers.Participants,...joined.members.map(m=>[m.user,m.order,m.participation])],'Invalid D1 Registry draft roster order');
+ assert.deepEqual(value.sharedProfiles.Users.slice(1).map(row=>row[0]),joined.members.map(m=>m.user),'Unscoped D1 Registry draft profile order');
+ const assets=new Set(value.sharedProfiles.Users.slice(1).map(row=>row[3]).filter(Boolean));
+ assert.equal(directory.media.size,assets.size,'Unscoped D1 Registry draft media');
+ return value;
+}
 function project(snapshot){
  exact(snapshot,['v','authority','registryId','revision','catalog','packets']);assert.ok(snapshot.v===1&&snapshot.authority==='d1'&&/^[A-Za-z0-9_-]{20,100}$/.test(snapshot.registryId),'Invalid D1 Registry snapshot');
  revision(snapshot.revision);catalog(snapshot.catalog);assert.equal(snapshot.catalog.revision,snapshot.revision,'D1 Registry catalog revision differs');
@@ -73,4 +91,4 @@ function createRegistrySourceClient({token=process.env.EMILIE_REGISTRY_SOURCE_RE
  }
  return {catalog:async()=>catalog(await request('catalog')),trip:async(key,expected)=>{assert.match(key,/^[a-z][a-z0-9-]{0,79}$/);const value=await request('trips/'+key+'/website');envelope(value,['trip','record','route','participants','sharedProfiles'],expected);assert.equal(value.trip,key);return value;}};
 }
-module.exports={createRegistrySourceClient,project,catalog,validateTripPacket};
+module.exports={createRegistrySourceClient,project,catalog,validateTripPacket,validateDraftPacket};

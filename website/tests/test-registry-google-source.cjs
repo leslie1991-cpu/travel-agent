@@ -25,6 +25,15 @@ assert.deepEqual(envelope.tabs.Participants,prepared.tables.Participants,'Physic
 assert.equal(f.context.tableConfig_('example').workbook,book,'D1 route wins over archived local mappings');
 assert.ok(f.http.some(url=>url.endsWith('/catalog')),'Final same-revision fence runs after Sheet reads');
 const raw=JSON.stringify(feed.response(feed.state(result),'example'));for(const value of ['registryAuthority','registryRoute',secret,registryId])assert(!raw.includes(value));
+for(const [members,users]of [
+ [[['guest',1,'unconfirmed'],['owner',2,'attended'],['new-member',3,'unconfirmed']],[['guest','Renamed guest','新访客名',''],['owner','Current owner','新主人',''],['new-member','New member','新成员','']]],
+ [[['owner',1,'planned']],[['owner','Current owner','新主人','']]],
+ [[['owner',1,'attended'],['guest',2,'unconfirmed']],[['owner','Renamed owner','新主人名',''],['guest','Current guest','新访客','']]]
+]){
+ const changed=fixture(),next=copy(packet);next.revision=5;next.participants=[profiles.headers.Participants,...members];next.sharedProfiles.Users=[profiles.headers.Users,...users];changed.setPacket(next);changed.setList({...catalog,revision:5});const observed=changed.read(),output=feed.read(observed,{publicFlightDetails:true});
+ assert.deepEqual(output.data.sections.overview.participants.map(p=>[p.id,p.name]),users.map(u=>[u[0],u.slice(1,3)]));assert.deepEqual(observed.tabs.Participants,prepared.tables.Participants);assert.deepEqual(tables,physical,'Generated reader preserves all original physical source/media tables');
+ if(members.length<packet.participants.length-1){const now=Date.now()+10,first={...observed,retrievedAt:new Date(now-1).toISOString()},second={...observed,retrievedAt:new Date(now).toISOString()};assert.throws(()=>feed.prepare(first,second,feed.state(result),{now,publicFlightDetails:true}),/preserv|loss|remov|approval|migration/i,'Current source preservation still blocks unreviewed historical member removal');}
+}
 assert.equal(f.context.tableSiteCatalog_().registry[0].key,'example','Site discovery uses canonical D1 metadata and ignores archived local route');
 const pending={...record,key:'pending',code:'PEND',spreadsheet:'synthetic-pending-workbook-12345'};
 metadata.trips.push(pending);metadata.routes.push({...metadata.routes[0],trip:'pending',workbook:pending.spreadsheet,reviewState:'Prepared'});

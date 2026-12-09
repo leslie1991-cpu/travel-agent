@@ -61,10 +61,11 @@ return async function handleRuntime(request,env){
    return await(isRoute?service.reviewedRoute(request):registryOwner[1]==='new-trip-context'?service.context(request):service.draft(request));
   }
   const registrySource=url.pathname.match(/^\/api\/internal\/registry\/(metadata|catalog|trips\/([a-z][a-z0-9-]{0,79})\/(website|quiz|dinner|lunch))$/);
-  if(registrySource){
+  const registryDraft=url.pathname.match(/^\/api\/internal\/registry\/drafts\/([a-z][a-z0-9-]{0,79})$/);
+  if(registrySource||registryDraft){
    if(env.REGISTRY_D1!=='active')return denied('registry_not_active');
    const source=createRegistrySource(createRegistryStore(session(env)),{secret:env.REGISTRY_SOURCE_READ_TOKEN});
-   return await(registrySource[1]==='metadata'?source.metadata(request):registrySource[1]==='catalog'?source.catalog(request):source.trip(request,{trip:registrySource[2],kind:registrySource[3]}));
+   return await(registryDraft?source.draft(request,{trip:registryDraft[1]}):registrySource[1]==='metadata'?source.metadata(request):registrySource[1]==='catalog'?source.catalog(request):source.trip(request,{trip:registrySource[2],kind:registrySource[3]}));
   }
   const app=appServicesFactory(['REGISTRY_D1','MANAGED_CONTENT_D1','PREFERENCES_D1','RATES_D1','WEATHER_D1'].some(key=>env[key]==='active')?session(env):null,env);
   if(url.pathname==='/api/registry'){

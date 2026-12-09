@@ -8,7 +8,7 @@ const clone=value=>JSON.parse(JSON.stringify(value)),rates={mastercard:{JPY:0.00
 let passed=0;
 function test(name,run){try{run();passed++;}catch(error){error.message=name+': '+error.message;throw error;}}
 function harness(options={}){
- const h={properties:{},books:new Map(),created:0,sheetWrites:0,flushes:0,calls:[],triggers:[],createdSchedules:[],deletedTriggers:[],locked:false,lockAvailable:true,releases:0,logs:[],frozen:[]};
+ const h={properties:{},books:new Map(),created:0,opened:0,sheetWrites:0,flushes:0,calls:[],triggers:[],triggerReads:0,createdSchedules:[],deletedTriggers:[],locked:false,lockAvailable:true,releases:0,logs:[],frozen:[]};
  class Range{
   constructor(sheet,row,col,height=1,width=1){Object.assign(this,{sheet,row,col,height,width});}
   getValues(){return Array.from({length:this.height},(_,r)=>Array.from({length:this.width},(_,c)=>this.sheet.rows[this.row+r-1]?.[this.col+c-1]??''));}
@@ -45,7 +45,7 @@ function harness(options={}){
   if(options.status)status=options.status(url,status);
   return {getResponseCode:()=>status,getContentText:()=>JSON.stringify(data)};
  }
- h.ctx=vm.createContext({Date:Clock,console:{log:value=>h.logs.push(value),warn:value=>h.logs.push(value)},Utilities:{formatDate:(value,zone,pattern)=>{assert.equal(pattern,'yyyy-MM-dd');const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));return ['year','month','day'].map(type=>parts.find(part=>part.type===type).value).join('-');}},UrlFetchApp:{fetch},PropertiesService:{getScriptProperties:()=>({getProperty:key=>h.properties[key]??null,setProperty:(key,value)=>{h.properties[key]=value;}})},SpreadsheetApp:{create:()=>{h.created++;return book('synthetic-rate-sheet-'+h.created);},openById:id=>{assert.ok(h.books.has(id));return h.books.get(id);},flush:()=>h.flushes++},LockService:{getScriptLock:()=>({tryLock:()=>{if(!h.lockAvailable)return false;assert.equal(h.locked,false);h.locked=true;return true;},releaseLock:()=>{assert.equal(h.locked,true);h.locked=false;h.releases++;}})},ScriptApp:{getProjectTriggers:()=>h.triggers.map(name=>({getHandlerFunction:()=>name})),deleteTrigger:trigger=>{const name=trigger.getHandlerFunction();h.deletedTriggers.push(name);h.triggers.splice(h.triggers.indexOf(name),1);},newTrigger:name=>({timeBased:()=>({everyHours:hours=>({create:()=>{assert.equal(hours,24);h.createdSchedules.push(hours);h.triggers.push(name);}})})})}});
+ h.ctx=vm.createContext({Date:Clock,console:{log:value=>h.logs.push(value),warn:value=>h.logs.push(value)},Utilities:{formatDate:(value,zone,pattern)=>{assert.equal(pattern,'yyyy-MM-dd');const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));return ['year','month','day'].map(type=>parts.find(part=>part.type===type).value).join('-');}},UrlFetchApp:{fetch},PropertiesService:{getScriptProperties:()=>({getProperty:key=>h.properties[key]??null,setProperty:(key,value)=>{h.properties[key]=value;}})},SpreadsheetApp:{create:()=>{h.created++;return book('synthetic-rate-sheet-'+h.created);},openById:id=>{h.opened++;assert.ok(h.books.has(id));return h.books.get(id);},flush:()=>h.flushes++},LockService:{getScriptLock:()=>({tryLock:()=>{if(!h.lockAvailable)return false;assert.equal(h.locked,false);h.locked=true;return true;},releaseLock:()=>{assert.equal(h.locked,true);h.locked=false;h.releases++;}})},ScriptApp:{getProjectTriggers:()=>{h.triggerReads++;return h.triggers.map(name=>({getHandlerFunction:()=>name}));},deleteTrigger:trigger=>{const name=trigger.getHandlerFunction();h.deletedTriggers.push(name);h.triggers.splice(h.triggers.indexOf(name),1);},newTrigger:name=>({timeBased:()=>({everyHours:hours=>({create:()=>{assert.equal(hours,24);h.createdSchedules.push(hours);h.triggers.push(name);}})})})}});
  vm.runInContext(source,h.ctx);
  h.workbook=()=>h.books.get(h.properties.RATE_SHEET_ID);
  h.rateRows=()=>h.workbook().getSheetByName('Rates').rows.slice(1);
@@ -55,6 +55,47 @@ function harness(options={}){
  return h;
 }
 
+test('storage authority defaults only when absent and validates exact owner values',()=>{
+ const h=harness();assert.equal(h.ctx.rateStorageAuthority_(),'sheets');
+ for(const value of ['sheets','d1','paused']){h.properties.RATE_STORAGE_AUTHORITY=value;assert.equal(h.ctx.rateStorageAuthority_(),value);}
+ for(const value of ['','D1','Sheets',' d1','sheets ',true,42,'unknown']){h.properties.RATE_STORAGE_AUTHORITY=value;assert.throws(()=>h.ctx.rateStorageAuthority_(),/Invalid rate storage authority/);}
+});
+test('inactive or malformed authority blocks setup/backfill before workbook provider and trigger operations',()=>{
+ for(const authority of ['d1','paused','','D1','unknown'])for(const operation of ['setupRatesSheet','backfillRequestedRates']){
+  const h=harness();h.properties.RATE_STORAGE_AUTHORITY=authority;h.properties.UNRELATED='preserve';h.triggers.push('unrelatedHandler');const before=clone(h.properties);
+  assert.throws(()=>h.ctx[operation](),/storage authority|writer inactive/);
+  assert.equal(h.calls.length,0);assert.equal(h.created,0);assert.equal(h.opened,0);assert.equal(h.sheetWrites,0);assert.equal(h.triggerReads,0);assert.deepEqual(h.createdSchedules,[]);assert.deepEqual(h.deletedTriggers,[]);assert.deepEqual(h.triggers,['unrelatedHandler']);assert.deepEqual(h.properties,before);assert.equal(h.locked,false);assert.equal(h.releases,1);
+ }
+});
+test('authority is checked after the existing script lock is acquired',()=>{
+ const h=harness(),get=h.ctx.LockService.getScriptLock;
+ h.ctx.LockService.getScriptLock=()=>{const lock=get();return {tryLock:timeout=>{const result=lock.tryLock(timeout);h.properties.RATE_STORAGE_AUTHORITY='d1';return result;},releaseLock:()=>lock.releaseLock()};};
+ assert.throws(()=>h.setup(),/writer inactive/);assert.equal(h.calls.length,0);assert.equal(h.created,0);assert.equal(h.triggerReads,0);assert.equal(h.locked,false);
+});
+test('private mutating helpers cannot bypass inactive authority or inspect data first',()=>{
+ const h=harness();h.properties.RATE_STORAGE_AUTHORITY='paused';const data=new Proxy({},{get(){throw Error('data access forbidden');}});
+ for(const call of [()=>h.ctx.rateSheet_(data,'Rates',[]),()=>h.ctx.rateBackfill_(data),()=>h.ctx.rateEnsureDailySchedule_(),()=>h.ctx.testArchivedCardRates(),()=>h.ctx.rateJSON_('https://example.invalid/',false)])assert.throws(call,/writer inactive/);
+ assert.equal(h.calls.length,0);assert.equal(h.triggerReads,0);assert.equal(h.sheetWrites,0);
+});
+test('late ownership change during lookup stops further providers and preserves saved history',()=>{
+ const h=harness();h.setup();h.requestRows().push(['2026-12-05','JPY',true,false]);const saved=clone(h.rateRows()),requests=clone(h.requestRows()),writes=h.sheetWrites,fetch=h.ctx.UrlFetchApp.fetch;let stopped=false;
+ h.calls.length=0;h.ctx.UrlFetchApp.fetch=(url,settings)=>{const reply=fetch(url,settings);if(url.includes('/history/2026/12/mastercard/2026-12-05.json')){h.properties.RATE_STORAGE_AUTHORITY='d1';stopped=true;}else if(stopped)throw Error('Provider called after ownership changed');return reply;};
+ assert.throws(()=>h.ctx.backfillRequestedRates(),/writer inactive/);assert(stopped);assert.equal(h.sheetWrites,writes);assert.deepEqual(clone(h.rateRows()),saved);assert.deepEqual(clone(h.requestRows()),requests);assert.equal(h.locked,false);
+});
+test('authority recheck before trigger replacement preserves existing and unrelated schedules',()=>{
+ const h=harness();h.setup();delete h.properties.RATE_BACKFILL_HOURS;h.triggers.push('unrelatedHandler');const before=h.triggers.slice(),created=h.createdSchedules.length;
+ const get=h.ctx.ScriptApp.getProjectTriggers;h.ctx.ScriptApp.getProjectTriggers=()=>{const result=get();h.properties.RATE_STORAGE_AUTHORITY='paused';return result;};
+ assert.throws(()=>h.ctx.backfillRequestedRates(),/writer inactive/);assert.deepEqual(h.triggers,before);assert.equal(h.createdSchedules.length,created);assert.deepEqual(h.deletedTriggers,[]);assert.equal(h.properties.RATE_BACKFILL_HOURS,undefined);assert.equal(h.locked,false);
+});
+test('retained public archive GET stays read-only for d1 paused and invalid writer authority',()=>{
+ const h=harness();h.setup();h.ctx.ContentService={MimeType:{JSON:'json'},createTextOutput:text=>({setMimeType:()=>text})};vm.runInContext(fs.readFileSync(path.join(__dirname,'PublicRates.gs'),'utf8'),h.ctx);
+ const rows=clone(h.rateRows()),requests=clone(h.requestRows()),writes=h.sheetWrites,created=h.created,triggerReads=h.triggerReads;h.calls.length=0;
+ for(const authority of ['d1','paused','invalid']){h.properties.RATE_STORAGE_AUTHORITY=authority;const response=JSON.parse(h.ctx.doGet({parameter:{v:'1',from:'JPY',date:'2026-12-04',provider:'mastercard'}}));assert.equal(response.rows.length,2);assert.equal(response.rows[1][4],rates.mastercard.JPY);}
+ assert.equal(h.calls.length,0);assert.equal(h.sheetWrites,writes);assert.equal(h.created,created);assert.equal(h.triggerReads,triggerReads);assert.deepEqual(clone(h.rateRows()),rows);assert.deepEqual(clone(h.requestRows()),requests);
+});
+test('explicit sheets authority preserves ordinary setup and backfill behavior',()=>{
+ const h=harness();h.properties.RATE_STORAGE_AUTHORITY='sheets';h.setup();assert.equal(h.created,1);assert.equal(h.properties.RATE_STORAGE_AUTHORITY,'sheets');assert.equal(h.ctx.backfillRequestedRates().updated,0);assert.deepEqual(h.triggers,['backfillRequestedRates']);
+});
 test('pure archive probe verifies both networks and all three approved SGD pairs without Sheet writes',()=>{
  const h=harness(),report=h.ctx.testArchivedCardRates();assert.equal(report.status,'available');assert.equal(report.rates.length,6);assert.equal(h.created,0);assert.equal(h.sheetWrites,0);assert.equal(h.calls.length,4);
  for(const quote of report.rates){assert.equal(quote.date,'2026-12-04');assert.equal(quote.to,'SGD');assert.equal(quote.rate,rates[quote.provider][quote.from]);assert.equal(quote.revision,revision);assert.match(quote.sourceUrl,/raw\.githubusercontent\.com/);assert.equal(quote.type,'archive');}

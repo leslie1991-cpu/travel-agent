@@ -18,7 +18,7 @@ const compiled=entity.compile(packet);assert.equal(JSON.stringify(packet),before
 assert.deepEqual(compiled.public.trips.example.sections.overview.participants.map(person=>[person.id,person.name]),[['guest',['Current guest','新访客']],['owner',['Current owner','新主人']]],'D1 names and order replace archived physical display values');
 assert.deepEqual(packet.tables,physical);assert.notDeepEqual(packet.tables.Participants,authority.participants);
 let cases=1;
-for(const mutate of [p=>p.registryAuthority.trip='wrong',p=>p.registryAuthority.route.workbook='other-workbook-1234567890',p=>p.registryAuthority.route.manifestDigest='0'.repeat(64),p=>p.registryAuthority.record.name='',p=>p.registryAuthority.route.finance.cell=['B2'],p=>p.registryAuthority.participants[1][2]='invented',p=>p.registryAuthority.participants.pop(),p=>p.sharedProfiles=clone(p.sharedProfiles),p=>p.tables.Participants.pop(),p=>p.tables.Participants[2][0]='owner',p=>p.tables.Participants[1][1]=0,p=>p.tables.Participants[1][2]='invented',p=>p.tables.Participants.push([])]){
+for(const mutate of [p=>p.registryAuthority.trip='wrong',p=>p.registryAuthority.route.workbook='other-workbook-1234567890',p=>p.registryAuthority.route.manifestDigest='0'.repeat(64),p=>p.registryAuthority.record.name='',p=>p.registryAuthority.route.finance.cell=['B2'],p=>p.registryAuthority.participants[1][2]='invented',p=>p.registryAuthority.participants[1][0]='unknown-user',p=>p.registryAuthority.participants[2][0]='guest',p=>p.registryAuthority.participants[2][1]=1,p=>p.sharedProfiles=clone(p.sharedProfiles),p=>p.tables.Participants.pop(),p=>p.tables.Participants[2][0]='owner',p=>p.tables.Participants[1][1]=0,p=>p.tables.Participants[1][2]='invented',p=>p.tables.Participants.push([])]){
  const value=clone(packet);mutate(value);if(JSON.stringify(value)===before)value.sharedProfiles.Users[1][1]='Stale local profile';assert.throws(()=>entity.compile(value));cases++;
 }
 const envelope={v:2,sourceFormat:entity.format,trip:'example',workbook,retrievedAt:new Date(now).toISOString(),manifestDigest:pin,manifestTable:reader.manifestTable(prepared.manifest),tabs:packet.tables,registryTrips,sharedProfiles:authority.sharedProfiles,linkedFinance:finance,registryAuthority:authority,registryRoute:route};
@@ -26,6 +26,21 @@ const output=read(envelope);assert.deepEqual(output.source.tables,physical);asse
 const serialized=JSON.stringify(feed.response(feed.state(output), 'example'));for(const key of ['registryAuthority','registryRoute','sharedProfiles','Participants','revision":9'])assert.ok(!serialized.includes(key),'Private authority excluded from public response');
 const changed=clone(envelope);changed.tabs.Participants[1][2]='attended';const audit=read(changed);assert.deepEqual(audit.data,output.data);assert.notEqual(audit.sourceRevision,output.sourceRevision,'Physical audit changes independently bind source digest');
 const revised=clone(envelope);revised.registryAuthority.revision++;assert.notEqual(read(revised).sourceRevision,output.sourceRevision,'Authority revision binds source digest');
+// Current D1 membership may change without rewriting the physical source archive.
+// Keep only the remaining member's scoped profile in this authority response.
+const removed=clone(envelope);removed.registryAuthority.revision++;
+removed.registryAuthority.participants=removed.registryAuthority.participants.filter((row,i)=>i===0||row[0]==='guest');
+removed.registryAuthority.sharedProfiles.Users=removed.registryAuthority.sharedProfiles.Users.filter((row,i)=>i===0||row[0]==='guest');
+removed.sharedProfiles=removed.registryAuthority.sharedProfiles;
+const removalBefore=clone(removed),removal=read(removed);
+assert.deepEqual(removal.data.sections.overview.participants,[{id:'guest',name:['Current guest','新访客']}],'Current D1 roster removal changes the public participant projection');
+assert.deepEqual(removal.source.tables,physical,'D1 removal preserves every physical source table, including the former member');
+assert.deepEqual(removal.source.manifestTable,envelope.manifestTable,'D1 removal preserves the full reviewed physical manifest');
+assert.equal(removal.source.manifestDigest,pin);assert.deepEqual(reader.readManifest(removal.source.manifestTable),prepared.manifest);
+assert.deepEqual(removal.source.registryAuthority,removed.registryAuthority);assert.deepEqual(removed,removalBefore,'Removal projection never mutates its source envelope');
+assert.notEqual(removal.sourceRevision,output.sourceRevision,'Changed D1 membership and revision bind the source digest');
+assert.throws(()=>feed.prepare({...removed,retrievedAt:new Date(now-1).toISOString()},removed,feed.state(output),{now,publicFlightDetails:true}),/preserv|loss|remov|approval|migration/i,'A valid current roster projection does not bypass historical source-removal approval');
+
 for(const mutate of [e=>delete e.registryRoute,e=>delete e.registryAuthority,e=>e.registryRoute.tablePrefix='Other ',e=>e.registryRoute.registry='other-registry-workbook-123456',e=>e.registryRoute.manifestSheet='Other layout',e=>e.registryRoute.manifestDigest='1'.repeat(64),e=>e.registryRoute.finance.cell='Z99',e=>e.registryTrips[1][1]='Different',e=>e.registryAuthority.record.status='Past',e=>e.workbook='other-workbook-1234567890']){
  const value=clone(envelope);value.registryRoute=clone(value.registryRoute);mutate(value);assert.throws(()=>read(value));cases++;
 }
@@ -39,4 +54,4 @@ const first={...change.candidate,retrievedAt:new Date(now-1000).toISOString()},s
 assert.throws(()=>feed.prepare(first,second,initial,options),/layout change requires reviewed migration/,'Routine refresh cannot self-authorize a changed current manifest');
 assert.equal(transitions.accept(first,second,initial,[{...change.record,state:'committed'}],[actor],options).sourceRevision,read(second).sourceRevision,'Independently replayed structural journal accepts current pin with immutable Registry root metadata');
 const legacy=clone(envelope);delete legacy.registryAuthority;delete legacy.registryRoute;assert.doesNotThrow(()=>read(legacy),'Existing v2 physical Registry path remains supported');
-console.log(`Registry authority overlay passed: physical audit retention, authoritative display, full route and root binding, strict malformed/stale evidence rejection, source digest and trusted reconstruction, private/public isolation and old v2 compatibility. No writes or activation.`);
+console.log(`Registry authority overlay passed: physical audit retention through D1 member removal, authoritative display, full route and root binding, strict malformed/stale evidence rejection, source digest and trusted reconstruction, private/public isolation and old v2 compatibility. No writes or activation.`);

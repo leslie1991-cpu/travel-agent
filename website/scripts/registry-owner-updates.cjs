@@ -9,6 +9,8 @@ const entryKeys=['kind',...intentKeys,'verifiedAt'];
 const routeIntentKeys=['attempt','requestDigest','binding','trip','workbook','beforeRoute','afterRoute','review','history','actors','evidence'];
 const routeKeys=['trip','sourceFormat','workbook','registry','manifestSheet','tablePrefix','manifestDigest','finance','quiz','dinner','lunch','reviewState'];
 const routeEntryKeys=['kind',...routeIntentKeys,'verifiedAt'],MAX_ROUTE_ENTRY_BYTES=128*1024;
+const financeIntentKeys=['attempt','requestDigest','binding','trip','workbook','beforeRoute','afterRoute','review','parity'];
+const financeEntryKeys=['kind',...financeIntentKeys,'verifiedAt'],FINANCE_PARITY_MAX_AGE_MS=15*60000;
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const exact=(value,keys)=>assert.ok(object(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key)),'registry_owner_invalid');
 const hex=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
@@ -52,6 +54,38 @@ function routeIntent(value){
  const body=Object.fromEntries(routeIntentKeys.filter(key=>!['attempt','requestDigest'].includes(key)).map(key=>[key,checked[key]]));
  assert.equal(checked.requestDigest,digest(body),'registry_owner_request_digest');return checked;
 }
+// The owner verifies the actual hosted/Sheets parity and both source reads.
+// This pure journal binds that reviewed evidence; hashes alone do not prove live
+// parity. No transactions, ledger rows, credentials or arbitrary provider edits.
+function financeIntent(value){
+ exact(value,financeIntentKeys);const checked=copy(value);exact(checked.binding,['administrator','registry']);
+ const email=checked.binding.administrator;
+ assert.ok(typeof email==='string'&&email.length<=320&&email===email.trim().toLowerCase()&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&id(checked.binding.registry),'registry_owner_binding');
+ assert.ok(typeof checked.attempt==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(checked.attempt)&&hex(checked.requestDigest)&&identifier(checked.trip)&&id(checked.workbook),'registry_owner_invalid');
+ exact(checked.beforeRoute,routeKeys);exact(checked.afterRoute,routeKeys);
+ for(const route of [checked.beforeRoute,checked.afterRoute])assert.ok(route.trip===checked.trip&&route.workbook===checked.workbook&&route.registry===checked.binding.registry&&hex(route.manifestDigest),'registry_owner_route_binding');
+ exact(checked.beforeRoute.finance,['sheet','cell']);exact(checked.afterRoute.finance,['sheet','cell','provider']);
+ assert.equal(checked.afterRoute.finance.provider,'prism','registry_owner_finance_scope');
+ const unchanged=copy(checked.afterRoute);delete unchanged.finance.provider;
+ assert.equal(JSON.stringify(unchanged),JSON.stringify(checked.beforeRoute),'registry_owner_finance_scope');
+ const parity=checked.parity;exact(parity,['v','trip','workbook','provider','currency','revision','checkedAt','configDigest','headerDigest','queryDigest','firstReadDigest','secondReadDigest','sheetsAggregateDigest','prismAggregateDigest']);
+ assert.ok(parity.v===1&&parity.trip===checked.trip&&parity.workbook===checked.workbook&&parity.provider==='prism'&&parity.currency==='SGD'&&Number.isSafeInteger(parity.revision)&&parity.revision>=0,'registry_owner_finance_parity');
+ instant(parity.checkedAt);
+ for(const key of ['configDigest','headerDigest','queryDigest','firstReadDigest','secondReadDigest','sheetsAggregateDigest','prismAggregateDigest'])assert.ok(hex(parity[key]),'registry_owner_finance_parity');
+ assert.equal(parity.sheetsAggregateDigest,parity.prismAggregateDigest,'registry_owner_finance_parity');
+ const review=checked.review;exact(review,['v','trip','workbook','beforeRouteDigest','afterRouteDigest','parityDigest','reviewOwner','reviewFile','approvedAt']);
+ assert.ok(review.v===1&&review.trip===checked.trip&&review.workbook===checked.workbook,'registry_owner_route_binding');
+ assert.equal(review.beforeRouteDigest,digest(checked.beforeRoute),'registry_owner_finance_review');assert.equal(review.afterRouteDigest,digest(checked.afterRoute),'registry_owner_finance_review');assert.equal(review.parityDigest,digest(parity),'registry_owner_finance_review');
+ assert.equal(review.reviewOwner,email,'registry_owner_binding');assert.ok(id(review.reviewFile),'registry_owner_finance_review');
+ const approved=instant(review.approvedAt),captured=instant(parity.checkedAt);
+ assert.ok(approved>=captured-60000&&approved-captured<=FINANCE_PARITY_MAX_AGE_MS,'registry_owner_finance_freshness');
+ const body=Object.fromEntries(financeIntentKeys.filter(key=>!['attempt','requestDigest'].includes(key)).map(key=>[key,checked[key]]));
+ assert.equal(checked.requestDigest,digest(body),'registry_owner_request_digest');return checked;
+}
+function financeVerifiedAt(checked,verifiedAt){
+ const when=instant(verifiedAt),captured=instant(checked.parity.checkedAt),approved=instant(checked.review.approvedAt);
+ assert.ok(captured<=when+60000&&when-captured<=FINANCE_PARITY_MAX_AGE_MS&&approved<=when+60000,'registry_owner_finance_freshness');
+}
 function shared(projection){return {Users:[profiles.headers.Users.slice(),...projection.users.map(u=>[u.id,u.name,u.nameZh,u.portrait])],'Profile media':[profiles.headers['Profile media'].slice(),...projection.media.map(m=>[m.id,m.url,m.alt,m.altZh,m.credit,m.sourceUrl])]};}
 function literalTemplate(spec,directory){
  const prepared=workbook.prepare(spec,directory);assert.equal(prepared.provisioningTag,'blank-compact-trip-v1');assert.equal(prepared.state,'draft');assert.equal(prepared.renderable,false);
@@ -67,6 +101,7 @@ function projectionBounds(projection){
 }
 function receipt(entry,index){return {v:1,kind:'new-trip-draft',attempt:entry.attempt,requestDigest:entry.requestDigest,trip:entry.spec.slug,workbook:entry.workbook,templateDigest:entry.templateDigest,operationDigest:digest(entry),index};}
 function routeReceipt(entry,index){return {v:1,kind:'reviewed-route',attempt:entry.attempt,requestDigest:entry.requestDigest,trip:entry.trip,workbook:entry.workbook,beforeManifest:entry.beforeRoute.manifestDigest,afterManifest:entry.afterRoute.manifestDigest,reviewDigest:entry.evidence.reviewDigest,operationDigest:digest(entry),index};}
+function financeReceipt(entry,index){return {v:1,kind:'finance-provider',attempt:entry.attempt,requestDigest:entry.requestDigest,trip:entry.trip,workbook:entry.workbook,beforeRouteDigest:entry.review.beforeRouteDigest,afterRouteDigest:entry.review.afterRouteDigest,parityDigest:entry.review.parityDigest,operationDigest:digest(entry),index};}
 function replayOwnerUpdates(baseProjection,ownerUpdates,{baseArchive,registryId}={}){
  exact(baseArchive,['registry','participants']);assert.equal(registryId,baseArchive.registry?.metadata?.spreadsheetId,'registry_owner_binding');
  // Direct callers cannot substitute an unchecked projection for the capture.
@@ -75,9 +110,10 @@ function replayOwnerUpdates(baseProjection,ownerUpdates,{baseArchive,registryId}
  assert.ok(Array.isArray(ownerUpdates.entries)&&ownerUpdates.entries.length>=1&&ownerUpdates.entries.length<=MAX_OWNER_UPDATES&&bytes(ownerUpdates)<=MAX_EXTENSION_BYTES,'registry_owner_evidence_limit');
  const projection=copy(baseProjection),attempts=new Set();let days=0;projectionBounds(projection);
  for(const original of ownerUpdates.entries){
-  if(original?.kind==='reviewed-route'){
-   exact(original,routeEntryKeys);assert.ok(bytes(original)<=MAX_ROUTE_ENTRY_BYTES,'registry_owner_evidence_limit');
-   const checked=routeIntent(Object.fromEntries(routeIntentKeys.map(key=>[key,original[key]])));instant(original.verifiedAt);
+  if(original?.kind==='reviewed-route'||original?.kind==='finance-provider'){
+   const finance=original.kind==='finance-provider',keys=finance?financeIntentKeys:routeIntentKeys;
+   exact(original,finance?financeEntryKeys:routeEntryKeys);assert.ok(bytes(original)<=MAX_ROUTE_ENTRY_BYTES,'registry_owner_evidence_limit');
+   const checked=(finance?financeIntent:routeIntent)(Object.fromEntries(keys.map(key=>[key,original[key]])));instant(original.verifiedAt);if(finance)financeVerifiedAt(checked,original.verifiedAt);
    assert.equal(checked.binding.registry,registryId,'registry_owner_binding');assert.ok(!attempts.has(checked.attempt),'registry_owner_attempt_conflict');attempts.add(checked.attempt);
    const index=projection.routes.findIndex(route=>route.trip===checked.trip),trip=projection.trips.find(trip=>trip.key===checked.trip);
    assert.ok(index>=0&&trip&&trip.spreadsheet===checked.workbook,'registry_owner_route_binding');
@@ -138,4 +174,22 @@ function appendReviewedRoute(snapshot,input,{verifiedAt}={}){
  const next=require('./managed-registry-source.cjs').prepareRegistrySnapshot(archive),entry=extension.entries.at(-1);
  return {snapshot:next,receipt:routeReceipt(entry,extension.entries.length-1),replayed:false};
 }
-module.exports={appendNewTripDraft,findNewTripDraft,appendReviewedRoute,findReviewedRoute,replayOwnerUpdates,MAX_OWNER_UPDATES,MAX_TOTAL_DAYS,MAX_ROUTE_ENTRY_BYTES};
+function findFinanceProvider(snapshot,input){
+ verifiedSnapshot(snapshot);const checked=financeIntent(input);assert.equal(checked.binding.registry,snapshot.source.registryId,'registry_owner_binding');
+ const entries=snapshot.archive.ownerUpdates?.entries??[],index=entries.findIndex(entry=>entry.attempt===checked.attempt);if(index<0)return null;
+ const entry=entries[index];assert.equal(entry.kind,'finance-provider','registry_owner_attempt_conflict');
+ assert.deepEqual(Object.fromEntries(financeIntentKeys.map(key=>[key,entry[key]])),checked,'registry_owner_attempt_conflict');
+ // A verified suffix may contain later source reviews. Replay acknowledges the
+ // original operation without reverting its provider, manifest or newer routes.
+ return financeReceipt(entry,index);
+}
+function appendFinanceProvider(snapshot,input,{verifiedAt}={}){
+ verifiedSnapshot(snapshot);const checked=financeIntent(input),existing=findFinanceProvider(snapshot,checked);if(existing)return {snapshot:copy(snapshot),receipt:existing,replayed:true};
+ financeVerifiedAt(checked,verifiedAt);assert.equal(checked.binding.registry,snapshot.source.registryId,'registry_owner_binding');
+ const archive=copy(snapshot.archive),baseArchive={registry:archive.registry,participants:archive.participants},extension=archive.ownerUpdates??{v:1,baseDigest:digest(baseArchive),entries:[]};
+ extension.entries.push({kind:'finance-provider',...checked,verifiedAt});archive.ownerUpdates=extension;
+ assert.ok(bytes(archive)<=MAX_ARCHIVE_BYTES,'registry_owner_archive_limit');
+ const next=require('./managed-registry-source.cjs').prepareRegistrySnapshot(archive),entry=extension.entries.at(-1);
+ return {snapshot:next,receipt:financeReceipt(entry,extension.entries.length-1),replayed:false};
+}
+module.exports={appendFinanceProvider,findFinanceProvider,appendNewTripDraft,findNewTripDraft,appendReviewedRoute,findReviewedRoute,replayOwnerUpdates,MAX_OWNER_UPDATES,MAX_TOTAL_DAYS,MAX_ROUTE_ENTRY_BYTES};

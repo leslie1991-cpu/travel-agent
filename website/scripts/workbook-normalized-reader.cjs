@@ -73,7 +73,20 @@ function validatePublic(data,{includePublicFlightDetails=true}={}){
  const mailbox=new Set(['mail.google.com','gmail.com','googlemail.com','inbox.google.com']);
  const visit=value=>{if(typeof value==='string'&&/^https?:\/\//i.test(value)){let url;try{url=new URL(value);}catch{}assert.ok(!url||!mailbox.has(url.hostname.toLowerCase()),'Mailbox links are forbidden in public normalized output');}else if(value&&typeof value==='object')Object.values(value).forEach(visit);};visit(data);return data;
 }
-function compile(manifest,tables,{families=defaultFamilies(),sharedProfiles,linkedFinance}={}){
+// The physical reference table remains a source archive after D1 takes over.
+// Validate its reviewed identities without requiring former members to appear
+// in the current trip's D1 profile projection.
+function validateParticipantArchive(manifest,members){
+ assert.ok(manifest.participants,'D1 roster requires a reviewed participant binding');
+ assert.ok(Array.isArray(members)&&members.length<=5001&&isDeepStrictEqual(members[0],profile.headers.Participants),'Unexpected physical participant columns');const ids=new Set(),orders=new Set();
+ for(const row of members.slice(1)){
+  assert.ok(Array.isArray(row)&&row.length<=3,'Invalid physical participant row');const [id,raw,status]=row,n=typeof raw==='string'&&/^[1-9]\d*$/.test(raw)?Number(raw):raw;
+  assert.ok(typeof id==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(id)&&!ids.has(id),'Unknown/duplicate physical participant');ids.add(id);
+  assert.ok(Number.isSafeInteger(n)&&n>0&&!orders.has(n),'Invalid physical participant order');orders.add(n);assert.ok(['planned','attended','unconfirmed'].includes(status),'Invalid physical participation state');
+ }
+ assert.ok(isDeepStrictEqual([...ids].sort(),manifest.participants.ids.slice().sort()),'Physical participant membership differs from reviewed layout');return members;
+}
+function compile(manifest,tables,{families=defaultFamilies(),sharedProfiles,linkedFinance,registryAuthority}={}){
  validateManifest(manifest);const wanted=new Set(['Media','Participants']),patches=[],owners=[];
  const validValue=value=>value===null||['string','boolean'].includes(typeof value)||typeof value==='number'&&Number.isFinite(value)||Array.isArray(value)&&value.every(validValue)||value&&typeof value==='object'&&!Array.isArray(value)&&Object.entries(value).every(([k,v])=>!['__proto__','constructor','prototype'].includes(k)&&validValue(v));
  const add=patch=>{
@@ -98,14 +111,15 @@ function compile(manifest,tables,{families=defaultFamilies(),sharedProfiles,link
  assert.ok(isDeepStrictEqual([...seen].sort(),Object.keys(manifest.media).sort()),'Missing media identity');
  let sharedAssets=new Map();
  if(manifest.participants){
-  assert.ok(sharedProfiles,'Missing shared Registry profiles');const directory=profile.directory(sharedProfiles),members=tables.Participants;
+  let authority;if(registryAuthority!==undefined){authority=require('./registry-source-client.cjs').validateTripPacket(registryAuthority,{trip:manifest.trip});assert.deepEqual(sharedProfiles,authority.sharedProfiles,'D1 profiles differ from source authority');validateParticipantArchive(manifest,tables.Participants);}
+  assert.ok(sharedProfiles,'Missing shared Registry profiles');const directory=profile.directory(sharedProfiles),members=authority?authority.participants:tables.Participants;
   assert.ok(Array.isArray(members)&&isDeepStrictEqual(members[0],profile.headers.Participants),'Unexpected participant columns');const users=new Set(),order=new Set(),selected=[];
   for(const row of members.slice(1)){
    assert.ok(Array.isArray(row)&&row.length<=3,'Invalid participant row');const id=row[0],n=typeof row[1]==='string'&&/^[1-9]\d*$/.test(row[1])?Number(row[1]):row[1];assert.ok(directory.users.has(id)&&!users.has(id),'Unknown/duplicate Registry participant');users.add(id);assert.ok(Number.isSafeInteger(n)&&n>0&&!order.has(n),'Invalid participant order');order.add(n);assert.ok(['planned','attended','unconfirmed'].includes(row[2]),'Invalid participation state');const user=directory.users.get(id);selected.push({order:n,person:{id,name:user.slice(1,3),...(user[3]?{image:user[3]}:{})}});if(user[3])sharedAssets.set(user[3],directory.media.get(user[3]));
   }
-  assert.ok(isDeepStrictEqual([...users].sort(),manifest.participants.ids.slice().sort()),'Participant membership changes need coordinated source layout');
+  if(!authority)assert.ok(isDeepStrictEqual([...users].sort(),manifest.participants.ids.slice().sort()),'Participant membership changes need coordinated source layout');
   add({row:manifest.participants.row,path:['participants'],value:selected.sort((a,b)=>a.order-b.order).map(p=>p.person)});
- }else assert.equal(tables.Participants.length,1,'Unexpected trip members');
+ }else{assert.equal(registryAuthority,undefined,'D1 roster requires a reviewed participant binding');assert.equal(tables.Participants.length,1,'Unexpected trip members');}
  if(manifest.finance){assert.ok(linkedFinance&&typeof linkedFinance==='object'&&!Array.isArray(linkedFinance),'Missing evaluated original finance query');add({row:manifest.finance.row,path:[],value:linkedFinance});}
  else assert.equal(linkedFinance,undefined,'Unexpected finance input');
  const rows=applyPatches(manifest.layout,patches);
@@ -126,4 +140,4 @@ function readManifest(table){
  const parts=[];for(let n=1;n<table.length;n++){const row=table[n];assert.ok(Array.isArray(row)&&row.length===2&&String(row[0])===String(n)&&typeof row[1]==='string','Missing, duplicate or unordered source-layout part');parts.push(row[1]);}
  const json=parts.join('');assert.ok(json.length<=20*1024*1024,'Oversized source layout');let manifest;try{manifest=JSON.parse(json);}catch{throw Error('Malformed source layout; values were not logged');}validateManifest(manifest);return manifest;
 }
-module.exports={prepare,compile,validatePublic,hydrate,validateManifest,defaultFamilies,mediaHeaders,manifestTable,readManifest,manifestHeaders};
+module.exports={prepare,compile,validatePublic,hydrate,validateManifest,validateParticipantArchive,defaultFamilies,mediaHeaders,manifestTable,readManifest,manifestHeaders};

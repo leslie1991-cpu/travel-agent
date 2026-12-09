@@ -19,7 +19,7 @@ function compile(packet){
  if(!packet.manifest.finance)assert.equal(packet.linkedFinance,null,'Unexpected finance input');
  if(packet.registryAuthority!==undefined)assert.equal(packet.scheduling?.rootManifest??digest(packet.manifest),packet.registryAuthority.route?.manifestDigest,'D1 Registry reviewed source root differs');
  const tables=authorityTables(packet);
- return require('./workbook-normalized-reader.cjs').compile(packet.manifest,tables,{sharedProfiles:packet.sharedProfiles,...(packet.manifest.finance?{linkedFinance:packet.linkedFinance}:{})});
+ return require('./workbook-normalized-reader.cjs').compile(packet.manifest,tables,{sharedProfiles:packet.sharedProfiles,...(packet.registryAuthority===undefined?{}:{registryAuthority:packet.registryAuthority}),...(packet.manifest.finance?{linkedFinance:packet.linkedFinance}:{})});
 }
 // Projection only: callers retain their existing manifest authorization boundary.
 function authorityTables(packet){
@@ -28,10 +28,7 @@ function authorityTables(packet){
   const authority=require('./registry-source-client.cjs').validateTripPacket(packet.registryAuthority,{trip:packet.manifest.trip});
   assert.deepEqual(packet.sharedProfiles,authority.sharedProfiles,'Trip profiles differ from D1 authority');
   // Validate the physical reference table without changing the archived audit.
-  const physical=require('./registry-users.cjs').join({Participants:tables.Participants,Media:[require('./registry-users.cjs').headers['Profile media']]},packet.sharedProfiles);
-  assert.equal(physical.members.length,tables.Participants.length-1,'Empty physical participant rows are not a reviewed identity');
-  assert.deepEqual(physical.members.map(member=>member.user).sort(),packet.manifest.participants?.ids.slice().sort(),'Physical participant membership differs from reviewed layout');
-  tables=structuredClone(tables);tables.Participants=structuredClone(authority.participants);
+  require('./workbook-normalized-reader.cjs').validateParticipantArchive(packet.manifest,tables.Participants);
  }
  return tables;
 }

@@ -33,7 +33,7 @@ function read(envelope,{publicFlightDetails=false}={}){
   if(envelope.scheduling!==undefined)assert.equal(authority.route.manifestDigest,envelope.scheduling.rootManifest,'D1 Registry scheduling root differs');
  }
  const tables=require('./entity-sheet-source.cjs').authorityTables({manifest,tables:envelope.tabs,sharedProfiles:envelope.sharedProfiles,...(envelope.registryAuthority===undefined?{}:{registryAuthority:envelope.registryAuthority})});
- const result=reader.compile(manifest,tables,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance});
+ const result=reader.compile(manifest,tables,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance,...(envelope.registryAuthority===undefined?{}:{registryAuthority:envelope.registryAuthority})});
  reader.validatePublic(result.public,{includePublicFlightDetails:publicFlightDetails===true});
  const source={version:format,manifestDigest:envelope.manifestDigest,manifestTable:envelope.manifestTable,workbook:envelope.workbook,tripSource:{trips:{[envelope.trip]:result.source}},tables:envelope.tabs,registryTrips:envelope.registryTrips,sharedProfiles:envelope.sharedProfiles??null,linkedFinance:envelope.linkedFinance??null,...(envelope.registryAuthority===undefined?{}:{registryAuthority:envelope.registryAuthority,registryRoute:envelope.registryRoute}),...(envelope.scheduling===undefined?{}:{scheduling:envelope.scheduling})};
  const data=result.public.trips[envelope.trip];

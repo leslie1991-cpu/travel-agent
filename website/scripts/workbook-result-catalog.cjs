@@ -35,9 +35,9 @@ function readingShapes(sections,manifest,tabs){
  return shapes;
 }
 const integer=value=>{if(typeof value==='string'&&/^[1-9]\d*$/.test(value))value=Number(value);assert.ok(Number.isSafeInteger(value)&&value>0,'Invalid participant order');return value;};
-function participants(table,manifest,shared){
- assert.ok(manifest.participants,'Missing catalog participants');const directory=profiles.directory(shared),users=new Set(),orders=new Set();assert.ok(Array.isArray(table)&&same(table[0],profiles.headers.Participants)&&table.length<=5001,'Invalid catalog participant columns');
- const people=table.slice(1).map(row=>{assert.ok(Array.isArray(row)&&row.length===3&&row.every(v=>typeof v==='string'||typeof v==='number'),'Invalid catalog participant row');const [id,raw,status]=row,n=integer(raw);assert.ok(directory.users.has(id)&&id!=='device'&&!users.has(id)&&!orders.has(n),'Unknown or duplicate catalog participant');assert.ok(['planned','attended','unconfirmed'].includes(status),'Invalid participation');users.add(id);orders.add(n);return{order:n,person:{id,name:directory.users.get(id).slice(1,3)}};});
+function participants(table,manifest,shared,{archive=false}={}){
+ assert.ok(manifest.participants,'Missing catalog participants');const directory=archive?null:profiles.directory(shared),users=new Set(),orders=new Set();assert.ok(Array.isArray(table)&&same(table[0],profiles.headers.Participants)&&table.length<=5001,'Invalid catalog participant columns');
+ const people=table.slice(1).map(row=>{assert.ok(Array.isArray(row)&&row.length===3&&row.every(v=>typeof v==='string'||typeof v==='number'),'Invalid catalog participant row');const [id,raw,status]=row,n=integer(raw);assert.ok((archive?typeof id==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(id):directory.users.has(id))&&id!=='device'&&!users.has(id)&&!orders.has(n),'Unknown or duplicate catalog participant');assert.ok(['planned','attended','unconfirmed'].includes(status),'Invalid participation');users.add(id);orders.add(n);return{order:n,person:archive?{id}:{id,name:directory.users.get(id).slice(1,3)}};});
  assert.ok(people.length&&same([...users].sort(),manifest.participants.ids.slice().sort()),'Participant membership requires reviewed layout');return people.sort((a,b)=>a.order-b.order).map(p=>p.person);
 }
 function quizSchema(sections,manifest,tabs){
@@ -61,10 +61,19 @@ function quizSchema(sections,manifest,tabs){
  }
 }
 function read(envelope,{kind,trip,workbook,manifestDigest}){
- assert.ok(envelope&&same(Object.keys(envelope).sort(),['manifestTable','tabs','registryTrips','sharedProfiles'].sort()),'Unexpected result source envelope');
+ assert.ok(envelope&&same(Object.keys(envelope).sort(),['manifestTable','tabs','registryTrips','sharedProfiles',...(envelope.registryAuthority===undefined?[]:['registryAuthority'])].sort()),'Unexpected result source envelope');
  const manifest=reader.readManifest(envelope.manifestTable),wanted=describe(kind,manifest);assert.equal(digest(manifest),manifestDigest,'Changed result source layout');assert.equal(manifest.trip,trip,'Wrong result source trip');
  const record=registry.read(registry.canonicalRows(envelope.registryTrips)).find(r=>r.key===trip);assert.ok(record?.recordType==='trip'&&record.spreadsheet===workbook,'Changed result Registry binding');
- assert.ok(same(Object.keys(envelope.tabs).sort(),wanted.slice().sort()),'Missing or extra result dependency tables');let sections={overview:{participants:participants(envelope.tabs.Participants,manifest,envelope.sharedProfiles)},quiz:{},route:{}};
+ assert.ok(same(Object.keys(envelope.tabs).sort(),wanted.slice().sort()),'Missing or extra result dependency tables');let people;
+ if(envelope.registryAuthority!==undefined){
+  const authority=require('./registry-source-client.cjs').validateTripPacket(envelope.registryAuthority,{trip});assert.equal(authority.record.spreadsheet,workbook,'D1 Registry workbook differs');
+  const canonical=registry.canonicalRows(envelope.registryTrips).slice(1).find(row=>row[9]===trip);assert.deepEqual(authority.record,{...record,status:canonical[5]},'D1 Registry record differs');assert.deepEqual(envelope.sharedProfiles,authority.sharedProfiles,'D1 catalog profiles differ');
+  // Retain/validate the physical table as the reviewed source archive. It does
+  // not grant membership after the separate validated D1 roster takes over.
+  participants(envelope.tabs.Participants,manifest,envelope.sharedProfiles,{archive:true});
+  const directory=profiles.directory(authority.sharedProfiles);people=authority.participants.slice(1).map(([id])=>({id,name:directory.users.get(id).slice(1,3)}));
+ }else people=participants(envelope.tabs.Participants,manifest,envelope.sharedProfiles);
+ let sections={overview:{participants:people},quiz:{},route:{}};
  const family=kind==='quiz'?'quizzes':'cards',module=kind==='quiz'?quizzes:cards,structure=manifest.families[family];assert.ok(structure,'Missing result family mapping');require('./workbook-structure-validation.cjs').validate(family,structure,module);
  let stage=structuredClone(structure);stage.tables=Object.fromEntries(Object.entries(module.headers).map(([name,header])=>[name,envelope.tabs[name]??[header.slice()]]));
  if(kind==='food'){for(const name of Object.keys(module.headers))if(!['Food Meals','Food Timing','Food Groups','Food Options'].includes(name)){stage.bindings[name]={};stage.tables[name]=[module.headers[name].slice()];}stage.bindings.sections=Object.fromEntries(Object.entries(stage.bindings.sections).map(([r,fields])=>[r,Object.fromEntries(Object.entries(fields).filter(([k])=>['lunch','dinner'].includes(k)))]));}

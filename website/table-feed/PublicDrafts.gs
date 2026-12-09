@@ -11,16 +11,22 @@ function tableDraftRegistry_(){
  return registry;
 }
 function tableDraftRead_(trip,allowed){
- const registry=tableDraftRegistry_(),shared=tableBatch_(registry,['Trips','Users','Profile media']);
- const entries=TableFeed.draftCatalog(shared.Trips,{allowed,now:Date.now()});
- if(!entries.some(entry=>entry.key===trip))throw Error('invalid_request');
+ if(!allowed.includes(trip))throw Error('invalid_request');
+ const mode=PropertiesService.getScriptProperties().getProperty('TABLE_REGISTRY_AUTHORITY');
+ if(mode!==null&&mode!==undefined&&mode!=='sheets'&&mode!=='d1')throw Error('table_registry_config');
+ if(mode==='d1'&&(typeof tableRegistryAuthorityDraft_!=='function'||typeof tableRegistryAuthorityDraftRows_!=='function'))throw Error('table_registry_config');
+ const authority=mode==='d1'?tableRegistryAuthorityDraft_(trip):null;
+ const registry=authority?null:tableDraftRegistry_(),shared=authority?Object.assign({Trips:tableRegistryAuthorityDraftRows_(authority.record)},authority.sharedProfiles):tableBatch_(registry,['Trips','Users','Profile media']);
+ if(!authority){const entries=TableFeed.draftCatalog(shared.Trips,{allowed,now:Date.now()});if(!entries.some(entry=>entry.key===trip))throw Error('invalid_request');}
  const row=shared.Trips.slice(1).find(row=>row[9]===trip&&row[13]==='draft');
  if(!row||typeof row[7]!=='string'||!/^[A-Za-z0-9_-]{20,100}$/.test(row[7]))throw Error('not_ready');
  const names=['Start','Trip','Days','Plan','Journeys','Flights','Passengers','Stays','Attractions','Reading','Food choices','Quiz','Bookings','Planning','Media'];
  const sheets=tableBatch_(row[7],names);
- const changedAt=new Date(Math.max(DriveApp.getFileById(row[7]).getLastUpdated().getTime(),DriveApp.getFileById(registry).getLastUpdated().getTime())).toISOString();
+ const changedAt=new Date(Math.max(DriveApp.getFileById(row[7]).getLastUpdated().getTime(),authority?0:DriveApp.getFileById(registry).getLastUpdated().getTime())).toISOString();
+ if(authority){const latest=tableRegistryAuthorityDraft_(trip,authority.revision);if(TableFeed.digest(latest)!==TableFeed.digest(authority))throw Error('table_registry_stale');}
+ if((PropertiesService.getScriptProperties().getProperty('TABLE_REGISTRY_AUTHORITY')||'sheets')!==(mode||'sheets'))throw Error('table_registry_config');
  const retrievedAt=new Date().toISOString(),endpoint=ScriptApp.getService().getUrl();
- return TableFeed.draftCompile({trip,registry:shared.Trips,sharedProfiles:{Users:shared.Users,'Profile media':shared['Profile media']},sheets,retrievedAt},{allowed,endpoint,changedAt});
+ return TableFeed.draftCompile({trip,registry:shared.Trips,sharedProfiles:{Users:shared.Users,'Profile media':shared['Profile media']},sheets,retrievedAt},{allowed,endpoint,changedAt,...(authority?{registryAuthority:authority}:{})});
 }
 function tablePublicDraft_(event){
  const p=event?.parameter,all=event?.parameters;

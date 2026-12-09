@@ -42,13 +42,19 @@ function checkData(data,trip){
  schema.sectionKeys(data.sections,trip);schema.timelineTiming(data,trip);schema.bilingualTitles(data,trip);schema.dailyTopics(data,trip);
  schema.participantImages(data,trip,{release:true});schema.bookingRecords(data,trip,{release:true});
 }
-function compile(input,{endpoint,allowed=[],changedAt=input?.retrievedAt}={}){
- const checkedAt=timestamp(input?.retrievedAt),entries=catalog(input?.registry,{allowed,now:Date.parse(checkedAt)});
+function compile(input,{endpoint,allowed=[],changedAt=input?.retrievedAt,registryAuthority}={}){
+ if(registryAuthority!==undefined)require('./registry-source-client.cjs').validateDraftPacket(registryAuthority,{trip:input?.trip});
+ const checkedAt=timestamp(input?.retrievedAt);
+ let entries;if(registryAuthority){
+  const selected=allowlist(allowed),r=registryAuthority.record;assert.ok(selected.includes(r.key),'Public draft is not explicitly enabled');
+  assert.ok(r.start&&r.end,'Public draft must be a dated registered draft');
+  const {key,code,name,nameZh,flag,timezone}=r;entries=[{key,code,name,nameZh,flag,timezone,href:'/'+key+'/'}];
+ }else entries=catalog(input?.registry,{allowed,now:Date.parse(checkedAt)});
  const entry=entries.find(item=>item.key===input.trip);assert.ok(entry,'Public draft is not explicitly enabled');
  timestamp(changedAt);assert.ok(Date.parse(changedAt)<=Date.parse(checkedAt),'Public draft change time is after its read');
  // The existing private compiler validates every compact section and refuses
  // non-calendar content, rather than silently dropping later source additions.
- const result=draft.compile(input),data=result.data.trips[input.trip];
+ const result=draft.compile(input,{registryAuthority}),data=result.data.trips[input.trip];
  data.sections.overview.dataFeed={endpoint:feedEndpoint(endpoint)};
  data.sections.overview.flightPortraits='required';
  const formatter=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});

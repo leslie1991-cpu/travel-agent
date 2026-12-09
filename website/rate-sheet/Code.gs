@@ -9,6 +9,16 @@ var RATE_TRIP_CATALOG='https://go.emilie-travel.workers.dev/trips.json';
 var RATE_MYR_START='2026-12-05';
 var RATE_TEST_REVISION='e31b516ec8961465e2d1e2567687f56ad171b98f';
 
+// Owner cutover property, never a browser/admin endpoint. Missing preserves the
+// installed Sheets behavior; unknown values fail closed instead of restarting it.
+function rateStorageAuthority_(){
+  var value=PropertiesService.getScriptProperties().getProperty('RATE_STORAGE_AUTHORITY');
+  if(value===null||value===undefined)return 'sheets';
+  if(['sheets','d1','paused'].indexOf(value)<0)throw Error('Invalid rate storage authority');
+  return value;
+}
+function rateRequireSheetWriter_(){if(rateStorageAuthority_()!=='sheets')throw Error('Rate Sheets writer inactive');}
+
 function rateDate_(value) {
   if(Object.prototype.toString.call(value)==='[object Date]')value=Utilities.formatDate(value,'Asia/Singapore','yyyy-MM-dd');
   if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||!isFinite(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value)throw Error('Invalid rate date');
@@ -49,7 +59,9 @@ function ratePolicyRows_(tripRows,today){
   return requests;
 }
 function rateJSON_(url,optional) {
+  rateRequireSheetWriter_();
   var response=UrlFetchApp.fetch(url,{method:'get',muteHttpExceptions:true,followRedirects:false,headers:{Accept:'application/json'}}),status=response.getResponseCode();
+  rateRequireSheetWriter_();
   if(optional&&status===404)return null;
   if(status!==200)throw Error('Rate source unavailable (HTTP '+status+')');
   var body=response.getContentText();if(body.length>16000000)throw Error('Rate source exceeds size limit');
@@ -109,12 +121,14 @@ function rateVerification_(network,date,currency,rate){
   return 'Awaiting calculator comparison';
 }
 function testArchivedCardRates(){
+  rateRequireSheetWriter_();
   var rates=[];RATE_NETWORKS.forEach(function(network){rates=rates.concat(rateArchive_(network,'2026-12-04',RATE_CURRENCIES,RATE_TEST_REVISION));});
   if(rates.length!==6)throw Error('Archive test did not return all six rates');
   var samples=RATE_VERIFIED_SAMPLES;rates.forEach(function(rate){if(rate.provider==='mastercard'&&rate.rate!==samples[rate.from])throw Error('Archive differs from user calculator sample');});
   var report={status:'available',source:'Third-party archive of network rates',rates:rates};console.log(JSON.stringify(report));return report;
 }
 function rateSheet_(spreadsheet,name,headers){
+  rateRequireSheetWriter_();
   var sheet=spreadsheet.getSheetByName(name);if(!sheet){sheet=spreadsheet.insertSheet(name);sheet.getRange(1,1,1,headers.length).setValues([headers]);sheet.setFrozenRows(1);sheet.getRange(1,1,1,headers.length).setFontWeight('bold');}
   var actual=sheet.getRange(1,1,1,headers.length).getValues()[0];if(JSON.stringify(actual)!==JSON.stringify(headers))throw Error('Unexpected '+name+' sheet headers; no data overwritten');
   return sheet;
@@ -129,6 +143,7 @@ function rateECBFallback_(date,currency,network){
   return {date:date,from:currency,to:'SGD',provider:network,rate:data[0].rate,type:'ecb-estimate',effectiveDate:effective,retrievedAt:new Date().toISOString(),sourceUrl:url,revision:'',verification:'Estimated; selected network rate pending'};
 }
 function rateBackfill_(spreadsheet,preloaded){
+  rateRequireSheetWriter_();
   var requests=rateSheet_(spreadsheet,'Requests',REQUEST_HEADERS),rates=rateSheet_(spreadsheet,'Rates',RATE_HEADERS),rows=rates.getDataRange().getValues(),existing={},groups={},seen={},today=rateToday_();
   for(var i=1;i<rows.length;i++){if(rows[i].every(function(v){return v==='';}))continue;var key=rateKey_(rateDate_(rows[i][0]),rows[i][1],rows[i][3]);if(RATE_CURRENCIES.indexOf(rows[i][1])<0||rows[i][2]!=='SGD'||RATE_NETWORKS.indexOf(rows[i][3])<0||typeof rows[i][4]!=='number'||!isFinite(rows[i][4])||rows[i][4]<=0||['archive','ecb-estimate','manual'].indexOf(rows[i][5])<0)throw Error('Invalid saved rate row; no data overwritten');if(existing[key])throw Error('Duplicate saved rate key');existing[key]={index:i+1,row:rows[i]};}
   var requestedRows=requests.getDataRange().getValues(),tripRows=[RATE_TRIP_HEADERS],tripPolicyPending=false;
@@ -152,8 +167,10 @@ function rateBackfill_(spreadsheet,preloaded){
     group.currencies.forEach(function(currency){var quote=found.filter(function(r){return r.from===currency;})[0];if(!quote){pending++;try{quote=rateECBFallback_(group.date,currency,group.network);}catch(error){return;}}staged.push(quote);});
   });
   if(JSON.stringify(rates.getDataRange().getValues())!==JSON.stringify(rows)||JSON.stringify(requests.getDataRange().getValues())!==JSON.stringify(requestedRows))throw Error('Rates or Requests changed during lookup; rerun to preserve newer edits');
+  rateRequireSheetWriter_();
   var expectedRows=rows;
   staged.forEach(function(quote){
+    rateRequireSheetWriter_();
     if(JSON.stringify(rates.getDataRange().getValues())!==JSON.stringify(expectedRows))throw Error('Rates changed during write; inspect and rerun');var key=rateKey_(quote.date,quote.from,quote.provider),row=rateRow_(quote),saved=existing[key],index=saved?saved.index:rates.getLastRow()+1;
     // Never downgrade an archive row or write a second row for the same key.
     if(saved&&['archive','manual'].indexOf(saved.row[5])>=0)return;
@@ -164,16 +181,20 @@ function rateBackfill_(spreadsheet,preloaded){
   return {updated:staged.length,pending:pending,tripPolicyPending:tripPolicyPending};
 }
 function rateEnsureDailySchedule_(){
+  rateRequireSheetWriter_();
   var properties=PropertiesService.getScriptProperties(),triggers=ScriptApp.getProjectTriggers().filter(function(trigger){return trigger.getHandlerFunction()==='backfillRequestedRates';});
   if(properties.getProperty('RATE_BACKFILL_HOURS')==='24'&&triggers.length===1)return;
   // Create the replacement before removing this project's old backfill triggers.
+  rateRequireSheetWriter_();
   ScriptApp.newTrigger('backfillRequestedRates').timeBased().everyHours(24).create();
-  triggers.forEach(function(trigger){ScriptApp.deleteTrigger(trigger);});
+  triggers.forEach(function(trigger){rateRequireSheetWriter_();ScriptApp.deleteTrigger(trigger);});
+  rateRequireSheetWriter_();
   properties.setProperty('RATE_BACKFILL_HOURS','24');
 }
 function setupRatesSheet(){
-  var test=testArchivedCardRates(),lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Rates setup already running');
+  var lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Rates setup already running');
   try{
+    rateRequireSheetWriter_();var test=testArchivedCardRates();rateRequireSheetWriter_();
     var properties=PropertiesService.getScriptProperties(),id=properties.getProperty('RATE_SHEET_ID'),spreadsheet;
     if(id)spreadsheet=SpreadsheetApp.openById(id);else{spreadsheet=SpreadsheetApp.create('Emilie Travel — Exchange Rates');properties.setProperty('RATE_SHEET_ID',spreadsheet.getId());}
     var requests=rateSheet_(spreadsheet,'Requests',REQUEST_HEADERS);rateSheet_(spreadsheet,'Rates',RATE_HEADERS);
@@ -183,4 +204,4 @@ function setupRatesSheet(){
     result.spreadsheetUrl=spreadsheet.getUrl();result.schedule='Every 24 hours';console.log(JSON.stringify(result));return result;
   }finally{lock.releaseLock();}
 }
-function backfillRequestedRates(){var lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Rate backfill already running');try{var spreadsheet=rateWorkbook_();rateEnsureDailySchedule_();var result=rateBackfill_(spreadsheet);console.log(JSON.stringify(result));return result;}finally{lock.releaseLock();}}
+function backfillRequestedRates(){var lock=LockService.getScriptLock();if(!lock.tryLock(10000))throw Error('Rate backfill already running');try{rateRequireSheetWriter_();var spreadsheet=rateWorkbook_();rateEnsureDailySchedule_();var result=rateBackfill_(spreadsheet);console.log(JSON.stringify(result));return result;}finally{lock.releaseLock();}}

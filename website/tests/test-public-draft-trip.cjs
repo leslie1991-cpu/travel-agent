@@ -52,3 +52,30 @@ assert.throws(()=>draft.response(compiled,'not-a-revision'),/revision/);
 assert.throws(()=>draft.response({...compiled,revision:'0'.repeat(64)}),/digest mismatch/);
 assert.throws(()=>draft.response({...compiled,extra:'private'}),/compiled public draft/);
 console.log('Public blank draft: explicit opt-in, complete blank-source validation, exact Registry/profile projection, standard release gates, stable digest and conditional read-only response passed.');
+// Optional D1 authority leaves the physical draft and its creator roster intact.
+const packetFor=(source=input)=>{
+ const row=source.registry[1],keys=['code','name','nameZh','start','end','status','websiteState','spreadsheet','filename','key','flag','timezone','month','recordType'];
+ return {v:1,ok:true,mode:'active',revision:3,trip:source.trip,record:Object.fromEntries(keys.map((key,i)=>[key,row[i]])),participants:[profiles.headers.Participants,['avery',1,'planned'],['blair',2,'planned']],sharedProfiles:structuredClone(source.sharedProfiles)};
+};
+const canonical=p=>({ ...input,registry:[input.registry[0].slice(0,14),[p.record.code,p.record.name,p.record.nameZh,p.record.start,p.record.end,p.record.status,p.record.websiteState,p.record.spreadsheet,p.record.filename,p.record.key,p.record.flag,p.record.timezone,p.record.month,p.record.recordType]],sharedProfiles:p.sharedProfiles});
+const initialPacket=packetFor(),initialInput=canonical(initialPacket),archive=JSON.stringify(input.sheets);
+assert.deepEqual(draft.compile(initialInput,{...options,registryAuthority:initialPacket}),compiled,'Initial D1 blank draft projection is identical');
+for(const [members,users]of [
+ [[['avery',2,'attended'],['blair',7,'unconfirmed']],[sharedProfiles.Users[1],sharedProfiles.Users[2]]],
+ [[['blair',1,'planned']],[sharedProfiles.Users[2]]],
+ [[['casey',2,'planned'],['avery',7,'unconfirmed']],[['casey','Casey','凯西',''],['avery','Renamed Avery','新名字','portrait-avery']]]
+]){
+ const p=packetFor();p.participants=[profiles.headers.Participants,...members];p.sharedProfiles.Users=[profiles.headers.Users,...users];
+ if(!users.some(u=>u[3]))p.sharedProfiles['Profile media']=[profiles.headers['Profile media']];
+ const source=canonical(p),before=JSON.stringify(source),out=draft.compile(source,{...options,registryAuthority:p});
+ assert.deepEqual(out.data.sections.overview.participants.map(person=>person.id),members.map(m=>m[0]));assert.deepEqual(out.data.sections.overview.participants.map(person=>person.name),users.map(u=>u.slice(1,3)));
+ assert.equal(JSON.stringify(source),before);assert.equal(JSON.stringify(input.sheets),archive);
+ assert.doesNotMatch(JSON.stringify(draft.response(out)),/synthetic-workbook-private-id|sharedProfiles|registryAuthority|Participation/);
+}
+for(const mutate of [p=>p.record.recordType='trip',p=>p.route={},p=>p.mode='paused',p=>p.revision=-1,p=>p.participants[1][2]='guessed',p=>p.participants.reverse(),p=>p.sharedProfiles.Users.push(['outsider','Other','其他','']),p=>p.sharedProfiles.Users[1].push('private')]){
+ const p=packetFor();mutate(p);assert.throws(()=>draft.compile(canonical(p),{...options,registryAuthority:p}));
+}
+for(const mutate of [s=>s.sheets.Start[3][1]='blair',s=>{const rows=s.sheets.Trip,start=rows.findIndex(r=>r[0]==='Section'&&r[1]==='Participants');rows[start+2][0]='outsider';},s=>s.sharedProfiles={Users:[profiles.headers.Users], 'Profile media':[profiles.headers['Profile media']]}]){
+ const p=packetFor(),source=structuredClone(canonical(p));mutate(source);assert.throws(()=>draft.compile(source,{...options,registryAuthority:p}));
+}
+console.log('D1 blank draft: strict separate authority, same initial projection, membership/name/order changes, physical creator archive and privacy preserved.');

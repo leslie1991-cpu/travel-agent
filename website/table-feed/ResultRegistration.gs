@@ -5,10 +5,11 @@ function resultKind_(){return typeof qTrips==='function'?'quiz':dMeal();}
 function resultPropertyKeys_(kind){return kind==='quiz'?['QUIZ_TRIPS','QUIZ_TRIP_ALIASES']:[kind==='lunch'?'LUNCH_TRIPS':'DINNER_TRIPS',kind==='lunch'?'LUNCH_TRIP_ALIASES':'DINNER_TRIP_ALIASES'];}
 function resultObject_(text){const value=JSON.parse(text||'{}');if(!value||typeof value!=='object'||Array.isArray(value))throw Error('not_configured');return value;}
 function resultRegistryState_(kind){
- const props=PropertiesService.getScriptProperties(),registryId=props.getProperty('RESULT_REGISTRY_ID');
+ if(PropertiesService.getScriptProperties().getProperty('TABLE_REGISTRY_AUTHORITY')==='d1'&&typeof tableRegistryEnabled_!=='function')throw Error('table_registry_config');
+ const props=PropertiesService.getScriptProperties(),d1=typeof tableRegistryEnabled_==='function'&&tableRegistryEnabled_(),authority=d1?tableRegistryAuthorityMetadata_():null,registryId=authority?authority.source.registryId:props.getProperty('RESULT_REGISTRY_ID');
  if(!registryId)return undefined;
  if(!/^[A-Za-z0-9_-]{20,100}$/.test(registryId))throw Error('not_configured');
- const book=SpreadsheetApp.openById(registryId),snapshot=()=>({trips:entityCatalogCells_(book,'Trips',5001,16),routes:entityCatalogCells_(book,'Service routes',5001,12)});
+ const book=authority?null:SpreadsheetApp.openById(registryId),snapshot=()=>{if(authority){const value=tableRegistryAuthorityMetadata_(authority.revision);return {trips:tableRegistryAuthorityMetadataTripsRows_(value),routes:tableRegistryAuthorityMetadataRoutesRows_(value)};}return {trips:entityCatalogCells_(book,'Trips',5001,16),routes:entityCatalogCells_(book,'Service routes',5001,12)};};
  const first=snapshot(),second=snapshot();if(JSON.stringify(first)!==JSON.stringify(second))throw Error('source_changed');
  const value=TableFeed.resultConnections(second.routes,second.trips,{registryId,kind});
  const [tripKey,aliasKey]=resultPropertyKeys_(kind),old=resultObject_(props.getProperty(tripKey)),aliases=resultObject_(props.getProperty(aliasKey)),mapping={...value.trips};

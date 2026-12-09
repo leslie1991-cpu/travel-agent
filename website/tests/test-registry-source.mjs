@@ -101,3 +101,21 @@ test('actual Worker routes private metadata without assets and preserves authent
  const batches=f.db.batches.length;await json(await runtime(request({},'GET',url),{...env,REGISTRY_D1:undefined}),503);assert.equal(f.db.batches.length,batches);
  await f.pause();await json(await runtime(request({},'GET',url),env),503);
 }));
+const draftMembers=s=>s.projection.memberships.push(...s.projection.memberships.map(m=>({...m,trip:'draft'})));
+test('private draft returns exact scoped roster without a published route or private archive',async()=>journey(async f=>{
+ const n=f.db.batches.length,reply=await json(await f.source.draft(request(),{trip:'draft'}));assert.deepEqual(Object.keys(reply).sort(),['v','ok','mode','revision','trip','record','participants','sharedProfiles'].sort());assert.equal(reply.record.recordType,'draft');assert.deepEqual(reply.participants,[['User ID','Order','Participation'],['alex',2,'attended'],['bea',7,'unconfirmed']]);assert.equal(reply.sharedProfiles['Profile media'].length,2);for(const text of ['stranger','other-photo','privateEditorEmail','private-archive-sentinel','manifestDigest','editorRole'])assert(!JSON.stringify(reply).includes(text));assert.equal(f.db.batches.length,n);require('../scripts/registry-source-client.cjs').validateDraftPacket(reply);
+ for(const trip of ['example','past','unknown'])await json(await f.source.draft(request(),{trip}),404);await json(await f.source.trip(request(),{trip:'draft'}),404);
+},{mutate:draftMembers}));
+test('private draft retains auth, selector, state, every indexed-read and final revision fences',async()=>{
+ await journey(async f=>{
+  for(const headers of [{Authorization:''},{Authorization:'Bearer '+'f'.repeat(64)},{Origin:'null'},{'Sec-Fetch-Site':'none'}]){const n=f.db.queries.length;await json(await f.source.draft(request(headers),{trip:'draft'}),403);assert.equal(f.db.queries.length,n);}
+  await json(await f.source.draft(request({},'POST'),{trip:'draft'}),405);await json(await f.source.draft(request({},'GET','https://source.invalid/draft?token='+secret),{trip:'draft'}),400);await json(await f.source.draft(request(),{trip:'../draft'}),400);
+ },{mutate:draftMembers});
+ for(const method of ['trip','roster','user','media','status'])await journey(async f=>{let calls=0;const wrapped={...f.store,[method]:async(...args)=>{const r=await f.store[method](...args);if(++calls===(method==='status'?2:1)){if(method==='status')return {...r,revision:r.revision+1};await f.pause();}return r;}};assert.notEqual((await createRegistrySource(wrapped,{secret}).draft(request(),{trip:'draft'})).status,200);},{mutate:draftMembers});
+ await journey(async f=>{await json(await f.source.draft(request(),{trip:'draft'}),503);},{ready:false,mutate:draftMembers});
+});
+test('actual Worker private draft route preserves activation and rejects browser access before queries',async()=>journey(async f=>{
+ const runtime=createRuntime(),env={TRAVEL_DB:f.db,REGISTRY_D1:'active',REGISTRY_SOURCE_READ_TOKEN:secret,ASSETS:{fetch(){throw Error('Unexpected assets');}}},url='https://source.invalid/api/internal/registry/drafts/draft';
+ assert.equal((await json(await runtime(request({},'GET',url),env))).record.recordType,'draft');for(const headers of [{Authorization:''},{Origin:'https://source.invalid'},{'Sec-Fetch-Mode':'navigate'}]){const n=f.db.queries.length;await json(await runtime(request(headers,'GET',url),env),403);assert.equal(f.db.queries.length,n);}
+ await json(await runtime(request({},'POST',url),env),405);await json(await runtime(request({},'GET',url+'?x=1'),env),400);await json(await runtime(request({},'GET',url),{...env,REGISTRY_D1:undefined}),503);await f.pause();await json(await runtime(request({},'GET',url),env),503);
+},{mutate:draftMembers}));

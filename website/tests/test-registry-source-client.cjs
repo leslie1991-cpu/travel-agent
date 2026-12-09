@@ -38,6 +38,16 @@ async function main(){
  }
  const options={sourceMode:'d1',token:'google-synthetic',registrySourceToken:secret,fetchImpl};
  const live=await importer.loadSheets(options);assert.deepEqual(live.example.tables.Participants,prepared.tables.Participants);assert.deepEqual(live.example.registryAuthority,packet);assert.deepEqual(live.example.sharedProfiles,packet.sharedProfiles);assert.deepEqual(live.registry,projection.registry);assert.deepEqual(live.pastTrips,projection.pastTrips);
+ const ordinary=reader.compile(live.example.manifest,live.example.tables,{sharedProfiles:live.example.sharedProfiles,linkedFinance:live.example.linkedFinance});assert.deepEqual(entity.compile(live.example).public,ordinary.public,'Initial same-roster authority cutover preserves the public projection');
+ for(const [members,users]of [
+  [[['owner',1,'planned'],['guest',2,'unconfirmed'],['new-member',3,'unconfirmed']],[['owner','Renamed','新名',''],['guest','Guest','访客',''],['new-member','New member','新成员','']]],
+  [[['guest',1,'unconfirmed']],[['guest','Guest','访客','']]],
+  [[['guest',1,'unconfirmed'],['owner',2,'attended']],[['guest','Guest','访客',''],['owner','Renamed','新名','']]]
+ ]){
+  const candidate=structuredClone(live.example),archive=structuredClone(candidate.tables),manifest=structuredClone(candidate.manifest);candidate.registryAuthority.participants=[profiles.headers.Participants,...members];candidate.registryAuthority.sharedProfiles.Users=[profiles.headers.Users,...users];candidate.sharedProfiles=structuredClone(candidate.registryAuthority.sharedProfiles);
+  const output=entity.compile(candidate);assert.deepEqual(output.public.trips.example.sections.overview.participants.map(p=>[p.id,p.name]),users.map(u=>[u[0],u.slice(1,3)]));assert.deepEqual(candidate.tables,archive,'Physical Participants/media/source tables remain unchanged');assert.deepEqual(candidate.manifest,manifest,'Membership projection never edits the reviewed source layout');
+ }
+ for(const mutate of [p=>p.tables.Participants[1][0]='unreviewed',p=>p.tables.Participants[1][1]=0,p=>p.tables.Participants[1][2]='inferred',p=>p.tables.Participants.push(structuredClone(p.tables.Participants[1]))]){const bad=structuredClone(live.example);mutate(bad);assert.throws(()=>entity.compile(bad),'D1 projection cannot waive the physical archive checks');}
  assert.equal(importer.sourceDigest(live),importer.sourceDigest(structuredClone(live)));assert.ok(!JSON.stringify(live).includes(secret));
  const oldRoster=structuredClone(live);oldRoster.example.tables.Participants[1][2]='attended';assert.notEqual(importer.sourceDigest(oldRoster),importer.sourceDigest(live),'Physical audit rows remain digest-bound independently');
  const staleAuthority=structuredClone(live);staleAuthority.example.registryAuthority.revision--;assert.throws(()=>importer.sourceDigest(staleAuthority),/differs from D1/);
