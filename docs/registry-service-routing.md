@@ -231,3 +231,41 @@ wrappers and verify actual source responses and acknowledged results. Then verif
 the existing host, browser behavior and rollback. Do not delete old tabs until
 every dependent service and the original finance binding have switched. A new trip
 can be prepared while activation is pending, but must not be called fully live.
+
+## D1 Registry authority operations
+
+The pending D1 expansion replaces Registry routing and participant authority;
+it does not move itinerary or booking authorship out of Sheets. Existing result
+services are already separate D1 ledgers. Do not reset them, reopen their legacy
+writers or import old results while activating this expansion. Registry and
+Participants Sheets are retained as archives, not deleted.
+
+The private Worker owner surface has two separate credentials. The existing
+authenticated new-trip workflow uses `REGISTRY_OWNER_TOKEN` for
+`/api/internal/registry/owner/new-trip-context` and `new-trip-draft`.
+Reviewed source migrations use a distinct `REGISTRY_ROUTE_TOKEN` for
+`POST /api/internal/registry/owner/reviewed-route`. Neither credential may be the
+source-read credential, and the route credential cannot invoke new-trip writes.
+Browser origins, query credentials and anonymous owner requests are rejected.
+These endpoints require an already active Registry; they never prepare or
+activate an authority themselves.
+
+A reviewed-route request binds the exact expected revision, configured owner,
+trip/workbook, unchanged route fields, reviewed before/after manifest pins,
+retained scheduling history and immutable private source-evidence references.
+Only the manifest pin may change. The service verifies the complete retained
+Registry evidence and journal pin chain; the authenticated Google owner workflow
+remains responsible for validating the private source captures, paired fresh
+reads and content approval. Evidence digests are bound attestations, not a second
+itinerary ledger or server-side replay of the private capture.
+
+Exact retries return the original immutable receipt together with the **current**
+route. A later reviewed pin is never rolled back. A lost response or a partial
+Drive state/marker write must resume the same staged operation, preserving newer
+source and authority. Normal fresh reads after the D1 commit must revalidate the
+reviewed content under the genuine new Registry revision before completing the
+private state and marker. No cross-resource atomic transaction is implied.
+
+These local implementations do not establish installed Google code, configured
+credentials, migration activation or live acceptance. The release owner records
+those separately in [current status](current-status.md).

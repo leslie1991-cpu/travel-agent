@@ -74,8 +74,19 @@ async function main(){
   }
  });
  await run('deadline covers upstream fetch and body reads, failed request can retry',async()=>{
-  let calls=0;const provider=createCatalogProvider({now:()=>clock,timeoutMs:10,fetchImpl:async()=>{calls++;return calls===1?new Promise(()=>{}):Response.json(await envelope());}});await denied(provider.load(fixture(),{trip:'example'}));await provider.load(fixture(),{trip:'example'});assert.equal(calls,2);
-  const stalled=createCatalogProvider({now:()=>clock,timeoutMs:10,fetchImpl:async()=>new Response(new ReadableStream({start(){}}))});await denied(stalled.load(fixture(),{trip:'example'}));
+  // Advance the actual deadline callback explicitly: healthy crypto/body work
+  // must not race a 10ms wall-clock budget on a busy regression machine.
+  const healthy=await envelope(),nativeSetTimeout=globalThis.setTimeout,nativeClearTimeout=globalThis.clearTimeout,timers=new Map();let timerId=0;
+  globalThis.setTimeout=(fn,ms)=>{assert.equal(ms,10);const id=++timerId;timers.set(id,fn);return id;};
+  globalThis.clearTimeout=id=>timers.delete(id);
+  const expire=()=>{assert.equal(timers.size,1);const [id,fn]=timers.entries().next().value;timers.delete(id);fn();};
+  try{
+   let calls=0,fetchSignal;const provider=createCatalogProvider({now:()=>clock,timeoutMs:10,fetchImpl:async(_,options)=>{calls++;fetchSignal=options.signal;return calls===1?new Promise(()=>{}):Response.json(healthy);}});
+   const first=provider.load(fixture(),{trip:'example'}),firstDenied=denied(first);assert.equal(calls,1);assert.equal(fetchSignal.aborted,false);expire();await firstDenied;assert.equal(fetchSignal.aborted,true);assert.equal(timers.size,0);
+   const recovered=await provider.load(fixture(),{trip:'example'});assert.deepEqual(recovered,healthy.data);assert.equal(calls,2);assert.equal(timers.size,0,'Successful retry clears its deadline');
+   let bodySignal,bodyStarted;const reading=new Promise(resolve=>bodyStarted=resolve),stalled=createCatalogProvider({now:()=>clock,timeoutMs:10,fetchImpl:async(_,options)=>{bodySignal=options.signal;return new Response(new ReadableStream({pull(){bodyStarted();}},{highWaterMark:0}));}});
+   const body=stalled.load(fixture(),{trip:'example'}),bodyDenied=denied(body);await reading;assert.equal(bodySignal.aborted,false);expire();await bodyDenied;assert.equal(bodySignal.aborted,true);assert.equal(timers.size,0);
+  }finally{globalThis.setTimeout=nativeSetTimeout;globalThis.clearTimeout=nativeClearTimeout;}
  });
  await run('exact busy envelopes retry twice with bounded backoff and coalesce',async()=>{
   let calls=0;const delays=[];const provider=createCatalogProvider({now:()=>clock,delayImpl:async ms=>{delays.push(ms);},fetchImpl:async()=>{calls++;return Response.json(calls<=2?{v:1,ok:false,error:'busy'}:await envelope());}});

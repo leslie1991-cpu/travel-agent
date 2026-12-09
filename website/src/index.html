@@ -1174,7 +1174,7 @@ function labels(){
  document.getElementById('reload-page').setAttribute('aria-label',local('Refresh','刷新'));
  updateScheduleDraftStatus();
  theme();
- renderUserProfile();
+ renderUserProfile();renderRegistryMenu();
 
 }
 function documentLink(label,url){
@@ -1487,7 +1487,7 @@ function travelDocuments(showHeading=true){
    '<div class="doc-actions">'+documentLink(local('Open document','打开文件'),doc.url)+'</div>')+'</article>').join('')+'</section>';
 }
 function bookingFinances(){
- const finance=tripData.sections.finances;
+ const current=financeViews.get(activeTrip.key),finance=current?.data??tripData.sections.finances;
  const entries=Object.entries(finance?.byCategory??{});
  if(!entries.length)return '';
  const {currency}=finance;
@@ -1522,7 +1522,7 @@ function bookingFinances(){
  return '<section class="travel-doc finance-card"><h3>'+local('Trip spending','旅行支出')+'</h3>'+
   '<div class="finance-heading">'+
   '<strong class="finance-total">'+money(total)+'</strong><span class="finance-caption">'+
-  local('Total recorded','已记录总额')+'</span></div><div class="finance-body"><div class="finance-ring" aria-hidden="true"'+ring+'></div><dl>'+rows.join('')+'</dl></div></section>';
+  (current?.error?local('Total recorded · refresh unavailable','已记录总额 · 刷新暂不可用'):local('Total recorded','已记录总额'))+'</span></div><div class="finance-body"><div class="finance-ring" aria-hidden="true"'+ring+'></div><dl>'+rows.join('')+'</dl></div></section>';
 }
 function bookingChecklist(){
  const config=tripData.sections.bookingChecklist;
@@ -2239,8 +2239,10 @@ function projectScheduleDrafts(base,operations,slots=[]){
 }
 function renderScheduleDrafts(){
  const state=scheduleDraftContext();if(!state)return;
+ const base=managedContentAdoptedBase(state.base);
+ if(!base){if(view!=='expenses')managedContentNotice(true);updateScheduleDraftStatus();return;}
  const date=trip[selectedDay]?.date,scroll=window.scrollY;
- tripData=projectScheduleDrafts(state.base,state.operations,state.slots);trip=tripData.days;selectedDay=Math.max(0,trip.findIndex(day=>day.date===date));
+ tripData=projectScheduleDrafts(base,state.operations,state.slots);trip=tripData.days;selectedDay=Math.max(0,trip.findIndex(day=>day.date===date));
  if(view==='day')show(selectedDay);else if(view==='overview')overview();
  window.scrollTo(0,scroll??0);updateScheduleDraftStatus();
 }
@@ -2418,31 +2420,211 @@ async function syncScheduleDrafts(){
 }
 // End local schedule drafts.
 
-const appSyncStates=new Map(),appSyncServices=['expenses','quiz','lunch','dinner'];
+const appSyncStates=new Map(),appSyncServices=['expenses','quiz','lunch','dinner'],appManagedServices=['registry','content','preferences','rates','weather'];
 function appSyncState(tripKey){
- if(!appSyncStates.has(tripKey))appSyncStates.set(tripKey,{active:new Set(),verified:null,legacy404:false,checked:0,job:null,error:false});
+ if(!appSyncStates.has(tripKey))appSyncStates.set(tripKey,{active:new Set(),managed:new Set(),verified:null,legacy404:false,checked:0,job:null,error:false});
  const state=appSyncStates.get(tripKey);
  try{const saved=JSON.parse(localStorage.getItem('emilie-app-sync:v1:'+tripKey)||'[]');if(Array.isArray(saved)&&saved.every(service=>appSyncServices.includes(service)))saved.forEach(service=>state.active.add(service));}catch{}
  // Separate immutable markers keep two tabs from overwriting each other's activation.
  try{for(const service of appSyncServices)if(localStorage.getItem('emilie-app-sync:v1:'+tripKey+':'+service)==='1')state.active.add(service);}catch{}
+ try{for(const service of appManagedServices)if(localStorage.getItem('emilie-app-managed:v1:'+tripKey+':'+service)==='1')state.managed.add(service);}catch{}
  return state;
 }
 function appSyncRoute(tripKey,service){return location.origin+'/api/trips/'+encodeURIComponent(tripKey)+(service==='expenses'?'/expenses':service==='quiz'?'/quiz':'/votes/'+service);}
+async function readAppSyncDenial(response){
+ const length=response.headers?.get?.('content-length');if(length!==undefined&&length!==null&&(!/^\d+$/.test(length)||Number(length)>4096))throw Error('sync_unavailable');
+ if(!response.body?.getReader){const body=await response.text();if(typeof body!=='string'||body.length>4096)throw Error('sync_unavailable');return body;}
+ const reader=response.body.getReader(),parts=[];let size=0;
+ try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>4096){await reader.cancel();throw Error('sync_unavailable');}parts.push(part.value);}}finally{reader.releaseLock();}
+ const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.byteLength;}return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+}
 async function discoverAppSync(tripKey,{force=false}={}){
  const state=appSyncState(tripKey);if(state.job)return state.job;if(!force&&state.checked&&Date.now()-state.checked<30000)return state;
  state.job=(async()=>{try{
-  const url=new URL('/api/sync/config',location.origin);url.searchParams.set('trip',tripKey);
+  const url=new URL('/api/sync/config',location.origin);url.searchParams.set('trip',tripKey);url.searchParams.set('v','2');
   const response=await fetch(url.href,{method:'GET',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
-  if(response.status===404){state.legacy404=true;state.verified=null;state.error=false;return state;}
+  if(response.status===404){const body=await readAppSyncDenial(response),type=response.headers?.get?.('content-type')??'';if(/^\s*[\[{]/.test(body)||/application\/json/i.test(type))throw Error('sync_denied');state.legacy404=true;state.verified=null;state.error=false;return state;}
   if(!response.ok)throw Error('sync_unavailable');const body=await response.text();if(body.length>4096)throw Error('sync_unavailable');const data=JSON.parse(body);
-  if(!data||Object.keys(data).sort().join(',')!=='ok,services,trip,v'||data.v!==1||data.ok!==true||data.trip!==tripKey||!data.services||Object.keys(data.services).sort().join(',')!=='dinner,expenses,lunch,quiz'||!appSyncServices.every(service=>typeof data.services[service]==='boolean'))throw Error('sync_unavailable');
+  if(!data||Object.keys(data).sort().join(',')!==(data.capabilities===undefined?'ok,services,trip,v':'capabilities,ok,services,trip,v')||data.v!==1||data.ok!==true||data.trip!==tripKey||!data.services||Object.keys(data.services).sort().join(',')!=='dinner,expenses,lunch,quiz'||!appSyncServices.every(service=>typeof data.services[service]==='boolean'))throw Error('sync_unavailable');
+  if(data.capabilities!==undefined&&(!data.capabilities||Object.keys(data.capabilities).sort().join(',')!=='content,preferences,rates,registry,weather'||!appManagedServices.every(service=>typeof data.capabilities[service]==='boolean')))throw Error('sync_unavailable');
+  const contentActivated=data.capabilities?.content&&!state.managed.has('content'),registryActivated=data.capabilities?.registry&&!state.managed.has('registry');
+  for(const service of appManagedServices)if(data.capabilities?.[service])state.managed.add(service);
   state.verified=data.services;state.legacy404=false;state.error=false;for(const service of appSyncServices)if(data.services[service])state.active.add(service);
-  appSyncState(tripKey);try{for(const service of state.active)localStorage.setItem('emilie-app-sync:v1:'+tripKey+':'+service,'1');localStorage.setItem('emilie-app-sync:v1:'+tripKey,JSON.stringify([...state.active]));}catch{}
- }catch{state.error=true;state.legacy404=false;state.verified=null;}finally{state.checked=Date.now();}return state;})();const job=state.job;job.finally(()=>{if(state.job===job)state.job=null;});return job;
+  appSyncState(tripKey);try{for(const service of state.active)localStorage.setItem('emilie-app-sync:v1:'+tripKey+':'+service,'1');for(const service of state.managed)localStorage.setItem('emilie-app-managed:v1:'+tripKey+':'+service,'1');localStorage.setItem('emilie-app-sync:v1:'+tripKey,JSON.stringify([...state.active]));}catch{}
+  if((contentActivated||registryActivated)&&typeof activeTrip!=='undefined'&&activeTrip?.key===tripKey&&managedContentState(tripKey).views.has(scheduleDraftContext()?.base)){if(registryActivated)hideRegistryAuthority();if(view!=='expenses')managedContentNotice();queueMicrotask(()=>{managedContentBootJob=mountManagedContent(scheduleDraftContext().base,tripKey);});}
+ }catch(error){state.error=true;state.legacy404=false;state.verified=null;if(typeof activeTrip!=='undefined'&&activeTrip?.key===tripKey&&(error.message==='sync_denied'||registryView?.registryAuthority==='legacy')){if(error.message==='sync_denied')managedContentState(tripKey).views.delete(scheduleDraftContext().base);hideRegistryAuthority();if(view!=='expenses')managedContentNotice(true);}}finally{state.checked=Date.now();}return state;})();const job=state.job;job.finally(()=>{if(state.job===job)state.job=null;});return job;
 }
 function appSyncEndpoint(tripKey,service,legacy){const state=appSyncState(tripKey);return state.active.has(service)||state.error||!state.verified&&!state.legacy404?appSyncRoute(tripKey,service):legacy||'';}
+function appManagedEndpoint(tripKey,service){return appSyncState(tripKey).managed.has(service)?location.origin+(['registry','rates'].includes(service)?'/api/'+service:'/api/trips/'+encodeURIComponent(tripKey)+'/'+service):'';}
 async function resolveAppSyncEndpoint(tripKey,service,legacy){await discoverAppSync(tripKey);const state=appSyncState(tripKey);if(state.active.has(service))return appSyncRoute(tripKey,service);if(state.error||!state.verified&&!state.legacy404)throw Error('sync_unavailable');return legacy||'';}
 const tripFeedStates=new Map();
+const financeViews=new Map();
+async function refreshFinance(force=false){
+ const tripKey=activeTrip.key;
+ if(!financeViews.has(tripKey))financeViews.set(tripKey,{data:null,revision:-1,next:0,job:null,error:false});
+ const state=financeViews.get(tripKey);
+ if(state.job)return state.job;
+ if(!force&&Date.now()<state.next)return;
+ state.job=Promise.resolve().then(async()=>{
+  try{
+   const response=await fetch(new URL('/api/trips/'+encodeURIComponent(tripKey)+'/finance',location.origin),{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)});
+   if(response.status===404&&!state.data){state.next=Date.now()+60000;return;}
+   if(!response.ok)throw Error('finance_unavailable');
+   const raw=await response.text();if(raw.length>30000)throw Error('finance_unavailable');
+   const value=JSON.parse(raw),object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+   if(!object(value)||Object.keys(value).sort().join()!=='byCategory,currency,ok,revision,trip,v'||value.v!==1||value.ok!==true||value.trip!==tripKey||value.currency!=='SGD'||!Number.isSafeInteger(value.revision)||value.revision<0||value.revision<state.revision||!object(value.byCategory))throw Error('finance_unavailable');
+   const entries=Object.entries(value.byCategory);
+   if(entries.length>100||entries.some(([key,amount])=>!key.trim()||key.length>100||/[\x00-\x1f\x7f]/.test(key)||['__proto__','constructor','prototype'].includes(key)||!Number.isSafeInteger(amount))||!Number.isSafeInteger(entries.reduce((sum,[,amount])=>sum+Math.abs(amount),0)))throw Error('finance_unavailable');
+   const data={currency:value.currency,byCategory:value.byCategory},changed=JSON.stringify(state.data)!==JSON.stringify(data)||state.error;
+   state.data=data;state.revision=value.revision;state.error=false;state.next=Date.now()+60000;
+   if(changed&&activeTrip.key===tripKey&&view==='bookings'){const node=panel.querySelector('.finance-card');if(node)node.outerHTML=bookingFinances();else bookings(false);}
+  }catch{
+   state.error=true;state.next=Date.now()+60000;
+   if(activeTrip.key===tripKey&&view==='bookings'){const node=panel.querySelector('.finance-card');if(node)node.outerHTML=bookingFinances();}
+  }finally{state.job=null;}
+ });
+ return state.job;
+}
+// Managed content is a view over the verified raw Sheet base. Draft/ACK data
+// and feed digests keep that raw base; only display reads use this projection.
+const managedContentStates=new Map();
+let managedContentBootJob=null,managedContentEmbedded=null,managedContentPending=null,managedContentDisplay=null;
+let registryView=null,registryClient=null;
+function registryAuthorityReady(){
+ if(!registryView)return false;
+ if(registryView.registryAuthority==='d1')return true;
+ const ownership=appSyncState(activeTrip.key);return !appManagedEndpoint(activeTrip.key,'registry')&&!ownership.error&&Boolean(ownership.verified||ownership.legacy404);
+}
+function hideRegistryAuthority(){
+ registryView=null;managedContentPending=null;profileTripDirectory={registry:[],trips:{}};pastTrips=[];
+ for(const id of ['traveller-profile-dialog','trip-quiz-dialog']){const dialog=document.getElementById(id);if(dialog?.open)dialog.close();}
+ const profile=document.getElementById('user-profile');profile.hidden=true;profile.open=false;profile.querySelector('.popup').replaceChildren();
+ const popup=document.querySelector('#trip-menu .popup');popup.querySelectorAll('.trip-menu-row,.trip-link').forEach(link=>link.remove());
+ document.getElementById('switch-label').hidden=true;document.getElementById('past-label').hidden=true;document.getElementById('past-status').hidden=true;
+}
+async function prepareRegistryDirectory(raw,tripKey,{force=false}={}){
+ const ownership=appSyncState(tripKey);
+ if(ownership.error||!ownership.verified&&!ownership.legacy404)throw Error('registry_unavailable');
+ const source={...managedContentEmbedded,trips:{...managedContentEmbedded.trips,[tripKey]:raw}};let prepared;
+ if(appManagedEndpoint(tripKey,'registry')){
+  registryClient??=globalThis.createRegistryClient();
+  prepared={...await registryClient.compose(source,{force}),registryAuthority:'d1'};
+ }else prepared={data:source,revision:null,stale:false,registryAuthority:'legacy'};
+ const directory=prepared.data;
+ const identity=JSON.stringify([directory.registry,directory.pastTrips??[],Object.entries(directory.trips).map(([key,model])=>{const people=model.sections?.overview?.participants??[];return [key,people,people.filter(p=>p.image).map(p=>[p.image,model.images?.[p.image]])];})]);
+ return {directory,registryAuthority:prepared.registryAuthority,registryRevision:prepared.revision,registryIdentity:identity,registryStale:prepared.stale};
+}
+function adoptManagedDirectory(entry){
+ if(!entry?.directory){hideRegistryAuthority();return;}
+ const current=entry.directory.registry.find(item=>item.key===activeTrip.key);if(!current)throw Error('registry_trip_unavailable');
+ registryView=entry;profileTripDirectory=entry.directory;pastTrips=entry.directory.pastTrips??[];
+ activeTrip=current;
+ localDate=new Intl.DateTimeFormat('sv-SE',{timeZone:activeTrip.timezone}).format(new Date());
+ renderRegistryMenu();renderUserProfile();
+}
+function managedContentState(tripKey){
+ if(!managedContentStates.has(tripKey))managedContentStates.set(tripKey,{generation:0,views:new WeakMap(),client:null,endpoint:null,stale:false,error:false});
+ return managedContentStates.get(tripKey);
+}
+function managedContentViewBase(raw){
+ const state=managedContentState(activeTrip.key);let entry=state.views.get(raw);
+ if(entry?.registryAuthority==='legacy'){const ownership=appSyncState(activeTrip.key);if(appManagedEndpoint(activeTrip.key,'registry')||ownership.error||!ownership.verified&&!ownership.legacy404)throw Error('registry_unavailable');}
+ if(entry?.authority==='legacy'){const ownership=appSyncState(activeTrip.key);if(appManagedEndpoint(activeTrip.key,'content')||ownership.error||!ownership.verified&&!ownership.legacy404)throw Error('content_unavailable');}
+ if(!entry&&!appManagedEndpoint(activeTrip.key,'content')&&!appManagedEndpoint(activeTrip.key,'registry')){
+  const ownership=appSyncState(activeTrip.key);
+  if(!ownership.error&&(ownership.verified||ownership.legacy404)){entry={...registryView,data:raw,revision:null,version:null,stale:false,authority:'legacy'};state.views.set(raw,entry);}
+ }
+ if(!entry)throw Error('content_unavailable');
+ return entry.data;
+}
+function managedContentAdoptedBase(raw){
+ const display=managedContentDisplay,entry=display?.entry;if(!entry||display.raw!==raw||!registryAuthorityReady())return null;
+ const ownership=appSyncState(activeTrip.key),known=!ownership.error&&Boolean(ownership.verified||ownership.legacy404);
+ if(entry.registryAuthority==='legacy'&&(!known||appManagedEndpoint(activeTrip.key,'registry')))return null;
+ if(entry.authority==='legacy'&&(!known||appManagedEndpoint(activeTrip.key,'content')))return null;
+ return display.data;
+}
+function managedContentReady(){
+ try{const draft=scheduleDraftContext();return Boolean(draft&&managedContentAdoptedBase(draft.base));}catch{return false;}
+}
+function managedContentNotice(failed=false){
+ document.getElementById('itinerary-fallback').hidden=true;
+ todayPanel.hidden=true;dateNav.hidden=true;dayHeading.hidden=true;
+ const message=document.createElement('p');message.setAttribute('role','status');
+ message.textContent=failed?local('Trip content unavailable. Refresh to retry.','行程内容暂不可用，请刷新重试。'):local('Loading trip content…','正在加载行程内容…');
+ panel.replaceChildren(message);
+}
+async function prepareManagedContent(raw,tripKey,{force=false}={}){
+ const state=managedContentState(tripKey),generation=++state.generation;
+ await discoverAppSync(tripKey,{force});
+ if(activeTrip.key!==tripKey||state.generation!==generation)return null;
+ const endpoint=appManagedEndpoint(tripKey,'content');let entry;
+ try{
+  const registry=await prepareRegistryDirectory(raw,tripKey,{force});
+  if(activeTrip.key!==tripKey||state.generation!==generation)return null;
+  if(!registry.directory.registry.some(entry=>entry.key===tripKey)){state.views.delete(raw);state.views.delete(scheduleDraftContext().base);hideRegistryAuthority();if(view!=='expenses')managedContentNotice(true);throw Error('registry_trip_unavailable');}
+  const managedBase=registry.registryAuthority==='d1'?registry.directory.trips[tripKey]:raw;
+  if(endpoint){
+   if(!state.client||state.endpoint!==endpoint){
+    // Current reviewed migration has no proven generated-translation entries.
+    // Unclassified Chinese stays manual. A future generated target MUST fail
+    // until a separate immutable build-attested baseline is explicitly added.
+    const translationBaseline=Object.freeze({v:1,trip:tripKey,values:Object.freeze({})});
+    state.client=globalThis.createManagedContent({trip:tripKey,endpoint,translationBaseline});state.endpoint=endpoint;
+   }
+   if(!managedContentReady()&&view!=='expenses')managedContentNotice();
+   entry={...await state.client.compose(managedBase,{force}),authority:'d1'};
+  }else{
+   const ownership=appSyncState(tripKey);
+   if(ownership.error||!ownership.verified&&!ownership.legacy404)throw Error('content_unavailable');
+   entry={data:managedBase,revision:null,version:null,stale:false,authority:'legacy'};
+  }
+  Object.assign(entry,registry);
+  if(activeTrip.key!==tripKey||state.generation!==generation)return null;
+  const previous=state.views.get(raw);
+  if(previous&&previous.authority===entry.authority&&previous.revision===entry.revision&&previous.version===entry.version&&previous.registryRevision===entry.registryRevision&&previous.registryIdentity===entry.registryIdentity)entry={...entry,data:previous.data};
+  state.views.set(raw,entry);state.stale=entry.stale;state.error=false;return entry;
+ }catch{
+  if(activeTrip.key!==tripKey||state.generation!==generation)return null;
+  state.error=true;throw Error('content_unavailable');
+ }
+}
+function managedContentInteractionHeld(){
+ return Boolean(document.querySelector('dialog[open]')||[panel,document.getElementById('trip-menu'),document.getElementById('user-profile')].some(root=>root?.contains?.(document.activeElement))&&document.activeElement?.matches?.('button,a,summary,input,textarea,select,[contenteditable="true"]'));
+}
+function managedContentDisclosureKey(node){const parts=[];for(let item=node;item;item=item.parentElement?.closest?.('details'))parts.unshift(item.id||item.dataset?.dinnerRestaurant||item.dataset?.dinnerDisclosure||item.querySelector('summary')?.textContent?.trim());return JSON.stringify(parts);}
+function flushManagedContent(){
+ const pending=managedContentPending;if(!pending)return;
+ const {raw,tripKey,entry}=pending,draft=scheduleDraftContext();
+ if(activeTrip.key!==tripKey||draft?.base!==raw||managedContentState(tripKey).views.get(raw)!==entry){managedContentPending=null;return;}
+ try{if(managedContentViewBase(raw)!==entry.data){managedContentPending=null;return;}}catch{managedContentPending=null;if(view!=='expenses')managedContentNotice(true);return;}
+ if(managedContentDisplay?.raw===raw&&managedContentDisplay.data===entry.data&&managedContentAdoptedBase(raw)){managedContentPending=null;return;}
+ if(managedContentInteractionHeld())return;
+ const old=tripData,oldTrip=trip,oldDisplay=managedContentDisplay,date=trip[selectedDay]?.date,oldSelected=selectedDay,scroll=window.scrollY,oldRegistry=registryView,oldActiveTrip=activeTrip;
+ const opened=new Set([...panel.querySelectorAll('details[open]')].map(managedContentDisclosureKey));
+ try{
+  tripData=projectScheduleDrafts(entry.data,draft.operations,draft.slots);trip=tripData.days;selectedDay=Math.max(0,trip.findIndex(day=>day.date===date));adoptManagedDirectory(entry);
+  if(view==='day')show(selectedDay);else if(view==='bookings')bookings(false);else if(view==='about')about();else if(view==='expenses')expenses();else overview();
+  panel.querySelectorAll('details').forEach(node=>{if(opened.has(managedContentDisclosureKey(node)))node.open=true;});window.scrollTo(0,scroll??0);
+  managedContentDisplay={raw,data:entry.data,entry};managedContentPending=null;
+  document.querySelector('.bottom-nav').hidden=false;document.getElementById('itinerary-fallback').hidden=true;
+  if(!oldDisplay)queueMicrotask(()=>refreshSharedData(true));
+ }catch{tripData=old;trip=oldTrip;activeTrip=oldActiveTrip;adoptManagedDirectory(oldRegistry);selectedDay=oldSelected;managedContentDisplay=oldDisplay;managedContentPending=null;if(!oldDisplay&&view!=='expenses')managedContentNotice(true);}
+}
+async function mountManagedContent(raw,tripKey,{force=false}={}){
+ try{
+  const entry=await prepareManagedContent(raw,tripKey,{force});if(!entry)return;
+  managedContentPending={raw,tripKey,entry};flushManagedContent();
+ }catch{if(activeTrip.key===tripKey&&!managedContentReady()&&view!=='expenses')managedContentNotice(true);}
+}
+async function prepareManagedTripFeed(c,reply,{force=false}={}){
+ const raw=reply.data??scheduleDraftContext()?.base;if(!raw||activeTrip.key!==c.trip||tripFeedContext()?.endpoint!==c.endpoint)return null;
+ const previous=managedContentState(c.trip).views.get(raw),entry=await prepareManagedContent(raw,c.trip,{force});
+ if(!entry||activeTrip.key!==c.trip||tripFeedContext()?.endpoint!==c.endpoint)return null;
+ // An unchanged source response can still carry newly revised D1 content. This
+ // internal data value is the already-verified raw base, not a D1 snapshot.
+ return reply.unchanged&&previous?.data!==entry.data?{...reply,data:raw}:reply;
+}
 function tripFeedContext(){
  const endpoint=tripData?.sections.overview?.dataFeed?.endpoint;
  if(typeof endpoint!=='string'||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/.test(endpoint))return null;
@@ -2478,15 +2660,15 @@ async function decodeTripFeed(reply,c){
 }
 function applyTripFeed(c,reply){
  if(activeTrip.key!==c.trip||tripFeedContext()?.endpoint!==c.endpoint)return;
- if(document.querySelector('dialog[open]')||panel.contains?.(document.activeElement)&&document.activeElement?.matches?.('button,a,summary,input,textarea,select,[contenteditable="true"]')){c.state.pending=reply;updateFeedStatus();return;}
+ if(managedContentInteractionHeld()){c.state.pending=reply;updateFeedStatus();return;}
  // A passive read can adopt the committed revision before its acknowledgement arrives.
  // An unchanged reply confirms that already-validated base, never the local overlay.
  if(reply.unchanged&&scheduleDraftContext()?.attempt?.ack)reply={...reply,data:scheduleDraftContext().base};
  if(reply.data){
   const currentDate=trip[selectedDay]?.date,scroll=window.scrollY,oldSelected=selectedDay,oldSnapshot=snapshotDate,oldVerified=sourceVerifiedAt;
-  const key=node=>{const parts=[];for(let item=node;item;item=item.parentElement?.closest?.('details'))parts.unshift(item.id||item.dataset?.dinnerRestaurant||item.dataset?.dinnerDisclosure||item.querySelector('summary')?.textContent?.trim());return JSON.stringify(parts);};
+  const key=managedContentDisclosureKey;
   const opened=new Set([...panel.querySelectorAll('details[open]')].map(key));
-  const old=tripData,oldTrip=trip,draft=scheduleDraftContext(),oldBase=draft?.base;
+  const old=tripData,oldTrip=trip,draft=scheduleDraftContext(),oldBase=draft?.base,oldDisplay=managedContentDisplay,oldRegistry=registryView,oldActiveTrip=activeTrip;
   try{
    if(draft){draft.base=reply.data;completeScheduleDraftSync(draft,reply);bindScheduleOptions();
     if(!draft.attempt){
@@ -2495,13 +2677,14 @@ function applyTripFeed(c,reply){
      if(slots.length!==draft.slots.length||confirmedSlots.length!==draft.confirmedSlots.length){const next={...draft,slots,confirmedSlots,confirmedSlotSources};if(persistScheduleDraft(draft,next))Object.assign(draft,{slots,confirmedSlots,confirmedSlotSources});}
     }
    }
-   tripData=draft?projectScheduleDrafts(reply.data,draft.operations,draft.slots):reply.data;trip=tripData.days;sourceVerifiedAt=reply.checkedAt;snapshotDate=reply.changedAt;selectedDay=Math.max(0,trip.findIndex(day=>day.date===currentDate));
+   const composed=managedContentViewBase(reply.data);tripData=draft?projectScheduleDrafts(composed,draft.operations,draft.slots):composed;trip=tripData.days;sourceVerifiedAt=reply.checkedAt;snapshotDate=reply.changedAt;selectedDay=Math.max(0,trip.findIndex(day=>day.date===currentDate));
+   adoptManagedDirectory(managedContentState(c.trip).views.get(reply.data));
    renderUserProfile();
    if(view==='day')show(selectedDay);else if(view==='bookings')bookings(false);else if(view==='about')about();else if(view==='expenses')expenses();else overview();
    panel.querySelectorAll('details').forEach(node=>{if(opened.has(key(node)))node.open=true;});
-   window.scrollTo(0,scroll??0);
+   window.scrollTo(0,scroll??0);managedContentDisplay={raw:reply.data,data:composed,entry:managedContentState(c.trip).views.get(reply.data)};
   }catch(error){
-   if(draft)draft.base=oldBase;tripData=old;trip=oldTrip;selectedDay=oldSelected;snapshotDate=oldSnapshot;sourceVerifiedAt=oldVerified;
+   if(draft)draft.base=oldBase;managedContentDisplay=oldDisplay;tripData=old;trip=oldTrip;activeTrip=oldActiveTrip;adoptManagedDirectory(oldRegistry);selectedDay=oldSelected;snapshotDate=oldSnapshot;sourceVerifiedAt=oldVerified;
    try{if(view==='day')show(selectedDay);else if(view==='bookings')bookings(false);else if(view==='about')about();else if(view==='expenses')expenses();else overview();window.scrollTo(0,scroll??0);}catch{}
    throw Error('blocked');
   }
@@ -2519,7 +2702,8 @@ async function refreshTripFeed(force=false){
   const url=new URL(c.endpoint);url.searchParams.set('v','1');url.searchParams.set('trip',c.trip);if(state.revision)url.searchParams.set('revision',state.revision);
   const result=await fetch(url.href,{mode:'cors',credentials:'omit',cache:'no-store',redirect:'follow',signal:AbortSignal.timeout(force?180000:20000)});
   if(!result.ok||result.type==='opaque')throw Error('offline');
-  const reply=await decodeTripFeed(await result.json(),c);
+  const decoded=await decodeTripFeed(await result.json(),c);
+  const reply=await prepareManagedTripFeed(c,decoded,{force});if(!reply)return;
   if(state.checkedAt&&Date.parse(reply.checkedAt)<Date.parse(state.checkedAt))throw Error('blocked');
   state.status='ready';applyTripFeed(c,reply);state.failures=0;state.next=Date.now()+60000;
  }catch(error){state.status=error.message==='blocked'?'blocked':'offline';state.failures++;state.next=Date.now()+Math.min(900000,30000*2**Math.min(5,state.failures));}
@@ -2527,8 +2711,12 @@ async function refreshTripFeed(force=false){
 }
 function refreshSharedData(force=false){
  if(document.hidden)return;
+ refreshFinance(force);
  refreshTripFeed(force);
- discoverAppSync(activeTrip.key,{force}).then(()=>{
+ const contentTrip=activeTrip.key;
+ discoverAppSync(contentTrip,{force}).then(()=>{
+  if(activeTrip.key!==contentTrip)return;
+  if(!managedContentReady()||!tripFeedContext())managedContentBootJob=mountManagedContent(scheduleDraftContext().base,contentTrip,{force});
   quizSyncRefresh();
   for(const day of trip??[])for(const meal of ['lunch','dinner']){const dinner=tripData.sections.route?.[day.date]?.[meal];if(dinner)syncDinnerVotes(dinner,day.date);}
   if(view==='expenses')expenseController?.refreshShared?.();
@@ -2789,11 +2977,29 @@ function daytimeRange(hours){
 }
 async function weatherReport(day){
  if(!weatherPlace(day))return {forecast:null,hours:[]};
+ const tripKey=activeTrip.key,place=weatherPlace(day),timezone=activeTrip.timezone;
+ await discoverAppSync(tripKey);
+ const endpoint=appManagedEndpoint(tripKey,'weather');
+ if(endpoint){
+  try{return await globalThis.createManagedWeather({trip:tripKey,endpoint}).read(day,{latitude:place[2],longitude:place[3],timezone});}
+  catch{return {forecast:null,hours:[],kind:'unavailable',unavailable:true,stale:true};}
+ }
+ const ownership=appSyncState(tripKey);
+ if(ownership.error||!ownership.verified&&!ownership.legacy404)return {forecast:null,hours:[],kind:'unavailable',unavailable:true,stale:true};
  const forecast=await getWeather(day);
  const hours=forecastHours(forecast?.hourly);
  if(daytimeRange(hours))return {forecast,hours};
  const cached=bundledHours(day);
  return {forecast:null,hours:cached.length?cached:await historicalHours(day,weatherPlace(day))};
+}
+function weatherReportLabel(report){
+ return report.unavailable?local('Weather unavailable','暂无天气数据'):report.forecast?(report.stale?local('Saved forecast','已保存预报'):local('Forecast','预报')):local('Historical averages','历年平均');
+}
+function weatherReportDetails(report){
+ const parts=[weatherReportLabel(report)];
+ if(report.stale&&!report.unavailable)parts.push(local('Out of date','已过期'));
+ if(Number.isSafeInteger(report.fetchedAt))parts.push(new Intl.DateTimeFormat(document.documentElement.lang==='zh-Hans'?'zh-SG':'en-SG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:activeTrip.timezone}).format(new Date(report.fetchedAt)));
+ return parts.join(' · ');
 }
 function weatherHeadline(day,data){
  const place=weatherPlace(day);
@@ -3032,23 +3238,26 @@ function addDayWeather(day, hourlyButton){
  const weatherIcon=box.querySelector('.weather-tile-icon');
  const caption=box.querySelector('.weather-kind');
  summary.setAttribute('aria-label',hourlyButton?weatherLabel+' · '+name:name+' · '+weatherLabel);
- let request;
+ let request,reportAt=0;
  function loadHours(){
+  if(request&&reportAt&&Date.now()-reportAt>=30000)request=null;
   return request??=weatherReport(day).then(report=>{
+   reportAt=Date.now();
    if(!report.hours.length)request=null;
    return report;
   });
  }
- function renderRange({forecast,hours}){
+ function renderRange(report){
+  const {forecast,hours}=report;
   if(!box.isConnected)return;
   const range=daytimeRange(hours);
   const [condition,icon]=weatherCondition(forecast?.daily?.weather_code?.[0]);
-  const kind=forecast?local('Forecast','预报'):local('Historical averages','历年平均');
+  const kind=weatherReportLabel(report);
   if(hourlyButton&&icon==='🌡️')weatherIcon.innerHTML=lineIcon('thermometer');
   else weatherIcon.textContent=icon;
   if(caption){
    caption.hidden=Boolean(range&&!forecast);
-   caption.textContent=range?(forecast?kind:''):weatherLabel;
+   caption.textContent=range?(forecast?kind:''):report.unavailable?kind:weatherLabel;
   }
   if(range){
    const {low,high}=range;
@@ -3067,7 +3276,7 @@ function addDayWeather(day, hourlyButton){
   renderRange(report);
   if(!box.isConnected)return;
   detail.innerHTML='<h3>'+esc(name)+'</h3><p>'+(
-   forecast?local('Hourly forecast','逐小时预报'):local('Historical hourly averages','历年同期逐小时平均气温')
+   esc(weatherReportDetails(report))
   )+'</p>'+weatherChart(hours,Boolean(forecast));
   if(hours.length)detail.dataset.state='loaded';
   else delete detail.dataset.state;
@@ -3138,7 +3347,7 @@ function quizVersions(includeArchived=false){
  return [...primary.themes,...(includeArchived?primary.archivedThemes??[]:[])].map(theme=>({id:theme.id,title:theme.title,icon:theme.icon,questions:theme.questionIds.map(id=>questions.get(id)),...(primary.resultsEpoch===undefined?{}:{resultsEpoch:primary.resultsEpoch})}));
 }
 function currentQuiz(){return quizVersions().find(quiz=>quiz.id===tripQuizSelections.get(activeTrip.key))??quizVersions()[0];}
-function quizPlayers(){return [{id:'device',name:["Guest","访客"]},...(tripData.sections.overview?.participants??[]).filter(person=>person.id!=='device')];}
+function quizPlayers(){return [{id:'device',name:["Guest","访客"]},...profileParticipants().filter(person=>person.id!=='device')];}
 function quizPlayer(){return userProfile()||'device';}
 function quizStateKey(quiz,player=quizPlayer()){return JSON.stringify([activeTrip.key,player,quiz.id,...(quiz.resultsEpoch===undefined?[]:[quiz.resultsEpoch])]);}
 function quizStorageKey(quiz,player=quizPlayer()){return 'emilie-quiz:v1:'+quizStateKey(quiz,player);}
@@ -3641,7 +3850,18 @@ function expenses(){
    // still waits for discovery; cached device work can open while offline.
    const candidate=settings.endpoint||(appSyncState(tripKey).active.has('expenses')?appSyncRoute(tripKey,'expenses'):''),endpoint=candidate||await resolveAppSyncEndpoint(tripKey,'expenses',settings.endpoint);
    if(cancelled||!root.isConnected)return;
-   inner=globalThis.createExpenseUI({root,tripId:tripKey,people:profileParticipants(),tripParticipants:true,hideHeaderRefresh:true,currencies:currentTripExpenseCurrencies(),currency:'SGD',endpoint,queueEndpoint:settings.endpoint||endpoint,refreshOnMount:true,familyShared:Boolean(endpoint),sourceLabel:()=>appSyncState(tripKey).active.has('expenses')?'app':'sheet',resolveSharedEndpoint:()=>resolveAppSyncEndpoint(tripKey,'expenses',settings.endpoint),local,profile:userProfile,identity:(id,name,settings)=>travellerIdentity(id,name,undefined,settings)});
+   let adapter,ledger;
+   if(endpoint){
+    adapter=globalThis.createExpenseUI.sharedAdapter({tripId:tripKey,endpoint,queueEndpoint:settings.endpoint||endpoint,resolveSharedEndpoint:()=>resolveAppSyncEndpoint(tripKey,'expenses',settings.endpoint),profile:userProfile});
+    ledger=await adapter.load();
+   }else{
+    // Only an adopted, explicitly inactive Registry may seed a device ledger.
+    // During a coherent flush its directory is already adopted; never await it recursively.
+    if(!registryAuthorityReady())await mountManagedContent(scheduleDraftContext().base,tripKey);
+    if(!registryAuthorityReady()||registryView.registryAuthority!=='legacy')throw Error('registry_unavailable');
+   }
+   if(cancelled||!root.isConnected)return;
+   inner=globalThis.createExpenseUI({root,tripId:tripKey,adapter,get people(){return registryAuthorityReady()?profileParticipants():ledger?.people??[];},tripParticipants:true,hideHeaderRefresh:true,currencies:currentTripExpenseCurrencies(),currency:'SGD',endpoint,queueEndpoint:settings.endpoint||endpoint,refreshOnMount:true,familyShared:Boolean(endpoint),preferenceEndpoint:()=>appManagedEndpoint(tripKey,'preferences'),rateEndpoint:()=>appManagedEndpoint(tripKey,'rates')||globalThis.EmilieExpenseRates.sheetEndpoint,sourceLabel:()=>appSyncState(tripKey).active.has('expenses')?'app':'sheet',resolveSharedEndpoint:()=>resolveAppSyncEndpoint(tripKey,'expenses',settings.endpoint),local,profile:userProfile,identity:(id,name,settings)=>travellerIdentity(id,name,undefined,settings)});
   }catch{failed=true;if(!cancelled&&root.isConnected)unavailable();}})();
   const current=job;current.finally(()=>{if(job===current)job=null;});return current;
  };
@@ -3668,7 +3888,7 @@ function overview(){
   rangeFormatter.formatRange(first,last)
  );
  const length=trip.length+local(trip.length===1?' day':' days','天');
- const weatherRanges=new Map(trip.filter(day=>weatherPlace(day)).map(day=>[day.date,daytimeRange(bundledHours(day))]));
+ const weatherRanges=new Map(trip.filter(day=>weatherPlace(day)).map(day=>[day.date,null]));
  const weatherRange=tripWeatherRange([...weatherRanges.values()]);
  const places=text(metadata.places)??[...new Set(trip.map(day=>translatedDay(day).title))].join(' · ');
  todayPanel.innerHTML='<div class="trip-intro'+(metadata.compactArtwork?' compact-artwork':'')+(metadata.illustratedHeader?' illustrated-header':'')+'"><div class="trip-intro-copy">'+heading+
@@ -3702,7 +3922,7 @@ function overview(){
    }
    temperature.textContent=range?range.low+'–'+range.high+'°C':'';
    temperature.title=range?local('9 am–9 pm · ','09:00–21:00 · ')+
-    (report.forecast?local('Forecast','预报'):local('Historical averages','历年同期平均')):weatherHeadline(day,null);
+    weatherReportDetails(report):report.unavailable?weatherReportLabel(report):weatherHeadline(day,null);
   });
  });
  window.scrollTo(0,0);
@@ -3780,7 +4000,7 @@ function foodFingerprint(choices,meal){return dinnerHash(meal==='lunch'?['lunch'
 function dinnerChoice(place){return place.id??'option-'+dinnerHash([place.name,place.source]).replaceAll(':','-');}
 function dinnerSelections(value){return Array.isArray(value)?value:value===null||value===undefined?[]:[value];}
 function dinnerVoteContext(dinner,date){
- const players=tripData.sections.overview?.participants??[];
+ const players=profileParticipants();
  if(!dinner||!/^\d{4}-\d\d-\d\d$/.test(date??'')||!players.length)return null;
  const choices=[...new Set(dinner.groups.flatMap(([,places])=>places.map(dinnerChoice)))],fingerprint=foodFingerprint(choices,dinner.meal);
  if(new Set(choices).size!==choices.length)return null;
@@ -4795,7 +5015,7 @@ panel.addEventListener('error',event=>{
 function changeLanguage(){
  const dinnerOpen=new Map([...panel.querySelectorAll('[data-dinner-disclosure],[data-dinner-restaurant]')].map(node=>[node.dataset.dinnerDisclosure??node.dataset.dinnerRestaurant,node.open]));
  document.documentElement.lang=local('zh-Hans','en');savePreference('travel-language',document.documentElement.lang);
- labels();if(view==='day')show(selectedDay);else if(view==='bookings')bookings(false);else if(view==='about')about();else if(view==='expenses')expenses();else overview();
+ labels();if(!managedContentReady()&&view!=='expenses'){managedContentNotice(managedContentState(activeTrip.key).error);return;}if(view==='day')show(selectedDay);else if(view==='bookings')bookings(false);else if(view==='about')about();else if(view==='expenses')expenses();else overview();
  panel.querySelectorAll('[data-dinner-disclosure],[data-dinner-restaurant]').forEach(node=>{node.open=dinnerOpen.get(node.dataset.dinnerDisclosure??node.dataset.dinnerRestaurant)??false;});
 }
 function tripMenuDate(date){
@@ -4818,7 +5038,7 @@ function participantImageFallback(event){
 }
 const userProfileKey='emilie-profile:v1';
 let userProfileMemory;
-function profileParticipants(){return tripData?.sections.overview?.participants??[];}
+function profileParticipants(){return registryAuthorityReady()?tripData?.sections.overview?.participants??[]:[];}
 function userProfile(){
  const id=userProfileMemory??preferences(userProfileKey)??'';
  return profileParticipants().some(person=>person.id===id)?id:'';
@@ -4837,7 +5057,7 @@ function travellerIdentity(id,name,portrait,{interactive=true}={}){
  return '<span class="traveller-identity"><button type="button" class="profile-photo-action traveller-portrait" '+profileActionAttributes(person)+'><span aria-hidden="true">'+profileAvatar(person)+'</span></button><span class="traveller-name">'+label+'</span></span>';
 }
 function profileTrips(person){
- if(!person?.id)return [];
+ if(!registryAuthorityReady()||!person?.id)return [];
  const registry=[...profileTripDirectory.registry];
  if(activeTrip&&!registry.some(entry=>entry.key===activeTrip.key))registry.push(activeTrip);
  const seen=new Set();
@@ -4876,6 +5096,7 @@ function profileSummary(person,linked=true,{source=tripData,entry=activeTrip,for
 function renderUserProfile(){
  const root=document.getElementById('user-profile'),summary=root?.querySelector?.('summary'),popup=root?.querySelector?.('.popup');
  if(!summary||!popup)return;
+ root.hidden=!registryAuthorityReady();if(root.hidden){root.open=false;popup.replaceChildren();return;}
  const selected=userProfile(),people=profileParticipants(),person=people.find(person=>person.id===selected),name=person?text(person.name):local('Guest','访客');
  summary.innerHTML=profileAvatar(person)+(!person?'<span>'+esc(name)+'</span>':'');
  summary.setAttribute('aria-label',local('Profile: ','个人资料：')+name);summary.title=local('Choose profile','选择个人资料')+' · '+name;
@@ -4894,6 +5115,7 @@ function setUserProfile(id){
  if(view==='expenses')expenseController?.refresh();
 }
 function openTravellerProfile(button){
+ if(!registryAuthorityReady())return;
  const id=button.dataset.viewProfile,profileTrip=button.dataset.profileTrip;
  // Menu portraits carry their exact source trip. Booking identities without
  // this context retain their existing local-only fallback; legacy flight IDs
@@ -4977,16 +5199,42 @@ function pageTrip(data,page,now=new Date()){
  if(page.pathname==='/'||page.pathname==='/index.html')return homeTrip(data,now);
  return data.registry.find(entry=>entry.key===page.trip)??homeTrip(data,now);
 }
+function renderRegistryMenu(){
+ if(!registryAuthorityReady())return;
+ const data=profileTripDirectory,popup=document.querySelector('#trip-menu .popup');
+ document.getElementById('switch-label').hidden=false;document.getElementById('past-label').hidden=false;
+  popup.querySelectorAll('.trip-menu-row,.trip-link').forEach(link=>link.remove());
+  const orderedTrips=[...data.registry].sort((a,b)=>data.trips[a.key].days[0].date.localeCompare(data.trips[b.key].days[0].date));
+  const tripLinks=orderedTrips.map(entry=>{
+   const href=tripPageHref(entry);
+   const start=data.trips[entry.key].days[0].date;
+   return '<div class="trip-menu-row"><a href="'+href+'" class="trip-link" '+(entry.key===activeTrip.key?'aria-current="page"':'')+'><span aria-hidden="true">'+esc(entry.flag)+'</span><span class="trip-name" data-trip-name="'+esc(entry.key)+'">'+esc(local(entry.name,entry.nameZh))+'</span><span class="trip-code">#'+esc(entry.code)+' '+tripMenuDate(start)+'</span></a><span data-trip-participants="'+esc(entry.key)+'">'+participantStrip(data.trips[entry.key].sections.overview?.participants,data.trips[entry.key].images,undefined,true,entry.key)+'</span></div>';
+  }).join('');
+  popup.querySelector('#switch-label').insertAdjacentHTML('afterend',tripLinks);
+  const archived=[...pastTrips].sort((a,b)=>b.month.localeCompare(a.month));
+  popup.querySelector('#past-label').insertAdjacentHTML('afterend',archived.map(entry=>{
+   return '<a href="#past-'+esc(entry.key)+'" class="trip-link" data-past title="'+esc(entry.filename)+'"><span aria-hidden="true">'+esc(entry.flag)+
+    '</span><span data-past-name="'+esc(entry.key)+'">'+esc(local(entry.name,entry.nameZh))+'</span><span class="trip-code">#'+esc(entry.code)+' '+tripMenuDate(entry.month)+'</span></a>';
+  }).join(''));
+  popup.querySelectorAll('[data-past]').forEach(link=>link.addEventListener('click',event=>{
+   event.preventDefault();
+   const status=document.getElementById('past-status');
+   status.textContent=link.querySelector('.trip-code').textContent.split(' ')[0]+' · '+local('Itinerary not added yet.','尚未添加行程。');
+   status.hidden=false;
+  }));
+}
 function init(){
  window.addEventListener?.('storage',flightCheckInStorageChanged);
  loadHotelExchangeRates();
  try{
   const data=JSON.parse(document.getElementById('trip-data').textContent);
-  profileTripDirectory={registry:data.registry,trips:data.trips};
-  pastTrips=data.pastTrips??[];
+  const freezeEmbedded=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freezeEmbedded);Object.freeze(value);}return value;};
+  managedContentEmbedded=freezeEmbedded(structuredClone(data));
+  document.getElementById('itinerary-fallback').hidden=true;
+  hideRegistryAuthority();
   activeTrip=pageTrip(data,{pathname:location.pathname,search:location.search,trip:document.body.dataset.trip});
   tripData=data.trips[activeTrip.key];
-  const localDraft=scheduleDraftContext();tripData=projectScheduleDrafts(localDraft.base,localDraft.operations,localDraft.slots);trip=tripData.days;
+  const localDraft=scheduleDraftContext();trip=tripData.days;
   snapshotDate=data.updated;
   snapshotVersion=data.snapshotVersion;
   sourceVerifiedAt=data.sourceVerifiedAt??null;
@@ -4996,7 +5244,7 @@ function init(){
   theme();
   const reload=document.getElementById('reload-page');
   reload.innerHTML=lineIcon('reload');
-  reload.addEventListener('click',async()=>{await syncScheduleDrafts();if(view==='expenses')await expenseController?.refreshShared?.();});
+  reload.addEventListener('click',async()=>{if(!managedContentReady()){managedContentNotice();managedContentBootJob=mountManagedContent(scheduleDraftContext().base,activeTrip.key,{force:true});await managedContentBootJob;return;}await Promise.all([syncScheduleDrafts(),refreshFinance(true)]);if(view==='expenses')await expenseController?.refreshShared?.();});
   updateScheduleDraftStatus();
   document.getElementById('language').addEventListener('click',changeLanguage);
   setInterval(()=>updateSnapshotAge(),60000);
@@ -5004,55 +5252,25 @@ function init(){
   setInterval(()=>pollAppResults(),1000);
   window.addEventListener?.('focus',()=>refreshSharedData());
   window.addEventListener?.('online',()=>refreshSharedData(true));
-  document.addEventListener('close',()=>{const c=tripFeedContext();if(c?.state.pending)applyTripFeed(c,c.state.pending);},true);
-  document.addEventListener('focusout',()=>queueMicrotask(()=>{const c=tripFeedContext();if(c?.state.pending)applyTripFeed(c,c.state.pending);}),true);
+  document.addEventListener('close',()=>{const c=tripFeedContext();if(c?.state.pending)applyTripFeed(c,c.state.pending);flushManagedContent();},true);
+  document.addEventListener('focusout',()=>queueMicrotask(()=>{const c=tripFeedContext();if(c?.state.pending)applyTripFeed(c,c.state.pending);flushManagedContent();}),true);
   loadScheduleOptions();
-  refreshSharedData(true);
   const expenseEndpoint=tripData.sections.overview?.sharedExpenses?.endpoint;
   if(expenseEndpoint){const tripKey=activeTrip.key;globalThis.createExpenseUI.sharedAdapter({tripId:tripKey,endpoint:expenseEndpoint,queueEndpoint:expenseEndpoint,resolveSharedEndpoint:()=>resolveAppSyncEndpoint(tripKey,'expenses',expenseEndpoint),profile:userProfile}).load().catch(()=>{});}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateSnapshotAge();refreshSharedData();}});
   const popup=document.querySelector('#trip-menu .popup');
   popup.addEventListener('error',participantImageFallback,true);
   if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>fitPlaceGuideLabels(panel.querySelector('.place-guide-actions'))).observe(panel);
-  popup.querySelectorAll('.trip-link:not([data-past])').forEach(link=>link.remove());
-  const orderedTrips=[...data.registry].sort((a,b)=>data.trips[a.key].days[0].date.localeCompare(data.trips[b.key].days[0].date));
-  const tripLinks=orderedTrips.map(entry=>{
-   const href=tripPageHref(entry);
-   const start=data.trips[entry.key].days[0].date;
-   return '<div class="trip-menu-row"><a href="'+href+'" class="trip-link" '+(entry.key===activeTrip.key?'aria-current="page"':'')+'><span aria-hidden="true">'+esc(entry.flag)+'</span><span class="trip-name" data-trip-name="'+esc(entry.key)+'"></span><span class="trip-code">#'+esc(entry.code)+' '+tripMenuDate(start)+'</span></a><span data-trip-participants="'+esc(entry.key)+'">'+participantStrip(data.trips[entry.key].sections.overview?.participants,data.trips[entry.key].images,undefined,true,entry.key)+'</span></div>';
-  }).join('');
-  popup.querySelector('#switch-label').insertAdjacentHTML('afterend',tripLinks);
-  const labelTrips=()=>popup.querySelectorAll('[data-trip-name]').forEach(label=>{
-   const entry=data.registry.find(item=>item.key===label.dataset.tripName);
-   label.textContent=local(entry.name,entry.nameZh);
-  });
-  document.getElementById('language').addEventListener('click',labelTrips);
-  const labelParticipants=()=>popup.querySelectorAll('[data-trip-participants]').forEach(host=>{
-   const record=data.trips[host.dataset.tripParticipants];host.innerHTML=participantStrip(record.sections.overview?.participants,record.images,undefined,true,host.dataset.tripParticipants);
-  });
-  document.getElementById('language').addEventListener('click',labelParticipants);
-  labelTrips();
-  const archived=[...pastTrips].sort((a,b)=>b.month.localeCompare(a.month));
-  popup.querySelector('#past-label').insertAdjacentHTML('afterend',archived.map(entry=>{
-   return '<a href="#past-'+esc(entry.key)+'" class="trip-link" data-past title="'+esc(entry.filename)+'"><span aria-hidden="true">'+esc(entry.flag)+
-    '</span><span data-past-name="'+esc(entry.key)+'"></span><span class="trip-code">#'+esc(entry.code)+' '+tripMenuDate(entry.month)+'</span></a>';
-  }).join(''));
-  popup.querySelectorAll('[data-past]').forEach(link=>link.addEventListener('click',event=>{
-   event.preventDefault();
-   const status=document.getElementById('past-status');
-   status.textContent=link.querySelector('.trip-code').textContent.split(' ')[0]+' · '+local('Itinerary not added yet.','尚未添加行程。');
-   status.hidden=false;
-  }));
-  document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.view==='day')show(selectedDay);else if(button.dataset.view==='bookings')bookings();else if(button.dataset.view==='about')about();else if(button.dataset.view==='expenses')expenses();else overview();}));
+  document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.view!=='expenses'&&!managedContentReady()){managedContentNotice(managedContentState(activeTrip.key).error);return;}if(button.dataset.view==='day')show(selectedDay);else if(button.dataset.view==='bookings')bookings();else if(button.dataset.view==='about')about();else if(button.dataset.view==='expenses')expenses();else overview();}));
   labels();
 
-  overview();
-  document.querySelector('.bottom-nav').hidden=false;
-  document.getElementById('itinerary-fallback').hidden=true;
+  managedContentNotice();
+  managedContentBootJob=mountManagedContent(localDraft.base,activeTrip.key);
  }catch(error){
   const message=document.createElement('p');
   message.setAttribute('role','status');
-  message.textContent='Interactive controls are unavailable. Tap any date to read the itinerary above.';
+  document.getElementById('itinerary-fallback').hidden=true;
+  message.textContent='Trip content unavailable. Refresh to retry.';
   panel.replaceChildren(message);
  }
 }

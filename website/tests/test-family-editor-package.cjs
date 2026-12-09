@@ -5,6 +5,7 @@ try{
  execFileSync(process.execPath,[path.join(editor,'build.cjs')],{stdio:'pipe'});
  const generated=path.join(editor,'generated'),ownerManifest=fs.readFileSync(path.join(generated,'appsscript.json'),'utf8'),ownerCode=fs.readFileSync(path.join(generated,'Code.gs'),'utf8'),receipt=packageFamilyEditor(generated,temporary),source=fs.readFileSync(path.join(temporary,'Code.gs'),'utf8');
  assert.equal(receipt.codeSha256,crypto.createHash('sha256').update(source).digest('hex'));assert.equal(receipt.ownerAdministrationIncluded,false);
+ assert.doesNotMatch(source,/NewTripAuthority_|REGISTRY_OWNER_TOKEN|new-trip-draft|new-trip-context/,'Owner-only credential/transport never enters anonymous package');
  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(temporary,'appsscript.json'))).webapp,{access:'ANYONE_ANONYMOUS',executeAs:'USER_DEPLOYING'});
  assert.equal(fs.readFileSync(path.join(generated,'appsscript.json'),'utf8'),ownerManifest);assert.equal(fs.readFileSync(path.join(generated,'Code.gs'),'utf8'),ownerCode);
  for(const name of ['getEditor','saveEditor','setupImmediateScheduling_','createTrip','configureDemoEnrollment','prepareDemoEnrollment','activateDemoEnrollment','getDemoSnapshot'])assert.doesNotMatch(source,new RegExp('function '+name+'\\('),'Admin and legacy RPC omitted: '+name);

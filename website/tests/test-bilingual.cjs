@@ -52,6 +52,8 @@ const result = auditBilingual(data, template);
 assert.equal(result.findings.length, 0, JSON.stringify(result.findings));
 assert.equal(JSON.stringify(data), original, 'Bilingual audit must not mutate source');
 assert.equal(result.checks, 16, 'Both trips, all days, overview/bookings and both themes');
+assert.throws(()=>auditBilingual(data,template.replace('function flushManagedContent(){','function flushManagedContent(){return;')),/requires real adopted directory and content/,'Audit must not treat prepared or staged inputs as adopted authority');
+assert.throws(()=>auditBilingual(data,template.replace('function managedContentReady(){','function managedContentReady(){return false;')),/requires real adopted directory and content/,'Audit must honor the production readiness gate');
 
 const boundaries=structuredClone(source),boundaryTrip=boundaries.trips.example;
 boundaryTrip.sections.overview.places=['Synthetic reading','示例文章'];

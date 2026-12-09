@@ -3,12 +3,14 @@
   "main": "website/worker/index.mjs",
   "workers_dev": true,
   "compatibility_date": "2026-12-04",
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./website/cloudflare-dist",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [{"binding":"TRAVEL_DB","database_name":"emilie-travel-sync","database_id":"d474b00c-4b5b-4e52-b6e9-c33dacb5f598"}],
+  "services": [{"binding":"PRISM_FINANCE","service":"tracker","entrypoint":"TravelFinance"}],
   "keep_vars": true,
   "unsafe": { "metadata": { "keep_bindings": ["d1", "plain_text", "json", "secret_text", "secret_key"] } },
   "build": {

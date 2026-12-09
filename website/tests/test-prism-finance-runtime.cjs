@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+(async()=>{
+ const {handleRuntime}=await import('../worker/index.mjs');
+ const {validateFinance}=await import('../worker/finance.mjs');
+ const trip='example',reply={v:1,ok:true,trip,currency:'SGD',byCategory:{Accoms:1234,Flights:-200},revision:4};
+ let calls=0;
+ const env={ASSETS:{fetch:async()=>Response.json({sourceVerified:true,registry:[{key:trip}],trips:{[trip]:{}}})},PRISM_FINANCE:{getTripSpending:async input=>{assert.deepEqual(input,{trip});calls++;return reply;}}};
+ const get=(path='/api/trips/example/finance',method='GET')=>handleRuntime(new Request('https://travel.invalid'+path,{method}),env);
+ const response=await get();assert.deepEqual(await response.json(),reply);assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal(calls,1);
+ assert.equal((await get('/api/trips/unknown/finance')).status,404);assert.equal(calls,1);
+ assert.equal((await get('/api/trips/example/finance?source=private')).status,400);
+ assert.equal((await get(undefined,'POST')).status,400);
+ const binding=env.PRISM_FINANCE;delete env.PRISM_FINANCE;assert.equal((await get()).status,404);env.PRISM_FINANCE=binding;
+ for(const value of [{...reply,trip:'other'},{...reply,revision:-1},{...reply,privateRows:[]},{...reply,byCategory:{' ':1}},{...reply,byCategory:{A:Number.MAX_SAFE_INTEGER,B:1}},{...reply,byCategory:{A:0.5}}])assert.throws(()=>validateFinance(value,trip));
+ env.PRISM_FINANCE={getTripSpending:async()=>{throw Error('private transaction detail');}};
+ const failed=await get();assert.equal(failed.status,503);assert.ok(!(await failed.text()).includes('private transaction'));
+ const template=fs.readFileSync(require.resolve('../src/index.html'),'utf8');
+ const source=template.slice(template.indexOf('const financeViews=new Map();'),template.indexOf('function tripFeedContext(){'));
+ let pending,requests=0,redraws=0;
+ const context={Map,URL,AbortSignal,Date,JSON,Number,Object,Error,Promise,activeTrip:{key:trip},location:{origin:'https://travel.invalid'},view:'bookings',panel:{querySelector:()=>({set outerHTML(v){redraws++;}})},bookingFinances:()=>'<section/>',bookings:()=>{redraws++;},fetch:async()=>{requests++;return pending;}};
+ vm.createContext(context);vm.runInContext(source+'\nthis.refresh=refreshFinance;this.states=financeViews;',context);
+ pending=new Response(JSON.stringify(reply));await context.refresh(true);assert.equal(context.states.get(trip).revision,4);assert.equal(redraws,1);
+ await context.refresh();assert.equal(requests,1);
+ pending=new Response(JSON.stringify({...reply,revision:3,byCategory:{Accoms:1}}));await context.refresh(true);assert.equal(context.states.get(trip).data.byCategory.Accoms,1234);assert.equal(context.states.get(trip).error,true);
+ pending=new Response(JSON.stringify({...reply,revision:5}));await context.refresh(true);assert.equal(context.states.get(trip).revision,5);assert.equal(context.states.get(trip).error,false);
+ console.log('PRISM finance runtime/client: narrow read-only route, no local ledger dependency, exact envelope, signed totals, private failures, bounded refresh and stale revision preservation passed. No cloud writes.');
+})().catch(error=>{console.error(error);process.exitCode=1;});

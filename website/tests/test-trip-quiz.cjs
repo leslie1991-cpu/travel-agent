@@ -14,7 +14,7 @@ const document={documentElement:{lang:'en'},getElementById:element,querySelector
 const ctx=vm.createContext({document,location:{origin:'https://synthetic.invalid'},URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null},fetch:()=>Promise.reject(Error('Offline'))});
 vm.runInContext(template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n'),ctx);
 vm.runInContext("for(const key of ['example','other','versions','another-trip','persistent','other-persistent-trip','another-board-trip'])Object.assign(appSyncState(key),{legacy404:true,checked:Date.now()});",ctx);
-ctx.sourceTrip=data;vm.runInContext("tripData=sourceTrip;trip=sourceTrip.days;activeTrip={key:'example'};",ctx);
+ctx.sourceTrip=data;vm.runInContext("registryView={registryAuthority:'legacy'};tripData=sourceTrip;trip=sourceTrip.days;activeTrip={key:'example'};",ctx);
 let state=ctx.quizState();assert.equal(state.answers.length,10);assert.equal(ctx.quizScore(data.sections.overview.quiz,state),0);
 ctx.quizAction('submit');assert.equal(state.index,0);assert.equal(state.checked[0],false);
 ctx.quizAction('select',7);assert.equal(state.answers[0],null);
@@ -121,7 +121,7 @@ function freshRuntime(source=themed,backend=storage){
  const context=vm.createContext({document:doc,location:{origin:'https://synthetic.invalid'},URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:false})},localStorage:backend,fetch:()=>Promise.reject(Error('Offline'))});
  vm.runInContext(template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n'),context);
  vm.runInContext("for(const key of ['example','other','versions','another-trip','persistent','other-persistent-trip','another-board-trip'])Object.assign(appSyncState(key),{legacy404:true,checked:Date.now()});",context);
- context.sourceTrip=source;vm.runInContext("tripData=sourceTrip;trip=sourceTrip.days;activeTrip={key:'persistent'};",context);return context;
+ context.sourceTrip=source;vm.runInContext("registryView={registryAuthority:'legacy'};tripData=sourceTrip;trip=sourceTrip.days;activeTrip={key:'persistent'};",context);return context;
 }
 // Replacing the mixed theme must preserve its identity, content and saved scores.
 const six=structuredClone(themed),primarySix=six.sections.overview.quiz;

@@ -68,10 +68,10 @@ const script=template.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit
 // to sync a batch or read the current feed. It must never discard local edits.
 const reloadBinding=template.slice(template.indexOf("  const reload=document.getElementById('reload-page');"),template.indexOf("  document.getElementById('language').addEventListener('click',changeLanguage);"));
 for(const configured of [false,true]){
- let click,reloads=0,syncs=0;
+ let click,reloads=0,syncs=0,financeRefreshes=0;
  const control={addEventListener:(type,handler)=>{assert.equal(type,'click');click=handler;}};
- vm.runInNewContext(reloadBinding,{document:{getElementById:id=>{assert.equal(id,'reload-page');return control;}},lineIcon:()=>'',location:{reload:()=>reloads++},view:'day',expenseController:null,tripFeedContext:()=>configured?{}:null,syncScheduleDrafts:()=>syncs++,updateScheduleDraftStatus(){}});
- assert.equal(typeof click,'function');click();assert.equal(syncs,1,'Refresh uses the draft coordinator for either source mode');assert.equal(reloads,0,'Refresh must not discard local edits by reloading');
+ vm.runInNewContext(reloadBinding,{document:{getElementById:id=>{assert.equal(id,'reload-page');return control;}},lineIcon:()=>'',location:{reload:()=>reloads++},view:'day',managedContentReady:()=>true,expenseController:null,tripFeedContext:()=>configured?{}:null,syncScheduleDrafts:()=>syncs++,refreshFinance:force=>{assert.equal(force,true);financeRefreshes++;},updateScheduleDraftStatus(){}});
+ assert.equal(typeof click,'function');click();assert.equal(syncs,1,'Refresh uses the draft coordinator for either source mode');assert.equal(financeRefreshes,1,'Refresh requests current PRISM totals alongside source coordination');assert.equal(reloads,0,'Refresh must not discard local edits by reloading');
 }
 
 const element=()=>({addEventListener(){},querySelectorAll:()=>[],classList:{add(){},toggle(){}}});
@@ -94,6 +94,9 @@ async function main(){
  assert.equal(c.state.pending,publicReply,'Do not replace a focused keyboard interaction');
  browser.document.activeElement=null;livePanel.contains=()=>false;c.state.pending=null;
  let calls=0,release;const gate=new Promise(resolve=>{release=resolve;});
+ // This transport fixture has already validated the reply; managed authority
+ // composition is covered by the actual-template mount journeys.
+ browser.prepareManagedTripFeed=async(context,reply,{force})=>{assert.equal(context.trip,'example');assert.equal(force,true);return reply;};
  browser.fetch=async()=>{calls++;await gate;return{ok:true,type:'cors',json:async()=>response(state,'example',state.revision)};};
  browser.applyTripFeed=()=>{};
  const request=browser.refreshTripFeed(true),forced=browser.refreshTripFeed(true);assert.equal(calls,1,'No overlapping feed requests');release();await Promise.all([request,forced]);assert.equal(calls,2,'Explicit Refresh waits for the active read, then gets a fresh response');

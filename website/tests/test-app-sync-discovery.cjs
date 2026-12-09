@@ -5,7 +5,7 @@ const origin='https://synthetic.invalid',trip='example',legacy='https://script.g
 let passed=0;
 async function test(name,run){try{await run();passed++;}catch(error){error.message=name+': '+error.message;throw error;}}
 function fixture(store=new Map(),blocked=false){
- let calls=0,reply={status:404},release;const context=vm.createContext({location:{origin},URL,AbortSignal,Map,Set,Date,localStorage:{getItem(key){if(blocked)throw Error('blocked');return store.get(key)??null;},setItem(key,value){if(blocked)throw Error('blocked');store.set(key,value);}},fetch:async(url,options)=>{calls++;assert.equal(new URL(url).pathname,'/api/sync/config');assert.equal(new URL(url).searchParams.get('trip'),trip);assert.equal(options.credentials,'omit');assert.equal(options.cache,'no-store');if(reply==='offline')throw Error('offline');if(reply==='hold')return new Promise(resolve=>{release=resolve;});return reply;}});
+ let calls=0,reply={status:404},release;const context=vm.createContext({activeTrip:null,location:{origin},URL,AbortSignal,Map,Set,Date,localStorage:{getItem(key){if(blocked)throw Error('blocked');return store.get(key)??null;},setItem(key,value){if(blocked)throw Error('blocked');store.set(key,value);}},fetch:async(url,options)=>{calls++;assert.equal(new URL(url).pathname,'/api/sync/config');assert.equal(new URL(url).searchParams.get('trip'),trip);assert.equal(options.credentials,'omit');assert.equal(options.cache,'no-store');if(reply==='offline')throw Error('offline');if(reply==='hold')return new Promise(resolve=>{release=resolve;});return reply.status===404&&!reply.text?{...reply,text:async()=>''}:reply;}});
  vm.runInContext(script,context);
  return {context,store,get calls(){return calls;},set reply(value){reply=value;},release(value){release(value);},config(services={}){reply=response({v:1,ok:true,trip,services:{expenses:false,quiz:false,lunch:false,dinner:false,...services}});}};
 }
@@ -52,6 +52,18 @@ const route=service=>origin+'/api/trips/'+trip+(service==='expenses'?'/expenses'
  });
  await test('invalid durable marker never invents activation',async()=>{
   for(const value of ['not-json','{}','["expenses","unknown"]']){const f=fixture(new Map([['emilie-app-sync:v1:'+trip,value]]));await f.context.discoverAppSync(trip);assert.deepEqual(clone([...f.context.appSyncState(trip).active]),[]);assert.equal(await f.context.resolveAppSyncEndpoint(trip,'expenses',legacy),legacy);}
+ });
+ await test('managed capabilities latch independently without altering legacy result ownership',async()=>{
+  const f=fixture(),c=f.context,capabilities={registry:true,content:true,preferences:true,rates:false,weather:false};
+  f.reply=response({v:1,ok:true,trip,services:{expenses:true,quiz:false,lunch:false,dinner:false},capabilities});await c.discoverAppSync(trip);
+  assert.equal(c.appManagedEndpoint(trip,'preferences'),origin+'/api/trips/example/preferences');assert.equal(c.appManagedEndpoint(trip,'registry'),origin+'/api/registry');assert.equal(c.appManagedEndpoint(trip,'rates'),'');assert.equal(await c.resolveAppSyncEndpoint(trip,'quiz',legacy),legacy);
+  for(const reply of [response({v:1,ok:true,trip,services:{expenses:false,quiz:false,lunch:false,dinner:false},capabilities:{registry:false,content:false,preferences:false,rates:false,weather:false}}),{status:404},'offline']){f.reply=reply;await c.discoverAppSync(trip,{force:true});assert.equal(c.appManagedEndpoint(trip,'preferences'),origin+'/api/trips/example/preferences');}
+  const reloaded=fixture(f.store);assert.equal(reloaded.context.appManagedEndpoint(trip,'preferences'),origin+'/api/trips/example/preferences');assert.equal(reloaded.context.appManagedEndpoint('another','preferences'),'');
+ });
+ await test('malformed capabilities never activate preferences or erase known result ownership',async()=>{
+  for(const capabilities of [{preferences:true},{registry:false,content:false,preferences:'yes',rates:false,weather:false},{registry:false,content:false,preferences:true,rates:false,weather:false,secret:true}]){
+   const f=fixture();f.config({expenses:true});await f.context.discoverAppSync(trip);f.reply=response({v:1,ok:true,trip,services:{expenses:false,quiz:false,lunch:false,dinner:false},capabilities});await f.context.discoverAppSync(trip,{force:true});assert.equal(f.context.appManagedEndpoint(trip,'preferences'),'');assert.equal(await f.context.resolveAppSyncEndpoint(trip,'expenses',legacy),route('expenses'));
+  }
  });
  console.log('App sync discovery: '+passed+' VM checks passed; no live deployment claim.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

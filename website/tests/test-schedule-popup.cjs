@@ -20,10 +20,12 @@ const fn=name=>html.match(new RegExp('^(?:async )?function '+name+'\\([^]*?^\\}'
   control.dataset.scheduleStop='stable-1';w.tripData.sections.overview.scheduleEditor.endpoint='https://evil.invalid/editor';w.openScheduleEditor(control);assert.equal(w.document.querySelector('dialog'),null,'Source endpoint validation is retained');
   assert.equal(w.location.href,'https://example.org/china/');dom.window.close();
  }
- const dom=new JSDOM('',{runScripts:'outside-only'}),w=dom.window;let release,fetches=0,applied=0;
+ const dom=new JSDOM('',{runScripts:'outside-only'}),w=dom.window;let release,fetches=0,prepared=0,applied=0;
  const state={busy:true,finished:new Promise(resolve=>{release=resolve;}),next:Infinity},context={trip:'china',endpoint:'https://example.org/feed',state};
  w.tripFeedContext=()=>context;w.updateFeedStatus=()=>{};w.decodeTripFeed=async reply=>reply;w.applyTripFeed=()=>{applied++;};w.AbortSignal=AbortSignal;
+ // This isolated refresh journey uses already-prepared feed data; full managed composition has its own mount journeys.
+ w.prepareManagedTripFeed=async(c,reply,{force})=>{assert.equal(c,context);assert.equal(force,true);prepared++;return reply;};
  w.fetch=async()=>{fetches++;return {ok:true,type:'cors',json:async()=>({checkedAt:new Date().toISOString()})};};w.eval(fn('refreshTripFeed'));
- const forced=w.refreshTripFeed(true);assert.equal(fetches,0,'Closing waits for the existing feed request');state.busy=false;release();await forced;assert.equal(fetches,1);assert.equal(applied,1);assert.equal(state.busy,false);dom.window.close();
+ const forced=w.refreshTripFeed(true);assert.equal(fetches,0,'Closing waits for the existing feed request');state.busy=false;release();await forced;assert.equal(fetches,1);assert.equal(applied,1);assert.equal(prepared,1);assert.equal(state.status,'ready');assert.equal(state.busy,false);dom.window.close();
  console.log('In-page schedule popup passed: bilingual framing, one modal, no navigation, validated identity/endpoint, close cleanup, focus return and refresh after an in-flight feed. DOM only; browser keyboard/layout unverified.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

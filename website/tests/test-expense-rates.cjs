@@ -87,6 +87,13 @@ async function sheetChecks(){
  assert.equal((await sheetApi.fetchSheet('JPY',requestedDate,'mastercard',{...options,fetchImpl:async()=>({ok:true,headers:{get:()=>String(8*1024*1024+1)},text:()=>{throw Error('Oversized declared bodies must not be read');}})})).status,'unavailable');
  assert.equal((await sheetApi.fetchSheet('JPY',requestedDate,'mastercard',{...options,fetchImpl:async()=>({ok:false})})).reason,'network');
  assert.equal((await sheetApi.fetchSheet('JPY',requestedDate,'mastercard',{...options,fetchImpl:async()=>{throw Error('Network unavailable');}})).reason,'network');
- console.log('Expense sheet rates: public JSON transport, pinned archive provenance, historical persistence, precision, duplicate/schema/future rejection and request isolation checks passed.');
+ const currentLocation=globalThis.location;globalThis.location={origin:'https://travel.invalid'};
+ try{
+  const managedCalls=[],managed=await sheetApi.fetchSheet('JPY',requestedDate,'mastercard',{...options,endpoint:'https://travel.invalid/api/rates',fetchImpl:async(url,request)=>{managedCalls.push({url,request});return {ok:true,text:async()=>JSON.stringify({v:1,rows:[headers,row()]})};}});
+  assert.equal(managed.status,'available');assert.equal(managed.rate1e8,again.rate1e8);assert.equal(managedCalls.length,1);assert.equal(new URL(managedCalls[0].url).pathname,'/api/rates');assert.equal(managedCalls[0].request.credentials,'omit');
+  for(const endpoint of ['https://other.invalid/api/rates','https://travel.invalid/api/admin','https://travel.invalid/api/rates?from=MYR','https://user:password@travel.invalid/api/rates'])assert.equal((await sheetApi.fetchSheet('JPY',requestedDate,'mastercard',{...options,endpoint,fetchImpl:()=>{throw Error('Untrusted endpoint must never fetch');}})).reason,'invalid');
+  let calls=0;assert.equal((await sheetApi.fetchSheet('JPY',requestedDate,'mastercard',{...options,endpoint:'https://travel.invalid/api/rates',fetchImpl:async()=>{calls++;return {ok:false};}})).reason,'network');assert.equal(calls,1,'Managed endpoint failure must not retry a legacy Google rate reader');
+ }finally{if(currentLocation===undefined)delete globalThis.location;else globalThis.location=currentLocation;}
+ console.log('Expense rates: public Google and same-origin D1 transport, pinned archive provenance, historical persistence, precision, duplicate/schema/future rejection and request isolation checks passed.');
 }
 Promise.all([referenceChecks(),sheetChecks()]).catch(error=>{console.error(error);process.exitCode=1;});

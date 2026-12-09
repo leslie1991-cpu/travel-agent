@@ -59,6 +59,10 @@ try {
       }
     });
   }
+  // The browser bundle reuses the assertion adapter from this pure build-time
+  // module. Stage that dependency without copying owner settings/packages.
+  fs.mkdirSync(path.join(candidate,'itinerary-editor'),{recursive:true});
+  fs.copyFileSync(path.join(root,'itinerary-editor/runtime.cjs'),path.join(candidate,'itinerary-editor/runtime.cjs'));
   const importInputs = [...options.snapshots.map(file => path.resolve(file)), '--release'];
   if (previousData) importInputs.push('--baseline', baseline);
   if (options.includePublicFlightDetails) importInputs.push('--include-public-flight-details');

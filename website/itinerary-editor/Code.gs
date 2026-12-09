@@ -60,7 +60,9 @@ function editorBook_(trip) {
   const properties = editorScheduleAccess_(trip);
   const allowed = JSON.parse(properties.getProperty('EDITOR_TRIPS') || '[]'),scope=editorStructuralScope_(properties);
   if (!Array.isArray(allowed) || !(allowed.includes(trip)||scope?.trips.includes(trip)) || !/^[a-z][a-z0-9-]{0,79}$/.test(trip)) throw new Error('Trip is not enabled for scheduling');
-  const configured=JSON.parse(properties.getProperty('TABLE_TRIPS')||'{}')[trip];
+  if(properties.getProperty('TABLE_REGISTRY_AUTHORITY')==='d1'&&typeof entityTableRegistryEnabled_!=='function')throw Error('Compact D1 Registry reader upgrade is required');
+  const d1=typeof entityTableRegistryEnabled_==='function'&&entityTableRegistryEnabled_();
+  const configured=d1?entityTableConfig_(trip):JSON.parse(properties.getProperty('TABLE_TRIPS')||'{}')[trip];
   if(configured?.sourceFormat==='normalized-entity-tables-v1'){
     if(typeof entityTableConfig_!=='function')throw Error('Compact editor reader upgrade is required');
     const rootConfig=entityTableConfig_(trip),book=SpreadsheetApp.openById(rootConfig.workbook),structural=properties.getProperty('EDITOR_COMPACT_MODE')==='structural'&&(!scope||scope.trips.includes(trip));
@@ -83,7 +85,7 @@ function editorBook_(trip) {
 }
 function editorAdapter_(book){return book.structural?{describe:source=>Object.assign({},EntityStructural.planner.describe(source,{now:Date.now(),publicFlightDetails:book.policy}),{mode:'flexible'})}:book.entity?EntityTimeSchedule.factory(Date.now(),{publicFlightDetails:book.policy}):book.table?TableSchedule.factory(Date.now(),{publicFlightDetails:book.policy}):ImmediateSchedule.factory(book.trip||'',book.policy);}
 function editorRows_(book) {
-  if(book.structural){const context=book.book.getSheetByName('Schedule History')?entityTableScheduleContext_(book.trip,book.rootConfig,JSON.parse(editorScheduleAccess_(book.trip).getProperty('EDITOR_EDITORS')||'[]')):null;return entityTableReadConfig_(book.trip,context?context.config:book.rootConfig);}
+  if(book.structural){const context=book.book.getSheetByName('Schedule History')?entityTableScheduleContext_(book.trip,book.rootConfig,JSON.parse(editorScheduleAccess_(book.trip).getProperty('EDITOR_EDITORS')||'[]')):null;return entityTableReadConfig_(book.trip,context?context.config:book.rootConfig,context);}
   if(book.entity)return EntityTimeSchedule.encode(entityTableRead_(book.trip));
   if(book.table)return TableSchedule.encode(tableRead_(book.trip));
   return Sheets.Spreadsheets.Values.get(book.id,"'Website Data'!A:AF",{
@@ -193,7 +195,7 @@ function doPost(e) {
     // Narrow administrative diagnostics use fixed codes, never raw source text.
     if(input.action==='createTrip'){
       const message=String(error&&error.message||'');
-      const known=['new_trip_not_configured','new_trip_administrator_required','new_trip_invalid_request','new_trip_invalid_user','new_trip_busy','new_trip_binding_changed','new_trip_attempt_conflict','new_trip_reservation_uncertain','new_trip_slug_reserved','new_trip_registry_invalid','new_trip_registry_conflict','new_trip_user_conflict','new_trip_template_invalid','new_trip_creation_uncertain','new_trip_workbook_changed','new_trip_workbook_unverified','new_trip_registry_changed','new_trip_registry_unverified'];
+      const known=['new_trip_not_configured','new_trip_administrator_required','new_trip_invalid_request','new_trip_invalid_user','new_trip_busy','new_trip_binding_changed','new_trip_attempt_conflict','new_trip_reservation_uncertain','new_trip_slug_reserved','new_trip_registry_invalid','new_trip_registry_conflict','new_trip_user_conflict','new_trip_template_invalid','new_trip_creation_uncertain','new_trip_workbook_changed','new_trip_workbook_unverified','new_trip_registry_changed','new_trip_registry_unverified','new_trip_legacy_attempt_unverified','new_trip_authority_config','new_trip_authority_invalid','new_trip_authority_limit','new_trip_authority_unavailable','new_trip_authority_stale','new_trip_authority_conflict','new_trip_authority_inactive','new_trip_authority_denied'];
       const code=known.includes(message)?message:/Specified permissions are not sufficient|Authorization is required|Required permissions:|does not have permission to perform/i.test(message)?'google_authorization_required':'operation_failed';
       return editorHttpJson_({v:1,ok:false,error:code,retrySameRequest:true});
     }

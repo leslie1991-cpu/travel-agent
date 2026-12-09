@@ -10,6 +10,10 @@ assert.equal(JSON.stringify({routes,trips}),before,'Discovery never edits metada
 for(const mutate of [r=>r[0].push('Unknown'),r=>r.push(route('example')),r=>r[1][0]='unknown',r=>r[1][1]='legacy',r=>r[1][4]='not-reviewed',r=>r[1][5]='',r=>r[1][7]='Yes',r=>r[1][10]='Auto',r=>r[1][2]='Bad/Sheet']){const bad=clone(routes);mutate(bad);assert.throws(()=>routing.read(bad,trips,options));}
 const paused=clone(routes);paused[1][10]='Paused';assert.deepEqual(routing.read(paused,trips,options).routes,{});
 const noQuiz=clone(routes);noQuiz[1][7]='Disabled';assert.deepEqual(routing.read(noQuiz,trips,options).routes,{});assert.ok(routing.read(noQuiz,trips,{...options,kind:'dinner'}).routes.example);
+const prism=clone(routes);prism[0]=routing.prismHeaders;prism[1][11]='prism';
+assert.equal(routing.read(prism,trips,{...options,kind:'website'}).routes.example.finance.provider,'prism');
+const unsupported=clone(prism);unsupported[1][11]='external';assert.throws(()=>routing.read(unsupported,trips,options));
+const missingBinding=clone(prism);missingBinding[1][5]='';missingBinding[1][6]='';assert.throws(()=>routing.read(missingBinding,trips,options));
 
 function runtime(kind,combined=false){
  const keys=kind==='quiz'?['QUIZ_TRIPS','QUIZ_TRIP_ALIASES']:[kind==='lunch'?'LUNCH_TRIPS':'DINNER_TRIPS',kind==='lunch'?'LUNCH_TRIP_ALIASES':'DINNER_TRIP_ALIASES'];

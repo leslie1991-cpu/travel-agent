@@ -8,7 +8,7 @@ function resultRegistryState_(kind){
  const props=PropertiesService.getScriptProperties(),registryId=props.getProperty('RESULT_REGISTRY_ID');
  if(!registryId)return undefined;
  if(!/^[A-Za-z0-9_-]{20,100}$/.test(registryId))throw Error('not_configured');
- const book=SpreadsheetApp.openById(registryId),snapshot=()=>({trips:entityCatalogCells_(book,'Trips',5001,16),routes:entityCatalogCells_(book,'Service routes',5001,11)});
+ const book=SpreadsheetApp.openById(registryId),snapshot=()=>({trips:entityCatalogCells_(book,'Trips',5001,16),routes:entityCatalogCells_(book,'Service routes',5001,12)});
  const first=snapshot(),second=snapshot();if(JSON.stringify(first)!==JSON.stringify(second))throw Error('source_changed');
  const value=TableFeed.resultConnections(second.routes,second.trips,{registryId,kind});
  const [tripKey,aliasKey]=resultPropertyKeys_(kind),old=resultObject_(props.getProperty(tripKey)),aliases=resultObject_(props.getProperty(aliasKey)),mapping={...value.trips};

@@ -60,11 +60,13 @@ function renderer(functions, additions = {}, language = 'en') {
     document: { documentElement: { lang: language } },
     URL, URLSearchParams, AbortSignal,
     tripData: { sections: { route: {}, arrival: {} }, images: {} },
+    registryAuthorityReady: () => true, // This partial-function VM receives prepared renderer data.
     localDate: '2099-01-01',
     activeTrip: { timezone: 'Asia/Tokyo' },
     ...additions
   });
   context.dinnerVoteStates=new Map();
+  context.financeViews=new Map();
   context.flightCheckInStates=new Map();
   context.hotelExchangeRates = { date: '2099-01-01', rates: { SGD: 1, JPY: 100, KWD: 0.25 } };
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
@@ -387,6 +389,7 @@ async function checkForecastFailure() {
   const temperatures = Array.from({ length: 24 }, (_, i) => i);
   const day = { date: '2099-01-02', title: 'Example City' };
   const context = renderer(functions, {
+    discoverAppSync:async()=>{},appManagedEndpoint:()=>'',appSyncState:()=>({verified:new Set(),error:false}),
     tripData: { sections: { weather: { 'Example City': ['Example City', '示例城市', 35, 135] },
       weatherHistory: { hoursByDate: { [day.date]: temperatures } } } },
     historicalHours: async () => [],
@@ -443,7 +446,7 @@ function checkTripWeatherRange() {
  for(const language of ['en','zh-Hans']){
   overview.document.documentElement.lang=language;
   overview.overview();
-  assert.ok(todayPanel.innerHTML.includes('9–21 °C'));
+  assert.match(todayPanel.innerHTML,/class="overview-meta overview-weather" hidden/,'Weather stays hidden before authority discovery and all destination days resolve');
   assert.doesNotMatch(todayPanel.innerHTML,/Weather: |天气：/);
   assert.match(todayPanel.innerHTML, /data-icon="pin"[\s\S]*overview-weather[\s\S]*data-icon="thermometer"/);
  }
@@ -463,7 +466,7 @@ function checkTripWeatherRange() {
  overview.weatherPlace=day=>day.title==='Singapore'?undefined:['Example','示例',35,135];
  overview.bundledHours=day=>Array.from({length:24},(_,hour)=>({time:String(hour).padStart(2,'0')+':00',temperature:day.title==='Singapore'?35:12}));
  overview.overview();
- assert.ok(todayPanel.innerHTML.includes('12–12 °C'),'Singapore temperatures never widen the trip destination range');
+ assert.match(todayPanel.innerHTML,/class="overview-meta overview-weather" hidden/,'Bundled temperatures cannot bypass the authority check');
  overview.weatherPlace=()=>undefined;
  overview.overview();
  assert.match(todayPanel.innerHTML,/class="overview-meta overview-weather" hidden/,'No destination weather produces no misleading range');
@@ -888,6 +891,13 @@ function checkFlightFinanceAndJourneys() {
     assert.match(finance, /S\$\s?3,151\.94/);
     assert.ok(finance.indexOf('finance-total') < finance.indexOf('finance-body'));
     assert.match(finance, /class="finance-ring"[^>]*><\/div>/, 'Donut has no center label');
+    const financeSource=JSON.stringify(tripData.sections.finances);
+    ctx.financeViews.set(undefined,{data:{currency:'SGD',byCategory:{Flights:10000,Activities:-2500}},revision:5,error:true});
+    const directFinance=ctx.bookingFinances();
+    assert.match(directFinance,/S\$\s?75\.00/,'Direct PRISM projection replaces stale source totals with signed refunds');
+    assert.match(directFinance,lang==='en'?/refresh unavailable/:/刷新暂不可用/,'Retained totals disclose failed refresh in both languages');
+    assert.equal(JSON.stringify(tripData.sections.finances),financeSource,'Direct projection never rewrites the itinerary source snapshot');
+    ctx.financeViews.clear();
     const group = { id: 'outbound', placement: 'before', sourceOrder: 1, title: ['Hotel to garden', '酒店到花园'],
       legs: [{ from: ['Hotel', '酒店'], to: ['Station', '车站'], mode: ['Walk', '步行'], duration: ['~10 min', '约10分钟'], map: 'https://www.google.com/maps/' }] };
     assert.match(ctx.journeyGroups({ journey: [group] }, 'before', 1), /https:\/\/www.google.com\/maps\//);
@@ -1775,8 +1785,8 @@ function checkParticipantStrip() {
   }
   assert.match(html, /container-type:inline-size/);
   assert.match(html, /@container \(max-width:280px\)\{\s*#trip-menu \.trip-date-full\{display:none\}\s*#trip-menu \.trip-date-compact\{display:inline\}/);
-  assert.match(sourceForFunction('init'), /tripMenuDate\(start\)/);
-  assert.match(sourceForFunction('init'), /tripMenuDate\(entry.month\)/);
+  assert.match(sourceForFunction('renderRegistryMenu'), /tripMenuDate\(start\)/);
+  assert.match(sourceForFunction('renderRegistryMenu'), /tripMenuDate\(entry.month\)/);
   const people=[{id:'one',name:['Alex','小艾'],image:'alex'},{id:'two',name:['Sam','小森'],image:'sam'},
     {id:'three',name:['Robin','小林']},{id:'four',name:['Taylor','小陶']}];
   const images={alex:{path:'/images/example/alex.webp'},sam:{path:'/images/example/sam.webp'}},before=JSON.stringify({people,images});
@@ -1805,7 +1815,7 @@ function checkParticipantStrip() {
   assert.match(html,/width:min\(280px,calc\(100vw - 30px\)\)/);
   assert.match(html,/#trip-menu \.trip-menu-row:has\(\[aria-current=page\]\)\{background:#e4e9d9/,'The current trip keeps its green highlight');
   assert.doesNotMatch(html,/#trip-menu[^{}]*:after\{[^}]*content:"✓"/,'The selected trip has no redundant checkmark or trailing tick column');
-  assert.match(sourceForFunction('init'),/participantStrip\(data\.trips\[entry\.key\]/);
+  assert.match(sourceForFunction('renderRegistryMenu'),/participantStrip\(data\.trips\[entry\.key\]/);
   console.log('Participant strips use source-ordered portraits/blank circles, bilingual accessible names, extra-person counts, missing-image fallback and immutable data. Browser geometry remains separate.');
 }
 

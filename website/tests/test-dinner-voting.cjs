@@ -54,13 +54,13 @@ function browser(store=new Map(),input=trip,appServices=null){
  const calls=[],nodes=new Map(),element=id=>{if(!nodes.has(id))nodes.set(id,{listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},querySelector:()=>null,querySelectorAll:()=>[],classList:{add(){},toggle(){}}});return nodes.get(id);};
  const document={documentElement:{lang:'en'},getElementById:element,querySelector:()=>null,querySelectorAll:()=>[]};
  const ctx=vm.createContext({document,location:{origin:'https://synthetic.invalid'},URL,URLSearchParams,Intl,Date,AbortSignal,Map,setTimeout,clearTimeout,crypto:{randomUUID:()=>crypto.randomUUID()},window:{matchMedia:()=>({matches:false})},localStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},fetch:async(url,options)=>{
-  if(new URL(url).pathname==='/api/sync/config')return appServices?{ok:true,status:200,text:async()=>JSON.stringify({v:1,ok:true,trip:'example',services:{expenses:false,quiz:false,lunch:false,dinner:false,...appServices}})}:{ok:false,status:404};
+  if(new URL(url).pathname==='/api/sync/config')return appServices?{ok:true,status:200,text:async()=>JSON.stringify({v:1,ok:true,trip:'example',services:{expenses:false,quiz:false,lunch:false,dinner:false,...appServices}})}:{ok:false,status:404,text:async()=>''};
   calls.push({url,options});assert.equal(options.credentials,'omit');assert.equal(options.mode,'cors');if(offline)throw Error('Offline');
   if(options.method==='POST'&&holdPost){const gate=holdPost;holdPost=null;gate.started();await gate.wait;}
   const result=options.method==='POST'?post(JSON.parse(options.body)):decode(server.doGet({parameter:Object.fromEntries(new URL(url).searchParams)}));if(options.method==='POST'&&loseReply){loseReply=false;throw Error('Reply lost after save');}
   return {ok:true,type:'cors',json:async()=>invalidReply?{v:1,ok:true,trip:'wrong',catalog:[],votes:[]}:result};
  }});
- vm.runInContext(script,ctx);if(!appServices)vm.runInContext("Object.assign(appSyncState('example'),{legacy404:true,checked:Date.now()});",ctx);ctx.fixture=copy(input);vm.runInContext("tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",ctx);ctx.dinner=ctx.fixture.sections.route[date].dinner;ctx.store=store;ctx.calls=calls;return ctx;
+ vm.runInContext(script,ctx);if(!appServices)vm.runInContext("Object.assign(appSyncState('example'),{legacy404:true,checked:Date.now()});",ctx);ctx.fixture=copy(input);vm.runInContext("registryView={registryAuthority:'legacy'};tripData=fixture;trip=fixture.days;activeTrip={key:'example'};",ctx);ctx.dinner=ctx.fixture.sections.route[date].dinner;ctx.store=store;ctx.calls=calls;return ctx;
 }
 async function main(){
  const a=browser(),b=browser();a.store.set('emilie-profile:v1','alpha');b.store.set('emilie-profile:v1','beta');

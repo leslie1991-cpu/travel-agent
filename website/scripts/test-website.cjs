@@ -15,7 +15,8 @@ async function checkWeather() {
   const weatherSource = htmlScript.slice(htmlScript.indexOf('const weatherCache'), htmlScript.indexOf('function weatherHeadline'));
   const forecastSource = htmlScript.slice(htmlScript.indexOf('function forecastHours'), htmlScript.indexOf('function weatherChart'));
   const conditionSource = htmlScript.match(/^function weatherCondition\(code\)\{[\s\S]*?^\}/m)[0];
-  const context = { AbortSignal, URLSearchParams, local: en => en, localDate: date(0), activeTrip: { timezone: 'Asia/Tokyo' } };
+  const context = { AbortSignal, URLSearchParams, local: en => en, localDate: date(0), activeTrip: { key: 'example', timezone: 'Asia/Tokyo' },
+    discoverAppSync: async () => {}, appManagedEndpoint: () => null, appSyncState: () => ({ legacy404: true }) };
   const readings = Array.from({ length: 24 }, (_, hour) => hour + 2);
   context.tripData = { sections: { weather: { 'Example City': ['Example City', '示例城市', 35, 135] },
     weatherHistory: { hoursByDate: { [date(16)]: readings, [date(1)]: readings } } } };
@@ -161,6 +162,8 @@ async function checkReleaseWrapper() {
           }
         });
       }
+      fs.mkdirSync(path.join(app,'itinerary-editor'),{recursive:true});
+      fs.copyFileSync(path.join(root,'itinerary-editor/runtime.cjs'),path.join(app,'itinerary-editor/runtime.cjs'));
       const sourceData = { registry: fixture.registry.slice(1).map(([key]) => ({ key })),
         trips: Object.fromEntries(['example', 'sample'].map(key => [key, importTrip(fixture[key], key)])) };
       const baselineFile = path.join(scratch, 'source-baseline.json');

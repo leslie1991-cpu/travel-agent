@@ -23,7 +23,7 @@ function pin(root,values,trip,actors){
 function envelope(state,now){
  feed.validateSourceState(state);const s=state.source;
  assert.ok(s.manifestTable,'Refresh the unchanged source once to retain its trusted layout before structural activation');
- const value={v:2,sourceFormat:feed.format,trip:state.trip,workbook:s.workbook,retrievedAt:new Date(now).toISOString(),manifestDigest:s.manifestDigest,manifestTable:s.manifestTable,tabs:s.tables,registryTrips:s.registryTrips,sharedProfiles:s.sharedProfiles,...(s.linkedFinance===null?{}:{linkedFinance:s.linkedFinance})};
+ const value={v:2,sourceFormat:feed.format,trip:state.trip,workbook:s.workbook,retrievedAt:new Date(now).toISOString(),manifestDigest:s.manifestDigest,manifestTable:s.manifestTable,tabs:s.tables,registryTrips:s.registryTrips,sharedProfiles:s.sharedProfiles,...(s.linkedFinance===null?{}:{linkedFinance:s.linkedFinance}),...(s.registryAuthority===undefined?{}:{registryAuthority:s.registryAuthority,registryRoute:s.registryRoute}),...(s.scheduling===undefined?{}:{scheduling:s.scheduling})};
  assert.equal(feed.read(value,{publicFlightDetails:state.publicFlightDetails===true}).sourceRevision,state.sourceRevision,'Trusted source reconstruction changed');return value;
 }
 function accept(first,second,baseline,values,actors,{now=Date.now(),publicFlightDetails=false}={}){

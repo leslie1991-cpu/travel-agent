@@ -11,6 +11,57 @@ const pair = ['Example', '示例'];
 const date = '2099-01-01';
 const allowedDates = new Set([date]);
 
+// Advice has no mandatory categories or quota; each supplied tip stays bilingual.
+{
+  schema.recommendation(undefined, 'synthetic/recommendation');
+  for (const fields of [['ahead'], ['behind'], ['next'], ['ahead', 'next'], ['ahead', 'behind', 'next']]) {
+    const value = Object.fromEntries(fields.map(field => [field, clone(pair)]));
+    value.sources = ['https://example.org/advice'];
+    value.timingType = 'planning';
+    const original = clone(value);
+    schema.recommendation(value, 'synthetic/recommendation');
+    schema.recommendation({ ...value, sources: [] }, 'synthetic/recommendation');
+    const withoutSources = { ...value }; delete withoutSources.sources;
+    schema.recommendation(withoutSources, 'synthetic/recommendation');
+    assert.deepEqual(value, original, 'Recommendation validation preserves source');
+    for (const section of ['arrival', 'route']) {
+      schema.sectionKeys({ [section]: { [date]: { agentRecommendation: value } } }, 'synthetic');
+    }
+  }
+  for (const invalid of [null, false, 0, '', 'Advice', [], {}, { sources: [] }, { timingType: 'planning' }]) {
+    assert.throws(() => schema.recommendation(invalid, 'synthetic/recommendation'));
+  }
+  for (const empty of [['', ''], [' ', '\t']]) {
+    const value = { ahead: pair, next: empty }, original = clone(value);
+    schema.recommendation(value, 'synthetic/recommendation');
+    assert.deepEqual(value, original, 'Paired-empty optional categories preserve source');
+    assert.throws(() => schema.recommendation({ ahead: empty, behind: empty, next: empty }, 'synthetic/recommendation'), /at least one useful/);
+  }
+  const renderer = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
+  const recommendationRenderer = renderer.slice(renderer.indexOf('function dayRecommendation('), renderer.indexOf('function renderCityGuide('));
+  for (const language of [0, 1]) {
+    const html = require('node:vm').runInNewContext(recommendationRenderer + ';dayRecommendation({},plan)', {
+      plan: { ahead: pair, next: ['', ''] }, text: value => Array.isArray(value) ? value[language] : value,
+      esc: value => value, formatTimes: value => value, local: (en, zh) => [en, zh][language], sourceLinks: () => ''
+    });
+    assert.equal((html.match(/<li>/g) || []).length, 1, 'Renderer omits paired-empty optional categories in both languages');
+    assert.ok(html.includes('<li>' + pair[language] + '</li>'));
+  }
+  for (const field of ['ahead', 'behind', 'next']) {
+    for (const invalid of [undefined, null, '', [], ['English only'], ['English', ' '], ['English', 7], {}, false]) {
+      assert.throws(() => schema.recommendation({ ahead: pair, [field]: invalid }, 'synthetic/recommendation'), /English and Chinese/);
+    }
+  }
+  for (const sources of [undefined, null, 'https://example.org/', {}, 42, [null], ['http://example.org/'], ['javascript:alert(1)'], [{ url: 'https://example.org/' }]]) {
+    assert.throws(() => schema.recommendation({ next: pair, sources }, 'synthetic/recommendation'));
+  }
+  const unknown = { ahead: pair, unrelated: pair };
+  assert.throws(() => schema.recommendation(unknown, 'synthetic/recommendation'), /Unsupported Website Data field/);
+  for (const section of ['arrival', 'route']) {
+    assert.throws(() => schema.sectionKeys({ [section]: { [date]: { agentRecommendation: unknown } } }, 'synthetic'), /Unsupported Website Data field/);
+  }
+}
+
 // Display totals are a deliberate per-stay booking summary, never an export of
 // source-only payment records. Reject misspellings and invalid divisors.
 {
@@ -92,6 +143,23 @@ function testCompatibilityAndGuides() {
   schema.walking(route.stops[0].walking, 'fixture/walking');
   const warnings = new Set(), images = [];
   const guide = route.stops[0].guide;
+  for (const field of ['about', 'aboutExtended', 'label']) {
+    for (const empty of [['', ''], [' ', '\t']]) {
+      const candidate = { ...clone(guide), [field]: empty }, original = clone(candidate);
+      schema.guide(candidate, 'fixture/guide', () => {}, new Set());
+      assert.deepEqual(candidate, original, 'Optional paired-empty text preserves every guide field');
+    }
+    const absent = clone(guide); delete absent[field];
+    schema.guide(absent, 'fixture/guide', () => {}, new Set());
+    for (const invalid of [null, '', [], [''], ['', '', ''], [null, null], [0, 0], ['English', ''], ['', '中文']]) {
+      assert.throws(() => schema.guide({ ...clone(guide), [field]: invalid }, 'fixture/guide', () => {}, new Set()), /English and Chinese/);
+    }
+  }
+  assert.throws(() => schema.pair(['', ''], 'fixture/title'), /English and Chinese/);
+  assert.throws(() => schema.recommendation({ ahead: ['', ''] }, 'fixture/recommendation'), /at least one useful/);
+  for (const invalid of [{ facts: [['', '']] }, { highlights: [{ label: ['', ''] }] }]) {
+    assert.throws(() => schema.guide(invalid, 'fixture/guide', () => {}, new Set()), /English and Chinese/);
+  }
   schema.guide(guide, 'fixture/guide', key => images.push(key), warnings);
   assert.equal(images.length, 0, 'A proposed imageAsset must not be treated as a stored photograph');
   assert.ok(warnings.has('Proposed image assets are not verified stored photographs.'));
@@ -182,6 +250,8 @@ function testPendingAlternativesInChecker() {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'emilie-schema-'));
   try {
     for (const directory of ['src', 'scripts']) fs.cpSync(path.join(root, directory), path.join(scratch, directory), { recursive: true });
+    fs.mkdirSync(path.join(scratch,'itinerary-editor'),{recursive:true});
+    fs.copyFileSync(path.join(root,'itinerary-editor/runtime.cjs'),path.join(scratch,'itinerary-editor/runtime.cjs'));
     const out = path.join(scratch, 'dist'); fs.mkdirSync(out);
     const entry = { key: 'example', code: 'FIX01', name: 'Example', nameZh: '示例', flag: '🗺️', href: '/', timezone: 'Asia/Tokyo' };
     const stop = { id: 'example-stop', title: 'Example Visit', titleZh: '示例参观', time: '09:00', timeZh: '09:00',
@@ -204,6 +274,82 @@ function testPendingAlternativesInChecker() {
       return spawnSync(process.execPath, [path.join(scratch, 'scripts/check-trips.cjs'), ...(release ? ['--release'] : [])], { encoding: 'utf8' });
     }
     let result = check(data); assert.equal(result.status, 0, result.stderr);
+    const optionalAdvice = clone(data);
+    optionalAdvice.trips.example.sections.route[date].agentRecommendation = { ahead: pair, next: ['', ''] };
+    const adviceBytes = JSON.stringify(optionalAdvice);
+    result = check(optionalAdvice); assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.stringify(optionalAdvice), adviceBytes, 'Checker preserves empty optional recommendation categories');
+    optionalAdvice.trips.example.sections.route[date].agentRecommendation.ahead = ['', ''];
+    result = check(optionalAdvice); assert.notEqual(result.status, 0); assert.match(result.stderr, /at least one useful/);
+    const emptyGuide = clone(data);
+    emptyGuide.trips.example.sections.route[date].stops[0].guide = {
+      about: ['', ''], aboutExtended: ['', ''], label: ['', ''],
+      tips: [pair], highlights: [{ label: pair, description: pair }],
+      sources: ['https://example.org/guide'], gallery: []
+    };
+    const emptyGuideBytes = JSON.stringify(emptyGuide);
+    result = check(emptyGuide); assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.stringify(emptyGuide), emptyGuideBytes, 'Checker preserves paired-empty guide source unchanged');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'trips.json'), 'utf8')), emptyGuide);
+    for (const field of ['about', 'aboutExtended', 'label']) {
+      for (const invalid of [['English', ''], ['', '中文'], null, [''], [0, 0]]) {
+        const malformed = clone(emptyGuide); malformed.trips.example.sections.route[date].stops[0].guide[field] = invalid;
+        result = check(malformed); assert.notEqual(result.status, 0, 'Checker rejects malformed optional guide text');
+        assert.match(result.stderr, /English and Chinese/);
+      }
+    }
+    const retained = clone(data), retainedName = 'Retained Example Stay';
+    retained.trips.example.days[0].stops = [];
+    retained.trips.example.days[0].summary = ''; retained.trips.example.days[0].summaryZh = '';
+    retained.trips.example.sections.route[date] = { stops: [] };
+    retained.trips.example.sections.stays = { [retainedName]: { nameZh: '保留示例住宿', lodgingZh: '保留示例住宿 · 待确认' } };
+    const retainedBytes = JSON.stringify(retained);
+    result = check(retained, { release: true }); assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.stringify(retained), retainedBytes, 'Validation must preserve unused unresolved metadata unchanged');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'trips.json'), 'utf8')).trips.example.sections.stays,
+      retained.trips.example.sections.stays, 'Release output retains every unused stay field');
+    const active = clone(retained); active.trips.example.days[0].lodging = retainedName;
+    result = check(active, { release: true }); assert.notEqual(result.status, 0, 'Active stays still require amenities');
+    assert.match(result.stderr, /Add hotel amenities/);
+    active.trips.example.sections.stays[retainedName].amenities = { breakfast: null, dryer: false, gym: true, laundry: null };
+    result = check(active, { release: true }); assert.equal(result.status, 0, result.stderr);
+    const validUnused = clone(retained); validUnused.trips.example.sections.stays[retainedName].amenities = { breakfast: null };
+    result = check(validUnused, { release: true }); assert.equal(result.status, 0, result.stderr);
+    for (const fields of [
+      { amenities: null }, { amenities: [] }, { amenities: 'unknown' }, { amenities: { gym: 'unknown' } },
+      { amenities: { mystery: true } }, { displayName: 'English only' }, { displayName: ['English only'] },
+      { nameZh: 42 }, { lodgingZh: false },
+      { address: 'Incorrect scalar address' }, { address: [42] }, { bookingHotel: 'yes' },
+      { checkIn: '25:00' }, { cost: { currency: 'SGD', totalMinor: -1, travellers: 1, nights: 1 } }, { unsupported: true }
+    ]) {
+      const malformed = clone(retained); Object.assign(malformed.trips.example.sections.stays[retainedName], fields);
+      result = check(malformed, { release: true }); assert.notEqual(result.status, 0, 'Malformed unused stay fields must still fail: ' + JSON.stringify(fields));
+    }
+    const longName = clone(retained), longKey = 'Retained unresolved stay with a deliberately long name';
+    longName.trips.example.sections.stays = { [longKey]: { nameZh: '保留住宿' } };
+    const assertRetainedWarning = candidate => {
+      const bytes = JSON.stringify(candidate), result = check(candidate, { release: true });
+      assert.equal(result.status, 0, result.stderr);assert.match(result.stdout + result.stderr, /retained unused stay display names exceed 32/);
+      assert.equal(JSON.stringify(candidate), bytes, 'Unused name warnings must preserve source');
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'trips.json'), 'utf8')).trips.example.sections.stays, candidate.trips.example.sections.stays);
+    };
+    assertRetainedWarning(longName);
+    longName.trips.example.sections.stays[longKey].displayName = ['A'.repeat(35), '保留住宿'];assertRetainedWarning(longName);
+    const activeLong = clone(longName);activeLong.trips.example.days[0].lodging = longKey;
+    activeLong.trips.example.sections.stays[longKey].amenities = { breakfast: null, dryer: null, gym: null, laundry: null };
+    result = check(activeLong, { release: true });assert.notEqual(result.status, 0, 'Rendered active names retain the 32-character cap');assert.match(result.stderr, /shorter display name/);
+    activeLong.trips.example.sections.stays[longKey].displayName = ['Short stay', '简短住宿'];
+    result = check(activeLong, { release: true });assert.equal(result.status, 0, result.stderr);
+    const standalone = clone(longName);standalone.trips.example.sections.bookings = { hotel: { name: 'Standalone Example', nameZh: '独立示例' } };
+    standalone.trips.example.sections.stays[longKey].bookingHotel = true;
+    result = check(standalone, { release: true });assert.notEqual(result.status, 0, 'The first standalone hotel record is rendered and requires amenities');assert.match(result.stderr, /Add hotel amenities/);
+    standalone.trips.example.sections.stays[longKey].amenities = { breakfast: null };
+    result = check(standalone, { release: true });assert.notEqual(result.status, 0);assert.match(result.stderr, /shorter display name/);
+    standalone.trips.example.sections.stays[longKey].displayName = ['Short standalone', '简短独立住宿'];
+    result = check(standalone, { release: true });assert.equal(result.status, 0, result.stderr);
+    standalone.trips.example.sections.stays['Later linked unused stay'] = { bookingHotel: true, displayName: ['B'.repeat(35), '后续保留住宿'] };assertRetainedWarning(standalone);
+    delete standalone.trips.example.sections.bookings.hotel;delete standalone.trips.example.sections.stays[longKey].amenities;assertRetainedWarning(standalone);
+
     const duplicateId = clone(data);
     duplicateId.trips.example.sections.route[date].pendingAlternatives.push({ id: 'example-island',
       name: ['Other island', '另一个岛屿'], notes: pair, status: 'decision_required' });

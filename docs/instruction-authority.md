@@ -36,10 +36,72 @@ implementation statements do not override current verified status.
 
 ## Data and evidence priority
 
+Leslie explicitly authorized moving existing shared Registry-owned app metadata
+to D1 on8December2026, including Trips, Users, profile-media references and
+Service routes after complete live inventory/preservation. All consumers must
+switch to one D1 Registry authority with no Sheets fallback after activation;
+stable identities, membership, historical records, source pins and permission
+boundaries remain protected. Per-trip itinerary/bookings remain Sheet-edited.
+Registry deletion is not authorized; retain its workbook/tabs as read-only
+archives after parity. See [shared data architecture](shared-trip-data-architecture.md).
+This authorization is not a claim that the cutover has been activated.
+Leslie subsequently explicitly included per-trip Participants membership/order/
+participation in D1 alongside shared Users as once-off setup. Preserve stable
+IDs, exact ordering and recorded planned/attended/unconfirmed statuses; never
+infer attendance from past dates or roster membership. All shared roster readers
+(expenses, quiz, votes, profile counts, new-trip setup, build, feed and editor)
+must switch to one D1 authority after activation, without duplicate editable
+Sheet membership or silent fallback. Preserve accounts/groups/payment contacts,
+departed historical members, real results and epoch2. Per-trip manual itinerary
+and bookings remain in Sheets. No new UI or participant-tab deletion is implied.
+
 Google Sheets owns prepared trip content used by the renderer and Codex.
 App-managed expenses, quiz results and meal votes may use the explicitly
 activated D1 service described in [D1 sync](travel-d1-sync.md); source catalogs
 and participants remain in Sheets. D1 is not a generic trip-content editor.
+Leslie additionally authorized D1 ownership on8December2026 for managed quiz
+question/answer/theme catalogs, generated Chinese translations, Mastercard/Visa
+rate history and collection, profile-linked preferences, restaurant ballot
+options, reading material/guides/background articles and walking estimates Leslie
+will not manually edit. Their reviewed authority cutover is pending; this authorization does not
+claim activation or permit resetting existing D1 results. Itinerary, bookings,
+manually edited source stay in Sheets; existing actual-spending transport follows
+the PRISM-direct finance boundary below. Preserve manual translation
+and rate overrides; generated translations require source-change invalidation.
+Preserve prepared walking estimates, source/evidence and manual exceptions;
+recompute only when the meaningful route changes.
+Leslie's subsequent explicit all-D1 scope includes prepared weather and live
+weather, not only an optional front cache. Persist the latest successful forecast
+and provider/location/date/fetchedAt/refreshAfter metadata in D1. Bound revisions,
+coalesce refreshes and retain final trip forecasts accurately labelled as
+forecasts, never actual observations; do not accumulate endless hourly snapshots.
+External weather and card-rate providers remain inputs. No paid provider or new
+product feature is authorized. Mastercard/Visa history and scheduled collection,
+quiz/readings/generated translations, expense defaults with useful device cache,
+and the separately authorized shared Registry are included. D1 owns shared
+expense defaults after activation; device cache remains a revision-safe local
+replica, not a second authority. Device-only drafts/navigation are not shared
+preferences. Existing manual overrides and real D1 results stay protected.
+Leslie requires trips to be preserved indefinitely; never delete old trips to
+manage quota. Once a trip is complete, stop its weather forecasts and
+trip-specific rate collection, including auto-generated pending retries. This
+supersedes earlier indefinite post-trip retry requirements; preserve saved
+history and immutable expense FX. Standing global MYR daily collection is
+separate from trip jobs. Target normal usage around US$5 with bounded refresh
+and retry work, no unchanged writes and no routine full-history polling. Billing
+alerts and Workers spending limits, where available, require actual verification;
+Workers limits do not cap D1 or other products. No billing control is claimed
+configured by these instructions. Scope
+queries by trip and retain existing asset/PDF storage boundaries; changed weather
+or card-rate collection policies require their own scoped decision.
+The current migration relocates existing content/state; it does not authorize
+new product features, paid providers, offline downloads or a service worker.
+PDF storage is architecture discussion only: any future R2 mirror must preserve
+Drive originals/access; no PDF copy, deletion or access change is authorized by
+that discussion. Existing site images need no migration merely because R2 exists.
+The current-status reservation names owner and worker file boundaries. Quiz
+runtime acceptance requires independence from Google, including cold requests.
+
 Normal Chat / Travel Agent reconciles current booking confirmations and official
 sources into Sheets, verifies writes, and resolves cancellation/supersession.
 The evidence ranking in GPT_Instructions.txt applies to that research process;
@@ -50,10 +112,26 @@ Follow AGENTS.md and verify the account before use; existing Sheet-write and
 publication boundaries still apply.
 Codex reports exact trip, record/key, cell and missing/conflicting field.
 
-Actual expenditure comes only from the existing finance query. Hotel booking
-costs are separate prepared stay data. Never replace or reconstruct the finance
-query from emails or widget totals. Public output excludes source-only payment,
-receipt, loyalty and other private metadata; preserve them privately in source.
+Actual expenditure is already authoritative in PRISM D1. Leslie explicitly
+corrected the architecture: the current travel Finance Sheet query consumes the
+PRISM-backed expense export. Remove that Sheets intermediate for the existing
+travel spending report through an authorized PRISM API/server-side adapter after
+exact parity is verified. Preserve current trip filters, category aggregation,
+refunds, gift-card purchase discounts and adjustments. Do not create a second
+finance ledger, reconstruct transactions or use Travel shared expenses as its
+source. Hotel booking costs remain separate prepared stay data. Until verified
+cutover, retain the existing Sheet projection and formulas; preserve the original
+Sheet as an archive after parity unless superseded by the explicit deletion authorization below. Never weaken PRISM authentication or expose its
+full private ledger through the family-link app. Public output excludes source-only
+payment, receipt, loyalty and other private metadata. This explicit direction
+supersedes older rules requiring Sheets as the sole finance transport; it does not
+change the accounting semantics. Leslie subsequently explicitly authorized deleting
+obsolete finance-only tabs across all live registered trip workbooks after exact
+PRISM parity, deployed reader cutover and dependency repair. Retain private
+before-images and exact sheet-ID/readback receipts; preserve PRISM transactions,
+unrelated tabs, bookings and itinerary Dashboards. This supersedes the earlier
+retain-finance-tabs requirement only for those verified obsolete tabs. Follow
+[the finance cutover contract](travel-finance-prism.md).
 
 ## Website write boundaries
 

@@ -79,11 +79,12 @@ function createExpenseUI(options) {
   if(localFirst&&!force){const existing=rates.card(currency,date,provider,(state?.expenses||[]).flatMap(expense=>expense.fx?.quotes||[]));if(existing.status==='available')return existing;}
   const loader=options.rates||options.adapter?.rates;
   if(loader){try{const result=await loader(currency,date,provider);if(rates.card(currency,date,provider,result?.quotes||[]).status==='available')return result;}catch{}}
-  return rates.fetchSheet(currency,date,provider,{endpoint:options.rateEndpoint||rates.sheetEndpoint});
+  return rates.fetchSheet(currency,date,provider,{endpoint:(typeof options.rateEndpoint==='function'?options.rateEndpoint():options.rateEndpoint)||rates.sheetEndpoint});
  }
  function rateLabel(quote){return networkName(quote?.provider)+(globalThis.EmilieExpenseRates.isArchiveQuote(quote||{})?tr(' · archived rate',' · 存档汇率'):'');}
  const entryCurrencies=()=>options.currencies||[...new Set(['SGD',...(['JPY','CNY','MYR'].includes(options.currency)?[options.currency]:[])])];
  const defaultSessions=createExpenseUI.defaultSessions||(createExpenseUI.defaultSessions=new Map()),defaultContexts=new Map(),defaultSessionOnly=createExpenseUI.defaultSessionOnly||(createExpenseUI.defaultSessionOnly=new Set());
+ const preferenceClients=createExpenseUI.preferenceClients||(createExpenseUI.preferenceClients=new Map());let activeDefaultsKey=null;
  const defaultsKey=()=> 'emilie-expense-defaults:v1:'+options.tripId+':'+encodeURIComponent(options.profile?.()||'unselected');
  const initialDefaults=()=>({v:1,currency:'SGD',payer:'profile',basis:'person',network:'mastercard',rateMode:'card',fee:'3.25',fixedRates:{}});
  const copy=value=>JSON.parse(JSON.stringify(value));
@@ -95,11 +96,91 @@ function createExpenseUI(options) {
   return copy(value);
  }
  function defaultsContext(){
-  const id=defaultsKey();if(defaultContexts.has(id))return defaultContexts.get(id);
+  const id=defaultsKey();if(defaultContexts.has(id)){const context=defaultContexts.get(id);if(!context.sharedPreferences)bindPreferences(context);return context;}
   const context={id,raw:null,saved:initialDefaults(),draft:null,durable:true,error:'',status:'',warning:false};
   let raw;try{if(defaultSessionOnly.has(id))throw Error('session');raw=localStorage.getItem(id);context.raw=raw;}catch{context.durable=false;defaultSessionOnly.add(id);raw=defaultSessions.get(id)||null;context.raw=raw;}
   try{if(raw){if(raw.length>4096)throw Error('defaults');context.saved=validateDefaults(JSON.parse(raw));}}catch{context.warning=true;}
-  context.draft=copy(context.saved);defaultContexts.set(id,context);return context;
+  context.draft=copy(context.saved);defaultContexts.set(id,context);bindPreferences(context);return context;
+ }
+ const equalDefaults=(a,b)=>['v','currency','payer','basis','network','rateMode','fee'].every(key=>a[key]===b[key])&&Object.keys(a.fixedRates).length===Object.keys(b.fixedRates).length&&Object.entries(a.fixedRates).every(([code,rate])=>b.fixedRates[code]===rate);
+ function preferenceMessage(context){
+  if(context.editConflict)return tr('Defaults changed elsewhere. Reload defaults to review before saving.','其他设备已更改默认设置，请重新加载并检查后再保存。');
+  const code=context.preferenceError||context.preference?.error;
+  if(context.preference?.pending?.status==='review')return tr('Shared defaults changed. Reload to inspect them, then choose Use shared defaults before saving your edits again.','共享默认设置已更改。请重新加载检查，再选择使用共享设置，之后可重新保存修改。');
+  if(code==='preferences_storage_conflict')return tr('Defaults changed in another tab. Reload defaults; your edits and pending save are kept.','另一标签页已更改默认设置。请重新加载，修改和待保存内容仍保留。');
+  if(code?.startsWith('preferences_storage_')||code==='preferences_cache_invalid')return tr('Device storage could not be verified. Keep your edits and reload defaults before retrying.','无法验证设备存储。请保留修改并重新加载默认设置后重试。');
+  return code?tr('Shared defaults could not be confirmed. Keep your edits and retry or reload defaults.','无法确认共享默认设置。请保留修改并重试或重新加载。'):'';
+ }
+ function preferenceStatus(context){
+  if(context.loadingPreferences)return tr('Checking shared defaults…','正在检查共享默认设置…');
+  const s=context.preference,pending=s?.pending;
+  if(s?.phase==='syncing'||context.savingPreferences)return tr('Saving shared defaults…','正在保存共享默认设置…');
+  if(pending)return s.durable?pending.status==='review'?tr('On this device · shared defaults need review','此设备已保留 · 共享设置需检查'):tr('On this device · shared save unconfirmed','此设备已保留 · 共享保存尚未确认'):tr('Not saved permanently · keep your edits','尚未永久保存 · 请保留修改');
+  if(s?.phase==='saved'&&s.durable)return tr('Defaults saved in app','默认设置已保存至应用');
+  if(s?.phase==='checked'&&s.head&&s.head.revision!==null)return context.reviewedPreferences?tr('Shared defaults loaded. Your edits are kept; review before saving.','已加载共享设置。修改仍保留，请检查后再保存。'):tr('Shared defaults checked','已检查共享默认设置');
+  if(s?.head?.preferences&&!s.durable)return tr('Defaults loaded · device cache unavailable','已加载默认设置 · 设备缓存不可用');
+  return tr('Device defaults · shared defaults not confirmed','设备默认设置 · 尚未确认共享设置');
+ }
+ function settingsControls(context){
+  const p=context.preference?.pending,review=p?.status==='review',working=context.savingPreferences||context.loadingPreferences;
+  const blocked=context.sharedPreferences&&(working||!context.preferenceClient||context.preference?.phase==='blocked'||context.editConflict||review);
+  return '<button type="submit" data-expense-action="settings-save"'+(blocked?' disabled':'')+'>'+tr(p&&!review?'Retry unchanged':'Save defaults',p&&!review?'原样重试':'保存默认设置')+'</button>'+
+   (review?button('settings-use-shared',tr('Use shared defaults','使用共享设置'),working?'disabled':''):button('settings-reset',tr('Reset defaults','重置默认设置'),context.sharedPreferences&&(working||p)?'disabled':''))+
+   (context.sharedPreferences||context.conflict?button('settings-reload',tr('Reload defaults','重新加载设置'),working?'disabled':''):'');
+ }
+ function paintPreferences(context){
+  if(destroyed||defaultsKey()!==context.id)return;
+  const form=root.querySelector('[data-expense-settings]');if(!form||form.dataset.preferenceKey!==context.id)return;
+  const d=context.draft,fields={defaultCurrency:d.currency,defaultPayer:d.payer,defaultBasis:d.basis,defaultNetwork:d.network,rateMode:d.rateMode,defaultFee:d.fee,...Object.fromEntries(entryCurrencies().filter(c=>c!=='SGD').map(c=>['fixedRate_'+c,d.fixedRates[c]||'']))};
+  for(const [name,value]of Object.entries(fields)){const input=form.elements.namedItem(name);if(input&&input.value!==value)input.value=value;}
+  const fieldset=form.querySelector('fieldset');if(fieldset)fieldset.hidden=d.rateMode!=='fixed';
+  form.querySelector('[data-settings-error]').textContent=context.error||preferenceMessage(context);
+  const status=form.querySelector('[data-settings-status]');status.textContent=preferenceStatus(context);status.dataset.preferencePhase=context.preference?.phase||'unavailable';
+  form.querySelector('[data-settings-actions]').innerHTML=settingsControls(context);
+ }
+ function adoptPreferences(context,snapshot){
+  if(destroyed)return;
+  const form=root.querySelector('[data-expense-settings]');if(form?.dataset.preferenceKey===context.id)captureSettings();
+  const dirty=context.resolvingPreferences||!equalDefaults(context.draft,context.saved),previous=context.preference;
+  if(dirty&&!context.confirmingPreferences&&!previous?.pending&&!snapshot.pending&&snapshot.head?.revision!==null&&snapshot.head?.revision!==previous?.head?.revision)context.editConflict=true;
+  context.preference=copy(snapshot);context.preferenceError='';
+  if(snapshot.preferences){try{context.saved=validateDefaults(snapshot.preferences);if(!dirty)context.draft=copy(context.saved);context.warning=false;}catch{context.preferenceError='preferences_protocol';}}
+  paintPreferences(context);
+ }
+ function bindPreferences(context,recreate=false){
+  const profile=options.profile?.();if(typeof profile!=='string'||!(options.people||[]).some(p=>p.id===profile))return;
+  let endpoint;try{endpoint=typeof options.preferenceEndpoint==='function'?options.preferenceEndpoint():options.preferenceEndpoint;}catch{context.sharedPreferences=true;context.preferenceError='preferences_unavailable';return;}
+  if(!endpoint)return;
+  context.sharedPreferences=true;context.preferenceProfile=profile;context.preferenceEndpoint=endpoint;
+  const create=options.createPreferenceSync||globalThis.createPreferenceSync,scope=options.tripId+'|'+endpoint+'|'+profile;
+  try{
+   if(typeof create!=='function')throw Error('preferences_unavailable');
+   const previous=context.preferenceClient;
+   let client=preferenceClients.get(scope);
+   if(recreate||!client){client=create({tripId:options.tripId,profile,endpoint,origin:options.origin,validateDefaults});const oldPending=previous?.snapshot().pending,newPending=client.snapshot().pending;if(oldPending&&oldPending.body!==newPending?.body)throw Error('preferences_storage_conflict');preferenceClients.set(scope,client);}
+   context.unsubscribePreferences?.();context.preferenceClient=client;context.unsubscribePreferences=client.subscribe(snapshot=>adoptPreferences(context,snapshot));adoptPreferences(context,client.snapshot());
+  }catch(error){context.preferenceError=error.message;}
+ }
+ async function loadPreferences(context,{recreate=false,review=false}={}){
+  if(!context.sharedPreferences)return;if(context.preferenceLoad)return context.preferenceLoad;
+  context.requestedPreferences=true;context.loadingPreferences=true;context.confirmingPreferences=review;context.preferenceError='';paintPreferences(context);
+  const operation=(async()=>{try{
+   if(recreate||!context.preferenceClient)bindPreferences(context,true);if(context.preferenceError)throw Error(context.preferenceError);if(!context.preferenceClient)throw Error('preferences_unavailable');
+   await context.preferenceClient.load();context.rebindPreferences=false;if(review){context.editConflict=false;context.reviewedPreferences=true;}
+   return true;
+  }catch(error){context.preferenceError=error.message;return false;}finally{context.loadingPreferences=false;context.confirmingPreferences=false;paintPreferences(context);}})();
+  context.preferenceLoad=operation;try{return await operation;}finally{if(context.preferenceLoad===operation)context.preferenceLoad=null;}
+ }
+ async function useSharedPreferences(context){
+  const pending=context.preferenceClient?.snapshot().pending;if(!pending||pending.status!=='review'||context.savingPreferences)return;
+  captureSettings();const client=context.preferenceClient;context.savingPreferences=true;context.confirmingPreferences=true;context.resolvingPreferences=true;paintPreferences(context);
+  try{
+   await client.load();if(destroyed||defaultsKey()!==context.id||context.preferenceClient!==client)return;
+   await client.discardPending(pending.id);if(destroyed||defaultsKey()!==context.id||context.preferenceClient!==client)return;
+   captureSettings();context.reviewDraft=copy(context.draft);context.editConflict=false;context.reviewedPreferences=true;
+  }
+  catch(error){context.preferenceError=error.message;}
+  finally{context.savingPreferences=false;context.confirmingPreferences=false;context.resolvingPreferences=false;paintPreferences(context);}
  }
  function captureSettings(){
   const form=root.querySelector('[data-expense-settings]');if(!form)return;
@@ -111,17 +192,27 @@ function createExpenseUI(options) {
   const context=defaultsContext(),d=context.draft;
   const select=(name,values,value)=>'<select name="'+name+'">'+values.map(([id,label])=>'<option value="'+esc(id)+'"'+(id===value?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select>';
   const field=(label,name,value,attrs='')=>'<label>'+label+'<input name="'+name+'" value="'+esc(value)+'" '+attrs+'></label>';
-  return '<form class="expense-settings" data-expense-settings data-preference-key="'+esc(context.id)+'"><h3>'+tr('Your defaults for this trip · this device','此行程的个人默认设置 · 此设备')+'</h3><p class="expense-muted">'+tr('Used for new entries only. Existing expenses stay unchanged. No account sync.','仅用于新支出，已有支出不变，不随账号同步。')+'</p>'+
-   '<p class="expense-error" data-settings-warning role="status">'+(context.warning?tr('Saved defaults are invalid. Using standard defaults; save to repair them.','已保存的设置无效，现使用标准设置，保存即可修复。'):'')+'</p>'+
+  return '<form class="expense-settings" data-expense-settings data-preference-key="'+esc(context.id)+'"><h3>'+(context.sharedPreferences?tr('Your defaults for this trip','此行程的个人默认设置'):tr('Your defaults for this trip · this device','此行程的个人默认设置 · 此设备'))+'</h3><p class="expense-muted">'+(context.sharedPreferences?tr('Used for new entries only. Shared with your profile on other devices.','仅用于新支出，可随个人档案在其他设备使用。'):tr('Used for new entries only. Existing expenses stay unchanged. No account sync.','仅用于新支出，已有支出不变，不随账号同步。'))+'</p>'+
+   '<p class="expense-error" data-settings-warning role="status">'+(context.warning?(context.sharedPreferences?tr('Saved device defaults are invalid. Shared defaults cannot be confirmed.','设备上的默认设置无效，无法确认共享设置。'):tr('Saved defaults are invalid. Using standard defaults; save to repair them.','已保存的设置无效，现使用标准设置，保存即可修复。')):'')+'</p>'+
    '<div class="expense-field-pair"><label>'+tr('Enter amounts in','金额输入币种')+select('defaultCurrency',entryCurrencies().map(c=>[c,c]),d.currency)+'</label><label>'+tr('Default payer','默认付款人')+select('defaultPayer',[['profile',tr('Use my profile','使用我的个人档案')],...currentPeople().map(p=>[p.id,text(p.name)]),...(!currentPeople().some(p=>p.id===d.payer)&&d.payer!=='profile'?[[d.payer,tr('Unavailable person · use my profile','成员已不可用 · 使用我的个人档案')]]:[])],d.payer)+'</label></div>'+
    '<div class="expense-field-pair"><label>'+tr('Equal split','平均分摊')+select('defaultBasis',[['person',tr('Per person','按个人')],['account',tr('Per family','按家庭')]],d.basis)+'</label><label>'+tr('Preferred card network','首选卡组织')+select('defaultNetwork',[['mastercard','Mastercard'],['visa','Visa']],d.network)+'</label></div>'+
    '<div class="expense-field-pair"><label>'+tr('Rate mode','汇率方式')+select('rateMode',[['card',tr('Card rate · automatic','卡组织汇率 · 自动')],['fixed',tr('Fixed money-changer rate','固定换汇汇率')]],d.rateMode)+'</label>'+field(tr('FCY processing fee %','外币手续费 %'),'defaultFee',d.fee,'inputmode="decimal" type="number" min="0" max="100" step="0.01" required')+'</div>'+
    '<fieldset'+(d.rateMode==='fixed'?'':' hidden')+'><legend>'+tr('Fixed rates in SGD','固定汇率（新币）')+'</legend><div class="expense-field-pair">'+entryCurrencies().filter(c=>c!=='SGD').map(c=>field('1 '+esc(c)+' = '+tr('SGD','新币'),'fixedRate_'+c,d.fixedRates[c]||'','inputmode="decimal" type="number" min="0.00000001" step="0.00000001"')).join('')+'</div><p class="expense-muted">'+tr('Fixed rates never refresh. For cash, the fee can be 0%.','固定汇率不会自动更新。现金手续费可设为0%。')+'</p></fieldset>'+
-   '<p class="expense-error" data-settings-error role="alert">'+esc(context.error)+'</p><p class="expense-muted" data-settings-status role="status">'+esc(context.status||(!context.durable?tr('Device storage unavailable · defaults last for this visit only.','设备存储不可用 · 默认设置仅保留在本次访问。'):''))+'</p><div class="expense-actions">'+'<button type="submit" data-expense-action="settings-save">'+tr('Save defaults','保存默认设置')+'</button>'+button('settings-reset',tr('Reset defaults','重置默认设置'))+(context.conflict?button('settings-reload',tr('Reload defaults','重新加载设置')):'')+'</div></form>';
+   '<p class="expense-error" data-settings-error role="alert">'+esc(context.error||(context.sharedPreferences?preferenceMessage(context):''))+'</p><p class="expense-muted" data-settings-status role="status"'+(context.sharedPreferences?' data-preference-phase="'+esc(context.preference?.phase||'unavailable')+'"':'')+'>'+esc(context.sharedPreferences?preferenceStatus(context):context.status||(!context.durable?tr('Device storage unavailable · defaults last for this visit only.','设备存储不可用 · 默认设置仅保留在本次访问。'):''))+'</p><div class="expense-actions" data-settings-actions>'+settingsControls(context)+'</div></form>';
  }
- function saveDefaults(reset=false){
+ async function saveDefaults(reset=false){
+  const form=root.querySelector('[data-expense-settings]');if(form&&form.dataset.preferenceKey!==defaultsKey()){render();return;}
   captureSettings();const context=defaultsContext();context.error='';context.status='';let value;
-  try{value=validateDefaults(reset?initialDefaults():context.draft);}catch(error){context.error=error.message==='defaults_fixed'?tr('Enter a fixed SGD rate for your default foreign currency.','请填写默认外币的固定新币汇率。'):tr('Check the currency, positive fixed rates (up to 8 decimals), and fee from 0 to 100 (up to 2 decimals).','请检查币种、正数固定汇率（最多8位小数）及0至100的手续费（最多2位小数）。');render();return;}
+  const retry=context.sharedPreferences&&context.preferenceClient?.snapshot().pending&&!reset;
+  try{if(!retry)value=validateDefaults(reset?initialDefaults():context.draft);}catch(error){context.error=error.message==='defaults_fixed'?tr('Enter a fixed SGD rate for your default foreign currency.','请填写默认外币的固定新币汇率。'):tr('Check the currency, positive fixed rates (up to 8 decimals), and fee from 0 to 100 (up to 2 decimals).','请检查币种、正数固定汇率（最多8位小数）及0至100的手续费（最多2位小数）。');render();return;}
+  if(context.sharedPreferences){
+   const pending=context.preferenceClient?.snapshot().pending;
+   if(context.savingPreferences||context.loadingPreferences||context.editConflict||pending?.status==='review')return;
+   if(reset)context.draft=copy(value);context.savingPreferences=true;context.preferenceError='';context.reviewedPreferences=false;paintPreferences(context);
+   try{if(!context.preferenceClient)throw Error('preferences_unavailable');if(pending){if(reset)return;await context.preferenceClient.retry();}else await context.preferenceClient.save(value);}
+   catch(error){context.preferenceError=error.message;}
+   finally{context.savingPreferences=false;paintPreferences(context);}return;
+  }
   const raw=JSON.stringify(value);let conflict=false;
   if(context.durable){
    try{const current=localStorage.getItem(context.id);if(current!==context.raw)conflict=true;else{localStorage.setItem(context.id,raw);if(localStorage.getItem(context.id)!==raw)conflict=true;}}
@@ -188,6 +279,7 @@ function createExpenseUI(options) {
  function render(captureDefaults=true){
   if(destroyed)return;if(familyShared&&!sharedConnected){sharedUnavailable();return;}if(!state)return;
   if(captureDefaults)captureSettings();
+  const defaults=defaultsContext();if(defaultsKey()!==activeDefaultsKey||defaults.sharedPreferences&&!defaults.requestedPreferences){activeDefaultsKey=defaultsKey();if(defaults.sharedPreferences)loadPreferences(defaults);}
   const opened=new Set([...root.querySelectorAll('details[open][data-expense-disclosure]')].map(node=>node.dataset.expenseDisclosure));
   const b=api.balances(state,currency),selected=state.people.find(p=>p.id===options.profile?.()),own=selected?b.accounts[selected.accountId]:null;
   const activeExpenses=state.expenses.filter(e=>!e.void).map(e=>({e,value:currency==='SGD'?api.converted(e,state):{currency:e.currency,total:e.total}})).filter(x=>x.value.currency===currency),total=activeExpenses.reduce((n,x)=>n+(x.e.refundOf?-x.value.total:x.value.total),0);
@@ -578,6 +670,7 @@ function createExpenseUI(options) {
  }
  async function onClick(event){
   const control=event.target.closest('[data-expense-action]');if(!control)return;const action=control.dataset.expenseAction,id=control.dataset.id;
+  if(action.startsWith('settings-')&&root.querySelector('[data-expense-settings]')?.dataset.preferenceKey!==defaultsKey()){event.preventDefault();render();return;}
   if(action==='reload'){await reloadLedger();return;}
   if(localFirst&&['sync-keep','sync-discard'].includes(action)){
    try{const next=await options.adapter.resolve(id,action==='sync-keep'?'retry':'discard');if(next)state=api.validate(next);render();}catch(error){notice=message(error);render();}return;
@@ -586,9 +679,10 @@ function createExpenseUI(options) {
   if(!state||!allowed(action))return;
   if(action==='import-device'){await importDevice();return;}
   if(action==='settings-save'||action==='settings-reset'){event.preventDefault();saveDefaults(action==='settings-reset');return;}
-  if(action==='settings-reload'){defaultContexts.delete(defaultsKey());render(false);return;}
+  if(action==='settings-reload'){captureSettings();const context=defaultsContext();if(context.sharedPreferences){await loadPreferences(context,{recreate:context.rebindPreferences||context.preference?.phase==='blocked',review:true});}else{defaultContexts.delete(defaultsKey());render(false);}return;}
+  if(action==='settings-use-shared'){await useSharedPreferences(defaultsContext());return;}
   if(action==='refresh-estimates'){await refreshEstimates();return;}
-  if(action==='tab'){captureSettings();if(control.dataset.tab==='settings'&&tab!=='settings'&&defaultsContext().conflict)defaultContexts.delete(defaultsKey());tab=control.dataset.tab;render(false);}
+  if(action==='tab'){captureSettings();if(control.dataset.tab==='settings'&&tab!=='settings'){const context=defaultsContext();if(context.sharedPreferences)loadPreferences(context);else if(context.conflict)defaultContexts.delete(defaultsKey());}tab=control.dataset.tab;render(false);}
   if(action==='personal'){personal=!personal;render();root.querySelector('[data-expense-action="personal"]')?.focus();}
   if(action==='new'){if(!currentPeople().length){tab='people';notice=tr('Add at least one person first.','请先添加至少一位成员。');render();return;}newExpense();}
   if(action==='edit')newExpense(state.expenses.find(e=>e.id===id));
@@ -601,12 +695,13 @@ function createExpenseUI(options) {
   if(action==='import'){const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.addEventListener('change',async()=>{try{await backupImport(input.files[0]);}catch(error){notice=message(error);render();}});input.click();}
  }
  function onCurrency(event){if(event.target.closest('[data-expense-settings]')){captureSettings();if(event.target.name==='rateMode')render(false);return;}if(event.target.matches('[data-expense-currency]')){currency=event.target.value;render();}}
- function onStorage(event){if(event.key===defaultsKey()){const context=defaultContexts.get(event.key);if(context&&event.newValue!==context.raw){captureSettings();if(JSON.stringify(context.draft)===JSON.stringify(context.saved)){defaultContexts.delete(event.key);if(tab==='settings')render(false);}else{context.conflict=true;context.error=tr('Defaults changed in another tab. Reload defaults before saving.','另一标签页已更改设置，请重新加载设置后再保存。');if(tab==='settings')render(false);}}return;}if(!options.adapter&&event.key===key&&event.newValue!==storageRaw){notice=tr('This ledger changed in another tab. Reload before saving.','另一标签页已更改账本，请重新加载后再保存。');render();}}
+ function onStorage(event){const active=defaultContexts.get(defaultsKey());if(active?.sharedPreferences&&(event.key===active.id||event.key===active.preferenceClient?.metadataKey)){captureSettings();active.preferenceError='preferences_storage_conflict';active.editConflict=true;active.rebindPreferences=true;paintPreferences(active);return;}if(event.key===defaultsKey()){const context=defaultContexts.get(event.key);if(context&&event.newValue!==context.raw){captureSettings();if(JSON.stringify(context.draft)===JSON.stringify(context.saved)){defaultContexts.delete(event.key);if(tab==='settings')render(false);}else{context.conflict=true;context.error=tr('Defaults changed in another tab. Reload defaults before saving.','另一标签页已更改设置，请重新加载设置后再保存。');if(tab==='settings')render(false);}}return;}if(!options.adapter&&event.key===key&&event.newValue!==storageRaw){notice=tr('This ledger changed in another tab. Reload before saving.','另一标签页已更改账本，请重新加载后再保存。');render();}}
+ function onSettingsInput(event){if(event.target.closest('[data-expense-settings]'))captureSettings();}
  function onSettingsSubmit(event){if(!event.target.matches('[data-expense-settings]'))return;event.preventDefault();saveDefaults();}
- root.addEventListener('submit',onSettingsSubmit);root.addEventListener('click',onClick);root.addEventListener('change',onCurrency);globalThis.addEventListener?.('storage',onStorage);
+ root.addEventListener('submit',onSettingsSubmit);root.addEventListener('click',onClick);root.addEventListener('change',onCurrency);root.addEventListener('input',onSettingsInput);globalThis.addEventListener?.('storage',onStorage);
  if(localFirst)unsubscribeLocal=options.adapter.subscribe(localChanged);
  load();
- return {refreshShared(){if(destroyed||busy||loading||modal)return Promise.resolve(false);return localFirst?options.adapter.syncNow():load();},refresh(){capture();render();if(modal){modal.heading=text(({expense:['Edit expense','编辑支出'],person:['Add person','添加成员'],group:['Group people','设置分组'],payment:['Record payment','记录还款'],refund:['Add refund','添加退款'],partial_void:['Void part of expense','部分作废支出'],void:['Void entry','作废记录'],reverse:['Reverse payment','撤销还款']})[modal.type]);renderDialog();}},destroy(){destroyed=true;busy=false;unsubscribeLocal?.();close();root.removeEventListener('submit',onSettingsSubmit);root.removeEventListener('click',onClick);root.removeEventListener('change',onCurrency);globalThis.removeEventListener?.('storage',onStorage);}};
+ return {refreshShared(){if(destroyed||busy||loading||modal)return Promise.resolve(false);return localFirst?options.adapter.syncNow():load();},refresh(){capture();render();if(modal){modal.heading=text(({expense:['Edit expense','编辑支出'],person:['Add person','添加成员'],group:['Group people','设置分组'],payment:['Record payment','记录还款'],refund:['Add refund','添加退款'],partial_void:['Void part of expense','部分作废支出'],void:['Void entry','作废记录'],reverse:['Reverse payment','撤销还款']})[modal.type]);renderDialog();}},destroy(){destroyed=true;busy=false;unsubscribeLocal?.();for(const context of defaultContexts.values())context.unsubscribePreferences?.();close();root.removeEventListener('submit',onSettingsSubmit);root.removeEventListener('click',onClick);root.removeEventListener('change',onCurrency);root.removeEventListener('input',onSettingsInput);globalThis.removeEventListener?.('storage',onStorage);}};
 }
 createExpenseUI.sharedAdapter=expenseSharedAdapter;
 if(typeof module!=='undefined'&&module.exports)module.exports=createExpenseUI;

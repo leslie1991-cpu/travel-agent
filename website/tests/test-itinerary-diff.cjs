@@ -260,6 +260,8 @@ function testImportAndRelease() {
   try {
     const app = path.join(scratch, 'website');
     for (const part of ['src', 'scripts']) fs.cpSync(path.join(__dirname, '..', part), path.join(app, part), { recursive: true });
+    fs.mkdirSync(path.join(app,'itinerary-editor'),{recursive:true});
+    fs.copyFileSync(path.join(__dirname,'../itinerary-editor/runtime.cjs'),path.join(app,'itinerary-editor/runtime.cjs'));
     fs.mkdirSync(path.join(app, 'dist'), { recursive: true });
     fs.mkdirSync(path.join(app, 'dist/images/example'), { recursive: true });
     fs.writeFileSync(path.join(app, 'dist/images/example/garden.png'), Buffer.from(
@@ -319,6 +321,7 @@ function testImportAndRelease() {
 
     // Import succeeds; the deeper release checker fails. Neither output changes.
     const invalidStay = rows();
+    invalidStay[1][4] = 'Example Inn'; // Active lodging must still provide amenities.
     invalidStay.push([...Array(11).fill(''), 'stays', JSON.stringify({ 'Example Inn': { nameZh: '示例旅馆' } })]);
     assert.notEqual(release(snapshot(invalidStay)).status, 0);
     unchanged();

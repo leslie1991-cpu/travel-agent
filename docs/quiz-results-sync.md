@@ -1,9 +1,10 @@
 # Shared quiz results
 
 Quiz results can use the existing `go` Worker's D1 `quiz` scope through
-`/api/trips/<slug>/quiz`. As of 7 December 2026, `emilie-travel-sync` is created
-with schemas but empty, unbound and not live. Until an exact history import and
-activation, configured Google **Quiz Results** services retain their authority.
+`/api/trips/<slug>/quiz`. As of 8 December 2026, D1 is bound and active for Japan, China and Penang.
+Leslie explicitly authorized treating all prior results as test data: all three
+quiz stores now use fresh epoch2 and are empty, and legacy result bodies were
+cleared with writers fenced. No historical import remains pending.
 Unconfigured, unactivated quizzes remain browser-local. Source question catalogs,
 answer keys and participant identities remain Sheets-owned. Published assets pin
 the verified read-only live feed used by the bounded runtime catalog cache;

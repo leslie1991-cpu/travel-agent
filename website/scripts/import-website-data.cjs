@@ -6,15 +6,21 @@ const schema = require('./website-schema.cjs');
 const { compareItineraries, enforcePreservation, recordAudit } = require('./itinerary-diff.cjs');
 const { checkPrivacy } = require('./privacy-check.cjs');
 const { projectExport } = require('./export-policy.cjs');
+const { readRegistry, readArchive } = require('./registry-legacy-rows.cjs');
 
-const root = path.join(__dirname, '..');
-const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
-const output = path.join(root, 'dist');
-const dataFile = path.join(output, 'trips.json');
+// Source validators also run in Workers, where CLI paths do not exist.
+// Resolve the unchanged Node paths only when an operation needs local files.
+function localFilesystemPaths() {
+  assert.ok(typeof __dirname === 'string' && __dirname.length > 0, 'local_filesystem_unavailable');
+  const root = path.join(__dirname, '..');
+  const output = path.join(root, 'dist');
+  return { root, output, dataFile: path.join(output, 'trips.json') };
+}
+const read = file => {
+  localFilesystemPaths();
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+};
 const registrySpreadsheet = '10CE_xeGeBKLWTCqX4h3MOMnT9VMO1PbnBOZ8htw769M';
-const registryColumns = ['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Time zone', 'Spreadsheet ID'];
-const archiveColumns = ['Slug', 'Trip code', 'Name (EN)', 'Name (中文)', 'Flag', 'Month', 'Planner filename'];
-const reservedSlugs = new Set(['images', 'assets', 'constructor', 'prototype', 'registry', 'pastTrips', 'sourceRouting', 'retrievedAt', 'updated']);
 const slugPattern = /^[a-z][a-z0-9-]*$/;
 const columns = ['Date', 'Day', 'City', 'Overview', 'Stay', 'Order', 'Time', 'Stop', 'Type', 'Details'];
 const sectionNames = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'planning', 'itineraryRules']);
@@ -23,49 +29,14 @@ const storedImagePattern = /^\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|svg|we
 const imageExtension = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-function readRegistry(rows) {
-  assert.ok(Array.isArray(rows) && rows.length, 'Missing Trip Registry data');
-  assert.deepEqual(rows[0], registryColumns, 'Unexpected Trip Registry headers');
-  const registered = new Set();
-  const codes = new Set();
-  const spreadsheets = new Set();
-  const trips = rows.slice(1).filter(row => row.some(Boolean)).map(([key, code, name, nameZh, flag, timezone, spreadsheet]) => {
-    assert.ok(typeof key === 'string' && slugPattern.test(key), 'Invalid trip slug');
-    assert.ok(!reservedSlugs.has(key) && !registered.has(key), 'Reserved or duplicate trip slug: ' + key);
-    assert.ok(code && name && nameZh && timezone && spreadsheet, 'Incomplete bilingual registry row for ' + key);
-    assert.ok(!codes.has(code), 'Duplicate trip code: ' + code);
-    assert.match(spreadsheet, /^[A-Za-z0-9_-]+$/, 'Invalid spreadsheet ID for ' + key);
-    assert.ok(!spreadsheets.has(spreadsheet), 'A trip spreadsheet is registered more than once: ' + key);
-    new Intl.DateTimeFormat('en', { timeZone: timezone });
-    registered.add(key);
-    codes.add(code);
-    spreadsheets.add(spreadsheet);
-    return { key, code, name, nameZh, flag: flag || '', timezone, spreadsheet };
-  });
-  assert.ok(trips.length, 'Trip Registry is empty');
-  return trips;
-}
-
-function readArchive(rows, entries) {
-  if (rows === undefined) return [];
-  assert.deepEqual(rows[0], archiveColumns, 'Unexpected Past Trips headers');
-  const slugs = new Set(entries.map(entry => entry.key));
-  const codes = new Set(entries.map(entry => entry.code));
-  return rows.slice(1).filter(row => row.some(Boolean)).map(([key, code, name, nameZh, flag, month, filename]) => {
-    assert.match(key, slugPattern, 'Invalid Past Trips slug');
-    assert.ok(!reservedSlugs.has(key) && !slugs.has(key), 'Reserved or duplicate Past Trips slug: ' + key);
-    assert.ok(code && name && nameZh && filename, 'Incomplete bilingual Past Trips row for ' + key);
-    assert.ok(!codes.has(code), 'Duplicate trip code: ' + code);
-    assert.match(month, /^\d{4}-(?:0[1-9]|1[0-2])$/, 'Invalid Past Trips month for ' + key);
-    slugs.add(key);
-    codes.add(code);
-    return { key, code, name, nameZh, flag: flag || '', month, filename };
-  });
-}
-
 function snapshotRouting(sheets) {
   if(sheets.sourceRouting===undefined)return require('./sheet-source-routing.json');
   const value=sheets.sourceRouting;
+  if(value?.authority==='d1'){
+    assert.equal(value.registryId,registrySpreadsheet,'Unexpected D1 Registry identity');
+    const projected=require('./registry-source-client.cjs').project(value);
+    assert.deepEqual(sheets.registry,projected.registry,'Registry projection differs from D1 authority');assert.deepEqual(sheets.pastTrips,projected.pastTrips,'Archive projection differs from D1 authority');return projected.routes;
+  }
   assert.ok(value&&Object.keys(value).sort().join()==='registryId,rows,tripRows,v'&&value.v===1&&value.registryId===registrySpreadsheet,'Invalid Registry source-routing snapshot');
   const combined=require('./registry-trips.cjs'),records=combined.read(combined.canonicalRows(value.tripRows)),legacy=combined.legacyRows(records);
   assert.deepEqual(sheets.registry,legacy.registry,'Registry projection differs from canonical Trips');assert.deepEqual(sheets.pastTrips,legacy.pastTrips,'Archive projection differs from canonical Trips');
@@ -81,6 +52,9 @@ function sourceDigest(sheets) {
     if(route){
       const entity=require('./entity-sheet-source.cjs');entity.config(route,spreadsheet,registrySpreadsheet);
       assert.equal(sheets[key]?.sourceFormat,route.sourceFormat,'Snapshot uses retired trip source: '+key);
+      if(sheets.sourceRouting?.authority==='d1'){
+        const roster=sheets.sourceRouting.packets[key];assert.deepEqual(sheets[key].registryAuthority,roster,'Trip authority differs from D1 authority');assert.deepEqual(sheets[key].sharedProfiles,roster.sharedProfiles,'Trip profiles differ from D1 authority');
+      }
       const pin=sheets[key].scheduling;
       if(pin){assert.equal(pin.rootManifest,route.manifestDigest,'Scheduling evidence has a different reviewed root');require('./entity-schedule-authority.cjs').validate(pin,sheets[key].manifest);}
       else assert.equal(require('./itinerary-diff.cjs').digest(sheets[key].manifest),route.manifestDigest,'Snapshot layout differs from reviewed routing');
@@ -103,9 +77,10 @@ function freshReadTime(value) {
 async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetchImpl = fetch,
   sources = require('./sheet-source-routing.json'), sourceMode = process.env.EMILIE_SOURCE_MODE || 'static',
   schedulingEditors = process.env.EMILIE_SCHEDULING_EDITORS ? JSON.parse(process.env.EMILIE_SCHEDULING_EDITORS) : undefined,
-  familyEditorHistoryTrips = process.env.EMILIE_FAMILY_EDITOR_HISTORY_TRIPS ? JSON.parse(process.env.EMILIE_FAMILY_EDITOR_HISTORY_TRIPS) : [] } = {}) {
+  familyEditorHistoryTrips = process.env.EMILIE_FAMILY_EDITOR_HISTORY_TRIPS ? JSON.parse(process.env.EMILIE_FAMILY_EDITOR_HISTORY_TRIPS) : [],
+  registrySourceToken=process.env.EMILIE_REGISTRY_SOURCE_READ_TOKEN } = {}) {
   assert.ok(token, 'Set GOOGLE_SHEETS_ACCESS_TOKEN or pass a Sheets snapshot file');
-  assert.ok(['static','registry'].includes(sourceMode),'Unknown source-routing mode');
+  assert.ok(['static','registry','d1'].includes(sourceMode),'Unknown source-routing mode');
 
   async function getRows(spreadsheet, range, label, render='UNFORMATTED_VALUE') {
     const endpoint = new URL('https://sheets.googleapis.com');
@@ -136,9 +111,14 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
     assert.ok(response.ok,'Cannot verify scheduling protection metadata');return response.json();
   }
 
-  let registry,pastTrips,sourceRouting;
-  if(sourceMode==='registry'){
-    const [tripRows,rows]=await Promise.all([getRows(registrySpreadsheet,"'Trips'!A:P",'canonical Trips','FORMATTED_VALUE'),getRows(registrySpreadsheet,"'Service routes'!A:K",'reviewed source routes','FORMATTED_VALUE')]);
+  let registry,pastTrips,sourceRouting,d1Registry;
+  if(sourceMode==='d1'){
+    const client=require('./registry-source-client.cjs');d1Registry=client.createRegistrySourceClient({token:registrySourceToken,fetchImpl});const catalog=await d1Registry.catalog(),packets={};
+    for(const record of catalog.trips.filter(record=>record.recordType==='trip'))packets[record.key]=await d1Registry.trip(record.key,catalog.revision);
+    sourceRouting={v:1,authority:'d1',registryId:registrySpreadsheet,revision:catalog.revision,catalog,packets};const projected=client.project(sourceRouting);
+    registry=projected.registry;pastTrips=projected.pastTrips;sources=projected.routes;
+  }else if(sourceMode==='registry'){
+    const [tripRows,rows]=await Promise.all([getRows(registrySpreadsheet,"'Trips'!A:P",'canonical Trips','FORMATTED_VALUE'),getRows(registrySpreadsheet,"'Service routes'!A:L",'reviewed source routes','FORMATTED_VALUE')]);
     sourceRouting={v:1,registryId:registrySpreadsheet,tripRows,rows};
     const combined=require('./registry-trips.cjs'),legacy=combined.legacyRows(combined.read(combined.canonicalRows(tripRows)));registry=legacy.registry;pastTrips=legacy.pastTrips;
     sources=snapshotRouting({registry,pastTrips,sourceRouting});
@@ -148,14 +128,17 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
   const itineraries = await Promise.all(readRegistry(registry).map(async ({ key, spreadsheet }) => {
     if(Object.hasOwn(sources,key)) {
       const entity=require('./entity-sheet-source.cjs'),route=entity.config(sources[key],spreadsheet,registrySpreadsheet);
-      return [key,await entity.load(route,{getRows,getRanges,getMetadata,trip:key,schedulingEditors,familyEditorHistoryTrips})];
+      return [key,await entity.load(route,{getRows,getRanges,getMetadata,getFinance:trip=>require('./prism-finance-source.cjs').request(trip,{fetchImpl}),trip:key,schedulingEditors,familyEditorHistoryTrips,...(d1Registry?{registrySource:sourceRouting.packets[key]}:{})})];
     }
-    assert.notEqual(sourceMode,'registry','Registered source cannot fall back to Website Data');
+    assert.equal(sourceMode,'static','Registered source cannot fall back to Website Data');
     const rows = await getRows(spreadsheet, "'Website Data'!A:AF", key + ' Website Data');
     return [key, rows];
   }));
-  if(sourceRouting){
-    const [tripRows,rows]=await Promise.all([getRows(registrySpreadsheet,"'Trips'!A:P",'canonical Trips','FORMATTED_VALUE'),getRows(registrySpreadsheet,"'Service routes'!A:K",'reviewed source routes','FORMATTED_VALUE')]);
+  if(d1Registry){
+    assert.deepEqual(await d1Registry.catalog(),sourceRouting.catalog,'D1 Registry changed during source read');
+    for(const record of sourceRouting.catalog.trips.filter(record=>record.recordType==='trip'))assert.deepEqual(await d1Registry.trip(record.key,sourceRouting.revision),sourceRouting.packets[record.key],'D1 Registry roster changed during source read');
+  }else if(sourceRouting){
+    const [tripRows,rows]=await Promise.all([getRows(registrySpreadsheet,"'Trips'!A:P",'canonical Trips','FORMATTED_VALUE'),getRows(registrySpreadsheet,"'Service routes'!A:L",'reviewed source routes','FORMATTED_VALUE')]);
     assert.deepEqual({tripRows,rows},{tripRows:sourceRouting.tripRows,rows:sourceRouting.rows},'Registry routing changed during source read');
   }
   return { registry, pastTrips, ...(sourceRouting?{sourceRouting}:{}), ...Object.fromEntries(itineraries), retrievedAt: new Date().toISOString() };
@@ -223,6 +206,7 @@ function importTrip(rows, key) {
       assert.ok(!Object.hasOwn(images, image), 'Duplicate image key ' + image);
       assert.ok(alt && altZh, 'Add alt text in both languages for ' + image);
       if (storedImagePattern.test(imagePath)) {
+        const { output } = localFilesystemPaths();
         assert.ok(fs.existsSync(path.join(output, imagePath)), 'Missing stored image ' + imagePath);
       } else {
         let url;
@@ -444,6 +428,7 @@ function importArguments(args) {
 // Preview imports also use a rollback transaction. Releases additionally stage and
 // validate a complete dist directory in prepare-release before swapping it in.
 function writeGeneratedFiles(pages, data, previousRegistry = []) {
+  const { output, dataFile } = localFilesystemPaths();
   const files = new Map([...pages, [dataFile, JSON.stringify(data) + '\n']]);
   const stale = previousRegistry.map(({ key }) => /^[a-z][a-z0-9-]*$/.test(key) ?
     path.join(output, key, 'index.html') : null).filter(file => file && !files.has(file));
@@ -471,6 +456,7 @@ function writeGeneratedFiles(pages, data, previousRegistry = []) {
 }
 
 async function main() {
+  const { root, dataFile } = localFilesystemPaths();
   const options = importArguments(process.argv.slice(2));
   const [snapshot, verification] = options.snapshots;
   if (verification) {
@@ -556,11 +542,14 @@ async function main() {
 
 function inlineExpenseScripts(template) {
   // Inline the shared expense modules so published trip pages remain self-contained.
-  return template.replace('/*EXPENSE_BUNDLE*/', () =>
-    ['schedule-options.js', 'schedule-adjustments.js', 'expense-rates.js', 'shared-expenses.js', 'shared-expenses-sync.js', 'shared-expenses-local.js', 'shared-expenses-ui.js'].map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n'));
+  return template.replace('/*EXPENSE_BUNDLE*/', () => {
+    const { root } = localFilesystemPaths();
+    return [require('./managed-browser-bundle.cjs').buildManagedBrowserBundle(), ...['schedule-options.js', 'schedule-adjustments.js', 'schedule-intents.js', 'expense-rates.js', 'shared-expenses.js', 'shared-expenses-sync.js', 'shared-expenses-local.js', 'preference-sync.js', 'shared-expenses-ui.js', 'managed-weather.js', 'managed-content-client.js', 'registry-client.js'].map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8'))].join('\n');
+  });
 }
 
 function renderPages(data, template) {
+  const { output } = localFilesystemPaths();
   template = inlineExpenseScripts(template);
   assert.ok(template.includes('<!--TRIP_LINKS-->') && template.includes('<!--TRIP_DATA-->') &&
     template.includes('<!--FALLBACK-->'), 'Missing page template placeholders');

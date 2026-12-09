@@ -13,7 +13,9 @@ plan. The feature lives within each trip. Its calculations and ledger should
 remain independent of itinerary rendering so they can support a standalone app
 later.
 
-Expenses / 分账 lives in the hamburger menu. The bottom navigation remains
+The hamburger item reads Shared Expense / 共享分账 (singular in English).
+The expense page heading and internal Expenses subtab retain their existing
+labels. The bottom navigation remains
 Overview, Day and Bookings. Participants come from the selected trip, including
 its stable identities; the expense UI cannot create unrelated people. New trip
 participants are registered through the ledger revision/audit path, while old
@@ -39,9 +41,11 @@ Reading order:
    the title on narrow screens. Use the shared section-heading size, compact
    gaps and no separate button row. Balance label/amount and currency label/select
    also share rows wherever space allows. Preserve readable text and wrapping.
-   Device-backup and migration details belong inside Backups and history, after
-   the main ledger, rather than adding a notice above the balances. Keep migration
-   controls and errors available there, retaining the original device backup.
+   Show Estimated rates pending and Backups and history only in the expense
+   Settings subtab, never Expenses, Balances or People. Keep backup, migration,
+   import/export, history and rate-refresh actions available there, retaining the
+   original device backup. Pending sync review stays visible above the tabs in
+   every subtab so unresolved saves remain actionable.
 2. Selected person's settlement account summary: “Your family owes SGD 85.00”,
    “Your family receives SGD 40.00” or “Settled up”. A Guest sees the overall
    ledger summary. An individual account says “You owe/receive”.

@@ -1,7 +1,7 @@
 // Single-table Registry contract and lossless staging; not a production cutover.
 const assert=require('node:assert/strict');
 const {isDeepStrictEqual}=require('node:util');
-const {readRegistry,readArchive}=require('./import-website-data.cjs');
+const {readRegistry,readArchive}=require('./registry-legacy-rows.cjs');
 const registryHeaders=['Slug','Trip code','Name (EN)','Name (中文)','Flag','Time zone','Spreadsheet ID'];
 const archiveHeaders=['Slug','Trip code','Name (EN)','Name (中文)','Flag','Month','Planner filename'];
 const headers=['Trip code','Name (EN)','Name (中文)','Start date','End date','Status','Website state','Spreadsheet ID','Planner filename','Slug','Flag','Time zone','Month','Record type'];

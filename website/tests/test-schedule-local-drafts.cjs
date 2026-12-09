@@ -29,7 +29,7 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});w.setInterval=()=>1;w.scrollTo=()=>{};w.open=()=>{throw Error('Editing must stay in this page');};
   Object.defineProperty(w,'localStorage',{value:{getItem:k=>{if(storageFailure)throw Error('Storage unavailable');return storage.get(k)??null;},setItem:(k,v)=>{if(storageFailure)throw Error('Storage unavailable');storage.set(k,String(v));},removeItem:k=>{if(storageFailure)throw Error('Storage unavailable');storage.delete(k);}}});
   storage.set('travel-language',lang);storage.set('travel-theme',theme);
-  w.fetch=(url,options={})=>String(url)==='/schedule-options.json'?Promise.resolve(new Response(JSON.stringify(metadata))):new Promise((resolve,reject)=>{requests.push({url:String(url),options,resolve,reject,settled:false});});
+  w.fetch=(url,options={})=>new URL(url,'https://synthetic.invalid').pathname==='/api/sync/config'?Promise.resolve(new Response('',{status:404})):String(url)==='/schedule-options.json'?Promise.resolve(new Response(JSON.stringify(metadata))):new Promise((resolve,reject)=>{requests.push({url:String(url),options,resolve,reject,settled:false});});
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
  }});
  await tick();const w=dom.window,d=w.document,ev=code=>w.eval(code);await ev('loadScheduleOptions()');ev('show(0)');

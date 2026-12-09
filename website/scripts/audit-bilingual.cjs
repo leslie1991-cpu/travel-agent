@@ -69,14 +69,26 @@ function auditBilingual(data, template) {
   for (const entry of data.registry) {
     const slug = entry.key, nodes = new Map(), saved = new Map();
     const element = id => { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); };
-    const document = { documentElement: { lang: 'en', dataset: {} }, getElementById: element,
-      createElement: () => new Element(), querySelectorAll: () => [], querySelector: element };
+    const document = { hidden:true, documentElement: { lang: 'en', dataset: {} }, getElementById: element,
+      createElement: () => new Element(), querySelectorAll: () => [], querySelector: selector => selector==='dialog[open]'?null:element(selector) };
     const context = vm.createContext({ document, location:{origin:'https://synthetic.invalid'}, window: { matchMedia: () => ({ matches: false }), scrollTo() {} },
       localStorage: { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) },
-      URL, URLSearchParams, Intl, Date, AbortSignal, setTimeout, clearTimeout, console,
+      URL, URLSearchParams, Intl, Date, AbortSignal, setTimeout, clearTimeout, queueMicrotask, console,
       fetch: async () => { throw Error('Network disabled in bilingual source-render audit'); }, dataset: data, slug });
     vm.runInContext(script, context);
     vm.runInContext("Object.assign(appSyncState(slug),{legacy404:true,checked:Date.now()});activeTrip=dataset.registry.find(item=>item.key===slug);tripData=dataset.trips[slug];trip=tripData.days;pastTrips=dataset.pastTrips??[];localDate='2099-01-01';snapshotDate=dataset.updated;snapshotVersion='audit';sourceVerifiedAt=null;", context);
+    // These inputs are an explicitly prepared source-render fixture, not a
+    // discovery result or an authorization shortcut. Exercise the real atomic
+    // directory/display adoption before testing the language readiness gate.
+    assert.equal(vm.runInContext('managedContentReady()', context), false, 'Unadopted bilingual fixture must remain unavailable');
+    vm.runInContext(`{
+      const raw=scheduleDraftContext().base,entry={data:raw,revision:null,version:null,stale:false,authority:'legacy',directory:dataset,registryAuthority:'legacy',registryRevision:null,registryIdentity:JSON.stringify(dataset.registry),registryStale:false};
+      managedContentState(slug).views.set(raw,entry);
+      managedContentPending={raw,tripKey:slug,entry};flushManagedContent();
+    }`, context);
+    assert.equal(vm.runInContext('registryAuthorityReady()&&managedContentReady()', context), true, 'Bilingual fixture requires real adopted directory and content');
+    assert.equal(vm.runInContext('scheduleDraftContext().base===dataset.trips[slug]&&managedContentAdoptedBase(scheduleDraftContext().base)===dataset.trips[slug]', context), true, 'Bilingual adoption must preserve the exact raw source base');
+    vm.runInContext("localDate='2099-01-01';", context);
     const trip = data.trips[slug];
     const cases = [{ name: 'overview', run: 'overview()' }, { name: 'bookings', run: 'bookings()' },
       ...trip.days.map((day, index) => ({ name: day.date, run: 'show(' + index + ')', day, index }))];

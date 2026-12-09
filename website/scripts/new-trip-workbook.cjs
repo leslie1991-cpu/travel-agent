@@ -71,6 +71,13 @@ function registryRow(spec,workbookId,now=Date.now()){
  registry.validate([registry.headers.slice(),row],{now});
  return row;
 }
+// D1 canonical metadata has fourteen source-owned fields; UTC helper cells
+// remain part of the unchanged sixteen-column Sheet authoring contract.
+function canonicalRegistryRow(spec,workbookId,now=Date.now()){return registryRow(spec,workbookId,now).slice(0,trips.headers.length);}
+function validateCanonicalRegistry(rows,options={}){
+ const records=trips.read(rows,options),body=rows.slice(1).filter(row=>row.some(value=>value!==''&&value!=null));
+ return records.map((record,index)=>({...record,status:body[index][5]}));
+}
 function registryFormulas(rowNumber){return registry.formulas(rowNumber);}
 function validateRegistry(rows,options={}){return registry.validate(rows,options);}
 function prepare(spec,sharedProfiles){
@@ -114,4 +121,4 @@ function prepare(spec,sharedProfiles){
   summary:{state:'draft',renderable:false,slug:checked.slug,code:checked.code,name:checked.name,nameZh:checked.nameZh,start:checked.start,end:checked.end,timezone:checked.timezone,dayCount:tables.Days.length-1,participantCount:checked.participants.length,logicalTableCount:Object.keys(tables).length,compactTabCount:Object.keys(packed.sheets).length,missing:['Prepared itinerary and bookings','Daily city labels, meals and hotel endpoints','Validated source layout and reader enrollment']},
   tables,physical:packed.physical,sections:packed.sections,sheets,formatOperations,columnGroups,mixedMandarinColumns,readOnlySheets:['Start']};
 }
-module.exports={prepare,validate,registryRow,registryFormulas,validateRegistry,registryHeaders:registry.headers,midnightUTC,provisioningTag};
+module.exports={prepare,validate,registryRow,canonicalRegistryRow,validateCanonicalRegistry,canonicalRegistryHeaders:trips.headers,registryFormulas,validateRegistry,registryHeaders:registry.headers,midnightUTC,provisioningTag};

@@ -1,3 +1,13 @@
+## Managed runtime compatibility candidate — 9 December 2026
+
+Release owner prepared this isolated candidate from deployed62e8bc7, preserving production UI/assets and adding reviewed managed runtime/source consumers. Registry, managed catalog, preferences, rates, weather and job feature flags remain absent/inactive. Initial Registry/catalog/prepared climate data is loaded and independently read back in D1; that does not activate public consumers. Existing generation3 result services and later user entries stay protected; no reset/import repetition.
+
+The existing trip-spending API/client uses the named private PRISM TravelFinance binding only. PRISM owner deployed49f3fb4 and verified named handler/config/auth/binding/cron preservation, with fresh same-active-revision91 original-query parity for all3 trips at05:24UTC. Travel service-binding invocation/consumer parity remain required after publication. Existing finance source tabs/formulas remain intact until reader/reference repair and independent exact deletion gates. No PRISM transaction or duplicate-ledger writes.
+
+Candidate incorporates exact independent parser fixes79fc887+c2c6b59+65c55d3 and native Registry read transport062d1e5. Parser203/203+releasewrapper and native focused transport/server/Google checks passed; final candidate/source/release verification and actual deployment are separate. Google Registry/roster consumers and matched source properties remain pending, with no active-authority fallback claimed. Rates old-writer fencing/import/collector, live weather/jobs and shared preferences also remain pending.
+
+Last verified live application remains62e8bc7. This entry records a local compatibility candidate, not publication or completed D1 migration. No unattended runner started.
+
 ## China rebuild candidate after verified result reset — 9 December 2026, 03:44 UTC
 
 The reviewed China itinerary and copy corrections are live through the accepted

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {check}=require('../scripts/apps-script-syntax.cjs');
 function packageFeed(generated,directory,{migrationReview}={}){
- const files=['Validators.gs','TableSources.gs','Code.gs','SiteCatalog.gs','PublicDrafts.gs','Registration.gs','SourceMigration.gs','ScheduleTransitions.gs'];
+ const files=['Validators.gs','RegistryAuthority.gs','RegistryRouteAuthority.gs','TableSources.gs','Code.gs','SiteCatalog.gs','PublicDrafts.gs','Registration.gs','SourceMigration.gs','ScheduleTransitions.gs'];
  let source=files.map(file=>fs.readFileSync(path.join(generated,file),'utf8')).join('\n\n');
  if(migrationReview){
   const review=require('../scripts/entity-table-feed.cjs').validateMigrationReview(migrationReview);
@@ -20,7 +20,7 @@ function packageFeed(generated,directory,{migrationReview}={}){
  return receipt;
 }
 function packageQuiz(generated,directory){
- const files=['Validators.gs','TableSources.gs','EntityCatalogs.gs','Code.gs','QuizSetup.gs','ResultRegistration.gs','ScheduleTransitions.gs'];
+ const files=['Validators.gs','RegistryAuthority.gs','TableSources.gs','EntityCatalogs.gs','Code.gs','QuizSetup.gs','ResultRegistration.gs','ScheduleTransitions.gs'];
  const stamped=require('../scripts/service-deployment.cjs').stamp(files.map(file=>fs.readFileSync(path.join(generated,'quiz',file),'utf8')).join('\n\n'),'quiz'),source=stamped.source;
  check(source,'Combined table quiz');
  fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'Code.gs'),source);
@@ -30,7 +30,7 @@ function packageQuiz(generated,directory){
 }
 function packageFood(generated,directory,meal){
  if(!['lunch','dinner','food'].includes(meal))throw Error('Invalid food-service profile');
- const files=['Validators.gs','TableSources.gs','EntityCatalogs.gs','Code.gs','FoodSetup.gs','ResultRegistration.gs','ScheduleTransitions.gs'];
+ const files=['Validators.gs','RegistryAuthority.gs','TableSources.gs','EntityCatalogs.gs','Code.gs','FoodSetup.gs','ResultRegistration.gs','ScheduleTransitions.gs'];
  const stamped=require('../scripts/service-deployment.cjs').stamp(files.map(file=>fs.readFileSync(path.join(generated,meal,file),'utf8')).join('\n\n'),meal),source=stamped.source;
  check(source,'Combined table '+meal);
  fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'Code.gs'),source);

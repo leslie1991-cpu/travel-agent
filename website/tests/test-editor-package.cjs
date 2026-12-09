@@ -7,6 +7,7 @@ try{
  assert.equal(receipt.codeSha256,crypto.createHash('sha256').update(source).digest('hex'));assert.equal(receipt.compactMode,'time-and-structural-gated');
  assert.equal((source.match(/function doGet\(/g)||[]).length,1);assert.equal((source.match(/function doPost\(/g)||[]).length,1);assert.match(source,/function prepareDemoEnrollment\(/);assert.doesNotMatch(source,/function editorEnrollmentConfig_\(/);
  assert.match(source,/function entityTableRead_\(/);assert.match(source,/function saveImmediateEditor\(/);assert.match(source,/var EntityTimeSchedule/);
+ assert.match(source,/var NewTripAuthority_/);assert.match(source,/REGISTRY_OWNER_TOKEN/);
  const manifest=JSON.parse(fs.readFileSync(path.join(temp,'appsscript.json')));assert.equal(manifest.webapp.executeAs,'USER_ACCESSING');assert.ok(!manifest.oauthScopes.some(scope=>scope.includes('/auth/drive')));
  for(const name of ['Editor.html','ImmediateEditor.html'])assert.equal(fs.readFileSync(path.join(temp,name),'utf8'),fs.readFileSync(path.join(generated,name),'utf8'),'Packaging does not change the approved editor UI');
  assert.ok(!fs.existsSync(path.join(temp,'Setup.gs'))&&!fs.existsSync(path.join(temp,'baseline.json')),'No private settings or initialization state in generated package');

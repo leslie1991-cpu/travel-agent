@@ -145,9 +145,24 @@ function artwork(value, label) {
 }
 
 function recommendation(value, label) {
-  if (!value) return;
-  for (const field of ['ahead', 'behind', 'next']) pair(value[field], label + '.' + field);
-  value.sources?.forEach((source, index) => url(source, label + '.sources[' + index + ']'));
+  if (value === undefined) return;
+  assert.ok(value && typeof value === 'object' && !Array.isArray(value), label + ' must be an object');
+  const supplied = ['ahead', 'behind', 'next'].filter(field => Object.hasOwn(value, field));
+  let useful = 0;
+  for (const field of supplied) {
+    const text = value[field];
+    const absent = Array.isArray(text) && text.length === 2 &&
+      text.every(part => typeof part === 'string' && !part.trim());
+    if (absent) continue;
+    pair(text, label + '.' + field);
+    useful++;
+  }
+  assert.ok(useful, label + ' must contain at least one useful recommendation');
+  if (Object.hasOwn(value, 'sources')) {
+    assert.ok(Array.isArray(value.sources), label + '.sources must be an array');
+    value.sources.forEach((source, index) => url(source, label + '.sources[' + index + ']'));
+  }
+  keys(value, 'route.agentRecommendation', label);
 }
 
 function bookingChecklist(value, label, allowedDates) {
@@ -226,7 +241,10 @@ function restaurant(value, label) {
 
 function guide(value, label, checkImage, warnings) {
   for (const field of ['about', 'aboutExtended', 'label']) {
-    if (value[field] !== undefined) pair(value[field], label + '.' + field);
+    const text = value[field];
+    const absent = Array.isArray(text) && text.length === 2 &&
+      text.every(part => typeof part === 'string' && !part.trim());
+    if (text !== undefined && !absent) pair(text, label + '.' + field);
   }
   if (value.tips !== undefined) {
     if (Array.isArray(value.tips[0])) value.tips.forEach((tip, index) => pair(tip, label + '.tips[' + index + ']'));

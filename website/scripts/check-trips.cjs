@@ -116,18 +116,37 @@ for (const { key, href, flag } of data.registry) {
   }
   const stays = sections.stays ?? {};
   const stayNames = new Set(days.filter(day => day.lodging).map(day => day.lodging.split(/ — | · /, 1)[0]));
+  // stayFor/bookingStayPeriods use day lodging; hotelCard can additionally
+  // render the first bookingHotel-linked record when a standalone hotel exists.
+  const linkedStay = sections.bookings?.hotel && Object.entries(stays).find(([, stay]) => stay?.bookingHotel);
+  if (linkedStay) stayNames.add(linkedStay[0]);
   for (const name of new Set([...stayNames, ...Object.keys(stays)])) {
     assert.ok(!template.includes(name), 'Keep hotel names in Website Data: ' + name);
     const stay = stays[name];
-    assert.ok(stay?.amenities, 'Add hotel amenities in Website Data: ' + name);
-    if (!amenityKeys.every(amenity => Object.hasOwn(stay.amenities, amenity))) {
-      warnings.add('Some stay amenities are unconfirmed.');
+    assert.ok(stay && typeof stay === 'object' && !Array.isArray(stay), 'Expected stay metadata: ' + name);
+    // Retained unresolved stays are preserved even when no active day uses them.
+    if (stayNames.has(name)) assert.ok(stay.amenities, 'Add hotel amenities in Website Data: ' + name);
+    if (stay.amenities !== undefined) {
+      assert.ok(stay.amenities && typeof stay.amenities === 'object' && !Array.isArray(stay.amenities),
+        'Expected hotel amenities object: ' + name);
+      if (!amenityKeys.every(amenity => Object.hasOwn(stay.amenities, amenity))) {
+        warnings.add('Some stay amenities are unconfirmed.');
+      }
+      assert.ok(Object.values(stay.amenities).every(value => value === null || typeof value === 'boolean'),
+        'Use true, false or null for hotel amenities: ' + name);
     }
-    assert.ok(Object.values(stay.amenities).every(value => value === null || typeof value === 'boolean'),
-      'Use true, false or null for hotel amenities: ' + name);
+    for (const field of ['nameZh', 'lodgingZh']) if (stay[field] !== undefined) {
+      assert.equal(typeof stay[field], 'string', 'Expected stay text: ' + name + '.' + field);
+    }
+    if (stay.address !== undefined) assert.ok(Array.isArray(stay.address) && stay.address.every(schema.present),
+      'Expected stay address text array: ' + name);
+    if (stay.bookingHotel !== undefined) assert.equal(typeof stay.bookingHotel, 'boolean', 'Expected stay bookingHotel boolean: ' + name);
+    if (stay.displayName !== undefined) schema.pair(stay.displayName, key + '/stays/' + name + '.displayName');
     const labels = stay.displayName ?? [name, stay.nameZh].filter(Boolean);
     for (const label of labels) {
-      assert.ok(Array.from(label).length <= 32, 'Give this stay a shorter display name: ' + name);
+      if (Array.from(label).length <= 32) continue;
+      if (stayNames.has(name)) assert.fail('Give this stay a shorter display name: ' + name);
+      warnings.add('Some retained unused stay display names exceed 32 characters.');
     }
   }
   const dates = new Set(days.map(day => day.date));

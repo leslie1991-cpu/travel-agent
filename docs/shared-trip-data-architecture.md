@@ -1,5 +1,36 @@
 # Shared app workbook and per-trip workbooks
 
+## Authorized Registry move to D1 — 8 December 2026
+
+Leslie explicitly authorized moving the existing shared Registry authority to
+D1: Trips, Users, Profile media references, Service routes and all other existing
+Registry-owned app metadata discovered in the full live inventory. Preserve
+stable trip/person IDs, memberships, past and draft records, source pins, routing,
+editor-permission boundaries and image references. Image binaries remain assets.
+Per-trip itinerary and bookings remain edited in their existing Sheets.
+
+Leslie additionally explicitly authorized moving per-trip Participants membership,
+order and recorded participation to D1 alongside shared Registry Users as existing
+once-off trip setup. Preserve stable user/trip IDs, positive ordering and recorded
+planned/attended/unconfirmed values; never infer attendance from dates or roster
+presence. All expense/quiz/vote/profile-count/new-trip/build/feed/editor roster
+readers must use that single D1 authority after activation, with no duplicate
+editable Sheet membership or silent Sheet fallback. Preserve existing accounts,
+groups, payment contacts, historical departed members, real results and epoch2.
+This adds no UI feature and does not authorize deleting Participants tabs.
+
+This supersedes the shared-workbook authority below only after reviewed parity
+and activation. Discovery, builds, feed, editor, rates and quiz consumers must
+use one D1 Registry authority, with no Sheet fallback after activation. Inventory
+and preserve all existing rows, formulas, metadata and consumers first; retain
+private before-images and exact activation/readback evidence. Schema-reference
+documentation remains governed by the executable GitHub schema contract.
+No new admin UI or product feature is implied. Registry workbook/tab deletion
+is not authorized: retire its writers and retain it as a read-only archive after
+parity. The finance-only deletion authorization does not extend to the Registry.
+Main remains sole shared-state writer and publisher. Current activation and
+bounded worker reservations are recorded in current-status.md.
+
 Leslie's requested architecture: shared metadata covers more than one trip,
 while each trip has its own workbook. This is the target source model, not a
 claim that the current importer, services or prototype already implement it.
@@ -34,7 +65,7 @@ mode needs metadata and reviewed source preparation, not per-trip code edits.
 | Tables | Authoritative data |
 | --- | --- |
 | Trip setup, Days, Plan | Trip settings, canonical dates, bilingual headings, flexible event assignment/timing and retained optional/skipped records |
-| Participants, Groups | References to shared person IDs, trip membership/order and trip-specific groups |
+| Participants (before D1 cutover), Groups | Existing person references/membership/order; Participants authority moves to D1 under the explicit authorization above. Existing groups stay preserved. |
 | Places, Reading, Media, Photos | Trip places, prepared guide text, asset references, captions, sources and rights |
 | Flights, Flight Groups, Passengers, Stays, Reservations, Documents | Booked clocks, booking identities, passenger assignments, stay costs and document references |
 | Food shortlist, Food meals; legacy Lunch Choices / Dinner Choices | Reusable restaurant candidates referencing Places, explicit meal participation and retained legacy meal-specific choices/history |
@@ -265,7 +296,9 @@ The shared workbook owns:
 | Users | User ID, Name, 姓名, Portrait asset |
 | Profile media | Asset ID, URL, Alt, 替代文字, Credit, Source URL |
 
-Each trip owns:
+Before the authorized D1 participant cutover, each trip workbook owns the following
+table. After activation D1 owns these same per-trip records; the Sheet is retained
+as an archive, not a parallel editable authority:
 
 | Tab | Columns |
 | --- | --- |

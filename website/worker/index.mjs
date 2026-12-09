@@ -3,6 +3,12 @@ import {createD1Store} from './d1-store.mjs';
 import {handleExpenses} from './expenses.mjs';
 import {handleQuiz,handleVotes} from './results.mjs';
 import {createCatalogProvider} from './catalog.mjs';
+import {readFinance} from './finance.mjs';
+import {createAppServices} from './app-services.mjs';
+import {runAppJobs} from './app-jobs.mjs';
+import {createRegistryStore} from './registry.mjs';
+import {createRegistrySource} from './registry-source.mjs';
+import {createRegistryOwnerService} from './registry-owner.mjs';
 
 const scopes={expenses:'expenses',quiz:'quiz',lunch:'votes-lunch',dinner:'votes-dinner'};
 const slug=value=>typeof value==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(value);
@@ -39,24 +45,70 @@ function writeOrigin(request){
  const origin=request.headers.get('origin'),site=request.headers.get('sec-fetch-site');
  return (!origin||origin===new URL(request.url).origin)&&site!=='cross-site';
 }
-export function createRuntime({catalogProvider=createCatalogProvider()}={}){
+export function createRuntime({catalogProvider=createCatalogProvider(),appServicesFactory=createAppServices}={}){
 return async function handleRuntime(request,env){
  const url=new URL(request.url);
  if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(request);
  if(request.method!=='GET'&&request.method!=='POST')return denied('method_not_allowed',405);
  if(request.method==='POST'&&!writeOrigin(request))return denied('same_origin_required',403);
  try{
+  const registryOwner=url.pathname.match(/^\/api\/internal\/registry\/owner\/(new-trip-context|new-trip-draft|reviewed-route)$/);
+  if(registryOwner){
+   if(env.REGISTRY_D1!=='active')return denied('registry_owner_inactive');
+   const isRoute=registryOwner[1]==='reviewed-route',secret=isRoute?env.REGISTRY_ROUTE_TOKEN:env.REGISTRY_OWNER_TOKEN;
+   if(secret&&(secret===env.REGISTRY_SOURCE_READ_TOKEN||isRoute&&secret===env.REGISTRY_OWNER_TOKEN))return denied('registry_owner_not_configured');
+   const service=createRegistryOwnerService(session(env),{secret,administrator:env.REGISTRY_OWNER_ADMINISTRATOR});
+   return await(isRoute?service.reviewedRoute(request):registryOwner[1]==='new-trip-context'?service.context(request):service.draft(request));
+  }
+  const registrySource=url.pathname.match(/^\/api\/internal\/registry\/(metadata|catalog|trips\/([a-z][a-z0-9-]{0,79})\/(website|quiz|dinner|lunch))$/);
+  if(registrySource){
+   if(env.REGISTRY_D1!=='active')return denied('registry_not_active');
+   const source=createRegistrySource(createRegistryStore(session(env)),{secret:env.REGISTRY_SOURCE_READ_TOKEN});
+   return await(registrySource[1]==='metadata'?source.metadata(request):registrySource[1]==='catalog'?source.catalog(request):source.trip(request,{trip:registrySource[2],kind:registrySource[3]}));
+  }
+  const app=appServicesFactory(['REGISTRY_D1','MANAGED_CONTENT_D1','PREFERENCES_D1','RATES_D1','WEATHER_D1'].some(key=>env[key]==='active')?session(env):null,env);
+  if(url.pathname==='/api/registry'){
+   if(request.method!=='GET'||url.search)return denied('invalid_request',400);
+   if(!app?.flags.REGISTRY_D1)return denied('registry_not_active',404);
+   return json(await app.discovery());
+  }
+  const roster=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/roster$/);
+  if(roster){
+   if(request.method!=='GET'||url.search)return denied('invalid_request',400);
+   if(!app?.flags.REGISTRY_D1)return denied('registry_not_active',404);
+   const value=await app.roster(roster[1]);return value?json(value):denied('unknown_trip',404);
+  }
+  if(url.pathname==='/api/rates'){
+   if(request.method!=='GET')return denied('method_not_allowed',405);
+   if(!app?.flags.RATES_D1)return denied('rates_not_active',404);
+   return json(await app.rates(request));
+  }
   const discovery=url.pathname==='/api/sync/config';
-  const match=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/(expenses|quiz|votes\/(lunch|dinner))$/);
+  const match=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/(content|preferences|weather|finance|expenses|quiz|votes\/(lunch|dinner))$/);
   if(!discovery&&!match)return denied('not_found',404);
   const trip=discovery?url.searchParams.get('trip'):match[1];
   if(!slug(trip))return denied('invalid_request',400);
-  if(discovery&&(request.method!=='GET'||[...url.searchParams.keys()].join(',')!=='trip'))return denied('invalid_request',400);
-  const content=await catalog(request,env),entry=content.registry.find(item=>item.key===trip),data=Object.hasOwn(content.trips,trip)?content.trips[trip]:null;
-  if(!entry||!data)return denied('unknown_trip',404);
+  const extended=discovery&&url.searchParams.get('v')==='2';
+  if(discovery&&(request.method!=='GET'||[...url.searchParams.keys()].sort().join(',')!==(extended?'trip,v':'trip')))return denied('invalid_request',400);
+  let entry,data;
+  if(app?.flags.REGISTRY_D1){const kind=match?.[3]||match?.[2];entry=await app.entry(trip,['quiz','lunch','dinner'].includes(kind)?kind:'website');}
+  else{const content=await catalog(request,env);entry=content.registry.find(item=>item.key===trip);data=Object.hasOwn(content.trips,trip)?content.trips[trip]:null;if(!data)return denied('unknown_trip',404);}
+  if(!entry)return denied('unknown_trip',404);
+  if(['content','preferences','weather'].includes(match?.[2])){
+   const feature=match[2],flag={content:'MANAGED_CONTENT_D1',preferences:'PREFERENCES_D1',weather:'WEATHER_D1'}[feature];
+   if(!app?.flags[flag])return denied(feature+'_not_active',404);
+   if(feature==='preferences')return await app.preferences(request,trip);
+   if(request.method!=='GET'||url.search)return denied('invalid_request',400);
+   return json(await app[feature](trip));
+  }
+  if(match?.[2]==='finance'){
+   if(request.method!=='GET'||url.search)return denied('invalid_request',400);
+   if(!env.PRISM_FINANCE)return denied('finance_not_active',404);
+   return json(await readFinance(env,trip));
+  }
   const db=session(env),rows=await serviceRows(db,trip);
   if(discovery){
-   return json({v:1,ok:true,trip,services:Object.fromEntries(Object.entries(scopes).map(([name,scope])=>[name,rows.some(row=>row.scope===scope&&['active','paused'].includes(row.mode))]))});
+   return json({v:1,ok:true,trip,services:Object.fromEntries(Object.entries(scopes).map(([name,scope])=>[name,rows.some(row=>row.scope===scope&&['active','paused'].includes(row.mode))])),...(extended?{capabilities:Object.fromEntries(Object.entries({registry:'REGISTRY_D1',content:'MANAGED_CONTENT_D1',preferences:'PREFERENCES_D1',rates:'RATES_D1',weather:'WEATHER_D1'}).map(([key,flag])=>[key,app?.flags[flag]===true]))}:{})});
   }
   const feature=match[3]||match[2],scope=scopes[feature],setting=rows.find(row=>row.scope===scope);
   if(!setting||setting.mode==='prepared')return denied('service_not_active',404);
@@ -65,7 +117,13 @@ return async function handleRuntime(request,env){
   // Active services must have a verified imported head. Never create an empty
   // replacement because a migration/import or binding is missing.
   if(!await store.load(scope,trip))return denied('migration_incomplete');
-  let current=feature==='expenses'?data:await catalogProvider.load(data,{trip});
+  let current;
+  if(app?.flags.MANAGED_CONTENT_D1)current=await app.load(trip);
+  else{
+   if(!data){const content=await catalog(request,env);data=Object.hasOwn(content.trips,trip)?content.trips[trip]:null;if(!data)throw Error('catalog_unavailable');}
+   current=feature==='expenses'?data:await catalogProvider.load(data,{trip});
+   if(app?.flags.REGISTRY_D1)current=await app.composeRoster(trip,current);
+  }
   const execute=()=>{
    const config={...current,aliases:setting.aliases};
    if(feature==='expenses')return handleExpenses(request,{trip,store,config:expenseConfig(current,entry)});
@@ -73,16 +131,16 @@ return async function handleRuntime(request,env){
    return handleVotes(request.clone(),{trip,meal:feature,store,config});
   };
   let response=await execute();
-  if(feature!=='expenses'&&data.sections?.overview?.dataFeed){
+  if(feature!=='expenses'&&!app?.flags.MANAGED_CONTENT_D1&&data.sections?.overview?.dataFeed){
    const reply=await response.clone().json();
    if(reply.ok===false&&['source_changed','unknown_player_or_quiz','unknown_player_or_dinner','unknown_choice'].includes(reply.error)){
-    current=await catalogProvider.load(data,{trip,force:true});response=await execute();
+    current=await catalogProvider.load(data,{trip,force:true});if(app?.flags.REGISTRY_D1)current=await app.composeRoster(trip,current);response=await execute();
    }
   }
   const headers=new Headers(response.headers);headers.set('Cache-Control','private, no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
   return new Response(response.body,{status:response.status,headers});
- }catch{return denied('service_unavailable');}
+ }catch(error){if(error?.message==='rates_invalid')return denied('invalid_request',400);return denied('service_unavailable');}
 };
 }
 export const handleRuntime=createRuntime();
-export default {fetch:handleRuntime};
+export default {fetch:handleRuntime,async scheduled(_controller,env){await runAppJobs(env);}};

@@ -48,7 +48,7 @@ function tableScheduleContext_(trip,config,explicitEditors){
 }
 function tableScheduleRefresh_(trip,file,old){
  const context=tableScheduleContext_(trip,tableConfig_(trip));if(!context||context.config.manifestDigest===old.source.manifestDigest)return null;
- const first=tableReadConfig_(trip,context.config),second=tableReadConfig_(trip,context.config),again=tableScheduleContext_(trip,tableConfig_(trip));
+ const first=tableReadConfig_(trip,context.config,context),second=tableReadConfig_(trip,context.config,context),again=tableScheduleContext_(trip,tableConfig_(trip));
  if(JSON.stringify(again)!==JSON.stringify(context))throw Error('schedule_history_changed');
  const next=TableFeed.state(TableFeed.scheduleAccept(first,second,old,context.records,context.actors,{publicFlightDetails:tablePolicy_()}),old),original=file.getBlob().getDataAsString();
  if(JSON.stringify(JSON.parse(original))!==JSON.stringify(old))throw Error('schedule_baseline_changed');

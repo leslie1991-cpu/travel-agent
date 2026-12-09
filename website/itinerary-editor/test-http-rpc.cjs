@@ -65,7 +65,7 @@ module.exports={run};if(require.main===module)run();
  const post=request=>JSON.parse(ctx.doPost({postData:{type:'application/json',contents:JSON.stringify({v:1,action:'createTrip',request})}}).text);
  ctx.createTrip=r=>{calls++;assert.deepEqual(copy(r),request);return {status:'draft'};};assert.equal(post(request).result.status,'draft');
  for(const invalid of [{...request,workbook:'forged'},{...request,attempt:'short'},{...request,newUsers:Array(5).fill({})}])assert.equal(post(invalid).error,'invalid_request');assert.equal(calls,1);
- for(const [message,expected]of [['new_trip_creation_uncertain','new_trip_creation_uncertain'],['private@example.invalid secret token','operation_failed']]){ctx.createTrip=()=>{throw Error(message);};assert.deepEqual(post(request),{v:1,ok:false,error:expected,retrySameRequest:true});}
+ for(const [message,expected]of [['new_trip_creation_uncertain','new_trip_creation_uncertain'],['new_trip_legacy_attempt_unverified','new_trip_legacy_attempt_unverified'],['new_trip_authority_stale','new_trip_authority_stale'],['new_trip_authority_denied','new_trip_authority_denied'],['private@example.invalid secret token','operation_failed']]){ctx.createTrip=()=>{throw Error(message);};assert.deepEqual(post(request),{v:1,ok:false,error:expected,retrySameRequest:true});}
 }
 // Admin transport inputs are fixed demo-only IDs; real authorization remains in
 // the enrollment functions and cannot be inferred from a selected profile.

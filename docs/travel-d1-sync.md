@@ -1,7 +1,17 @@
 # Trip result storage in Cloudflare D1
 
+On 8 December 2026 Leslie explicitly declared every existing quiz result,
+shared expense and meal vote to be test data, authorized deletion across all
+registered Japan/China/Penang trips, and superseded any pending historical
+import. The owner completed generation2 across all12scopes, including old fixed
+Sheet result bodies, while preserving configuration and all source catalogs.
+Earlier snapshots are private audit evidence, never reimport authority. This
+explicit one-time reset does not authorize deleting future real results.
+D1 is already deployed/active; do not repeat provisioning or migration.
+See the newest current-status entry for actual reset/readback completion.
+
 As of 8 December 2026, `emilie-travel-sync` is bound to the live `go` Worker
-at commit `3f81f2199863873a3084c51e929721532dea6955`. Expenses, quiz results,
+at current commit `3d2956d361d7e6d34e23823a3a1e9777b299075d`. Expenses, quiz results,
 lunch votes and dinner votes are active for Japan, China and Penang. Legacy
 writers were fenced and drained before two fresh complete captures; the exact
 imported states were read back before activation at 02:12:51 UTC. All twelve
@@ -26,7 +36,8 @@ become D1-owned after their exact history is imported and activated:
 | `votes-lunch` | All raw Lunch Votes rows | `/api/trips/<slug>/votes/lunch` |
 | `votes-dinner` | All raw Dinner Votes rows | `/api/trips/<slug>/votes/dinner` |
 
-After cutover, old result tabs are frozen archives. There is no ongoing
+After cutover, old result tabs stay frozen; their test-result bodies were
+explicitly cleared on8December2026, retaining headers. There is no ongoing
 D1-to-Sheets export or dual write. Deployed trip assets pin the read-only public feed endpoint. Quiz and meal
 catalog checks use that verified live projection through a bounded server
 cache, so supported question/choice/participant edits need no deployment.

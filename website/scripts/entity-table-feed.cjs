@@ -15,15 +15,27 @@ function describe(table,expected){
 }
 function read(envelope,{publicFlightDetails=false}={}){
  if(envelope?.v===1)return legacy.read(envelope,{publicFlightDetails});
- assert.ok(envelope&&Object.keys(envelope).every(k=>['v','sourceFormat','trip','workbook','retrievedAt','manifestDigest','manifestTable','tabs','registryTrips','sharedProfiles','linkedFinance'].includes(k)),'Unexpected entity source envelope');
+ assert.ok(envelope&&Object.keys(envelope).every(k=>['v','sourceFormat','trip','workbook','retrievedAt','manifestDigest','manifestTable','tabs','registryTrips','sharedProfiles','linkedFinance','registryAuthority','registryRoute','scheduling'].includes(k)),'Unexpected entity source envelope');
  assert.equal(envelope.v,2);assert.equal(envelope.sourceFormat,format,'Unsupported entity source format');
  assert.match(envelope.workbook??'',/^[A-Za-z0-9_-]{20,100}$/,'Invalid source workbook');
  assert.match(envelope.retrievedAt??'',/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/);assert.ok(Number.isFinite(Date.parse(envelope.retrievedAt)),'Invalid source read time');
  const {manifest}=describe(envelope.manifestTable,envelope.manifestDigest);assert.equal(manifest.trip,envelope.trip,'Wrong entity source trip');
+ if(envelope.scheduling!==undefined)require('./entity-schedule-authority.cjs').validate(envelope.scheduling,manifest);
  const record=registry.read(registry.canonicalRows(envelope.registryTrips),{now:Date.parse(envelope.retrievedAt)}).find(r=>r.key===envelope.trip);assert.ok(record&&record.recordType==='trip'&&record.spreadsheet===envelope.workbook,'Registry workbook mapping changed');
- const result=reader.compile(manifest,envelope.tabs,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance});
+ assert.equal(envelope.registryAuthority!==undefined,envelope.registryRoute!==undefined,'D1 Registry authority and configured route must be paired');
+ if(envelope.registryAuthority!==undefined){
+  const authority=require('./registry-source-client.cjs').validateTripPacket(envelope.registryAuthority,{trip:envelope.trip});
+  const canonical=registry.canonicalRows(envelope.registryTrips).slice(1).find(row=>row[9]===envelope.trip);
+  assert.deepEqual(authority.record, {...record,status:canonical[5]},'D1 Registry record differs from canonical Registry');
+  require('./entity-sheet-source.cjs').config(envelope.registryRoute,envelope.workbook,authority.route.registry);
+  assert.deepEqual(authority.route,envelope.registryRoute,'D1 Registry route differs from configured route');
+  assert.equal(authority.route.workbook,envelope.workbook,'D1 Registry workbook differs');
+  if(envelope.scheduling!==undefined)assert.equal(authority.route.manifestDigest,envelope.scheduling.rootManifest,'D1 Registry scheduling root differs');
+ }
+ const tables=require('./entity-sheet-source.cjs').authorityTables({manifest,tables:envelope.tabs,sharedProfiles:envelope.sharedProfiles,...(envelope.registryAuthority===undefined?{}:{registryAuthority:envelope.registryAuthority})});
+ const result=reader.compile(manifest,tables,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance});
  reader.validatePublic(result.public,{includePublicFlightDetails:publicFlightDetails===true});
- const source={version:format,manifestDigest:envelope.manifestDigest,manifestTable:envelope.manifestTable,workbook:envelope.workbook,tripSource:{trips:{[envelope.trip]:result.source}},tables:envelope.tabs,registryTrips:envelope.registryTrips,sharedProfiles:envelope.sharedProfiles??null,linkedFinance:envelope.linkedFinance??null};
+ const source={version:format,manifestDigest:envelope.manifestDigest,manifestTable:envelope.manifestTable,workbook:envelope.workbook,tripSource:{trips:{[envelope.trip]:result.source}},tables:envelope.tabs,registryTrips:envelope.registryTrips,sharedProfiles:envelope.sharedProfiles??null,linkedFinance:envelope.linkedFinance??null,...(envelope.registryAuthority===undefined?{}:{registryAuthority:envelope.registryAuthority,registryRoute:envelope.registryRoute}),...(envelope.scheduling===undefined?{}:{scheduling:envelope.scheduling})};
  const data=result.public.trips[envelope.trip];
  return {trip:envelope.trip,source,data,revision:digest(data),sourceRevision:digest(source),retrievedAt:envelope.retrievedAt,publicFlightDetails:publicFlightDetails===true,report:{legacyRowsRead:false,sharedAssetProjectionChanges:result.sharedAssetProjectionChanges}};
 }
@@ -68,7 +80,7 @@ function prepare(first,second,baseline,{now=Date.now(),publicFlightDetails=false
 function validateSourceState(value){
  if(value.source?.version!==format)return legacy.validateSourceState(value);
  assert.equal(digest(value.source),value.sourceRevision,'Stored entity source digest mismatch');assert.ok(value.source.tripSource?.trips?.[value.trip],'Missing stored full-source trip');
- if(value.source.manifestTable)assert.equal(digest(reader.readManifest(value.source.manifestTable)),value.source.manifestDigest,'Stored layout differs from its reviewed pin');
+ if(value.source.manifestTable){const manifest=reader.readManifest(value.source.manifestTable);assert.equal(digest(manifest),value.source.manifestDigest,'Stored layout differs from its reviewed pin');if(value.source.scheduling)require('./entity-schedule-authority.cjs').validate(value.source.scheduling,manifest);}
 }
 // Explicitly installed, digest-bound source revisions are distinct from routine
 // refreshes. The owner reviews the exact comparison before installing a review;

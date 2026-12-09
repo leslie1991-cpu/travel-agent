@@ -13,7 +13,7 @@ function privateSchedulingMethods(source){
  return changes.sort((a,b)=>b.start-a.start).reduce((text,node)=>text.slice(0,node.end)+'_'+text.slice(node.end),source);
 }
 function packageFamilyEditor(generated,directory){
- const names=['Schedule.gs','TableSchedule.gs','EntityTimeSchedule.gs','EntityStructural.gs','TableSources.gs','EntitySources.gs','EntityTransitions.gs','EditorChoices.gs'];
+ const names=['Schedule.gs','TableSchedule.gs','EntityTimeSchedule.gs','EntityStructural.gs','TableSources.gs','EntitySources.gs','RegistryAuthority.gs','EntityTransitions.gs','EditorChoices.gs'];
  const core=schedulingSource(fs.readFileSync(path.join(generated,'Code.gs'),'utf8'));
  for(const required of ['editorScheduleAccess_','editorActor_'])assert.match(core,new RegExp('function '+required+'\\('),'Family scheduling access upgrade required');
  const implementation=privateSchedulingMethods(names.map(name=>fs.readFileSync(path.join(generated,name),'utf8')).join('\n\n')+'\n\n'+core);

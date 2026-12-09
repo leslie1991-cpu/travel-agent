@@ -63,7 +63,8 @@ function createExpenseRates() {
    if(from==='SGD')return card(from,requestedDate,provider,[],{now});
    if(requestedDate>new Date(Date.parse(now)+8*60*60*1000).toISOString().slice(0,10))return unavailable('future_date');
    check(typeof options.endpoint==='string'&&options.endpoint.length<=2000);const endpoint=new URL(options.endpoint);
-   check(endpoint.origin==='https://script.google.com'&&/^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint.pathname)&&!endpoint.username&&!endpoint.password&&!endpoint.hash&&!endpoint.search);
+   const managed=typeof globalThis.location?.origin==='string'&&endpoint.origin===globalThis.location.origin&&endpoint.pathname==='/api/rates';
+   check((managed||endpoint.origin==='https://script.google.com'&&/^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint.pathname))&&!endpoint.username&&!endpoint.password&&!endpoint.hash&&!endpoint.search);
    endpoint.searchParams.set('v','1');endpoint.searchParams.set('from',from);endpoint.searchParams.set('date',requestedDate);endpoint.searchParams.set('provider',provider);
    const fetchImpl=options.fetchImpl||globalThis.fetch;if(typeof fetchImpl!=='function')return unavailable('transport');let signal;
    if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')signal=AbortSignal.timeout(8000);

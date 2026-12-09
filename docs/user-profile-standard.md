@@ -76,8 +76,12 @@ Opening it offers only Guest and the current trip's prepared `overview.participa
 in source order. Reuse their bilingual names, IDs, image keys and existing
 portrait fallback. Never infer people from bookings or hardcode a four-name list.
 A selected traveller uses their portrait circle; missing/broken portraits remain
-blank circles with an accessible name. The shared appearance action belongs
-immediately after About in the hamburger, with an icon and bilingual mode label.
+blank circles with an accessible name. Appearance belongs inside About as a
+compact, accessible System / Dark / Light selector; remove the appearance action
+from the hamburger. Default to System without a valid saved choice, preserve
+existing saved dark/light choices and persist explicit selections. Only System
+follows operating-system colour changes. Keep bilingual labels and a clear
+selected state without changing identity or expense settings.
 
 Store only the selected opaque participant ID in first-party localStorage at
 `emilie-profile:v1`, shared across trips on the same origin. Validate it against

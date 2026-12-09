@@ -18,6 +18,7 @@ function plan({rows,trip,baseline,manifestTable,registryId,existing}){
  assert.equal(digest(manifest),baseline.source.manifestDigest,'Source layout differs from reviewed baseline');
  assert.ok(manifest.physical,'New registrations require the compact trip template');
  const config={sourceFormat:format,workbook:record.spreadsheet,registry:registryId,manifestSheet:'Source layout',tablePrefix:'',manifestDigest:baseline.source.manifestDigest,finance:manifest.finance?{sheet:manifest.finance.sourceTab,cell:manifest.finance.sourceCell}:null};
+ if(existing?.finance?.provider==='prism'&&config.finance)config.finance.provider='prism';
  if(existing)assert.deepEqual(existing,config,'Existing connection changes require reviewed migration');
  return config;
 }

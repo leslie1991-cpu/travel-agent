@@ -84,6 +84,63 @@ function newTripFormat_(book,prepared){
  }
 }
 
+// D1 owns canonical Registry records. The original Sheet writer below remains
+// the inactive/legacy path; this branch never opens or appends that workbook.
+function newTripD1Binding_(binding){const current=newTripAdmin_();if(JSON.stringify(current.binding)!==JSON.stringify(binding)||!NewTripAuthority_.enabled())throw Error('new_trip_binding_changed');}
+function newTripD1_(request,auth,hash,key,slugKey,receipt){
+ const {props,binding}=auth,markerKey='TRIP_CREATION_D1_ATTEMPT_'+request.attempt;
+ const expectedMarker={v:1,attempt:request.attempt,digest:hash},storedMarker=props.getProperty(markerKey);
+ let marker=null;if(storedMarker!==null&&storedMarker!==undefined){try{marker=JSON.parse(storedMarker);newTripExact_(marker,['v','attempt','digest']);}catch{throw Error('new_trip_attempt_conflict');}if(marker.v!==1||marker.attempt!==request.attempt||marker.digest!==hash)throw Error('new_trip_attempt_conflict');}
+ // Legacy receipts do not prove a D1 owner operation, even if a matching draft
+ // was imported. Retain the workbook and fail instead of adopting or creating.
+ if(!marker&&(receipt||props.getProperty('TRIP_CREATION_STARTED_'+request.attempt)))throw Error('new_trip_legacy_attempt_unverified');
+ const snapshot=NewTripAuthority_.context(),fields=['code','name','nameZh','start','end','status','websiteState','spreadsheet','filename','key','flag','timezone','month','recordType'];
+ const canonical=record=>fields.map(field=>record[field]),existing=snapshot.records,matching=existing.filter(record=>record.key===request.spec.slug);
+ if(matching.length>1||existing.some(record=>record.code===request.spec.code&&record.key!==request.spec.slug)||matching.length&&(!receipt||matching[0].spreadsheet!==receipt.workbook||matching[0].recordType!=='draft'))throw Error('new_trip_registry_conflict');
+ const proposed=NewTripWorkbook.canonicalRegistryRow(request.spec,receipt&&receipt.workbook||'pending-'+hash,Date.now());
+ if(matching.length){const row=canonical(matching[0]);if(proposed.length!==row.length||proposed.some((value,index)=>![5,6].includes(index)&&String(value)!==row[index]))throw Error('new_trip_registry_conflict');}
+ else NewTripWorkbook.validateCanonicalRegistry([NewTripWorkbook.canonicalRegistryHeaders,...existing.map(canonical),proposed]);
+ const completedRetry=!!(receipt&&matching.length===1),shared={Users:snapshot.shared.Users.map(row=>row.slice()),'Profile media':snapshot.shared['Profile media'].map(row=>row.slice())};
+ for(const user of request.newUsers){const matches=shared.Users.slice(1).filter(row=>row[0]===user.id);if(completedRetry){if(matches.length!==1)throw Error('new_trip_user_conflict');}else if(matches.length){if(!receipt||matches.length!==1||matches[0][1]!==user.name||matches[0][2]!==user.nameZh||matches[0][3]!=='')throw Error('new_trip_user_conflict');}else shared.Users.push([user.id,user.name,user.nameZh,'']);}
+ const prepared=NewTripWorkbook.prepare(request.spec,shared),rows=newTripRows_(prepared.sheets);
+ if(prepared.provisioningTag!=='blank-compact-trip-v1'||prepared.state!=='draft'||prepared.renderable!==false)throw Error('new_trip_template_invalid');
+ newTripD1Binding_(binding);
+ if(!marker){props.setProperty(markerKey,JSON.stringify(expectedMarker));if(props.getProperty(markerKey)!==JSON.stringify(expectedMarker))throw Error('new_trip_attempt_conflict');}
+ else if(props.getProperty(markerKey)!==storedMarker)throw Error('new_trip_attempt_conflict');
+  if(!receipt){receipt={v:1,attempt:request.attempt,digest:hash,slug:request.spec.slug,state:'creating',workbook:'',tabs:[]};props.setProperty(slugKey,request.attempt);props.setProperty(key,JSON.stringify(receipt));}
+  if(!receipt.workbook){
+   if(receipt.state!=='creating')throw Error('new_trip_creation_uncertain');
+   // A durable creating intent from a PRIOR execution has an unknown outcome.
+   // Never repeat SpreadsheetApp.create after an unconfirmed response.
+   if(props.getProperty(slugKey)!==request.attempt||props.getProperty(key)!==JSON.stringify(receipt))throw Error('new_trip_attempt_conflict');
+   const marker='TRIP_CREATION_STARTED_'+request.attempt;if(props.getProperty(marker))throw Error('new_trip_creation_uncertain');props.setProperty(marker,'true');
+   const created=SpreadsheetApp.create(request.spec.name);receipt.workbook=created.getId();receipt.state='created';props.setProperty(key,JSON.stringify(receipt));
+  }
+  if(!/^[A-Za-z0-9_-]{20,100}$/.test(receipt.workbook)||snapshot.records.some(record=>record.spreadsheet===receipt.workbook&&record.key!==request.spec.slug))throw Error('new_trip_registry_conflict');
+  const book=SpreadsheetApp.openById(receipt.workbook);
+  if(receipt.tabs.length&&!newTripWorkbookExact_(book,receipt.tabs,rows)){const current=book.getSheets();if(receipt.state!=='workbook_pending'||current.length!==1||current[0].getSheetId()!==receipt.tabs[0].id||current[0].getLastRow()!==0||current[0].getLastColumn()!==0)throw Error('new_trip_workbook_changed');receipt.tabs=[];}
+  if(!receipt.tabs.length){
+   const current=book.getSheets();if(current.length!==1||current[0].getLastRow()!==0||current[0].getLastColumn()!==0)throw Error('new_trip_workbook_changed');
+   const firstId=current[0].getSheetId();receipt.tabs=Object.keys(rows).map((name,index)=>({name,id:firstId+index}));receipt.state='workbook_pending';props.setProperty(key,JSON.stringify(receipt));
+   const firstRows=rows[receipt.tabs[0].name],requests=[{updateSheetProperties:{properties:{sheetId:firstId,title:receipt.tabs[0].name,gridProperties:{rowCount:Math.max(1000,firstRows.length),columnCount:Math.max(26,...firstRows.map(row=>row.length))}},fields:'title,gridProperties.rowCount,gridProperties.columnCount'}}];
+   for(const item of receipt.tabs){if(item.id!==firstId)requests.push({addSheet:{properties:{sheetId:item.id,title:item.name,gridProperties:{rowCount:Math.max(1000,rows[item.name].length),columnCount:Math.max(26,...rows[item.name].map(row=>row.length))}}}});requests.push({updateCells:{start:{sheetId:item.id,rowIndex:0,columnIndex:0},rows:rows[item.name].map(row=>({values:row.map(value=>({userEnteredValue:{stringValue:value}}))})),fields:'userEnteredValue'}});}
+   Sheets.Spreadsheets.batchUpdate({requests},receipt.workbook);SpreadsheetApp.flush();
+   if(!newTripWorkbookExact_(book,receipt.tabs,rows))throw Error('new_trip_workbook_unverified');receipt.state='verified';props.setProperty(key,JSON.stringify(receipt));
+  }
+  // The server owns immutable operation receipts. Always ask it to commit or
+  // replay this exact intent; a local draft or imported record is never proof.
+  const intent={attempt:request.attempt,requestDigest:hash,binding,spec:request.spec,newUsers:request.newUsers,workbook:receipt.workbook,templateDigest:ImmediateSchedule.digest(rows)};
+  NewTripAuthority_.context(snapshot.revision);newTripD1Binding_(binding);
+  receipt.state='registry_pending';props.setProperty(key,JSON.stringify(receipt));
+  const committed=NewTripAuthority_.draft(intent,snapshot.revision),after=NewTripAuthority_.context(committed.revision);
+  const records=after.records.filter(record=>record.key===request.spec.slug),expected=NewTripWorkbook.canonicalRegistryRow(request.spec,receipt.workbook,Date.now());
+  if(records.length!==1||expected.some((value,index)=>![5,6].includes(index)&&canonical(records[0])[index]!==String(value))||request.newUsers.some(user=>after.shared.Users.slice(1).filter(row=>row[0]===user.id&&(completedRetry||row[1]===user.name&&row[2]===user.nameZh&&row[3]==='')).length!==1))throw Error('new_trip_registry_unverified');
+  NewTripWorkbook.validate(request.spec,after.shared);
+  if(!newTripWorkbookExact_(book,receipt.tabs,rows))throw Error('new_trip_workbook_unverified');
+  newTripD1Binding_(binding);
+  receipt.state='draft';props.setProperty(key,JSON.stringify(receipt));const formatting=newTripFormat_(book,prepared);newTripD1Binding_(binding);return {v:1,attempt:request.attempt,trip:request.spec.slug,status:'draft',workbook:receipt.workbook,url:'https://docs.google.com/spreadsheets/d/'+receipt.workbook+'/edit',formatting,...(formatting==='pending'&&newTripFormattingDiagnostic_?{formattingDiagnostic:newTripFormattingDiagnostic_}:{}),sourceVerified:true,sheetCount:receipt.tabs.length,sectionCount:prepared.sections.length,servicesEnabled:false};
+}
+
 function createTrip(request){
  const auth=newTripAdmin_(),props=auth.props,binding=auth.binding;newTripExact_(request,['v','attempt','spec','newUsers']);
  if(request.v!==1||typeof request.attempt!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(request.attempt)||!Array.isArray(request.newUsers)||request.newUsers.length>4)throw Error('new_trip_invalid_request');
@@ -97,6 +154,8 @@ function createTrip(request){
   let receipt=JSON.parse(props.getProperty(key)||'null');
   if(receipt){newTripExact_(receipt,['v','attempt','digest','slug','state','workbook','tabs']);if(receipt.v!==1||receipt.attempt!==request.attempt||receipt.digest!==hash||receipt.slug!==request.spec.slug||!['creating','created','workbook_pending','verified','registry_pending','draft'].includes(receipt.state)||!Array.isArray(receipt.tabs))throw Error('new_trip_attempt_conflict');}
   const reservation=props.getProperty(slugKey);if(receipt&&reservation!==request.attempt)throw Error('new_trip_reservation_uncertain');if(reservation&&reservation!==request.attempt)throw Error('new_trip_slug_reserved');
+  if(typeof NewTripAuthority_==='object'){if(NewTripAuthority_.enabled())return newTripD1_(request,auth,hash,key,slugKey,receipt);}
+  else{const authority=props.getProperty('TABLE_REGISTRY_AUTHORITY');if(authority!==null&&authority!==undefined&&authority!=='sheets')throw Error('new_trip_authority_config');}
   const snapshot=newTripRegistry_(binding.registry),existing=snapshot.tables.Trips.slice(1).filter(row=>row.some(Boolean));
   const matching=existing.filter(row=>row[9]===request.spec.slug);
   if(matching.length>1||existing.some(row=>row[0]===request.spec.code&&row[9]!==request.spec.slug)||matching.length&&(!receipt||matching[0][7]!==receipt.workbook||matching[0][13]!=='draft'))throw Error('new_trip_registry_conflict');

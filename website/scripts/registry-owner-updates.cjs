@@ -1,0 +1,141 @@
+// Pure owner evidence only. Caller owns authentication, storage CAS and workbook
+// verification. No Sheet capture/pin is invented for a blank, unrenderable draft.
+const assert=require('node:assert/strict');
+const {digest}=require('./itinerary-diff.cjs');
+const workbook=require('./new-trip-workbook.cjs'),profiles=require('./registry-users.cjs');
+const MAX_OWNER_UPDATES=128,MAX_ENTRY_BYTES=65536,MAX_EXTENSION_BYTES=4*1024*1024,MAX_ARCHIVE_BYTES=32*1024*1024,MAX_PROJECTION_BYTES=4*1024*1024,MAX_TOTAL_DAYS=20000,MAX_ROWS=5000;
+const intentKeys=['attempt','requestDigest','binding','spec','newUsers','workbook','templateDigest'];
+const entryKeys=['kind',...intentKeys,'verifiedAt'];
+const routeIntentKeys=['attempt','requestDigest','binding','trip','workbook','beforeRoute','afterRoute','review','history','actors','evidence'];
+const routeKeys=['trip','sourceFormat','workbook','registry','manifestSheet','tablePrefix','manifestDigest','finance','quiz','dinner','lunch','reviewState'];
+const routeEntryKeys=['kind',...routeIntentKeys,'verifiedAt'],MAX_ROUTE_ENTRY_BYTES=128*1024;
+const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+const exact=(value,keys)=>assert.ok(object(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key)),'registry_owner_invalid');
+const hex=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+const identifier=value=>typeof value==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(value);
+const id=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{20,100}$/.test(value);
+const copy=value=>{const cloned=JSON.parse(JSON.stringify(value));assert.deepEqual(cloned,value,'registry_owner_lossy_json');return cloned;};
+const bytes=value=>Buffer.byteLength(JSON.stringify(value),'utf8');
+function intent(value){
+ exact(value,intentKeys);const checked=copy(value);exact(checked.binding,['administrator','registry']);
+ const email=checked.binding.administrator;
+ assert.ok(typeof email==='string'&&email.length<=320&&email===email.trim().toLowerCase()&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&id(checked.binding.registry),'registry_owner_binding');
+ assert.ok(typeof checked.attempt==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(checked.attempt)&&id(checked.workbook)&&hex(checked.templateDigest)&&hex(checked.requestDigest),'registry_owner_invalid');
+ assert.ok(Array.isArray(checked.newUsers)&&checked.newUsers.length<=4&&Array.isArray(checked.spec?.participants)&&checked.spec.participants.length>=1&&checked.spec.participants.length<=12,'registry_owner_invalid');
+ const users=new Set();for(const user of checked.newUsers){exact(user,['id','name','nameZh']);assert.ok(identifier(user.id)&&!users.has(user.id)&&checked.spec.participants.includes(user.id)&&[user.name,user.nameZh].every(value=>typeof value==='string'&&value.trim()&&value.length<=200),'registry_owner_user_conflict');users.add(user.id);}
+ assert.equal(checked.requestDigest,digest({spec:checked.spec,newUsers:checked.newUsers,binding:checked.binding}),'registry_owner_request_digest');
+ // Existing spec/date/reserved-identity validation, independent of replay clock.
+ workbook.canonicalRegistryRow(checked.spec,checked.workbook,0);
+ return checked;
+}
+function instant(value){assert.ok(typeof value==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value)&&Number.isFinite(Date.parse(value))&&Date.parse(value)>=0&&new Date(value).toISOString()===value,'registry_owner_verified_at');return Date.parse(value);}
+// The authenticated owner independently verifies the private review, paired
+// source reads and staged states. This evidence binds that attestation without
+// copying private itinerary captures into the Registry or authorizing content.
+function routeIntent(value){
+ exact(value,routeIntentKeys);const checked=copy(value);exact(checked.binding,['administrator','registry']);
+ const email=checked.binding.administrator;
+ assert.ok(typeof email==='string'&&email.length<=320&&email===email.trim().toLowerCase()&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&id(checked.binding.registry),'registry_owner_binding');
+ assert.ok(typeof checked.attempt==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(checked.attempt)&&hex(checked.requestDigest)&&identifier(checked.trip)&&id(checked.workbook),'registry_owner_invalid');
+ exact(checked.beforeRoute,routeKeys);exact(checked.afterRoute,routeKeys);
+ for(const route of [checked.beforeRoute,checked.afterRoute])assert.ok(route.trip===checked.trip&&route.workbook===checked.workbook&&route.registry===checked.binding.registry&&hex(route.manifestDigest),'registry_owner_route_binding');
+ assert.deepEqual({...checked.afterRoute,manifestDigest:checked.beforeRoute.manifestDigest},checked.beforeRoute,'registry_owner_route_scope');
+ const feed=require('./entity-table-feed.cjs');feed.validateMigrationReview(checked.review);
+ assert.equal(checked.review.trip,checked.trip,'registry_owner_route_binding');assert.equal(checked.review.afterManifest,checked.afterRoute.manifestDigest,'registry_owner_route_pin');
+ assert.ok(Array.isArray(checked.history)&&Array.isArray(checked.actors),'registry_owner_history');
+ if(checked.history.length===0){assert.equal(checked.actors.length,0,'registry_owner_history');assert.equal(checked.review.beforeManifest,checked.beforeRoute.manifestDigest,'registry_owner_route_pin');}
+ else assert.equal(require('./entity-schedule-transitions.cjs').pin(checked.beforeRoute.manifestDigest,checked.history,checked.trip,checked.actors),checked.review.beforeManifest,'registry_owner_route_pin');
+ const evidence=checked.evidence;exact(evidence,['beforeStateDigest','afterStateDigest','firstReadDigest','secondReadDigest','reviewDigest','reviewOwner','reviewFile','stagedBeforeFile','stagedAfterFile']);
+ for(const key of ['beforeStateDigest','afterStateDigest','firstReadDigest','secondReadDigest','reviewDigest'])assert.ok(hex(evidence[key]),'registry_owner_route_evidence');
+ for(const key of ['reviewFile','stagedBeforeFile','stagedAfterFile'])assert.ok(id(evidence[key]),'registry_owner_route_evidence');
+ assert.equal(evidence.reviewOwner,email,'registry_owner_binding');assert.equal(evidence.reviewDigest,feed.reviewDigest(checked.review),'registry_owner_review_digest');
+ const body=Object.fromEntries(routeIntentKeys.filter(key=>!['attempt','requestDigest'].includes(key)).map(key=>[key,checked[key]]));
+ assert.equal(checked.requestDigest,digest(body),'registry_owner_request_digest');return checked;
+}
+function shared(projection){return {Users:[profiles.headers.Users.slice(),...projection.users.map(u=>[u.id,u.name,u.nameZh,u.portrait])],'Profile media':[profiles.headers['Profile media'].slice(),...projection.media.map(m=>[m.id,m.url,m.alt,m.altZh,m.credit,m.sourceUrl])]};}
+function literalTemplate(spec,directory){
+ const prepared=workbook.prepare(spec,directory);assert.equal(prepared.provisioningTag,'blank-compact-trip-v1');assert.equal(prepared.state,'draft');assert.equal(prepared.renderable,false);
+ const sheets={};for(const [name,rows]of Object.entries(prepared.sheets)){
+  assert.ok(name&&name.length<=100&&!/[\[\]*?:/\\\x00-\x1f]/.test(name)&&Array.isArray(rows)&&rows.length>0&&rows.length<=5001,'registry_owner_template_limit');
+  sheets[name]=rows.map(row=>{assert.ok(Array.isArray(row)&&row.length<=64&&row.every(cell=>cell===null||['string','number','boolean'].includes(typeof cell)&&(!(typeof cell==='number')||Number.isFinite(cell))),'registry_owner_template_invalid');return row.map(cell=>cell===null?'':String(cell));});
+ }
+ assert.ok(Object.keys(sheets).length>=1&&Object.keys(sheets).length<=30,'registry_owner_template_limit');return sheets;
+}
+function projectionBounds(projection){
+ exact(projection,['trips','users','media','routes','memberships']);for(const rows of Object.values(projection))assert.ok(Array.isArray(rows)&&rows.length<=MAX_ROWS,'registry_owner_projection_limit');
+ assert.ok(bytes(projection)<=MAX_PROJECTION_BYTES,'registry_owner_projection_limit');
+}
+function receipt(entry,index){return {v:1,kind:'new-trip-draft',attempt:entry.attempt,requestDigest:entry.requestDigest,trip:entry.spec.slug,workbook:entry.workbook,templateDigest:entry.templateDigest,operationDigest:digest(entry),index};}
+function routeReceipt(entry,index){return {v:1,kind:'reviewed-route',attempt:entry.attempt,requestDigest:entry.requestDigest,trip:entry.trip,workbook:entry.workbook,beforeManifest:entry.beforeRoute.manifestDigest,afterManifest:entry.afterRoute.manifestDigest,reviewDigest:entry.evidence.reviewDigest,operationDigest:digest(entry),index};}
+function replayOwnerUpdates(baseProjection,ownerUpdates,{baseArchive,registryId}={}){
+ exact(baseArchive,['registry','participants']);assert.equal(registryId,baseArchive.registry?.metadata?.spreadsheetId,'registry_owner_binding');
+ // Direct callers cannot substitute an unchecked projection for the capture.
+ const verified=require('./managed-registry-source.cjs').prepareRegistrySnapshot(baseArchive);assert.deepEqual(baseProjection,verified.projection,'registry_owner_base_projection');
+ exact(ownerUpdates,['v','baseDigest','entries']);assert.equal(ownerUpdates.v,1);assert.equal(ownerUpdates.baseDigest,digest(baseArchive),'registry_owner_base_digest');
+ assert.ok(Array.isArray(ownerUpdates.entries)&&ownerUpdates.entries.length>=1&&ownerUpdates.entries.length<=MAX_OWNER_UPDATES&&bytes(ownerUpdates)<=MAX_EXTENSION_BYTES,'registry_owner_evidence_limit');
+ const projection=copy(baseProjection),attempts=new Set();let days=0;projectionBounds(projection);
+ for(const original of ownerUpdates.entries){
+  if(original?.kind==='reviewed-route'){
+   exact(original,routeEntryKeys);assert.ok(bytes(original)<=MAX_ROUTE_ENTRY_BYTES,'registry_owner_evidence_limit');
+   const checked=routeIntent(Object.fromEntries(routeIntentKeys.map(key=>[key,original[key]])));instant(original.verifiedAt);
+   assert.equal(checked.binding.registry,registryId,'registry_owner_binding');assert.ok(!attempts.has(checked.attempt),'registry_owner_attempt_conflict');attempts.add(checked.attempt);
+   const index=projection.routes.findIndex(route=>route.trip===checked.trip),trip=projection.trips.find(trip=>trip.key===checked.trip);
+   assert.ok(index>=0&&trip&&trip.spreadsheet===checked.workbook,'registry_owner_route_binding');
+   assert.deepEqual(projection.routes[index],checked.beforeRoute,'registry_owner_route_stale');
+   projection.routes[index]=copy(checked.afterRoute);projectionBounds(projection);continue;
+  }
+  exact(original,entryKeys);assert.equal(original.kind,'new-trip-draft','registry_owner_operation');assert.ok(bytes(original)<=MAX_ENTRY_BYTES,'registry_owner_evidence_limit');
+  const checked=intent(Object.fromEntries(intentKeys.map(key=>[key,original[key]]))),when=instant(original.verifiedAt);
+  assert.equal(checked.binding.registry,registryId,'registry_owner_binding');assert.ok(!attempts.has(checked.attempt),'registry_owner_attempt_conflict');attempts.add(checked.attempt);
+  assert.ok(!projection.trips.some(t=>t.key===checked.spec.slug||t.code===checked.spec.code||t.spreadsheet===checked.workbook),'registry_owner_trip_conflict');
+  const ids=new Set(projection.users.map(user=>user.id));for(const user of checked.newUsers){assert.ok(!ids.has(user.id),'registry_owner_user_conflict');ids.add(user.id);projection.users.push({...user,portrait:''});}
+  const directory=shared(projection);profiles.directory(directory);workbook.validate(checked.spec,directory);
+  days+=(Date.parse(checked.spec.end)-Date.parse(checked.spec.start))/86400000+1;assert.ok(days<=MAX_TOTAL_DAYS,'registry_owner_calendar_limit');
+  assert.equal(checked.templateDigest,digest(literalTemplate(checked.spec,directory)),'registry_owner_template_digest');
+  const row=workbook.canonicalRegistryRow(checked.spec,checked.workbook,when),record=workbook.validateCanonicalRegistry([workbook.canonicalRegistryHeaders,row],{now:when})[0];
+  projection.trips.push(record);projection.memberships.push(...checked.spec.participants.map((user,index)=>({trip:checked.spec.slug,user,order:index+1,participation:'planned'})));projectionBounds(projection);
+ }
+ return projection;
+}
+function verifiedSnapshot(snapshot){require('./managed-registry-source.cjs').verifyRegistrySnapshot(snapshot);assert.ok(bytes(snapshot.archive)<=MAX_ARCHIVE_BYTES,'registry_owner_archive_limit');return snapshot;}
+function findNewTripDraft(snapshot,input){
+ verifiedSnapshot(snapshot);const checked=intent(input);assert.equal(checked.binding.registry,snapshot.source.registryId,'registry_owner_binding');
+ const entries=snapshot.archive.ownerUpdates?.entries??[],index=entries.findIndex(entry=>entry.attempt===checked.attempt);if(index<0)return null;
+ const entry=entries[index];assert.deepEqual(Object.fromEntries(intentKeys.map(key=>[key,entry[key]])),checked,'registry_owner_attempt_conflict');
+ const record=snapshot.projection.trips.find(t=>t.key===checked.spec.slug),expected=workbook.validateCanonicalRegistry([workbook.canonicalRegistryHeaders,workbook.canonicalRegistryRow(checked.spec,checked.workbook,Date.parse(entry.verifiedAt))],{now:0})[0];
+ assert.deepEqual(record,expected,'registry_owner_trip_conflict');
+ const members=snapshot.projection.memberships.filter(m=>m.trip===checked.spec.slug);assert.deepEqual(members,checked.spec.participants.map((user,index)=>({trip:checked.spec.slug,user,order:index+1,participation:'planned'})),'registry_owner_membership_conflict');
+ // The current directory must be valid; display names/portraits are not retry
+ // identities. This initial evidence version supports no profile-edit operation;
+ // unproven projection changes still fail the complete snapshot verifier above.
+ workbook.validate(checked.spec,shared(snapshot.projection));return receipt(entry,index);
+}
+function appendNewTripDraft(snapshot,input,{verifiedAt}={}){
+ verifiedSnapshot(snapshot);const checked=intent(input),existing=findNewTripDraft(snapshot,checked);if(existing)return {snapshot:copy(snapshot),receipt:existing,replayed:true};
+ instant(verifiedAt);assert.equal(checked.binding.registry,snapshot.source.registryId,'registry_owner_binding');
+ const archive=copy(snapshot.archive),baseArchive={registry:archive.registry,participants:archive.participants};
+ const extension=archive.ownerUpdates??{v:1,baseDigest:digest(baseArchive),entries:[]};
+ extension.entries.push({kind:'new-trip-draft',...checked,verifiedAt});archive.ownerUpdates=extension;
+ assert.ok(bytes(archive)<=MAX_ARCHIVE_BYTES,'registry_owner_archive_limit');
+ const next=require('./managed-registry-source.cjs').prepareRegistrySnapshot(archive),entry=extension.entries.at(-1);
+ return {snapshot:next,receipt:receipt(entry,extension.entries.length-1),replayed:false};
+}
+function findReviewedRoute(snapshot,input){
+ verifiedSnapshot(snapshot);const checked=routeIntent(input);assert.equal(checked.binding.registry,snapshot.source.registryId,'registry_owner_binding');
+ const entries=snapshot.archive.ownerUpdates?.entries??[],index=entries.findIndex(entry=>entry.attempt===checked.attempt);if(index<0)return null;
+ const entry=entries[index];assert.equal(entry.kind,'reviewed-route','registry_owner_attempt_conflict');
+ assert.deepEqual(Object.fromEntries(routeIntentKeys.map(key=>[key,entry[key]])),checked,'registry_owner_attempt_conflict');
+ // The full verified suffix proves the current route, including later reviews.
+ // A retry acknowledges its immutable operation without restoring an old pin.
+ return routeReceipt(entry,index);
+}
+function appendReviewedRoute(snapshot,input,{verifiedAt}={}){
+ verifiedSnapshot(snapshot);const checked=routeIntent(input),existing=findReviewedRoute(snapshot,checked);if(existing)return {snapshot:copy(snapshot),receipt:existing,replayed:true};
+ instant(verifiedAt);assert.equal(checked.binding.registry,snapshot.source.registryId,'registry_owner_binding');
+ const archive=copy(snapshot.archive),baseArchive={registry:archive.registry,participants:archive.participants},extension=archive.ownerUpdates??{v:1,baseDigest:digest(baseArchive),entries:[]};
+ extension.entries.push({kind:'reviewed-route',...checked,verifiedAt});archive.ownerUpdates=extension;
+ assert.ok(bytes(archive)<=MAX_ARCHIVE_BYTES,'registry_owner_archive_limit');
+ const next=require('./managed-registry-source.cjs').prepareRegistrySnapshot(archive),entry=extension.entries.at(-1);
+ return {snapshot:next,receipt:routeReceipt(entry,extension.entries.length-1),replayed:false};
+}
+module.exports={appendNewTripDraft,findNewTripDraft,appendReviewedRoute,findReviewedRoute,replayOwnerUpdates,MAX_OWNER_UPDATES,MAX_TOTAL_DAYS,MAX_ROUTE_ENTRY_BYTES};

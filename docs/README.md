@@ -29,6 +29,8 @@ status notices everywhere.
 - [Automatic trip-data feed](trip-data-feed.md)
 - [Cloudflare hosting and runtime](cloudflare-pages.md)
 - [D1 shared results and cutover](travel-d1-sync.md)
+- [Existing trip spending through PRISM](travel-finance-prism.md)
+- [Managed content extraction for D1](managed-content-d1.md)
 - [Dummy table connector activation package](table-feed-activation.md)
 
 ## Shared design and feature contracts

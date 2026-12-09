@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {createMockD1} from './helpers/mock-d1.mjs';
+import {createRuntime} from '../worker/index.mjs';
+import {createAppServices,appServiceFlags} from '../worker/app-services.mjs';
+import {createRegistryOwner,createRegistryStore,registryDigest} from '../worker/registry.mjs';
+import {createManagedCatalogStore} from '../worker/managed-catalog.mjs';
+import {verifyManagedRuntime} from '../worker/managed-validation.mjs';
+import {createD1Store,hashJSON} from '../worker/d1-store.mjs';
+const require=createRequire(import.meta.url),{tripRows}=require('./fixtures/site.cjs'),{importTrip}=require('../scripts/import-website-data.cjs'),{projectExport}=require('../scripts/export-policy.cjs'),{prepareManagedPayload}=require('../scripts/managed-catalog-source.cjs');
+const copy=value=>structuredClone(value),trip='example';
+async function fixture(){
+ const db=createMockD1();for(const file of ['0002_sync_services.sql','0003_managed_catalog.sql','0004_preferences.sql','0005_weather.sql','0006_rates.sql','0007_registry.sql'])db.sqlite.exec(readFileSync(new URL('../worker/migrations/'+file,import.meta.url),'utf8'));
+ const runtime=JSON.parse(JSON.stringify(projectExport({trips:{example:importTrip(tripRows(0),trip)}}).trips.example));runtime.sections.bookings.flights=[];
+ runtime.sections.overview.participants=[{id:'alex',name:['Alex','亚力']},{id:'bea',name:['Bea','小贝']}];runtime.sections.overview.places=['Useful reading','有用的文章'];
+ runtime.sections.overview.dataFeed={endpoint:'https://script.google.com/macros/s/synthetic_managed_d1_catalog_000000/exec'};
+ runtime.sections.overview.quiz={id:'mixed',title:['Quiz','问答'],resultsEpoch:2,questions:Array.from({length:10},(_,i)=>({id:'q-'+i,prompt:['Question '+i,'问题 '+i],options:[['A','甲'],['B','乙'],['C','丙'],['D','丁']],answer:i%4,explanation:['Useful answer','有用的答案'],source:{section:'overview',path:'/places',label:['Reading','文章']}}))};
+ const date=runtime.days[1].date;
+ for(const meal of ['dinner'])runtime.sections.route[date][meal]={...(meal==='lunch'?{meal}:{}),city:['City','城市'],groups:[[['Food','食物'],[{id:'choice',name:['Lunch','午餐'],source:'https://example.invalid/food'}]]]};
+ const sourceId='synthetic_registry_1234567890',projection={trips:[{key:trip,code:'TEST',name:'Test trip',nameZh:'测试旅行',start:runtime.days[0].date,end:runtime.days.at(-1).date,spreadsheet:'synthetic_book',filename:'',flag:'',timezone:'Asia/Tokyo',month:'',recordType:'trip',status:'Upcoming',websiteState:'Sheet linked'}],users:[{id:'bea',name:'Updated Bea',nameZh:'更新小贝',portrait:''},{id:'alex',name:'Updated Alex',nameZh:'更新亚力',portrait:''}],media:[],routes:[{trip,sourceFormat:'normalized-entity-tables-v1',workbook:'synthetic_book',registry:sourceId,manifestSheet:'Source layout',tablePrefix:'',manifestDigest:'a'.repeat(64),finance:null,quiz:'Enabled',lunch:'Enabled',dinner:'Enabled',reviewState:'Reviewed'}],memberships:[{trip,user:'bea',order:1,participation:'unconfirmed'},{trip,user:'alex',order:2,participation:'attended'}]};
+ const archive={projection:copy(projection),private:'PRIVATE_METADATA_MUST_NOT_LEAK'},snapshot={v:1,source:{registryId:sourceId,digest:await registryDigest(archive)},archive,projection};
+ const owner=createRegistryOwner(db,{authorizeOwner:async()=>true,validateSnapshot:async value=>value.source.digest===await registryDigest(value.archive)&&await registryDigest(value.archive.projection)===await registryDigest(value.projection)});
+ await owner.prepare(snapshot,{expectedRevision:null});await owner.transition({from:'prepared',to:'active',expectedRevision:0});
+ const catalog=createManagedCatalogStore(db,{validateRuntime:verifyManagedRuntime}),payload=prepareManagedPayload(runtime,{trip}),prepared=await catalog.commit(trip,null,payload);
+ await catalog.setMode(trip,{revision:prepared.revision,sourceRevision:prepared.source.revision,managedRevision:prepared.managed.revision},'active');
+ const resultStore=createD1Store(db),engine=require('../src/shared-expenses.js')();
+ for(const scope of ['expenses','quiz','votes-lunch','votes-dinner']){
+  const state=scope==='expenses'?{ledger:engine.initial(trip,runtime.sections.overview.participants),migration:null}:{v:1,rows:[],...(scope==='quiz'?{resultsEpoch:2}:{resetEpoch:2})};
+  await resultStore.commit(scope,trip,null,state);db.sqlite.prepare('INSERT INTO app_sync_services VALUES(?,?,?,?,?,?,?,?)').run(trip,scope,'active',await hashJSON(state),'b'.repeat(64),'[]',new Date().toISOString(),new Date().toISOString());
+ }
+ db.sqlite.prepare("INSERT INTO app_preference_services VALUES(?,'active')").run(trip);db.sqlite.prepare("INSERT INTO managed_rate_service VALUES(1,'active',?)").run('c'.repeat(64));db.sqlite.prepare("INSERT INTO weather_services VALUES(?,'active')").run(trip);
+ const flags={REGISTRY_D1:'active',MANAGED_CONTENT_D1:'active',PREFERENCES_D1:'active',RATES_D1:'active',WEATHER_D1:'active'},h={db,runtime,payload,catalog,owner,resultStore,date,assets:0,google:0};
+ h.env={...flags,TRAVEL_DB:db,ASSETS:{fetch:async()=>{h.assets++;throw Error('Assets unavailable');}}};
+ h.handler=createRuntime({catalogProvider:{load:async()=>{h.google++;throw Error('Google unavailable');}}});
+ h.request=(path,options)=>h.handler(new Request('https://travel.test'+path,options),h.env);
+ h.get=path=>h.request(path);return h;
+}
+function journey(name,fn){test(name,async()=>{const h=await fixture();try{await fn(h);}finally{h.db.close();}});}
+test('absent owner switches do not inspect a database or activate anything',()=>{assert.equal(createAppServices(null,{}),null);assert.throws(()=>appServiceFlags({REGISTRY_D1:'typo'}));for(const key of ['MANAGED_CONTENT_D1','PREFERENCES_D1','WEATHER_D1'])assert.throws(()=>appServiceFlags({[key]:'active'}));});
+journey('cold Google-off router discovery, quiz and meals use active D1 with no asset catalog dependency',async h=>{
+ const writes=h.db.batches.length;
+ assert.equal((await(await h.get('/api/sync/config?trip=example')).json()).services.quiz,true);
+ for(const path of ['/quiz?v=2&trip=example','/votes/lunch?v=2&trip=example&meal=lunch','/votes/dinner?v=2&trip=example&meal=dinner','/expenses?v=1&trip=example']){
+  const response=await h.get('/api/trips/example'+path);assert.equal(response.status,200);assert.equal((await response.json()).ok,true);assert.equal(response.headers.get('cache-control'),'private, no-store');
+ }
+ assert.equal(h.google,0);assert.equal(h.assets,0);assert.equal(h.db.batches.length,writes);
+ const original=await(await h.get('/api/sync/config?trip=example')).json();assert.equal(original.capabilities,undefined);
+ const extended=await(await h.get('/api/sync/config?trip=example&v=2')).json();assert.deepEqual(extended.services,original.services);assert.deepEqual(extended.capabilities,{registry:true,content:true,preferences:true,rates:true,weather:true});
+});
+journey('public Registry and content routes exclude private Registry archives, pins and membership statuses',async h=>{
+ const response=await h.get('/api/registry'),value=await response.json();assert.equal(response.status,200);assert.equal(value.trips[0].key,trip);
+ const raw=JSON.stringify(value);for(const privateText of ['synthetic_book','PRIVATE_METADATA','manifestDigest','registryId','unconfirmed'])assert.equal(raw.includes(privateText),false);
+ const content=await(await h.get('/api/trips/example/content')).json();assert.equal(content.mode,'active');assert.equal(content.runtime,undefined);assert.equal(content.participants,undefined);assert.ok(content.bundle.records.some(record=>record.family==='quiz'));
+ assert.equal((await h.get('/api/registry?all=true')).status,400);assert.equal((await h.get('/api/trips/unknown/content')).status,404);
+});
+journey('Registry browser client composes actual router discovery and public rosters with Google and assets off',async h=>{
+ const createRegistryClient=require('../src/registry-client.js');
+ const before=copy(await h.resultStore.load('expenses',trip)),writes=h.db.batches.length;
+ const directory={registry:[{key:trip,code:'TEST',timezone:'Asia/Tokyo'}],trips:{[trip]:h.runtime},pastTrips:[]};
+ const client=createRegistryClient({origin:'https://travel.test',fetchImpl:(url,options)=>h.handler(new Request(url,options),h.env)});
+ const value=await client.compose(directory);
+ assert.deepEqual(value.data.trips[trip].sections.overview.participants.map(p=>p.name[0]),['Updated Bea','Updated Alex']);
+ assert.deepEqual(value.data.trips[trip].days,h.runtime.days);assert.deepEqual(directory.trips[trip].sections.overview.participants.map(p=>p.name[0]),['Alex','Bea']);
+ const response=await h.get('/api/trips/example/roster'),body=await response.json();assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');
+ assert.deepEqual(Object.keys(body).sort(),['images','mode','ok','participants','revision','trip','v']);
+ for(const secret of ['unconfirmed','attended','synthetic_book','manifestDigest','PRIVATE_METADATA'])assert.equal(JSON.stringify(body).includes(secret),false);
+ assert.equal((await h.get('/api/trips/example/roster?all=true')).status,400);assert.equal((await h.request('/api/trips/example/roster',{method:'POST'})).status,400);
+ assert.equal((await h.get('/api/trips/unknown/roster')).status,404);assert.equal(h.assets,0);assert.equal(h.google,0);assert.equal(h.db.batches.length,writes);assert.deepEqual(await h.resultStore.load('expenses',trip),before);
+});
+journey('public rosters remain discoverable for paused routes but deny draft and paused Registry authority',async h=>{
+ const head=await createRegistryStore(h.db).status(),{snapshot}=await h.owner.readArchiveSnapshot({revision:head.snapshotRevision});
+ snapshot.projection.routes[0].reviewState='Paused';snapshot.archive.projection=copy(snapshot.projection);snapshot.source.digest=await registryDigest(snapshot.archive);
+ await h.owner.commit(snapshot,{expectedRevision:head.revision});
+ assert.equal((await h.get('/api/trips/example/roster')).status,200);assert.equal((await h.get('/api/trips/example/quiz?v=2&trip=example')).status,503);
+ const latest=await createRegistryStore(h.db).status();snapshot.projection.trips[0].recordType='draft';snapshot.projection.routes=[];snapshot.projection.memberships=[];snapshot.archive.projection=copy(snapshot.projection);snapshot.source.digest=await registryDigest(snapshot.archive);
+ await h.owner.commit(snapshot,{expectedRevision:latest.revision});assert.equal((await h.get('/api/trips/example/roster')).status,404);
+ const draftHead=await createRegistryStore(h.db).status();Object.assign(snapshot.projection.trips[0],{recordType:'archive',spreadsheet:'',timezone:'',start:'',end:'',month:'2020-01',filename:'old.json',status:'Past',websiteState:'Planner only'});snapshot.archive.projection=copy(snapshot.projection);snapshot.source.digest=await registryDigest(snapshot.archive);
+ await h.owner.commit(snapshot,{expectedRevision:draftHead.revision});assert.equal((await h.get('/api/trips/example/roster')).status,404);
+ h.db.sqlite.exec("UPDATE registry_head SET mode='paused'");assert.equal((await h.get('/api/trips/example/roster')).status,503);
+ delete h.env.REGISTRY_D1;delete h.env.MANAGED_CONTENT_D1;delete h.env.PREFERENCES_D1;delete h.env.WEATHER_D1;assert.equal((await h.get('/api/trips/example/roster')).status,404);
+});
+journey('paused/missing managed authority never falls back and does not break result discovery',async h=>{
+ h.db.sqlite.exec("UPDATE managed_catalog_heads SET mode='paused'");assert.equal((await h.get('/api/trips/example/quiz?v=2&trip=example')).status,503);assert.equal((await h.get('/api/trips/example/content')).status,503);
+ assert.equal((await h.get('/api/sync/config?trip=example')).status,200);h.db.sqlite.exec('DELETE FROM managed_catalog_heads');assert.equal((await h.get('/api/trips/example/quiz?v=2&trip=example')).status,503);assert.equal(h.assets,0);assert.equal(h.google,0);
+});
+journey('paused Registry blocks active consumers without falling back to old asset identities',async h=>{
+ h.db.sqlite.exec("UPDATE registry_head SET mode='paused'");for(const path of ['/api/registry','/api/sync/config?trip=example','/api/trips/example/preferences?profile=alex','/api/trips/example/quiz?v=2&trip=example'])assert.equal((await h.get(path)).status,503);assert.equal(h.assets,0);assert.equal(h.google,0);
+});
+journey('preferences use preserved expense account graph with fixed-profile GET and revision-safe ACK',async h=>{
+ const url='/api/trips/example/preferences',before=copy(await h.resultStore.load('expenses',trip));
+ const read=await(await h.get(url+'?profile=alex')).json();assert.equal(read.ok,true);assert.equal(read.preferences,null);
+ const defaults={v:1,currency:'JPY',payer:'profile',basis:'person',network:'visa',rateMode:'card',fee:'0',fixedRates:{}},body={v:1,trip,profile:'alex',id:'test-defaults',revision:null,preferences:defaults};
+ const post=()=>h.request(url,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://travel.test'},body:JSON.stringify(body)});
+ const saved=await(await post()).json();assert.equal(saved.ok,true);assert.deepEqual(saved.preferences,defaults);assert.equal((await(await post()).json()).receipt.replayed,true);
+ assert.equal((await h.get(url+'?profile=unknown')).status,403);assert.equal((await h.get(url+'?profile=alex&extra=1')).status,400);assert.deepEqual(await h.resultStore.load('expenses',trip),before);
+});
+journey('result POST retains epoch2 and raw history through the D1-only managed router',async h=>{
+ const url='/api/trips/example/quiz',read=await(await h.get(url+'?v=2&trip=example')).json(),body={v:2,trip,player:'alex',quiz:'mixed',fingerprint:read.catalog[0].fingerprint,attempt:crypto.randomUUID(),revision:1,answers:Array.from({length:10},(_,i)=>i%4),submitted:10};
+ const saved=await(await h.request(url,{method:'POST',headers:{Origin:'https://travel.test'},body:JSON.stringify(body)})).json();assert.equal(saved.ok,true);assert.equal(saved.rows[0].best,10);assert.equal((await h.resultStore.load('quiz',trip)).state.resultsEpoch,2);assert.equal(h.google,0);
+ assert.equal((await h.request(url,{method:'POST',headers:{Origin:'https://other.test'},body:'{}'})).status,403);
+});
+journey('rate and weather GETs never enqueue jobs, call providers or create empty authority',async h=>{
+ const writes=h.db.batches.length,queries=h.db.queries.length;
+ const rate=await(await h.get('/api/rates?v=1&date=2026-12-07&from=JPY&provider=visa')).json();assert.equal(rate.rows.length,1);
+ const weather=await(await h.get('/api/trips/example/weather')).json();assert.deepEqual(weather,{v:1,trip,records:[]});
+ assert.equal(h.db.batches.length,writes);assert.equal(h.assets,0);assert.equal(h.google,0);assert(h.db.queries.length>queries);assert.equal(h.db.sqlite.prepare('SELECT count(*) n FROM weather_refresh').get().n,0);assert.equal(h.db.sqlite.prepare('SELECT count(*) n FROM managed_rate_requests').get().n,0);
+ assert.equal((await h.get('/api/rates?v=1&date=2026-12-07&from=JPY&provider=visa&private=true')).status,400);
+});
+journey('Registry-only stage replaces source roster without replacing source itinerary or reading a Sheet roster',async h=>{
+ delete h.env.MANAGED_CONTENT_D1;delete h.env.WEATHER_D1;
+ h.env.ASSETS.fetch=async()=>Response.json({sourceVerified:true,registry:[{key:trip,timezone:'Asia/Tokyo'}],trips:{[trip]:h.runtime}});
+ let calls=0;h.handler=createRuntime({catalogProvider:{load:async()=>{calls++;return copy(h.runtime);}}});
+ const app=createAppServices(h.db,h.env),composed=await app.composeRoster(trip,h.runtime);
+ assert.deepEqual(composed.sections.overview.participants.map(person=>person.name[0]),['Updated Bea','Updated Alex']);
+ assert.deepEqual(composed.days,h.runtime.days);assert.deepEqual(h.runtime.sections.overview.participants.map(person=>person.name[0]),['Alex','Bea']);
+ assert.equal((await(await h.get('/api/trips/example/quiz?v=2&trip=example')).json()).ok,true);assert.equal(calls,1);
+ assert.equal((await h.get('/api/trips/example/content')).status,404);
+});
+journey('weather lifecycle cannot outlive its Registry revision while managed payload verification yields',async h=>{
+ let reads=0;
+ h.db.beforeRead=sql=>{
+  if(sql.includes('FROM managed_catalog_heads')&&++reads===3)h.db.sqlite.exec('UPDATE registry_head SET revision=revision+1');
+ };
+ const response=await h.get('/api/trips/example/weather');assert.equal(reads,3);assert.equal(response.status,503);
+ assert.equal(h.db.sqlite.prepare('SELECT count(*) n FROM weather_refresh').get().n,0);
+});
+journey('private Registry source mount requires independent server secret before reading any source metadata',async h=>{
+ const path='/api/internal/registry/trips/example/website',reads=h.db.queries.length;
+ assert.equal((await h.get(path)).status,503);assert.equal(h.db.queries.length,reads);
+ h.env.REGISTRY_SOURCE_READ_TOKEN='f'.repeat(64);assert.equal((await h.get(path)).status,403);assert.equal(h.db.queries.length,reads);
+ const response=await h.request(path,{headers:{Authorization:'Bearer '+'f'.repeat(64)}}),body=await response.json();assert.equal(response.status,200);assert.equal(body.mode,'active');assert.equal(body.record.key,trip);assert.equal(body.route.workbook,'synthetic_book');assert.equal(response.headers.get('cache-control'),'private, no-store');
+ assert.equal((await h.request(path,{headers:{Authorization:'Bearer '+'f'.repeat(64),Origin:'https://travel.test'}})).status,403);
+ assert.equal((await h.request(path+'?token=secret',{headers:{Authorization:'Bearer '+'f'.repeat(64)}})).status,400);
+});
