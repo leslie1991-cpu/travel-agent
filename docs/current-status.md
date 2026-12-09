@@ -1,3 +1,31 @@
+## Bounded China snapshot rebuild — 9 December 2026
+
+Leslie explicitly requested deployment, followed by continued D1 migration.
+This candidate starts from verified production `d201da7f7edc945377f1792b70ba4d3ead3602bf`.
+Only this status record changes; application code, assets, Worker configuration and
+all executable files remain byte-identical to that production commit. The
+existing About-theme worktree and the separate broader migration branch remain
+preserved.
+
+The deployment purpose is to rebuild the initial static China snapshot from the
+current accepted Google feed, including the completed China itinerary and copy
+corrections. The normal live feed already serves that accepted content. The
+release owner must finish the private reference-only source transaction and
+confirm source stability before running a fresh public-source build or pushing
+this candidate. No booking reference or private evidence is included here.
+
+Local production regression and release-wrapper verification, fresh source/build
+checks, publication and actual deployed receipt remain pending when this record
+is created. This entry is not proof that publication has occurred. Root is the
+sole publisher and will verify the resulting build identity, affected routes,
+accepted source revisions and preserved existing D1 result services.
+
+The broader Registry, rosters, managed catalogs, preferences, weather, rates and
+PRISM finance expansion remains outside this deployment. Its activation requires
+its own reviewed initial executor, fresh source freeze and matched readers and
+configuration. Do not repeat completed result setup, imports, resets or source
+migrations. Continue that separate migration after the checked deployment.
+
 ## Active JP/CN all-results reset and UI cleanup — 8 December 2026
 
 Root owns this release from deployed3f81f2199863873a3084c51e929721532dea6955. Leslie explicitly requested clearing expenses, quiz results and lunch/dinner polls for Japan and China for cross-device/profile tests. Penang is excluded. Reset has not happened yet. D1 migration/activation is complete and must not be repeated.
