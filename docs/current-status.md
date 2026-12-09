@@ -1,3 +1,7 @@
+## Explicit checked production rebuild — 2026-12-09T06:16:11.595257+00:00
+
+User requests a deployment now. Rebuild from verified live ffccf48 only; executable/assets/config unchanged. China advisory has39operations at current digestda19d6f5; reconcile against newer accepted source, never replay stale before-values. Wider Registry/roster/catalog/rates/weather/preferences changes remain separate. This commit records the rebuild request; it is not deployment evidence. Preserve all existing D1results, generation3 and imported managed/rates data. Prior ffcc204regressions+releasewrapper and exact bundle/startup independently pass; same executable tree requires only proportional identity plus fresh source/privacy/build checks. No reset/setup/import replay.
+
 ## Managed runtime compatibility candidate — 9 December 2026
 
 Release owner prepared this isolated candidate from deployed62e8bc7, preserving production UI/assets and adding reviewed managed runtime/source consumers. Registry, managed catalog, preferences, rates, weather and job feature flags remain absent/inactive. Initial Registry/catalog/prepared climate data is loaded and independently read back in D1; that does not activate public consumers. Existing generation3 result services and later user entries stay protected; no reset/import repetition.
