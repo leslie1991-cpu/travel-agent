@@ -28,13 +28,20 @@ function matches(row,trip,e,active){
 }
 function signed(row){return {v:1,trip:row.trip,version:row.version,revision:row.provenance_revision,runtimeChecksum:row.provenance_runtime_checksum,source:{revision:row.provenance_source_revision,digest:row.provenance_source_digest},managed:{revision:row.provenance_managed_revision,digest:row.provenance_managed_digest},boundRegistryRevision:row.bound_registry_revision,feedRevision:row.feed_revision,checkedAt:row.checked_at,changedAt:row.changed_at};}
 function publicValue(row){return {v:1,trip:row.trip,version:row.version,catalogRevision:row.catalog_revision,registryRevision:row.registry_revision,provenanceRevision:row.provenance_revision,source:{revision:row.source_revision,digest:row.source_digest},managed:{revision:row.managed_revision,digest:row.managed_digest},feedRevision:row.feed_revision,checkedAt:row.checked_at,changedAt:row.changed_at};}
+async function verify(row){
+ check(row.provenance_revision===0&&row.provenance_runtime_checksum===row.runtime_checksum&&row.provenance_source_revision===row.source_revision&&row.provenance_source_digest===row.source_digest&&row.provenance_managed_revision===row.managed_revision&&row.provenance_managed_digest===row.managed_digest&&revision(row.bound_registry_revision)&&row.bound_registry_revision<=row.registry_revision,'catalog_provenance_unavailable');
+ provenanceValue({feedRevision:row.feed_revision,checkedAt:row.checked_at,changedAt:row.changed_at});check(hex(row.checksum)&&await managedCatalogDigest(signed(row))===row.checksum,'catalog_provenance_unavailable');
+}
+// Read-only verifier for an already captured trusted native snapshot. It does
+// not read, authorize or write; callers must perform a final coherent read after
+// this asynchronous signature check before accepting their own composition.
+export async function verifyCatalogProvenanceSnapshot(input,trip,expected){
+ const row=freeze(copy(input)),e=freeze(copy(expected));expectedValue(trip,e);
+ matches(row,trip,e,true);await verify(row);return publicValue(row);
+}
 export function createCatalogProvenance(db,{authorizeOwner,validateEvidence}={}){
  check(db?.prepare&&db?.batch&&typeof authorizeOwner==='function'&&typeof validateEvidence==='function');
  async function snapshot(trip){const result=await db.prepare(snapshotSQL).bind(trip).all();check(result?.success===true&&Array.isArray(result.results)&&result.results.length===1,'catalog_provenance_unavailable');return result.results[0];}
- async function verify(row){
- check(row.provenance_revision===0&&row.provenance_runtime_checksum===row.runtime_checksum&&row.provenance_source_revision===row.source_revision&&row.provenance_source_digest===row.source_digest&&row.provenance_managed_revision===row.managed_revision&&row.provenance_managed_digest===row.managed_digest&&revision(row.bound_registry_revision)&&row.bound_registry_revision<=row.registry_revision,'catalog_provenance_unavailable');
- provenanceValue({feedRevision:row.feed_revision,checkedAt:row.checked_at,changedAt:row.changed_at});check(hex(row.checksum)&&await managedCatalogDigest(signed(row))===row.checksum,'catalog_provenance_unavailable');
- }
  async function finalRead(trip,e,active,original){
   const latest=await snapshot(trip);matches(latest,trip,e,active);check(same(latest,original),'catalog_provenance_stale');
   // Final coherent query pairs provenance, catalog head and Registry revision.
