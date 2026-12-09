@@ -37,6 +37,37 @@ is blocked/full. Label this scope clearly. No cookies or new identity system.
 Choosing a prepared traveller name is self-identification, not authentication;
 this is a casual family poll, not verified identity or a secure ballot.
 
+## D1 meal-catalog cutover
+
+The worker-only `MEAL_CATALOG_D1=active` flag makes existing lunch and dinner
+result GETs and POSTs load their restaurant choices and participants from the
+verified native D1 managed catalog. It is independent of the global Registry,
+managed-content and quiz-catalog flags. The flag defaults to inactive and accepts
+only absent, `inactive` or `active`; adding implementation does not activate it.
+The existing discovery capability schema stays unchanged.
+
+Cold requests use the shared Registry, roster, managed-runtime/schema/privacy
+and source-provenance readers, then reread a single coherent native snapshot of
+catalog/version, Registry/archive and provenance after all asynchronous
+validation. A paused, missing, corrupt or drifting authority fails closed with
+no ASSETS, Google/feed/provider request or fallback, including stale ballot or
+unknown-player responses. No quiz bank is required to load meals.
+
+The reviewed Registry **website** route and current roster/source pins are
+required. Existing active `votes-lunch`/`votes-dinner` service rows, aliases and
+imported result heads still govern result access. Legacy Google lunch/dinner
+registration may be Disabled for a trip with a valid empty managed catalog;
+empty catalogs remain explicit empty catalogs and preserve historical rows.
+Bad or unavailable source is never converted into an empty ballot. The flag
+does not enable services, create result heads, reset results or change meals,
+options, fingerprints, request/ACK protocol, reset epochs or queue namespaces.
+When absent/inactive, the existing asset-pinned live catalog path is unchanged.
+
+Publication and activation require independent exact-commit review, fresh D1
+catalog/Registry/provenance/result preservation checks and actual cold read
+acceptance for all registered trips. Local real-SQLite saves are synthetic;
+implementation tests certify neither production activation nor a personal save.
+
 ## Legacy pre-cutover Google shared votes
 
 The following service/tab contracts describe existing Sheets-backed deployments

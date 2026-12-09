@@ -10,6 +10,7 @@ import {createRegistryStore} from './registry.mjs';
 import {createRegistrySource} from './registry-source.mjs';
 import {createRegistryOwnerService} from './registry-owner.mjs';
 import {createQuizCatalog,quizCatalogFlag} from './quiz-catalog.mjs';
+import {createMealCatalog,mealCatalogFlag} from './meal-catalog.mjs';
 
 const scopes={expenses:'expenses',quiz:'quiz',lunch:'votes-lunch',dinner:'votes-dinner'};
 const slug=value=>typeof value==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(value);
@@ -53,7 +54,7 @@ return async function handleRuntime(request,env){
  if(request.method!=='GET'&&request.method!=='POST')return denied('method_not_allowed',405);
  if(request.method==='POST'&&!writeOrigin(request))return denied('same_origin_required',403);
  try{
-  const quizOwned=quizCatalogFlag(env),quizCatalogPath=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/quiz-catalog$/);
+  const mealOwned=mealCatalogFlag(env),quizOwned=quizCatalogFlag(env),quizCatalogPath=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/quiz-catalog$/);
   if(quizCatalogPath){
    if(request.method!=='GET'||url.search||url.hash)return denied('invalid_request',400);
    if(!quizOwned)return denied('quiz_catalog_inactive',404);
@@ -98,9 +99,10 @@ return async function handleRuntime(request,env){
   if(!slug(trip))return denied('invalid_request',400);
   const extended=discovery&&url.searchParams.get('v')==='2';
   if(discovery&&(request.method!=='GET'||[...url.searchParams.keys()].sort().join(',')!==(extended?'trip,v':'trip')))return denied('invalid_request',400);
-  let entry,data,quizRuntime;
-  const quizRequest=quizOwned&&match?.[2]==='quiz';
+  let entry,data,quizRuntime,mealRuntime;
+  const quizRequest=quizOwned&&match?.[2]==='quiz',mealRequest=mealOwned&&['lunch','dinner'].includes(match?.[3]);
   if(quizRequest){const loaded=await createQuizCatalog(session(env)).load(trip);entry=loaded.entry;quizRuntime=loaded.runtime;}
+  else if(mealRequest){const loaded=await createMealCatalog(session(env)).load(trip);entry=loaded.entry;mealRuntime=loaded.runtime;}
   else if(app?.flags.REGISTRY_D1){const kind=match?.[3]||match?.[2];entry=await app.entry(trip,['quiz','lunch','dinner'].includes(kind)?kind:'website');}
   else{const content=await catalog(request,env);entry=content.registry.find(item=>item.key===trip);data=Object.hasOwn(content.trips,trip)?content.trips[trip]:null;if(!data)return denied('unknown_trip',404);}
   if(!entry)return denied('unknown_trip',404);
@@ -129,6 +131,7 @@ return async function handleRuntime(request,env){
   if(!await store.load(scope,trip))return denied('migration_incomplete');
   let current;
   if(quizRequest)current=quizRuntime;
+  else if(mealRequest)current=mealRuntime;
   else if(app?.flags.MANAGED_CONTENT_D1)current=await app.load(trip);
   else{
    if(!data){const content=await catalog(request,env);data=Object.hasOwn(content.trips,trip)?content.trips[trip]:null;if(!data)throw Error('catalog_unavailable');}
@@ -142,7 +145,7 @@ return async function handleRuntime(request,env){
    return handleVotes(request.clone(),{trip,meal:feature,store,config});
   };
   let response=await execute();
-  if(feature!=='expenses'&&!quizRequest&&!app?.flags.MANAGED_CONTENT_D1&&data.sections?.overview?.dataFeed){
+  if(feature!=='expenses'&&!quizRequest&&!mealRequest&&!app?.flags.MANAGED_CONTENT_D1&&data.sections?.overview?.dataFeed){
    const reply=await response.clone().json();
    if(reply.ok===false&&['source_changed','unknown_player_or_quiz','unknown_player_or_dinner','unknown_choice'].includes(reply.error)){
     current=await catalogProvider.load(data,{trip,force:true});if(app?.flags.REGISTRY_D1)current=await app.composeRoster(trip,current);response=await execute();
