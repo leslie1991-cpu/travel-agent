@@ -9,7 +9,7 @@ import {createRegistryOwnerService} from '../worker/registry-owner.mjs';
 import {createD1Store} from '../worker/d1-store.mjs';
 import {createRuntime} from '../worker/index.mjs';
 const require=createRequire(import.meta.url),source=require('../scripts/managed-registry-source.cjs');
-const {fixture:archive,makeIntent,makeRouteIntent,routeDigest,verifiedAt}=require('./test-registry-owner-updates.cjs');
+const {fixture:archive,makeIntent,makeRouteIntent,makeBoundsIntent,routeDigest,verifiedAt}=require('./test-registry-owner-updates.cjs');
 const {digest}=require('../scripts/itinerary-diff.cjs');
 const secret='ab'.repeat(32),administrator='admin@example.test',now=()=>Date.parse(verifiedAt);
 async function fixture({active=true}={}){
@@ -103,3 +103,106 @@ test('reviewed route refuses to acknowledge a head that changes after successful
  const head=await h.store.status(),saved=(await h.owner.readArchiveSnapshot({revision:head.snapshotRevision})).snapshot;
  assert.deepEqual(saved.projection.routes[0],makeRouteIntent(h.snapshot).afterRoute);
 }));
+
+// Bounds service and private router journeys use synthetic source only.
+function boundsRequest(h,input,headers={}){return new Request('https://travel.test/api/internal/registry/owner/trip-bounds',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',...headers},body:JSON.stringify(input??{v:1,expectedRevision:1,intent:makeBoundsIntent(h.snapshot)})});}
+async function savedSnapshot(h){const head=await h.store.status();return (await h.owner.readArchiveSnapshot({revision:head.snapshotRevision})).snapshot;}
+test('trusted bounds service appends one reviewed operation and preserves original captures, memberships and real results',async()=>{
+ for(const utc of [false,true])await journey(async h=>{
+  const before=await h.results.load('quiz','example'),intent=makeBoundsIntent(h.snapshot,{utc}),input={v:1,expectedRevision:1,intent};
+  const first=await json(await h.service.tripBounds(boundsRequest(h,input)));assert.equal(first.replayed,false);assert.equal(first.revision,2);assert.deepEqual(first.trip,intent.afterTrip);
+  assert.deepEqual(Object.keys(first).sort(),['mode','ok','receipt','replayed','revision','sourceDigest','trip','v']);
+  const saved=await savedSnapshot(h);assert.equal(first.sourceDigest,saved.source.digest);assert.deepEqual(saved.archive.registry,h.snapshot.archive.registry);assert.deepEqual(saved.archive.participants,h.snapshot.archive.participants);
+  assert.deepEqual(saved.projection,{...h.snapshot.projection,trips:[intent.afterTrip,...h.snapshot.projection.trips.slice(1)]});assert.deepEqual(await h.results.load('quiz','example'),before);
+ });
+});
+test('bounds immutable retries preserve interleaved route and draft operations and return latest trip dates',async()=>journey(async h=>{
+ const intent=makeBoundsIntent(h.snapshot),input={v:1,expectedRevision:1,intent},first=await json(await h.service.tripBounds(boundsRequest(h,input)));
+ let snapshot=await savedSnapshot(h);const route=makeRouteIntent(snapshot);await json(await h.service.reviewedRoute(routeRequest(h,{v:1,expectedRevision:2,intent:route})));
+ snapshot=await savedSnapshot(h);await json(await h.post({expectedRevision:3,intent:makeIntent(snapshot)}));
+ snapshot=await savedSnapshot(h);const next=makeBoundsIntent(snapshot,{end:'2026-12-28',attempt:'synthetic-bounds-attempt-0002'});await json(await h.service.tripBounds(boundsRequest(h,{v:1,expectedRevision:4,intent:next})));
+ const saved=await savedSnapshot(h),writes=h.db.batches.length,retry=await json(await h.service.tripBounds(boundsRequest(h,input)));assert.equal(retry.replayed,true);assert.deepEqual(retry.receipt,first.receipt);assert.equal(retry.revision,5);assert.deepEqual(retry.trip,next.afterTrip);assert.equal(h.db.batches.length,writes);assert.deepEqual(await savedSnapshot(h),saved);
+}));
+test('bounds authentication, method and body limits precede database access',async()=>journey(async h=>{
+ for(const headers of [{Authorization:''},{Authorization:'Bearer '+'f'.repeat(64)},{Origin:'https://travel.test'},{'Sec-Fetch-Site':'same-origin'}]){const reads=h.db.queries.length;await json(await h.service.tripBounds(boundsRequest(h,undefined,headers)),403);assert.equal(h.db.queries.length,reads);}
+ const reads=h.db.queries.length;await json(await h.service.tripBounds(h.request()),405);assert.equal(h.db.queries.length,reads);
+ for(const options of [{},{secret,administrator:'INVALID'},{secret:'a'.repeat(63),administrator}]){const n=h.db.queries.length;await json(await createRegistryOwnerService(h.db,options).tripBounds(boundsRequest(h)),503);assert.equal(h.db.queries.length,n);}
+ for(const [body,status]of [['{',400],['x'.repeat(131073),413]]){const n=h.db.queries.length;await json(await h.service.tripBounds(new Request(boundsRequest(h),{body})),status);assert.equal(h.db.queries.length,n);}
+ const n=h.db.queries.length;await json(await h.service.tripBounds(boundsRequest(h,undefined,{'Content-Type':'text/plain'})),400);assert.equal(h.db.queries.length,n);
+}));
+test('bounds stale versions, changed metadata and review/source evidence reject without writes',async()=>journey(async h=>{
+ const good=makeBoundsIntent(h.snapshot);
+ const mutations=[v=>v.binding.administrator='other@example.test',v=>v.binding.registry='synthetic_other_registry_0001',v=>v.afterTrip.name='Not a date edit',v=>v.afterTrip.timezone='UTC',v=>v.review.beforeSourceDigest='0'.repeat(64),v=>v.review.afterProjectionDigest='0'.repeat(64),v=>v.review.reviewOwner='other@example.test',v=>v.utcBounds={before:{start:'invented',endExclusive:'invented'},after:{start:'invented',endExclusive:'invented'}}];
+ const inputs=[{v:1,expectedRevision:0,intent:good},{v:1,expectedRevision:1,intent:good,extra:true},...mutations.map(m=>{const intent=structuredClone(good);m(intent);intent.requestDigest=routeDigest(intent);return{v:1,expectedRevision:1,intent};})];
+ for(const input of inputs){const writes=h.db.batches.length,response=await h.service.tripBounds(boundsRequest(h,input));assert.notEqual(response.status,200);assert.equal(h.db.batches.length,writes);assert.equal((await h.store.status()).revision,1);assert.deepEqual(await savedSnapshot(h),h.snapshot);const raw=await response.text();assert.equal(raw.includes(secret),false);assert.equal(raw.includes('other@example.test'),false);}
+ // A valid request must be renewed after any unrelated accepted journal entry.
+ await json(await h.service.reviewedRoute(routeRequest(h)));const writes=h.db.batches.length;await json(await h.service.tripBounds(boundsRequest(h,{v:1,expectedRevision:2,intent:good})),409);assert.equal(h.db.batches.length,writes);
+}));
+test('bounds uncertain response after actual CAS reconciles by exact retry without appending twice',async()=>journey(async h=>{
+ h.db.afterBatch=()=>{h.db.afterBatch=null;throw Error('Synthetic lost completion acknowledgement');};
+ await json(await h.service.tripBounds(boundsRequest(h)),503);assert.equal((await h.store.status()).revision,2);const saved=await savedSnapshot(h),writes=h.db.batches.length;
+ const retry=await json(await h.service.tripBounds(boundsRequest(h)));assert.equal(retry.replayed,true);assert.equal(retry.revision,2);assert.equal(h.db.batches.length,writes);assert.deepEqual(await savedSnapshot(h),saved);
+}));
+test('bounds prepared/paused states and post-CAS authority changes cannot receive a success acknowledgement',async()=>{
+ await journey(async h=>{const writes=h.db.batches.length;await json(await h.service.tripBounds(boundsRequest(h)),503);assert.equal(h.db.batches.length,writes);},{active:false});
+ await journey(async h=>{await h.owner.transition({from:'active',to:'paused',expectedRevision:1});const writes=h.db.batches.length;await json(await h.service.tripBounds(boundsRequest(h)),503);assert.equal(h.db.batches.length,writes);});
+ await journey(async h=>{h.db.afterBatch=()=>{h.db.afterBatch=null;h.db.sqlite.exec("UPDATE registry_head SET mode='paused',revision=revision+1");};await json(await h.service.tripBounds(boundsRequest(h)),503);assert.equal((await h.store.status()).mode,'paused');assert.equal((await savedSnapshot(h)).projection.trips[0].end,'2026-12-27');});
+});
+test('bounds router requires its own credential and keeps read, route and draft privileges isolated',async()=>journey(async h=>{
+ const boundsSecret='12'.repeat(32),routeSecret='34'.repeat(32),readSecret='56'.repeat(32),runtime=createRuntime();
+ const env={REGISTRY_D1:'active',TRAVEL_DB:h.db,REGISTRY_BOUNDS_TOKEN:boundsSecret,REGISTRY_ROUTE_TOKEN:routeSecret,REGISTRY_OWNER_TOKEN:secret,REGISTRY_SOURCE_READ_TOKEN:readSecret,REGISTRY_OWNER_ADMINISTRATOR:administrator};
+ const request=token=>boundsRequest(h,undefined,{Authorization:'Bearer '+token});
+ for(const token of [secret,routeSecret,readSecret]){const reads=h.db.queries.length;await json(await runtime(request(token),env),403);assert.equal(h.db.queries.length,reads);}
+ for(const target of [h.request(),h.request('POST',{v:1,expectedRevision:1,intent:h.intent}),routeRequest(h)]){target.headers.set('Authorization','Bearer '+boundsSecret);const reads=h.db.queries.length;await json(await runtime(target,env),403);assert.equal(h.db.queries.length,reads);}
+ for(const value of [undefined,secret,routeSecret,readSecret]){env.REGISTRY_BOUNDS_TOKEN=value;const reads=h.db.queries.length;assert.equal((await runtime(request(value||boundsSecret),env)).status,503);assert.equal(h.db.queries.length,reads);}
+ env.REGISTRY_BOUNDS_TOKEN=boundsSecret;env.REGISTRY_D1='inactive';let reads=h.db.queries.length;assert.equal((await runtime(request(boundsSecret),env)).status,503);assert.equal(h.db.queries.length,reads);
+ env.REGISTRY_D1='active';const first=await json(await runtime(request(boundsSecret),env));assert.equal(first.replayed,false);assert.deepEqual(first.trip,makeBoundsIntent(h.snapshot).afterTrip);
+ const writes=h.db.batches.length,retry=await json(await runtime(request(boundsSecret),env));assert.equal(retry.replayed,true);assert.equal(h.db.batches.length,writes);
+}));
+
+
+function migrationEnv(h,patch={}){return{REGISTRY_D1:'inactive',REGISTRY_OWNER_MIGRATIONS:'active',TRAVEL_DB:h.db,REGISTRY_ROUTE_TOKEN:'34'.repeat(32),REGISTRY_BOUNDS_TOKEN:'12'.repeat(32),REGISTRY_OWNER_TOKEN:secret,REGISTRY_SOURCE_READ_TOKEN:'56'.repeat(32),REGISTRY_OWNER_ADMINISTRATOR:administrator,...patch};}
+function migrationRequest(h,kind,input,token){return kind==='bounds'?boundsRequest(h,input,{Authorization:'Bearer '+token}):routeRequest(h,input,token);}
+test('narrow migration flag performs SQLite bounds and route CAS while global consumers remain off, preserving later retries and results',async()=>journey(async h=>{
+ const runtime=createRuntime(),env=migrationEnv(h),before=await h.results.load('quiz','example');
+ const bounds=makeBoundsIntent(h.snapshot),boundsInput={v:1,expectedRevision:1,intent:bounds};
+ const first=await json(await runtime(migrationRequest(h,'bounds',boundsInput,env.REGISTRY_BOUNDS_TOKEN),env));assert.equal(first.replayed,false);assert.equal(first.revision,2);
+ let snapshot=await savedSnapshot(h);const route=makeRouteIntent(snapshot),routeInput={v:1,expectedRevision:2,intent:route};
+ const routed=await json(await runtime(migrationRequest(h,'route',routeInput,env.REGISTRY_ROUTE_TOKEN),env));assert.equal(routed.replayed,false);assert.deepEqual(routed.route,route.afterRoute);
+ snapshot=await savedSnapshot(h);const later=makeBoundsIntent(snapshot,{end:'2026-12-28',attempt:'synthetic-narrow-bounds-0002'});
+ await json(await runtime(migrationRequest(h,'bounds',{v:1,expectedRevision:3,intent:later},env.REGISTRY_BOUNDS_TOKEN),env));
+ const saved=await savedSnapshot(h),writes=h.db.batches.length;
+ const retriedBounds=await json(await runtime(migrationRequest(h,'bounds',boundsInput,env.REGISTRY_BOUNDS_TOKEN),env));assert.equal(retriedBounds.replayed,true);assert.deepEqual(retriedBounds.receipt,first.receipt);assert.deepEqual(retriedBounds.trip,later.afterTrip);assert.equal(retriedBounds.revision,4);
+ const retriedRoute=await json(await runtime(migrationRequest(h,'route',routeInput,env.REGISTRY_ROUTE_TOKEN),env));assert.equal(retriedRoute.replayed,true);assert.deepEqual(retriedRoute.receipt,routed.receipt);assert.deepEqual(retriedRoute.route,route.afterRoute);assert.equal(h.db.batches.length,writes);
+ assert.deepEqual(saved.archive.registry,h.snapshot.archive.registry);assert.deepEqual(saved.archive.participants,h.snapshot.archive.participants);assert.deepEqual(saved.projection.memberships,h.snapshot.projection.memberships);assert.deepEqual(await savedSnapshot(h),saved);assert.deepEqual(await h.results.load('quiz','example'),before);assert.equal(env.REGISTRY_D1,'inactive');
+}));
+test('narrow owner flag never enables public discovery, roster, source reads or new-trip paths',async()=>journey(async h=>{
+ const runtime=createRuntime(),env=migrationEnv(h);
+ for(const [path,status]of [['/api/registry',404],['/api/trips/example/roster',404],['/api/internal/registry/metadata',503],['/api/internal/registry/catalog',503],['/api/internal/registry/trips/example/website',503],['/api/internal/registry/drafts/draft',503]]){
+  const reads=h.db.queries.length,writes=h.db.batches.length,response=await runtime(new Request('https://travel.test'+path,{headers:{Authorization:'Bearer '+env.REGISTRY_SOURCE_READ_TOKEN}}),env);assert.equal(response.status,status,path);assert.equal(response.headers.get('access-control-allow-origin'),null);assert.equal(h.db.queries.length,reads,path);assert.equal(h.db.batches.length,writes,path);
+ }
+ for(const request of [h.request(),h.request('POST',{v:1,expectedRevision:1,intent:h.intent})]){const reads=h.db.queries.length;assert.equal((await runtime(request,env)).status,503);assert.equal(h.db.queries.length,reads);}
+}));
+test('narrow migration switch must be exactly active and route credentials remain isolated before SQL',async()=>journey(async h=>{
+ const runtime=createRuntime(),env=migrationEnv(h);
+ for(const value of [undefined,'inactive','invalid',true])for(const kind of ['route','bounds']){const testEnv={...env,REGISTRY_OWNER_MIGRATIONS:value},token=kind==='route'?env.REGISTRY_ROUTE_TOKEN:env.REGISTRY_BOUNDS_TOKEN,reads=h.db.queries.length;assert.equal((await runtime(migrationRequest(h,kind,undefined,token),testEnv)).status,503);assert.equal(h.db.queries.length,reads);}
+ for(const kind of ['route','bounds']){const field=kind==='route'?'REGISTRY_ROUTE_TOKEN':'REGISTRY_BOUNDS_TOKEN',token=env[field];
+  for(const other of [env.REGISTRY_OWNER_TOKEN,env.REGISTRY_SOURCE_READ_TOKEN,env[kind==='route'?'REGISTRY_BOUNDS_TOKEN':'REGISTRY_ROUTE_TOKEN']]){const reads=h.db.queries.length;assert.equal((await runtime(migrationRequest(h,kind,undefined,other),env)).status,403);assert.equal(h.db.queries.length,reads);}
+  for(const value of [undefined,'a'.repeat(63),env.REGISTRY_OWNER_TOKEN,env.REGISTRY_SOURCE_READ_TOKEN,env[kind==='route'?'REGISTRY_BOUNDS_TOKEN':'REGISTRY_ROUTE_TOKEN']]){const reads=h.db.queries.length;assert.equal((await runtime(migrationRequest(h,kind,undefined,value||token),{...env,[field]:value})).status,503);assert.equal(h.db.queries.length,reads);}
+  for(const headers of [{Origin:'https://travel.test'},{'Sec-Fetch-Site':'same-origin'}]){const request=migrationRequest(h,kind,undefined,token);for(const [name,value]of Object.entries(headers))request.headers.set(name,value);const reads=h.db.queries.length;assert.equal((await runtime(request,env)).status,403);assert.equal(h.db.queries.length,reads);}
+  const request=migrationRequest(h,kind,undefined,token),reads=h.db.queries.length;assert.equal((await runtime(new Request(request.url+'?token='+token,request),env)).status,400);assert.equal(h.db.queries.length,reads);
+ }
+}));
+test('narrow migration transport cannot activate prepared or paused authority',async()=>{
+ for(const active of [false,true])await journey(async h=>{if(active)await h.owner.transition({from:'active',to:'paused',expectedRevision:1});const mode=(await h.store.status()).mode,runtime=createRuntime(),env=migrationEnv(h),writes=h.db.batches.length;
+  for(const kind of ['route','bounds'])assert.equal((await runtime(migrationRequest(h,kind,undefined,env[kind==='route'?'REGISTRY_ROUTE_TOKEN':'REGISTRY_BOUNDS_TOKEN']),env)).status,503);
+  assert.equal((await h.store.status()).mode,mode);assert.equal(h.db.batches.length,writes);
+ },{active});
+});
+test('narrow migration router recovers exact lost CAS acknowledgements without duplicate writes or result changes',async()=>{
+ for(const kind of ['route','bounds'])await journey(async h=>{const runtime=createRuntime(),env=migrationEnv(h),token=env[kind==='route'?'REGISTRY_ROUTE_TOKEN':'REGISTRY_BOUNDS_TOKEN'],input={v:1,expectedRevision:1,intent:kind==='route'?makeRouteIntent(h.snapshot):makeBoundsIntent(h.snapshot)},before=await h.results.load('quiz','example');
+  h.db.afterBatch=()=>{h.db.afterBatch=null;throw Error('Synthetic lost CAS acknowledgement');};
+  assert.equal((await runtime(migrationRequest(h,kind,input,token),env)).status,503);assert.equal((await h.store.status()).revision,2);const saved=await savedSnapshot(h),writes=h.db.batches.length;
+  const retry=await json(await runtime(migrationRequest(h,kind,input,token),env));assert.equal(retry.replayed,true);assert.equal(retry.revision,2);assert.equal(h.db.batches.length,writes);assert.deepEqual(await savedSnapshot(h),saved);assert.deepEqual(await h.results.load('quiz','example'),before);
+ });
+});

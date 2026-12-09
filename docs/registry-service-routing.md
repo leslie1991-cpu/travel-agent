@@ -240,15 +240,29 @@ services are already separate D1 ledgers. Do not reset them, reopen their legacy
 writers or import old results while activating this expansion. Registry and
 Participants Sheets are retained as archives, not deleted.
 
-The private Worker owner surface has two separate credentials. The existing
+The private Worker owner surface has separate credentials. The existing
 authenticated new-trip workflow uses `REGISTRY_OWNER_TOKEN` for
 `/api/internal/registry/owner/new-trip-context` and `new-trip-draft`.
 Reviewed source migrations use a distinct `REGISTRY_ROUTE_TOKEN` for
-`POST /api/internal/registry/owner/reviewed-route`. Neither credential may be the
-source-read credential, and the route credential cannot invoke new-trip writes.
+`POST /api/internal/registry/owner/reviewed-route`. Reviewed date-bound updates
+use `REGISTRY_BOUNDS_TOKEN` for `POST /api/internal/registry/owner/trip-bounds`.
+All three write credentials must differ from each other and the source-read
+credential; each write credential permits only its own operation family.
 Browser origins, query credentials and anonymous owner requests are rejected.
-These endpoints require an already active Registry; they never prepare or
-activate an authority themselves.
+
+`REGISTRY_OWNER_MIGRATIONS=active` permits only the reviewed-route and trip-bounds
+endpoints while the broad `REGISTRY_D1` consumer switch remains off. The existing
+`REGISTRY_OWNER_ADMINISTRATOR` must identify the reviewed source owner; the two
+migration credentials remain server-only. This narrow flag does not enable
+new-trip context/draft operations, Registry source reads, public discovery or
+other app consumers. Those retain their existing `REGISTRY_D1` gates. Both owner
+migration endpoints independently require an already active D1 Registry head and
+verified archive; they never prepare or activate an authority themselves. With the broad
+switch off, an inactive/missing migration flag fails closed. Unavailable authority
+or missing/shared credentials also fail closed. Existing global activation
+continues to permit the same owner paths.
+Code readiness does not establish configured secrets, flag activation or a
+published endpoint; the release owner verifies and records those separately.
 
 A reviewed-route request binds the exact expected revision, configured owner,
 trip/workbook, unchanged route fields, reviewed before/after manifest pins,
@@ -269,3 +283,17 @@ private state and marker. No cross-resource atomic transaction is implied.
 These local implementations do not establish installed Google code, configured
 credentials, migration activation or live acceptance. The release owner records
 those separately in [current status](current-status.md).
+
+The owner service's `tripBounds(request)` implements that narrow bounds route.
+It reuses the same server-only authentication and native Registry CAS, accepting
+only an exact reviewed date-bound intent through `appendTripBounds`. The intent
+binds the original trip, source/projection digests, private review and optional
+verified UTC bounds; names, membership, routes and original archives stay intact.
+Exact retries acknowledge the original operation and report the latest trip,
+preserving later journal entries. The code does not configure its credential,
+update Sheet dates, activate consumers or establish source parity. Browser
+origins are denied. Actual publication and a coordinated calendar/source transition
+remain required before this capability can change a trip's live dates. The
+initial-only Google source executor remains unchanged: protected feed acceptance,
+reviewed D1 route/bounds operations and exact read-backs are separate owner steps;
+a successful source batch must not be replayed to complete them.

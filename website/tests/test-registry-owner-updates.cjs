@@ -33,8 +33,98 @@ function journal(beforeManifest,afterManifest,{index=0,actor='e'.repeat(64),stat
  const record={v:2,kind:'structural-schedule',id:request.attempt,trip:'example',actor,requestHash:digest({request,actor}),createdAt:verifiedAt,request,operations:request.action.operations,inverse:[{id:'synthetic-stop',kind:'restore'}],undoOf:'',transition:{beforeSourceRevision:request.before,afterSourceRevision:'6'.repeat(64),beforeManifest,afterManifest,beforeDigest:'7'.repeat(64),afterDigest:'8'.repeat(64)},guards:[{table:'Plan',after:'9'.repeat(64)}]};
  return {...record,proof:digest(record),state};
 }
+function makeBoundsIntent(snapshot,{start,end,utc=false,attempt='synthetic-bounds-attempt-0001'}={}){
+ const beforeTrip=copy(snapshot.projection.trips[0]),afterTrip={...beforeTrip,start:start??beforeTrip.start,end:end??'2026-12-27'};
+ const derived=record=>({start:workbook.midnightUTC(record.start,record.timezone),endExclusive:workbook.midnightUTC(new Date(Date.parse(record.end+'T00:00:00Z')+86400000).toISOString().slice(0,10),record.timezone)});
+ const afterProjection=copy(snapshot.projection);afterProjection.trips[0]=afterTrip;
+ const value={attempt,binding:{administrator:'admin@example.test',registry:registryId},trip:beforeTrip.key,workbook:beforeTrip.spreadsheet,beforeTrip,afterTrip,utcBounds:utc?{before:derived(beforeTrip),after:derived(afterTrip)}:null,review:{v:1,trip:beforeTrip.key,workbook:beforeTrip.spreadsheet,beforeSourceDigest:snapshot.source.digest,beforeProjectionDigest:digest(snapshot.projection),afterProjectionDigest:digest(afterProjection),reviewOwner:'admin@example.test',reviewFile:'synthetic_bounds_review_0001',approvedAt:verifiedAt}};
+ value.requestDigest=routeDigest(value);return value;
+}
 function freeze(value){if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;}
 function run(){
+ test('reviewed date-only and UTC-backed bounds preserve all archive, roster, routes, profiles and stored statuses',()=>{
+  for(const utc of [false,true]){
+   const base=source.prepareRegistrySnapshot(fixture()),before=copy(base),input=makeBoundsIntent(base,{utc}),inputBefore=copy(input);freeze(base);freeze(input);
+   const result=owner.appendTripBounds(base,input,{verifiedAt});assert.equal(result.replayed,false);assert.deepEqual(base,before);assert.deepEqual(input,inputBefore);
+   assert.deepEqual(result.snapshot.archive.registry,before.archive.registry);assert.deepEqual(result.snapshot.archive.participants,before.archive.participants);
+   assert.deepEqual(result.snapshot.projection,{...before.projection,trips:[input.afterTrip,...before.projection.trips.slice(1)]});
+   assert.equal(result.snapshot.projection.trips[0].status,'Past');assert.equal(source.verifyRegistrySnapshot(result.snapshot),true);
+   assert.deepEqual(result.snapshot.archive.ownerUpdates.entries,[{kind:'trip-bounds',...input,verifiedAt}]);
+   assert.equal(result.receipt.beforeSourceDigest,base.source.digest);assert.equal(result.receipt.beforeTripDigest,digest(input.beforeTrip));assert.equal(result.receipt.afterTripDigest,digest(input.afterTrip));assert.equal(result.receipt.reviewDigest,digest(input.review));assert.equal(result.receipt.operationDigest,digest(result.snapshot.archive.ownerUpdates.entries[0]));
+   assert.deepEqual(owner.findTripBounds(result.snapshot,input),result.receipt);assert.equal(owner.findTripBounds(base,input),null);
+  }
+ });
+ test('bounds derive actual local midnights across DST and reject wrong inclusive or fixed-offset helpers',()=>{
+  const archive=fixture();for(const capture of [archive.registry.values,archive.registry.formulas]){
+   const row=capture.valueRanges.find(v=>v.range.startsWith("'Trips'")).values[1];row[3]='2027-03-13';row[4]='2027-03-14';row[11]='America/New_York';row[14]='2027-03-13T05:00:00Z';row[15]='2027-03-15T04:00:00Z';
+   capture.valueRanges.find(v=>v.range.startsWith("'Trip Registry'")).values[1][5]='America/New_York';
+  }
+  // The original formula-only compatibility projection remains formula-only.
+  archive.registry.formulas.valueRanges.find(v=>v.range.startsWith("'Trip Registry'")).values[1]=[sheet.compatibility['Trip Registry']];
+  const base=source.prepareRegistrySnapshot(archive),input=makeBoundsIntent(base,{end:'2027-03-15',utc:true});
+  assert.equal(input.utcBounds.before.endExclusive,'2027-03-15T04:00:00Z');assert.equal(input.utcBounds.after.endExclusive,'2027-03-16T04:00:00Z');assert.equal(source.verifyRegistrySnapshot(owner.appendTripBounds(base,input,{verifiedAt}).snapshot),true);
+  for(const value of ['2027-03-15T04:00:00Z','2027-03-16T05:00:00Z','2027-03-16T04:00:00.000Z']){const bad=copy(input);bad.utcBounds.after.endExclusive=value;bad.requestDigest=routeDigest(bad);assert.throws(()=>owner.appendTripBounds(base,bad,{verifiedAt}),/bounds_utc/);}
+ });
+ test('date-only bounds reject nonexistent local midnight rather than inventing an end-exclusive instant',()=>{
+  const archive=fixture();for(const capture of [archive.registry.values,archive.registry.formulas]){
+   const row=capture.valueRanges.find(v=>v.range.startsWith("'Trips'")).values[1];row[3]='2011-12-27';row[4]='2011-12-28';row[11]='Pacific/Apia';row[14]='2011-12-27T10:00:00Z';row[15]='2011-12-29T10:00:00Z';
+  }
+  archive.registry.values.valueRanges.find(v=>v.range.startsWith("'Trip Registry'")).values[1][5]='Pacific/Apia';
+  const base=source.prepareRegistrySnapshot(archive),input=makeBoundsIntent(base,{end:'2011-12-29'});assert.equal(input.utcBounds,null);
+  assert.throws(()=>owner.appendTripBounds(base,input,{verifiedAt}),/midnight/);
+ });
+ test('bounds reject unrelated trip, metadata, membership and timezone edits even with rehashed requests',()=>{
+  const base=source.prepareRegistrySnapshot(fixture()),input=makeBoundsIntent(base),before=copy(base);
+  for(const mutate of [v=>v.afterTrip.key='other',v=>v.afterTrip.code='OTHER',v=>v.afterTrip.name='Changed',v=>v.afterTrip.nameZh='改变',v=>v.afterTrip.status='Upcoming',v=>v.afterTrip.timezone='UTC',v=>v.afterTrip.recordType='archive',v=>v.afterTrip.spreadsheet='synthetic_other_workbook_0001',v=>v.afterTrip.filename='other.pdf',v=>v.afterTrip.flag='X',v=>v.afterTrip.month='2027-01',v=>v.afterTrip.websiteState='Not added',v=>v.afterTrip.participants=[],v=>v.memberships=[],v=>v.afterTrip=null,v=>v.afterTrip.start='2026-12-28',v=>v.afterTrip.end='2026-02-30',v=>v.afterTrip.end='2100-01-01',v=>v.afterTrip.end='',v=>v.afterTrip={...v.beforeTrip}]){
+   const bad=copy(input);mutate(bad);bad.requestDigest=routeDigest(bad);assert.throws(()=>owner.appendTripBounds(base,bad,{verifiedAt}));
+  }
+  assert.deepEqual(base,before);
+ });
+ test('bounds evidence rejects unknown fields, invalid review bindings and every stale or invented digest',()=>{
+  const base=source.prepareRegistrySnapshot(fixture()),input=makeBoundsIntent(base,{utc:true});
+  for(const mutate of [v=>v.review.beforeSourceDigest='0'.repeat(64),v=>v.review.beforeProjectionDigest='0'.repeat(64),v=>v.review.afterProjectionDigest='0'.repeat(64),v=>v.review.reviewOwner='other@example.test',v=>v.review.reviewFile='bad',v=>v.review.approvedAt='2026-12-08T07:01:01.000Z',v=>v.review.approvedAt='2026-02-30T00:00:00.000Z',v=>v.review.token='secret',v=>v.review.trip='other',v=>v.review.workbook='synthetic_other_workbook_0001',v=>v.review.v=2,v=>v.binding.registry='synthetic_other_registry_0001',v=>v.binding.administrator='other@example.test',v=>v.binding.role='owner',v=>v.trip='other',v=>v.workbook='synthetic_other_workbook_0001',v=>v.utcBounds.before.start='2026-12-25T00:00:00Z',v=>delete v.utcBounds.before,v=>v.utcBounds.after.extra=true,v=>v.utcBounds=[],v=>delete v.utcBounds]){
+   const bad=copy(input);mutate(bad);bad.requestDigest=routeDigest(bad);assert.throws(()=>owner.appendTripBounds(base,bad,{verifiedAt}));
+  }
+  const bad=copy(input);bad.requestDigest='0'.repeat(64);assert.throws(()=>owner.appendTripBounds(base,bad,{verifiedAt}),/request_digest/);
+  assert.throws(()=>owner.appendTripBounds(base,input,{verifiedAt:'invalid'}));
+ });
+ test('exact snapshot CAS requires renewal after unrelated drafts or routes; interleaved retries preserve all newer suffixes',()=>{
+  const base=source.prepareRegistrySnapshot(fixture()),input=makeBoundsIntent(base),draftInput=makeIntent(base),draft=owner.appendNewTripDraft(base,draftInput,{verifiedAt});
+  assert.throws(()=>owner.appendTripBounds(draft.snapshot,input,{verifiedAt}),/source_stale/);
+  const renewed=makeBoundsIntent(draft.snapshot),first=owner.appendTripBounds(draft.snapshot,renewed,{verifiedAt}),routeInput=makeRouteIntent(first.snapshot),routed=owner.appendReviewedRoute(first.snapshot,routeInput,{verifiedAt});
+  const secondInput=makeBoundsIntent(routed.snapshot,{end:'2026-12-28',attempt:'synthetic-bounds-attempt-0002'}),second=owner.appendTripBounds(routed.snapshot,secondInput,{verifiedAt});
+  const retry=owner.appendTripBounds(second.snapshot,renewed,{verifiedAt:'2036-01-01T00:00:00.000Z'});assert.equal(retry.replayed,true);assert.deepEqual(retry.snapshot,second.snapshot);assert.deepEqual(retry.receipt,first.receipt);assert.equal(second.receipt.index,3);
+  assert.deepEqual(owner.findNewTripDraft(second.snapshot,draftInput),draft.receipt);assert.deepEqual(owner.findReviewedRoute(second.snapshot,routeInput),routed.receipt);assert.deepEqual(second.snapshot.archive.ownerUpdates.entries.slice(0,3),routed.snapshot.archive.ownerUpdates.entries);
+  assert.throws(()=>owner.appendTripBounds(routed.snapshot,makeBoundsIntent(first.snapshot,{end:'2026-12-29',attempt:'synthetic-bounds-attempt-0003'}),{verifiedAt}),/source_stale/);
+ });
+ test('bounds retries and full replay reject changed attempts, reordered history, corruption or unproven after projections',()=>{
+  const base=source.prepareRegistrySnapshot(fixture()),input=makeBoundsIntent(base),first=owner.appendTripBounds(base,input,{verifiedAt});
+  const changed=copy(input);changed.review.reviewFile='synthetic_other_review_0001';changed.requestDigest=routeDigest(changed);assert.throws(()=>owner.appendTripBounds(first.snapshot,changed,{verifiedAt}),/attempt_conflict/);
+  const route=makeRouteIntent(base,{attempt:input.attempt});assert.throws(()=>owner.appendReviewedRoute(first.snapshot,route,{verifiedAt}),/attempt_conflict/);const routed=owner.appendReviewedRoute(base,route,{verifiedAt});assert.throws(()=>owner.appendTripBounds(routed.snapshot,input,{verifiedAt}),/attempt_conflict/);
+  const draft=makeIntent(base,{attempt:input.attempt});assert.throws(()=>owner.appendNewTripDraft(first.snapshot,draft,{verifiedAt}));
+  const next=owner.appendTripBounds(first.snapshot,makeBoundsIntent(first.snapshot,{start:'2026-12-24',end:'2026-12-28',attempt:'synthetic-bounds-attempt-0002'}),{verifiedAt});
+  for(const mutate of [a=>a.ownerUpdates.entries.reverse(),a=>a.ownerUpdates.entries[0].afterTrip.end='2026-12-29',a=>a.ownerUpdates.entries[0].verifiedAt='invalid',a=>a.ownerUpdates.entries.push(copy(a.ownerUpdates.entries[0])),a=>a.ownerUpdates.entries[0].kind='trip-replace']){const bad=copy(next.snapshot.archive);mutate(bad);assert.throws(()=>source.prepareRegistrySnapshot(bad));}
+  const fake=copy(next.snapshot);fake.projection.memberships[0].participation='planned';assert.throws(()=>owner.findTripBounds(fake,input));
+ });
+ test('bounds and finance journals compose sequentially while stale proposals cannot overwrite the newer provider',()=>{
+  const {baseline,makeFinanceIntent}=require('./test-registry-finance-provider.cjs'),base=baseline(),oldBounds=makeBoundsIntent(base),finInput=makeFinanceIntent(base),fin=owner.appendFinanceProvider(base,finInput,{verifiedAt});
+  assert.throws(()=>owner.appendTripBounds(fin.snapshot,oldBounds,{verifiedAt}),/source_stale/);
+  const input=makeBoundsIntent(fin.snapshot),bounds=owner.appendTripBounds(fin.snapshot,input,{verifiedAt});assert.equal(bounds.snapshot.projection.routes[0].finance.provider,'prism');assert.deepEqual(owner.findFinanceProvider(bounds.snapshot,finInput),fin.receipt);assert.deepEqual(bounds.snapshot.archive.ownerUpdates.entries[0],fin.snapshot.archive.ownerUpdates.entries[0]);
+  const reverseBounds=owner.appendTripBounds(base,oldBounds,{verifiedAt}),reverse=owner.appendFinanceProvider(reverseBounds.snapshot,makeFinanceIntent(reverseBounds.snapshot),{verifiedAt});assert.deepEqual(owner.findTripBounds(reverse.snapshot,oldBounds),reverseBounds.receipt);assert.deepEqual(reverse.snapshot.projection.trips,bounds.snapshot.projection.trips);
+  const conflicting=makeFinanceIntent(base,{attempt:oldBounds.attempt});assert.throws(()=>owner.appendFinanceProvider(reverseBounds.snapshot,conflicting,{verifiedAt}),/attempt_conflict/);
+ });
+ test('native RegistryOwner CAS stores bounded revisions, preserves suffix and refuses stale concurrent writes',async()=>{
+  const {createMockD1}=await import('./helpers/mock-d1.mjs'),{createRegistryOwner}=await import('../worker/registry.mjs'),fs=require('node:fs'),path=require('node:path');
+  const db=createMockD1();try{
+   db.sqlite.exec(fs.readFileSync(path.join(__dirname,'../worker/migrations/0007_registry.sql'),'utf8'));
+   const store=createRegistryOwner(db,{authorizeOwner:async()=>true,validateSnapshot:source.verifyRegistrySnapshot}),base=source.prepareRegistrySnapshot(fixture());
+   await store.prepare(base,{expectedRevision:null});await store.transition({from:'prepared',to:'active',expectedRevision:0});
+   const changed=owner.appendTripBounds(base,makeBoundsIntent(base,{utc:true}),{verifiedAt});await store.commit(changed.snapshot,{expectedRevision:1});
+   assert.deepEqual((await store.readArchiveSnapshot({revision:2})).snapshot,changed.snapshot);
+   const newer=owner.appendTripBounds(changed.snapshot,makeBoundsIntent(changed.snapshot,{end:'2026-12-28',attempt:'synthetic-bounds-attempt-0002'}),{verifiedAt});await store.commit(newer.snapshot,{expectedRevision:2});
+   await assert.rejects(()=>store.commit(changed.snapshot,{expectedRevision:2}),/stale/);assert.deepEqual((await store.readArchiveSnapshot({revision:3})).snapshot,newer.snapshot);
+  }finally{db.close();}
+ });
  test('append preserves the full original capture, original statuses/order/routes and adds only one unrenderable draft/user/membership',()=>{
   const base=source.prepareRegistrySnapshot(fixture()),before=copy(base),input=makeIntent(base);freeze(base);freeze(input);const result=owner.appendNewTripDraft(base,input,{verifiedAt});
   assert.equal(result.replayed,false);assert.deepEqual(base,before);assert.deepEqual(result.snapshot.archive.registry,before.archive.registry);assert.deepEqual(result.snapshot.archive.participants,before.archive.participants);assert.deepEqual(result.snapshot.projection.routes,before.projection.routes);assert.deepEqual(result.snapshot.projection.media,before.projection.media);
@@ -141,4 +231,4 @@ function run(){
   assert.deepEqual(first.snapshot.archive.registry,base.archive.registry);assert.deepEqual(first.snapshot.archive.participants,base.archive.participants);
  });
 }
-module.exports={fixture,makeIntent,makeRouteIntent,routeDigest,verifiedAt};if(require.main===module)run();
+module.exports={makeBoundsIntent,fixture,makeIntent,makeRouteIntent,routeDigest,verifiedAt};if(require.main===module)run();

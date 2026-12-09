@@ -60,13 +60,18 @@ return async function handleRuntime(request,env){
    if(!quizOwned)return denied('quiz_catalog_inactive',404);
    return json((await createQuizCatalog(session(env)).load(quizCatalogPath[1])).catalog);
   }
-  const registryOwner=url.pathname.match(/^\/api\/internal\/registry\/owner\/(new-trip-context|new-trip-draft|reviewed-route)$/);
+  const registryOwner=url.pathname.match(/^\/api\/internal\/registry\/owner\/(new-trip-context|new-trip-draft|reviewed-route|trip-bounds)$/);
   if(registryOwner){
-   if(env.REGISTRY_D1!=='active')return denied('registry_owner_inactive');
-   const isRoute=registryOwner[1]==='reviewed-route',secret=isRoute?env.REGISTRY_ROUTE_TOKEN:env.REGISTRY_OWNER_TOKEN;
-   if(secret&&(secret===env.REGISTRY_SOURCE_READ_TOKEN||isRoute&&secret===env.REGISTRY_OWNER_TOKEN))return denied('registry_owner_not_configured');
+   const isRoute=registryOwner[1]==='reviewed-route',isBounds=registryOwner[1]==='trip-bounds';
+   // Source migrations can update the already-active D1 journal before public
+   // Registry consumers switch. This gate never enables draft creation or reads.
+   const migrationEnabled=(isRoute||isBounds)&&env.REGISTRY_OWNER_MIGRATIONS==='active';
+   if(env.REGISTRY_D1!=='active'&&!migrationEnabled)return denied('registry_owner_inactive');
+   const credentials={owner:env.REGISTRY_OWNER_TOKEN,route:env.REGISTRY_ROUTE_TOKEN,bounds:env.REGISTRY_BOUNDS_TOKEN,read:env.REGISTRY_SOURCE_READ_TOKEN};
+   const role=isRoute?'route':isBounds?'bounds':'owner',secret=credentials[role];
+   if(secret&&Object.entries(credentials).some(([key,value])=>key!==role&&value===secret))return denied('registry_owner_not_configured');
    const service=createRegistryOwnerService(session(env),{secret,administrator:env.REGISTRY_OWNER_ADMINISTRATOR});
-   return await(isRoute?service.reviewedRoute(request):registryOwner[1]==='new-trip-context'?service.context(request):service.draft(request));
+   return await(isRoute?service.reviewedRoute(request):isBounds?service.tripBounds(request):registryOwner[1]==='new-trip-context'?service.context(request):service.draft(request));
   }
   const registrySource=url.pathname.match(/^\/api\/internal\/registry\/(metadata|catalog|trips\/([a-z][a-z0-9-]{0,79})\/(website|quiz|dinner|lunch))$/);
   const registryDraft=url.pathname.match(/^\/api\/internal\/registry\/drafts\/([a-z][a-z0-9-]{0,79})$/);

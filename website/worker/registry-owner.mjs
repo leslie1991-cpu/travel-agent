@@ -1,4 +1,4 @@
-// Server-only transport for authenticated new-trip drafts and reviewed route pins.
+// Server-only transport for authenticated drafts, reviewed bounds and route pins.
 // No installation, workbook creation, activation or result writes occur here.
 import {createRegistryStore,createRegistryOwner} from './registry.mjs';
 import source from '../scripts/managed-registry-source.cjs';
@@ -58,6 +58,18 @@ export function createRegistryOwnerService(db,{secret,administrator,now=Date.now
    const after=await current();let receipt;try{receipt=updates.findNewTripDraft(after.snapshot,input.intent);}catch{throw Error('registry_owner_conflict');}
    check(receipt&&JSON.stringify(receipt)===JSON.stringify(prepared.receipt),'registry_owner_conflict');
    return finish({v:1,ok:true,mode:'active',revision:after.head.revision,sourceDigest:after.snapshot.source.digest,receipt,replayed:prepared.replayed},after.head);
+  }),
+  tripBounds:request=>execute(request,'POST',async()=>{
+   const input=await body(request);check(exact(input,['v','expectedRevision','intent'])&&input.v===1&&integer(input.expectedRevision),'registry_owner_invalid');
+   const {head,snapshot}=await current();check(input.intent?.binding?.administrator===administrator&&input.intent?.binding?.registry===snapshot.source.registryId,'registry_owner_denied');
+   let prepared;try{prepared=updates.appendTripBounds(snapshot,input.intent,{verifiedAt:new Date(now()).toISOString()});}catch{throw Error('registry_owner_conflict');}
+   if(!prepared.replayed){check(head.revision===input.expectedRevision,'registry_owner_stale');await owner.commit(prepared.snapshot,{expectedRevision:head.revision,context:authorized});}
+   const after=await current();let receipt;try{receipt=updates.findTripBounds(after.snapshot,input.intent);}catch{throw Error('registry_owner_conflict');}
+   check(receipt&&JSON.stringify(receipt)===JSON.stringify(prepared.receipt),'registry_owner_conflict');
+   const trip=after.snapshot.projection.trips.find(value=>value.key===input.intent.trip);check(trip,'registry_owner_conflict');
+   // Exact retry acknowledges its immutable operation while reporting the latest
+   // accepted bounds; it never restores an older date or Registry suffix.
+   return finish({v:1,ok:true,mode:'active',revision:after.head.revision,sourceDigest:after.snapshot.source.digest,receipt,replayed:prepared.replayed,trip},after.head);
   }),
   reviewedRoute:request=>execute(request,'POST',async()=>{
    const input=await body(request);check(exact(input,['v','expectedRevision','intent'])&&input.v===1&&integer(input.expectedRevision),'registry_owner_invalid');
