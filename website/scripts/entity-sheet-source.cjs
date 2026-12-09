@@ -13,13 +13,24 @@ function config(value,workbook,registry){
  if(value.finance!==null){exact(value.finance,['sheet','cell',...(Object.hasOwn(value.finance??{},'provider')?['provider']:[])]);assert.ok(title(value.finance.sheet)&&typeof value.finance.cell==='string'&&/^[A-Z]{1,3}[1-9]\d*$/.test(value.finance.cell),'Invalid finance binding');if(Object.hasOwn(value.finance,'provider'))assert.equal(value.finance.provider,'prism','Unsupported finance provider');}
  return value;
 }
-function compile(packet){
+function compilePhysical(packet){
  exact(packet,['sourceFormat','manifest','tables','sharedProfiles','linkedFinance',...(packet.scheduling===undefined?[]:['scheduling']),...(packet.registryAuthority===undefined?[]:['registryAuthority'])]);assert.equal(packet.sourceFormat,format,'Unsupported entity packet');
  if(packet.scheduling!==undefined)require('./entity-schedule-authority.cjs').validate(packet.scheduling,packet.manifest);
  if(!packet.manifest.finance)assert.equal(packet.linkedFinance,null,'Unexpected finance input');
  if(packet.registryAuthority!==undefined)assert.equal(packet.scheduling?.rootManifest??digest(packet.manifest),packet.registryAuthority.route?.manifestDigest,'D1 Registry reviewed source root differs');
  const tables=authorityTables(packet);
  return require('./workbook-normalized-reader.cjs').compile(packet.manifest,tables,{sharedProfiles:packet.sharedProfiles,...(packet.registryAuthority===undefined?{}:{registryAuthority:packet.registryAuthority}),...(packet.manifest.finance?{linkedFinance:packet.linkedFinance}:{})});
+}
+// Effective booking source is a read projection. Physical tables and manifests
+// remain intact for preservation and future reviewed scheduling roundtrips.
+function compile(packet,{includePublicFlightDetails=true}={}){
+ if(packet.bookingAuthority===undefined&&packet.bookingWorkbook===undefined)return compilePhysical(packet);
+ const {bookingAuthority,bookingWorkbook,...physical}=packet;
+ assert.ok(bookingAuthority&&typeof bookingWorkbook==='string','Booking authority and route workbook must be paired');
+ assert.equal(bookingAuthority.sourceBinding?.workbook,bookingWorkbook,'Booking source workbook differs from route');
+ const a=bookingAuthority,expected={trip:packet.manifest.trip,workbook:bookingWorkbook,revision:a.revision,version:a.version,bookingDigest:a.bookingDigest,publicDigest:a.publicDigest,digest:a.digest};
+ const result=require('./booking-source-authority.cjs').compose(physical,a,{expected,includePublicFlightDetails});
+ return {...result.effective,physical:result.physical,bookingAuthority:result.authority};
 }
 // Projection only: callers retain their existing manifest authorization boundary.
 function authorityTables(packet){
@@ -32,7 +43,8 @@ function authorityTables(packet){
  }
  return tables;
 }
-async function load(route,{getRows,getRanges,getMetadata,getFinance=require('./prism-finance-source.cjs').request,trip,schedulingEditors,familyEditorHistoryTrips=[],registrySource}){
+async function load(route,{getRows,getRanges,getMetadata,getFinance=require('./prism-finance-source.cjs').request,trip,schedulingEditors,familyEditorHistoryTrips=[],registrySource,bookingSource}){
+ const acceptedBooking=bookingSource?await bookingSource.trip(trip,route.workbook):null;
  const reader=require('./workbook-normalized-reader.cjs'),manifestTable=await getRows(route.workbook,range(route.manifestSheet),'entity source layout','FORMATTED_VALUE');
  assert.ok(manifestTable.length<=1000,'Oversized entity layout');const manifest=reader.readManifest(manifestTable);assert.equal(manifest.trip,trip,'Wrong entity trip');let scheduling;
  if(digest(manifest)!==route.manifestDigest){
@@ -62,12 +74,14 @@ async function load(route,{getRows,getRanges,getMetadata,getFinance=require('./p
  let linkedFinance;if(route.finance?.provider==='prism')linkedFinance=require('./prism-finance-source.cjs').project(await getFinance(trip),trip);
  else if(route.finance){const values=await getRows(route.workbook,range(route.finance.sheet,route.finance.cell),'original finance export','FORMATTED_VALUE');assert.ok(values.length===1&&values[0].length===1&&typeof values[0][0]==='string','Invalid finance export');try{linkedFinance=JSON.parse(values[0][0]);}catch{throw Error('Malformed finance export; values were not logged');}}
  const packet={sourceFormat:format,manifest,tables,sharedProfiles,linkedFinance:linkedFinance??null,...(scheduling?{scheduling}:{}),...(registrySource?{registryAuthority:structuredClone(registrySource)}:{})};
+ if(acceptedBooking){packet.bookingAuthority=acceptedBooking;packet.bookingWorkbook=route.workbook;}
  const compiled=compile(packet);
  assert.equal(compiled.legacyRowsRead,false);
  if(scheduling){
   const latest=require('./entity-schedule-authority.cjs').history(await getRows(route.workbook,range('Schedule History','A:F'),'private scheduling history','UNFORMATTED_VALUE'));
   assert.deepEqual(latest,scheduling.records,'Scheduling changed during source read');assert.deepEqual(await getRows(route.workbook,range(route.manifestSheet),'entity source layout','FORMATTED_VALUE'),manifestTable,'Layout changed during source read');
  }
+ if(acceptedBooking)assert.deepEqual(await bookingSource.trip(trip,route.workbook),acceptedBooking,'Booking authority changed during source read');
  return packet;
 }
-module.exports={format,config,compile,load,range,authorityTables};
+module.exports={format,config,compile,compilePhysical,load,range,authorityTables};

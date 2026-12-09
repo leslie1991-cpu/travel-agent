@@ -44,6 +44,7 @@ function tableRead_(trip){
  return tableReadConfig_(trip,scheduling?scheduling.config:config,scheduling);
 }
 function tableReadConfig_(trip,config,scheduleContext,reviewedContext){
+ const booking=typeof tableBookingRead_==='function'?tableBookingRead_(trip,config.workbook):null;
  const authority=tableRegistryEnabled_()?tableRegistryAuthorityTrip_(trip,'website'):null;
  if(reviewedContext&&!authority)throw Error('table_registry_stale');
  if(authority){
@@ -65,10 +66,11 @@ function tableReadConfig_(trip,config,scheduleContext,reviewedContext){
   else{const result=Sheets.Spreadsheets.Values.batchGet(book,{ranges:[entityRange_(config.finance.sheet,config.finance.cell)],valueRenderOption:'FORMATTED_VALUE'});const cell=result.valueRanges?.[0]?.values?.[0]?.[0];if(typeof cell!=='string')throw Error('table_source_invalid');try{linkedFinance=JSON.parse(cell);}catch{throw Error('table_source_invalid');}}}
  else if(config.finance!==null)throw Error('table_source_invalid');
  if(authority)tableRegistryAuthorityCatalog_(authority.revision);
+ if(booking&&TableFeed.digest(tableBookingRead_(trip,config.workbook))!==TableFeed.digest(booking))throw Error('table_booking_stale');
  // The journal authorizes this read above; its current-only proof is not part
  // of source data. Persisting it would bind the next structural candidate to
  // its predecessor's pin and break subsequent saves/Undo and journal replay.
- return {v:2,sourceFormat:config.sourceFormat,trip,workbook:config.workbook,manifestDigest:config.manifestDigest,manifestTable,tabs,registryTrips:shared.Trips,sharedProfiles:{Users:shared.Users,'Profile media':shared['Profile media']},...(authority?{registryAuthority:authority,registryRoute:authority.route}:{}),...(linkedFinance===undefined?{}:{linkedFinance}),retrievedAt:new Date().toISOString()};
+ return {v:2,sourceFormat:config.sourceFormat,trip,workbook:config.workbook,manifestDigest:config.manifestDigest,manifestTable,tabs,registryTrips:shared.Trips,sharedProfiles:{Users:shared.Users,'Profile media':shared['Profile media']},...(authority?{registryAuthority:authority,registryRoute:authority.route}:{}),...(booking?{bookingAuthority:booking}:{}),...(linkedFinance===undefined?{}:{linkedFinance}),retrievedAt:new Date().toISOString()};
 }
 function tablePolicy_(){return PropertiesService.getScriptProperties().getProperty('TABLE_PUBLIC_FLIGHT_DETAILS')==='true';}
 function tableCatalog_(trip,book,kind){

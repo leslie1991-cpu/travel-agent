@@ -266,6 +266,8 @@ function editorImmediateEnabled_(props,trip) {
 }
 function editorImmediateGuard_(book) {
   const props=editorScheduleAccess_(book.trip);
+  const bookingMode=props.getProperty('TABLE_BOOKING_AUTHORITY');
+  if(bookingMode!==null&&bookingMode!==undefined&&bookingMode!==''&&bookingMode!=='sheets')throw Error('Booking authority scheduling requires reviewed dependency and Undo support; activation is pending');
   if(!editorImmediateEnabled_(props,book.trip)||props.getProperty('EDITOR_GRID_POLICY')!=='coordinator-only')throw new Error('Immediate scheduling is not activated; source coordination is required');
   if(book.trip==='demo'&&props.getProperty('EDITOR_IMMEDIATE_TRIPS')){
     if(typeof demoEnrollmentActivationGuard_!=='function')throw Error('Reviewed demo activation is required');

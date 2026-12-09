@@ -78,7 +78,10 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
   sources = require('./sheet-source-routing.json'), sourceMode = process.env.EMILIE_SOURCE_MODE || 'static',
   schedulingEditors = process.env.EMILIE_SCHEDULING_EDITORS ? JSON.parse(process.env.EMILIE_SCHEDULING_EDITORS) : undefined,
   familyEditorHistoryTrips = process.env.EMILIE_FAMILY_EDITOR_HISTORY_TRIPS ? JSON.parse(process.env.EMILIE_FAMILY_EDITOR_HISTORY_TRIPS) : [],
-  registrySourceToken=process.env.EMILIE_REGISTRY_SOURCE_READ_TOKEN } = {}) {
+  registrySourceToken=process.env.EMILIE_REGISTRY_SOURCE_READ_TOKEN,
+  bookingSourceMode=process.env.EMILIE_BOOKING_SOURCE_MODE||'sheets',bookingSourceToken=process.env.EMILIE_BOOKING_SOURCE_READ_TOKEN } = {}) {
+  assert.ok(['sheets','d1'].includes(bookingSourceMode),'Unknown booking source mode');
+  const bookingSource=bookingSourceMode==='d1'?require('./booking-source-client.cjs').createBookingSourceClient({token:bookingSourceToken,fetchImpl}):null;
   assert.ok(token, 'Set GOOGLE_SHEETS_ACCESS_TOKEN or pass a Sheets snapshot file');
   assert.ok(['static','registry','d1'].includes(sourceMode),'Unknown source-routing mode');
 
@@ -128,8 +131,9 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
   const itineraries = await Promise.all(readRegistry(registry).map(async ({ key, spreadsheet }) => {
     if(Object.hasOwn(sources,key)) {
       const entity=require('./entity-sheet-source.cjs'),route=entity.config(sources[key],spreadsheet,registrySpreadsheet);
-      return [key,await entity.load(route,{getRows,getRanges,getMetadata,getFinance:trip=>require('./prism-finance-source.cjs').request(trip,{fetchImpl}),trip:key,schedulingEditors,familyEditorHistoryTrips,...(d1Registry?{registrySource:sourceRouting.packets[key]}:{})})];
+      return [key,await entity.load(route,{getRows,getRanges,getMetadata,getFinance:trip=>require('./prism-finance-source.cjs').request(trip,{fetchImpl}),trip:key,schedulingEditors,familyEditorHistoryTrips,...(bookingSource?{bookingSource}:{}),...(d1Registry?{registrySource:sourceRouting.packets[key]}:{})})];
     }
+    assert.ok(!bookingSource,'D1 booking source requires reviewed entity routing');
     assert.equal(sourceMode,'static','Registered source cannot fall back to Website Data');
     const rows = await getRows(spreadsheet, "'Website Data'!A:AF", key + ' Website Data');
     return [key, rows];
