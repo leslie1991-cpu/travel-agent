@@ -1,3 +1,38 @@
+## China rebuild candidate after verified result reset — 9 December 2026, 03:44 UTC
+
+The reviewed China itinerary and copy corrections are live through the accepted
+source feed. Leslie explicitly authorized clearing existing test results for
+Japan, China and Penang before deployment. The owner completed that reset once:
+all current test expenses, payments, expense audit/request records, quiz rows
+and lunch/dinner vote rows were cleared across the twelve existing D1 scopes.
+Roster, accounts, groups, service configuration, migration markers and PRISM
+finance were preserved. All twelve services resumed active at 03:44:20 UTC;
+quiz generation is now 3, with a newer expense/vote reset generation.
+
+Only the three existing source quiz epoch cells changed from numeric 2 to 3:
+Japan and China Quiz!B219, and Penang Quiz!B46. Exact source readback and full
+native/formula/metadata/protection preservation checks passed. All three normal
+feeds reported epoch 3 after those writes, and independent resume review passed.
+Owner 103, family 104 and feed 82 are restored to their normal deployments;
+the original divergent owner/feed HEADs were verified exactly. At 03:45:11 UTC,
+all twelve normal service GETs and three discovery reads passed; all twelve scopes
+were active and empty, obsolete chunks were gone, and transient guards were empty.
+The normal responses retained their privacy and no-store headers. Quiz catalog
+reads still depend on Google; this reset does not activate managed D1 catalogs.
+
+This release candidate still changes documentation only from production
+`d201da7f7edc945377f1792b70ba4d3ead3602bf`: executable code, assets and Worker
+configuration remain identical. The 160-file Node 24 regression suite and release
+wrapper passed at `e2a4004`; that evidence applies by executable-tree equivalence,
+not a claim of a new test run. The owner will rebuild the initial snapshot from
+the accepted current feed, publish, and verify the actual deployed receipt.
+No publication is claimed by this local commit.
+
+The broader D1 Registry, roster, managed catalog, preference, weather and rate
+migration and PRISM direct-finance expansion remain inactive and outside this
+bounded deployment. Continue their separately reviewed activation after release;
+do not repeat completed result setup, imports, source migrations or this reset.
+
 ## Bounded China snapshot rebuild — 9 December 2026
 
 Leslie explicitly requested deployment, followed by continued D1 migration.
