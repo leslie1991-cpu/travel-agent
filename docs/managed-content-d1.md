@@ -60,7 +60,9 @@ history+metadata from that exact commit. Verify zero-fee official source URL,
 requested/effective dates and unique direction/pair; preserve raw decimal precision
 alongside rounded rate1e8 for existing expense snapshots. Third-party archive
 provenance remains explicit. ECB estimates never become network quotes.
-Bound work per run; retain pending dates across runs and retry after trips end.
+Bound work and retries per run. Stop all automatic trip-specific collection and
+pending retries once a trip is complete; retain its saved history and requests.
+Standing global MYR daily collection is separate from completed-trip jobs.
 Manual/final quotes and expense FX snapshots stay fixed. Collector never writes
 expense ledgers; existing audited resolution action handles provisional estimates.
 
@@ -74,7 +76,7 @@ no silent fallback to Google after activation.
 ## Acceptance
 
 Cold/warm quiz catalogue, answer save, standings and refresh work when all Google
-network access fails. Real results/fingerprints/epoch2 stay intact. Reading and
+network access fails. Current results, fingerprints and their active generation stay intact. Reading and
 Chinese text roundtrip without loss, and unrelated itinerary edits still refresh.
 Moved stops retain citations. Translation stale detection is field-specific and
 manual overrides survive regeneration. Rate samples retain original provenance,
