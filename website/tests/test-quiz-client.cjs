@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { check, contracts, clientTimeoutMs } = require('../scripts/check-quiz-client.cjs');
 const { inlineExpenseScripts, renderPages } = require('../scripts/import-website-data.cjs');
 const template = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
@@ -31,6 +32,7 @@ function pageURL(entry) {
   if (entry.href === '/') url.searchParams.set('trip', entry.key);
   return url.href;
 }
+function legacyDiscovery(url) { return new URL(url).pathname === '/api/sync/config' ? new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain' } }) : null; }
 function harness(model = fixture(), mutateReply = value => value, options = {}) {
   const requests = [];
   const fetchImpl = async (url, init) => {
@@ -40,6 +42,7 @@ function harness(model = fixture(), mutateReply = value => value, options = {}) 
     assert.equal(init.credentials, 'omit');
     assert.equal(init.redirect, 'manual');
     if (url === modelUrl) return response(model);
+    const discovery = legacyDiscovery(url); if (discovery) return discovery;
     const page = model.registry?.find(entry => pageURL(entry) === url);
     if (page) {
       const html = htmlPage(options.embeddedModel ?? model, page.key);
@@ -60,6 +63,57 @@ function harness(model = fixture(), mutateReply = value => value, options = {}) 
   };
   return { requests, fetchImpl, run: () => check({ modelUrl, fetchImpl }) };
 }
+function d1Catalog(trip) {
+  const base = fixture().trips.example.sections.overview.quiz, quiz = { id: base.id, title: base.title, questions: structuredClone(base.questions), resultsEpoch: 3,
+    versionIds: [], themes: [], archivedThemes: [] }, bank = {}, all = [];
+  for (let n = 0; n < 6; n++) {
+    const questions = structuredClone(base.questions).map((question, i) => ({ ...question, id: 'catalog-question-' + n + '-' + i, prompt: pair('Catalog question ' + n + '-' + i) }));
+    all.push(...questions);
+    if (n === 0) quiz.questions = questions;
+    else { const id = 'catalog-bank-' + n; quiz.versionIds.push(id); bank[id] = { id, title: pair('Catalog bank ' + n), questions }; }
+  }
+  for (let n = 0; n < 6; n++) (n < 5 ? quiz.themes : quiz.archivedThemes).push({ id: 'catalog-theme-' + n, title: pair('Catalog theme ' + n), icon: 'quiz', questionIds: all.slice(n * 10, n * 10 + 10).map(q => q.id) });
+  return { v: 1, ok: true, trip, revision: 4, version: '12345678-abcd-1234-abcd-123456789abc', rosterRevision: 8,
+    quiz, bank, participants: [{ id: 'beta', name: pair('Catalog participant') }] };
+}
+function catalogDigest(value) {
+  const ordered = item => Array.isArray(item) ? item.map(ordered) : item && typeof item === 'object' ? Object.fromEntries(Object.keys(item).sort().map(k => [k, ordered(item[k])])) : item;
+  return createHash('sha256').update(JSON.stringify(ordered(value))).digest('hex');
+}
+function d1Harness(options = {}) {
+  const model = fixture(), requests = [], catalogs = {};
+  // The active D1 catalog replaces these stale embedded questions/roster/config.
+  for (const trip of Object.values(model.trips)) delete trip.sections.overview.quiz.sync;
+  const fetchImpl = async (url, init) => {
+    requests.push({ url, init }); assert.equal(init.method, 'GET'); assert.equal(init.body, undefined); assert.equal(init.credentials, 'omit');
+    if (url === modelUrl) return response(model);
+    const page = model.registry.find(entry => pageURL(entry) === url);
+    if (page) { const html = htmlPage(options.embeddedModel ?? model, page.key); return new Response(options.mutateHtml ? options.mutateHtml(html) : html); }
+    const parsed = new URL(url); assert.equal(parsed.origin, origin, 'D1 preflight never calls the configured legacy Google service');
+    const headers = { 'Content-Type': 'application/json', 'Cache-Control': options.cacheControl ?? 'private, no-store', ...(options.cors ? { 'Access-Control-Allow-Origin': options.cors } : {}) };
+    if (parsed.pathname === '/api/sync/config') {
+      if (options.discoveryOversize) return new Response(' '.repeat(4097), { headers });
+      const trip = parsed.searchParams.get('trip'), value = { v: 1, ok: true, trip, services: { expenses: true, quiz: true, lunch: true, dinner: true }, capabilities: { registry: false, content: false, preferences: false, rates: true, weather: false } };
+      return new Response(JSON.stringify(options.discovery ? options.discovery(value) : value), { status: options.discoveryStatus ?? 200, headers });
+    }
+    const trip = parsed.pathname.split('/')[3]; assert.ok(Object.hasOwn(model.trips, trip));
+    if (parsed.pathname.endsWith('/quiz-catalog')) {
+      if (options.catalogOversize) return new Response(' '.repeat(524289), { headers });
+      if (options.invalidLength) return new Response('{}', { headers: { ...headers, 'Content-Length': '-1' } });
+      if (options.catalogInactive) return new Response('{"v":1,"ok":false,"error":"quiz_catalog_inactive"}', { status: 404, headers });
+      if (options.catalogRedirect) return new Response('', { status: 302, headers: { ...headers, location: 'https://other.example/catalog' } });
+      let value = d1Catalog(trip); if (options.catalog) value = options.catalog(value); const envelope = structuredClone(value); delete envelope.digest;
+      value.digest = options.invalidDigest ? '0'.repeat(64) : catalogDigest(envelope); catalogs[trip] = value;
+      return new Response(JSON.stringify(value), { headers });
+    }
+    if (options.resultRedirect) return new Response('', { status: 302, headers: { ...headers, location: origin + '/another/' } });
+    assert.equal(parsed.pathname, '/api/trips/' + trip + '/quiz'); assert.equal(parsed.searchParams.get('v'), '2'); assert.equal(parsed.searchParams.get('trip'), trip);
+    const catalog = catalogs[trip], data = catalog ? { sections: { overview: { ...model.trips[trip].sections.overview, quiz: catalog.quiz, participants: catalog.participants }, quiz: catalog.bank } } : model.trips[trip];
+    const reply = { v: 2, ok: true, trip, catalog: contracts(trip, data).catalog, rows: [], history: [] };
+    return new Response(JSON.stringify(options.results ? options.results(reply) : reply), { headers });
+  };
+  return { requests, run: () => check({ modelUrl, fetchImpl, ...(options.browserOrigin ? { origin: options.browserOrigin } : {}) }) };
+}
 async function main() {
   const passing = harness(undefined, undefined, { redirect: true });
   const originalTimeout = AbortSignal.timeout, probeBudgets = [];
@@ -68,13 +122,13 @@ async function main() {
   try { report = await passing.run(); } finally { AbortSignal.timeout = originalTimeout; }
   assert.equal(clientTimeoutMs, 60000, 'Preflight uses the timeout extracted from the actual client timer');
   assert.equal(report.clientTimeoutMs, clientTimeoutMs);
-  assert.deepEqual(probeBudgets, [20000, 20000, clientTimeoutMs, 20000, clientTimeoutMs],
+  assert.deepEqual(probeBudgets, [20000, 20000, 8000, clientTimeoutMs, 20000, 8000, clientTimeoutMs],
     'Each service redirect chain uses the actual client budget; model and HTML retain independent bounded reads');
   assert.equal(report.readyForSaveTest, true);
   assert.equal(report.writesPerformed, false);
   assert.equal(report.realSaveVerified, false);
   assert.equal(report.browserVerified, false);
-  assert.equal(passing.requests.length, 7);
+  assert.equal(passing.requests.length, 9);
   assert.ok(passing.requests.some(request => request.url === origin + '/?trip=example'),
     'The root-owned trip is explicitly selected instead of checking the automatic home choice');
   assert.ok(!passing.requests.some(request => request.url === origin + '/'),
@@ -112,7 +166,7 @@ async function main() {
   const missing = fixture();
   for (const data of Object.values(missing.trips)) { delete data.sections.overview.quiz.sync; delete data.sections.overview.dataFeed; }
   const old = harness(missing); report = await old.run();
-  assert.equal(old.requests.length, 3, 'Browser-local builds check HTML but cannot attempt a service read');
+  assert.equal(old.requests.length, 5, 'Browser-local builds check HTML but cannot attempt a service read');
   assert.equal(report.readyForSaveTest, false);
   assert.ok(report.trips.every(trip => trip.findings.includes('quiz_sync_missing') && !trip.feedConfigured));
 
@@ -120,7 +174,7 @@ async function main() {
     const model = fixture();
     for (const data of Object.values(model.trips)) data.sections.overview.quiz.sync.endpoint = bad;
     const invalid = harness(model); report = await invalid.run();
-    assert.equal(invalid.requests.length, 3);
+    assert.equal(invalid.requests.length, 5);
     assert.ok(report.trips.every(trip => trip.findings.includes('quiz_sync_invalid')));
   }
   const unknownField = fixture();
@@ -155,6 +209,7 @@ async function main() {
   report = await check({ modelUrl, fetchImpl: async (url, init) => {
     assert.equal(init.method, 'GET');
     if (url === modelUrl) return response(chainedModel);
+    const discovery = legacyDiscovery(url); if (discovery) return discovery;
     const page = chainedModel.registry.find(entry => pageURL(entry) === url);
     if (page) return new Response(htmlPage(chainedModel, page.key));
     const parsed = new URL(url), trip = parsed.searchParams.get('trip'), hop = Number(parsed.searchParams.get('hop') || 0);
@@ -233,17 +288,19 @@ async function main() {
     const fetchImpl = async (url, init) => {
       calls++; assert.equal(init.method, 'GET');
       if (url === modelUrl) return response(fixture());
+      const discovery = legacyDiscovery(url); if (discovery) return discovery;
       if (url === origin + '/?trip=example') return new Response(htmlPage(fixture(), 'example'));
       if (url === origin + '/another/') return new Response(htmlPage(fixture(), 'another'));
       return response(null, { status: 302, location });
     };
     report = await check({ modelUrl, fetchImpl });
-    assert.equal(calls, 5, 'Untrusted or login redirects are never requested');
+    assert.equal(calls, 7, 'Untrusted or login redirects are never requested');
     assert.ok(report.trips.every(trip => trip.findings.includes('quiz_service_request_failed')));
   }
   let redirects = 0;
   report = await check({ modelUrl, fetchImpl: async url => {
     if (url === modelUrl) return response(fixture());
+    const discovery = legacyDiscovery(url); if (discovery) return discovery;
     if (url === origin + '/?trip=example') return new Response(htmlPage(fixture(), 'example'));
     if (url === origin + '/another/') return new Response(htmlPage(fixture(), 'another'));
     redirects++; return response(null, { status: 302, location: redirect });
@@ -253,6 +310,70 @@ async function main() {
   for (const bad of ['http://example.org/trips.json', modelUrl + '?token=private', 'https://person:secret@example.org/trips.json', modelUrl + '#fragment']) {
     await assert.rejects(() => check({ modelUrl: bad, fetchImpl: () => assert.fail('Invalid URL must not be fetched') }));
   }
+  const d1 = d1Harness(); report = await d1.run();
+  assert.equal(report.readyForSaveTest, true, JSON.stringify(report));
+  assert.ok(report.trips.every(trip => trip.authority === 'd1-catalog' && trip.quizConfigured && trip.quizCount === 6 && trip.catalogMatches && trip.serviceProtocolValid && trip.corsAllowed));
+  assert.equal(d1.requests.length, 9, 'Each trip checks its actual HTML, discovery, independent catalog and results');
+  assert.ok(d1.requests.every(request => new URL(request.url).origin === origin));
+  assert.doesNotMatch(JSON.stringify(report), /Catalog participant|catalog-question|catalog-theme|beta|"rows"|fingerprint|https?:/,
+    'D1 reports only aggregate findings, never catalog contents, personal results, fingerprints or endpoints');
+  assert.equal(report.writesPerformed, false); assert.equal(report.realSaveVerified, false); assert.equal(report.browserVerified, false);
+  report = await d1Harness({ mutateHtml: html => html.replace('function createExpenseRates() {', 'function createExpenseRates() { /* unrelated module release */') }).run();
+  assert.equal(report.readyForSaveTest, false, 'D1 routing keeps exact inert full-script parity; unrelated served code changes need the matching trusted checkout');
+  assert.ok(report.trips.every(trip => trip.findings.includes('served_client_mismatch')));
+  const oldEmbedded = fixture();
+  report = await d1Harness({ embeddedModel: oldEmbedded }).run();
+  assert.equal(report.readyForSaveTest, false, 'D1 catalog replacement does not conceal stale embedded HTML versus the served static model');
+  assert.ok(report.trips.every(trip => trip.findings.includes('embedded_quiz_model_mismatch')));
+  for (const mutateHtml of [html => html.replace('function quizSyncDecode(data,context,payload,hash){', 'function quizSyncDecode(data,context,payload,hash){ /* stale decoder */'),
+    html => html.replace('async function decodeQuizCatalog(value,tripKey){', 'async function decodeQuizCatalog(value,tripKey){ /* stale catalog */'),
+    html => html.replace('function appSyncRoute(tripKey,service){', 'function appSyncRoute(tripKey,service){ /* wrong routing */'),
+    html => html.replace('function quizPrimary(){', 'function quizPrimary(){return null;}\nfunction quizPrimary(){'),
+    html => html.replace('</body>', '<script src="https://other.example/override.js"></script></body>'),
+    html => html.replace('</body>', '<script>function quizSyncDecode(){}</script></body>')]) {
+    report = await d1Harness({ mutateHtml }).run(); assert.equal(report.readyForSaveTest, false); assert.ok(report.trips.every(trip => trip.findings.includes('served_client_mismatch')));
+  }
+  for (const options of [{ invalidDigest: true }, { catalog: value => ({ ...value, trip: 'wrong' }) },
+    { catalog: value => ({ ...value, participants: [value.participants[0], value.participants[0]] }) },
+    { catalog: value => { value.quiz.questions[0].answer = 4; return value; } },
+    { catalog: value => ({ ...value, unexpected: true }) }]) {
+    report = await d1Harness(options).run(); assert.equal(report.readyForSaveTest, false); assert.ok(report.trips.every(trip => trip.findings.includes('invalid_quiz_model')));
+  }
+  for (const results of [value => ({ ...value, catalog: value.catalog.slice(1) }), value => ({ ...value, catalog: value.catalog.map(item => ({ ...item, fingerprint: 'stale' })) })]) {
+    report = await d1Harness({ results }).run(); assert.ok(report.trips.every(trip => trip.findings.includes('quiz_catalog_mismatch')));
+  }
+  for (const results of [value => ({ ...value, v: 1 }), value => ({ ...value, ack: {} }), value => ({ ...value, trip: 'wrong' }), value => ({ ...value, rows: [{ player: 'alpha' }] })]) {
+    report = await d1Harness({ results }).run(); assert.ok(report.trips.every(trip => trip.findings.includes('quiz_service_invalid_reply')));
+  }
+  for (const runtime of [false, true]) {
+    report = await d1Harness({ discovery: value => ({ ...value, capabilities: { ...value.capabilities, runtime } }) }).run();
+    assert.equal(report.readyForSaveTest, true, 'The actual client accepts the optional native whole-trip runtime capability');
+    assert.ok(report.trips.every(trip => trip.authority === 'd1-catalog'));
+  }
+  for (const options of [{ discovery: value => ({ ...value, capabilities: { ...value.capabilities, runtime: 'active' } }) },
+    { discovery: value => ({ ...value, capabilities: { ...value.capabilities, booking: true } }) },
+    { discovery: value => ({ ...value, unexpected: true }) }, { discovery: value => ({ ...value, services: { quiz: true } }) },
+    { discoveryStatus: 404 }, { discoveryOversize: true }, { catalogOversize: true }, { invalidLength: true }, { catalogRedirect: true }, { resultRedirect: true }, { cacheControl: 'public, max-age=60' }]) {
+    const invalid = d1Harness(options); report = await invalid.run(); assert.equal(report.readyForSaveTest, false);
+    assert.ok(invalid.requests.every(request => new URL(request.url).origin === origin), 'A discovery/catalog error cannot trigger a legacy fallback or untrusted redirect');
+  }
+  report = await d1Harness({ browserOrigin: 'https://viewer.example' }).run();
+  assert.ok(report.trips.every(trip => trip.findings.includes('quiz_cors_missing_or_mismatched')));
+  assert.equal((await d1Harness({ browserOrigin: 'https://viewer.example', cors: 'https://viewer.example' }).run()).readyForSaveTest, true);
+  report = await d1Harness({ catalogInactive: true }).run();
+  assert.equal(report.readyForSaveTest, true, 'Activated D1 results can still use the verified embedded catalog before the separate catalog cutover');
+  assert.ok(report.trips.every(trip => trip.authority === 'd1-results' && trip.quizCount === 2));
+  const inactive = harness();
+  report = await check({ modelUrl, fetchImpl: async (url, init) => {
+    assert.equal(init.method, 'GET');
+    const parsed = new URL(url);
+    if (parsed.pathname === '/api/sync/config') return response({ v: 1, ok: true, trip: parsed.searchParams.get('trip'), services: { expenses: false, quiz: false, lunch: false, dinner: false } });
+    if (parsed.pathname.endsWith('/quiz-catalog')) return new Response('{"v":1,"ok":false,"error":"quiz_catalog_inactive"}', { status: 404 });
+    return inactive.fetchImpl(url, init);
+  } });
+  assert.equal(report.readyForSaveTest, true, 'Explicit inactive discovery/catalog preserve the configured legacy Google path');
+  assert.ok(report.trips.every(trip => trip.authority === 'legacy'));
+  assert.ok(inactive.requests.some(request => new URL(request.url).hostname === 'script.google.com'));
   console.log('Quiz client preflight passed: served HTML runtime and inert model parity, safe Registry routes, actual renderer/service contracts, every trip/theme including archived/epoch catalogs, strict v2 replies, bounded trusted redirects/CORS and GET-only/no-write semantics.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

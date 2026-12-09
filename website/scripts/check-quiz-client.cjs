@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { webcrypto } = require('node:crypto');
 const { inlineExpenseScripts } = require('./import-website-data.cjs');
 
 const ENDPOINT = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/;
@@ -10,12 +11,18 @@ const ID = /^[a-z][a-z0-9-]{0,79}$/;
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const template = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
 const server = fs.readFileSync(path.join(__dirname, '../quiz-sync/Code.gs'), 'utf8');
-function clientFunction(name) {
-  const source = template.match(new RegExp('^(?:async )?function ' + name + '\\([^]*?^\\}', 'm'))?.[0];
+function clientFunction(name, input = template) {
+  const starts = [...input.matchAll(new RegExp('^(?:async )?function ' + name + '\\(', 'gm'))];
+  if (starts.length !== 1) throw Error('client_contract_unavailable');
+  const tail = input.slice(starts[0].index), line = tail.split('\n')[0];
+  const source = /\}$/.test(line) ? line : tail.match(/^[^]*?^\}/m)?.[0];
   if (!source) throw Error('client_contract_unavailable');
   return source;
 }
-const clientSource = ['quizVersions', 'quizFingerprint', 'quizSyncDecode'].map(clientFunction).join('\n');
+const clientSource = ['quizVersions', 'quizFingerprint', 'quizSyncDecode'].map(name => clientFunction(name)).join('\n');
+const discoveryTimeoutMs = Number(clientFunction('discoverAppSync').match(/AbortSignal\.timeout\((\d+)\)/)?.[1]);
+const catalogTimeoutMs = Number(clientFunction('prepareQuizCatalog').match(/AbortSignal\.timeout\((\d+)\)/)?.[1]);
+if (![discoveryTimeoutMs, catalogTimeoutMs].every(n => Number.isSafeInteger(n) && n > 0 && n <= 120000)) throw Error('client_transport_contract_unavailable');
 // Derive the probe budget from the actual trusted client timer, not a separate
 // timeout that could accept a reply after the browser has already aborted.
 const clientRequest = clientFunction('quizSyncRequest');
@@ -57,9 +64,10 @@ function checkPage(html, trip, data, route, target) {
   if (inert.length === 1 && /^\s+id=["']trip-data["']\s+type=["']application\/json["']\s*$/i.test(inert[0].attributes)) {
     try {
       const embedded = JSON.parse(inert[0].content), routes = pageTargets(embedded, target);
-      embeddedModelMatches = routes.get(trip)?.href === route.href &&
+      const routeMatches = routes.get(trip)?.href === route.href;
+      embeddedModelMatches = routeMatches &&
         canonical(quizModel(embedded.trips[trip])) === canonical(quizModel(data));
-      if (embeddedModelMatches) embeddedTrip = embedded.trips[trip];
+      if (routeMatches) embeddedTrip = embedded.trips[trip];
     } catch (_) { /* Invalid inert JSON is a mismatch; never execute remote code. */ }
   }
   return { clientMatches, embeddedModelMatches, embeddedTrip };
@@ -81,22 +89,22 @@ function allowedServiceURL(url) {
     (url.hostname === 'script.google.com' && /^\/macros\//.test(url.pathname) ||
       url.hostname === 'script.googleusercontent.com' && url.pathname === '/macros/echo');
 }
-async function readResponse(target, { fetchImpl, origin, service = false }) {
-  const signal = AbortSignal.timeout(service ? clientTimeoutMs : 20000);
+async function readResponse(target, { fetchImpl, origin, service = false, sameOrigin = false, allow404 = false, timeoutMs, maxBytes }) {
+  const signal = AbortSignal.timeout(timeoutMs ?? (service ? clientTimeoutMs : 20000));
   let url = new URL(target), redirects = 0, corsAllowed = true, effectiveOrigin = origin;
   while (true) {
     const response = await fetchImpl(url.href, {
       method: 'GET', redirect: 'manual', credentials: 'omit', cache: 'no-store', signal,
       headers: effectiveOrigin ? { Origin: effectiveOrigin } : {}
     });
-    if (service) {
+    if (service && (!sameOrigin || effectiveOrigin !== url.origin)) {
       const allow = response.headers.get('access-control-allow-origin');
       corsAllowed &&= allow === '*' || allow === effectiveOrigin;
     }
     if (REDIRECTS.has(response.status)) {
       if (++redirects > 5 || !response.headers.get('location')) throw Error('redirect_failed');
       const next = new URL(response.headers.get('location'), url);
-      if (service ? !allowedServiceURL(next) : next.origin !== new URL(target).origin) throw Error('redirect_failed');
+      if (sameOrigin || (service ? !allowedServiceURL(next) : next.origin !== new URL(target).origin)) throw Error('redirect_failed');
       // Fetch taints the request origin after a cross-origin continuation when
       // the previous request was already cross-origin to the application.
       // Preserve the opaque origin on later hops; do not bless ACAO that only
@@ -105,9 +113,10 @@ async function readResponse(target, { fetchImpl, origin, service = false }) {
       url = next;
       continue;
     }
-    if (!response.ok) throw Error('http_error');
-    const limit = service ? 1024 * 1024 : 16 * 1024 * 1024;
-    if (Number(response.headers.get('content-length')) > limit) throw Error('response_too_large');
+    if (!response.ok && !(allow404 && response.status === 404)) throw Error('http_error');
+    const limit = maxBytes ?? (service ? 1024 * 1024 : 16 * 1024 * 1024);
+    const declaredLength = response.headers.get('content-length');
+    if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > limit)) throw Error('response_too_large');
     // Bound streamed bodies as well as declared lengths; never retain result data.
     let content;
     if (response.body?.getReader) {
@@ -127,7 +136,7 @@ async function readResponse(target, { fetchImpl, origin, service = false }) {
       content = await response.text();
       if (Buffer.byteLength(content) > limit) throw Error('response_too_large');
     }
-    return { content, corsAllowed, redirects };
+    return { content, corsAllowed, redirects, status: response.status, contentType: response.headers.get('content-type') ?? '', cacheControl: response.headers.get('cache-control') ?? '' };
   }
 }
 async function readJSON(target, options) {
@@ -158,6 +167,34 @@ function contracts(trip, data) {
   } };
 }
 
+function discoveryContract(value, trip) {
+  const services = ['expenses', 'quiz', 'lunch', 'dinner'], capabilities = ['registry', 'content', 'preferences', 'rates', 'weather'];
+  if (!object(value) || Object.keys(value).sort().join() !== (value.capabilities === undefined ? 'ok,services,trip,v' : 'capabilities,ok,services,trip,v') ||
+      value.v !== 1 || value.ok !== true || value.trip !== trip || !object(value.services) ||
+      Object.keys(value.services).sort().join() !== services.sort().join() || !services.every(key => typeof value.services[key] === 'boolean') ||
+      value.capabilities !== undefined && (!object(value.capabilities) || ![capabilities.slice().sort().join(), [...capabilities, 'runtime'].sort().join()].includes(Object.keys(value.capabilities).sort().join()) ||
+        !Object.keys(value.capabilities).every(key => typeof value.capabilities[key] === 'boolean'))) throw Error('invalid_discovery');
+  return value;
+}
+async function d1Contracts(trip, data, catalog, origin) {
+  const model = { ...data, sections: { ...data.sections, overview: { ...data.sections?.overview,
+    quiz: catalog.quiz, participants: catalog.participants }, quiz: catalog.bank } };
+  const scope = vm.createContext({ tripData: model, trip, activeTrip: { key: trip }, location: { origin },
+    quizCatalogStates: new Map([[trip, { active: true, status: 'active', data: catalog }]]), crypto: webcrypto, TextEncoder, Uint8Array });
+  const projection = ['tripFeedDigest', 'decodeQuizCatalog', 'quizCatalogState', 'quizCatalogReady', 'appSyncRoute', 'quizPrimary', 'quizBank', 'quizPlayers', 'quizSyncContext'];
+  vm.runInContext(projection.map(name => clientFunction(name)).join('\n') + '\n' + clientSource, scope, { timeout: 1000 });
+  scope.catalog = catalog;
+  await vm.runInContext('decodeQuizCatalog(catalog, trip)', scope, { timeout: 1000 });
+  vm.runInContext('const context = quizSyncContext();', scope, { timeout: 1000 });
+  const projected = JSON.parse(vm.runInContext('JSON.stringify(context.quizzes.map(quiz => ({id: quiz.id, fingerprint: quizFingerprint(quiz)})))', scope, { timeout: 1000 }));
+  return { catalog: projected, decode(reply) {
+    scope.reply = reply;
+    vm.runInContext('quizSyncDecode(reply, context)', scope, { timeout: 1000 });
+    delete scope.reply;
+  } };
+}
+const privateNoStore = value => value.toLowerCase().split(',').map(part => part.trim()).sort().join(',') === 'no-store,private';
+
 async function check({ modelUrl, origin, fetchImpl = fetch }) {
   const target = modelTarget(modelUrl), browserOrigin = originTarget(origin ?? target.origin);
   const report = { v: 1, checkedAt: new Date().toISOString(), clientTimeoutMs, readyForSaveTest: false,
@@ -178,33 +215,64 @@ async function check({ modelUrl, origin, fetchImpl = fetch }) {
       quizCount: 0, clientMatches: false, embeddedModelMatches: false,
       catalogMatches: false, serviceProtocolValid: false, corsAllowed: false, redirectCount: 0, findings: [] };
     report.trips.push(result);
-    let clientData = data;
+    let clientData = data, pageChecks;
     try {
       const page = await readResponse(routes.get(trip), { fetchImpl });
-      const { embeddedTrip, ...checks } = checkPage(page.content, trip, data, routes.get(trip), target);
-      Object.assign(result, checks);
-      if (embeddedTrip) clientData = embeddedTrip;
-      if (!result.clientMatches) result.findings.push('served_client_mismatch');
-      if (!result.embeddedModelMatches) result.findings.push('embedded_quiz_model_mismatch');
+      pageChecks = checkPage(page.content, trip, data, routes.get(trip), target);
+      if (pageChecks.embeddedTrip) clientData = pageChecks.embeddedTrip;
     } catch (error) {
       result.findings.push(error.message === 'page_trip_mismatch' ? 'page_trip_mismatch' : 'page_request_failed');
     }
+    let discovery, catalog, sameOriginResults = false, apiCorsAllowed = true;
+    try {
+      const url = new URL('/api/sync/config', target); url.searchParams.set('trip', trip); url.searchParams.set('v', '2');
+      const response = await readResponse(url, { fetchImpl, origin: browserOrigin, service: true, sameOrigin: true, allow404: true, timeoutMs: discoveryTimeoutMs, maxBytes: 4096 });
+      apiCorsAllowed &&= response.corsAllowed;
+      if (response.status === 404) {
+        if (/^\s*[\[{]/.test(response.content) || /application\/json/i.test(response.contentType)) throw Error('invalid_discovery');
+      } else discovery = discoveryContract(JSON.parse(response.content), trip);
+      if (discovery) {
+        sameOriginResults = discovery.services.quiz;
+        const response = await readResponse(new URL('/api/trips/' + trip + '/quiz-catalog', target),
+          { fetchImpl, origin: browserOrigin, service: true, sameOrigin: true, allow404: true, timeoutMs: catalogTimeoutMs, maxBytes: 524288 });
+        apiCorsAllowed &&= response.corsAllowed;
+        if (response.status === 404) {
+          if (response.content !== '{"v":1,"ok":false,"error":"quiz_catalog_inactive"}') throw Error('invalid_catalog');
+        } else {
+          if (!privateNoStore(response.cacheControl)) throw Error('invalid_catalog');
+          catalog = JSON.parse(response.content);
+          sameOriginResults = true; // The actual client routes active catalog results directly to D1.
+        }
+      }
+    } catch (_) {
+      result.findings.push(discovery ? 'quiz_catalog_request_failed' : 'quiz_discovery_request_failed');
+      continue; // Never bless a Google fallback after an unavailable D1 discovery/catalog.
+    }
+    result.authority = catalog ? 'd1-catalog' : sameOriginResults ? 'd1-results' : 'legacy';
+    if (!catalog && !pageChecks?.embeddedModelMatches) clientData = data;
+    if (pageChecks) {
+      result.clientMatches = pageChecks.clientMatches;
+      result.embeddedModelMatches = pageChecks.embeddedModelMatches;
+      if (!result.clientMatches) result.findings.push('served_client_mismatch');
+      if (!result.embeddedModelMatches) result.findings.push('embedded_quiz_model_mismatch');
+    }
     const endpoint = overview?.quiz?.sync?.endpoint;
     const sync = overview?.quiz?.sync;
-    if (!sync || typeof sync !== 'object' || Array.isArray(sync) || Object.keys(sync).length !== 1 || !ENDPOINT.test(endpoint ?? '')) {
+    if (!sameOriginResults && (!sync || typeof sync !== 'object' || Array.isArray(sync) || Object.keys(sync).length !== 1 || !ENDPOINT.test(endpoint ?? ''))) {
       result.findings.push(endpoint === undefined ? 'quiz_sync_missing' : 'quiz_sync_invalid'); continue;
     }
     result.quizConfigured = true;
     let contract;
-    try { contract = contracts(trip, clientData); result.quizCount = contract.catalog.length; }
+    try { contract = catalog ? await d1Contracts(trip, clientData, catalog, target.origin) : contracts(trip, clientData); result.quizCount = contract.catalog.length; }
     catch (_) { result.findings.push('invalid_quiz_model'); continue; }
-    const url = new URL(endpoint); url.searchParams.set('v', '2'); url.searchParams.set('trip', trip);
+    const url = sameOriginResults ? new URL('/api/trips/' + trip + '/quiz', target) : new URL(endpoint); url.searchParams.set('v', '2'); url.searchParams.set('trip', trip);
     let reply;
-    try { reply = await readJSON(url, { fetchImpl, origin: browserOrigin, service: true }); }
+    try { reply = await readJSON(url, { fetchImpl, origin: browserOrigin, service: true, sameOrigin: sameOriginResults }); }
     catch (_) { result.findings.push('quiz_service_request_failed'); continue; }
     result.redirectCount = reply.redirects;
-    result.corsAllowed = reply.corsAllowed;
+    result.corsAllowed = reply.corsAllowed && apiCorsAllowed;
     if (!result.corsAllowed) result.findings.push('quiz_cors_missing_or_mismatched');
+    if (sameOriginResults && !privateNoStore(reply.cacheControl)) result.findings.push('quiz_cache_policy_invalid');
     try {
       contract.decode(reply.data);
       result.serviceProtocolValid = true;
