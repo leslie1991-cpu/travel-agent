@@ -88,6 +88,7 @@ function validateSourceState(value){
 function validateMigrationReview(review){
  const keys=['version','trip','beforeManifest','afterManifest','beforeDigest','afterDigest','approval'];
  if(review&&Object.hasOwn(review,'flightAdditions'))keys.push('flightAdditions');
+ if(review&&Object.hasOwn(review,'bookingDocumentAdditions'))keys.push('bookingDocumentAdditions');
  assert.ok(review&&typeof review==='object'&&!Array.isArray(review)&&Object.keys(review).sort().join()===keys.sort().join(),'Invalid migration review');
  assert.equal(review.version,1);assert.match(review.trip??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid migration trip');
  for(const key of ['beforeManifest','afterManifest','beforeDigest','afterDigest'])assert.match(review[key]??'',/^[a-f0-9]{64}$/,'Invalid migration digest');
@@ -110,6 +111,19 @@ function validateMigrationReview(review){
    const identity=JSON.stringify([addition.date,addition.number]);assert.ok(!identities.has(identity),'Duplicate reviewed flight addition');identities.add(identity);
   }
  }
+ if(Object.hasOwn(review,'bookingDocumentAdditions')){
+  assert.ok(Object.hasOwn(review,'flightAdditions'),'Reviewed booking document additions require flight additions');
+  assert.ok(Array.isArray(review.bookingDocumentAdditions)&&review.bookingDocumentAdditions.length>0&&review.bookingDocumentAdditions.length<=100,'Invalid reviewed booking document additions');
+  const urls=new Set();
+  for(const addition of review.bookingDocumentAdditions){
+   assert.ok(addition&&typeof addition==='object'&&!Array.isArray(addition)&&Object.keys(addition).sort().join()==='digest,url','Invalid reviewed booking document addition fields');
+   assert.ok(typeof addition.url==='string'&&addition.url.trim()===addition.url&&/^https:\/\//.test(addition.url),'Invalid reviewed booking document URL');
+   let url;try{url=new URL(addition.url);}catch{}
+   assert.ok(url?.protocol==='https:'&&!url.username&&!url.password,'Invalid reviewed booking document URL');
+   assert.match(addition.digest??'',/^[a-f0-9]{64}$/,'Invalid reviewed booking document digest');
+   assert.ok(!urls.has(addition.url),'Duplicate reviewed booking document URL');urls.add(addition.url);
+  }
+ }
  return review;
 }
 function reviewedMigration(first,second,baseline,review,{now=Date.now(),publicFlightDetails=false}={}){
@@ -129,7 +143,22 @@ function reviewedMigration(first,second,baseline,review,{now=Date.now(),publicFl
  if(review.flightAdditions===undefined)assert.equal(digest(before.sections.bookings),digest(after.sections.bookings),'Protected booking/finance data changed');
  else{
   const {flights:previous=[],...oldBookings}=before.sections.bookings??{}, {flights:current=[],...newBookings}=after.sections.bookings??{};
-  assert.equal(digest(oldBookings),digest(newBookings),'Protected nonflight booking data changed');
+  if(review.bookingDocumentAdditions===undefined)assert.equal(digest(oldBookings),digest(newBookings),'Protected nonflight booking data changed');
+  else{
+   const {documents:previousDocuments=[],...oldOther}=oldBookings,{documents:currentDocuments=[],...newOther}=newBookings;
+   assert.equal(digest(oldOther),digest(newOther),'Protected nonflight booking data changed');
+   assert.ok(Array.isArray(previousDocuments)&&Array.isArray(currentDocuments)&&currentDocuments.length===previousDocuments.length+review.bookingDocumentAdditions.length,'Reviewed booking documents must be exact appended additions');
+   assert.equal(digest(previousDocuments),digest(currentDocuments.slice(0,previousDocuments.length)),'Protected existing booking document data changed');
+   // The preservation comparator identifies documents by their exact URL. Keep
+   // that identity without URL normalization; pin every added document field.
+   const urls=new Set(previousDocuments.map(document=>document.url));
+   for(const[index,addition]of review.bookingDocumentAdditions.entries()){
+    const document=currentDocuments[previousDocuments.length+index];
+    assert.equal(document.url,addition.url,'Reviewed booking document URL changed');
+    assert.ok(!urls.has(document.url),'Reviewed booking document duplicates an existing URL');urls.add(document.url);
+    assert.equal(digest(document),addition.digest,'Reviewed appended booking document content changed');
+   }
+  }
   assert.ok(Array.isArray(previous)&&Array.isArray(current)&&current.length===previous.length+review.flightAdditions.length,'Reviewed flights must be exact appended additions');
   assert.equal(digest(previous),digest(current.slice(0,previous.length)),'Protected existing flight data changed');
   const identities=new Set(previous.map(flight=>JSON.stringify([flight.date,flight.number])));

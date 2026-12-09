@@ -56,6 +56,63 @@ assert.throws(()=>feed.reviewedMigration(addition.one,addition.one,baseline,addi
 assert.throws(()=>feed.reviewedMigration(addition.one,addition.two,baseline,addition.decision,{...options,now:now+3600000}),/stale/);
 const racingAddition=clone(addition.two);const flightHeader=racingAddition.tabs.Flights[0];racingAddition.tabs.Flights.at(-1)[flightHeader.indexOf('Route')]='Unreviewed changed route';
 assert.throws(()=>feed.reviewedMigration(addition.one,racingAddition,baseline,addition.decision,options),/content changed/);
+// A verified return flight can carry two exact new booking documents, while
+// protecting the complete ordered original document list and all sibling data.
+const addedDocuments=[
+ {name:['Return flight ticket','返程机票'],category:'flight',status:'confirmed',url:'https://drive.google.com/file/d/synthetic-return-ticket/view?version=1'},
+ {name:['Return flight confirmation','返程航班确认'],category:'flight',url:'https://drive.google.com/file/d/synthetic-return-confirmation/view'}
+];
+function documentCandidate(edit=()=>{}){
+ const value=flightCandidate(bookings=>{bookings.documents.push(...clone(addedDocuments));edit(bookings);});
+ value.decision.bookingDocumentAdditions=addedDocuments.map(document=>({url:document.url,digest:digest(document)}));return value;
+}
+const documentAddition=documentCandidate();
+assert.deepEqual(feed.reviewedMigration(documentAddition.one,documentAddition.two,baseline,documentAddition.decision,options),feed.read(documentAddition.two,options));
+assert.notEqual(feed.reviewDigest(documentAddition.decision),feed.reviewDigest(addition.decision),'The private review identity covers the exact document authorization');
+const noDocumentsReview=clone(documentAddition.decision);delete noDocumentsReview.bookingDocumentAdditions;
+assert.throws(()=>feed.reviewedMigration(documentAddition.one,documentAddition.two,baseline,noDocumentsReview,options),/Protected nonflight booking/,'Flight approval alone still cannot append documents');
+for(const mutate of [
+ r=>delete r.flightAdditions,r=>r.bookingDocumentAdditions=[],r=>r.bookingDocumentAdditions=null,
+ r=>r.bookingDocumentAdditions[0].extra=true,r=>delete r.bookingDocumentAdditions[0].url,
+ r=>r.bookingDocumentAdditions[0].url='http://example.org/ticket.pdf',r=>r.bookingDocumentAdditions[0].url='https://',
+ r=>r.bookingDocumentAdditions[0].url='HTTPS://example.org/ticket.pdf',r=>r.bookingDocumentAdditions[0].url=' https://example.org/ticket.pdf',
+ r=>r.bookingDocumentAdditions[0].url='https://person:secret@example.org/ticket.pdf',
+ r=>r.bookingDocumentAdditions[0].digest='invalid',r=>r.bookingDocumentAdditions.push(clone(r.bookingDocumentAdditions[0]))
+]){const bad=clone(documentAddition.decision);mutate(bad);assert.throws(()=>feed.validateMigrationReview(bad),'Malformed or unaccompanied document review cannot authorize a change');}
+for(const[mutate,message]of [
+ [r=>r.bookingDocumentAdditions[0].digest='a'.repeat(64),/Reviewed appended booking document content/],
+ [r=>r.bookingDocumentAdditions[0].url='https://example.org/other-ticket.pdf',/Reviewed booking document URL/],
+ [r=>r.bookingDocumentAdditions.reverse(),/Reviewed booking document URL/]
+]){const bad=clone(documentAddition.decision);mutate(bad);assert.throws(()=>feed.reviewedMigration(documentAddition.one,documentAddition.two,baseline,bad,options),message);}
+for(const[edit,message]of [
+ [b=>b.documents[0].name=['Replaced insurance','替换保险'],/Protected existing booking document/],
+ [b=>b.documents[0].url='https://example.org/replaced-insurance.pdf',/Protected existing booking document/],
+ [b=>b.documents.reverse(),/Protected existing booking document/],
+ [b=>b.documents.shift(),/exact appended additions/],
+ [b=>b.documents.push({name:['Unreviewed','未经审核'],url:'https://drive.google.com/file/d/synthetic-unreviewed/view'}),/exact appended additions/],
+ [b=>b.documents[1].name=['Changed ticket','更改机票'],/Reviewed appended booking document content/],
+ [b=>b.documents[1].category='insurance',/Reviewed appended booking document content/],
+ [b=>b.documents[1].status='cancelled',/Reviewed appended booking document content/],
+ [b=>b.documents[1].url='https://drive.google.com/file/d/synthetic-return-ticket/view?version=2',/Reviewed booking document URL/],
+ [b=>b.hotel.voucher='https://example.org/replaced-voucher.pdf',/Protected nonflight booking/],
+ [b=>b.paymentReceipts[0].total+=1,/Protected nonflight booking/],
+ [b=>b.flights[0].travellers[0].seat='99F',/Protected existing flight/],
+ [b=>b.flights.pop(),/exact appended additions/]
+]){const bad=documentCandidate(edit);assert.throws(()=>feed.reviewedMigration(bad.one,bad.two,baseline,bad.decision,options),message,'Document approval cannot authorize replacement, removal or other booking changes');}
+const duplicateDocument=documentCandidate(b=>{b.documents[1].url=b.documents[0].url;b.documents[1].category='insurance';});
+const duplicateValue=duplicateDocument.result.source.tripSource.trips.example.sections.bookings.documents[1];
+duplicateDocument.decision.bookingDocumentAdditions[0]={url:duplicateValue.url,digest:digest(duplicateValue)};
+assert.throws(()=>feed.reviewedMigration(duplicateDocument.one,duplicateDocument.two,baseline,duplicateDocument.decision,options),/duplicates an existing URL/,'A correctly pinned new document cannot duplicate an old document identity');
+const documentFinance=clone(documentAddition.one);documentFinance.linkedFinance.byCategory.Flights+=1;
+const documentFinanceReview=reviewFor(feed.read(documentFinance,options));documentFinanceReview.flightAdditions=clone(documentAddition.decision.flightAdditions);documentFinanceReview.bookingDocumentAdditions=clone(documentAddition.decision.bookingDocumentAdditions);
+assert.throws(()=>feed.reviewedMigration(documentFinance,{...clone(documentFinance),retrievedAt:second.retrievedAt},baseline,documentFinanceReview,options),/Protected booking\/finance/);
+const documentMedia=clone(documentAddition.one),mediaHeader=documentMedia.tabs.Media[0];documentMedia.tabs.Media[1][mediaHeader.indexOf('Alt')]='Changed existing media';
+const documentMediaReview=reviewFor(feed.read(documentMedia,options));documentMediaReview.flightAdditions=clone(documentAddition.decision.flightAdditions);documentMediaReview.bookingDocumentAdditions=clone(documentAddition.decision.bookingDocumentAdditions);
+assert.throws(()=>feed.reviewedMigration(documentMedia,{...clone(documentMedia),retrievedAt:second.retrievedAt},baseline,documentMediaReview,options),/Existing media changed/);
+assert.throws(()=>feed.reviewedMigration(documentAddition.one,documentAddition.one,baseline,documentAddition.decision,options),/later and independent/);
+assert.throws(()=>feed.reviewedMigration(documentAddition.one,documentAddition.two,baseline,documentAddition.decision,{...options,now:now+3600000}),/stale/);
+const racingDocument=clone(documentAddition.two),documentHeader=racingDocument.tabs['Booking Documents'][0];racingDocument.tabs['Booking Documents'].at(-1)[documentHeader.indexOf('URL')]='https://drive.google.com/file/d/synthetic-racing-document/view';
+assert.throws(()=>feed.reviewedMigration(documentAddition.one,racingDocument,baseline,documentAddition.decision,options),/content changed/);
 const source=fs.readFileSync(require.resolve('../table-feed/SourceMigration.gs'),'utf8');
 function runtime({failStateWrite=false,failMarkerWrite=false,archivePrivate=true,layout=first.manifestTable,privateReview=false,staleStateCapture=false,duplicate=false,reviewOwner='owner@example.test',reviewEditors=[],reviewAccess='private',raceReview=false,mutateReview=r=>r,storedBaseline=baseline,installed=true,sourceFirst=first,sourceSecond=second}={}){
  const chosen=mutateReview(clone(review)),config={manifestDigest:storedBaseline.source.manifestDigest,workbook:book,manifestSheet:'Source layout'},props={TABLE_TRIPS:JSON.stringify({example:config})},initial=JSON.stringify(feed.state(storedBaseline)),state={text:initial,archives:[],reads:0,reviewReads:0};
@@ -72,6 +129,10 @@ const additiveRuntime=runtime({privateReview:true,installed:false,layout:additio
 assert.equal(additiveRuntime.run().revision,addition.result.revision,'Private owner-reviewed additions flow through the unchanged Google migration transaction');
 assert.equal(additiveRuntime.state.archives.length,2);assert.deepEqual(JSON.parse(additiveRuntime.state.archives[1].text),addition.decision,'The exact additive-flight approval is archived');
 assert.equal(additiveRuntime.run(),null,'Consumed additive review is idempotent');
+const documentRuntime=runtime({privateReview:true,installed:false,layout:documentAddition.one.manifestTable,sourceFirst:documentAddition.one,sourceSecond:documentAddition.two,mutateReview:()=>clone(documentAddition.decision)});
+assert.equal(documentRuntime.run().revision,documentAddition.result.revision,'Exact return-flight documents flow through unchanged private Google source migration');
+assert.deepEqual(JSON.parse(documentRuntime.state.archives[1].text),documentAddition.decision,'Complete document and flight approval archived before adopting source');
+assert.equal(documentRuntime.run(),null,'Consumed document-addition review is idempotent');
 const good=runtime();assert.equal(good.run().revision,after.revision);assert.equal(good.state.archives.length,2);assert.equal(good.state.archives[0].text,good.initial);assert.deepEqual(JSON.parse(good.state.archives[1].text),review);assert.equal(JSON.parse(good.props.TABLE_TRIPS).example.manifestDigest,review.afterManifest);assert.equal(good.run(),null,'Installed review is idempotent');
 const waiting=runtime({layout:before.manifestTable});assert.equal(waiting.run(),null);assert.equal(waiting.state.text,waiting.initial);assert.equal(waiting.state.reads,0);
 for(const [settings,message]of [[{failStateWrite:true},/write failed/],[{failMarkerWrite:true},/marker failed/],[{archivePrivate:false},/archive_unverified/]]){
@@ -104,4 +165,4 @@ assert.throws(()=>feed.prepare(sameFirst,sameSecond,baseline,options),/Unapprove
 const same=runtime({privateReview:true,installed:false,layout:before.manifestTable,sourceFirst:sameFirst,sourceSecond:sameSecond,mutateReview:()=>sameReview});
 assert.equal(same.run().revision,sameAfter.revision,'Same-layout reviewed content changes apply');assert.equal(same.run(),null);
 const sameWaiting=runtime({privateReview:true,installed:false,layout:before.manifestTable,sourceFirst:{...clone(before),retrievedAt:first.retrievedAt},sourceSecond:{...clone(before),retrievedAt:second.retrievedAt},mutateReview:()=>sameReview});assert.equal(sameWaiting.run(),null);assert.equal(sameWaiting.state.archives.length,0,'Pending content review does not rewrite unchanged state');
-console.log('Reviewed source migration passed: independent strict reads, digest-bound owner-only private reviews, unchanged-layout edits, installed compatibility, review/state archives, idempotency, stale/wrong/duplicate/racing reviews, protected bookings/finance/media and transactional rollback. Google activation remains separate.');
+console.log('Reviewed source migration passed: independent strict reads, digest-bound owner-only private reviews, unchanged-layout edits, installed compatibility, review/state archives, idempotency, stale/wrong/duplicate/racing reviews, digest-pinned appended flight documents, protected bookings/finance/media and transactional rollback. Google activation remains separate.');
