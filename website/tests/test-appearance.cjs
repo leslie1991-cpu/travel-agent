@@ -4,7 +4,7 @@ const {JSDOM}=require(require.resolve('jsdom',{paths:[path.resolve(__dirname,'..
 const html=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8');
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1].replace(/\ninit\(\);\s*$/,'\n');
 const fixture={images:{},days:[{date:'2099-01-01'}],sections:{overview:{participants:[],quiz:{id:'synthetic-appearance',title:['Quiz','测验'],questions:Array.from({length:10},(_,i)=>({id:'q'+i,prompt:['Question','问题'],options:[['One','一'],['Two','二'],['Three','三'],['Four','四']],answer:0,explanation:['Context','背景'],source:{section:'overview',path:'/places'}}))}}}};
-let passed=0;
+let passed=0;const pendingTeardowns=[];
 function runtime({store=new Map(),dark=false,blocked=false,legacy=false}={}){
  const dom=new JSDOM(html,{url:'https://synthetic.invalid/china/',runScripts:'outside-only'}),w=dom.window,callbacks=new Set(),history=[];
  const media={matches:dark,dispatch(value){media.matches=value;for(const callback of [...callbacks])callback({matches:value});},get listeners(){return callbacks.size;}};
@@ -15,7 +15,7 @@ function runtime({store=new Map(),dark=false,blocked=false,legacy=false}={}){
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
  const ctx=dom.getInternalVMContext();vm.runInContext(script,ctx);w.syntheticFixture=structuredClone(fixture);vm.runInContext("tripData=syntheticFixture;trip=tripData.days;activeTrip={key:'synthetic',timezone:'Asia/Singapore'};pastTrips=[];snapshotDate='2026-12-08T00:00:00Z';Object.assign(appSyncState(activeTrip.key),{legacy404:true,checked:Date.now()});registryView={registryAuthority:'legacy'};managedContentViewBase(tripData);managedContentDisplay={raw:tripData,data:tripData,entry:managedContentState(activeTrip.key).views.get(tripData)};theme();about();",ctx);
  const buttons=()=>[...w.document.querySelectorAll('.about-page [data-appearance-choice]')];
- return {w,dom,store,media,history,buttons,selected:()=>buttons().filter(button=>button.getAttribute('aria-pressed')==='true').map(button=>button.dataset.appearanceChoice),choose:value=>buttons().find(button=>button.dataset.appearanceChoice===value).click(),close:()=>w.close()};
+ return {w,dom,store,media,history,buttons,selected:()=>buttons().filter(button=>button.getAttribute('aria-pressed')==='true').map(button=>button.dataset.appearanceChoice),choose:value=>buttons().find(button=>button.dataset.appearanceChoice===value).click(),close:()=>{pendingTeardowns.push((async()=>{await vm.runInContext("quizCatalogStates.get(activeTrip.key)?.refreshJob",ctx);w.close();})());}};
 }
 function test(name,run){try{run();passed++;}catch(error){error.message=name+': '+error.message;throw error;}}
 for(const dark of [false,true])for(const stored of [undefined,'invalid','system','dark','light'])test('initial saved '+stored+' with OS '+(dark?'dark':'light'),()=>{
@@ -46,4 +46,4 @@ test('quiz theme toggle shares persistence, OS subscription and visible About se
 test('legacy OS listeners are attached only for System and detached for explicit choices',()=>{
  const f=runtime({legacy:true});try{assert.equal(f.media.listeners,1);f.media.dispatch(true);assert.equal(f.w.document.documentElement.dataset.theme,'dark');f.choose('light');assert.equal(f.media.listeners,0);f.choose('system');assert.equal(f.media.listeners,1);}finally{f.close();}
 });
-console.log('About appearance: '+passed+' synthetic DOM/OS/storage/bilingual/quiz journeys passed; browser geometry unverified.');
+Promise.all(pendingTeardowns).then(()=>console.log('About appearance: '+passed+' synthetic DOM/OS/storage/bilingual/quiz journeys passed; browser geometry unverified.')).catch(error=>{console.error(error);process.exitCode=1;});

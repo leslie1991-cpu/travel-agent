@@ -3602,17 +3602,21 @@ function quizSyncFlush(context=quizSyncContext()){
  return quizSyncRun(context,()=>quizSyncDrain(context));
 }
 function quizSyncRefresh(){
- const tripKey=activeTrip.key,catalog=quizCatalogStates.get(tripKey);
- if(catalog&&!catalog.refreshing){
-  catalog.refreshing=true;const wasReady=quizCatalogReady(tripKey),before=JSON.stringify([tripData.sections.overview?.quiz,tripData.sections.quiz??{}]);
-  return prepareQuizCatalog(tripKey,{force:catalog.status==='offline'}).then(()=>{
-   if(activeTrip.key!==tripKey)return;
-   adoptQuizCatalogDisplay(tripKey);
-   const dialog=document.getElementById('trip-quiz-dialog');if(dialog?.open&&(!quizCatalogReady(tripKey)||!wasReady||tripQuizScreen==='choose'||quizState()?.complete||before!==JSON.stringify([tripData.sections.overview?.quiz,tripData.sections.quiz??{}])))renderQuizDialog(dialog);
-   if(!quizCatalogReady(tripKey))return;
-   return quizSyncRefresh();
-  }).finally(()=>{catalog.refreshing=false;});
- }
+ const tripKey=activeTrip.key,catalog=quizCatalogStates.get(tripKey);if(!catalog)return quizSyncRefreshReady();
+ if(catalog.refreshJob)return catalog.refreshJob;
+ const ownerDocument=document,wasReady=quizCatalogReady(tripKey),before=JSON.stringify([tripData.sections.overview?.quiz,tripData.sections.quiz??{}]);
+ const job=prepareQuizCatalog(tripKey,{force:catalog.status==='offline'}).then(()=>{
+  // A late read belongs to its original page/trip. Detached windows may have
+  // already released their document; do not mutate their model or dialog.
+  if(typeof document==='undefined'||document!==ownerDocument||activeTrip.key!==tripKey)return;
+  adoptQuizCatalogDisplay(tripKey);
+  const dialog=document.getElementById('trip-quiz-dialog');if(dialog?.open&&(!quizCatalogReady(tripKey)||!wasReady||tripQuizScreen==='choose'||quizState()?.complete||before!==JSON.stringify([tripData.sections.overview?.quiz,tripData.sections.quiz??{}])))renderQuizDialog(dialog);
+  if(!quizCatalogReady(tripKey))return;
+  return quizSyncRefreshReady();
+ }).finally(()=>{if(catalog.refreshJob===job)catalog.refreshJob=null;});
+ catalog.refreshJob=job;return job;
+}
+function quizSyncRefreshReady(){
  const context=quizSyncContext();if(!context)return Promise.resolve();
  const signature=quizSyncBox(context).signature,existing=tripQuizSyncRefreshes.get(context.trip);
  if(existing?.signature===signature)return existing.job;
