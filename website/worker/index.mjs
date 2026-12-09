@@ -4,7 +4,8 @@ import {handleExpenses} from './expenses.mjs';
 import {handleQuiz,handleVotes} from './results.mjs';
 import {createCatalogProvider} from './catalog.mjs';
 import {readFinance} from './finance.mjs';
-import {createAppServices} from './app-services.mjs';
+import {createAppServices,bookingServiceFlag} from './app-services.mjs';
+import {createBookingSource} from './booking-source.mjs';
 import {runAppJobs} from './app-jobs.mjs';
 import {createRegistryStore} from './registry.mjs';
 import {createRegistrySource} from './registry-source.mjs';
@@ -54,6 +55,13 @@ return async function handleRuntime(request,env){
  if(request.method!=='GET'&&request.method!=='POST')return denied('method_not_allowed',405);
  if(request.method==='POST'&&!writeOrigin(request))return denied('same_origin_required',403);
  try{
+  const bookingsOwned=bookingServiceFlag(env);
+  if(url.pathname.startsWith('/api/internal/bookings/')){
+   if(!/^\/api\/internal\/bookings\/trips\/([a-z][a-z0-9-]{0,79})\/source$/.test(url.pathname))return denied('not_found',404);
+   if(!bookingsOwned)return denied('bookings_not_active',404);
+   const forbiddenSecrets=Object.entries(env).filter(([key,value])=>key.startsWith('REGISTRY_')&&typeof value==='string'&&value.length>0).map(([,value])=>value);
+   return await createBookingSource(session(env),{enabled:true,secret:env.BOOKING_SOURCE_TOKEN,forbiddenSecrets}).read(request);
+  }
   const mealOwned=mealCatalogFlag(env),quizOwned=quizCatalogFlag(env),quizCatalogPath=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/quiz-catalog$/);
   if(quizCatalogPath){
    if(request.method!=='GET'||url.search||url.hash)return denied('invalid_request',400);
@@ -80,7 +88,7 @@ return async function handleRuntime(request,env){
    const source=createRegistrySource(createRegistryStore(session(env)),{secret:env.REGISTRY_SOURCE_READ_TOKEN});
    return await(registryDraft?source.draft(request,{trip:registryDraft[1]}):registrySource[1]==='metadata'?source.metadata(request):registrySource[1]==='catalog'?source.catalog(request):source.trip(request,{trip:registrySource[2],kind:registrySource[3]}));
   }
-  const app=appServicesFactory(['REGISTRY_D1','MANAGED_CONTENT_D1','PREFERENCES_D1','RATES_D1','WEATHER_D1'].some(key=>env[key]==='active')?session(env):null,env);
+  const app=appServicesFactory(['REGISTRY_D1','MANAGED_CONTENT_D1','PREFERENCES_D1','RATES_D1','WEATHER_D1','BOOKINGS_D1'].some(key=>env[key]==='active')?session(env):null,env);
   if(url.pathname==='/api/registry'){
    if(request.method!=='GET'||url.search)return denied('invalid_request',400);
    if(!app?.flags.REGISTRY_D1)return denied('registry_not_active',404);

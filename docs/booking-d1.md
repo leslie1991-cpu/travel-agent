@@ -159,3 +159,34 @@ Native synthetic acceptance: `node website/tests/test-booking-runtime.mjs`, plus
 the existing provenance, managed runtime/catalog, booking store and finance
 regressions. This inactive primitive does not establish source overlay, browser
 refresh, booking intake or activation readiness.
+
+## Opt-in Worker service composition
+
+`BOOKINGS_D1` accepts only absent, `inactive` or `active`; it defaults off.
+Active requires both `REGISTRY_D1=active` and `MANAGED_CONTENT_D1=active`.
+Invalid values/dependencies fail closed, including requests using the independent
+quiz/meal catalog paths. This code does not provision tables, import, activate or
+change any owner head, install a source overlay, or set a deployment flag.
+
+When enabled, the exact HTTPS GET
+`/api/internal/bookings/trips/:slug/source` mounts the existing private accepted
+booking reader. `BOOKING_SOURCE_TOKEN` must be a dedicated random 64-lowercase-hex
+bearer, different from every configured Registry credential. Missing/invalid/reused
+credentials, browser Origin or `sec-fetch-*` metadata, extra query/body and other
+methods are refused before SQL reads. The route retains private/no-store headers
+and no CORS permission; it grants no booking mutation or public booking API.
+
+Full app managed-runtime reads and public managed-content reads now use the
+coherent booking guard when enabled. Content compares the two trusted managed
+envelopes and retains the extracted bundle inside the guard, so its final joint
+booking/catalog/Registry/provenance snapshot follows both reads. Missing,
+prepared, paused, corrupt or drifting booking authority fails closed, without a
+Sheets/assets fallback or private packet reads in public consumers. Independent
+quiz/meal catalogs and their result routes retain their scoped authority, epochs,
+fingerprints and ACK protocols; discovery capability fields remain unchanged.
+
+Synthetic native router acceptance:
+`node website/tests/test-booking-service-mount.mjs`, plus app-services,
+booking-source/runtime and quiz/meal catalog regressions. These fixtures establish
+service composition only; actual source overlay, authority activation and live
+publication remain separate checked owner work.

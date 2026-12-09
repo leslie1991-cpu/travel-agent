@@ -4,6 +4,7 @@ import {createRegistryStore} from './registry.mjs';
 import {createRegistryContext} from './registry-context.mjs';
 import {createManagedCatalogStore} from './managed-catalog.mjs';
 import {createManagedRuntime} from './managed-runtime.mjs';
+import {compose as composeBookingRuntime} from './booking-runtime.mjs';
 import {validatePublicRuntime,verifyManagedRuntime} from './managed-validation.mjs';
 import {createPreferenceStore,handlePreferences} from './preferences.mjs';
 import {createRateStore,readPublicRate} from './rates.mjs';
@@ -12,9 +13,17 @@ import {buildWeatherContext} from './weather-context.mjs';
 import {createD1Store} from './d1-store.mjs';
 
 const check=(value,code='service_unavailable')=>{if(!value)throw Error(code);};
-const switches=['REGISTRY_D1','MANAGED_CONTENT_D1','PREFERENCES_D1','RATES_D1','WEATHER_D1'];
+const switches=['REGISTRY_D1','MANAGED_CONTENT_D1','PREFERENCES_D1','RATES_D1','WEATHER_D1','BOOKINGS_D1'];
 const copy=value=>structuredClone(value);
+// Validate this switch even on independently scoped quiz/meal routes.
+export function bookingServiceFlag(env){
+ check(env.BOOKINGS_D1===undefined||['inactive','active'].includes(env.BOOKINGS_D1));
+ const active=env.BOOKINGS_D1==='active';
+ check(!active||env.REGISTRY_D1==='active'&&env.MANAGED_CONTENT_D1==='active');
+ return active;
+}
 export function appServiceFlags(env){
+ bookingServiceFlag(env);
  const flags={};for(const key of switches){check(env[key]===undefined||['inactive','active'].includes(env[key]));flags[key]=env[key]==='active';}
  check(!flags.MANAGED_CONTENT_D1||flags.REGISTRY_D1);
  check(!flags.PREFERENCES_D1||flags.REGISTRY_D1);
@@ -29,6 +38,7 @@ export function createAppServices(db,env,{fetchForecast}={}){
  const managed=flags.MANAGED_CONTENT_D1?createManagedRuntime({enabled:true,
   store:createManagedCatalogStore(db,{validateRuntime:verifyManagedRuntime}),
   loadRegistry:context.loadRoster,validateRuntime:validatePublicRuntime}):null;
+ const bookings=flags.BOOKINGS_D1?composeBookingRuntime(db,{loadManaged:trip=>managed.load(trip)}):null;
  async function entryWithRevision(trip,kind='website'){
   check(registry,'registry_not_active');const found=await registry.trip(trip);
   if(!found.trip||found.trip.recordType!=='trip')return null;
@@ -38,7 +48,7 @@ export function createAppServices(db,env,{fetchForecast}={}){
  }
  async function entry(trip,kind='website'){return (await entryWithRevision(trip,kind))?.trip??null;}
  async function load(trip){
-  check(managed,'catalog_not_active');const current=await managed.load(trip);
+  check(managed,'catalog_not_active');const current=await(bookings?bookings.load(trip):managed.load(trip));
   check(current.mode==='active','catalog_not_active');return current.runtime;
  }
  async function composeRoster(trip,runtime){
@@ -69,7 +79,20 @@ export function createAppServices(db,env,{fetchForecast}={}){
    const latest=await registry.status();check(latest?.mode==='active'&&latest.revision===value.revision,'registry_stale_read');
    return {ok:true,...value};
   },
-  content:async trip=>{check(managed,'catalog_not_active');const value=await managed.publicContent(trip);check(value.mode==='active','catalog_not_active');return {ok:true,...value};},
+  content:async trip=>{
+   check(managed,'catalog_not_active');let value;
+   if(bookings){
+    // The guard's final joint snapshot must follow BOTH managed reads. Matching
+    // envelopes ensure the bundle and accepted booking runtime share one version.
+    const guarded=composeBookingRuntime(db,{loadManaged:async key=>{
+     const runtime=await managed.load(key);value=await managed.publicContent(key);
+     for(const field of ['v','trip','mode','revision','version','source','managed','stored'])check(JSON.stringify(value[field])===JSON.stringify(runtime[field]),'booking_unavailable');
+     return runtime;
+    }});
+    await guarded.load(trip);
+   }else value=await managed.publicContent(trip);
+   check(value.mode==='active','catalog_not_active');return {ok:true,...value};
+  },
   preferences:(request,trip)=>{check(flags.PREFERENCES_D1,'preferences_not_active');return handlePreferences(request,{trip,store:createPreferenceStore(db),resolveContext:context.resolvePreferences});},
   rates:request=>{check(flags.RATES_D1,'rates_not_active');return readPublicRate(request,createRateStore(db));},
   weather:trip=>{check(weather,'weather_not_active');return weather.readTrip(trip);},
