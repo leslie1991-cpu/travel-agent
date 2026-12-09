@@ -6,8 +6,10 @@ import {createCatalogProvenance} from './catalog-provenance.mjs';
 import {createWeatherService} from './weather.mjs';
 import {buildWeatherContext} from './weather-context.mjs';
 import {createRateIntake} from './rate-intake.mjs';
+import {createBookingRecords} from './booking-records.mjs';
 import registrySource from '../scripts/managed-registry-source.cjs';
 import catalogSource from '../scripts/managed-catalog-source.cjs';
+import bookingSource from '../scripts/booking-source.cjs';
 
 const check=(value,code='bootstrap_invalid')=>{if(!value)throw Error(code);};
 const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===keys.slice().sort().join();
@@ -27,6 +29,8 @@ const shapes={
  'catalog-prepare':['trip','registrySnapshotDigest','payload','provenance'],
  'catalog-activate':['trip','registrySnapshotDigest','payloadDigest','provenance'],
  'rates-prepare':['capture'],
+ 'booking-prepare':['trip','registrySnapshotDigest','booking','sourceReads','provenance'],
+ 'booking-reconcile':['trip','registrySnapshotDigest','packetDigest'],
  'weather-prepare':['trip','registrySnapshotDigest','catalogPayloadDigest','records']
 };
 // Prepend a fixed CAS fence to the SAME native D1 transaction as the existing
@@ -74,6 +78,42 @@ export function createInitialManagedOwner(db,{authorizeOwner,validateEvidence}={
    const owner=registryOwner(),saved=await owner.readArchiveSnapshot({revision:0});check(await registryDigest(saved.snapshot)===packet.snapshotDigest,'bootstrap_conflict');
    if(head.mode==='active')return {v:1,operation,digest,reconciled:true,head,snapshotDigest:packet.snapshotDigest};
    const activated=await owner.transition({expectedRevision:0,from:'prepared',to:'active'});await registry(packet.snapshotDigest);return {v:1,operation,digest,reconciled:false,head:activated,snapshotDigest:packet.snapshotDigest};
+  }
+  if(operation.startsWith('booking-')){
+   const parent=await registry(packet.registrySnapshotDigest),trip=packet.trip;
+   check(typeof trip==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(trip));
+   const route=parent.projection.routes.find(r=>r.trip===trip&&r.reviewState==='Reviewed');
+   check(route&&parent.projection.trips.some(t=>t.key===trip&&t.recordType==='trip'),'bootstrap_parent_route');
+   let read=0;
+   const store=createBookingRecords(db,{
+    authorizeOwner:async()=>true,validateEvidence:async()=>true,
+    validatePacket:(booking,source,context)=>bookingSource.verify(booking,source,context),
+    loadSource:async()=>{check(operation==='booking-prepare'&&read<2);return {sourcePacket:packet.sourceReads[read++],context:packet.booking.context};},
+    validateRuntime,validateActivation:async()=>false
+   });
+   if(operation==='booking-reconcile'){
+    check(hex(packet.packetDigest));const saved=await store.reconcile(trip,packet.packetDigest);
+    check(saved.mode==='prepared'&&saved.revision===0,'bootstrap_late_import');
+    await registry(packet.registrySnapshotDigest);
+    return {v:1,operation,digest,trip,mode:saved.mode,revision:saved.revision,packetDigest:saved.packetDigest,reconciled:true};
+   }
+   check(packet.booking?.trip===trip&&packet.booking.context?.expectedHead===null,'bootstrap_initial_only');
+   check(Array.isArray(packet.sourceReads)&&packet.sourceReads.length===2&&await same(packet.sourceReads[0],packet.sourceReads[1]),'bootstrap_source_changed');
+   const context=packet.booking.context;
+   check(context.registry.trip===trip&&context.registry.revision===1&&context.registry.digest===parent.source.digest,'bootstrap_parent_route');
+   check(context.source.workbook===route.workbook&&context.source.manifestDigest===route.manifestDigest,'bootstrap_parent_route');
+   for(const source of packet.sourceReads)check(bookingSource.verify(packet.booking,source,context)===true,'bootstrap_source_changed');
+   const head=await createManagedCatalogStore(db,{validateRuntime}).load(trip);
+   // Initial private preservation cannot change a previously accepted public
+   // catalog or fabricate source provenance. A changed public source requires
+   // the separately reviewed ordinary owner intake, never initial seeding.
+   check(head?.mode==='active'&&await same(head.payload,packet.booking.public.managed),'bootstrap_conflict');
+   const proof=await createCatalogProvenance(db,{authorizeOwner:async()=>false,validateEvidence:async()=>false}).readActive(trip,expectedProof(head,0));
+   check(await same(packet.provenance,{feedRevision:proof.feedRevision,checkedAt:proof.checkedAt,changedAt:proof.changedAt}),'bootstrap_conflict');
+   check(await store.status(trip)===null,'bootstrap_late_import');
+   const saved=await store.commit(packet.booking,{provenance:packet.provenance});
+   try{check(read===2&&saved.mode==='prepared'&&saved.revision===0,'bootstrap_save_unknown');await registry(packet.registrySnapshotDigest);}catch{throw Error('bootstrap_save_unknown');}
+   return {v:1,operation,digest,trip,mode:saved.mode,revision:saved.revision,packetDigest:saved.packetDigest,reconciled:false};
   }
   if(operation.startsWith('catalog-')){
    check(typeof packet.trip==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(packet.trip));const parent=await registry(packet.registrySnapshotDigest);

@@ -1,0 +1,161 @@
+# Booking owner packet — preparation contract
+
+`website/scripts/booking-source.cjs` exports pure `prepare(sourcePacket, context)`
+and `verify(packet, sourcePacket, context)`. It performs no IO or writes. This is
+a reviewable private packet contract, not a D1 store, reader activation or booking
+update API. Existing Sheets booking authority remains in effect.
+
+The input is the complete existing normalized entity packet. The existing reader
+and three booking codecs validate full source fields, privacy, stable bindings
+and dependent itinerary/checklist references. The packet retains complete private
+`bookings`, `bookingChecklist` and `stays` sections and the original flight, stay
+and booking-record family bindings/tables. Planning/Deferred tables retain empty
+decoder headers only; their records and bindings are excluded. Finance, roster,
+itinerary, guide research and other source data are dependency fingerprints,
+never booking-owned records. This API does not accept a partial replacement or
+invent unsupported records; existing codec source-shape restrictions still apply.
+
+Context has exactly these fields:
+
+- `registry`: `{trip, revision, digest}` supplied by the trusted owner.
+- `source`: `{workbook, manifestDigest, capturedAt}`; the manifest digest must
+  match the current manifest or its existing scheduling root. Time is canonical
+  UTC ISO text. Freshness is an external owner's responsibility.
+- `expectedHead`: `null` for an absent booking head, otherwise `{revision,digest}`.
+- `provenance`: `{evidenceDigest,reviewDigest}` from the scoped evidence/review.
+- `managed`: `{current}` plus existing optional translation provenance/baseline
+  options. Current is `null` or the existing `{v,trip,mode,revision,payload}` head.
+- `includePublicFlightDetails`: an explicit boolean using the existing privacy
+  exception; false rejects a source whose public flight details need it.
+
+These opaque bindings are not authentication, proof of approval or proof of a
+fresh capture. An eventual intake must obtain trusted current context itself,
+authenticate the narrow owner, enforce approval/freshness/preservation and CAS,
+and reread accepted state. `verify` recomputes the entire packet against explicit
+source and context, rejecting stale inputs, unknown fields and altered private,
+public, binding, head or provenance data. It does not authorize deletions.
+
+The private payload preserves absent/null/empty values, order, cancelled history,
+passenger evidence names, costs, receipts and original document references. It
+must never be exposed through a public endpoint/catalog or committed as real
+trip evidence. PDF bytes and Drive originals/access remain untouched.
+
+The public section projection uses existing redaction. The dependent full managed
+payload is rebuilt through `prepareManagedPayload`, preserving current managed
+values and updating the reduced-source digest when bookings change. Its expected
+current head digest is bound in the packet. A future store must commit the private
+booking head and dependent public snapshot atomically, or bind public reads to the
+exact booking revision/digest and fail closed on drift. Two independent saves or
+an overlay retaining old catalog hashes do not satisfy this contract.
+
+Targeted synthetic acceptance: `node website/tests/test-booking-source.cjs`.
+Historical private source captures may support offline compatibility checks; they
+are never fresh import or activation authority.
+
+## Inactive native storage primitive
+
+`worker/booking-records.mjs` and additive `0010_bookings.sql` implement private
+immutable snapshots, prepared/active/paused heads and CAS guards. No migration is
+installed by this code, and no route, reader flag, token, source overlay or Google
+package is activated. `createBookingRecords` requires separate owner, evidence,
+fresh-source, complete packet/runtime and activation verifiers. Its internal
+`load`/`status`/`reconcile` methods must not be exposed as a public booking API.
+
+`commit(packet,{provenance,ownerContext})` obtains two independent source reads
+from trusted `loadSource(trip)`, which returns exactly `{sourcePacket,context}`.
+The injected `validatePacket(packet,sourcePacket,context)` must use the complete
+pure verifier. Source/root/context drift refuses. The native transaction fences
+the current active Registry revision and its source archive digest, the expected
+booking head and current catalog head. Google source reads are not a cross-system
+transaction: keep the existing coordinated owner source freeze through acceptance.
+The Registry digest in this storage contract is `registry_snapshots.source_json`'s
+`digest` (the canonical original archive), never a made-up capture identifier.
+
+The expected booking head is `{revision,digest:head.bookingDigest}` or `null` for
+an empty initial head. Current managed context uses exactly
+`{v,trip,mode,revision,payload}` from the current catalog. Public-changing booking
+updates commit private data, the prepared public catalog and correctly signed
+catalog provenance in one native `db.batch`. Private-only updates leave catalog
+and provenance exact while committing a guarded private batch. Accepted private
+versions/chunks are never pruned. Existing catalog retention stays at two versions;
+orphan catalog provenance cleanup shares that same transaction.
+
+Initial preparation requires empty private heads, versions and chunks, checked
+again inside the native transaction. Existing or racing orphan catalog versions,
+chunks or provenance block inherited cleanup and remain preserved. Active current
+catalog provenance must verify before a booking update. The stored pure packet
+retains original normalized positional flight/stay bindings and Sheet day/lodging/
+timing dependency fingerprints; Planning/Deferred remain outside ownership.
+
+The managed store's optional `transactionCompanion` is a trusted server closure,
+never request data. It receives frozen validated `{current,next}` heads and
+returns `{before,after}` statement arrays around head/pruning operations in the
+same native batch. Ordinary callers retain existing behavior; exact catalog
+no-ops do not invoke the hook. `prepareCatalogProvenanceInsert` reuses the existing
+provenance signature/validation and creates one statement without executing it,
+authorizing it or manufacturing source timestamps.
+
+Unknown outcomes throw; do not automatically retry or roll back. Explicit
+`reconcile(trip,packetDigest)` checks the accepted private snapshot, current public
+booking projection and final private head without writes. Prepared initial
+imports reconcile without activating readers. `setMode` requires scoped owner and
+evidence checks plus `validateActivation` before active mode. Production activation
+still requires the separately reviewed source overlays and consumers.
+
+Active mode also intrinsically requires an active catalog, the accepted booking
+projection and valid signed provenance, pinned in the native mode transaction.
+An already-active no-op performs a final coherent read after any activation hook
+wait and refuses changed Registry, catalog, private head or provenance without
+writes. Any failure while verifying an accepted commit/mode write is reported as
+`booking_save_unknown`; explicit read-only reconciliation retains precise errors.
+
+`readPublic(trip,loadRuntime)` brackets a frozen managed runtime with private head
+metadata and compares its booking-section digest. An unrelated finance/content
+catalog version is allowed when those sections remain exact. Missing/prepared/
+paused authority, changed projection or a concurrent private head change fails
+closed. No private packet or source evidence is returned. This helper is not
+mounted. Generic future catalog writers must retain accepted booking sections
+under a coordinated guard before authority activation.
+
+Initial three-trip storage preparation can use this API with freshly paired
+normalized source packets, current managed heads, current Registry archive digest,
+expected absent booking heads and exact source evidence/review. They remain
+prepared/inactive; no import is authorized by historical compatibility fixtures.
+The release owner handles fresh capture, reviewed native execution and read-back
+through the existing private preview workflow; no new execution surface or D1
+provisioning/reset is needed. PDFs remain in Drive.
+
+Native synthetic acceptance: `node website/tests/test-booking-records.mjs`, with
+the existing managed-catalog, catalog-provenance, bootstrap and finance suites.
+
+## Inactive coherent public runtime reader
+
+`website/worker/booking-runtime.mjs` exports `compose(db,{loadManaged})` returning
+`{load(trip)}`. The injected reader is the trusted existing managed runtime
+`load`, including public schema/privacy and full catalog/roster validation. This
+primitive preserves that public envelope exactly; it never loads private booking
+packets/chunks, returns booking evidence or requires mutation-authority callbacks.
+No route, flag, source reader, Google package or authority is activated.
+
+The reader captures active booking/version metadata, active catalog/version,
+Registry/snapshot and signed provenance in one native SELECT. It compares the
+public `bookings`, `bookingChecklist` and `stays` digest with accepted booking
+metadata, checks the validated managed envelope against the captured catalog and
+roster revision, then reuses `verifyCatalogProvenanceSnapshot` for the existing
+provenance signature contract. That exported helper only verifies a captured
+trusted row; it performs no IO and cannot establish freshness by itself.
+
+After all asynchronous validation/hashing, one final joint native SELECT compares
+the same booking, catalog, Registry and provenance snapshot. No application await
+or asynchronous verifier follows that read. Missing/prepared/paused authority,
+corrupt metadata/provenance and drift at any awaited boundary fail closed as
+`booking_unavailable`, with no writes or Sheet fallback. A later independent call
+may accept an unrelated finance/catalog version with new valid provenance when
+its public booking projection remains exact; private booking heads need not move
+for unrelated content. Registry revisions may advance with the same historical
+source provenance, preserving the existing signed-evidence contract.
+
+Native synthetic acceptance: `node website/tests/test-booking-runtime.mjs`, plus
+the existing provenance, managed runtime/catalog, booking store and finance
+regressions. This inactive primitive does not establish source overlay, browser
+refresh, booking intake or activation readiness.

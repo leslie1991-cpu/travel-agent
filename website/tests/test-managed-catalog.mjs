@@ -96,4 +96,14 @@ await test('read snapshot is coherent across a concurrent complete replacement',
 await test('first-create races cannot overwrite another prepared catalog',async(store)=>{
  const results=await Promise.allSettled([store.commit(trip,null,payload()),store.commit(trip,null,payload())]);assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(results.find(r=>r.status==='rejected').reason.message,'stale');
 });
+await test('trusted frozen transaction companion participates before head and after prune in the same rollback',async(_,db)=>{
+ db.sqlite.exec('CREATE TABLE companion_log(version TEXT,phase TEXT,n INTEGER)');let calls=0;
+ const store=createManagedCatalogStore(db,{validateRuntime:verify,transactionCompanion:async({current,next})=>{
+  calls++;assert.ok(Object.isFrozen(next)&&Object.isFrozen(next.payload.runtime));assert.throws(()=>{next.payload.runtime.days=[];});if(current)assert.ok(Object.isFrozen(current));
+  return {before:[db.prepare("INSERT INTO companion_log VALUES(?,'before',0)").bind(next.version)],after:[db.prepare("INSERT INTO companion_log SELECT ?,'after',COUNT(*) FROM managed_catalog_versions").bind(next.version)]};
+ }});
+ let head=await store.commit(trip,null,payload());assert.equal(calls,1);const n=db.batches.length;await store.commit(trip,expected(head),head.payload);assert.equal(calls,1);assert.equal(db.batches.length,n);
+ for(let i=1;i<=3;i++){const runtime=model();runtime.sections.overview.quiz.title=['Companion '+i,'联动 '+i];head=await store.commit(trip,expected(head),payload(runtime,{managedRevision:i}));assert.equal(db.sqlite.prepare("SELECT n FROM companion_log WHERE phase='after' AND version=?").get(head.version).n,2);}
+ const before=db.sqlite.prepare('SELECT * FROM companion_log').all(),runtime=model();runtime.sections.overview.quiz.title=['Failure','失败'];db.failAt=db.batches.at(-1).length-2;await assert.rejects(()=>store.commit(trip,expected(head),payload(runtime,{managedRevision:4})));db.failAt=null;assert.deepEqual(db.sqlite.prepare('SELECT * FROM companion_log').all(),before);assert.equal((await store.load(trip)).version,head.version);
+});
 console.log('Managed catalog: '+passed+' actual SQLite/CAS/extractor/chunk/read-only checks passed; no Google/D1/API mutations or deployment.');

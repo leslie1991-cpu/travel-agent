@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {createMockD1} from './helpers/mock-d1.mjs';
-import {createCatalogProvenance} from '../worker/catalog-provenance.mjs';
+import {createCatalogProvenance,prepareCatalogProvenanceInsert,verifyCatalogProvenanceSnapshot} from '../worker/catalog-provenance.mjs';
 import {createManagedCatalogStore} from '../worker/managed-catalog.mjs';
 import {createManagedRuntime} from '../worker/managed-runtime.mjs';
 const require=createRequire(import.meta.url),{tripRows}=require('./fixtures/site.cjs'),{importTrip}=require('../scripts/import-website-data.cjs'),{projectExport}=require('../scripts/export-policy.cjs'),{prepareManagedPayload,verifyManagedRuntime,validatePublicRuntime}=require('../scripts/managed-catalog-source.cjs');
@@ -19,6 +19,11 @@ async function fixture({active=true,options={}}={}){
 }
 async function run(fn,options){const h=await fixture(options);try{await fn(h);}finally{h.db.close();}}
 const reject=(promise,code)=>assert.rejects(promise,error=>error.message===code);
+test('Trusted provenance statement preparation validates and signs without executing or creating freshness',async()=>run(async h=>{
+ const n=h.db.batches.length,prepared=await prepareCatalogProvenanceInsert(h.db,trip,expected(h.head),times);assert.equal(h.db.batches.length,n);assert.equal(h.db.sqlite.prepare('SELECT count(*) n FROM managed_catalog_provenance').get().n,0);
+ await h.provenance.bind(trip,expected(h.head),times);assert.equal(h.db.sqlite.prepare('SELECT checksum FROM managed_catalog_provenance').get().checksum,prepared.checksum);
+ await reject(prepareCatalogProvenanceInsert(h.db,trip,expected(h.head),{...times,extra:true}),'catalog_provenance_invalid');await reject(prepareCatalogProvenanceInsert(h.db,trip,expected(h.head,4,0),times),'catalog_provenance_invalid');
+}));
 test('Original verified timestamps and full feed revision are immutable; active reads never create current freshness',async()=>run(async h=>{
  const e=expected(h.head),saved=await h.provenance.bind(trip,e,times),n=h.db.batches.length;assert.equal(saved.checkedAt,times.checkedAt);assert.equal(saved.changedAt,times.changedAt);assert.equal(saved.feedRevision,times.feedRevision);assert.notEqual(saved.feedRevision,h.head.source.digest);
  for(let i=0;i<3;i++)assert.deepEqual(await h.provenance.readActive(trip,e),saved);assert.equal(h.db.batches.length,n);assert.equal((await h.store.load(trip)).version,h.head.version);
@@ -83,4 +88,11 @@ test('New bind acknowledgement and immutable resume reject a Registry pause in t
 });
 test('A lost postcommit response resumes the exact immutable row without another write',async()=>run(async h=>{
  let blocked=false;h.db.afterBatch=()=>{h.db.beforeRead=()=>{blocked=true;throw Error('lost_response');};};await assert.rejects(h.provenance.bind(trip,expected(h.head),times));assert.equal(blocked,true);h.db.afterBatch=null;h.db.beforeRead=null;const n=h.db.batches.length;assert.equal((await h.provenance.bind(trip,expected(h.head,4,0),times)).checkedAt,times.checkedAt);assert.equal(h.db.batches.length,n);
+}));
+
+test('Read-only captured snapshot verifier shares signatures without authority callbacks or IO',async()=>run(async h=>{
+ await h.provenance.bind(trip,expected(h.head),times);const active=await h.provenance.readActive(trip,expected(h.head,4,0)),query=h.db.queries.at(-1),row={...h.db.sqlite.prepare(query.sql).get(...query.values)},n=h.db.queries.length,batches=h.db.batches.length;
+ assert.deepEqual(await verifyCatalogProvenanceSnapshot(row,trip,expected(h.head,4,0)),active);assert.equal(h.db.queries.length,n);assert.equal(h.db.batches.length,batches);
+ await reject(verifyCatalogProvenanceSnapshot({...row,checksum:'0'.repeat(64)},trip,expected(h.head,4,0)),'catalog_provenance_unavailable');
+ await reject(verifyCatalogProvenanceSnapshot({...row,mode:'paused'},trip,expected(h.head,4,0)),'catalog_provenance_stale');
 }));

@@ -39,6 +39,14 @@ export async function verifyCatalogProvenanceSnapshot(input,trip,expected){
  const row=freeze(copy(input)),e=freeze(copy(expected));expectedValue(trip,e);
  matches(row,trip,e,true);await verify(row);return publicValue(row);
 }
+// Trusted statement builder for a caller's SAME native catalog transaction.
+// It validates/signs evidence but neither authorizes nor executes a mutation.
+export async function prepareCatalogProvenanceInsert(db,trip,input,provenance){
+ const e=freeze(copy(input)),value=freeze(copy(provenance));expectedValue(trip,e);provenanceValue(value);check(e.provenanceRevision===null);
+ const signedValue={v:1,trip,version:e.version,revision:0,runtimeChecksum:e.runtimeChecksum,source:{revision:e.sourceRevision,digest:e.sourceDigest},managed:{revision:e.managedRevision,digest:e.managedDigest},boundRegistryRevision:e.registryRevision,...value};
+ const checksum=await managedCatalogDigest(signedValue);
+ return {checksum,statement:db.prepare('INSERT INTO managed_catalog_provenance VALUES(?,?,0,?,?,?,?,?,?,?,?,?,?)').bind(trip,e.version,e.runtimeChecksum,e.sourceRevision,e.sourceDigest,e.managedRevision,e.managedDigest,e.registryRevision,value.feedRevision,value.checkedAt,value.changedAt,checksum)};
+}
 export function createCatalogProvenance(db,{authorizeOwner,validateEvidence}={}){
  check(db?.prepare&&db?.batch&&typeof authorizeOwner==='function'&&typeof validateEvidence==='function');
  async function snapshot(trip){const result=await db.prepare(snapshotSQL).bind(trip).all();check(result?.success===true&&Array.isArray(result.results)&&result.results.length===1,'catalog_provenance_unavailable');return result.results[0];}
@@ -61,13 +69,12 @@ export function createCatalogProvenance(db,{authorizeOwner,validateEvidence}={})
    check(row.feed_revision===value.feedRevision&&row.checked_at===value.checkedAt&&row.changed_at===value.changedAt,'catalog_provenance_immutable');return finalRead(trip,e,false,row);
   }
   check(e.provenanceRevision===null,'catalog_provenance_stale');
-  const stored={...row,provenance_revision:0,provenance_runtime_checksum:e.runtimeChecksum,provenance_source_revision:e.sourceRevision,provenance_source_digest:e.sourceDigest,provenance_managed_revision:e.managedRevision,provenance_managed_digest:e.managedDigest,bound_registry_revision:e.registryRevision,feed_revision:value.feedRevision,checked_at:value.checkedAt,changed_at:value.changedAt};
-  const checksum=await managedCatalogDigest(signed(stored)),token=crypto.randomUUID();
+  const prepared=await prepareCatalogProvenanceInsert(db,trip,e,value),checksum=prepared.checksum,token=crypto.randomUUID();
   const guard=db.prepare(`INSERT INTO managed_catalog_guards(token,accepted) SELECT ?,CASE WHEN EXISTS(
    SELECT 1 FROM managed_catalog_heads h JOIN managed_catalog_versions v ON v.trip=h.trip AND v.version=h.version CROSS JOIN registry_head r
    WHERE h.trip=? AND h.version=? AND h.revision=? AND h.mode IN ('prepared','active') AND v.runtime_checksum=? AND v.source_revision=? AND v.source_digest=? AND v.managed_revision=? AND v.managed_digest=? AND r.singleton=1 AND r.mode='active' AND r.revision=?
    AND NOT EXISTS(SELECT 1 FROM managed_catalog_provenance p WHERE p.trip=h.trip AND p.version=h.version)) THEN 1 ELSE 0 END`).bind(token,trip,e.version,e.catalogRevision,e.runtimeChecksum,e.sourceRevision,e.sourceDigest,e.managedRevision,e.managedDigest,e.registryRevision);
-  try{const results=await db.batch([guard,db.prepare('INSERT INTO managed_catalog_provenance VALUES(?,?,0,?,?,?,?,?,?,?,?,?,?)').bind(trip,e.version,e.runtimeChecksum,e.sourceRevision,e.sourceDigest,e.managedRevision,e.managedDigest,e.registryRevision,value.feedRevision,value.checkedAt,value.changedAt,checksum),db.prepare('DELETE FROM managed_catalog_provenance WHERE trip=? AND NOT EXISTS(SELECT 1 FROM managed_catalog_versions v WHERE v.trip=managed_catalog_provenance.trip AND v.version=managed_catalog_provenance.version)').bind(trip),db.prepare('DELETE FROM managed_catalog_guards WHERE token=?').bind(token)]);check(results?.length===4&&results.every(r=>r.success===true)&&results[1].meta?.changes===1,'catalog_provenance_save_unknown');}catch(error){throw Error(String(error.message).includes('managed_catalog_cas')?'catalog_provenance_stale':'catalog_provenance_save_unknown');}
+  try{const results=await db.batch([guard,prepared.statement,db.prepare('DELETE FROM managed_catalog_provenance WHERE trip=? AND NOT EXISTS(SELECT 1 FROM managed_catalog_versions v WHERE v.trip=managed_catalog_provenance.trip AND v.version=managed_catalog_provenance.version)').bind(trip),db.prepare('DELETE FROM managed_catalog_guards WHERE token=?').bind(token)]);check(results?.length===4&&results.every(r=>r.success===true)&&results[1].meta?.changes===1,'catalog_provenance_save_unknown');}catch(error){throw Error(String(error.message).includes('managed_catalog_cas')?'catalog_provenance_stale':'catalog_provenance_save_unknown');}
   const saved=await snapshot(trip);matches(saved,trip,e,false);await verify(saved);check(saved.checksum===checksum,'catalog_provenance_save_unknown');return finalRead(trip,e,false,saved);
  }
  return {bind,readActive};

@@ -46,8 +46,9 @@ function split(bytes){
  for(let start=0;start<bytes.length;){let end=Math.min(start+CHUNK_BYTES,bytes.length);while(end<bytes.length&&(bytes[end]&192)===128)end--;parts.push(decoder.decode(bytes.subarray(start,end)));start=end;}
  return parts;
 }
-export function createManagedCatalogStore(db,{validateRuntime}={}){
+export function createManagedCatalogStore(db,{validateRuntime,transactionCompanion=null}={}){
  check(db&&typeof db.prepare==='function'&&typeof db.batch==='function'&&typeof validateRuntime==='function','invalid');
+ check(transactionCompanion===null||typeof transactionCompanion==='function','invalid');
  async function verify(payload,trip){
   await validatePayload(payload,trip);
   const snapshot=freeze(JSON.parse(JSON.stringify(payload)));
@@ -100,12 +101,22 @@ export function createManagedCatalogStore(db,{validateRuntime}={}){
   const statements=[guard(trip,expected,token)];
   statements.push(db.prepare('INSERT INTO managed_catalog_versions(trip,version,revision,source_revision,managed_revision,source_digest,managed_digest,checksum,runtime_checksum,byte_length,chunk_count) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(trip,version,next,payload.source.revision,payload.managed.revision,payload.source.digest,payload.managed.digest,checksum,runtimeChecksum,bytes.length,parts.length));
   for(let start=0;start<parts.length;start+=8){const group=parts.slice(start,start+8),bindings=[];group.forEach((part,i)=>bindings.push(trip,version,start+i,part));statements.push(db.prepare('INSERT INTO managed_catalog_chunks(trip,version,position,data) VALUES '+group.map(()=>'(?,?,?,?)').join(',')).bind(...bindings));}
+  // Internal trusted composition only, never a request callback or SQL route.
+  // Metadata and payload are validated/frozen before the hook can yield; its
+  // statements participate in the same native transaction and CAS rollback.
+  let companionAfter=[];
+  if(transactionCompanion){
+   const nextHead={v:1,trip,mode,revision:next,version,checksum,runtimeChecksum,source:payload.source,managed:payload.managed,payload};
+   const extra=await transactionCompanion(freeze(JSON.parse(JSON.stringify({current,next:nextHead}))));
+   check(extra&&Object.keys(extra).sort().join()==='after,before'&&Array.isArray(extra.before)&&Array.isArray(extra.after)&&extra.before.length+extra.after.length<=1024,'invalid');statements.splice(1,0,...extra.before);companionAfter=extra.after;
+  }
   const headIndex=statements.length;
   statements.push(db.prepare('INSERT INTO managed_catalog_heads(trip,mode,revision,version) VALUES (?,?,?,?) ON CONFLICT(trip) DO UPDATE SET mode=excluded.mode,revision=excluded.revision,version=excluded.version').bind(trip,mode,next,version));
   // Exactly two payload versions: new and previous coherent/current version.
   const keep=current?.version??version;
   statements.push(db.prepare('DELETE FROM managed_catalog_chunks WHERE trip=? AND version NOT IN (?,?)').bind(trip,version,keep));
   statements.push(db.prepare('DELETE FROM managed_catalog_versions WHERE trip=? AND version NOT IN (?,?)').bind(trip,version,keep));
+  statements.push(...companionAfter);
   statements.push(db.prepare('DELETE FROM managed_catalog_guards WHERE token=?').bind(token));
   await transact(statements,headIndex);
   return {v:1,trip,mode,revision:next,version,checksum,runtimeChecksum,source:payload.source,managed:payload.managed,payload};
