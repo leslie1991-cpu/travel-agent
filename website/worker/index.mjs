@@ -14,6 +14,7 @@ import {createQuizCatalog,quizCatalogFlag} from './quiz-catalog.mjs';
 import {createMealCatalog,mealCatalogFlag} from './meal-catalog.mjs';
 import {createTripRuntime,createNativeTripCatalogReader} from './trip-runtime.mjs';
 import {createTripRuntimeBinding} from './trip-runtime-binding.mjs';
+import {handleTripSourceOwner} from './trip-source-http.mjs';
 
 const scopes={expenses:'expenses',quiz:'quiz',lunch:'votes-lunch',dinner:'votes-dinner'};
 const slug=value=>typeof value==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(value);
@@ -65,6 +66,7 @@ return async function handleRuntime(request,env){
  if(request.method!=='GET'&&request.method!=='POST')return denied('method_not_allowed',405);
  if(request.method==='POST'&&!writeOrigin(request))return denied('same_origin_required',403);
  try{
+  if(url.pathname==='/api/internal/trip-source/owner')return await handleTripSourceOwner(request,env,session(env));
   const fullRuntime=tripRuntimeFactory(env),runtimePath=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/runtime$/);
   if(runtimePath){
    if(request.method!=='GET'||url.search||url.hash)return denied('invalid_request',400);
