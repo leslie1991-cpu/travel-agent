@@ -1,6 +1,7 @@
 // Static hosting only. Fetch approved public projections; never fetch raw Sheets
 // or require Google credentials on the build host. Failed builds retain output.
 const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const {validateCatalog}=require('./site-catalog.cjs');
 const {endpoint}=require('./service-deployment.cjs');
@@ -126,7 +127,101 @@ function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{assets=tracke
 async function build({url=process.env.EMILIE_FEED_ENDPOINT,output=path.join(root,'cloudflare-dist'),...options}={}){
  const prepared=await load(url,options);options.onStage?.('rendering and validating static files');return write(prepared,output,options);
 }
+// Reconcile an uncertain deployment using public GETs, never by replaying it.
+// A matching build-info alone cannot detect stale HTML or a mixed asset tree.
+function publicationCandidate(output){
+ const directory=path.resolve(output),read=file=>{
+  const target=path.join(directory,file);
+  assert.ok(fs.lstatSync(target).isFile()&&!fs.lstatSync(target).isSymbolicLink(),'Expected regular candidate file');
+  assert.ok(fs.statSync(target).size<=32*1024*1024,'Candidate file too large');
+  return fs.readFileSync(target);
+ };
+ const infoBytes=read('build-info.json'),info=JSON.parse(infoBytes),dataBytes=read('trips.json'),data=JSON.parse(dataBytes),optionsBytes=read('schedule-options.json'),options=JSON.parse(optionsBytes);
+ assert.ok(info?.v===1&&info.sourceAuthority==='validated-public-google-feed','Expected existing Cloudflare builder receipt');
+ assert.match(info.codeSha??'',/^[a-f0-9]{40}$/);
+ assert.match(info.sourceDigest??'',/^[a-f0-9]{64}$/);
+ assert.equal(info.publicSnapshotDigest,digest(data),'Candidate snapshot differs from build receipt');
+ assert.equal(info.scheduleOptionsDigest,digest(options),'Candidate scheduling options differ from build receipt');
+ assert.equal(info.sourceDigest,data.sourceDigest,'Candidate source identity differs');
+ assert.equal(info.sourceVerifiedAt,data.sourceVerifiedAt,'Candidate source observation differs');
+ assert.ok(Array.isArray(data.registry)&&data.registry.length>0,'Missing candidate Registry');
+ assert.deepEqual(info.trips,data.registry.map(entry=>entry.key),'Candidate trip list differs');
+ const files=[{path:'/build-info.json',bytes:infoBytes},{path:'/trips.json',bytes:dataBytes},{path:'/schedule-options.json',bytes:optionsBytes}],routes=new Set(['/']);
+ for(const entry of data.registry){
+  assert.match(entry.href??'',/^\/(?:[a-z0-9-]+\/)?$/,'Invalid candidate route');
+  routes.add(entry.href);
+ }
+ for(const route of routes)files.push({path:route,bytes:read(route.slice(1)+'index.html')});
+ return {info,files};
+}
+function publicationOrigin(value){
+ const url=new URL(value);
+ assert.ok(url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&url.pathname==='/'&&!url.search&&!url.hash,'Expected public HTTPS origin without credentials or parameters');
+ return url;
+}
+async function verifyPublication({output=path.join(root,'cloudflare-dist'),url,fetchImpl=globalThis.fetch,timeoutMs=15000}={}){
+ const origin=publicationOrigin(url),{info,files}=publicationCandidate(output);
+ assert.ok(Number.isInteger(timeoutMs)&&timeoutMs>0&&timeoutMs<=60000,'Invalid publication check timeout');
+ const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
+ const result={v:1,scope:'static-publication',startedAt:new Date().toISOString(),origin:origin.origin,
+  candidate:{codeSha:info.codeSha,sourceDigest:info.sourceDigest,publicSnapshotDigest:info.publicSnapshotDigest},
+  state:'verification_failed',checks:[],methods:['GET'],remoteWrites:0,
+  sourceSaveVerified:false,runtimeVerified:false,browserVerified:false};
+ // Pin local bytes once. The final receipt read detects a deployment changing
+ // during the check; neither a timeout nor a mismatch authorizes another write.
+ for(const file of [...files,files[0]]){
+  const check={path:file.path,expectedSha256:hash(file.bytes),status:null,outcome:'request_failed'};
+  result.checks.push(check);
+  try{
+   const response=await fetchImpl(new URL(file.path,origin).href,{method:'GET',redirect:'error',cache:'no-store',headers:{accept:file.path.endsWith('.json')?'application/json':'text/html','Cache-Control':'no-cache'},signal:AbortSignal.timeout(timeoutMs)});
+   check.status=response.status;
+   if(!response.ok){check.outcome='http_error';break;}
+   const length=response.headers?.get('content-length');
+   if(length&&(!/^\d+$/.test(length)||Number(length)>32*1024*1024)){check.outcome='response_too_large';break;}
+   const chunks=[];let size=0;
+   for await(const chunk of response.body){size+=chunk.length;if(size>32*1024*1024){await response.body.cancel?.().catch(()=>{});throw Error('Response too large');}chunks.push(Buffer.from(chunk));}
+   const bytes=Buffer.concat(chunks);check.actualSha256=hash(bytes);
+   if(check.actualSha256!==check.expectedSha256){
+    check.outcome='content_mismatch';
+    if(result.checks.length===1){
+     try{const actual=JSON.parse(bytes);if(/^[a-f0-9]{40}$/.test(actual?.codeSha)&&/^[a-f0-9]{64}$/.test(actual?.sourceDigest)){
+      result.observed={codeSha:actual.codeSha,sourceDigest:actual.sourceDigest};
+      if(actual.codeSha!==info.codeSha||actual.sourceDigest!==info.sourceDigest)result.state='different_release';
+     }}catch{}
+    }
+    break;
+   }
+   check.outcome='matches';
+  }catch{break;}
+ }
+ if(result.checks.length===files.length+1&&result.checks.every(check=>check.outcome==='matches'))result.state='live_verified';
+ result.checkedAt=new Date().toISOString();
+ result.nextAction=result.state==='live_verified'?'no_static_redeploy_needed':result.state==='different_release'?'owner_review_live_release':'inspect_before_retry';
+ return result;
+}
+function receiptTarget(value){
+ const file=path.resolve(value),parent=path.dirname(file);
+ assert.ok(!fs.existsSync(file),'Receipt already exists; retain original evidence');
+ assert.ok(fs.realpathSync(parent)===parent&&(fs.statSync(parent).mode&0o077)===0,'Receipt parent must be an existing private directory');
+ for(let dir=parent;;dir=path.dirname(dir)){
+  assert.ok(!fs.existsSync(path.join(dir,'.git')),'Keep publication receipts outside Git');
+  if(path.dirname(dir)===dir)break;
+ }
+ return file;
+}
 if(require.main===module){
+ if(process.argv.length>2){
+  (async()=>{
+   const args=process.argv.slice(2),values={};
+   assert.ok(args.length%2===0,'Expected --verify-live <origin> --output <candidate> [--receipt <private-file>]');
+   for(let i=0;i<args.length;i+=2){assert.ok(['--verify-live','--output','--receipt'].includes(args[i])&&!Object.hasOwn(values,args[i]),'Unknown or duplicate publication argument');values[args[i]]=args[i+1];}
+   assert.ok(values['--verify-live']&&values['--output'],'Expected live origin and exact prepared output');
+   const receipt=values['--receipt']?receiptTarget(values['--receipt']):null;
+   const result=await verifyPublication({url:values['--verify-live'],output:values['--output']});
+   if(receipt)fs.writeFileSync(receipt,JSON.stringify(result,null,2)+'\n',{mode:0o600,flag:'wx'});
+   console.log(JSON.stringify(result));if(result.state!=='live_verified')process.exitCode=1;
+  })().catch(()=>{console.error('Publication verification blocked by invalid candidate or arguments. No remote writes performed.');process.exitCode=1;});
+ }else{
  let stage='checking feed configuration';
  const started=performance.now();let stageStarted=started;
  const finishStage=passed=>{
@@ -139,5 +234,6 @@ if(require.main===module){
   const kind=['TimeoutError','AbortError'].includes(error?.name)?error.name:error?.code==='ERR_ASSERTION'?'validation failed':'request or build failed';
   console.error('Cloudflare build blocked while '+stage+' ('+kind+'). Previous deployment is unchanged.');process.exitCode=1;
  });
+ }
 }
-module.exports={load,write,build,validateTrip};
+module.exports={load,write,build,validateTrip,verifyPublication};

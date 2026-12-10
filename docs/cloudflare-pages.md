@@ -126,6 +126,50 @@ npm --prefix website/itinerary-editor ci --ignore-scripts --no-audit --no-fund &
 A public-feed failure must fail the build and preserve the previous successful
 deployment. The builder must never invent or relabel cached data as a fresh read.
 
+## Reusable publication check and recovery
+
+After publication, use the existing builder's GET-only check against the **exact
+prepared build directory**, rather than writing a new acceptance script:
+
+```sh
+node website/scripts/build-cloudflare.cjs \
+  --verify-live https://go.emilie-travel.workers.dev/ \
+  --output /private/release/cloudflare-dist \
+  --receipt /private/release/publication-check-1.json
+```
+
+The receipt directory must already exist, be private to the operator, and be
+outside Git. Receipts are created once with private permissions; an existing
+receipt is never replaced. Use a new filename for a later observation. Omitting
+`--receipt` prints the same result without saving it. This command neither builds
+nor deploys, reads Google, changes source, nor writes personal results.
+
+The check first verifies the local source/snapshot/options identities against
+`build-info.json`, then compares the served receipt, trip data, scheduling options,
+home page and every Registry trip page with the exact prepared bytes. It reads
+the served receipt again at the end to detect an intervening release. Responses
+are bounded and redirects are rejected; errors never print response bodies or
+transport diagnostics.
+
+| Result | Meaning and next action |
+| --- | --- |
+| `live_verified` (exit 0) | All checked static files match the pinned candidate. No static redeployment is needed. |
+| `different_release` (exit 1) | The first served receipt identifies different code or source. The owner reviews the actual deployment; this is not permission to overwrite a newer release. |
+| `verification_failed` (exit 1) | A request failed, content differed, or the release changed during verification. Inspect the recorded checks before taking action. A failed check does not prove deployment failed. |
+
+After a deployment command loses its acknowledgement, run this check **before
+considering another deployment**. Repeating these GETs is safe; they never replay
+an uncertain source, D1 or deployment write. Private operation claims and actual
+source/D1 readback still govern those writes. An invalid local candidate or
+invalid arguments stop before public requests and produce no success receipt.
+
+Keep the stages explicit in the owner's existing tracker: source saved/read back,
+feed accepted, static publication verified, and affected runtime/browser checks.
+`live_verified` certifies only static publication against the supplied artifact;
+it does not certify source-write acknowledgement, release authorization, database
+state, client saves, browser layout, or the latest current Google content. It
+does not replace any required source, privacy, preservation or release checks.
+
 ## Migration acceptance
 
 Before switching the family link, verify the actual Cloudflare build and receipt:
