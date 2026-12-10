@@ -4,7 +4,6 @@ const {digest}=require('./itinerary-diff.cjs');
 const entity=require('./entity-sheet-source.cjs');
 const reader=require('./workbook-normalized-reader.cjs');
 const managed=require('./managed-catalog-source.cjs');
-const reconciliation=require('./managed-catalog-reconcile.cjs');
 const owned=['bookings','bookingChecklist','stays'];
 const excludedTables=['Planning Items','Planning Sources','Deferred Items','Deferred Sources'];
 const clone=value=>structuredClone(value);
@@ -72,10 +71,13 @@ function prepare(sourcePacket,context,{storedAssetPaths}={}){
  // Optional owner-only composition: derive the exact managed replacement from
  // independently bound before/after review, never handpatch a prepared packet.
  // verify() recomputes this same derivation against the real current head.
+ // Resolve only when invoked: the reconciler shares refresh primitives whose
+ // existing preparation module imports booking-source. Avoid capturing partial
+ // CommonJS exports when any of these pure entry points is loaded first.
  const reconcile=context.managed.reconciliation;
  if(reconcile)managed.validatePublicRuntime(runtime,{trip,includePublicFlightDetails:context.includePublicFlightDetails});
  const publicPayload=reconcile
-  ?reconciliation.reconcileManagedCatalog(reconcile.beforeRuntime,runtime,context.managed.current,{trip,review:reconcile.review,...(Object.hasOwn(reconcile,'checklistSourceReview')?{checklistSourceReview:reconcile.checklistSourceReview}:{})}).payload
+  ?require('./managed-catalog-reconcile.cjs').reconcileManagedCatalog(reconcile.beforeRuntime,runtime,context.managed.current,{trip,review:reconcile.review,...(Object.hasOwn(reconcile,'checklistSourceReview')?{checklistSourceReview:reconcile.checklistSourceReview}:{})}).payload
   :managed.prepareManagedPayload(runtime,{trip,...context.managed,includePublicFlightDetails:context.includePublicFlightDetails});
  assert.deepEqual(sections(publicPayload.runtime),publicSections,'Managed refresh changed booking projection');
  const body={v:1,scope:'private-booking-source',trip,context:clone(context),source:{packetDigest:digest(sourcePacket),sourceDigest:compiled.sourceDigest,contextDigest:digest(dependencies)},private:{sections:privateSections,families:stages},bookingDigest:digest(privateSections),public:{sections:publicSections,projectionDigest:digest(publicSections),managed:publicPayload,expectedManagedHeadDigest:context.managed.current===null?null:digest(context.managed.current)}};

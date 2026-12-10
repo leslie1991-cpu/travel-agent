@@ -101,3 +101,14 @@ const handpatched=clone(reviewPrepared);handpatched.public.managed.runtime.secti
   console.log('Reconcile-aware booking preparation passed exact review/checklist/real-head guards and one SQLite atomic catalog+booking+provenance journey.');
  }finally{db.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+// Cold processes prove either public pure entry point can be preloaded first;
+// same-process cache state previously hid a circular partial-exports failure.
+if(process.env.EMILIE_BOOKING_LOAD_ORDER_CHILD!=='1'){
+ const {spawnSync}=require('node:child_process'),path=require('node:path');
+ for(const [preload,test]of [['prepare-source-catalog-refresh.cjs','test-managed-catalog-reconcile.cjs'],['managed-catalog-reconcile.cjs','test-booking-source.cjs']]){
+  const result=spawnSync(process.execPath,['-r',path.join(__dirname,'../scripts',preload),path.join(__dirname,test)],{encoding:'utf8',env:{...process.env,EMILIE_BOOKING_LOAD_ORDER_CHILD:'1'},timeout:30000});
+  assert.equal(result.status,0,'Cold load order '+preload+': '+result.stdout+result.stderr);
+ }
+ console.log('Cold-process refresh-first and reconciler-first load-order regressions passed.');
+}
