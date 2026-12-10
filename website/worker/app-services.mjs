@@ -9,7 +9,7 @@ import {validatePublicRuntime,verifyManagedRuntime} from './managed-validation.m
 import {createPreferenceStore,handlePreferences} from './preferences.mjs';
 import {createRateStore,readPublicRate} from './rates.mjs';
 import {createWeatherService} from './weather.mjs';
-import {buildWeatherContext} from './weather-context.mjs';
+import {createWeatherCatalog} from './weather-catalog.mjs';
 import {createD1Store} from './d1-store.mjs';
 
 const check=(value,code='service_unavailable')=>{if(!value)throw Error(code);};
@@ -26,15 +26,14 @@ export function appServiceFlags(env){
  bookingServiceFlag(env);
  const flags={};for(const key of switches){check(env[key]===undefined||['inactive','active'].includes(env[key]));flags[key]=env[key]==='active';}
  check(!flags.MANAGED_CONTENT_D1||flags.REGISTRY_D1);
- check(!flags.WEATHER_D1||flags.REGISTRY_D1&&flags.MANAGED_CONTENT_D1);
  return flags;
 }
 export function createAppServices(db,env,{fetchForecast}={}){
  const flags=appServiceFlags(env);if(!Object.values(flags).some(Boolean))return null;
  check(db?.prepare&&db?.batch);
- // Fixed-profile defaults may use the native Registry context before its public
+ // Scoped defaults/weather may use native Registry context before its public
  // discovery/roster consumers switch. This does not activate those consumers.
- const registry=flags.REGISTRY_D1||flags.PREFERENCES_D1?createRegistryStore(db):null;
+ const registry=flags.REGISTRY_D1||flags.PREFERENCES_D1||flags.WEATHER_D1?createRegistryStore(db):null;
  const context=registry?createRegistryContext(registry,{loadLedger:trip=>createD1Store(db).load('expenses',trip)}):null;
  const managed=flags.MANAGED_CONTENT_D1?createManagedRuntime({enabled:true,
   store:createManagedCatalogStore(db,{validateRuntime:verifyManagedRuntime}),
@@ -60,14 +59,8 @@ export function createAppServices(db,env,{fetchForecast}={}){
   for(const [key,image]of Object.entries(roster.images)){check(!Object.hasOwn(value.images,key)||portraits.has(key),'registry_image_conflict');value.images[key]=image;}
   value.sections.overview.participants=roster.participants;validatePublicRuntime(value,{trip});return value;
  }
- async function weatherContext(trip){
-  const initial=await entryWithRevision(trip);check(initial,'unknown_trip');const info=initial.trip,runtime=await load(trip);
-  const prepared=await buildWeatherContext(trip,info,runtime);
-  // Managed validation and location digests yield. Never return lifecycle from
-  // an earlier Registry revision after those awaits (including a completion).
-  const latest=await registry.status();check(latest?.mode==='active'&&latest.revision===initial.revision,'registry_stale_read');
-  return prepared;
- }
+ const weatherCatalog=flags.WEATHER_D1?createWeatherCatalog(db):null;
+ async function weatherContext(trip){return (await weatherCatalog.load(trip)).context;}
  const weather=flags.WEATHER_D1?createWeatherService({db,enabled:true,loadTrip:weatherContext,fetchForecast}):null;
  return {flags,entry,load,composeRoster,
   discovery:async()=>{check(registry,'registry_not_active');const value=await registry.discovery();return {v:1,ok:true,...value};},

@@ -87,8 +87,8 @@ Registry and its reviewed website source routes. They do not require or activate
 public `REGISTRY_D1` consumers. Each lifecycle read brackets native discovery,
 trip and route reads with one active Registry revision; paused, changed or invalid
 pins stop the run before provider work. The existing sixteen-trip bound and
-collector limits/retry rules remain. Weather retains its separate public Registry,
-managed-content and weather gates. No cron or job switch is enabled by this code.
+collector limits/retry rules remain. Weather has the independently scoped gates
+described below. No cron or job switch is enabled by this code.
 Manual/final quotes and expense FX snapshots stay fixed. Collector never writes
 expense ledgers; existing audited resolution action handles provisional estimates.
 
@@ -98,6 +98,27 @@ observes real scheduled execution before retiring only the old rate trigger.
 Freeze old authoritative content writers before switching ownership; preserve
 archives and unrelated source/trigger state. No dual authoritative writers and
 no silent fallback to Google after activation.
+
+## Scoped weather composition
+
+`WEATHER_D1` can read the existing active weather services without enabling public
+`REGISTRY_D1`, `MANAGED_CONTENT_D1` or booking consumers. Its private D1 context
+requires the active native Registry, an active managed catalog, the reviewed
+website source route and verified signed catalog provenance. It validates the
+runtime and prepares locations before a final joint native snapshot check. A
+changed, missing, paused, corrupt or unsigned authority fails closed. No quiz
+configuration is required. Cold weather reads and sync capability discovery use
+native D1 trip context, with no Google or ASSETS fallback and no provider fetch
+on GET. Saved climate records retain their “Climate averages” label; retained
+forecasts remain forecasts.
+
+`WEATHER_JOBS_D1` requires `WEATHER_D1` independently of the public Registry and
+content flags. Existing completed-trip checks, hourly refresh floor, per-run
+bounds, unchanged-content handling and exhausted-retry limits remain in force.
+This composition does not install schema, import records, change service modes,
+reset results, configure a cron or enable either switch. Code readiness is
+separate from owner activation and deployed API/client/provider verification;
+existing active services and retained records must be preserved.
 
 ## Acceptance
 

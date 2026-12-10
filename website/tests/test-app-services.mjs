@@ -9,14 +9,18 @@ import {createRegistryOwner,createRegistryStore,registryDigest} from '../worker/
 import {createManagedCatalogStore} from '../worker/managed-catalog.mjs';
 import {verifyManagedRuntime} from '../worker/managed-validation.mjs';
 import {createD1Store,hashJSON} from '../worker/d1-store.mjs';
+import {createCatalogProvenance} from '../worker/catalog-provenance.mjs';
+import {createWeatherCatalog} from '../worker/weather-catalog.mjs';
+import {createWeatherService} from '../worker/weather.mjs';
 const require=createRequire(import.meta.url),{tripRows}=require('./fixtures/site.cjs'),{importTrip}=require('../scripts/import-website-data.cjs'),{projectExport}=require('../scripts/export-policy.cjs'),{prepareManagedPayload}=require('../scripts/managed-catalog-source.cjs');
 const copy=value=>structuredClone(value),trip='example';
-async function fixture(){
- const db=createMockD1();for(const file of ['0002_sync_services.sql','0003_managed_catalog.sql','0004_preferences.sql','0005_weather.sql','0006_rates.sql','0007_registry.sql'])db.sqlite.exec(readFileSync(new URL('../worker/migrations/'+file,import.meta.url),'utf8'));
+async function fixture({quiz=true}={}){
+ const db=createMockD1();for(const file of ['0002_sync_services.sql','0003_managed_catalog.sql','0004_preferences.sql','0005_weather.sql','0006_rates.sql','0007_registry.sql','0009_catalog_provenance.sql'])db.sqlite.exec(readFileSync(new URL('../worker/migrations/'+file,import.meta.url),'utf8'));
  const runtime=JSON.parse(JSON.stringify(projectExport({trips:{example:importTrip(tripRows(0),trip)}}).trips.example));runtime.sections.bookings.flights=[];
  runtime.sections.overview.participants=[{id:'alex',name:['Alex','亚力']},{id:'bea',name:['Bea','小贝']}];runtime.sections.overview.places=['Useful reading','有用的文章'];
  runtime.sections.overview.dataFeed={endpoint:'https://script.google.com/macros/s/synthetic_managed_d1_catalog_000000/exec'};
  runtime.sections.overview.quiz={id:'mixed',title:['Quiz','问答'],resultsEpoch:2,questions:Array.from({length:10},(_,i)=>({id:'q-'+i,prompt:['Question '+i,'问题 '+i],options:[['A','甲'],['B','乙'],['C','丙'],['D','丁']],answer:i%4,explanation:['Useful answer','有用的答案'],source:{section:'overview',path:'/places',label:['Reading','文章']}}))};
+ if(!quiz)delete runtime.sections.overview.quiz;
  const date=runtime.days[1].date;
  for(const meal of ['dinner'])runtime.sections.route[date][meal]={...(meal==='lunch'?{meal}:{}),city:['City','城市'],groups:[[['Food','食物'],[{id:'choice',name:['Lunch','午餐'],source:'https://example.invalid/food'}]]]};
  const sourceId='synthetic_registry_1234567890',projection={trips:[{key:trip,code:'TEST',name:'Test trip',nameZh:'测试旅行',start:runtime.days[0].date,end:runtime.days.at(-1).date,spreadsheet:'synthetic_book',filename:'',flag:'',timezone:'Asia/Tokyo',month:'',recordType:'trip',status:'Upcoming',websiteState:'Sheet linked'}],users:[{id:'bea',name:'Updated Bea',nameZh:'更新小贝',portrait:''},{id:'alex',name:'Updated Alex',nameZh:'更新亚力',portrait:''}],media:[],routes:[{trip,sourceFormat:'normalized-entity-tables-v1',workbook:'synthetic_book',registry:sourceId,manifestSheet:'Source layout',tablePrefix:'',manifestDigest:'a'.repeat(64),finance:null,quiz:'Enabled',lunch:'Enabled',dinner:'Enabled',reviewState:'Reviewed'}],memberships:[{trip,user:'bea',order:1,participation:'unconfirmed'},{trip,user:'alex',order:2,participation:'attended'}]};
@@ -24,7 +28,8 @@ async function fixture(){
  const owner=createRegistryOwner(db,{authorizeOwner:async()=>true,validateSnapshot:async value=>value.source.digest===await registryDigest(value.archive)&&await registryDigest(value.archive.projection)===await registryDigest(value.projection)});
  await owner.prepare(snapshot,{expectedRevision:null});await owner.transition({from:'prepared',to:'active',expectedRevision:0});
  const catalog=createManagedCatalogStore(db,{validateRuntime:verifyManagedRuntime}),payload=prepareManagedPayload(runtime,{trip}),prepared=await catalog.commit(trip,null,payload);
- await catalog.setMode(trip,{revision:prepared.revision,sourceRevision:prepared.source.revision,managedRevision:prepared.managed.revision},'active');
+ const catalogHead=await catalog.setMode(trip,{revision:prepared.revision,sourceRevision:prepared.source.revision,managedRevision:prepared.managed.revision},'active');
+ await createCatalogProvenance(db,{authorizeOwner:async()=>true,validateEvidence:async()=>true}).bind(trip,{catalogRevision:catalogHead.revision,version:catalogHead.version,runtimeChecksum:catalogHead.runtimeChecksum,sourceRevision:catalogHead.source.revision,sourceDigest:catalogHead.source.digest,managedRevision:catalogHead.managed.revision,managedDigest:catalogHead.managed.digest,registryRevision:1,provenanceRevision:null},{feedRevision:'f'.repeat(64),checkedAt:'2026-12-09T00:00:00.000Z',changedAt:'2026-12-08T00:00:00.000Z'});
  const resultStore=createD1Store(db),engine=require('../src/shared-expenses.js')();
  for(const scope of ['expenses','quiz','votes-lunch','votes-dinner']){
   const state=scope==='expenses'?{ledger:engine.initial(trip,runtime.sections.overview.participants),migration:null}:{v:1,rows:[],...(scope==='quiz'?{resultsEpoch:2}:{resetEpoch:2})};
@@ -38,7 +43,7 @@ async function fixture(){
  h.get=path=>h.request(path);return h;
 }
 function journey(name,fn){test(name,async()=>{const h=await fixture();try{await fn(h);}finally{h.db.close();}});}
-test('absent owner switches do not inspect a database; only scoped preferences permits a private Registry context',()=>{assert.equal(createAppServices(null,{}),null);assert.throws(()=>appServiceFlags({REGISTRY_D1:'typo'}));for(const key of ['MANAGED_CONTENT_D1','WEATHER_D1'])assert.throws(()=>appServiceFlags({[key]:'active'}));const flags=appServiceFlags({PREFERENCES_D1:'active'});assert.equal(flags.PREFERENCES_D1,true);assert.equal(flags.REGISTRY_D1,false);});
+test('absent owner switches do not inspect a database; scoped preferences/weather permit private Registry context',()=>{assert.equal(createAppServices(null,{}),null);assert.throws(()=>appServiceFlags({REGISTRY_D1:'typo'}));assert.throws(()=>appServiceFlags({MANAGED_CONTENT_D1:'active'}));for(const key of ['PREFERENCES_D1','WEATHER_D1']){const flags=appServiceFlags({[key]:'active'});assert.equal(flags[key],true);assert.equal(flags.REGISTRY_D1,false);assert.equal(flags.MANAGED_CONTENT_D1,false);}});
 function preferenceOnly(h){for(const key of ['REGISTRY_D1','MANAGED_CONTENT_D1','RATES_D1','WEATHER_D1'])delete h.env[key];}
 function resultBytes(h){return JSON.stringify(['app_state_heads','app_state_chunks','app_state_guards','app_sync_services'].map(table=>[table,h.db.sqlite.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()]));}
 journey('preferences-only cold reads and two-device saves use native identities without changing any result bytes',async h=>{
@@ -165,9 +170,9 @@ journey('Registry-only stage replaces source roster without replacing source iti
 journey('weather lifecycle cannot outlive its Registry revision while managed payload verification yields',async h=>{
  let reads=0;
  h.db.beforeRead=sql=>{
-  if(sql.includes('FROM managed_catalog_heads')&&++reads===3)h.db.sqlite.exec('UPDATE registry_head SET revision=revision+1');
+  if(sql.includes('v.checksum AS catalog_checksum')&&++reads===2)h.db.sqlite.exec('UPDATE registry_head SET revision=revision+1');
  };
- const response=await h.get('/api/trips/example/weather');assert.equal(reads,3);assert.equal(response.status,503);
+ const response=await h.get('/api/trips/example/weather');assert.equal(reads,2);assert.equal(response.status,503);
  assert.equal(h.db.sqlite.prepare('SELECT count(*) n FROM weather_refresh').get().n,0);
 });
 journey('private Registry source mount requires independent server secret before reading any source metadata',async h=>{
@@ -177,4 +182,65 @@ journey('private Registry source mount requires independent server secret before
  const response=await h.request(path,{headers:{Authorization:'Bearer '+'f'.repeat(64)}}),body=await response.json();assert.equal(response.status,200);assert.equal(body.mode,'active');assert.equal(body.record.key,trip);assert.equal(body.route.workbook,'synthetic_book');assert.equal(response.headers.get('cache-control'),'private, no-store');
  assert.equal((await h.request(path,{headers:{Authorization:'Bearer '+'f'.repeat(64),Origin:'https://travel.test'}})).status,403);
  assert.equal((await h.request(path+'?token=secret',{headers:{Authorization:'Bearer '+'f'.repeat(64)}})).status,400);
+});
+
+function weatherOnly(h){for(const key of ['REGISTRY_D1','MANAGED_CONTENT_D1','PREFERENCES_D1','RATES_D1','QUIZ_CATALOG_D1','MEAL_CATALOG_D1','BOOKINGS_D1'])delete h.env[key];}
+journey('weather-only cold read and discovery use native authority without public Registry/content/booking activation',async h=>{
+ weatherOnly(h);const before=resultBytes(h),batches=h.db.batches.length;
+ for(const path of ['/api/trips/example/weather','/api/sync/config?trip=example','/api/sync/config?trip=example&v=2']){
+  const response=await h.get(path);assert.equal(response.status,200,path);assert.equal(response.headers.get('cache-control'),'private, no-store');
+  const value=await response.json();if(path.includes('v=2'))assert.deepEqual(value.capabilities,{registry:false,content:false,preferences:false,rates:false,weather:true});
+ }
+ for(const path of ['/api/registry','/api/trips/example/roster','/api/internal/bookings/trips/example/source'])assert.equal((await h.get(path)).status,404,path);
+ assert.equal(h.assets,0);assert.equal(h.google,0);assert.equal(h.db.batches.length,batches);assert.equal(resultBytes(h),before);
+ assert.deepEqual(Object.keys(h.env).sort(),['ASSETS','TRAVEL_DB','WEATHER_D1']);
+});
+test('weather-only works without a prepared quiz and returns retained climate with accurate label, not provider reads',async()=>{
+ const h=await fixture({quiz:false});try{
+  weatherOnly(h);const catalog=createWeatherCatalog(h.db),context=(await catalog.load(trip)).context;
+  assert.ok(context.locations.length>0);const location=context.locations[0],date=location.dates[0];let providers=0;
+  const weather=createWeatherService({db:h.db,enabled:true,loadTrip:async key=>(await catalog.load(key)).context,fetchForecast:()=>{providers++;throw Error('GET must not call provider');}});
+  await weather.importPrepared(trip,[{location:location.id,date,kind:'climate',provider:'open-meteo-era5-land',payload:{hours:Array(24).fill(15),referenceYears:[2020],source:'Synthetic prepared climate'},fetchedAt:null,issuedAt:null,receivedAt:Date.parse('2026-12-09T00:00:00.000Z')}]);
+  const before=resultBytes(h),batches=h.db.batches.length;
+  const response=await h.get('/api/trips/example/weather');assert.equal(response.status,200);const body=await response.json();assert.equal(body.records.length,1);assert.equal(body.records[0].kind,'climate');assert.equal(body.records[0].label,'Climate averages');assert.equal(body.records[0].fetchedAt,null);
+  assert.equal(providers,0);assert.equal(h.assets,0);assert.equal(h.google,0);assert.equal(h.db.batches.length,batches);assert.equal(resultBytes(h),before);
+ }finally{h.db.close();}
+});
+journey('weather-only refuses missing, paused, corrupt or unsigned authority without a fallback or result mutation',async h=>{
+ weatherOnly(h);const queries=[
+  "UPDATE managed_catalog_heads SET mode='prepared'","UPDATE managed_catalog_heads SET mode='paused'",'DELETE FROM managed_catalog_heads',
+  "UPDATE registry_head SET mode='prepared'","UPDATE registry_head SET mode='paused'",'DELETE FROM registry_head',
+  'DELETE FROM managed_catalog_provenance',"UPDATE managed_catalog_provenance SET checksum='"+'0'.repeat(64)+"'",'UPDATE managed_catalog_provenance SET source_revision=source_revision+1',
+  "UPDATE managed_catalog_chunks SET data='corrupt'", "UPDATE weather_services SET mode='paused'"
+ ];
+ for(const sql of queries){h.db.sqlite.exec('SAVEPOINT invalid');const before=resultBytes(h),batches=h.db.batches.length;try{
+  h.db.sqlite.exec(sql);assert.equal((await h.get('/api/trips/example/weather')).status,503,sql);assert.equal(h.db.batches.length,batches);assert.equal(resultBytes(h),before);
+ }finally{h.db.sqlite.exec('ROLLBACK TO invalid');h.db.sqlite.exec('RELEASE invalid');}}
+ assert.equal(h.assets,0);assert.equal(h.google,0);
+});
+journey('weather-only requires reviewed website routing even when legacy quiz is disabled',async h=>{
+ weatherOnly(h);const registry=createRegistryStore(h.db),head=await registry.status(),{snapshot}=await h.owner.readArchiveSnapshot({revision:head.snapshotRevision});
+ snapshot.projection.routes[0].quiz='Disabled';snapshot.archive.projection=copy(snapshot.projection);snapshot.source.digest=await registryDigest(snapshot.archive);await h.owner.commit(snapshot,{expectedRevision:head.revision});
+ assert.equal((await h.get('/api/trips/example/weather')).status,200,'Weather is independent of a quiz-enabled route');
+ for(const reviewState of ['Prepared','Paused']){const current=await registry.status();snapshot.projection.routes[0].reviewState=reviewState;snapshot.archive.projection=copy(snapshot.projection);snapshot.source.digest=await registryDigest(snapshot.archive);await h.owner.commit(snapshot,{expectedRevision:current.revision});
+  assert.equal((await h.get('/api/trips/example/weather')).status,503,reviewState);}
+ assert.equal(h.assets,0);assert.equal(h.google,0);
+});
+const weatherDrift=["UPDATE registry_head SET revision=revision+1","UPDATE registry_head SET mode='paused'",'UPDATE managed_catalog_heads SET revision=revision+1',"UPDATE managed_catalog_heads SET mode='paused'","UPDATE managed_catalog_provenance SET checksum='"+'0'.repeat(64)+"'","UPDATE registry_snapshots SET source_hash='"+'0'.repeat(64)+"'"];
+journey('weather final native snapshot catches authority drift after all projection hashing',async h=>{
+ for(const sql of weatherDrift){h.db.sqlite.exec('SAVEPOINT drift');let count=0;h.db.beforeRead=query=>{if(query.includes('v.checksum AS catalog_checksum')&&++count===2)h.db.sqlite.exec(sql);};try{
+  await assert.rejects(createWeatherCatalog(h.db).load(trip),/weather_unavailable/);assert.equal(count,2);
+ }finally{h.db.beforeRead=null;h.db.sqlite.exec('ROLLBACK TO drift');h.db.sqlite.exec('RELEASE drift');}}
+});
+journey('weather location hashing cannot return a stale Registry lifecycle/catalog/source projection',async h=>{
+ const original=crypto.subtle.digest.bind(crypto.subtle);
+ for(const sql of weatherDrift){h.db.sqlite.exec('SAVEPOINT drift');let hit=false;crypto.subtle.digest=async(algorithm,bytes)=>{const result=await original(algorithm,bytes);const input=new TextDecoder().decode(bytes);if(!hit&&/^\[[0-9.,-]+,"Asia\/Tokyo"\]$/.test(input)){hit=true;h.db.sqlite.exec(sql);}return result;};try{
+  await assert.rejects(createWeatherCatalog(h.db).load(trip),/weather_unavailable/);assert.equal(hit,true,'Location projection hash exercised');
+ }finally{crypto.subtle.digest=original;h.db.sqlite.exec('ROLLBACK TO drift');h.db.sqlite.exec('RELEASE drift');}}
+});
+journey('weather scoped final native read has no later awaits, network or write',async h=>{
+ const native=h.db.prepare,original=crypto.subtle.digest.bind(crypto.subtle),oldFetch=globalThis.fetch;let count=0,final=false;
+ h.db.prepare=sql=>{assert.ok(!final);const statement=native(sql),all=statement.all;statement.all=async function(){const result=await all.call(this);if(sql.includes('v.checksum AS catalog_checksum')&&++count===2)final=true;return result;};return statement;};
+ crypto.subtle.digest=async(...args)=>{assert.ok(!final);return original(...args);};globalThis.fetch=()=>{throw Error('Network forbidden');};const before=h.db.batches.length;
+ try{const {entry,context}=await createWeatherCatalog(h.db).load(trip);assert.equal(entry.key,trip);assert.equal(context.id,trip);assert.ok(Object.isFrozen(context));assert.equal(final,true);assert.equal(h.db.batches.length,before);}finally{h.db.prepare=native;crypto.subtle.digest=original;globalThis.fetch=oldFetch;}
 });

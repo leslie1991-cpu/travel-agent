@@ -18,8 +18,8 @@ export function createAppJobs({servicesFactory=createAppServices,collectorFactor
  return async function runAppJobs(env){
   const rates=enabled(env,'RATE_JOBS_D1'),weather=enabled(env,'WEATHER_JOBS_D1');
   if(!rates&&!weather)return {active:false};
-  check(env.TRAVEL_DB?.prepare);check(!weather||env.REGISTRY_D1==='active');
-  check(!rates||env.RATES_D1==='active');check(!weather||env.WEATHER_D1==='active'&&env.MANAGED_CONTENT_D1==='active');
+  check(env.TRAVEL_DB?.prepare);
+  check(!rates||env.RATES_D1==='active');check(!weather||env.WEATHER_D1==='active');
   const db=typeof env.TRAVEL_DB.withSession==='function'?env.TRAVEL_DB.withSession('first-primary'):env.TRAVEL_DB;
   // A private, active Registry read does not activate its public consumers.
   // Native readers validate indexed records, reviewed source pins and each read.
