@@ -4873,7 +4873,7 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
   const map=mealOrigin?null:journeyMap(group);
   const mapLabel=(leg,legIndex)=>mealOrigin&&legIndex===0&&journeyReferenceLabel(leg)!==local('Destination search','目的地搜索')?
    local('Map from ','地图起点：')+text(leg.from):journeyReferenceLabel(leg);
-  const references=group.legs.map(leg=>'<li>'+(leg.map===undefined?mapsButton(local('Map','地图'),leg.map):'<a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
+  const references=group.legs.map(leg=>'<li>'+((leg.map===undefined||leg.map==='')?mapsButton(local('Map','地图'),undefined):'<a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
    esc(journeyReferenceLabel(leg))+' · '+esc(text(leg.from))+' → '+esc(text(leg.to))+'</a>')+'</li>').join('');
   const stages=title.split(/\s*→\s*/);
   const normalize=value=>String(value??'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
@@ -4892,7 +4892,7 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
      '<details class="journey-group"><summary title="'+esc(origin(leg,legIndex)+' → '+text(leg.to))+'">'+esc(heading)+'</summary>'+
      '<p><strong>'+esc(modeLabel(leg))+'</strong> · '+esc(text(leg.duration))+'</p>'+
      readableParagraph(leg.note)+
-     (map?'':mapsButton(mapLabel(leg,legIndex),leg.map===undefined?undefined:externalUrl(leg.map)))+
+     (map?'':mapsButton(mapLabel(leg,legIndex),(leg.map===undefined||leg.map==='')?undefined:externalUrl(leg.map)))+
      (last?(map?mapsButton(local('Route','全程'),map)+'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+
       (notes?'<details class="journey-notes"><summary>'+local('Journey notes','行程说明')+'</summary>'+notes+'</details>':''):'')+'</details></div>';
    }).join('');
@@ -4904,7 +4904,7 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
   readableParagraph(group.note)+(index===0?supplementalBody:'')+(map?mapsButton(local('Route','全程'),map):'')+
   '<'+(group.legs.length===1?'ul':'ol')+' class="journey-steps'+(group.legs.length===1?' single-journey-leg':'')+'">'+group.legs.map((leg,legIndex)=>'<li><p><strong>'+esc(modeLabel(leg))+'</strong> · '+esc(text(leg.duration))+'</p>'+
    (singleRoute?'':'<p class="journey-path">'+esc(origin(leg,legIndex))+' → '+esc(text(leg.to))+'</p>')+readableParagraph(leg.note)+
-   (map?'':mapsButton(mapLabel(leg,legIndex),leg.map===undefined?undefined:externalUrl(leg.map)))+'</li>').join('')+'</'+(group.legs.length===1?'ul':'ol')+'>'+
+   (map?'':mapsButton(mapLabel(leg,legIndex),(leg.map===undefined||leg.map==='')?undefined:externalUrl(leg.map)))+'</li>').join('')+'</'+(group.legs.length===1?'ul':'ol')+'>'+
   (map?'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+'</details></div>'+journeyMeals(group,'after',date);
  }).join('');
 }

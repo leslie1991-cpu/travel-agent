@@ -1102,8 +1102,8 @@ for(const language of ['en','zh-Hans']){
 }
 
 // Missing prepared journey maps use one compact, noninteractive shared indicator.
-{
- const leg={from:['Hotel','酒店'],to:['Garden','花园'],mode:['Walking','步行'],duration:['10 min','10分钟']};
+for(const missingMap of [undefined,'']){
+ const leg={map:missingMap,from:['Hotel','酒店'],to:['Garden','花园'],mode:['Walking','步行'],duration:['10 min','10分钟']};
  const single={id:'missing-map',placement:'start',title:['Hotel → Garden','酒店 → 花园'],legs:[leg]};
  const staged={...single,title:['Hotel → Garden → Station','酒店 → 花园 → 车站'],legs:[leg,{from:['Garden','花园'],to:['Station','车站'],mode:leg.mode,duration:leg.duration,map:'https://www.google.com/maps/dir/?api=1&origin=Garden&destination=Station&travelmode=walking'}]};
  const ordinary={...staged,title:['Transfer','接驳']},source=JSON.stringify([single,staged,ordinary]);
@@ -1120,8 +1120,8 @@ for(const language of ['en','zh-Hans']){
   const refs=ctx.journeyGroups({journey:[ordinary]},'start');assert.match(refs,/journey-map-references/);assert.equal(refs.split(marker).length-1,1);assert.doesNotMatch(refs,/href=["'](?:#|undefined|null)["']/);
   const valid=ctx.mapsButton('Directions','https://uri.amap.com/search?keyword=Garden');assert.match(valid,/<a class="action external-route compact-row"/);assert.match(valid,/href="https:\/\/uri.amap.com\/search\?keyword=Garden"/);assert.doesNotMatch(valid,/flight-missing/);
  }
- assert.equal(JSON.stringify([single,staged,ordinary]),source,'Map rendering preserves absent source values and all existing legs');
- console.log('Absent journey maps render compact bilingual missing markers across trips, stages and references, without placeholder links.');
+ assert.equal(JSON.stringify([single,staged,ordinary]),source,'Map rendering preserves absent/blank source values and all existing legs');
+ console.log('Absent/blank journey maps render compact bilingual missing markers across trips, stages and references, without placeholder links.');
 }
 
 function checkDatePaging() {
