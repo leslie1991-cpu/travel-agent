@@ -43,7 +43,7 @@ function inventory(rows, trip, options = {}) {
   checkCatalog(catalog);
   assert.match(trip, /^[a-z][a-z0-9-]{0,79}$/);
   // Validate the entire source before considering target ownership or filtering.
-  const imported = importTrip(rows, trip), source = {trips: {[trip]: imported}};
+  const imported = importTrip(rows, trip, {storedAssetPaths:options.storedAssetPaths}), source = {trips: {[trip]: imported}};
   checkPrivacy(projectExport(source), {includePublicFlightDetails: options.includePublicFlightDetails === true});
   const nodes = [], used = new Map();
   function emit(value, cell, path, contract) {
@@ -87,7 +87,7 @@ function inventory(rows, trip, options = {}) {
       walk(JSON.parse(value), cell, '', root === 'quiz' ? 'quiz.*' : root, 'root.' + root);
     } else emit(value, cell, '', 'grid.' + column(c));
   }
-  const overlaps = ownership(rows, trip).overlaps.map(({date, ...item}) => ({...item,
+  const overlaps = ownership(rows, trip, {storedAssetPaths:options.storedAssetPaths}).overlaps.map(({date, ...item}) => ({...item,
     resolution: item.status === 'distinct-display-override' ? 'preserve-separate-meaning-or-review' : 'candidate-derived-alias'}));
   return {
     version: 1, trip, sourceRevision: digest(rows), catalogRevision: digest(catalog),

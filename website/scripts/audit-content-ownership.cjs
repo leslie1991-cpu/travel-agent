@@ -3,8 +3,8 @@ const {importTrip}=require('./import-website-data.cjs');
 const {digest}=require('./itinerary-diff.cjs');
 const column=n=>{let out='';for(n++;n;n=Math.floor((n-1)/26))out=String.fromCharCode(65+(n-1)%26)+out;return out;};
 const cell=(r,c)=>'Website Data!'+column(c)+(r+1);
-function audit(rows,trip){
- const imported=importTrip(rows,trip),configs=new Map(),owners=[],overlaps=[];
+function audit(rows,trip,{storedAssetPaths}={}){
+ const imported=importTrip(rows,trip,{storedAssetPaths}),configs=new Map(),owners=[],overlaps=[];
  for(const [r,row]of rows.entries())if(r&&row[11])configs.set(row[11],cell(r,12));
  const add=(path,source,kind='sheet')=>owners.push({path,source,kind});
  for(const [key,root]of configs){const [section,date]=key.split(' ');add('sections.'+section+(date?'.'+date:''),root);}
