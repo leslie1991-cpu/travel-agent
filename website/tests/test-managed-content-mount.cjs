@@ -16,19 +16,20 @@ function source({feedEnabled=false}={}){
  model.sections.route[model.days[0].date].stops[0].guide={about:['Old Sheet museum fact','手写博物馆知识']};return model;
 }
 function packet(model,{revision=2,generatedTranslations=[]}={}){const prepared=extractManagedContent(model,{trip,generatedTranslations});return {ok:true,v:1,trip,mode:'active',revision,version:'12345678-1234-4234-8234-123456789abc',source:{revision:revision-1,digest:prepared.bundle.sourceDigest},managed:{revision:revision-1,digest:prepared.bundle.manifestDigest},stored:{checksum:'a'.repeat(64),runtimeChecksum:digest(model)},bundle:prepared.bundle};}
+function runtimePacket(model,revision=3){return {ok:true,v:1,trip,mode:'active',authority:'d1',revision,version:'12345678-1234-4234-8234-123456789abc',stored:{checksum:'a'.repeat(64),runtimeChecksum:digest(model)},runtime:model,source:{revision:1,version:'23456789-1234-4234-8234-123456789abc',publicDigest:'b'.repeat(64)},provenance:{feedRevision:'c'.repeat(64),checkedAt:'2026-12-10T14:00:00.000Z',changedAt:'2026-12-10T13:00:00.000Z'}};}
 function newer(model){const value=copy(model);value.sections.route[value.days[0].date].stops[0].guide.about=['Verified D1 museum fact','D1博物馆知识'];return value;}
 function open({mode='active',raw=source(),held=false,content,contentStatus=200,language='en'}={}){
- let discoveryMode=mode,releaseDiscovery,payload=content||packet(newer(raw)),status=contentStatus,holdContent=null;
+ let discoveryMode=mode,releaseDiscovery,payload=content||(mode==='runtime'?runtimePacket(newer(raw)):packet(newer(raw))),status=contentStatus,holdContent=null;
  const calls=[],requests=[],errors=[],console=new VirtualConsole();console.on('jsdomError',error=>{if(error.type==='unhandled exception')errors.push(error.message);});
  const data={updated:new Date().toISOString(),registry:[{key:trip,code:'EX',name:'Example',nameZh:'示例',flag:'',timezone:'Asia/Singapore',href:'/example/'}],pastTrips:[],trips:{example:raw}},html=[...renderPages(data,template).values()][0];
- const discovery=()=>{if(discoveryMode==='error')throw Error('Offline discovery');if(discoveryMode==='inactive')return new Response('',{status:404});return Response.json({v:1,ok:true,trip,services:{expenses:false,quiz:false,lunch:false,dinner:false},capabilities:{registry:false,content:true,preferences:false,rates:false,weather:false}});};
+ const discovery=()=>{if(discoveryMode==='error')throw Error('Offline discovery');if(discoveryMode==='inactive')return new Response('',{status:404});return Response.json({v:1,ok:true,trip,services:{expenses:false,quiz:false,lunch:false,dinner:false},capabilities:{registry:false,content:discoveryMode!=='runtime',preferences:false,rates:false,weather:false,...(discoveryMode==='runtime'?{runtime:true}:{})}});};
  const dom=new JSDOM(html,{url:'https://synthetic.invalid/example/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:console,beforeParse(w){
   w.structuredClone=structuredClone;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.Uint8Array=Uint8Array;w.AbortController=AbortController;w.AbortSignal=AbortSignal;Object.defineProperty(w.crypto,'subtle',{value:crypto.webcrypto.subtle});
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});w.setInterval=()=>1;w.scrollTo=()=>{};w.localStorage.setItem('travel-language',language);
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
   w.fetch=async(url,options={})=>{const u=new URL(url,'https://synthetic.invalid');calls.push(u.href);
    if(u.pathname==='/api/sync/config'){if(held){held=false;await new Promise(resolve=>releaseDiscovery=resolve);}return discovery();}
-   if(u.pathname==='/api/trips/example/content'){assert.equal(u.origin,'https://synthetic.invalid');assert.equal(options.method,'GET');assert.equal(options.redirect,'error');if(holdContent){const wait=holdContent;holdContent=null;return wait;}return Response.json(payload,{status});}
+   if(u.pathname==='/api/trips/example/content'||u.pathname==='/api/trips/example/runtime'){assert.equal(u.origin,'https://synthetic.invalid');assert.equal(options.method,'GET');assert.equal(options.redirect,'error');if(holdContent){const wait=holdContent;holdContent=null;return wait;}return Response.json(payload,{status});}
    if(u.href.startsWith(feed))return new Promise(resolve=>requests.push({url:u.href,resolve}));
    throw Error('Unrelated provider is off');
   };
@@ -98,5 +99,22 @@ test('no-feed adoption waits for a dialog and retains open disclosures, selected
   const dialog=f.d.createElement('dialog');f.d.body.append(dialog);dialog.showModal();const changed=newer(f.raw);changed.sections.route[changed.days[0].date].stops[0].guide.about[0]='Dialog-safe D1 content';f.content=packet(changed,{revision:3});
   await f.ev('mountManagedContent(scheduleDraftContext().base,"example",{force:true})');assert(disclosure.isConnected);assert.equal(f.ev(firstGuide('tripData')),'Verified D1 museum fact');
   dialog.close();await tick();assert.equal(f.ev(firstGuide('tripData')),'Dialog-safe D1 content');assert.equal(f.ev('selectedDay'),0);assert(f.ev('[...document.querySelectorAll("#itinerary details[open]")].some(node=>managedContentDisclosureKey(node)===managedKey)'));assert.deepEqual(scrolls.at(-1),[0,234]);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+
+// Whole-trip authority uses the same mount/interaction mechanisms, never Google.
+test('full D1 runtime cold mount replaces itinerary and disables archived Sheet writes',async()=>{
+ const raw=source({feedEnabled:true}),next=newer(raw);next.days[0].stops[0].title=['New native stop','原生新景点'];
+ const f=open({mode:'runtime',raw,content:runtimePacket(next)});try{await until(f.ready);assert.equal(f.ev('tripData.days[0].stops[0].title[0]'),'New native stop');assert.equal(f.ev('tripFeedContext()'),null);assert.match(f.ev('scheduleEditorUrl()'),/script.google.com/);f.ev('show(0)');assert(f.d.querySelectorAll('[data-schedule-stop]').length);assert([...f.d.querySelectorAll('[data-schedule-stop]')].every(b=>b.disabled));assert.equal(f.ev('openScheduleEditor(document.querySelector("[data-schedule-stop]"))'),null);await f.ev('syncScheduleDrafts()');assert(!f.calls.some(u=>new URL(u).hostname.endsWith('google.com')));assert.equal(f.ev('managedContentDisplay.entry.fullRuntime'),true);assert.equal(f.w.localStorage.getItem('emilie-app-managed:v1:example:runtime'),'1');assert.deepEqual(f.errors,[]);}finally{await f.close();}
+});
+test('full runtime failed refresh preserves confirmed view and sticky authority without Google fallback',async()=>{
+ const f=open({mode:'runtime',raw:source({feedEnabled:true})});try{await until(f.ready);const before=f.ev('tripData.days[0].stops[0].id');f.status=503;await f.ev('mountManagedContent(scheduleDraftContext().base,activeTrip.key,{force:true})');assert.equal(f.ev('tripData.days[0].stops[0].id'),before);assert.equal(f.ev('tripFeedContext()'),null);f.mode='inactive';await f.ev('discoverAppSync(activeTrip.key,{force:true})');assert.match(f.ev("appManagedEndpoint(activeTrip.key,'runtime')"),/runtime$/);assert(!f.calls.some(u=>new URL(u).hostname.endsWith('google.com')));}finally{await f.close();}
+});
+
+test('runtime activation retains existing draft and rejects an older in-flight Google reply',async()=>{
+ const f=open({mode:'inactive',raw:source({feedEnabled:true})});try{await until(f.ready);const sourceId=f.raw.days[0].stops[0].id;f.ev('scheduleDraftContext().operations=[{id:'+JSON.stringify(sourceId)+',kind:"skip"}];');const before=f.ev('JSON.stringify(scheduleDraftContext().operations)');
+  await until(()=>f.requests.length);const old=f.requests.shift();f.content=runtimePacket(newer(f.raw));f.mode='runtime';await f.ev('discoverAppSync("example",{force:true})');await until(()=>f.ev('managedContentDisplay?.entry.fullRuntime')===true);
+  const now=new Date().toISOString(),stale=copy(f.raw);stale.days[0].stops[0].title=['Old Google title','旧表格标题'];old.resolve(browserReply(f.w,{v:1,ok:true,contract:1,trip,revision:digest(stale),checkedAt:now,changedAt:now,data:stale}));await tick();await tick();
+  assert.notEqual(f.ev('tripData.days[0].stops[0].title[0]'),'Old Google title');assert.equal(f.ev('JSON.stringify(scheduleDraftContext().operations)'),before);assert.equal(f.ev('tripFeedContext()'),null);assert.match(f.d.getElementById('schedule-draft-status').textContent,/local edits are kept/);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });

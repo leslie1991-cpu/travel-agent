@@ -2249,6 +2249,7 @@ function renderScheduleDrafts(){
  window.scrollTo(0,scroll??0);updateScheduleDraftStatus();
 }
 function stageScheduleDraftBatch(batch){
+ if(appManagedEndpoint(activeTrip.key,'runtime'))return false;
  const state=scheduleDraftContext();if(!state||state.attempt||!state.storage||!Array.isArray(batch)||!batch.length||batch.length>100||new Set(batch.map(op=>op?.id)).size!==batch.length||!batch.every(validScheduleDraftOperation))return false;
  let operations=state.operations,originals=state.originals,slots=state.slots;
  for(const operation of batch){
@@ -2270,11 +2271,11 @@ function stageScheduleDraft(operation){return stageScheduleDraftBatch([operation
 function updateScheduleDraftStatus(){
  const state=scheduleDraftContext();if(!state)return;
  let bar=document.getElementById('schedule-draft-status');if(!bar){bar=document.createElement('div');bar.id='schedule-draft-status';bar.className='schedule-draft-status';document.querySelector('.masthead')?.after(bar);}
- panel.querySelectorAll('[data-schedule-stop]').forEach(button=>{button.disabled=Boolean(state.attempt)||!state.storage;});
- const count=state.operations.length,busy=Boolean(state.attempt),unsupported=!busy&&state.operations.some(op=>!scheduleDraftProjectable(state.base,op)),message=state.error==='other-tab'?local('Edits changed in another tab. Reload to use that saved draft.','其他标签页已修改草稿，请重新载入以使用已保存的草稿。'):state.error==='storage'?local('Device storage is unavailable. Your edits cannot be saved here.','此设备无法储存修改，暂时不能编辑。'):unsupported?local('A draft stop or day is no longer available. Edits are kept; revise, Undo or Discard before syncing.','草稿中的景点或日期已不可用。修改仍保留；请修改、撤销或放弃后再同步。'):state.status==='synced'?local('Itinerary synced','行程已同步'):state.status==='conflict'?local('The Sheet changed. Your local edits are kept; review them or discard to use the Sheet.','表格已更改。本地修改已保留；请检查，或放弃本地修改以采用表格。'):state.status==='changed-after-save'?local('Saved, then changed in Sheets. Discard this local view to use the latest plan.','已保存，但表格随后又有更改。放弃本地显示以采用最新行程。'):state.status==='awaiting-feed'?local('Saved to Sheets · refreshing itinerary…','已保存至表格 · 正在刷新行程…'):state.status==='syncing'?local('Syncing edits…','正在同步修改…'):state.status==='recovery'?local('Sync not confirmed · edits kept. Press Refresh to retry.','同步尚未确认，修改已保留。请按刷新重试。'):count?local(count+' local edit'+(count===1?'':'s')+' · Refresh to sync',count+' 项本地修改 · 按刷新同步'):'';
+ panel.querySelectorAll('[data-schedule-stop]').forEach(button=>{button.disabled=Boolean(state.attempt)||!state.storage||Boolean(appManagedEndpoint(activeTrip.key,'runtime'));if(appManagedEndpoint(activeTrip.key,'runtime'))button.title=local('Itinerary editing is temporarily unavailable. Saved drafts are kept.','行程编辑暂不可用，已有草稿已保留。');});
+ const count=state.operations.length,busy=Boolean(state.attempt),unsupported=!busy&&state.operations.some(op=>!scheduleDraftProjectable(state.base,op)),message=appManagedEndpoint(activeTrip.key,'runtime')&&count?local('Itinerary editing is temporarily unavailable. Your local edits are kept.','行程编辑暂不可用，本地修改已保留。'):state.error==='other-tab'?local('Edits changed in another tab. Reload to use that saved draft.','其他标签页已修改草稿，请重新载入以使用已保存的草稿。'):state.error==='storage'?local('Device storage is unavailable. Your edits cannot be saved here.','此设备无法储存修改，暂时不能编辑。'):unsupported?local('A draft stop or day is no longer available. Edits are kept; revise, Undo or Discard before syncing.','草稿中的景点或日期已不可用。修改仍保留；请修改、撤销或放弃后再同步。'):state.status==='synced'?local('Itinerary synced','行程已同步'):state.status==='conflict'?local('The Sheet changed. Your local edits are kept; review them or discard to use the Sheet.','表格已更改。本地修改已保留；请检查，或放弃本地修改以采用表格。'):state.status==='changed-after-save'?local('Saved, then changed in Sheets. Discard this local view to use the latest plan.','已保存，但表格随后又有更改。放弃本地显示以采用最新行程。'):state.status==='awaiting-feed'?local('Saved to Sheets · refreshing itinerary…','已保存至表格 · 正在刷新行程…'):state.status==='syncing'?local('Syncing edits…','正在同步修改…'):state.status==='recovery'?local('Sync not confirmed · edits kept. Press Refresh to retry.','同步尚未确认，修改已保留。请按刷新重试。'):count?local(count+' local edit'+(count===1?'':'s')+' · Refresh to sync',count+' 项本地修改 · 按刷新同步'):'';
  bar.hidden=!message;bar.innerHTML='<span role="status" aria-live="polite">'+esc(message)+'</span>'+(state.status==='recovery'&&state.bridge?'<button type="button" data-draft-recovery>'+local('Details','详情')+'</button>':'')+(count&&(!busy||state.status==='changed-after-save')?'<button type="button" data-draft-undo'+(!state.undo.length||busy?' disabled':'')+'>'+local('Undo','撤销')+'</button><button type="button" data-draft-discard>'+local('Discard','放弃')+'</button>':'');
  bar.onclick=event=>{if(event.target.closest('[data-draft-recovery]')){openScheduleSyncRecovery();return;}if(state.attempt&&state.status!=='changed-after-save')return;let next;if(event.target.closest('[data-draft-undo]')){const previous=state.undo.at(-1);if(!previous)return;next={...state,...previous,slots:previous.slots??state.confirmedSlots,undo:state.undo.slice(0,-1)};}else if(event.target.closest('[data-draft-discard]'))next={...state,operations:[],originals:[],undo:[],slots:state.confirmedSlots,attempt:null};else return;if(persistScheduleDraft(state,next)){Object.assign(state,{operations:next.operations,originals:next.originals,undo:next.undo,slots:next.slots,attempt:next.attempt,status:next.operations.length?'local':'idle',error:''});if(!state.attempt){state.bridge?.cleanup?.();state.bridge?.frame.remove();state.bridge=null;}renderScheduleDrafts();}};
- const button=document.getElementById('reload-page');if(button){button.setAttribute('aria-label',count?local('Refresh and sync itinerary edits','刷新并同步行程修改'):local('Refresh','刷新'));button.title=button.getAttribute('aria-label');button.setAttribute('aria-busy',String(state.status==='syncing'||state.status==='awaiting-feed'));}
+ const button=document.getElementById('reload-page');if(button){button.setAttribute('aria-label',count&&!appManagedEndpoint(activeTrip.key,'runtime')?local('Refresh and sync itinerary edits','刷新并同步行程修改'):local('Refresh','刷新'));button.title=button.getAttribute('aria-label');button.setAttribute('aria-busy',String(state.status==='syncing'||state.status==='awaiting-feed'));}
 }
 function createScheduleSyncDialog(bridge){
  const dialog=document.createElement('dialog');dialog.id='schedule-sync-dialog';dialog.className='schedule-editor-dialog';dialog.setAttribute('aria-label',local('Sync status','同步状态'));
@@ -2308,6 +2309,7 @@ async function loadScheduleOptions(){
  }catch{context.status='unavailable';document.getElementById('schedule-editor-dialog')?.dispatchEvent(new Event('schedule-options-ready'));}})();return context.promise;
 }
 function openLocalScheduleEditor(control){
+ if(appManagedEndpoint(activeTrip.key,'runtime')){updateScheduleDraftStatus();return null;}
  const state=scheduleDraftContext(),id=control?.dataset.scheduleStop,record=scheduleDraftRecord(tripData,id);if(!record||!scheduleEditorUrl(id,'time'))return;
  if(state.attempt||!state.storage){updateScheduleDraftStatus();return;}
  const existing=document.getElementById('schedule-editor-dialog');if(existing){existing.focus();return;}
@@ -2388,6 +2390,7 @@ function completeScheduleDraftSync(state,reply){
 }
 async function syncScheduleDrafts(){
  const state=scheduleDraftContext();if(!state)return;
+ if(appManagedEndpoint(activeTrip.key,'runtime')){await mountManagedContent(state.base,activeTrip.key,{force:true});updateScheduleDraftStatus();return;}
  if(!state.operations.length){document.activeElement?.blur?.();await refreshTripFeed(true);return;}
  if(!state.storage){updateScheduleDraftStatus();return;}
  if(!state.attempt&&state.operations.some(op=>!scheduleDraftProjectable(state.base,op))){updateScheduleDraftStatus();return;}
@@ -2422,7 +2425,7 @@ async function syncScheduleDrafts(){
 }
 // End local schedule drafts.
 
-const appSyncStates=new Map(),appSyncServices=['expenses','quiz','lunch','dinner'],appManagedServices=['registry','content','preferences','rates','weather'];
+const appSyncStates=new Map(),appSyncServices=['expenses','quiz','lunch','dinner'],appManagedServices=['registry','content','preferences','rates','weather','runtime'];
 function appSyncState(tripKey){
  if(!appSyncStates.has(tripKey))appSyncStates.set(tripKey,{active:new Set(),managed:new Set(),verified:null,legacy404:false,checked:0,job:null,error:false});
  const state=appSyncStates.get(tripKey);
@@ -2448,8 +2451,8 @@ async function discoverAppSync(tripKey,{force=false}={}){
   if(response.status===404){const body=await readAppSyncDenial(response),type=response.headers?.get?.('content-type')??'';if(/^\s*[\[{]/.test(body)||/application\/json/i.test(type))throw Error('sync_denied');state.legacy404=true;state.verified=null;state.error=false;return state;}
   if(!response.ok)throw Error('sync_unavailable');const body=await response.text();if(body.length>4096)throw Error('sync_unavailable');const data=JSON.parse(body);
   if(!data||Object.keys(data).sort().join(',')!==(data.capabilities===undefined?'ok,services,trip,v':'capabilities,ok,services,trip,v')||data.v!==1||data.ok!==true||data.trip!==tripKey||!data.services||Object.keys(data.services).sort().join(',')!=='dinner,expenses,lunch,quiz'||!appSyncServices.every(service=>typeof data.services[service]==='boolean'))throw Error('sync_unavailable');
-  if(data.capabilities!==undefined&&(!data.capabilities||Object.keys(data.capabilities).sort().join(',')!=='content,preferences,rates,registry,weather'||!appManagedServices.every(service=>typeof data.capabilities[service]==='boolean')))throw Error('sync_unavailable');
-  const contentActivated=data.capabilities?.content&&!state.managed.has('content'),registryActivated=data.capabilities?.registry&&!state.managed.has('registry');
+  if(data.capabilities!==undefined&&(!data.capabilities||!['content,preferences,rates,registry,weather','content,preferences,rates,registry,runtime,weather'].includes(Object.keys(data.capabilities).sort().join(','))||!appManagedServices.filter(service=>service!=='runtime'||Object.hasOwn(data.capabilities,'runtime')).every(service=>typeof data.capabilities[service]==='boolean')))throw Error('sync_unavailable');
+  const contentActivated=(data.capabilities?.content&&!state.managed.has('content'))||(data.capabilities?.runtime&&!state.managed.has('runtime')),registryActivated=data.capabilities?.registry&&!state.managed.has('registry');
   for(const service of appManagedServices)if(data.capabilities?.[service])state.managed.add(service);
   state.verified=data.services;state.legacy404=false;state.error=false;for(const service of appSyncServices)if(data.services[service])state.active.add(service);
   appSyncState(tripKey);try{for(const service of state.active)localStorage.setItem('emilie-app-sync:v1:'+tripKey+':'+service,'1');for(const service of state.managed)localStorage.setItem('emilie-app-managed:v1:'+tripKey+':'+service,'1');localStorage.setItem('emilie-app-sync:v1:'+tripKey,JSON.stringify([...state.active]));}catch{}
@@ -2623,6 +2626,7 @@ function managedContentState(tripKey){
 }
 function managedContentViewBase(raw){
  const state=managedContentState(activeTrip.key);let entry=state.views.get(raw);
+ if(appManagedEndpoint(activeTrip.key,'runtime')&&!entry?.fullRuntime)throw Error('content_unavailable');
  if(entry?.registryAuthority==='legacy'){const ownership=appSyncState(activeTrip.key);if(appManagedEndpoint(activeTrip.key,'registry')||ownership.error||!ownership.verified&&!ownership.legacy404)throw Error('registry_unavailable');}
  if(entry?.authority==='legacy'){const ownership=appSyncState(activeTrip.key);if(appManagedEndpoint(activeTrip.key,'content')||ownership.error||!ownership.verified&&!ownership.legacy404)throw Error('content_unavailable');}
  if(!entry&&!appManagedEndpoint(activeTrip.key,'content')&&!appManagedEndpoint(activeTrip.key,'registry')){
@@ -2634,6 +2638,7 @@ function managedContentViewBase(raw){
 }
 function managedContentAdoptedBase(raw){
  const display=managedContentDisplay,entry=display?.entry;if(!entry||display.raw!==raw||!registryAuthorityReady())return null;
+ if(appManagedEndpoint(activeTrip.key,'runtime')&&!entry.fullRuntime)return null;
  const ownership=appSyncState(activeTrip.key),known=!ownership.error&&Boolean(ownership.verified||ownership.legacy404);
  if(entry.registryAuthority==='legacy'&&(!known||appManagedEndpoint(activeTrip.key,'registry')))return null;
  if(entry.authority==='legacy'&&(!known||appManagedEndpoint(activeTrip.key,'content')))return null;
@@ -2649,18 +2654,30 @@ function managedContentNotice(failed=false){
  message.textContent=failed?local('Trip content unavailable. Refresh to retry.','行程内容暂不可用，请刷新重试。'):local('Loading trip content…','正在加载行程内容…');
  panel.replaceChildren(message);
 }
+function validateFullTripRuntime(value){
+ if(!value||Object.keys(value).sort().join()!=='days,images,schedules,sections'||!Array.isArray(value.days)||!value.days.length||!value.sections?.overview||!value.sections.route||!value.sections.arrival||!value.images||!value.schedules||value.days.some(day=>!/^\d{4}-\d\d-\d\d$/.test(day.date)||!Array.isArray(day.stops))||new Set(value.days.map(day=>day.date)).size!==value.days.length)throw Error('content_unavailable');
+ globalThis.EmilieManagedContent.extractManagedContent(value,{trip:activeTrip.key,generatedTranslations:[]});
+ return true;
+}
 async function prepareManagedContent(raw,tripKey,{force=false}={}){
  const state=managedContentState(tripKey),generation=++state.generation;
  prepareQuizCatalog(tripKey,{force});
  await discoverAppSync(tripKey,{force});
  if(activeTrip.key!==tripKey||state.generation!==generation)return null;
- const endpoint=appManagedEndpoint(tripKey,'content');let entry;
+ const endpoint=appManagedEndpoint(tripKey,'content'),runtimeEndpoint=appManagedEndpoint(tripKey,'runtime');let entry;
  try{
-  const registry=await prepareRegistryDirectory(raw,tripKey,{force});
+  let native=null;
+  if(runtimeEndpoint){
+   state.runtimeClient??=globalThis.createTripRuntimeClient({trip:tripKey,active:true,validateRuntime:validateFullTripRuntime});
+   native=await state.runtimeClient.load();
+   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
+  }
+  const registry=await prepareRegistryDirectory(native?.data??raw,tripKey,{force});
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
   if(!registry.directory.registry.some(entry=>entry.key===tripKey)){state.views.delete(raw);state.views.delete(scheduleDraftContext().base);hideRegistryAuthority();if(view!=='expenses')managedContentNotice(true);throw Error('registry_trip_unavailable');}
   const managedBase=registry.registryAuthority==='d1'?registry.directory.trips[tripKey]:raw;
-  if(endpoint){
+  if(native){entry={data:native.data,revision:native.packet.revision,version:native.packet.version,stale:false,authority:'d1',fullRuntime:true};}
+  else if(endpoint){
    if(!state.client||state.endpoint!==endpoint){
     // Current reviewed migration has no proven generated-translation entries.
     // Unclassified Chinese stays manual. A future generated target MUST fail
@@ -2679,7 +2696,7 @@ async function prepareManagedContent(raw,tripKey,{force=false}={}){
   Object.assign(entry,registry);
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
   const previous=state.views.get(raw);
-  if(previous&&previous.authority===entry.authority&&previous.revision===entry.revision&&previous.version===entry.version&&previous.registryRevision===entry.registryRevision&&previous.registryIdentity===entry.registryIdentity&&previous.quizCatalogDigest===entry.quizCatalogDigest)entry={...entry,data:previous.data};
+  if(previous&&previous.authority===entry.authority&&Boolean(previous.fullRuntime)===Boolean(entry.fullRuntime)&&previous.revision===entry.revision&&previous.version===entry.version&&previous.registryRevision===entry.registryRevision&&previous.registryIdentity===entry.registryIdentity&&previous.quizCatalogDigest===entry.quizCatalogDigest)entry={...entry,data:previous.data};
   state.views.set(raw,entry);state.stale=entry.stale;state.error=false;return entry;
  }catch{
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
@@ -2703,7 +2720,7 @@ function flushManagedContent(){
   tripData=projectScheduleDrafts(entry.data,draft.operations,draft.slots);trip=tripData.days;selectedDay=Math.max(0,trip.findIndex(day=>day.date===date));adoptManagedDirectory(entry);
   if(view==='day')show(selectedDay);else if(view==='bookings')bookings(false);else if(view==='about')about();else if(view==='expenses')expenses();else overview();
   panel.querySelectorAll('details').forEach(node=>{if(opened.has(managedContentDisclosureKey(node)))node.open=true;});window.scrollTo(0,scroll??0);
-  managedContentDisplay={raw,data:entry.data,entry};managedContentPending=null;
+  managedContentDisplay={raw,data:entry.data,entry};managedContentPending=null;updateScheduleDraftStatus();
   document.querySelector('.bottom-nav').hidden=false;document.getElementById('itinerary-fallback').hidden=true;
   if(!oldDisplay)queueMicrotask(()=>refreshSharedData(true));
  }catch{tripData=old;trip=oldTrip;activeTrip=oldActiveTrip;adoptManagedDirectory(oldRegistry);selectedDay=oldSelected;managedContentDisplay=oldDisplay;managedContentPending=null;if(!oldDisplay&&view!=='expenses')managedContentNotice(true);}
@@ -2723,6 +2740,7 @@ async function prepareManagedTripFeed(c,reply,{force=false}={}){
  return reply.unchanged&&previous?.data!==entry.data?{...reply,data:raw}:reply;
 }
 function tripFeedContext(){
+ if(appManagedEndpoint(activeTrip.key,'runtime'))return null;
  const endpoint=tripData?.sections.overview?.dataFeed?.endpoint;
  if(typeof endpoint!=='string'||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,200}\/exec$/.test(endpoint))return null;
  const key=JSON.stringify([activeTrip.key,endpoint]);
@@ -2860,8 +2878,8 @@ function about(){
  const date=formatter.format(new Date(snapshotDate));
  panel.innerHTML='<section class="about-page"><h2 class="view-title">'+local('About','关于')+'</h2>'+
   '<p>'+local('Emilie Travel keeps trip plans, bookings and maps in one place.','Emilie Travel 汇集行程、预订和地图。')+'</p>'+appearanceControls()+travelAtlas()+
-  '<p id="snapshot-date">'+local('Sheet snapshot','行程表快照')+' · '+esc(date)+snapshotAgeMarkup(snapshotDate)+(snapshotVersion?' · '+esc(snapshotVersion):'')+'</p>'+
-  '<p>'+local('Last verified Sheets refresh','最近验证的表格同步')+' · '+(sourceVerifiedAt?esc(formatter.format(new Date(sourceVerifiedAt))):
+  '<p id="snapshot-date">'+(appManagedEndpoint(activeTrip.key,'runtime')?local('Trip snapshot','行程快照'):local('Sheet snapshot','行程表快照'))+' · '+esc(date)+snapshotAgeMarkup(snapshotDate)+(snapshotVersion?' · '+esc(snapshotVersion):'')+'</p>'+
+  '<p>'+(appManagedEndpoint(activeTrip.key,'runtime')?local('Last verified source refresh','最近验证的数据刷新'):local('Last verified Sheets refresh','最近验证的表格同步'))+' · '+(sourceVerifiedAt?esc(formatter.format(new Date(sourceVerifiedAt))):
    local('Unverified preview snapshot','未经验证的预览快照'))+'<span id="trip-feed-status" role="status">'+esc(feedStatus())+'</span></p>'+
   '<details id="photo-credits"><summary>'+local('Image licenses','图片版权')+'</summary><ul></ul></details></section>';
  renderPhotoCredits();
@@ -2895,6 +2913,7 @@ function scheduleEditRecord(id){
  return null;
 }
 function openQuickScheduleEditor(control,record){
+ if(appManagedEndpoint(activeTrip.key,'runtime')){updateScheduleDraftStatus();return null;}
  const token=crypto.randomUUID(),editor=openScheduleEditor(control,token);if(!editor)return;
  const {dialog,frame}=editor,id=control.dataset.scheduleStop,tripKey=activeTrip.key,canRefresh=Boolean(tripFeedContext());
  const form=document.createElement('form');form.className='schedule-quick-form';
@@ -2949,6 +2968,7 @@ function openQuickScheduleEditor(control,record){
  dialog.showModal();(record.start?start:date.disabled?start:date).focus();return editor;
 }
 function openScheduleEditor(control,bridge=null){
+ if(appManagedEndpoint(activeTrip.key,'runtime')){updateScheduleDraftStatus();return null;}
  const id=control?.dataset.scheduleStop,intent=control?.dataset.scheduleIntent,url=scheduleEditorUrl(id,intent);
  if(!id||!url)return;
  const existing=document.getElementById('schedule-editor-dialog');if(existing){existing.focus();return;}

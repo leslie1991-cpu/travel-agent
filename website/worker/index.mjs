@@ -12,12 +12,22 @@ import {createRegistrySource} from './registry-source.mjs';
 import {createRegistryOwnerService} from './registry-owner.mjs';
 import {createQuizCatalog,quizCatalogFlag} from './quiz-catalog.mjs';
 import {createMealCatalog,mealCatalogFlag} from './meal-catalog.mjs';
+import {createTripRuntime,createNativeTripCatalogReader} from './trip-runtime.mjs';
+import {createTripRuntimeBinding} from './trip-runtime-binding.mjs';
 
 const scopes={expenses:'expenses',quiz:'quiz',lunch:'votes-lunch',dinner:'votes-dinner'};
 const slug=value=>typeof value==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(value);
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 const denied=(code,status=503)=>json({v:1,ok:false,error:code},status);
 function session(env){const db=env.TRAVEL_DB;if(!db?.prepare)throw Error('storage_unavailable');return typeof db.withSession==='function'?db.withSession('first-primary'):db;}
+function fullTripRuntime(env){
+ if(env.TRIP_RUNTIME_D1===undefined)return null;
+ const authority=JSON.parse(env.TRIP_RUNTIME_D1);
+ const enabled=Object.values(authority?.trips??{}).includes('active');
+ if(!enabled)return createTripRuntime({authority});
+ const db=session(env),native=createNativeTripCatalogReader(db),binding=createTripRuntimeBinding(db);
+ return createTripRuntime({authority,readCatalog:native.readCatalog,readBindingSnapshot:binding.readBindingSnapshot});
+}
 async function catalog(request,env){
  if(!env.ASSETS?.fetch)throw Error('catalog_unavailable');
  const response=await env.ASSETS.fetch(new Request(new URL('/trips.json',request.url),{method:'GET'}));
@@ -48,13 +58,19 @@ function writeOrigin(request){
  const origin=request.headers.get('origin'),site=request.headers.get('sec-fetch-site');
  return (!origin||origin===new URL(request.url).origin)&&site!=='cross-site';
 }
-export function createRuntime({catalogProvider=createCatalogProvider(),appServicesFactory=createAppServices}={}){
+export function createRuntime({catalogProvider=createCatalogProvider(),appServicesFactory=createAppServices,tripRuntimeFactory=fullTripRuntime}={}){
 return async function handleRuntime(request,env){
  const url=new URL(request.url);
  if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(request);
  if(request.method!=='GET'&&request.method!=='POST')return denied('method_not_allowed',405);
  if(request.method==='POST'&&!writeOrigin(request))return denied('same_origin_required',403);
  try{
+  const fullRuntime=tripRuntimeFactory(env),runtimePath=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/runtime$/);
+  if(runtimePath){
+   if(request.method!=='GET'||url.search||url.hash)return denied('invalid_request',400);
+   if(fullRuntime?.capability(runtimePath[1]).mode!=='active')return denied('trip_runtime_not_active',404);
+   return json({ok:true,...await fullRuntime.load(runtimePath[1])});
+  }
   const bookingsOwned=bookingServiceFlag(env);
   if(url.pathname.startsWith('/api/internal/bookings/')){
    if(!/^\/api\/internal\/bookings\/trips\/([a-z][a-z0-9-]{0,79})\/source$/.test(url.pathname))return denied('not_found',404);
@@ -134,7 +150,7 @@ return async function handleRuntime(request,env){
   }
   const db=session(env),rows=await serviceRows(db,trip);
   if(discovery){
-   return json({v:1,ok:true,trip,services:Object.fromEntries(Object.entries(scopes).map(([name,scope])=>[name,rows.some(row=>row.scope===scope&&['active','paused'].includes(row.mode))])),...(extended?{capabilities:Object.fromEntries(Object.entries({registry:'REGISTRY_D1',content:'MANAGED_CONTENT_D1',preferences:'PREFERENCES_D1',rates:'RATES_D1',weather:'WEATHER_D1'}).map(([key,flag])=>[key,app?.flags[flag]===true]))}:{})});
+   return json({v:1,ok:true,trip,services:Object.fromEntries(Object.entries(scopes).map(([name,scope])=>[name,rows.some(row=>row.scope===scope&&['active','paused'].includes(row.mode))])),...(extended?{capabilities:{...Object.fromEntries(Object.entries({registry:'REGISTRY_D1',content:'MANAGED_CONTENT_D1',preferences:'PREFERENCES_D1',rates:'RATES_D1',weather:'WEATHER_D1'}).map(([key,flag])=>[key,app?.flags[flag]===true])),...(fullRuntime?{runtime:fullRuntime.capability(trip).mode==='active'}:{})}}:{})});
   }
   const feature=match[3]||match[2],scope=scopes[feature],setting=rows.find(row=>row.scope===scope);
   if(!setting||setting.mode==='prepared')return denied('service_not_active',404);
@@ -146,6 +162,7 @@ return async function handleRuntime(request,env){
   let current;
   if(quizRequest)current=quizRuntime;
   else if(mealRequest)current=mealRuntime;
+  else if(fullRuntime?.capability(trip).mode==='active')current=(await fullRuntime.load(trip)).runtime;
   else if(app?.flags.MANAGED_CONTENT_D1)current=await app.load(trip);
   else{
    if(!data){const content=await catalog(request,env);data=Object.hasOwn(content.trips,trip)?content.trips[trip]:null;if(!data)throw Error('catalog_unavailable');}
