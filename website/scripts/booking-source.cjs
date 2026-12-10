@@ -4,6 +4,7 @@ const {digest}=require('./itinerary-diff.cjs');
 const entity=require('./entity-sheet-source.cjs');
 const reader=require('./workbook-normalized-reader.cjs');
 const managed=require('./managed-catalog-source.cjs');
+const reconciliation=require('./managed-catalog-reconcile.cjs');
 const owned=['bookings','bookingChecklist','stays'];
 const excludedTables=['Planning Items','Planning Sources','Deferred Items','Deferred Sources'];
 const clone=value=>structuredClone(value);
@@ -17,7 +18,11 @@ function options(value,trip){
  exact(value.source,['workbook','manifestDigest','capturedAt'],'Unexpected source binding');assert.ok(typeof value.source.workbook==='string'&&/^[a-zA-Z0-9_-]{1,160}$/.test(value.source.workbook),'Invalid workbook identity');hash(value.source.manifestDigest);assert.ok(typeof value.source.capturedAt==='string'&&new Date(value.source.capturedAt).toISOString()===value.source.capturedAt,'Invalid source capture time');
  if(value.expectedHead!==null){exact(value.expectedHead,['revision','digest'],'Unexpected booking head');revision(value.expectedHead.revision);hash(value.expectedHead.digest);}
  exact(value.provenance,['evidenceDigest','reviewDigest'],'Unexpected booking provenance');hash(value.provenance.evidenceDigest);hash(value.provenance.reviewDigest);
- exact(value.managed,['current',...(Object.hasOwn(value.managed,'generatedTranslations')?['generatedTranslations']:[]),...(Object.hasOwn(value.managed,'manualTranslations')?['manualTranslations']:[]),...(Object.hasOwn(value.managed,'translationBaseline')?['translationBaseline']:[])],'Unexpected managed preparation options');
+ if(Object.hasOwn(value.managed,'reconciliation')){
+  exact(value.managed,['current','reconciliation'],'Unexpected reconciled managed options');
+  exact(value.managed.reconciliation,['beforeRuntime','review',...(Object.hasOwn(value.managed.reconciliation,'checklistSourceReview')?['checklistSourceReview']:[])],'Unexpected reconciliation context');
+  assert.ok(value.managed.current,'Reconciliation requires current native managed head');
+ }else exact(value.managed,['current',...(Object.hasOwn(value.managed,'generatedTranslations')?['generatedTranslations']:[]),...(Object.hasOwn(value.managed,'manualTranslations')?['manualTranslations']:[]),...(Object.hasOwn(value.managed,'translationBaseline')?['translationBaseline']:[])],'Unexpected managed preparation options');
  if(value.managed.current!==null){exact(value.managed.current,['v','trip','mode','revision','payload'],'Unexpected managed head');assert.equal(value.managed.current.v,1);revision(value.managed.current.revision);}
  assert.equal(typeof value.includePublicFlightDetails,'boolean');
  assert.deepEqual(value,JSON.parse(JSON.stringify(value)),'Booking context must be serialized JSON');
@@ -64,7 +69,14 @@ function prepare(sourcePacket,context,{storedAssetPaths}={}){
  // The reader may carry absent optional image keys as undefined internally;
  // use its existing JSON wire projection for the public catalog verifier.
  const runtime=JSON.parse(JSON.stringify(compiled.public.trips[trip])),publicSections=sections(runtime);
- const publicPayload=managed.prepareManagedPayload(runtime,{trip,...context.managed,includePublicFlightDetails:context.includePublicFlightDetails});
+ // Optional owner-only composition: derive the exact managed replacement from
+ // independently bound before/after review, never handpatch a prepared packet.
+ // verify() recomputes this same derivation against the real current head.
+ const reconcile=context.managed.reconciliation;
+ if(reconcile)managed.validatePublicRuntime(runtime,{trip,includePublicFlightDetails:context.includePublicFlightDetails});
+ const publicPayload=reconcile
+  ?reconciliation.reconcileManagedCatalog(reconcile.beforeRuntime,runtime,context.managed.current,{trip,review:reconcile.review,...(Object.hasOwn(reconcile,'checklistSourceReview')?{checklistSourceReview:reconcile.checklistSourceReview}:{})}).payload
+  :managed.prepareManagedPayload(runtime,{trip,...context.managed,includePublicFlightDetails:context.includePublicFlightDetails});
  assert.deepEqual(sections(publicPayload.runtime),publicSections,'Managed refresh changed booking projection');
  const body={v:1,scope:'private-booking-source',trip,context:clone(context),source:{packetDigest:digest(sourcePacket),sourceDigest:compiled.sourceDigest,contextDigest:digest(dependencies)},private:{sections:privateSections,families:stages},bookingDigest:digest(privateSections),public:{sections:publicSections,projectionDigest:digest(publicSections),managed:publicPayload,expectedManagedHeadDigest:context.managed.current===null?null:digest(context.managed.current)}};
  return {...body,digest:digest(body)};
