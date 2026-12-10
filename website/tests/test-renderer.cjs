@@ -71,7 +71,7 @@ function renderer(functions, additions = {}, language = 'en') {
   context.flightCheckInStates=new Map();
   context.hotelExchangeRates = { date: '2099-01-01', rates: { SGD: 1, JPY: 100, KWD: 0.25 } };
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['decodeHotelExchangeRates','hotelNightlySgd','hotelExchangeRateLabel','scheduleEditorUrl','scheduleStopDate','scheduleDateSupported','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'widgetSubtext', 'stopBookingCaption', 'bookedFlightForStop', 'bookingStayPeriods', 'bookedHotelForStop', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['decodeHotelExchangeRates','hotelNightlySgd','hotelExchangeRateLabel','scheduleEditorUrl','scheduleStopDate','scheduleDateSupported','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'widgetSubtext', 'widgetHeading', 'widgetHeadingHtml', 'stopBookingCaption', 'bookedFlightForStop', 'bookingStayPeriods', 'bookedHotelForStop', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -2432,4 +2432,19 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  const before=JSON.stringify(guide);
  for(const lang of ['en','zh-Hans']){ctx.document.documentElement.lang=lang;const out=ctx.attractionGuide(guide,{compactAbout:true,contextNote:['Bring cash.','携带现金。'],fullTitle:'Example Garden and Historic Museum Complex'});const note=lang==='en'?'Entry is through the east gate.':'从东门进入。';assert.equal(out.split(note).length-1,1,'Identical visitor notes/tips appear once');assert.ok(out.includes(lang==='en'?'Bring cash.':'携带现金。'));assert.ok(out.indexOf(lang==='en'?'Visit details':'参观安排')<out.indexOf(lang==='en'?'Bring cash.':'携带现金。'));assert.match(out,/Example Garden and Historic Museum Complex/);assert.ok(!out.startsWith('<p>'),'No loose introduction before the reading sections');}
  assert.equal(JSON.stringify(guide),before);
+}
+
+// Compact widget headers preserve venue/branch identifiers and full detail text.
+{
+ const ctx=renderer(['widgetHeading','widgetHeadingHtml']);
+ assert.equal(ctx.widgetHeading('Lunch near the hotel → Yantai Hill Park, 14 Meiwu Road (烟台山公园，梅坞路14号)'), 'Lunch near the hotel → Yantai Hill Park');
+ for(const name of ['JI Hotel Dongjiekou','East Street Shopping Lane','No. 2 Aiguo Road','South Putuo Temple East Gate','Terminal 2'])assert.equal(ctx.widgetHeading(name),name);
+ assert.equal(ctx.widgetHeading('JI Hotel (Dongjiekou)'), 'JI Hotel (Dongjiekou)');
+ assert.equal(ctx.widgetHeading('JI Hotel, 39 Yanzhi Lane'), 'JI Hotel');
+ assert.equal(ctx.widgetHeading('南普陀寺'), '南普陀寺');
+ assert.equal(ctx.widgetHeading(''), '');
+ ctx.document.documentElement.lang='zh-Hans';
+ assert.equal(ctx.widgetHeading('烟台山公园，梅坞路14号'), '烟台山公园');
+ assert.equal(ctx.widgetHeading('全季酒店（东街口店）'), '全季酒店（东街口店）');
+ assert.equal(ctx.widgetHeadingHtml('<strong>烟台山公园，梅坞路14号</strong>'), '<strong>烟台山公园</strong>');
 }

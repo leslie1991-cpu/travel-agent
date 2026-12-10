@@ -1224,7 +1224,7 @@ function flightRoute(flight){
  return heading;
 }
 function flightHeading(flight){
- return esc(flight.number)+' · '+esc(flightRoute(flight));
+ return esc(flight.number)+' · '+esc(widgetHeading(flightRoute(flight)));
 }
 function flightTime(flight){
  const date = new Intl.DateTimeFormat('zh-CN',{dateStyle:'long',timeZone:'UTC'}).format(new Date(flight.date));
@@ -1759,7 +1759,7 @@ function bookingRecordCard(record){
  else {
   const item=record.items[0],icon=record.category==='transport'?/bus/.test(item.category)?'bus':/ferr/.test(item.category)?'boat':'train':/dining|restaurant/.test(item.category)?'food':record.category==='accommodation'?'bed':record.category==='flights'?'flight':'attraction';
   const date=bookingDate(record.date);
-  content='<details class="booking-reservation"><summary class="compact-row">'+lineIcon(icon)+'<span class="booking-record-copy"><strong>'+esc(text(item.name))+'</strong><small>'+esc([date,bookingStateLabel(record.state)].filter(Boolean).join(' · '))+'</small></span><span class="booking-chevron" aria-hidden="true"></span></summary><div class="booking-record-body">'+extra+'</div></details>';
+  content='<details class="booking-reservation"><summary class="compact-row">'+lineIcon(icon)+'<span class="booking-record-copy"><strong>'+esc(widgetHeading(text(item.name)))+'</strong><small>'+esc([date,bookingStateLabel(record.state)].filter(Boolean).join(' · '))+'</small></span><span class="booking-chevron" aria-hidden="true"></span></summary><div class="booking-record-body">'+(widgetHeading(text(item.name))!==text(item.name)?'<p class="widget-location-details">'+esc(text(item.name))+'</p>':'')+extra+'</div></details>';
  }
  const unresolved=record.kind==='flight'?Boolean(record.attention):record.state!=='booked'&&!['optional','onsite','no_booking'].includes(record.state);
  return '<div class="booking-record'+(unresolved?' is-unresolved':'')+'" data-booking-record="'+esc(record.id)+'">'+content+'</div>';
@@ -3253,8 +3253,8 @@ function stayDetails({name,nameZh,address,bookingHotel,cost,paymentLabel,checkIn
 // The only accommodation disclosure template: day endpoints, Bookings and standalone cards.
 function accommodationWidget(stay,headline,{context='day',extra=''}={}){
  const classes={day:'day-overnight stay-widget',bookings:'booking-group accommodation-card stay-widget',standalone:'travel-doc stay-widget hotel-booking'};
- return '<details class="'+classes[context]+'"><summary class="compact-row">'+headline+
-  '</summary>'+stayDetails(stay)+extra+'</details>';
+ return '<details class="'+classes[context]+'"><summary class="compact-row">'+widgetHeadingHtml(headline)+
+  '</summary>'+(widgetHeadingHtml(headline)!==headline?'<p class="widget-location-details">'+[stay.name,stay.nameZh].filter(Boolean).map(esc).join(' · ')+'</p>':'')+stayDetails(stay)+extra+'</details>';
 }
 function stayWidget(day,headline){
  return accommodationWidget(stayFor(day),headline);
@@ -4102,6 +4102,25 @@ function timelineTime(value,caption,journey=false){
  const time='<time class="rail-time" datetime="'+esc(value)+'">'+esc(formatTimes(value))+'</time>';
  return caption||journey?'<p class="journey-time">'+time+(caption?'<span>'+esc(caption)+'</span>':'')+'</p>':time;
 }
+function widgetHeading(value){
+ const english=local(true,false);
+ return String(value??'').split(/(\s*→\s*)/).map(part=>{
+  if(part.includes('→'))return part;
+  let label=part.trim();
+  // Remove duplicate translated names only when an English identifier remains.
+  if(english){
+   const withoutChinese=label.replace(/\s*[（(][^()（）]*[\p{Script=Han}][^()（）]*[）)]/gu,part=>/航站楼|航廈|入口|出口|店[）)]$/.test(part)?part:'').trim();
+   if(/[A-Za-z]/.test(withoutChinese))label=withoutChinese;
+  }
+  // A street name can identify a venue; only a separate numbered address is removed.
+  label=label.replace(/\s*[（(](?:No\.?\s*)?\d+[A-Za-z-]*\s+[^()（）]*(?:Road|Rd\.?|Street|St\.?|Lane|Ln\.?|Avenue|Ave\.?|Boulevard|Blvd\.?|Drive|Floor)[^()（）]*[）)]/gi,'');
+  label=label.replace(/[,，]\s*(?:(?:No\.?\s*)?\d+[A-Za-z-]*\s+[^,，]*(?:Road|Rd\.?|Street|St\.?|Lane|Ln\.?|Avenue|Ave\.?|Boulevard|Blvd\.?|Drive|Floor)\b.*|[^,，]*(?:路|街|巷|道)[^,，]*[\d一二三四五六七八九十百]+号.*)$/gi,'').trim();
+  return label||part.trim();
+ }).join('');
+}
+function widgetHeadingHtml(value){
+ return String(value??'').split(/(<[^>]*>)/g).map(part=>part.startsWith('<')?part:widgetHeading(part)).join('');
+}
 function widgetSubtext(value){
  return String(value??'').trim().replace(/[.。]+$/u,'');
 }
@@ -4119,7 +4138,9 @@ function timedStop(title,label,body,{schedule,photo,description,flight=false,typ
  if(accommodation)return '<div class="stop timed-stop"'+(sourceId?' data-event-id="'+esc(sourceId)+'"':'')+'>'+time+timelineMarker('bed')+accommodationWidget(accommodation.stay,accommodation.headline)+'</div>';
  const attraction=!flight&&!/food|meal|lunch|dinner|餐饮|用餐|午餐|晚餐/i.test([type,editorStop?.type].flat().join(' '))&&/attraction|visit|sightseeing|shopping|optional alternative|备选方案|景点|景點|参观|參觀|游览|遊覽|观光|觀光|购物|購物/i.test([type,editorStop?.type].flat().join(' '));
  let tools=editorStop?scheduleStopActions(editorStop,editorDate,{traffic:attraction}):'';
- const content=String(body??'').replace(/<!--[\s\S]*?-->/g,'').trim();
+ const fullTitle=title;title=widgetHeading(title);
+ const retainedTitle=title!==fullTitle?'<p class="widget-location-details">'+esc(fullTitle)+'</p>':'';
+ const content=(retainedTitle+String(body??'')).replace(/<!--[\s\S]*?-->/g,'').trim();
  const plain=value=>String(value??'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;|&#x0*a0;/gi,' ').replace(/\s+/g,' ').trim().replace(/[.。]+$/u,'');
  const bodyText=plain(content),summaryText=[title,description,duration,timeLabel,title+' '+duration].map(value=>plain(esc(value)));
  const expandable=/<(?:a|img|picture|video|audio|iframe|canvas|button|input|select|textarea)\b/i.test(content)||Boolean(bodyText&&!summaryText.includes(bodyText));
@@ -4288,7 +4309,7 @@ function dinnerOptions(dinner,date,extraBody=''){
  const body='<p>'+esc(text(dinner.intro))+'</p>'+dinnerVotingHeader(dinner,date)+'<div class="dinner-option-list" data-dinner-list="'+esc(foodBallotKey(dinner,date??''))+'">'+dinnerRankedOptions(dinner,date).map(row=>{
   const cuisine=row.cuisines.map(text).join(' · '),place=row.place;
   const details=row.variants.map(variant=>image(variant.image,'dinner-photo')+'<p>'+(variant.rating?'Google '+esc(variant.rating)+' / 5 · ':local('Google rating unverified · ','Google 评分未核实 · '))+esc(text(variant.dish))+'</p><p>'+esc(text(variant.queue)||local('Queue: Missing','排队情况：缺失'))+'</p><a href="'+esc(mapsDirections([text(variant.name),dinner.city].filter(Boolean).join(', '),dinner.origin?text(dinner.origin):point(dinner.from)[2],'walking'))+'" target="_blank" rel="noopener">'+esc(text(dinner.directionLabel))+'</a> · <a href="'+esc(externalUrl(variant.source))+'" target="_blank" rel="noopener">'+local('Details','详情')+'</a>').join('');
-  return '<div class="dinner-option" data-dinner-row="'+esc(row.choice)+'"><details class="dinner-restaurant" data-dinner-restaurant="'+esc((dinner.meal==='lunch'?'lunch:'+date+':':'')+row.choice)+'"><summary title="'+esc(text(place.name)+' · '+cuisine)+'"><span class="dinner-option-name">'+esc(text(place.name))+'</span><span class="dinner-cuisine">'+esc(cuisine)+'</span><span class="dinner-option-chevron" aria-hidden="true">›</span></summary><div class="dinner-restaurant-body">'+details+'<p class="dinner-voters" data-dinner-voters="'+esc(row.choice)+'"></p></div></details>'+dinnerVoteButton(dinner,date,place)+'</div>';
+  return '<div class="dinner-option" data-dinner-row="'+esc(row.choice)+'"><details class="dinner-restaurant" data-dinner-restaurant="'+esc((dinner.meal==='lunch'?'lunch:'+date+':':'')+row.choice)+'"><summary title="'+esc(widgetHeading(text(place.name))+' · '+cuisine)+'"><span class="dinner-option-name">'+esc(widgetHeading(text(place.name)))+'</span><span class="dinner-cuisine">'+esc(cuisine)+'</span><span class="dinner-option-chevron" aria-hidden="true">›</span></summary><div class="dinner-restaurant-body">'+(widgetHeading(text(place.name))!==text(place.name)?'<p class="widget-location-details">'+esc(text(place.name))+'</p>':'')+details+'<p class="dinner-voters" data-dinner-voters="'+esc(row.choice)+'"></p></div></details>'+dinnerVoteButton(dinner,date,place)+'</div>';
  }).join('')+'</div>'+extraBody;
  return timedStop(local('Food choices','美食选择'),dinner.suggestedStart??(dinner.meal==='lunch'?local('Lunch','午餐'):local('Dinner','晚餐')),body,
   {sourceId:dinner.id,type:'Food',editorStop:{sourceId:dinner.id,type:'Food',meal:dinner.meal??'dinner',timing:dinner.timing},editorDate:date,schedule:dinner.timing?[dinner.timing.start,dinner.timing.minutes]:undefined,timingLabel:dinner.suggestedStart?(dinner.meal==='lunch'?(dinner.timing?.minutes<90?local('Short lunch','较短午餐'):local('Suggested lunch','建议午餐时间')):(dinner.timing?.minutes<90?local('Short dinner','较短晚餐'):local('Suggested dinner','建议晚餐时间'))):undefined}).replace('<details class="timed-stop-card">','<details class="timed-stop-card" data-dinner-disclosure="'+esc(foodBallotKey(dinner,date??''))+'">');
@@ -4486,7 +4507,7 @@ function togglePlaceGuide(button){
 function routeLeg(leg){
  if(!leg)return '';
  return '<div class="leg"><span class="leg-icon" aria-hidden="true">'+lineIcon(timelineIcon(leg.icons))+
-  '</span><details><summary class="compact-row"><span class="leg-title">'+esc(text(leg.title))+
+  '</span><details><summary class="compact-row"><span class="leg-title">'+esc(widgetHeading(text(leg.title)))+
   (leg.preview?'<small>'+esc(text(leg.preview))+'</small>':'')+'</span></summary><p>'+
   esc(text(point(leg.from).slice(2,4)))+' → '+esc(text(point(leg.to).slice(2,4)))+'</p>'+
   transportSteps(leg.steps)+mapsButton(local('Directions','路线'),directions(leg.from,leg.to,leg.mode))+
@@ -4884,7 +4905,7 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
  const date=[...Object.entries(tripData.sections.arrival??{}),...Object.entries(tripData.sections.route??{})].find(([,route])=>route===config)?.[0];
  return (config?.journey??[]).filter(group=>group.placement===placement&&
   (placement!=='before'||group.sourceOrder===sourceOrder)).map((group,index)=>{
-  if(group.localDraft)return journeyMeals(group,'before',date)+'<div class="journey-stop"><details class="journey-group"><summary>'+local('Previous route · ','原路线 · ')+esc(text(group.title))+'</summary>'+readableParagraph(group.note)+(index===0?supplementalBody:'')+'<ol>'+group.legs.map(leg=>'<li>'+esc(text(leg.from))+' → '+esc(text(leg.to))+(modeLabel(leg)?' · '+esc(modeLabel(leg)):'')+readableParagraph(leg.note)+'</li>').join('')+'</ol></details></div>'+journeyMeals(group,'after',date);
+  if(group.localDraft)return journeyMeals(group,'before',date)+'<div class="journey-stop"><details class="journey-group"><summary>'+local('Previous route · ','原路线 · ')+esc(widgetHeading(text(group.title)))+'</summary>'+readableParagraph(group.note)+(index===0?supplementalBody:'')+'<ol>'+group.legs.map(leg=>'<li>'+esc(text(leg.from))+' → '+esc(text(leg.to))+(modeLabel(leg)?' · '+esc(modeLabel(leg)):'')+readableParagraph(leg.note)+'</li>').join('')+'</ol></details></div>'+journeyMeals(group,'after',date);
   const priorMeal=(group.meals??[]).filter(meal=>meal.placement==='before'&&['lunch','dinner'].includes(meal.kind)).at(-1);
   const mealOrigin=priorMeal?text(priorMeal.title):'';
   const origin=(leg,legIndex)=>legIndex===0&&mealOrigin?mealOrigin:text(leg.from);
@@ -4911,7 +4932,8 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
     const heading=(first&&mealOrigin?mealOrigin:stages[legIndex])+' → '+stages[legIndex+1];
     return '<div class="journey-stop'+(first&&group.suggestedStart?' has-suggested-start':'')+'" data-journey-stage="'+esc(group.id)+'">'+timelineMarker(timelineIcon(leg.mode))+
      (first?timelineTime(group.suggestedStart,null,true):'')+
-     '<details class="journey-group"><summary title="'+esc(origin(leg,legIndex)+' → '+text(leg.to))+'">'+esc(heading)+'</summary>'+
+     '<details class="journey-group"><summary title="'+esc(widgetHeading(heading))+'">'+esc(widgetHeading(heading))+'</summary>'+
+     (widgetHeading(heading)!==heading?'<p class="journey-path">'+esc(origin(leg,legIndex)+' → '+text(leg.to))+'</p>':'')+
      '<p><strong>'+esc(modeLabel(leg))+'</strong> · '+esc(text(leg.duration))+'</p>'+
      readableParagraph(leg.note)+
      (map?'':mapsButton(mapLabel(leg,legIndex),(leg.map===undefined||leg.map==='')?undefined:externalUrl(leg.map)))+
@@ -4922,7 +4944,8 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
   }
   return journeyMeals(group,'before',date)+'<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode)))+
   timelineTime(group.suggestedStart,null,true)+
-  '<details class="journey-group"><summary'+(singleRoute?' title="'+esc(fullRoute)+'"':'')+'>'+esc(title)+'</summary>'+
+  '<details class="journey-group"><summary'+(singleRoute?' title="'+esc(widgetHeading(title))+'"':'')+'>'+esc(widgetHeading(title))+'</summary>'+
+  (widgetHeading(title)!==title?'<p class="journey-location-details">'+esc(title)+'</p>':'')+
   readableParagraph(group.note)+(index===0?supplementalBody:'')+(map?mapsButton(local('Route','全程'),map):'')+
   '<'+(group.legs.length===1?'ul':'ol')+' class="journey-steps'+(group.legs.length===1?' single-journey-leg':'')+'">'+group.legs.map((leg,legIndex)=>'<li><p><strong>'+esc(modeLabel(leg))+'</strong> · '+esc(text(leg.duration))+'</p>'+
    (singleRoute?'':'<p class="journey-path">'+esc(origin(leg,legIndex))+' → '+esc(text(leg.to))+'</p>')+readableParagraph(leg.note)+
