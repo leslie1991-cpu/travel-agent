@@ -14,7 +14,7 @@ import {createWeatherCatalog} from '../worker/weather-catalog.mjs';
 import {createWeatherService} from '../worker/weather.mjs';
 const require=createRequire(import.meta.url),{tripRows}=require('./fixtures/site.cjs'),{importTrip}=require('../scripts/import-website-data.cjs'),{projectExport}=require('../scripts/export-policy.cjs'),{prepareManagedPayload}=require('../scripts/managed-catalog-source.cjs');
 const copy=value=>structuredClone(value),trip='example';
-async function fixture({quiz=true}={}){
+async function fixture({quiz=true,portraits=false}={}){
  const db=createMockD1();for(const file of ['0002_sync_services.sql','0003_managed_catalog.sql','0004_preferences.sql','0005_weather.sql','0006_rates.sql','0007_registry.sql','0009_catalog_provenance.sql'])db.sqlite.exec(readFileSync(new URL('../worker/migrations/'+file,import.meta.url),'utf8'));
  const runtime=JSON.parse(JSON.stringify(projectExport({trips:{example:importTrip(tripRows(0),trip)}}).trips.example));runtime.sections.bookings.flights=[];
  runtime.sections.overview.participants=[{id:'alex',name:['Alex','亚力']},{id:'bea',name:['Bea','小贝']}];runtime.sections.overview.places=['Useful reading','有用的文章'];
@@ -24,6 +24,7 @@ async function fixture({quiz=true}={}){
  const date=runtime.days[1].date;
  for(const meal of ['dinner'])runtime.sections.route[date][meal]={...(meal==='lunch'?{meal}:{}),city:['City','城市'],groups:[[['Food','食物'],[{id:'choice',name:['Lunch','午餐'],source:'https://example.invalid/food'}]]]};
  const sourceId='synthetic_registry_1234567890',projection={trips:[{key:trip,code:'TEST',name:'Test trip',nameZh:'测试旅行',start:runtime.days[0].date,end:runtime.days.at(-1).date,spreadsheet:'synthetic_book',filename:'',flag:'',timezone:'Asia/Tokyo',month:'',recordType:'trip',status:'Upcoming',websiteState:'Sheet linked'}],users:[{id:'bea',name:'Updated Bea',nameZh:'更新小贝',portrait:''},{id:'alex',name:'Updated Alex',nameZh:'更新亚力',portrait:''}],media:[],routes:[{trip,sourceFormat:'normalized-entity-tables-v1',workbook:'synthetic_book',registry:sourceId,manifestSheet:'Source layout',tablePrefix:'',manifestDigest:'a'.repeat(64),finance:null,quiz:'Enabled',lunch:'Enabled',dinner:'Enabled',reviewState:'Reviewed'}],memberships:[{trip,user:'bea',order:1,participation:'unconfirmed'},{trip,user:'alex',order:2,participation:'attended'}]};
+ if(portraits){projection.users.find(p=>p.id==='alex').portrait='alex-current';projection.media.push({id:'alex-current',url:'https://example.invalid/alex.jpg',alt:'Current Alex portrait',altZh:'亚力近照',credit:'Synthetic family',sourceUrl:'https://example.invalid/portraits'});}
  const archive={projection:copy(projection),private:'PRIVATE_METADATA_MUST_NOT_LEAK'},snapshot={v:1,source:{registryId:sourceId,digest:await registryDigest(archive)},archive,projection};
  const owner=createRegistryOwner(db,{authorizeOwner:async()=>true,validateSnapshot:async value=>value.source.digest===await registryDigest(value.archive)&&await registryDigest(value.archive.projection)===await registryDigest(value.projection)});
  await owner.prepare(snapshot,{expectedRevision:null});await owner.transition({from:'prepared',to:'active',expectedRevision:0});
@@ -243,4 +244,44 @@ journey('weather scoped final native read has no later awaits, network or write'
  h.db.prepare=sql=>{assert.ok(!final);const statement=native(sql),all=statement.all;statement.all=async function(){const result=await all.call(this);if(sql.includes('v.checksum AS catalog_checksum')&&++count===2)final=true;return result;};return statement;};
  crypto.subtle.digest=async(...args)=>{assert.ok(!final);return original(...args);};globalThis.fetch=()=>{throw Error('Network forbidden');};const before=h.db.batches.length;
  try{const {entry,context}=await createWeatherCatalog(h.db).load(trip);assert.equal(entry.key,trip);assert.equal(context.id,trip);assert.ok(Object.isFrozen(context));assert.equal(final,true);assert.equal(h.db.batches.length,before);}finally{h.db.prepare=native;crypto.subtle.digest=original;globalThis.fetch=oldFetch;}
+});
+
+// Future global Registry activation must also compose whole-trip native models.
+// These use trusted runtime factory injection; native packet verification itself
+// remains covered by test-trip-runtime and is never replaced in production.
+function nativeRosterRuntime(h,{registry=true,loadError=false,mutateNative}={}){
+ if(!registry){delete h.env.REGISTRY_D1;delete h.env.MANAGED_CONTENT_D1;}
+ const packet={v:1,trip,mode:'active',authority:'d1',revision:3,version:'12345678-1234-4234-8234-123456789abc',stored:{checksum:'a'.repeat(64),runtimeChecksum:'b'.repeat(64)},source:{revision:1,version:'23456789-1234-4234-8234-123456789abc',publicDigest:'c'.repeat(64)},runtime:copy(h.runtime)};
+ mutateNative?.(packet.runtime);let nativeReads=0,compositions=0,composed=null;
+ h.env.ASSETS.fetch=async()=>{h.assets++;return Response.json({sourceVerified:true,registry:[{key:trip,timezone:'Asia/Tokyo'}],trips:{[trip]:h.runtime}});};
+ h.handler=createRuntime({catalogProvider:{load:async()=>{h.google++;throw Error('No Google fallback');}},
+  tripRuntimeFactory:()=>({capability:key=>({mode:key===trip?'active':'inactive'}),load:async()=>{nativeReads++;if(loadError)throw Error('trip_runtime_unavailable');return packet;}}),
+  appServicesFactory:(db,env)=>{const app=createAppServices(db,env);return {...app,composeRoster:async(key,runtime)=>{compositions++;composed=await app.composeRoster(key,runtime);return composed;}};}});
+ return {packet,get nativeReads(){return nativeReads;},get compositions(){return compositions;},get composed(){return composed;}};
+}
+test('native expense config uses current ordered Registry names and portraits without changing signed runtime or historical ledger',async()=>{
+ const h=await fixture({portraits:true});try{const f=nativeRosterRuntime(h),before=resultBytes(h),native=copy(f.packet),response=await h.get('/api/trips/example/expenses?v=1&trip=example');
+  assert.equal(response.status,200);assert.equal(f.nativeReads,1);assert.equal(f.compositions,1);
+  assert.deepEqual(f.composed.sections.overview.participants,[{id:'bea',name:['Updated Bea','更新小贝']},{id:'alex',name:['Updated Alex','更新亚力'],image:'alex-current'}]);
+  assert.equal(f.composed.images['alex-current'].path,'https://example.invalid/alex.jpg');assert.deepEqual(f.composed.days,h.runtime.days);assert.deepEqual(f.composed.sections.bookings,h.runtime.sections.bookings);
+  assert.deepEqual(f.packet,native);assert.equal(resultBytes(h),before);assert.deepEqual((await response.json()).state.people,(await h.resultStore.load('expenses',trip)).state.ledger.people);assert.equal(h.google,0);assert.equal(h.assets,0);
+ }finally{h.db.close();}
+});
+journey('native expense path with global Registry off preserves existing single load and does not compose or contact Google',async h=>{
+ const f=nativeRosterRuntime(h,{registry:false}),before=resultBytes(h),response=await h.get('/api/trips/example/expenses?v=1&trip=example');assert.equal(response.status,200);assert.equal(f.nativeReads,1);assert.equal(f.compositions,0);assert.equal(h.assets,1);assert.equal(h.google,0);assert.equal(resultBytes(h),before);
+});
+journey('native verification failure and observed Registry revision race fail closed without legacy fallback or result changes',async h=>{
+ const before=resultBytes(h),f=nativeRosterRuntime(h,{loadError:true});assert.equal((await h.get('/api/trips/example/expenses?v=1&trip=example')).status,503);assert.equal(f.compositions,0);
+ const race=nativeRosterRuntime(h);let changed=false;h.db.beforeRead=sql=>{if(race.nativeReads&&!changed&&sql.includes('FROM registry_records')){changed=true;h.db.sqlite.exec('UPDATE registry_head SET revision=revision+1');}};
+ assert.equal((await h.get('/api/trips/example/expenses?v=1&trip=example')).status,503);assert.equal(changed,true);assert.equal(resultBytes(h),before);assert.equal(h.assets,0);assert.equal(h.google,0);
+});
+journey('native roster composition rejects omitted native members without rewriting histories',async h=>{
+ const before=resultBytes(h),missing=nativeRosterRuntime(h,{mutateNative:runtime=>runtime.sections.overview.participants.push({id:'departed',name:['Historical member','历史成员']})});
+ assert.equal((await h.get('/api/trips/example/expenses?v=1&trip=example')).status,503);assert.equal(missing.compositions,1);assert.equal(resultBytes(h),before);assert.equal(h.assets,0);assert.equal(h.google,0);
+});
+
+test('native Registry portrait cannot overwrite an unrelated native image',async()=>{
+ const h=await fixture({portraits:true});try{const before=resultBytes(h),f=nativeRosterRuntime(h,{mutateNative:runtime=>{runtime.images['alex-current']={path:'https://example.invalid/sight.jpg',alt:['Unrelated sight','无关景点'],credit:'Synthetic',source:'https://example.invalid/sight'};}});
+  assert.equal((await h.get('/api/trips/example/expenses?v=1&trip=example')).status,503);assert.equal(f.compositions,1);assert.equal(resultBytes(h),before);assert.equal(h.assets,0);assert.equal(h.google,0);
+ }finally{h.db.close();}
 });

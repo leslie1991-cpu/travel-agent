@@ -164,7 +164,12 @@ return async function handleRuntime(request,env){
   let current;
   if(quizRequest)current=quizRuntime;
   else if(mealRequest)current=mealRuntime;
-  else if(fullRuntime?.capability(trip).mode==='active')current=(await fullRuntime.load(trip)).runtime;
+  else if(fullRuntime?.capability(trip).mode==='active'){
+   // Keep native source/catalog verification separate from the current Registry
+   // display roster. composeRoster clones; signed/stored runtime bytes stay intact.
+   current=(await fullRuntime.load(trip)).runtime;
+   if(app?.flags.REGISTRY_D1)current=await app.composeRoster(trip,current);
+  }
   else if(app?.flags.MANAGED_CONTENT_D1)current=await app.load(trip);
   else{
    if(!data){const content=await catalog(request,env);data=Object.hasOwn(content.trips,trip)?content.trips[trip]:null;if(!data)throw Error('catalog_unavailable');}

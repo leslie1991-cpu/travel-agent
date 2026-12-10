@@ -2689,8 +2689,15 @@ async function prepareManagedContent(raw,tripKey,{force=false}={}){
   const registry=await prepareRegistryDirectory(native?.data??raw,tripKey,{force});
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
   if(!registry.directory.registry.some(entry=>entry.key===tripKey)){state.views.delete(raw);state.views.delete(scheduleDraftContext().base);hideRegistryAuthority();if(view!=='expenses')managedContentNotice(true);throw Error('registry_trip_unavailable');}
-  const managedBase=registry.registryAuthority==='d1'?registry.directory.trips[tripKey]:raw;
-  if(native){entry={data:native.data,revision:native.packet.revision,version:native.packet.version,stale:false,authority:'d1',fullRuntime:true};}
+  const managedBase=registry.registryAuthority==='d1'?registry.directory.trips[tripKey]:(native?.data??raw);
+  if(native){
+   // Registry and native packets have independent verified revision fences.
+   // Overlay only the display model, retaining the exact immutable native proof.
+   const previous=native.data.sections.overview.participants??[],people=managedBase.sections.overview.participants??[];
+   if(registry.registryAuthority==='d1'&&!previous.every(person=>people.some(next=>next.id===person.id)))throw Error('registry_roster_conflict');
+   const packet=native.packet,runtimeIdentity=JSON.stringify([packet.revision,packet.version,packet.stored.checksum,packet.stored.runtimeChecksum,packet.source.revision,packet.source.version,packet.source.publicDigest,packet.provenance?[packet.provenance.feedRevision,packet.provenance.checkedAt,packet.provenance.changedAt]:null]);
+   entry={data:managedBase,revision:packet.revision,version:packet.version,stale:false,authority:'d1',fullRuntime:true,runtimePacket:packet,runtimeIdentity};
+  }
   else if(endpoint){
    if(!state.client||state.endpoint!==endpoint){
     // Current reviewed migration has no proven generated-translation entries.
@@ -2710,7 +2717,7 @@ async function prepareManagedContent(raw,tripKey,{force=false}={}){
   Object.assign(entry,registry);
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
   const previous=state.views.get(raw);
-  if(previous&&previous.authority===entry.authority&&Boolean(previous.fullRuntime)===Boolean(entry.fullRuntime)&&previous.revision===entry.revision&&previous.version===entry.version&&previous.registryRevision===entry.registryRevision&&previous.registryIdentity===entry.registryIdentity&&previous.quizCatalogDigest===entry.quizCatalogDigest)entry={...entry,data:previous.data};
+  if(previous&&previous.authority===entry.authority&&Boolean(previous.fullRuntime)===Boolean(entry.fullRuntime)&&previous.runtimeIdentity===entry.runtimeIdentity&&previous.revision===entry.revision&&previous.version===entry.version&&previous.registryRevision===entry.registryRevision&&previous.registryIdentity===entry.registryIdentity&&previous.quizCatalogDigest===entry.quizCatalogDigest)entry={...entry,data:previous.data};
   state.views.set(raw,entry);state.stale=entry.stale;state.error=false;return entry;
  }catch{
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
