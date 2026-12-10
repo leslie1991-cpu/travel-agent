@@ -176,7 +176,7 @@ return async function handleRuntime(request,env){
    return handleVotes(request.clone(),{trip,meal:feature,store,config});
   };
   let response=await execute();
-  if(feature!=='expenses'&&!quizRequest&&!mealRequest&&!app?.flags.MANAGED_CONTENT_D1&&data.sections?.overview?.dataFeed){
+  if(feature!=='expenses'&&!quizRequest&&!mealRequest&&fullRuntime?.capability(trip).mode!=='active'&&!app?.flags.MANAGED_CONTENT_D1&&data.sections?.overview?.dataFeed){
    const reply=await response.clone().json();
    if(reply.ok===false&&['source_changed','unknown_player_or_quiz','unknown_player_or_dinner','unknown_choice'].includes(reply.error)){
     current=await catalogProvider.load(data,{trip,force:true});if(app?.flags.REGISTRY_D1)current=await app.composeRoster(trip,current);response=await execute();
