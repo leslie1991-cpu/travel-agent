@@ -35,10 +35,20 @@ function families(packet){
  for(const table of excludedTables){records.tables[table]=[clone(require('./workbook-booking-records.cjs').headers[table])];records.bindings.tables[table]={};}
  return result;
 }
-function prepare(sourcePacket,context){
+// Only existing catalog media may satisfy portable source validation. Callers in
+// owners supply the freshly native-verified current catalog, never a new source.
+function currentStoredAssetPaths(current){
+ const images=current?.payload?.runtime?.images;
+ assert.ok(images&&typeof images==='object'&&!Array.isArray(images),'Current catalog images required');
+ const stored=/^\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
+ const paths=[...new Set(Object.values(images).map(image=>image?.path).filter(path=>typeof path==='string'&&stored.test(path)))];
+ assert.ok(paths.length<=4096,'Current stored asset limit');
+ return Object.freeze(paths);
+}
+function prepare(sourcePacket,context,{storedAssetPaths}={}){
  // Full normalized compile includes schema, privacy, unknown-field and every
  // itinerary/flight/stay/checklist reference check before extracting ownership.
- const compiled=entity.compile(sourcePacket),trip=sourcePacket.manifest.trip;
+ const compiled=entity.compile(sourcePacket,{storedAssetPaths}),trip=sourcePacket.manifest.trip;
  options(context,trip);
  assert.equal(context.source.manifestDigest,sourcePacket.scheduling?.rootManifest??digest(sourcePacket.manifest),'Reviewed source root differs');
  const privateSections=sections(compiled.source),stages=families(sourcePacket);
@@ -59,8 +69,8 @@ function prepare(sourcePacket,context){
  const body={v:1,scope:'private-booking-source',trip,context:clone(context),source:{packetDigest:digest(sourcePacket),sourceDigest:compiled.sourceDigest,contextDigest:digest(dependencies)},private:{sections:privateSections,families:stages},bookingDigest:digest(privateSections),public:{sections:publicSections,projectionDigest:digest(publicSections),managed:publicPayload,expectedManagedHeadDigest:context.managed.current===null?null:digest(context.managed.current)}};
  return {...body,digest:digest(body)};
 }
-function verify(packet,sourcePacket,context){
+function verify(packet,sourcePacket,context,options){
  exact(packet,['v','scope','trip','context','source','private','bookingDigest','public','digest'],'Unexpected booking packet');
- assert.deepEqual(packet,prepare(sourcePacket,context),'Booking packet/source/context changed');return true;
+ assert.deepEqual(packet,prepare(sourcePacket,context,options),'Booking packet/source/context changed');return true;
 }
-module.exports={prepare,verify};
+module.exports={prepare,verify,currentStoredAssetPaths};

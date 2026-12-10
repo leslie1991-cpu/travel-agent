@@ -65,7 +65,7 @@ export function createInitialBookingOwner(db,{authorizeOwner,validateEvidence,lo
   check(await registryDigest(proof)===pins.provenanceDigest,'booking_initial_stale');
   await unchanged(trip,before);return {before,head,parent,route,catalog,proof};
  }
- function store(connection){return createBookingRecords(connection,{authorizeOwner:async()=>true,validateEvidence:async()=>true,validatePacket:bookingSource.verify,loadSource,validateRuntime,validateActivation:async()=>false});}
+ function store(connection,catalog){const options={storedAssetPaths:bookingSource.currentStoredAssetPaths(catalog)};return createBookingRecords(connection,{authorizeOwner:async()=>true,validateEvidence:async()=>true,validatePacket:(packet,source,context)=>bookingSource.verify(packet,source,context,options),loadSource,validateRuntime,validateActivation:async()=>false});}
  async function execute(input,{context}={},operation){
   // Strict synchronous snapshot before the first hook or await.
   const p=snapshot(input);check(exact(p,['v','operation','trip','pins','booking','provenance'])&&p.v===1&&p.operation===operation);
@@ -78,16 +78,16 @@ export function createInitialBookingOwner(db,{authorizeOwner,validateEvidence,lo
   check(await equal(booking.public.managed,deps.catalog.payload)&&await equal(p.provenance,{feedRevision:deps.proof.feedRevision,checkedAt:deps.proof.checkedAt,changedAt:deps.proof.changedAt}),'booking_initial_public_changed');
   let saved;
   if(p.operation==='booking-initial-reconcile'){
-   saved=await store(db).reconcile(p.trip,booking.digest);
+   saved=await store(db,deps.catalog).reconcile(p.trip,booking.digest);
    check(await equal(saved.packet,booking),'booking_initial_stale');
   }else{
-   check(await store(db).status(p.trip)===null,'booking_initial_only');
+   check(await store(db,deps.catalog).status(p.trip)===null,'booking_initial_only');
    const fields=expressions(p.trip),connection={prepare:db.prepare.bind(db),async batch(statements){
     const token=crypto.randomUUID(),guard=db.prepare('INSERT INTO booking_guards(token,accepted) SELECT ?,CASE WHEN '+fields.map(f=>f.sql+'=?').join(' AND ')+' THEN 1 ELSE 0 END').bind(token,...fields.flatMap(f=>[...f.params,deps.before[f.name]]));
     const r=await db.batch([guard,...statements,db.prepare('DELETE FROM booking_guards WHERE token=?').bind(token)]);
     check(Array.isArray(r)&&r.length===statements.length+2&&r.every(x=>x?.success===true),'booking_save_unknown');return r.slice(1,-1);
    }};
-   saved=await store(connection).commit(booking,{provenance:p.provenance});
+   saved=await store(connection,deps.catalog).commit(booking,{provenance:p.provenance});
   }
   try{check(saved.mode==='prepared'&&saved.revision===0,'booking_initial_only');await accepted(p.trip,deps.before,saved);}catch(error){if(p.operation==='booking-initial-prepare')throw Error('booking_save_unknown');throw error;}
   return {v:1,trip:p.trip,operation:p.operation,digest,mode:'prepared',revision:0,packetDigest:saved.packetDigest,reconciled:p.operation==='booking-initial-reconcile'};
