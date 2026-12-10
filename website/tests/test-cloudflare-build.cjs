@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {load,write,build}=require('../scripts/build-cloudflare.cjs'),{digest}=require('../scripts/itinerary-diff.cjs');
+const {load,write,build,verifyPublication}=require('../scripts/build-cloudflare.cjs'),{digest}=require('../scripts/itinerary-diff.cjs');
 const {snapshot}=require('./fixtures/site.cjs'),{importTrip}=require('../scripts/import-website-data.cjs');
 const endpoint='https://script.google.com/macros/s/synthetic_cloudflare_feed_1234567890/exec';
 const now=()=>new Date().toISOString();
@@ -64,6 +64,25 @@ function mock({badTrip,badCatalog,changedCatalog,drafts=false,changedDrafts=fals
  await assert.rejects(load(endpoint,{fetchImpl:mock({drafts:true,badDraft:{v:1,ok:false,error:'not_ready'}})}));
  const privateDraft=structuredClone(blankTrip);privateDraft.privateUsers=[{email:'private@example.invalid'}];
  await assert.rejects(load(endpoint,{fetchImpl:mock({drafts:true,badDraft:reply(privateDraft,'blank')})}),/Unknown public trip/);
+ const nativeEndpoint='https://travel.example/api/trips/example/runtime';
+ const nativeData=JSON.parse(JSON.stringify(trip));nativeData.sections.overview.scheduleEditor={endpoint};
+ const nativePacket=()=>({ok:true,v:1,trip:'example',mode:'active',authority:'d1',revision:3,version:'11111111-1111-4111-8111-111111111111',stored:{checksum:'a'.repeat(64),runtimeChecksum:digest(nativeData)},runtime:structuredClone(nativeData),source:{revision:2,version:'22222222-2222-4222-8222-222222222222',publicDigest:'b'.repeat(64)}});
+ const nativeRequests=[];
+ function nativeFetch(change=()=>{}){const google=mock({drafts:true});return async(url,options={})=>{
+  nativeRequests.push([url,options.method??'GET']);
+  if(url===nativeEndpoint){const p=nativePacket();change(p);return new Response(JSON.stringify(p),{headers:{'content-type':'application/json'}});}
+  assert.notEqual(new URL(url).searchParams.get('trip'),'example','Selected trip must never read Google feed');
+  assert.notEqual(options.method,'POST','Selected trip must never call Google getEditor');
+  return google(url);
+ };}
+ const mixed=await load(endpoint,{tripRuntimeAuthorities:{example:nativeEndpoint},fetchImpl:nativeFetch()});
+ assert.deepEqual(mixed.data.trips.example,nativeData);assert.deepEqual(mixed.data.trips.blank,withDraft.data.trips.blank);
+ assert.equal(mixed.reads[0].authority,'d1-whole-trip');assert.equal(mixed.reads[0].catalog.revision,3);assert.equal(mixed.reads[0].source.revision,2);
+ assert.equal(mixed.reads[0].scheduling,'unavailable_pending_d1_writer');assert.equal(mixed.scheduleOptions.trips.example,undefined);
+ assert.deepEqual(nativeRequests.map(([url])=>url===nativeEndpoint?'native':new URL(url).searchParams.has('catalog')?'catalog':new URL(url).searchParams.get('trip')),['catalog','native','blank','catalog']);
+ for(const change of [p=>p.stored.runtimeChecksum='0'.repeat(64),p=>p.trip='other',p=>{p.runtime.privateUsers=['private'];p.stored.runtimeChecksum=digest(p.runtime);},p=>{p.runtime.sections.bookings.hotel.confirmationEmail='private@example.invalid';p.stored.runtimeChecksum=digest(p.runtime);}])await assert.rejects(load(endpoint,{tripRuntimeAuthorities:{example:nativeEndpoint},fetchImpl:nativeFetch(change)}));
+ for(const authorities of [{missing:'https://travel.example/api/trips/missing/runtime'},{example:'https://travel.example/api/trips/other/runtime'},{example:nativeEndpoint+'?x=1'},{example:'http://travel.example/api/trips/example/runtime'},{example:'https://x:y@travel.example/api/trips/example/runtime'},[]])await assert.rejects(load(endpoint,{tripRuntimeAuthorities:authorities,fetchImpl:nativeFetch()}));
+ let fallbackCalls=0;await assert.rejects(load(endpoint,{tripRuntimeAuthorities:{example:nativeEndpoint},fetchImpl:async(url,options)=>{if(url===nativeEndpoint)return new Response('unavailable',{status:503});fallbackCalls++;return nativeFetch()(url,options);}}));assert.equal(fallbackCalls,1,'Native failure may read initial catalog but never fallback');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'emilie-pages-'));
  try{
   const source=path.join(dir,'asset');fs.writeFileSync(source,'synthetic image');
@@ -86,6 +105,17 @@ function mock({badTrip,badCatalog,changedCatalog,drafts=false,changedDrafts=fals
   assert.equal(fs.readFileSync(path.join(output,'trips.json'),'utf8'),before);
   await assert.rejects(build({url:endpoint,output,assets,fetchImpl:mock({drafts:true,badDraft:{v:1,ok:false,error:'not_ready'}})}));
   assert.equal(fs.readFileSync(path.join(output,'trips.json'),'utf8'),before,'Failed draft feed preserves the last good active-trip output');
+  const mixedReceipt=write(mixed,output,{assets,commit:'2'.repeat(40)});
+  assert.equal(mixedReceipt.sourceAuthority,'validated-public-mixed-trip-authorities');
+  assert.deepEqual(mixedReceipt.tripAuthorities,{example:'d1-whole-trip',blank:'google-feed'});
+  const live=await verifyPublication({output,url:'https://travel.example/',fetchImpl:async url=>{const relative=new URL(url).pathname.slice(1);return new Response(fs.readFileSync(path.join(output,relative.endsWith('.json')?relative:relative+'index.html')));}});
+  assert.equal(live.state,'live_verified');
+  const savedInfo=fs.readFileSync(path.join(output,'build-info.json'),'utf8');
+  await assert.rejects(build({url:endpoint,output,assets,tripRuntimeAuthorities:{example:nativeEndpoint},fetchImpl:nativeFetch(p=>p.stored.runtimeChecksum='0'.repeat(64))}));
+  assert.equal(fs.readFileSync(path.join(output,'build-info.json'),'utf8'),savedInfo,'Native failure retains last mixed build');
+  const tampered=JSON.parse(savedInfo);tampered.tripAuthorities.blank='d1-whole-trip';fs.writeFileSync(path.join(output,'build-info.json'),JSON.stringify(tampered));
+  await assert.rejects(verifyPublication({output,url:'https://travel.example/',fetchImpl:()=>assert.fail('Invalid local candidate must not request network')}),/authorities differ/);
+  fs.writeFileSync(path.join(output,'build-info.json'),savedInfo);
   const draftReceipt=write(withDraft,output,{assets,commit:'1'.repeat(40)});
   assert.deepEqual(draftReceipt.trips,['example','blank']);
   assert.ok(fs.existsSync(path.join(output,'blank/index.html')));

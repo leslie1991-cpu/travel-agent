@@ -66,6 +66,66 @@ services, grant access, enable editing or alter Sheets. Supported content edits
 subsequently reach the app through the existing feed without a hosting rebuild.
 Code/schema/reader changes still require appropriate review and validation.
 
+## Explicit per-trip whole-runtime build reads
+
+The builder also supports an opt-in programmatic `tripRuntimeAuthorities` map.
+This is implementation capability, not an active production setting. No trip,
+Worker flag, environment variable, source schema or global Registry authority is
+changed by adding this option. Current activation/deployment receipts in
+`docs/current-status.md` supersede the historical setup statements above.
+
+```js
+await build({
+  url: existingGoogleFeed,
+  output: privateBuildDirectory,
+  tripRuntimeAuthorities: {
+    [selectedStableTripKey]: selectedOrigin + '/api/trips/' + selectedStableTripKey + '/runtime'
+  }
+});
+```
+
+Values must be explicit absolute HTTPS URLs whose path is exactly that trip's
+same-origin runtime route, without credentials, query, fragment or port. All
+selected keys must exist in the twice-checked current Google public catalog.
+The builder snapshots and validates the map before its first read. Omission or
+an empty map preserves the existing Google build behavior/receipt format.
+The catalog and every unselected trip, including selected blank drafts, retain
+their existing source route; this does not activate native global Registry.
+
+For each selected trip, the builder uses the strict full-runtime client and
+existing public export/schema/privacy/timing/bilingual/booking checks. It verifies
+the route's exact `ok:true` native envelope and canonical runtime checksum. It
+never reads that trip's Google content feed or invokes its Google `getEditor`.
+A native read, identity, checksum or validation failure stops the build; there is
+no Google fallback. It does not compile or expose the private trip-source packet.
+The server must independently verify its coherent source/catalog authority binding.
+
+Existing source `scheduleEditor` fields and corresponding controls are retained.
+No scheduling options are fabricated for the native trip: its entry is absent
+from `schedule-options.json`, and its read receipt explicitly records
+`unavailable_pending_d1_writer`. The owner-mounted runtime must keep those
+controls discoverable with an honest unavailable state and prevent Google source
+writes after cutover. A completed full-runtime build does not activate a D1
+itinerary writer or complete new editor design.
+
+A build with any selected native trip records
+`sourceAuthority: validated-public-mixed-trip-authorities` and a `tripAuthorities`
+map identifying `d1-whole-trip` or `google-feed` for every trip. Native read evidence
+contains the accepted catalog revision/version/checksums, source public metadata,
+optional source provenance, and successful read observation time. Source provenance
+may describe an older unchanged source; it is preserved and never relabelled as
+fresh source evidence. `sourceVerifiedAt` includes the actual verified native read
+time alongside existing Google response observations. The source digest includes
+all per-trip read receipts and both catalog observations' stable content.
+
+The same builder-owned output rules and `--verify-live` flow accept either legacy
+Google-only or mixed-authority receipts. Mixed candidate validation checks the
+per-trip authority map, native runtime digest/catalog checksum and absent legacy
+options before any public verification request. Successful live verification
+still certifies exact static bytes only; actual native runtime/source binding and
+client behavior require the normal separate acceptance checks. Failed builds
+retain the last good output across either authority format.
+
 ## Existing travel-agent project
 
 After the first successful deployment, Leslie renamed this existing Worker to

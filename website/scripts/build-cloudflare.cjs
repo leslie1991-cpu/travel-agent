@@ -12,6 +12,8 @@ const {validatePublic}=require('./workbook-normalized-reader.cjs');
 const schema=require('./website-schema.cjs');
 const {renderPages}=require('./import-website-data.cjs');
 const root=path.resolve(__dirname,'..');
+const GOOGLE_AUTHORITY='validated-public-google-feed',MIXED_AUTHORITY='validated-public-mixed-trip-authorities';
+const builderAuthority=value=>[GOOGLE_AUTHORITY,MIXED_AUTHORITY].includes(value);
 function fresh(value,now=Date.now()){
  assert.ok(typeof value==='string'&&/^\d{4}-\d\d-\d\dT.*Z$/.test(value)&&Number.isFinite(Date.parse(value))&&Date.parse(value)>=now-15*60000&&Date.parse(value)<=now+60000,'Feed timestamp is stale or invalid');
 }
@@ -22,16 +24,32 @@ function validateTrip(reply,key,url){
  assert.match(reply.revision??'',/^[a-f0-9]{64}$/);assert.equal(digest(reply.data),reply.revision,'Feed content digest mismatch');
  assert.deepEqual(Object.keys(reply.data).sort(),['days','images','schedules','sections'],'Unknown public trip fields');
  assert.equal(reply.data.sections?.overview?.dataFeed?.endpoint,url,'Trip feed binding changed');
- const source={trips:{[key]:reply.data}},publicData=projectExport(source);
- assert.equal(digest(publicData.trips[key]),reply.revision,'Feed contains non-public fields');
- validatePublic(publicData,{includePublicFlightDetails:true});
- schema.sectionKeys(reply.data.sections,key);schema.timelineTiming(reply.data,key);
- schema.bilingualTitles(reply.data,key);schema.dailyTopics(reply.data,key);
- schema.participantImages(reply.data,key,{release:true});schema.bookingRecords(reply.data,key,{release:true});
- return reply.data;
+ return validateRuntime(reply.data,key,reply.revision);
 }
-async function load(url,{fetchImpl=fetch,timeoutMs=180000,onStage=()=>{},delayImpl=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
- const base=endpoint(url);
+function validateRuntime(data,key,expectedDigest=digest(data)){
+ const source={trips:{[key]:data}},publicData=projectExport(source);
+ assert.equal(digest(publicData.trips[key]),expectedDigest,'Feed contains non-public fields');
+ validatePublic(publicData,{includePublicFlightDetails:true});
+ schema.sectionKeys(data.sections,key);schema.timelineTiming(data,key);
+ schema.bilingualTitles(data,key);schema.dailyTopics(data,key);
+ schema.participantImages(data,key,{release:true});schema.bookingRecords(data,key,{release:true});
+ return data;
+}
+function runtimeAuthorities(input){
+ assert.ok(input&&typeof input==='object'&&!Array.isArray(input)&&[Object.prototype,null].includes(Object.getPrototypeOf(input)),'Invalid trip runtime authorities');
+ const result=Object.create(null);
+ for(const key of Reflect.ownKeys(input)){
+  assert.ok(typeof key==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(key)&&!['constructor','prototype'].includes(key),'Invalid runtime trip');
+  const descriptor=Object.getOwnPropertyDescriptor(input,key);assert.ok(descriptor.enumerable&&Object.hasOwn(descriptor,'value')&&typeof descriptor.value==='string','Invalid runtime endpoint');
+  const target=new URL(descriptor.value);publicationOrigin(target.origin);
+  assert.ok(target.href===descriptor.value&&target.pathname==='/api/trips/'+key+'/runtime'&&!target.search&&!target.hash&&!target.username&&!target.password,'Invalid runtime endpoint');
+  result[key]=target.href;
+ }
+ return Object.freeze(result);
+}
+
+async function load(url,{fetchImpl=fetch,timeoutMs=180000,onStage=()=>{},delayImpl=ms=>new Promise(resolve=>setTimeout(resolve,ms)),tripRuntimeAuthorities={}}={}){
+ const authorities=runtimeAuthorities(tripRuntimeAuthorities),base=endpoint(url);
  const request=async params=>{
   const target=new URL(base);for(const [key,value]of Object.entries(params))target.searchParams.set(key,value);
   for(let attempt=0;attempt<5;attempt++){
@@ -51,9 +69,24 @@ async function load(url,{fetchImpl=fetch,timeoutMs=180000,onStage=()=>{},delayIm
  };
  onStage('reading public trip catalog');
  const first=validateCatalog(await request({v:'1',catalog:'1'}));fresh(first.checkedAt);
+ const entries=[...first.registry,...(first.drafts??[])];
+ assert.ok(Object.keys(authorities).every(key=>entries.some(entry=>entry.key===key)),'Runtime authority trip absent from catalog');
  const trips={},reads=[],scheduleOptions={v:1,trips:{}};
  // Existing Google service has a shared lock: keep requests sequential.
- for(const entry of [...first.registry,...(first.drafts??[])]){
+ for(const entry of entries){
+  if(Object.hasOwn(authorities,entry.key)){
+   onStage('reading '+entry.key+' native runtime');
+   const target=new URL(authorities[entry.key]);
+   const client=require('../src/trip-runtime-client.js')({trip:entry.key,active:true,origin:target.origin,endpoint:target.href,fetchImpl,timeoutMs:Math.min(timeoutMs,60000),validateRuntime:(data,{trip})=>validateRuntime(data,trip)});
+   const {packet,data}=await client.load(),checkedAt=new Date().toISOString();
+   trips[entry.key]=data;
+   reads.push({trip:entry.key,authority:'d1-whole-trip',checkedAt,revision:packet.stored.runtimeChecksum,
+    catalog:{revision:packet.revision,version:packet.version,...packet.stored},source:packet.source,
+    ...(packet.provenance?{provenance:packet.provenance}:{}),scheduling:'unavailable_pending_d1_writer'});
+   // Preserve source editor fields/controls; never fetch options from its archived
+   // Google writer or invent a model for a D1 writer that is not implemented.
+   continue;
+  }
   onStage('reading '+entry.key+' feed');
   const reply=await request({v:'1',trip:entry.key});
   onStage('validating '+entry.key+' feed');
@@ -88,7 +121,7 @@ function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{assets=tracke
  assert.ok(output===path.join(root,'cloudflare-dist')||!inside(repo,output)&&!inside(output,repo),'Output must be the dedicated build directory or outside the repository');
  if(fs.existsSync(output)){
   let prior;try{prior=JSON.parse(fs.readFileSync(path.join(output,'build-info.json'),'utf8'));}catch{}
-  assert.ok(prior?.v===1&&prior.sourceAuthority==='validated-public-google-feed','Refusing to replace a directory not owned by this builder');
+  assert.ok(prior?.v===1&&builderAuthority(prior.sourceAuthority),'Refusing to replace a directory not owned by this builder');
  }
  const parent=path.dirname(output);fs.mkdirSync(parent,{recursive:true});
  const stage=fs.mkdtempSync(path.join(parent,'.cloudflare-stage-'));
@@ -112,7 +145,9 @@ function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{assets=tracke
   for(const trip of Object.values(data.trips))for(const asset of Object.values(trip.images))if(asset.path.startsWith('/')){
    const resolved=path.resolve(stage,'.'+asset.path);assert.ok(resolved.startsWith(stage+path.sep)&&fs.existsSync(resolved)&&fs.statSync(resolved).isFile(),'Referenced local image is missing');
   }
-  const receipt={v:1,codeSha:commit,builtAt:new Date().toISOString(),sourceAuthority:'validated-public-google-feed',
+  const mixed=reads.some(read=>read.authority==='d1-whole-trip');
+  const receipt={v:1,codeSha:commit,builtAt:new Date().toISOString(),sourceAuthority:mixed?MIXED_AUTHORITY:GOOGLE_AUTHORITY,
+   ...(mixed?{tripAuthorities:Object.fromEntries(reads.map(read=>[read.trip,read.authority??'google-feed']))}:{}),
    sourceVerifiedAt:data.sourceVerifiedAt,sourceDigest:data.sourceDigest,trips:data.registry.map(e=>e.key),reads,
    publicSnapshotDigest:digest(data),scheduleOptionsDigest:digest(scheduleOptions),fileCount:files.length+1,browserVerified:false};
   fs.writeFileSync(path.join(stage,'build-info.json'),JSON.stringify(receipt));
@@ -137,7 +172,7 @@ function publicationCandidate(output){
   return fs.readFileSync(target);
  };
  const infoBytes=read('build-info.json'),info=JSON.parse(infoBytes),dataBytes=read('trips.json'),data=JSON.parse(dataBytes),optionsBytes=read('schedule-options.json'),options=JSON.parse(optionsBytes);
- assert.ok(info?.v===1&&info.sourceAuthority==='validated-public-google-feed','Expected existing Cloudflare builder receipt');
+ assert.ok(info?.v===1&&builderAuthority(info.sourceAuthority),'Expected existing Cloudflare builder receipt');
  assert.match(info.codeSha??'',/^[a-f0-9]{40}$/);
  assert.match(info.sourceDigest??'',/^[a-f0-9]{64}$/);
  assert.equal(info.publicSnapshotDigest,digest(data),'Candidate snapshot differs from build receipt');
@@ -146,6 +181,20 @@ function publicationCandidate(output){
  assert.equal(info.sourceVerifiedAt,data.sourceVerifiedAt,'Candidate source observation differs');
  assert.ok(Array.isArray(data.registry)&&data.registry.length>0,'Missing candidate Registry');
  assert.deepEqual(info.trips,data.registry.map(entry=>entry.key),'Candidate trip list differs');
+ if(info.sourceAuthority===MIXED_AUTHORITY){
+  assert.ok(Array.isArray(info.reads)&&info.reads.length===info.trips.length,'Invalid mixed authority reads');
+  const authorities=Object.fromEntries(info.reads.map(read=>[read.trip,read.authority??'google-feed']));
+  assert.deepEqual(Object.keys(authorities).sort(),info.trips.slice().sort(),'Invalid mixed authority trip list');
+  assert.deepEqual(info.tripAuthorities,authorities,'Candidate trip authorities differ');
+  assert.ok(Object.values(authorities).includes('d1-whole-trip')&&Object.values(authorities).every(value=>['d1-whole-trip','google-feed'].includes(value)),'Invalid mixed authority selection');
+  for(const read of info.reads)if(read.authority==='d1-whole-trip'){
+   assert.equal(read.revision,digest(data.trips[read.trip]),'Native runtime digest differs');
+   assert.equal(read.catalog?.runtimeChecksum,read.revision,'Native catalog digest differs');
+   assert.equal(read.scheduling,'unavailable_pending_d1_writer','Unexpected native scheduling state');
+   assert.ok(!Object.hasOwn(options.trips,read.trip),'Native runtime must not use legacy scheduling options');
+  }
+ }
+
  const files=[{path:'/build-info.json',bytes:infoBytes},{path:'/trips.json',bytes:dataBytes},{path:'/schedule-options.json',bytes:optionsBytes}],routes=new Set(['/']);
  for(const entry of data.registry){
   assert.match(entry.href??'',/^\/(?:[a-z0-9-]+\/)?$/,'Invalid candidate route');
