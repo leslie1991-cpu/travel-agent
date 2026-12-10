@@ -4,6 +4,7 @@
 import sourceTools from'../scripts/trip-source-store.cjs';
 import sourceImporter from'../scripts/import-website-data.cjs';
 import managedTools from'../scripts/managed-catalog-source.cjs';
+import managedReconciliation from'../scripts/managed-catalog-reconcile.cjs';
 import {createManagedCatalogStore,managedCatalogDigest}from'./managed-catalog.mjs';
 import {createTripRuntimeBinding}from'./trip-runtime-binding.mjs';
 import {prepareCatalogProvenanceInsert}from'./catalog-provenance.mjs';
@@ -27,7 +28,11 @@ function validateRequest(request){
  if(Object.hasOwn(request,'catalogProvenance'))check(exact(request.catalogProvenance,['registryRevision'])&&rev(request.catalogProvenance.registryRevision));
  check(exact(request.expected,['source','catalog']));const s=request.expected.source;check(s===null||exact(s,['revision','digest'])&&rev(s.revision)&&hex(s.digest));catalogExpected(request.expected.catalog);
  check(object(request.sourceProvenance)&&!Object.hasOwn(request.sourceProvenance,'ownerIntake'),'trip_source_owner_reserved_provenance');check(object(request.evidence)&&hex(request.evidence.evidenceDigest)&&hex(request.evidence.reviewDigest)&&request.evidence.evidenceDigest===request.sourceProvenance.evidenceDigest&&request.evidence.reviewDigest===request.sourceProvenance.reviewDigest,'trip_source_owner_evidence_required');
- check(object(request.managed)&&Object.keys(request.managed).every(k=>['generatedTranslations','manualTranslations','translationBaseline'].includes(k)));
+ check(object(request.managed));
+ if(Object.hasOwn(request.managed,'reconciliation')){
+  check(exact(request.managed,['reconciliation'])&&exact(request.managed.reconciliation,['review'])&&request.expected.source!==null&&request.expected.catalog!==null&&Object.hasOwn(request,'catalogProvenance'));
+  const review=request.managed.reconciliation.review;check(object(review)&&review.evidenceDigest===request.evidence.evidenceDigest&&review.reviewDigest===request.evidence.reviewDigest,'trip_source_owner_evidence_required');
+ }else check(Object.keys(request.managed).every(k=>['generatedTranslations','manualTranslations','translationBaseline'].includes(k)));
  const p=request.publicProvenance;check(exact(p,['feedRevision','checkedAt','changedAt'])&&hex(p.feedRevision));for(const k of['checkedAt','changedAt'])check(typeof p[k]==='string'&&Number.isFinite(Date.parse(p[k]))&&new Date(p[k]).toISOString()===p[k]);check(p.changedAt<=p.checkedAt);
 }
 /** commit(request,{context}) accepts an immutable, explicitly reviewed packet.
@@ -82,7 +87,14 @@ export function createTripSourceOwner(db,{authorizeOwner,validateEvidence,stored
    // Compiler objects contain intentional undefined optional display slots; the
    // existing managed intake contract consumes their actual serialized wire projection.
    const publicBase=JSON.parse(JSON.stringify(sourceTools.projectPublic(sourcePayload,trip,capability).trips[trip]));
-   const managedPayload=managedTools.prepareManagedPayload(publicBase,{trip,current,...request.managed,includePublicFlightDetails:request.includePublicFlightDetails});
+   let managedPayload;
+   if(Object.hasOwn(request.managed,'reconciliation')){
+    // The reviewed three-way preimage comes only from the native private source.
+    // The same source/catalog/Registry CAS below still guards the final batch.
+    const previous=await source.load(trip),expected=request.expected.source;check(previous&&previous.revision===expected.revision&&previous.digest===expected.digest,'trip_source_owner_stale');
+    const beforeRuntime=JSON.parse(JSON.stringify(sourceTools.projectPublic(previous.payload,trip,capability).trips[trip]));
+    managedPayload=managedReconciliation.reconcileManagedCatalog(beforeRuntime,publicBase,current,{trip,review:request.managed.reconciliation.review}).payload;
+   }else managedPayload=managedTools.prepareManagedPayload(publicBase,{trip,current,...request.managed,includePublicFlightDetails:request.includePublicFlightDetails});
    const plan=await source.prepareCommit(trip,request.expected.source,sourcePayload,{operationId});
    if(plan.replayed){check(plan.saved.payload.provenance.ownerIntake?.requestDigest===requestDigest,'trip_source_owner_idempotency_conflict');return await coherent(plan.saved,true);}
    const unchanged=current&&managedPayload.source.digest===current.source.digest&&managedPayload.managed.digest===current.managed.digest&&await managedCatalogDigest(managedPayload.runtime)===current.runtimeChecksum;

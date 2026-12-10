@@ -222,3 +222,37 @@ missing/invalid proof, exact Registry CAS races, signed-row drift, rollback at
 every opted-in bootstrap stage, lost acknowledgement/replay without repair,
 Registry advance, provenance pruning and final snapshot drift. A real-source
 replay and live native weather checks remain separate release evidence.
+
+## Explicit reviewed managed-source reconciliation
+
+Ordinary intake continues to preserve existing managed fields through its guard
+checks. When an approved source change also changes a managed value or its route
+context, the owner may instead supply exactly:
+
+```js
+managed: { reconciliation: { review } }
+```
+
+This option cannot be combined with translation options. `review` is the exact
+`describeManagedReconciliation(beforeRuntime, afterRuntime, currentCatalog,
+{trip})` description plus `evidenceDigest` and `reviewDigest`. Both digests must
+match the request's externally validated evidence. Matching input hashes do not
+establish approval: the owner validator must check the independently reviewed
+full request and exact live heads. This bounded option has no checklist override.
+
+Both expected source and catalog must be non-null, and `catalogProvenance` must
+pin the active native Registry revision. The service derives the before runtime
+from the exact expected current private source, and the after runtime from the
+candidate packet. Callers cannot supply either runtime or grant asset authority.
+The existing reconciler binds the exact before/after/current payload digests and
+source/managed deltas, preserves unrelated current manual values, rejects
+concurrent conflicting changes, retains generated-translation provenance, and
+protects result epochs, bookings, stays, finance and weather. Context guard
+regeneration does not fabricate or recompute walking evidence.
+
+The resulting payload uses the same native source/catalog/binding/provenance
+transaction, strict source/catalog/Registry guards, current mode, immutable
+request digest, unknown-save handling and read-only exact retry. No preliminary
+catalog write, detached reconciliation, reset or activation occurs. The actual
+post-import source/catalog heads must be captured and reviewed before preparing a
+later request; a locally predicted version is not an actual-head approval.
