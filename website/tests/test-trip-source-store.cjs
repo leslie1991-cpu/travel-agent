@@ -90,5 +90,43 @@ let passed=0;
  await test('reads and exact replay are network-free and write-free; oversize refuses early',async(s,db)=>{
   const p=payload();await s.commit(trip,null,p,{operationId:op(1)});const n=db.batches.length,old=globalThis.fetch;globalThis.fetch=()=>{throw Error('network forbidden');};try{await s.load(trip);await s.commit(trip,null,p,{operationId:op(1)});}finally{globalThis.fetch=old;}assert.equal(db.batches.length,n);await assert.rejects(s.commit(trip,null,{large:'x'.repeat(storeModule.MAX_BYTES)},{operationId:op(2)}),/limit/);assert.equal(db.batches.length,n);
  });
+ // Compose the actual managed catalog implementation with native source plans.
+ const {createManagedCatalogStore}=await import('../worker/managed-catalog.mjs');
+ const {prepareManagedPayload,verifyManagedRuntime}=require('../scripts/managed-catalog-source.cjs');
+ const catExpected=h=>h?{revision:h.revision,sourceRevision:h.source.revision,managedRevision:h.managed.revision}:null;
+ async function composition(s,db,p=payload(),wanted=null,current=null,id=op(1)){
+  db.sqlite.exec(require('node:fs').readFileSync(require('node:path').join(__dirname,'../worker/migrations/0003_managed_catalog.sql'),'utf8'));
+  db.sqlite.exec('CREATE TABLE IF NOT EXISTS synthetic_source_catalog_binding(source_version TEXT PRIMARY KEY,catalog_version TEXT NOT NULL,public_digest TEXT NOT NULL,provenance_digest TEXT NOT NULL)');
+  const plan=await s.prepareCommit(trip,wanted,p,{operationId:id});assert.equal(plan.replayed,false);
+  const model=prepareManagedPayload(JSON.parse(JSON.stringify(storeModule.projectPublic(p,trip).trips[trip])),{trip,current,includePublicFlightDetails:true});
+  let called=false;
+  const catalog=createManagedCatalogStore(db,{validateRuntime:(r,c)=>verifyManagedRuntime(r,c,{includePublicFlightDetails:true}),transactionCompanion:async({next})=>{
+   called=true;assert.equal(next.trip,plan.next.trip);assert.deepEqual(next.payload.runtime,model.runtime);
+   return {before:[...plan.before,db.prepare('INSERT INTO synthetic_source_catalog_binding VALUES (?,?,?,?)').bind(plan.next.version,next.version,plan.next.payload.digests.public,plan.next.payload.digests.provenance)],after:[...plan.after]};
+  }});
+  return {plan,catalog,model,run:()=>catalog.commit(trip,catExpected(current),model),called:()=>called};
+ }
+ await test('preparation freezes source metadata and performs no batch or activation',async(s,db)=>{
+  const p=payload(),plan=await s.prepareCommit(trip,null,p,{operationId:op(1)});assert.equal(db.batches.length,0);assert.equal(await s.load(trip),null);assert.ok(Object.isFrozen(plan)&&Object.isFrozen(plan.next.payload.provenance));p.provenance.capturedAt='changed';assert.equal(plan.next.payload.provenance.capturedAt,'2026-12-10T14:00:00.000Z');await assert.rejects(plan.readback(),/save_unknown/);
+ });
+ await test('source provenance and public catalog save in exactly one native guarded batch',async(s,db)=>{
+  const c=await composition(s,db),saved=await c.run(),source=await c.plan.readback();assert.equal(c.called(),true);assert.equal(db.batches.length,1);assert.equal(source.version,c.plan.next.version);assert.deepEqual(saved.payload.runtime,JSON.parse(JSON.stringify(storeModule.projectPublic(source.payload,trip).trips[trip])));const binding=db.sqlite.prepare('SELECT * FROM synthetic_source_catalog_binding').get();assert.equal(binding.source_version,source.version);assert.equal(binding.catalog_version,saved.version);assert.equal(binding.provenance_digest,source.payload.digests.provenance);assert.equal(saved.mode,'prepared');assert.equal(count(db,'trip_source_guards'),0);assert.equal(count(db,'managed_catalog_guards'),0);
+ });
+ await test('every composed stage failure rolls back private/public heads provenance and chunks',async(s,db)=>{
+  const first=await composition(s,db),cat=await first.run(),source=await first.plan.readback();const probe=await composition(s,db,payload('new'),expected(source),cat,op(2));const n=db.batches[0].length;
+  for(let i=0;i<n;i++){db.failAt=i;await assert.rejects(probe.run());db.failAt=null;assert.equal((await s.load(trip)).version,source.version);assert.equal((await probe.catalog.load(trip)).version,cat.version);assert.equal(count(db,'trip_source_versions'),1);assert.equal(count(db,'managed_catalog_versions'),1);assert.equal(count(db,'synthetic_source_catalog_binding'),1);assert.equal(count(db,'trip_source_guards'),0);assert.equal(count(db,'managed_catalog_guards'),0);}
+ });
+ await test('source race after preparation rolls back owning catalog transaction',async(s,db)=>{
+  const c=await composition(s,db);const winner=await s.commit(trip,null,payload('winner'),{operationId:op(2)});await assert.rejects(c.run(),/trip_source_cas/);assert.equal((await s.load(trip)).version,winner.version);assert.equal(await c.catalog.load(trip),null);assert.equal(count(db,'synthetic_source_catalog_binding'),0);
+ });
+ await test('catalog race rolls back source companion transaction',async(s,db)=>{
+  const a=await composition(s,db),b=await composition(s,db,payload('other'),null,null,op(2));const winner=await a.run();await assert.rejects(b.run(),/stale/);assert.equal((await s.load(trip)).version,a.plan.next.version);assert.equal((await b.catalog.load(trip)).version,winner.version);assert.equal(count(db,'trip_source_versions'),1);
+ });
+ await test('composed lost ACK reconciles immutable source catalog and binding with reads only',async(s,db)=>{
+  const c=await composition(s,db);db.afterBatch=()=>{db.afterBatch=null;throw Error('lost ACK');};await assert.rejects(c.run(),/lost ACK/);const n=db.batches.length,source=await c.plan.readback(),cat=await c.catalog.load(trip),replay=await s.prepareCommit(trip,null,payload(),{operationId:op(1)});assert.equal(replay.replayed,true);assert.equal(replay.saved.version,source.version);assert.equal(replay.before.length+replay.after.length,0);assert.equal(db.sqlite.prepare('SELECT catalog_version FROM synthetic_source_catalog_binding WHERE source_version=?').get(source.version).catalog_version,cat.version);assert.equal(db.batches.length,n);
+ });
+ await test('public no-op never executes companion; private-only source change needs owner path',async(s,db)=>{
+  const a=await composition(s,db),cat=await a.run(),source=await a.plan.readback(),p=payload('original',trip,{extraEvidence:'new private evidence'}),b=await composition(s,db,p,expected(source),cat,op(2)),n=db.batches.length;assert.equal((await b.run()).version,cat.version);assert.equal(b.called(),false);assert.equal(db.batches.length,n);assert.equal((await s.load(trip)).version,source.version);await assert.rejects(b.plan.readback(),/save_unknown/);
+ });
  console.log(JSON.stringify({suite:'trip-source-store',passed,syntheticOnly:true,inactive:true,network:false,remoteWrites:false}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

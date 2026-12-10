@@ -75,6 +75,7 @@ function split(raw){const bytes=Buffer.from(raw),decoder=new TextDecoder('utf-8'
 /** Requires a real native transactional db.batch. NEVER pass a sequential SQL
  * facade. This module installs nothing and exposes no HTTP/public API. All
  * returned payloads/compiled source are PRIVATE; projectPublic is explicit. */
+function freeze(v){if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Object.freeze(v);}return v;}
 function createTripSourceStore(db){
  check(db&&typeof db.prepare==='function'&&typeof db.batch==='function');
  async function read(trip,selector,parameter){
@@ -94,11 +95,11 @@ function createTripSourceStore(db){
   return {trip,revision:h.revision,version:h.version,digest:h.digest,operationId:h.operation_id,operationDigest:h.operation_digest,payload};
  }
  const load=trip=>read(trip,'head'),loadVersion=(trip,version)=>read(trip,'version',version);
- async function commit(trip,expected,input,options){
+ async function prepareCommit(trip,expected,input,options){
   // Freeze caller bytes before the first await; no asynchronous mutation can
   // replace the validated payload, request identity or expected head.
   check(slug(trip));const settings=snapshot(options).value;exact(settings,['operationId']);const id=settings.operationId,wanted=snapshot(expected).value;expectedValue(wanted);operationId(id);const payload=verify(input,trip),{raw}=snapshot(payload),sha=hash(raw),operationDigest=digest({trip,expected:wanted,payloadDigest:sha});
-  const prior=await read(trip,'operation',id);if(prior){check(prior.operationDigest===operationDigest,'trip_source_idempotency_conflict');return {...prior,replayed:true};}
+  const prior=await read(trip,'operation',id);if(prior){check(prior.operationDigest===operationDigest,'trip_source_idempotency_conflict');return Object.freeze({replayed:true,saved:freeze(prior),before:Object.freeze([]),after:Object.freeze([])});}
   const current=await load(trip);check(wanted===null?!current:current&&current.revision===wanted.revision&&current.digest===wanted.digest,'trip_source_stale');
   const revision=wanted===null?0:wanted.revision+1;check(rev(revision));const version=randomUUID(),token=randomUUID(),parts=split(raw),condition=wanted===null?'NOT EXISTS(SELECT 1 FROM trip_source_heads WHERE trip=?)':'EXISTS(SELECT 1 FROM trip_source_heads WHERE trip=? AND revision=? AND digest=?)';
   const statements=[db.prepare('INSERT INTO trip_source_guards(token,accepted) SELECT ?,CASE WHEN '+condition+' AND NOT EXISTS(SELECT 1 FROM trip_source_versions WHERE trip=? AND operation_id=?) THEN 1 ELSE 0 END').bind(token,trip,...(wanted===null?[]:[wanted.revision,wanted.digest]),trip,id)];
@@ -107,13 +108,27 @@ function createTripSourceStore(db){
   const headIndex=statements.length;
   statements.push(db.prepare('INSERT INTO trip_source_heads(trip,revision,version,digest) VALUES (?,?,?,?) ON CONFLICT(trip) DO UPDATE SET revision=excluded.revision,version=excluded.version,digest=excluded.digest').bind(trip,revision,version,sha));
   statements.push(db.prepare('DELETE FROM trip_source_guards WHERE token=?').bind(token));
+  const next=freeze({trip,revision,version,digest:sha,operationId:id,operationDigest,payload});
+  // This plan is private, trusted owner composition. Statements belong to this
+  // exact native db instance and must be executed together, never sequentially.
+  // The guard is in before; cleanup follows the owning catalog/head update.
+  const after=Object.freeze([statements.pop()]),before=Object.freeze(statements);
+  async function readback(){
+   const saved=await loadVersion(trip,version);check(saved&&saved.digest===sha&&saved.operationDigest===operationDigest,'trip_source_save_unknown');return {...saved,replayed:false};
+  }
+  return Object.freeze({replayed:false,next,before,after,headIndex,readback});
+ }
+ async function commit(trip,expected,input,options){
+  const plan=await prepareCommit(trip,expected,input,options);
+  if(plan.replayed)return {...plan.saved,replayed:true};
+  const statements=[...plan.before,...plan.after];
   let results;try{results=await db.batch(statements);}catch(error){throw Error(String(error?.message??'').includes('trip_source_cas')?'trip_source_stale':'trip_source_save_unknown');}
-  check(Array.isArray(results)&&results.length===statements.length&&results.every(r=>r&&r.success===true)&&results[headIndex].meta?.changes===1,'trip_source_save_unknown');
+  check(Array.isArray(results)&&results.length===statements.length&&results.every(r=>r&&r.success===true)&&results[plan.headIndex].meta?.changes===1,'trip_source_save_unknown');
   // Exact immutable version readback, not a mutable head which a later writer
   // can legitimately advance immediately after this acknowledged transaction.
-  const saved=await loadVersion(trip,version);check(saved&&saved.digest===sha&&saved.operationDigest===operationDigest,'trip_source_save_unknown');return {...saved,replayed:false};
+  return plan.readback();
  }
- return {load,loadVersion,commit};
+ return {load,loadVersion,prepareCommit,commit};
 }
 function validOperation(v){return typeof v==='string'&&/^[a-z0-9][a-z0-9._:-]{7,127}$/.test(v);}
 function operationId(v){check(validOperation(v));}

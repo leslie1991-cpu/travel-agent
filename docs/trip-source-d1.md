@@ -116,6 +116,62 @@ cutover, or certify a deployed app. Those integrations require separate reviewed
 code and fresh owner receipts. No source/result reset or deployment was performed
 by this implementation.
 
+## Atomic public-catalog composition
+
+`store.prepareCommit(trip, expected, payload, {operationId})` performs the same
+validation, request freeze, operation lookup and expected-head read as `commit`,
+but executes **no batch**. It returns a private trusted-owner plan:
+
+- New operation: `{replayed:false, next, before, after, headIndex, readback}`.
+  `next` and its complete source/provenance payload are deeply frozen. `before`
+  contains the source CAS guard, immutable versions/chunks and head write;
+  `after` removes that guard. `headIndex` is relative to `before`, for the
+  standalone commit acknowledgement check. `readback()` checks the exact
+  immutable source version without writing or requiring it still be current.
+- Previously saved exact operation: `{replayed:true, saved, before:[], after:[]}`.
+  This is reconciliation evidence, **not** permission to create a new catalog
+  version or change a binding. Conflicting request identity still fails.
+
+The existing `commit` API delegates to this plan and executes its own native
+`db.batch`; its return shape and error contract are preserved. A new plan is
+single-attempt transaction material; rebuilding or retrying a transaction after
+an uncertain acknowledgement requires read-only outcome reconciliation first.
+
+To compose with `createManagedCatalogStore`, the owner prepares the plan using
+**the same native database/session instance**, then uses its existing
+`transactionCompanion({current,next})` callback to return
+`{before:[...plan.before, ...bindingAndProvenanceStatements], after:plan.after}`.
+The owning catalog guard and source guard then protect both expected heads in
+one native transaction. A failed guard or any later statement rolls back both
+heads, their chunks/versions and the caller's provenance/binding statements.
+Native prepared statements must never be transported, serialized, accepted from
+an HTTP request, executed individually, or executed by a sequential SQL facade.
+The owner must not splice only part of a plan or omit its cleanup.
+
+The callback is trusted application code. It must verify that catalog `next`
+represents this plan's approved public projection after preserving existing
+managed fields through `prepareManagedPayload`, and write the exact source
+version/digest, catalog version/runtime checksum and immutable provenance binding
+in the same transaction. This generic source primitive does not validate custom
+binding SQL, introduce a binding schema, authenticate the caller, activate an
+application authority, or impose a Registry/roster/trip-routing choice. Readers
+must separately verify that binding; co-location of two heads is insufficient.
+The source payload retains its original provenance unchanged.
+
+**Catalog no-op:** the current catalog store returns early for unchanged public
+content and does not invoke its companion. A private-only source/provenance
+change therefore cannot use that path. The owner must detect this case and use a
+separately reviewed joint binding/head transaction (or extend the catalog API),
+then verify both immutable versions and binding. Do not claim that catalog return
+success implies source-plan execution. Similarly, an already replayed source
+operation must be reconciled with its original catalog/binding before doing more.
+
+After an owning catalog batch throws or returns an uncertain acknowledgement,
+read the source operation via `prepareCommit` with the exact original request,
+the catalog immutable receipt/head and their binding. `readback()` proves source
+bytes only; it does not certify the public catalog or custom provenance rows.
+Do not automatically rerun the catalog commit or replace the operation ID.
+
 ## Verification
 
 `node website/tests/test-trip-source-store.cjs` uses synthetic normalized trip
@@ -123,5 +179,9 @@ inputs and real local SQLite transactions through the existing D1 test adapter.
 It covers exact source/compiler/public roundtrip, private/public separation,
 version retention, head CAS/races, operation replay and unknown acknowledgements,
 rollback at each batch stage, UTF-8 bounds, input immutability, corruption and
-trip/result isolation. No real personal source, credentials, network requests or
+trip/result isolation. Additional journeys compose the actual managed catalog
+with source plans, exercise each transactional failure stage and both CAS races,
+reconcile a lost acknowledgement, and demonstrate the unchanged-public no-op
+limitation. Binding rows in these tests are explicitly synthetic owner-authored
+examples, not an installed production binding contract. No real personal source, credentials, network requests or
 live D1 writes are used.
