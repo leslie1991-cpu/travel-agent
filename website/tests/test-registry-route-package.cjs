@@ -10,7 +10,7 @@ try{
   const target=path.join(scratch,kind);
   if(kind==='feed')packageFeed(generated,target);else if(kind==='quiz')packageQuiz(generated,target);else packageFood(generated,target,kind);
   const code=fs.readFileSync(path.join(target,'Code.gs'),'utf8'),manifest=JSON.parse(fs.readFileSync(path.join(target,'appsscript.json'),'utf8'));
-  for(const marker of ['var RegistryRouteAuthority_=','function applyTableReviewedMigration_(','REGISTRY_ROUTE_TOKEN'])assert.equal(code.includes(marker),kind==='feed',kind+' must isolate '+marker);
+  for(const marker of ['var RegistryRouteAuthority_=','function applyTableReviewedMigration_(','REGISTRY_ROUTE_TOKEN','function tableBookingRead_(','TABLE_BOOKING_SOURCE_READ_TOKEN'])assert.equal(code.includes(marker),kind==='feed',kind+' must isolate '+marker);
   assert.equal(manifest.oauthScopes.includes(email),kind==='feed',kind+' identity scope');
   assert.equal(manifest.oauthScopes.includes('https://www.googleapis.com/auth/spreadsheets'),kind!=='feed',kind+' retains existing source/write scopes');
   assert.equal(code.includes('NewTripAuthority_'),false,'new-trip credential remains in its separate authenticated project');
