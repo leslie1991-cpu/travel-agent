@@ -256,3 +256,35 @@ request digest, unknown-save handling and read-only exact retry. No preliminary
 catalog write, detached reconciliation, reset or activation occurs. The actual
 post-import source/catalog heads must be captured and reviewed before preparing a
 later request; a locally predicted version is not an actual-head approval.
+
+## Optional immutable D1 request approvals
+
+The private owner HTTP transport may explicitly select
+`TRIP_SOURCE_OWNER_APPROVALS_D1=active`. In this mode it reads only the
+`trip_source_approvals` table installed separately from
+`0012_trip_source_approvals.sql`; it never falls back to
+`TRIP_SOURCE_OWNER_APPROVALS`. An absent switch retains the existing environment
+allowlist unchanged. Any other switch value fails closed.
+
+This removes a Worker configuration upload for each later reviewed correction.
+It does not remove independent review, authorize a source edit or activate any
+trip. The release owner must review the exact request and current source/catalog
+heads, then use the existing authenticated management SQL path to INSERT one
+row binding trip, operation ID, operation (`commit` or `setMode`) and the exact
+request/evidence/review SHA-256 digests. Never use INSERT OR REPLACE, update or
+delete. Approval identities are permanent: prepare a new independently reviewed
+operation ID for a different request. Native SQLite triggers reject updates,
+deletes and same-identity replacement, including REPLACE with recursive triggers
+disabled. Retain approval history and private review evidence.
+
+HTTP still performs its existing constant-time bearer check and browser-origin
+rejection before any approval query. GET permits only an exact bounded
+trip/operation-ID inspection; POST hashes the full request before the bound
+lookup and requires operation and all three digests to match. Missing, malformed
+or unavailable rows fail closed before catalog/source access. There is no
+approval insertion, listing, generic SQL, new editor or public evidence route.
+The same owner authorization, evidence checks, trusted stored-asset resolver,
+source/catalog/binding CAS and exact idempotent retry apply after approval.
+
+Code and synthetic tests do not install the schema, insert approval rows, set
+this switch or publish a Worker. Those remain separate reviewed owner actions.

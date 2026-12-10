@@ -14,6 +14,21 @@ function approvals(env){
  let pins;try{pins=JSON.parse(env.TRIP_SOURCE_OWNER_APPROVALS);}catch{throw Error('not_configured');}
  check(Array.isArray(pins)&&pins.length>=1&&pins.length<=20&&pins.every(p=>exact(p,['operation','trip','operationId','requestDigest','evidenceDigest','reviewDigest'])&&['commit','setMode'].includes(p.operation)&&[p.requestDigest,p.evidenceDigest,p.reviewDigest].every(hex)),'not_configured');return pins;
 }
+// This explicit opt-in never falls back to Worker configuration pins. Rows
+// are inserted only through the separately authorized owner management path.
+function d1ApprovalsEnabled(env){
+ const value=env.TRIP_SOURCE_OWNER_APPROVALS_D1;
+ check(value===undefined||value==='active','not_configured');return value==='active';
+}
+const selectors=(trip,operationId)=>typeof trip==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(trip)&&typeof operationId==='string'&&/^[a-z0-9][a-z0-9._:-]{7,127}$/.test(operationId);
+async function d1Approval(db,trip,operationId,expected=null){
+ check(db&&typeof db.prepare==='function','not_configured');
+ const reply=await db.prepare('SELECT trip,operation_id,operation,request_digest,evidence_digest,review_digest FROM trip_source_approvals WHERE trip=? AND operation_id=?'+(expected?' AND operation=? AND request_digest=? AND evidence_digest=? AND review_digest=?':'')).bind(trip,operationId,...(expected?[expected.operation,expected.requestDigest,expected.evidenceDigest,expected.reviewDigest]:[])).all();
+ check(reply?.success===true&&Array.isArray(reply.results)&&reply.results.length<=1,'not_configured');
+ if(!reply.results.length)return null;const row=reply.results[0];
+ check(exact(row,['trip','operation_id','operation','request_digest','evidence_digest','review_digest'])&&selectors(row.trip,row.operation_id)&&row.trip===trip&&row.operation_id===operationId&&['commit','setMode'].includes(row.operation)&&[row.request_digest,row.evidence_digest,row.review_digest].every(hex),'not_configured');
+ return {trip:row.trip,operationId:row.operation_id,operation:row.operation,requestDigest:row.request_digest,evidenceDigest:row.evidence_digest,reviewDigest:row.review_digest};
+}
 // Resolve only after authentication/pinning, from verified native current state.
 // An incoming source packet can never grant itself stored-asset authority.
 async function currentStoredAssetPaths(db,trip){const catalog=await createManagedCatalogStore(db,{validateRuntime:(runtime,meta)=>catalogSource.verifyManagedRuntime(runtime,meta,{includePublicFlightDetails:true})}).load(trip);check(catalog,'catalog_unavailable');return bookingSource.currentStoredAssetPaths(catalog);}
@@ -31,12 +46,12 @@ export async function handleTripSourceOwner(request,env,db,{factory=createTripSo
   const header=request.headers.get('Authorization');check(typeof header==='string'&&/^Bearer [a-f0-9]{64}$/.test(header),'denied');
   const supplied=header.slice(7);let difference=0;for(let i=0;i<64;i++)difference|=secret.charCodeAt(i)^supplied.charCodeAt(i);check(difference===0,'denied');
   check(!request.headers.has('Origin')&&![...request.headers.keys()].some(k=>k.toLowerCase().startsWith('sec-fetch-')),'denied');
-  const url=new URL(request.url),pins=approvals(env);check(!url.hash,'invalid_request');
+  const url=new URL(request.url),nativeApprovals=d1ApprovalsEnabled(env),pins=nativeApprovals?null:approvals(env);check(!url.hash,'invalid_request');
   if(request.method==='GET'){
    check([...url.searchParams.keys()].sort().join()==='operationId,trip','invalid_request');
    const trip=url.searchParams.get('trip'),operationId=url.searchParams.get('operationId');
    check(typeof trip==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(trip)&&typeof operationId==='string'&&/^[a-z0-9][a-z0-9._:-]{7,127}$/.test(operationId),'invalid_request');
-   check(pins.some(p=>p.trip===trip&&p.operationId===operationId),'unapproved');
+   check(nativeApprovals?await d1Approval(db,trip,operationId):pins.some(p=>p.trip===trip&&p.operationId===operationId),'unapproved');
    const storedAssetPaths=await loadStoredAssetPaths(db,trip);check(Array.isArray(storedAssetPaths),'catalog_unavailable');return response({ok:true,...await inspect(db,{trip,operationId},{storedAssetPaths})},200);
   }
   check(request.method==='POST','method_not_allowed');check(!url.search,'invalid_request');
@@ -47,8 +62,13 @@ export async function handleTripSourceOwner(request,env,db,{factory=createTripSo
   const bytes=new Uint8Array(size);let offset=0;for(const p of parts){bytes.set(p,offset);offset+=p.byteLength;}
   let outer;try{outer=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw Error('invalid_request');}
   check(exact(outer,['v','operation','request'])&&outer.v===1&&['commit','setMode'].includes(outer.operation),'invalid_request');
-  const digest=await managedCatalogDigest(outer.request),pin=pins.find(p=>p.operation===outer.operation&&p.trip===outer.request?.trip&&p.operationId===outer.request?.operationId&&p.requestDigest===digest);
-  check(pin,'unapproved');
+  const digest=await managedCatalogDigest(outer.request);
+  if(nativeApprovals)check(selectors(outer.request?.trip,outer.request?.operationId),'invalid_request');
+  const expectedPin={operation:outer.operation,requestDigest:digest,evidenceDigest:outer.request?.evidence?.evidenceDigest,reviewDigest:outer.request?.evidence?.reviewDigest};
+  if(nativeApprovals)check([expectedPin.evidenceDigest,expectedPin.reviewDigest].every(hex),'unapproved');
+  const pin=nativeApprovals?await d1Approval(db,outer.request.trip,outer.request.operationId,expectedPin):pins.find(p=>p.operation===outer.operation&&p.trip===outer.request?.trip&&p.operationId===outer.request?.operationId&&p.requestDigest===digest);
+  check(pin&&pin.operation===outer.operation&&pin.requestDigest===digest,'unapproved');
+  if(nativeApprovals)check(outer.request.evidence?.evidenceDigest===pin.evidenceDigest&&outer.request.evidence?.reviewDigest===pin.reviewDigest,'unapproved');
   const storedAssetPaths=await loadStoredAssetPaths(db,pin.trip);check(Array.isArray(storedAssetPaths),'catalog_unavailable');
   const service=factory(db,{storedAssetPaths,authorizeOwner:async(_context,meta)=>meta.trip===pin.trip&&meta.operationId===pin.operationId,
    validateEvidence:async(evidence,meta)=>meta.requestDigest===pin.requestDigest&&evidence.evidenceDigest===pin.evidenceDigest&&evidence.reviewDigest===pin.reviewDigest});
