@@ -2,6 +2,7 @@
   "name": "go",
   "main": "website/worker/index.mjs",
   "workers_dev": true,
+  "preview_urls": false,
   "compatibility_date": "2026-12-04",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {

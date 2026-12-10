@@ -68,6 +68,12 @@ Code/schema/reader changes still require appropriate review and validation.
 
 ## Explicit per-trip whole-runtime build reads
 
+Version preview URLs are disabled with `preview_urls: false`; the production
+`workers.dev` route remains enabled. Preserve this setting in private release
+configs. Re-enabling previews can expose retained older Worker versions and their
+versioned credentials, so it requires an explicit security review. A successful
+upload alone does not establish production deployment or live verification.
+
 The builder also supports an opt-in programmatic `tripRuntimeAuthorities` map.
 This is implementation capability, not an active production setting. No trip,
 Worker flag, environment variable, source schema or global Registry authority is
