@@ -36,6 +36,16 @@ implementation statements do not override current verified status.
 
 ## Data and evidence priority
 
+Leslie explicitly authorised moving the **whole China trip, including its itinerary**,
+to D1 on10December2026. This supersedes the older Sheet-owned itinerary boundary
+for China only. Preserve the complete source and history, stable identities,
+private/public separation and real results; retain the workbook as an archive,
+not a second editable authority after verified cutover. No Sheet deletion is
+implied. Current Sheets remain authoritative until the reviewed D1 reader/writer
+switch and live parity checks complete. Leslie parked discussion/design of the
+itinerary editing interface until tomorrow; do not add a new editor tonight.
+Other trips retain their existing itinerary authority until separately changed.
+
 Leslie explicitly authorized moving existing shared Registry-owned app metadata
 to D1 on8December2026, including Trips, Users, profile-media references and
 Service routes after complete live inventory/preservation. All consumers must
