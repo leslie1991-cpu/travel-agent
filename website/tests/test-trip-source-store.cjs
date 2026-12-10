@@ -56,6 +56,13 @@ let passed=0;
  await test('invalid JSON never calls accessors/serializers or performs writes',async(s,db)=>{
   let invoked=false;for(const mutate of [p=>p.bad=undefined,p=>p.bad=Infinity,p=>p.bad=-0,p=>p.bad=new Date(),p=>p.bad=1n,p=>p.bad=p,p=>p.bad=Array(2),p=>Object.defineProperty(p,'bad',{enumerable:true,get(){invoked=true;return 1;}}),p=>Object.defineProperty(p,'toJSON',{value(){invoked=true;return {};}}),p=>p.bad=JSON.parse('{"__proto__":{}}')]){const p=payload();mutate(p);await assert.rejects(s.commit(trip,null,p,{operationId:op(1)}));}assert.equal(invoked,false);assert.equal(db.batches.length,0);
  });
+ await test('balanced sparse plus extended arrays reject before serialization in prepare and commit',async(s,db)=>{
+  for(const make of [()=>{const a=[];a.length=1;a.extra='must-not-disappear';return a;},()=>{const a=['kept'];a.length=2;a.extra='must-not-disappear';return a;},()=>{const a=['kept'];delete a[0];a['01']='must-not-disappear';return a;}]){
+   const packet=source(),proof={v:1,trip,capturedAt:'2026-12-10T14:00:00.000Z',sourceBinding:{workbook:'synthetic-workbook',manifestDigest:digest(packet.manifest)},evidenceDigest:digest('evidence'),reviewDigest:digest('review'),extra:make()};
+   assert.throws(()=>storeModule.prepare(packet,{trip,provenance:proof,includePublicFlightDetails:true}),/trip_source_invalid/);
+   const p=payload();p.provenance.extra=make();await assert.rejects(s.commit(trip,null,p,{operationId:op(1)}),/trip_source_invalid/);
+  }assert.equal(db.queries.length,0);assert.equal(db.batches.length,0);
+ });
  await test('wrongtrip/header/table/manifest/provenance/schema/digest alterations reject prewrite',async(s,db)=>{
   for(const mutate of [p=>p.trip='other',p=>p.packet.manifest.trip='other',p=>p.packet.tables.Days[0][0]='unknown',p=>p.packet.manifest.sourceRevision='0'.repeat(64),p=>p.provenance.trip='other',p=>p.provenance.sourceBinding.manifestDigest='0'.repeat(64),p=>p.provenance.evidenceDigest='bad',p=>p.policy.includePublicFlightDetails=false,p=>p.digests.public='0'.repeat(64),p=>p.digest='0'.repeat(64),p=>p.extra=true]){const p=payload();mutate(p);await assert.rejects(s.commit(trip,null,p,{operationId:op(1)}));}assert.equal(db.batches.length,0);
  });

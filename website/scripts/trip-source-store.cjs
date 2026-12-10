@@ -43,7 +43,7 @@ function json(v,seen=new Set(),depth=0){
  check(v&&typeof v==='object'&&!seen.has(v)&&[Object.prototype,Array.prototype,null].includes(Object.getPrototypeOf(v)));
  seen.add(v);const descriptors=Object.getOwnPropertyDescriptors(v),keys=Reflect.ownKeys(v);
  check(keys.every(k=>typeof k==='string'&&(Array.isArray(v)&&k==='length'||descriptors[k].enumerable&&Object.hasOwn(descriptors[k],'value'))));
- if(Array.isArray(v))check(Object.keys(v).length===v.length);
+ if(Array.isArray(v)){const indices=Object.keys(v);check(indices.length===v.length&&indices.every((key,index)=>key===String(index)));}
  for(const k of Object.keys(v)){check(!['__proto__','constructor','prototype'].includes(k));json(descriptors[k].value,seen,depth+1);}seen.delete(v);
 }
 function snapshot(input){json(input);const raw=JSON.stringify(input);check(Buffer.byteLength(raw)<=MAX_BYTES,'trip_source_limit');return {raw,value:JSON.parse(raw)};}
