@@ -8,7 +8,8 @@ function json(file,value){const target=path.join(directory,file);fs.mkdirSync(pa
 function setup(){
  json('package.json',spec);
  fs.writeFileSync(path.join(directory,'package-lock.json'),lock);
- json('node_modules/wrangler/package.json',{version:spec.devDependencies.wrangler,dependencies:{esbuild:spec.devDependencies.esbuild}});
+ json('node_modules/wrangler/package.json',{version:spec.devDependencies.wrangler,main:'wrangler-dist/cli.js',dependencies:{esbuild:spec.devDependencies.esbuild}});
+ fs.mkdirSync(path.join(directory,'node_modules/wrangler/wrangler-dist'),{recursive:true});fs.writeFileSync(path.join(directory,'node_modules/wrangler/wrangler-dist/cli.js'),'// synthetic CLI, never executed');
  json('node_modules/esbuild/package.json',{version:spec.devDependencies.esbuild,main:'index.js'});
  fs.writeFileSync(path.join(directory,'node_modules/esbuild/index.js'),'// synthetic module, never executed');
  fs.mkdirSync(path.dirname(path.join(directory,binaryRelative)),{recursive:true});fs.writeFileSync(path.join(directory,binaryRelative),'synthetic binary, never executed');
@@ -44,6 +45,11 @@ try{
  json('node_modules/esbuild/package.json',{version:'0.0.0',main:'index.js'});assert.equal(probe(noRun).state,'blocked');setup();
  json('node_modules/wrangler/package.json',{version:spec.devDependencies.wrangler,dependencies:{esbuild:'0.0.0'}});assert.equal(probe(noRun).state,'blocked');setup();
  json('package-lock.json',{lockfileVersion:3,packages:{'':{devDependencies:{wrangler:'latest'}}}});assert.equal(probe(noRun).state,'blocked');setup();
+ for(const scope of ['node_modules/wrangler','node_modules/wrangler/wrangler-dist'])for(const version of ['0.0.0',spec.devDependencies.esbuild]){
+  const nested=scope+'/node_modules/esbuild';json(nested+'/package.json',{version,main:'index.js'});fs.writeFileSync(path.join(directory,nested,'index.js'),'// unreviewed nested module');
+  assert.equal(probe(noRun).state,'blocked','Wrangler must use the actual probed top-level bundler even if a nested version label matches');
+  fs.rmSync(path.join(directory,scope,'node_modules'),{recursive:true});
+ }
  const binary=path.join(directory,binaryRelative),original=binary+'.original';fs.renameSync(binary,original);fs.symlinkSync(original,binary);
  // A symlink that stays inside the pinned node_modules tree is allowed.
  assert.equal(probe(healthy).state,'ready');fs.unlinkSync(binary);fs.renameSync(original,binary);

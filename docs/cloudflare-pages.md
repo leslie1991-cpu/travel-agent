@@ -147,7 +147,9 @@ cleared so upload uses the same pinned native dependency. This does not change
 the hosted Git build/deployment authority or any Worker binding.
 
 `--preflight` checks Node24, exact repository manifest/lock bytes, installed package
-versions, native executable version and an actual tiny esbuild compilation. Each
+versions, Wrangler's actual esbuild resolution, native executable version and an
+actual tiny esbuild compilation. Unexpected nested bundler installs are rejected,
+even when their version label matches. Each
 subprocess has a ten-second timeout. Probes receive no Google/Cloudflare
 credentials, perform no network request or app/source write, and never repair or
 retry a failed executable. A killed process, mismatched install or missing package

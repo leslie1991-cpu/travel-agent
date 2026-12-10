@@ -228,9 +228,16 @@ function preflightToolchain({directory=path.join(root,'release-toolchain'),run=c
    assert.equal(lock.packages['node_modules/'+name].version,spec.devDependencies[name]);
    assert.equal(read('node_modules/'+name+'/package.json').version,spec.devDependencies[name]);
   }
-  assert.equal(read('node_modules/wrangler/package.json').dependencies.esbuild,spec.devDependencies.esbuild);
-  const resolver=require('node:module').createRequire(path.join(directory,'package.json'));
-  const modulePath=resolver.resolve('esbuild'),binary=resolver.resolve('@esbuild/'+process.platform+'-'+process.arch+'/'+(process.platform==='win32'?'esbuild.exe':'bin/esbuild'));
+  const wrangler=read('node_modules/wrangler/package.json');
+  assert.equal(wrangler.dependencies.esbuild,spec.devDependencies.esbuild);
+  assert.equal(wrangler.main,'wrangler-dist/cli.js','Unexpected Wrangler entry');
+  const cli=path.join(directory,'node_modules/wrangler',wrangler.main);assert.ok(fs.lstatSync(cli).isFile());
+  const {createRequire}=require('node:module'),resolver=createRequire(path.join(directory,'package.json'));
+  // Probe the dependency actually resolved by Wrangler's CLI, including its
+  // own nested node_modules lookup. A stale nested install must not pass.
+  const modulePath=createRequire(cli).resolve('esbuild');
+  assert.equal(fs.realpathSync(modulePath),fs.realpathSync(resolver.resolve('esbuild')),'Wrangler uses an unexpected nested bundler');
+  const binary=createRequire(modulePath).resolve('@esbuild/'+process.platform+'-'+process.arch+'/'+(process.platform==='win32'?'esbuild.exe':'bin/esbuild'));
   for(const file of [modulePath,binary])assert.ok(fs.realpathSync(file).startsWith(directory+path.sep+'node_modules'+path.sep),'Installed tool must belong to pinned directory');
   result.versions={wrangler:spec.devDependencies.wrangler,esbuild:spec.devDependencies.esbuild};
   result.lockDigest=crypto.createHash('sha256').update(lockBytes).digest('hex');
