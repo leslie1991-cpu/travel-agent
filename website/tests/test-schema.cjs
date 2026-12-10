@@ -437,12 +437,14 @@ for (const mutate of [
   const bad = clone(journey); mutate(bad);
   assert.throws(() => schema.journey(bad, 'fixture/journey', 2));
 }
-// Missing prepared maps remain absent; supplied invalid values never become missing.
+// Missing prepared maps remain unchanged; invalid nonempty values never become missing.
 for(const provider of ['google','amap']){
  const missing=clone(journey);delete missing[0].legs[0].map;const before=clone(missing);
  schema.journey(missing,'fixture/missing-map',2,provider);assert.deepEqual(missing,before);
  missing[0].legs[0].map=undefined;schema.journey(missing,'fixture/undefined-map',2,provider);
- for(const map of [null,'',' ',false,0,{},[],'not a url','http://www.google.com/maps/','javascript:alert(1)','https://example.org/maps/']){
+ const blank=clone(journey);blank[0].legs[0].map='';const blankBefore=clone(blank);
+ schema.journey(blank,'fixture/blank-map',2,provider);assert.deepEqual(blank,blankBefore,'Optional blank map must remain an honest source absence');
+ for(const map of [null,' ',false,0,{},[],'not a url','http://www.google.com/maps/','javascript:alert(1)','https://example.org/maps/']){
   const invalid=clone(journey);invalid[0].legs[0].map=map;assert.throws(()=>schema.journey(invalid,'fixture/invalid-map',2,provider));
  }
 }

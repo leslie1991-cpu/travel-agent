@@ -665,9 +665,9 @@ function journey(groups, label, sourceCount, provider = 'google') {
       const at = where + '.legs[' + i + ']';
       for (const key of ['from', 'to', 'mode', 'duration']) pair(leg[key], at + '.' + key);
       if (leg.note) pair(leg.note, at + '.note');
-      // An absent prepared map is an explicit renderer missing state; supplied
-      // values still require the complete HTTPS/provider contract below.
-      if (leg.map === undefined) continue;
+      // Absent or blank prepared maps are missing; nonempty supplied values
+      // still require the complete HTTPS/provider contract below.
+      if (leg.map === undefined || leg.map === '') continue;
       url(leg.map, at + '.map');
       const host = new URL(leg.map).hostname;
       assert.ok(provider === 'amap' ? ['uri.amap.com', 'www.amap.com', 'ditu.amap.com'].includes(host) : ['www.google.com', 'maps.google.com'].includes(host), 'Journey map provider differs from trip: ' + at);
