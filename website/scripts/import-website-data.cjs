@@ -593,11 +593,11 @@ function renderPages(data, template) {
   ]));
 }
 
+module.exports = { validateStoredAssetPaths, assertStoredAssetPath, loadSheets, importArguments, importTrip, readRegistry, readArchive, renderPages, inlineExpenseScripts, sourceDigest, writeGeneratedFiles };
+
 if (require.main === module) {
   main().catch(error => {
     console.error(error.message);
     process.exitCode = 1;
   });
 }
-
-module.exports = { validateStoredAssetPaths, assertStoredAssetPath, loadSheets, importArguments, importTrip, readRegistry, readArchive, renderPages, inlineExpenseScripts, sourceDigest, writeGeneratedFiles };
