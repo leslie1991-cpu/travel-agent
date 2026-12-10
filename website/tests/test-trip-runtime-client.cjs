@@ -26,5 +26,21 @@ let passed=0;async function test(name,fn){try{await fn();passed++;}catch(e){e.me
  await test('optional provenance and canonical object order do not change runtime checksum',async()=>{const p=packet();delete p.provenance;p.runtime={sections:p.runtime.sections,schedules:p.runtime.schedules,images:p.runtime.images,days:p.runtime.days};const c=create(options({fetchImpl:async()=>response(p)}));assert.equal((await c.load()).packet.stored.runtimeChecksum,p.stored.runtimeChecksum);});
  await test('immutable catalog and source version identities cannot change across revision bumps',async()=>{let p=packet();const c=create(options({fetchImpl:async()=>response(p)}));await c.load();p=packet(1);p.version=version(0);p.stored.checksum='d'.repeat(64);await assert.rejects(c.load());p=packet(1);p.source.version=version(0);await assert.rejects(c.load());});
  await test('browser export honors current origin and has no DOM or storage dependency',async()=>{const vm=require('node:vm'),fs=require('node:fs'),context={location:{origin},URL,TextEncoder,TextDecoder,Uint8Array,AbortController,setTimeout,clearTimeout,crypto:webcrypto,fetch:async()=>response(packet())};vm.runInNewContext(fs.readFileSync(require.resolve('../src/trip-runtime-client.js'),'utf8'),context);assert.equal(typeof context.createTripRuntimeClient,'function');assert.throws(()=>context.createTripRuntimeClient({...options(),origin:'https://evil.example'}));const c=context.createTripRuntimeClient({...options(),validateRuntime:()=>true});assert.equal((await c.load()).packet.trip,trip);});
+ await test('private-only source intake advances bound source and proof while catalog is a no-op',async()=>{
+  let current=packet();const c=create(options({now:()=>Date.parse('2026-12-10T14:05:00.000Z'),fetchImpl:async()=>response(current)}));const original=await c.load();
+  current=packet();current.source={revision:1,version:version(1),publicDigest:original.packet.source.publicDigest};current.provenance={feedRevision:'d'.repeat(64),checkedAt:'2026-12-10T14:03:00.000Z',changedAt:'2026-12-10T14:02:00.000Z'};
+  const advanced=await c.load();assert.equal(advanced.data,original.data);assert.equal(advanced.packet.revision,original.packet.revision);assert.equal(advanced.packet.version,original.packet.version);assert.deepEqual(advanced.packet.stored,original.packet.stored);assert.equal(advanced.packet.source.revision,1);assert.equal(advanced.packet.provenance.feedRevision,'d'.repeat(64));assert.ok(Object.isFrozen(advanced.packet.source));
+  current=packet();await assert.rejects(c.load());assert.equal(c.status().confirmed,advanced.packet);
+ });
+ await test('private-source advance never permits same public revision replacement or proof rollback',async()=>{
+  for(const change of [p=>p.version=version(9),p=>p.stored.checksum='d'.repeat(64),p=>{p.runtime.days[0].date='2099-01-02';p.stored.runtimeChecksum=hash(p.runtime);},p=>p.provenance.checkedAt='2026-12-10T13:59:00.000Z',p=>p.provenance.changedAt='2026-12-10T12:00:00.000Z',p=>delete p.provenance]){
+   let current=packet();const c=create(options({fetchImpl:async()=>response(current)}));const original=await c.load();current=packet();current.source={revision:1,version:version(1),publicDigest:'b'.repeat(64)};change(current);await assert.rejects(c.load());assert.equal(c.status().confirmed,original.packet);
+  }
+ });
+ await test('same source revision cannot change identity or source proof behind an unchanged catalog',async()=>{
+  for(const change of [p=>p.source.version=version(9),p=>p.source.publicDigest='d'.repeat(64),p=>p.provenance.feedRevision='d'.repeat(64),p=>p.provenance.changedAt='2026-12-10T13:30:00.000Z']){
+   let current=packet();const c=create(options({fetchImpl:async()=>response(current)}));await c.load();current=packet();change(current);await assert.rejects(c.load());
+  }
+ });
  console.log(JSON.stringify({suite:'trip-runtime-client',passed,syntheticOnly:true,network:false,remoteWrites:false}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

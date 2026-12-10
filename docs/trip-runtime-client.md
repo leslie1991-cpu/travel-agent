@@ -74,9 +74,15 @@ ignores AbortSignal. A generation check after hashing/async validation prevents
 a cancelled or superseded response from confirming data. In-flight requests are
 also aborted; a late response cannot replace a newer confirmed revision.
 
-Catalog/source revision rollback, equal-revision metadata changes, immutable
-version/checksum changes, source-version/revision inconsistency and provenance
-observation-time rollback reject. An equal confirmed catalog revision reuses the
+Catalog/source revision rollback, equal-public-revision version/checksum changes,
+immutable version/checksum changes, source-version/revision inconsistency and
+provenance observation/change-time rollback reject. Source identity advances
+independently: a private-only source intake can increase source revision/version
+and advance its valid provenance while the public catalog revision/version,
+stored checksums and canonical runtime bytes remain unchanged. Equal source
+revision still requires identical source version/publicDigest. An unchanged
+catalog and unchanged source cannot substitute feedRevision/changedAt evidence;
+checkedAt may advance. Previously present provenance cannot disappear. An equal confirmed catalog revision reuses the
 already-confirmed runtime object after canonical-byte comparison. All confirmed
 packets/data are deeply frozen; a validator cannot mutate bytes after hashing.
 
@@ -95,7 +101,8 @@ legacy source reader.
 fetch and actual WebCrypto hashes. It covers explicit activation, same-origin
 requests, coalescing, frozen confirmation, repeated revision identity, rollback,
 metadata/schema/hash failures, transport errors without stale success, cancellation
-during fetch/validation, ignored-abort timeout and streamed size bounds. No real
+during fetch/validation, ignored-abort timeout, streamed size bounds, lawful
+private-only source/catalog-no-op refresh and forbidden public/proof replacement. No real
 travel records, HTTP writes, storage edits or network requests are used. UI
 mounting, draft reconciliation and actual browser geometry remain separate owner
 integration/acceptance checks.

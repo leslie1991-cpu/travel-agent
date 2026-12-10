@@ -27,8 +27,23 @@
   if(Object.hasOwn(p,'provenance')){check(exact(p.provenance,['feedRevision','checkedAt','changedAt'])&&hex(p.provenance.feedRevision)&&iso(p.provenance.checkedAt)&&iso(p.provenance.changedAt)&&Date.parse(p.provenance.changedAt)<=Date.parse(p.provenance.checkedAt)&&Date.parse(p.provenance.checkedAt)<=now+60000);}
   return p;
  }
- function identity(p){return JSON.stringify([p.revision,p.version,p.stored.checksum,p.stored.runtimeChecksum,p.source.revision,p.source.version,p.source.publicDigest]);}
- function compatible(p,old){if(!old)return;check(p.revision>=old.revision&&p.source.revision>=old.source.revision);if(p.revision===old.revision)check(identity(p)===identity(old));if(p.version===old.version)check(p.stored.checksum===old.stored.checksum&&p.stored.runtimeChecksum===old.stored.runtimeChecksum);if(p.source.version===old.source.version)check(p.source.revision===old.source.revision);if(p.source.revision===old.source.revision)check(p.source.version===old.source.version&&p.source.publicDigest===old.source.publicDigest);if(old.provenance){check(p.provenance&&Date.parse(p.provenance.checkedAt)>=Date.parse(old.provenance.checkedAt));if(p.revision===old.revision)check(p.provenance.feedRevision===old.provenance.feedRevision&&p.provenance.changedAt===old.provenance.changedAt);}}
+ function publicIdentity(p){return JSON.stringify([p.revision,p.version,p.stored.checksum,p.stored.runtimeChecksum]);}
+ function compatible(p,old){
+  if(!old)return;
+  check(p.revision>=old.revision&&p.source.revision>=old.source.revision);
+  // The public catalog can be an intentional no-op while an atomically bound
+  // private source/provenance version advances. Protect the public identity
+  // independently from the monotonically advancing source identity.
+  if(p.revision===old.revision)check(publicIdentity(p)===publicIdentity(old));
+  if(p.version===old.version)check(p.stored.checksum===old.stored.checksum&&p.stored.runtimeChecksum===old.stored.runtimeChecksum);
+  if(p.source.version===old.source.version)check(p.source.revision===old.source.revision);
+  if(p.source.revision===old.source.revision)check(p.source.version===old.source.version&&p.source.publicDigest===old.source.publicDigest);
+  if(old.provenance){
+   check(p.provenance&&Date.parse(p.provenance.checkedAt)>=Date.parse(old.provenance.checkedAt)&&Date.parse(p.provenance.changedAt)>=Date.parse(old.provenance.changedAt));
+   if(p.revision===old.revision&&p.source.revision===old.source.revision)check(p.provenance.feedRevision===old.provenance.feedRevision&&p.provenance.changedAt===old.provenance.changedAt);
+  }
+ }
+
  return function createTripRuntimeClient(options){
   check(object(options));const {trip,validateRuntime}=options,fetchImpl=options.fetchImpl||globalThis.fetch,cryptoImpl=options.cryptoImpl||globalThis.crypto,now=options.now||Date.now,timeoutMs=options.timeoutMs??10000;
   check(typeof trip==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(trip)&&!['constructor','prototype'].includes(trip)&&typeof validateRuntime==='function'&&typeof fetchImpl==='function'&&typeof now==='function'&&typeof cryptoImpl?.subtle?.digest==='function'&&Number.isSafeInteger(timeoutMs)&&timeoutMs>=1&&timeoutMs<=60000&&typeof options.active==='boolean');
