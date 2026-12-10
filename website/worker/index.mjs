@@ -27,7 +27,7 @@ function fullTripRuntime(env){
  const enabled=Object.values(authority?.trips??{}).includes('active');
  if(!enabled)return createTripRuntime({authority});
  const db=session(env),native=createNativeTripCatalogReader(db),binding=createTripRuntimeBinding(db);
- return createTripRuntime({authority,readCatalog:native.readCatalog,readBindingSnapshot:binding.readBindingSnapshot});
+ return createTripRuntime({authority,readCatalog:native.readCatalog,readBindingSnapshot:binding.readBindingSnapshot,cacheKey:env.TRAVEL_DB});
 }
 async function catalog(request,env){
  if(!env.ASSETS?.fetch)throw Error('catalog_unavailable');

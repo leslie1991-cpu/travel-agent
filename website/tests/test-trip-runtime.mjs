@@ -19,4 +19,44 @@ await test('provenance is original evidence metadata, malformed/private variants
 await test('cold/warm reads are network-free, write-free and do not touch results',async h=>{h.db.sqlite.exec("INSERT INTO app_state_heads VALUES ('quiz','example',2,'untouched','"+hex+"',1,1)");const rows=h.db.sqlite.prepare('SELECT * FROM app_state_heads').all(),writes=h.db.batches.length,fetch=globalThis.fetch;globalThis.fetch=()=>{throw Error('No Google or other network');};try{for(let i=0;i<3;i++)assert.equal((await h.adapter().load(trip)).runtime.sections.overview.quiz.resultsEpoch,2);}finally{globalThis.fetch=fetch;}assert.equal(h.db.batches.length,writes);assert.deepEqual(h.db.sqlite.prepare('SELECT * FROM app_state_heads').all(),rows);});
 await test('unsafe getters and balanced sparse-extra arrays reject before exposure',async h=>{let invoked=false;const read=h.readCatalog;for(const change of [v=>Object.defineProperty(v.payload.runtime,'private',{enumerable:true,get(){invoked=true;return 'secret';}}),v=>{const a=[];a.length=1;a.extra='lost';v.payload.runtime.bad=a;},v=>v.payload.runtime.bad=Infinity,v=>v.payload.runtime.bad=new Date()]){h.readCatalog=async key=>{const x=copy(await read(key));change(x);return x;};await assert.rejects(h.adapter().load(trip),/unavailable/);}assert.equal(invoked,false);h.readCatalog=read;});
 await test('returned public runtime cannot mutate stored source or future responses',async h=>{const a=h.adapter(),r=await a.load(trip);r.runtime.days[0].title='caller changed';r.provenance.checkedAt='changed';r.source.revision=999;const next=await a.load(trip);assert.deepEqual(next.runtime,h.model);assert.equal(next.source.revision,0);assert.deepEqual(next.provenance,h.provenance);assert.deepEqual((await h.store.load(trip)).payload,h.payload);});
+await test('verified binding cache skips catalog work across request instances but fences twice',async h=>{
+ let catalogs=0;const read=h.readCatalog;h.readCatalog=key=>{catalogs++;return read(key);};
+ const first=await h.adapter({cacheKey:h.db}).load(trip),cold=h.db.queries.length,bindings=h.reads;
+ for(let i=0;i<3;i++){const before=h.db.queries.length;const result=await h.adapter({cacheKey:h.db}).load(trip);assert.deepEqual(result,first);assert.equal(h.db.queries.length-before,2);}
+ assert.equal(catalogs,1);assert.equal(h.reads-bindings,6);assert.ok(cold>2);
+});
+await test('cached runtime output is independent and source/provenance metadata stays current',async h=>{
+ const a=h.adapter({cacheKey:h.db}),first=await a.load(trip);first.runtime.days[0].title='caller changed';first.source.revision=999;
+ h.source={...h.source,revision:1,version:'22222222-2222-4222-8222-222222222222',digest:'d'.repeat(64)};h.provenance={...h.provenance,feedRevision:'e'.repeat(64),checkedAt:'2026-12-10T14:01:00.000Z',changedAt:'2026-12-10T14:01:00.000Z'};
+ h.readCatalog=()=>assert.fail('Private-only source/provenance change must reuse verified public catalog');const next=await a.load(trip);assert.deepEqual(next.runtime,h.model);assert.equal(next.source.revision,1);assert.deepEqual(next.provenance,h.provenance);assert.equal(next.version,first.version);
+});
+await test('warm cache still rejects missing prepared paused corrupt and changing binding snapshots',async h=>{
+ const a=h.adapter({cacheKey:h.db});await a.load(trip);const read=h.readBindingSnapshot;
+ for(const change of [v=>null,v=>({...v,source:null}),v=>({...v,catalog:{...v.catalog,mode:'prepared'}}),v=>({...v,catalog:{...v.catalog,mode:'paused'}}),v=>({...v,source:{...v.source,publicDigest:'bad'}})]){
+  h.readBindingSnapshot=async key=>change(await read(key));await assert.rejects(a.load(trip),/trip_runtime_(?:unavailable|paused)/);
+ }
+ for(const change of [v=>{v.source.revision++;return v;},v=>{v.provenance.checkedAt='2026-12-10T14:01:00.000Z';return v;},v=>{v.catalog.mode='paused';return v;}]){
+  let n=0;h.readBindingSnapshot=async key=>{const v=await read(key);return ++n===2?change(v):v;};await assert.rejects(a.load(trip),/trip_runtime_(?:unavailable|paused)/);
+ }h.readBindingSnapshot=read;assert.deepEqual((await a.load(trip)).runtime,h.model);
+});
+await test('every immutable catalog identity field changes the cache key',async h=>{
+ const a=h.adapter({cacheKey:h.db});await a.load(trip);const read=h.readBindingSnapshot,catalog=h.readCatalog;
+ for(const change of [v=>v.revision++,v=>v.version='22222222-2222-4222-8222-222222222222',v=>v.checksum='0'.repeat(64),v=>v.runtimeChecksum='0'.repeat(64),v=>v.source.revision++,v=>v.source.digest='0'.repeat(64),v=>v.managed.revision++,v=>v.managed.digest='0'.repeat(64)]){
+  let loads=0;h.readCatalog=key=>{loads++;return catalog(key);};h.readBindingSnapshot=async key=>{const v=await read(key);change(v.catalog);return v;};await assert.rejects(a.load(trip),/unavailable/);assert.equal(loads,1);
+ }h.readCatalog=catalog;h.readBindingSnapshot=read;
+});
+await test('catalog advances revalidate and separate D1 binding identities never share cache',async h=>{
+ const a=h.adapter({cacheKey:h.db});await a.load(trip);const model=copy(h.model);model.days[0].title+=' new';const old=await h.store.load(trip),payload=prepareManagedPayload(model,{trip,includePublicFlightDetails:true});for(const field of ['source','managed'])payload[field].revision=old[field].revision+(payload[field].digest!==old[field].digest?1:0);await h.store.commit(trip,expected(old),payload);
+ let loads=0;const read=h.readCatalog;h.readCatalog=key=>{loads++;return read(key);};assert.deepEqual((await a.load(trip)).runtime,model);assert.equal(loads,1);
+ h.readCatalog=()=>{throw Error('must not trust different database');};await assert.rejects(h.adapter({cacheKey:{}}).load(trip),/unavailable/);
+});
+await test('failed final cold fence is never admitted to cache',async h=>{
+ const read=h.readBindingSnapshot,key={},a=h.adapter({cacheKey:key});let n=0;h.readBindingSnapshot=async trip=>{const v=await read(trip);if(++n===2)v.source.revision++;return v;};await assert.rejects(a.load(trip));h.readBindingSnapshot=read;h.readCatalog=()=>{throw Error('cold validation required again');};await assert.rejects(a.load(trip));
+});
+await test('cache is bounded to eight immutable catalog entries and disabled by default',async h=>{
+ const key={},native=h.readCatalog,read=h.readBindingSnapshot,original=await read(trip);let generation=0,loads=0;
+ h.readBindingSnapshot=async()=>{const v=copy(original);v.catalog.revision=generation;return v;};h.readCatalog=async trip=>{loads++;const value=await native(trip);value.revision=generation;return value;};
+ const a=h.adapter({cacheKey:key});for(generation=0;generation<9;generation++)await a.load(trip);assert.equal(loads,9);generation=1;await a.load(trip);assert.equal(loads,9);generation=0;await a.load(trip);assert.equal(loads,10);
+ await h.adapter().load(trip);await h.adapter().load(trip);assert.equal(loads,12);
+});
 console.log(JSON.stringify({suite:'trip-runtime',passed,syntheticOnly:true,network:false,remoteWrites:false,registryRequired:false}));
