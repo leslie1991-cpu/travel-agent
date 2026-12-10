@@ -112,3 +112,23 @@ if(process.env.EMILIE_BOOKING_LOAD_ORDER_CHILD!=='1'){
  }
  console.log('Cold-process refresh-first and reconciler-first load-order regressions passed.');
 }
+
+// Pinned same-repository media URLs already in the current catalog authorize
+// their exact local asset alias without changing URLs or consulting a filesystem.
+const revision='a'.repeat(40),prefix='https://raw.githubusercontent.com/leslie1991-cpu/travel-agent/'+revision+'/website/dist',asset='/images/jp3/kobe-2.webp';
+const aliasCurrent={payload:{runtime:{images:{one:{path:prefix+asset},duplicate:{path:asset},external:{path:'https://example.org/other.webp'}}}}},aliasBefore=clone(aliasCurrent);
+const aliases=booking.currentStoredAssetPaths(aliasCurrent);assert.deepEqual(aliases,[asset]);assert(Object.isFrozen(aliases));assert.deepEqual(aliasCurrent,aliasBefore,'No canonical URL rewrite');
+for(const url of [prefix.replace('raw.githubusercontent.com','example.org')+asset,prefix.replace('leslie1991-cpu','another-owner')+asset,prefix.replace('/travel-agent/','/another-repo/')+asset,prefix.replace(revision,'main')+asset,prefix.replace(revision,'a'.repeat(39))+asset,prefix+asset+'?v=1',prefix+asset+'#x',prefix+'/images/../secret.webp',prefix+'/images/%2e%2e/secret.webp',prefix+'/images//extra.webp',prefix+'/images/./extra.webp',prefix.replace('https://','https://user@')+asset,prefix.replace('https://','http://')+asset,prefix.replace('.com/','.com:443/')+asset,prefix+'/other/secret.webp'])assert.deepEqual(booking.currentStoredAssetPaths({payload:{runtime:{images:{test:{path:url}}}}}),[],'Unrelated/unpinned/ambiguous URLs grant no local authority: '+url);
+const aliasImages=Object.fromEntries(Object.entries(prepared.public.managed.runtime.images).map(([key,image])=>[key,{...image,path:image.path?.startsWith('/images/')?prefix+image.path:image.path}]));
+const portablePaths=booking.currentStoredAssetPaths({payload:{runtime:{images:aliasImages}}});
+const filesystem=require('node:fs'),originalExists=filesystem.existsSync;let filesystemCalls=0;filesystem.existsSync=()=>{filesystemCalls++;throw Error('Unexpected portable asset filesystem access');};
+try{
+ const entitySource=require('../scripts/entity-sheet-source.cjs');
+ const portable=entitySource.compile(packet,{storedAssetPaths:portablePaths});
+ const originalPaths=Object.freeze(Object.values(prepared.public.managed.runtime.images).map(x=>x.path).filter(x=>x.startsWith('/')));
+ assert.equal(digest(portable.source),digest(entitySource.compile(packet,{storedAssetPaths:originalPaths}).source));
+ assert.equal(filesystemCalls,0);
+}finally{filesystem.existsSync=originalExists;}
+
+assert.throws(()=>require('../scripts/entity-sheet-source.cjs').compile(packet,{storedAssetPaths:Object.freeze([])}),/outside trusted/,'Alias support cannot authorize paths absent from current catalog');
+console.log('Pinned catalog media aliases passed: canonical same-repo path, no URL mutation/filesystem, strict unrelated/branch/traversal rejection and portable source compilation.');

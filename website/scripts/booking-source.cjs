@@ -45,7 +45,16 @@ function currentStoredAssetPaths(current){
  const images=current?.payload?.runtime?.images;
  assert.ok(images&&typeof images==='object'&&!Array.isArray(images),'Current catalog images required');
  const stored=/^\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
- const paths=[...new Set(Object.values(images).map(image=>image?.path).filter(path=>typeof path==='string'&&stored.test(path)))];
+ // An immutable same-repository dist URL names the same site asset. Current
+ // catalog evidence may retain that URL while the source compiler uses its
+ // canonical /images path. Derive aliases only from the verified current
+ // catalog, never from incoming source, and keep original images untouched.
+ const pinned=/^https:\/\/raw\.githubusercontent\.com\/leslie1991-cpu\/travel-agent\/[a-f0-9]{40}\/website\/dist(\/images\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|svg|webp))$/;
+ const paths=[...new Set(Object.values(images).flatMap(image=>{
+  const path=image?.path;if(typeof path!=='string')return [];
+  if(stored.test(path))return [path];
+  const alias=path.match(pinned);return alias?[alias[1]]:[];
+ }))];
  assert.ok(paths.length<=4096,'Current stored asset limit');
  return Object.freeze(paths);
 }
