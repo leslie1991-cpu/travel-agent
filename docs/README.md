@@ -32,6 +32,10 @@ status notices everywhere.
 - [Existing trip spending through PRISM](travel-finance-prism.md)
 - [Managed content extraction for D1](managed-content-d1.md)
 - [Private booking source preparation and D1 readers](booking-d1.md)
+- [Private whole-trip D1 source preservation](trip-source-d1.md)
+- [Atomic trip source owner intake](trip-source-owner.md)
+- [Complete public trip runtime from D1](trip-runtime-d1.md)
+- [Revision-safe trip runtime client](trip-runtime-client.md)
 - [Dummy table connector activation package](table-feed-activation.md)
 
 ## Shared design and feature contracts
