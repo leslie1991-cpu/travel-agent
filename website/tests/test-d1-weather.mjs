@@ -45,3 +45,34 @@ test('W3 prepared imports cannot regress issuance or discard known issuance with
 test('durable prepared and paused gates never auto-activate or permit queued operational writes',withFixture(async h=>{h.sqlite.exec("UPDATE weather_services SET mode='prepared'");await assert.rejects(()=>h.service.refreshTrip('example'));await assert.rejects(()=>h.service.readTrip('example'));const r={location:'city',date,kind:'climate',provider:'open-meteo-historical-forecast',fetchedAt:null,issuedAt:null,receivedAt:start,payload:{source:'Open-Meteo Historical Forecast API',referenceYears:[2023,2024,2025],hours:Array(24).fill(12.3)}};assert.equal((await h.service.importPrepared('example',[r])).imported,1);h.sqlite.exec("UPDATE weather_services SET mode='active'");let paused=false;h.db.beforeExecute=(sql,mode)=>{if(!paused&&mode==='run'&&sql.startsWith('INSERT INTO weather_records')){paused=true;h.sqlite.exec("UPDATE weather_services SET mode='paused'");}};assert.equal((await h.service.refreshTrip('example')).locations[0].status,'stale');assert.equal(h.sqlite.prepare("SELECT count(*) n FROM weather_records WHERE kind='forecast'").get().n,0);assert.equal(h.sqlite.prepare('SELECT next_attempt_at FROM weather_refresh').get().next_attempt_at,null);await assert.rejects(()=>h.service.importPrepared('example',[r]));}));
 test('prepared import queued after pause is atomically fenced',withFixture(async h=>{const r={location:'city',date,kind:'climate',provider:'open-meteo-historical-forecast',fetchedAt:null,issuedAt:null,receivedAt:start,payload:{source:'Open-Meteo Historical Forecast API',referenceYears:[2023],hours:Array(24).fill(12.3)}};h.db.beforeExecute=(sql,mode)=>{if(mode==='run'&&sql.startsWith('INSERT INTO weather_records'))h.sqlite.exec("UPDATE weather_services SET mode='paused'");};assert.equal((await h.service.importPrepared('example',[r])).imported,0);assert.equal(h.sqlite.prepare('SELECT count(*) n FROM weather_records').get().n,0);}));
 test('SQLite execution-time fence uses a real subsecond wall clock without an injected function',()=>{const db=new DatabaseSync(':memory:');try{const before=Date.now(),v=db.prepare("SELECT CAST(unixepoch('subsec')*1000 AS INTEGER) n").get().n,after=Date.now();assert(Number.isSafeInteger(v)&&v>=before-1&&v<=after+1);}finally{db.close();}});
+
+const secretFailure='https://private.example/?token=secret owner@example.invalid latitude=35 longitude=135 private payload';
+test('collection failures report fixed operation categories without provider details',async()=>{
+ for(const [kind,expected]of [['transport',{stage:'provider',category:'transport'}],['validation',{stage:'validation',category:'payload'}],['write',{stage:'persistence',category:'write'}],['readback',{stage:'authority',category:'readback'}]]){
+  const h=fixture();try{
+   await h.service.refreshTrip('example');const before=await h.service.readTrip('example');h.clock+=HOUR;
+   if(kind==='transport')h.provider=async()=>{throw Object.assign(Error(secretFailure),{weatherFailure:{stage:'persistence',category:'write'},url:secretFailure});};
+   if(kind==='validation')h.provider=async v=>({...forecast(v.startDate,v.endDate),timezone:secretFailure});
+   if(kind==='write')h.db.batch=async()=>{throw Error(secretFailure);};
+   let service=h.service;
+   if(kind==='readback'){let fetched=false;h.provider=async v=>{fetched=true;return forecast(v.startDate,v.endDate);};service=createWeatherService({...h.config,loadTrip:async()=>{if(fetched)throw Error(secretFailure);return copy(h.ctx);}});}
+   const result=await service.refreshTrip('example');assert.equal(result.status,'failed');assert.deepEqual(result.locations[0].failure,expected);assert.doesNotMatch(JSON.stringify(result),/private|secret|owner@|latitude|longitude/);
+   assert.deepEqual(await h.service.readTrip('example'),before,'Previous saved forecast survives every failure');
+   const job=h.sqlite.prepare('SELECT failures,next_attempt_at,stopped FROM weather_refresh').get();
+   if(kind==='readback'){assert.equal(job.stopped,1);assert.equal(job.next_attempt_at,null);}else{assert.equal(job.failures,1);assert.equal(job.next_attempt_at,h.clock+HOUR);assert.equal(job.stopped,0);}
+  }finally{h.close();}
+ }
+});
+test('timeout has its own safe category and does not admit late provider output',async()=>{
+ const h=fixture({timeoutMs:5});let resolve;try{h.provider=()=>new Promise(r=>resolve=r);const result=await h.service.refreshTrip('example');assert.equal(result.status,'failed');assert.deepEqual(result.locations[0].failure,{stage:'provider',category:'timeout'});resolve(forecast(date,'2026-12-10'));await Promise.resolve();assert.equal(h.sqlite.prepare('SELECT count(*) n FROM weather_records').get().n,0);}finally{h.close();}
+});
+test('partial location failure is a failed collection; later healthy location and not-due checks remain independent',withFixture(async h=>{
+ h.ctx.locations=[{id:'first',latitude:35,longitude:135,dates:[date]},{id:'second',latitude:36,longitude:136,dates:['2026-12-10']}];h.provider=async v=>{if(v.latitude===35)throw Error(secretFailure);return forecast(v.startDate,v.endDate);};
+ const result=await h.service.refreshTrip('example');assert.equal(result.status,'failed');assert.deepEqual(result.locations.map(v=>v.status),['failed','refreshed']);assert.equal((await h.service.readTrip('example')).records.length,1);
+ const writes=h.stats.writes,calls=h.stats.calls.length,next=await h.service.refreshTrip('example');assert.equal(next.status,'checked');assert.deepEqual(next.locations.map(v=>v.status),['not_due','not_due']);assert(next.locations.every(v=>!v.failure));assert.equal(h.stats.writes,writes);assert.equal(h.stats.calls.length,calls);
+}));
+test('lease write and failed retry persistence are safe typed failures rather than successful checks',async()=>{
+ for(const sqlPrefix of ['INSERT INTO weather_refresh','UPDATE weather_refresh SET failures=MIN']){
+  const h=fixture();try{h.provider=async()=>{throw Error(secretFailure);};h.db.beforeExecute=(sql,mode)=>{if(mode==='run'&&sql.startsWith(sqlPrefix))throw Error(secretFailure);};await assert.rejects(()=>h.service.refreshTrip('example'),error=>{assert.equal(error.message,'weather_unavailable');assert.deepEqual(error.weatherFailure,{stage:'persistence',category:'write'});assert.doesNotMatch(JSON.stringify(error),/private|secret|owner@/);return true;});assert.equal(h.sqlite.prepare('SELECT count(*) n FROM weather_records').get().n,0);}finally{h.close();}
+ }
+});

@@ -4,6 +4,7 @@ import {createAppServices} from './app-services.mjs';
 import {createRateCollector} from './rate-collector.mjs';
 import {createExternalProviders} from './external-providers.mjs';
 import {createRegistryStore} from './registry.mjs';
+import {weatherFailureDiagnostic} from './weather.mjs';
 const check=value=>{if(!value)throw Error('jobs_unavailable');};
 const homeCurrency=zone=>({'Asia/Tokyo':'JPY','Asia/Shanghai':'CNY','Asia/Kuala_Lumpur':'MYR','Asia/Kuching':'MYR'})[zone];
 function completed(trip,now){
@@ -49,10 +50,17 @@ export function createAppJobs({servicesFactory=createAppServices,collectorFactor
    check(trips.length<=16);return trips;
   };
   const trips=weather?await loadTrips():[],report={active:true,weather:{checked:0,failed:0},rates:null};
+  const failed=diagnostic=>{const safe=weatherFailureDiagnostic(diagnostic)||{stage:'authority',category:'readback'},key=safe.stage+'_'+safe.category;report.weather.failures??={};report.weather.failures[key]=(report.weather.failures[key]||0)+1;};
   if(weather)for(const trip of trips){
    if(completed(trip,now))continue;
    // Reviewed website route/source pin is mandatory even for a scheduled read.
-   try{const current=await app.entry(trip.key);check(current);if(completed(current,now))continue;await app.refreshWeather(trip.key);report.weather.checked++;}catch{report.weather.failed++;}
+   try{
+    const current=await app.entry(trip.key);check(current);if(completed(current,now))continue;
+    const result=await app.refreshWeather(trip.key);check(result?.v===1&&result.trip===trip.key&&['checked','failed','completed'].includes(result.status)&&Array.isArray(result.locations)&&result.locations.length<=64);
+    const failures=result.locations.filter(location=>location.failure||['failed','stale'].includes(location.status));
+    if(failures.length||result.status==='failed'){report.weather.failed++;for(const location of failures)failed(location.failure);if(!failures.length)failed();}
+    else report.weather.checked++;
+   }catch(error){report.weather.failed++;failed(error?.weatherFailure);}
   }
   if(rates){
    const collector=collectorFactory({db,enabled:true,now,loadTrips:loadRateTrips,fetchRevision:providers.fetchRevision,fetchArchive:providers.fetchArchive,fetchEstimate:providers.fetchEstimate});
@@ -62,3 +70,17 @@ export function createAppJobs({servicesFactory=createAppServices,collectorFactor
  };
 }
 export const runAppJobs=createAppJobs();
+
+// One count-only native event per scheduled invocation. These diagnostics report
+// collection outcome; handler completion alone does not mean forecast success.
+export function createScheduledAppJobs({run=runAppJobs,log=value=>console.log(value)}={}){
+ const count=value=>Number.isSafeInteger(value)&&value>=0&&value<=100000?value:0;
+ return async function scheduled(_controller,env){
+  let report;try{report=await run(env);}catch{log(JSON.stringify({event:'app_jobs',status:'failed',stage:'jobs'}));throw Error('jobs_unavailable');}
+  if(!report?.active)return;
+  const weather={checked:count(report.weather?.checked),failed:count(report.weather?.failed)},failures={};
+  for(const [stage,categories]of Object.entries({provider:['timeout','transport'],validation:['payload'],authority:['readback','fence'],persistence:['write']}))for(const category of categories){const key=stage+'_'+category,n=count(report.weather?.failures?.[key]);if(n)failures[key]=n;}
+  if(Object.keys(failures).length)weather.failures=failures;
+  log(JSON.stringify({event:'app_jobs',status:weather.failed?'failed':'checked',weather}));
+ };
+}

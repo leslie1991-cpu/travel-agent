@@ -8,7 +8,14 @@ const HOUR=3600000,DAY=24*HOUR,MAX_TARGETS=366,MAX_LOCATIONS=64;
 // SQLite samples this inside each mutation, after any queue/await delay.
 const SQL_NOW="CAST(unixepoch('subsec')*1000 AS INTEGER)";
 const deadlines=new Map();
+const FAILURE_CATEGORIES={provider:['timeout','transport'],validation:['payload'],authority:['readback','fence'],persistence:['write']};
+// Only these literals may leave a collector failure path. Never inspect or
+// forward provider/DB error messages, URLs, response bodies or identities.
+export function weatherFailureDiagnostic(value){return value&&Object.hasOwn(FAILURE_CATEGORIES,value.stage)&&FAILURE_CATEGORIES[value.stage].includes(value.category)?{stage:value.stage,category:value.category}:null;}
+const OWN_FAILURE=Symbol('weather_failure');
+const failure=(stage,category)=>Object.assign(Error('weather_unavailable'),{[OWN_FAILURE]:true,weatherFailure:{stage,category}});
 const fail=()=>{throw Error('weather_unavailable');};
+const at=async(stage,category,work)=>{try{return await work();}catch{throw failure(stage,category);}};
 const check=v=>{if(!v)fail();};
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const id=v=>typeof v==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(v);
@@ -103,41 +110,46 @@ export function createWeatherService({db,enabled=false,loadTrip,fetchForecast,no
   try{const c=await context(trip),r=await rows('SELECT * FROM weather_records WHERE trip=? AND date>=? AND date<=? ORDER BY date,location,kind LIMIT ?',[trip,c.startDate,c.endDate,MAX_TARGETS*2+1]);check(r.length<=MAX_TARGETS*2);return{v:1,trip,records:await Promise.all(r.map(decode))};}catch{fail();}
  }
  async function refreshLocation(trip,c,l,dates){
-  const started=time(),ends=deadline(c),token=crypto.randomUUID(),existing=(await rows('SELECT * FROM weather_refresh WHERE trip=? AND location=?',[trip,l.id]))[0];
+  const started=time(),ends=deadline(c),token=crypto.randomUUID(),existing=(await at('authority','readback',()=>rows('SELECT * FROM weather_refresh WHERE trip=? AND location=?',[trip,l.id])))[0];
   if(existing&&(existing.stopped||existing.next_attempt_at>started||existing.lease_until>started))return {location:l.id,status:'not_due'};
-  if(!existing){const retained=await rows("SELECT date,refresh_after FROM weather_records WHERE trip=? AND location=? AND kind='forecast' AND date>=? AND date<=?",[trip,l.id,dates[0],dates.at(-1)]);if(dates.every(d=>retained.some(r=>r.date===d&&r.refresh_after>started)))return{location:l.id,status:'not_due'};}
-  const claimed=await run(`INSERT INTO weather_refresh(trip,location,failures,next_attempt_at,lease_token,lease_until,request_at,stopped) SELECT ?,?,0,NULL,?,?,?,0 WHERE ${SQL_NOW}<? AND ?>${SQL_NOW} AND EXISTS(SELECT 1 FROM weather_services WHERE trip=? AND mode='active')
+  if(!existing){const retained=await at('authority','readback',()=>rows("SELECT date,refresh_after FROM weather_records WHERE trip=? AND location=? AND kind='forecast' AND date>=? AND date<=?",[trip,l.id,dates[0],dates.at(-1)]));if(dates.every(d=>retained.some(r=>r.date===d&&r.refresh_after>started)))return{location:l.id,status:'not_due'};}
+  const claimed=await at('persistence','write',()=>run(`INSERT INTO weather_refresh(trip,location,failures,next_attempt_at,lease_token,lease_until,request_at,stopped) SELECT ?,?,0,NULL,?,?,?,0 WHERE ${SQL_NOW}<? AND ?>${SQL_NOW} AND EXISTS(SELECT 1 FROM weather_services WHERE trip=? AND mode='active')
    ON CONFLICT(trip,location) DO UPDATE SET lease_token=excluded.lease_token,lease_until=excluded.lease_until,request_at=excluded.request_at
-   WHERE weather_refresh.stopped=0 AND (weather_refresh.next_attempt_at IS NULL OR weather_refresh.next_attempt_at<=excluded.request_at) AND (weather_refresh.lease_until IS NULL OR weather_refresh.lease_until<=excluded.request_at)`,[trip,l.id,token,started+timeoutMs+60000,started,ends,started+timeoutMs+60000,trip]);
+   WHERE weather_refresh.stopped=0 AND (weather_refresh.next_attempt_at IS NULL OR weather_refresh.next_attempt_at<=excluded.request_at) AND (weather_refresh.lease_until IS NULL OR weather_refresh.lease_until<=excluded.request_at)`,[trip,l.id,token,started+timeoutMs+60000,started,ends,started+timeoutMs+60000,trip]));
   if(!claimed)return{location:l.id,status:'coalesced'};
-  let timer;const controller=new AbortController();
+  let timer,timedOut=false,stage='provider',category='transport';const controller=new AbortController();
   try{
    check(typeof fetchForecast==='function');
-   const raw=await Promise.race([Promise.resolve().then(()=>fetchForecast({provider:FORECAST_PROVIDER,latitude:l.latitude,longitude:l.longitude,timezone:c.timezone,startDate:dates[0],endDate:dates.at(-1),signal:controller.signal})),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('timeout'));},timeoutMs);})]);
+   const raw=await Promise.race([Promise.resolve().then(()=>fetchForecast({provider:FORECAST_PROVIDER,latitude:l.latitude,longitude:l.longitude,timezone:c.timezone,startDate:dates[0],endDate:dates.at(-1),signal:controller.signal})),new Promise((_,reject)=>{timer=setTimeout(()=>{timedOut=true;controller.abort();reject(Error('timeout'));},timeoutMs);})]);
+   stage='authority';category='readback';
    const fresh=await context(trip),received=time();check(received>=started);const current=fresh.locations.find(v=>v.id===l.id);
-   if(completed(fresh,received)||!current||json(locationValue(fresh,current))!==json(locationValue(c,l))||dates.some(d=>!current.dates.includes(d)||d<localDate(received,fresh.timezone))){const changed=await stopOwned(trip,l.id,token);return{location:l.id,status:changed?'stopped':'stale'};}
+   if(completed(fresh,received)||!current||json(locationValue(fresh,current))!==json(locationValue(c,l))||dates.some(d=>!current.dates.includes(d)||d<localDate(received,fresh.timezone))){const changed=await at('persistence','write',()=>stopOwned(trip,l.id,token));return{location:l.id,status:changed?'stopped':'stale'};}
+   stage='validation';category='payload';
    const fetched=raw.fetchedAt===undefined?received:raw.fetchedAt,issued=raw.issuedAt??null;check(instant(fetched)&&fetched<=received+60000&&(issued===null||instant(issued)&&issued<=fetched));
    const forecasts=forecastPayload(raw,dates,c.timezone),refreshAfter=Math.max(received+refreshMs,fetched),statements=[];
-   for(const {date:d,payload}of forecasts){unitsOnly(payload);const content=json(payload),digest=await hash({provider:FORECAST_PROVIDER,location:locationValue(c,l),payload});check(new TextEncoder().encode(content).length<=32768);
+   for(const {date:d,payload}of forecasts){stage='validation';category='payload';unitsOnly(payload);const content=json(payload),digest=await hash({provider:FORECAST_PROVIDER,location:locationValue(c,l),payload});check(new TextEncoder().encode(content).length<=32768);
+    stage='persistence';category='write';
     statements.push(db.prepare(`INSERT INTO weather_records(trip,location,date,kind,version,revision,provider,location_json,payload_json,payload_hash,fetched_at,issued_at,received_at,refresh_after,request_at)
      SELECT ?,?,?,'forecast',1,1,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM weather_refresh WHERE trip=? AND location=? AND lease_token=? AND stopped=0 AND lease_until>${SQL_NOW} AND ${SQL_NOW}<? AND EXISTS(SELECT 1 FROM weather_services WHERE trip=weather_refresh.trip AND mode='active'))
      ON CONFLICT(trip,location,date,kind) DO UPDATE SET revision=weather_records.revision+CASE WHEN weather_records.payload_hash!=excluded.payload_hash THEN 1 ELSE 0 END,provider=excluded.provider,location_json=excluded.location_json,payload_json=excluded.payload_json,payload_hash=excluded.payload_hash,fetched_at=excluded.fetched_at,issued_at=excluded.issued_at,received_at=excluded.received_at,refresh_after=excluded.refresh_after,request_at=excluded.request_at
      WHERE excluded.request_at>weather_records.request_at AND excluded.fetched_at>=weather_records.fetched_at AND (weather_records.issued_at IS NULL OR excluded.issued_at IS NOT NULL AND excluded.issued_at>=weather_records.issued_at)`)
      .bind(trip,l.id,d,FORECAST_PROVIDER,json(locationValue(c,l)),content,digest,fetched,issued,received,refreshAfter,started,trip,l.id,token,deadline(fresh)));
    }
+   stage='persistence';category='write';
    statements.push(db.prepare(`UPDATE weather_refresh SET failures=0,next_attempt_at=?,lease_token=NULL,lease_until=NULL WHERE trip=? AND location=? AND lease_token=? AND stopped=0 AND lease_until>${SQL_NOW} AND ${SQL_NOW}<? AND EXISTS(SELECT 1 FROM weather_services WHERE trip=weather_refresh.trip AND mode='active')`).bind(refreshAfter,trip,l.id,token,deadline(fresh)));
-   const result=await db.batch(statements);check(result.length===statements.length&&result.every(v=>v.success===true));const completedWrite=(result.at(-1).meta?.changes??0)===1,saved=result.slice(0,-1).reduce((n,r)=>n+(r.meta?.changes??0),0);return{location:l.id,status:completedWrite?(saved?'refreshed':'retained'):'stale',dates:saved};
-  }catch{
+   const result=await db.batch(statements);check(result.length===statements.length&&result.every(v=>v.success===true));const completedWrite=(result.at(-1).meta?.changes??0)===1,saved=result.slice(0,-1).reduce((n,r)=>n+(r.meta?.changes??0),0);return{location:l.id,status:completedWrite?(saved?'refreshed':'retained'):'stale',dates:saved,...(!completedWrite?{failure:{stage:'authority',category:'fence'}}:{})};
+  }catch(error){
    // Three failed scheduled attempts exhaust automatic retries for this location.
    // No request, clock tick or expired lease re-arms an exhausted job.
-   let latest;try{latest=await context(trip);}catch{latest=null;}const failedAt=time();if(!latest||completed(latest,failedAt)){const changed=await stopOwned(trip,l.id,token);return{location:l.id,status:changed?'stopped':'stale'};}const changed=await run(`UPDATE weather_refresh SET failures=MIN(failures+1,3),stopped=CASE WHEN failures>=2 THEN 1 ELSE 0 END,next_attempt_at=CASE WHEN failures>=2 THEN NULL ELSE ?+?*(1<<failures) END,lease_token=NULL,lease_until=NULL WHERE trip=? AND location=? AND lease_token=? AND stopped=0 AND lease_until>${SQL_NOW} AND ${SQL_NOW}<? AND EXISTS(SELECT 1 FROM weather_services WHERE trip=weather_refresh.trip AND mode='active')`,[failedAt,refreshMs,trip,l.id,token,deadline(latest)]);return{location:l.id,status:changed?'failed':'stale'};
+   const diagnostic=(error?.[OWN_FAILURE]&&weatherFailureDiagnostic(error.weatherFailure))||{stage,category:stage==='provider'&&timedOut?'timeout':category};
+   let latest;try{latest=await context(trip);}catch{latest=null;diagnostic.stage='authority';diagnostic.category='readback';}const failedAt=time();if(!latest||completed(latest,failedAt)){const changed=await at('persistence','write',()=>stopOwned(trip,l.id,token));return{location:l.id,status:changed?'stopped':'stale',failure:diagnostic};}const changed=await at('persistence','write',()=>run(`UPDATE weather_refresh SET failures=MIN(failures+1,3),stopped=CASE WHEN failures>=2 THEN 1 ELSE 0 END,next_attempt_at=CASE WHEN failures>=2 THEN NULL ELSE ?+?*(1<<failures) END,lease_token=NULL,lease_until=NULL WHERE trip=? AND location=? AND lease_token=? AND stopped=0 AND lease_until>${SQL_NOW} AND ${SQL_NOW}<? AND EXISTS(SELECT 1 FROM weather_services WHERE trip=weather_refresh.trip AND mode='active')`,[failedAt,refreshMs,trip,l.id,token,deadline(latest)]));return{location:l.id,status:changed?'failed':'stale',failure:diagnostic};
   }finally{clearTimeout(timer);}
  }
  async function refreshTrip(trip){
   try{const c=await context(trip),n=time();if(completed(c,n))return{v:1,trip,status:'completed',locations:[]};check(typeof fetchForecast==='function');const today=localDate(n,c.timezone),last=new Date(Date.parse(today)+15*DAY).toISOString().slice(0,10),jobs=c.locations.map(l=>({l,dates:l.dates.filter(d=>d>=today&&d<=last).sort()})).filter(v=>v.dates.length);
    if(pending.has(trip))return clone(await pending.get(trip));check(pending.size<16);
-   const work=(async()=>{const locations=[];let calls=0;for(const {l,dates}of jobs){if(calls>=maxRefreshPerRun)break;const latest=await context(trip);if(completed(latest,time()))break;const match=latest.locations.find(v=>v.id===l.id);if(!match||json(locationValue(latest,match))!==json(locationValue(c,l))||dates.some(d=>!match.dates.includes(d)))continue;const result=await refreshLocation(trip,latest,l,dates);locations.push(result);if(!['not_due','coalesced'].includes(result.status))calls++;}return{v:1,trip,status:'checked',locations};})();pending.set(trip,work);try{return clone(await work);}finally{if(pending.get(trip)===work)pending.delete(trip);}
-  }catch{fail();}
+   const work=(async()=>{const locations=[];let calls=0;for(const {l,dates}of jobs){if(calls>=maxRefreshPerRun)break;const latest=await context(trip);if(completed(latest,time()))break;const match=latest.locations.find(v=>v.id===l.id);if(!match||json(locationValue(latest,match))!==json(locationValue(c,l))||dates.some(d=>!match.dates.includes(d)))continue;const result=await refreshLocation(trip,latest,l,dates);locations.push(result);if(!['not_due','coalesced'].includes(result.status))calls++;}return{v:1,trip,status:locations.some(v=>v.failure)?'failed':'checked',locations};})();pending.set(trip,work);try{return clone(await work);}finally{if(pending.get(trip)===work)pending.delete(trip);}
+  }catch(error){const diagnostic=(error?.[OWN_FAILURE]&&weatherFailureDiagnostic(error.weatherFailure))||{stage:'authority',category:'readback'};throw failure(diagnostic.stage,diagnostic.category);}
  }
  async function importPrepared(trip,records){
   try{const c=await context(trip,{prepared:true});check(Array.isArray(records)&&records.length>0&&records.length<=MAX_TARGETS*2);const seen=new Set(),statements=[];

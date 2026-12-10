@@ -6,7 +6,7 @@ import {createCatalogProvider} from './catalog.mjs';
 import {readFinance} from './finance.mjs';
 import {createAppServices,bookingServiceFlag} from './app-services.mjs';
 import {createBookingSource} from './booking-source.mjs';
-import {runAppJobs} from './app-jobs.mjs';
+import {createScheduledAppJobs} from './app-jobs.mjs';
 import {createRegistryStore} from './registry.mjs';
 import {createRegistrySource} from './registry-source.mjs';
 import {createRegistryOwnerService} from './registry-owner.mjs';
@@ -171,4 +171,4 @@ return async function handleRuntime(request,env){
 };
 }
 export const handleRuntime=createRuntime();
-export default {fetch:handleRuntime,async scheduled(_controller,env){await runAppJobs(env);}};
+export default {fetch:handleRuntime,scheduled:createScheduledAppJobs()};
