@@ -173,3 +173,52 @@ roundtrip of a read-only published snapshot for Japan (124 records), China
 Google-unavailable runtime, cross-device save, live content activation or
 scheduled collection is certified by those checks. Public snapshot and receipts
 stay outside Git in ~/.local/share/emilie-travel-sync/managed-content-20261208/.
+
+## Owner-only current-source catalog refresh
+
+`worker/source-catalog-refresh.mjs` is an unmounted owner operation for an active
+managed catalog whose retained managed records are unchanged while its current
+normalized source has moved. It does not weaken the initial booking adapter's
+full-source equality check. Finance changes remain with the separate finance
+refresh; every results epoch and managed/manual record must remain exact.
+
+`createSourceCatalogRefresh(db, {authorizeOwner, validateEvidence, loadSource,
+now})` exposes `execute(packet, {context})` and SELECT-only
+`reconcile(packet, {context})`. Both require owner and exact-packet evidence
+checks. Execution replays two trusted normalized-source captures, including each
+actual normal-feed reply and its exact compiled runtime fingerprint. Source and
+feed clocks remain independently recorded and must each be within fifteen
+minutes; timestamps are never aligned or regenerated to make evidence fresh.
+The exact runtime delta is limited to 128 reviewed JSON-pointer changes.
+
+Preparation uses `scripts/prepare-source-catalog-refresh.cjs`. Its pure `prepare`
+helper binds the current Registry archive, reviewed route, catalog, signed public
+provenance, full retained inventory, translation baseline, paired captures and
+review. Its CLI takes `INPUT INPUT_SHA256 PACKET RECEIPT`, with absolute private
+paths outside Git, a pinned regular private input, no symlink parents and
+exclusive mode-0600 outputs. Preparation is inert: it creates no approval, SQL,
+HTTP endpoint, source write, schema migration or activation.
+
+The native commit fences the complete Registry state, target catalog's retained
+physical rows and absence of target booking heads/versions/chunks and global
+booking guards in the same atomic batch as the new catalog and signed provenance.
+Prepared or active booking authority blocks refresh. Results tables are neither
+written nor locked. The prior current version, chunks and signed proof remain
+byte exact; only the pinned discarded retained version/proof is pruned under the
+existing two-version policy. An exact payload no-op performs no mutation batch
+and preserves the original version and provenance timestamps.
+
+An ambiguous acknowledgement requires explicit SELECT-only reconciliation of
+the exact packet; reconciliation never reloads source, retries the commit or
+creates a version. The caller must retain the packet and raw outcome and prevent
+transport retries. A successful receipt binds its packet digest, trip, accepted
+head and verified public provenance; it does not establish publication or
+booking activation.
+
+The focused synthetic suite covers Registry revisions two and three, atomic
+rollback at every native statement, catalog/Registry/booking races, paired source
+and feed freshness, manual/Chinese preservation, concurrent results, retained
+proof cleanup, ambiguous outcomes and the unchanged initial booking adapter
+after refresh. These are implementation checks, not fresh real-source review,
+D1 execution, activation or production evidence. The release owner must supply
+and independently review current private source and native receipts separately.
