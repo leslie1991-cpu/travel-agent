@@ -5,7 +5,8 @@ const fn=name=>html.match(new RegExp('^(?:async )?function '+name+'\\([^]*?^\\}'
 (async()=>{
  for(const lang of ['en','zh-Hans']){
   const dom=new JSDOM('<main id="panel"><button data-schedule-stop="stable-1" data-schedule-intent="time" aria-label="Edit lunch">Edit</button></main>',{url:'https://example.org/china/',runScripts:'outside-only'}),w=dom.window;
-  w.document.documentElement.lang=lang;w.activeTrip={key:'china'};w.tripData={sections:{overview:{scheduleEditor:{endpoint:'https://script.google.com/macros/s/synthetic-family-editor-0001/exec'}}}};
+  w.document.documentElement.lang=lang;w.activeTrip={key:'china'};w.appManagedEndpoint=()=>null; // This fixture explicitly exercises the legacy Google editor.
+ w.tripData={sections:{overview:{scheduleEditor:{endpoint:'https://script.google.com/macros/s/synthetic-family-editor-0001/exec'}}}};
   let refreshes=0;w.panel=w.document.getElementById('panel');w.local=(en,zh)=>lang==='en'?en:zh;w.lineIcon=()=>'<svg></svg>';w.refreshTripFeed=async force=>{assert.equal(force,true);refreshes++;assert.equal(w.document.querySelector('dialog'),null);assert.equal(w.panel.contains(w.document.activeElement),false,'Feed application must not be deferred by restored pencil focus');};
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;w.panel.querySelector('button').focus();this.dispatchEvent(new w.Event('close'));};
   w.open=()=>{throw Error('Must not open another tab/window');};
