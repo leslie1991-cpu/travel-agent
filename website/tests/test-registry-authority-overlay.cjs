@@ -53,5 +53,22 @@ assert.notEqual(change.candidate.manifestDigest,pin);assert.deepEqual(change.can
 const first={...change.candidate,retrievedAt:new Date(now-1000).toISOString()},second={...change.candidate,retrievedAt:new Date(now).toISOString()};
 assert.throws(()=>feed.prepare(first,second,initial,options),/layout change requires reviewed migration/,'Routine refresh cannot self-authorize a changed current manifest');
 assert.equal(transitions.accept(first,second,initial,[{...change.record,state:'committed'}],[actor],options).sourceRevision,read(second).sourceRevision,'Independently replayed structural journal accepts current pin with immutable Registry root metadata');
+// The ordinary feed may evaluate a proposed layout, while direct physical
+// intake still requires the original Registry root or accepted history.
+const proposedPacket={sourceFormat:entity.format,manifest:reader.readManifest(change.candidate.manifestTable),tables:change.candidate.tabs,sharedProfiles:change.candidate.sharedProfiles,linkedFinance:change.candidate.linkedFinance,registryAuthority:change.candidate.registryAuthority};
+assert.throws(()=>entity.compile(proposedPacket),/D1 Registry reviewed source root differs/,'Proposed feed reads never weaken the physical intake root pin');
+{
+ const state={source:clone(envelope),history:[],commits:0,guards:0};
+ const storage={guard(){state.guards++;},read:()=>clone(state.source),history:()=>clone(state.history),prepare(record){state.history.push(clone(record));},abort(record){state.history.find(r=>r.id===record.id).state='aborted';},commit(record,candidate,planning){assert.deepEqual(planner.verify(state.source,planning,candidate,options).transition,record.transition);state.source=clone(candidate);state.history.find(r=>r.id===record.id).state='committed';state.commits++;}};
+ const ack=tx.run(storage,request,actor,options);assert.equal(ack.status,'committed');assert.equal(state.commits,1);assert.deepEqual(tx.run(storage,request,actor,options),ack);assert.equal(state.commits,1,'Exact Registry-overlay retry does not commit twice');
+ assert.equal(planner.describe(state.source,options).plan.find(item=>item.id===stop.id).skipped,true);
+ assert.deepEqual(state.source.registryAuthority,authority);assert.deepEqual(state.source.registryRoute,route);
+ const undo={v:1,trip:'example',attempt:'synthetic-overlay-undo-001',before:read(state.source).sourceRevision,action:{kind:'undo',transaction:request.attempt}};
+ assert.equal(tx.run(storage,undo,actor,options).status,'committed');assert.equal(state.commits,2);assert.deepEqual(planner.describe(state.source,options).plan.find(item=>item.id===stop.id),stop,'Registry-overlay Undo restores the exact scheduled stop');
+ assert.deepEqual(state.source.registryAuthority,authority);assert.deepEqual(state.source.registryRoute,route);for(const table of ['Participants','Media'])assert.deepEqual(state.source.tabs[table],envelope.tabs[table],'Undo preserves protected physical '+table);
+ const a={...state.source,retrievedAt:new Date(now-1000).toISOString()},b={...state.source,retrievedAt:new Date(now).toISOString()};
+ assert.equal(transitions.accept(a,b,initial,state.history,[actor],options).sourceRevision,read(b).sourceRevision,'Independent history replay accepts complete Registry-overlay commit and Undo');
+ assert(state.guards>=4,'Prepare/commit and retry retain coordinator guards');
+}
 const legacy=clone(envelope);delete legacy.registryAuthority;delete legacy.registryRoute;assert.doesNotThrow(()=>read(legacy),'Existing v2 physical Registry path remains supported');
 console.log(`Registry authority overlay passed: physical audit retention through D1 member removal, authoritative display, full route and root binding, strict malformed/stale evidence rejection, source digest and trusted reconstruction, private/public isolation and old v2 compatibility. No writes or activation.`);

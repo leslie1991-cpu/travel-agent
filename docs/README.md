@@ -31,6 +31,7 @@ status notices everywhere.
 - [D1 shared results and cutover](travel-d1-sync.md)
 - [Existing trip spending through PRISM](travel-finance-prism.md)
 - [Managed content extraction for D1](managed-content-d1.md)
+- [Private booking source preparation and D1 readers](booking-d1.md)
 - [Dummy table connector activation package](table-feed-activation.md)
 
 ## Shared design and feature contracts
