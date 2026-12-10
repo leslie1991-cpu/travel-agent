@@ -128,6 +128,52 @@ deployment. The builder must never invent or relabel cached data as a fresh read
 
 ## Reusable publication check and recovery
 
+### Check local tools before opening a fresh source window
+
+For an owner-operated local release, install the repository-pinned release tools
+once using Node24:
+
+```sh
+npm ci --prefix website/release-toolchain --ignore-scripts --no-audit --no-fund
+node website/scripts/build-cloudflare.cjs --preflight
+```
+
+The lockfile pins Wrangler and its native esbuild dependency. Reuse this installed
+toolchain for later releases while its manifest/lock remains unchanged; do not
+install an unpinned `npx` tool or repair a shared package cache in the middle of a
+release. The owner release command uses this installation's
+`node_modules/wrangler/bin/wrangler.js`, with inherited `ESBUILD_BINARY_PATH`
+cleared so upload uses the same pinned native dependency. This does not change
+the hosted Git build/deployment authority or any Worker binding.
+
+`--preflight` checks Node24, exact repository manifest/lock bytes, installed package
+versions, native executable version and an actual tiny esbuild compilation. Each
+subprocess has a ten-second timeout. Probes receive no Google/Cloudflare
+credentials, perform no network request or app/source write, and never repair or
+retry a failed executable. A killed process, mismatched install or missing package
+returns `state:blocked` and exit1 **before source capture or upload**. A successful
+probe returns `state:ready`; this certifies only the local bundler observation,
+not Worker startup, credentials, a full app build or release readiness.
+
+An existing private installation may be used with `--toolchain-dir /private/tools`;
+its package.json and package-lock.json must exactly match the repository copies.
+Copy those two files and run the same `npm ci --prefix /private/tools` command
+when preparing it. Keep that installation across releases. Append
+`--receipt /private/release/toolchain-check-1.json` to retain an immutable private
+observation. A failing installation is not evidence that Google, Cloudflare or
+the source itself is inaccessible; diagnose its exact failing stage separately.
+
+Order the normal local release as follows: tool preflight, required exact-code
+checks, fresh source acceptance/build, preview acceptance, one owner publication,
+then the GET-only check below and affected runtime/browser acceptance. Reuse
+unchanged evidence under the [handover reuse rules](release-handover-contract.md#what-can-be-reused-and-what-must-be-fresh).
+Do not repeat a completed source transaction merely because a later tool step
+failed, retime expired source observations, skip required CI, or retry a write
+with an uncertain acknowledgement. This is a shorter execution order, not an
+exception to preservation, privacy, review or source freshness.
+
+### Verify the actual publication
+
 After publication, use the existing builder's GET-only check against the **exact
 prepared build directory**, rather than writing a new acceptance script:
 

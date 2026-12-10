@@ -209,18 +209,71 @@ function receiptTarget(value){
  }
  return file;
 }
+function preflightToolchain({directory=path.join(root,'release-toolchain'),run=cp.spawnSync,nodeVersion=process.versions.node,timeoutMs=10000}={}){
+ const result={v:1,scope:'local-release-toolchain',checkedAt:new Date().toISOString(),state:'blocked',checks:[],remoteWrites:0,releaseCertified:false};
+ let stage='node';
+ try{
+  assert.match(nodeVersion,/^24\./,'Node24 required');
+  assert.ok(Number.isInteger(timeoutMs)&&timeoutMs>0&&timeoutMs<=30000);
+  result.nodeVersion=nodeVersion;result.checks.push({stage,outcome:'matches'});
+  stage='pinned-packages';
+  directory=fs.realpathSync(directory);
+  const read=file=>JSON.parse(fs.readFileSync(path.join(directory,file),'utf8'));
+  const spec=read('package.json'),lockBytes=fs.readFileSync(path.join(directory,'package-lock.json')),lock=JSON.parse(lockBytes);
+  assert.deepEqual(spec,JSON.parse(fs.readFileSync(path.join(root,'release-toolchain/package.json'),'utf8')),'Toolchain spec differs from reviewed repository');
+  assert.ok(lockBytes.equals(fs.readFileSync(path.join(root,'release-toolchain/package-lock.json'))),'Toolchain lock differs from reviewed repository');
+  assert.equal(lock.lockfileVersion,3);assert.deepEqual(lock.packages[''].devDependencies,spec.devDependencies);
+  for(const name of ['wrangler','esbuild']){
+   assert.match(spec.devDependencies[name],/^\d+\.\d+\.\d+$/);
+   assert.equal(lock.packages['node_modules/'+name].version,spec.devDependencies[name]);
+   assert.equal(read('node_modules/'+name+'/package.json').version,spec.devDependencies[name]);
+  }
+  assert.equal(read('node_modules/wrangler/package.json').dependencies.esbuild,spec.devDependencies.esbuild);
+  const resolver=require('node:module').createRequire(path.join(directory,'package.json'));
+  const modulePath=resolver.resolve('esbuild'),binary=resolver.resolve('@esbuild/'+process.platform+'-'+process.arch+'/'+(process.platform==='win32'?'esbuild.exe':'bin/esbuild'));
+  for(const file of [modulePath,binary])assert.ok(fs.realpathSync(file).startsWith(directory+path.sep+'node_modules'+path.sep),'Installed tool must belong to pinned directory');
+  result.versions={wrangler:spec.devDependencies.wrangler,esbuild:spec.devDependencies.esbuild};
+  result.lockDigest=crypto.createHash('sha256').update(lockBytes).digest('hex');
+  result.binaryDigest=crypto.createHash('sha256').update(fs.readFileSync(binary)).digest('hex');
+  result.checks.push({stage,outcome:'matches'});
+  // No credentials or inherited ESBUILD_BINARY_PATH reach this local-only probe.
+  const env=Object.fromEntries(['PATH','TMPDIR','TEMP','TMP','SYSTEMROOT','WINDIR'].filter(key=>process.env[key]!==undefined).map(key=>[key,process.env[key]]));
+  env.ESBUILD_BINARY_PATH=binary;
+  const options={cwd:directory,env,encoding:'utf8',timeout:timeoutMs,maxBuffer:65536,stdio:['pipe','pipe','pipe']};
+  const checkRun=(command,args)=>{
+   const probe=run(command,args,options);
+   if(probe.error||probe.signal||probe.status!==0){
+    const failure={stage,outcome:probe.error?.code==='ETIMEDOUT'?'timed_out':probe.signal?'process_killed':'process_failed'};
+    if(['SIGKILL','SIGTERM','SIGABRT'].includes(probe.signal))failure.signal=probe.signal;
+    result.checks.push(failure);return null;
+   }
+   return String(probe.stdout??'').trim();
+  };
+  stage='native-bundler-version';
+  const version=checkRun(binary,['--version']);if(version===null)return result;
+  assert.equal(version,spec.devDependencies.esbuild);result.checks.push({stage,outcome:'matches'});
+  stage='native-bundler-compile';
+  const source='const e=require(process.argv[1]);const r=e.buildSync({stdin:{contents:"export const ready = true;",sourcefile:"preflight.mjs"},bundle:true,format:"esm",platform:"browser",write:false,logLevel:"silent"});if(e.version!==process.argv[2]||r.outputFiles.length!==1||!r.outputFiles[0].contents.length)process.exit(1);process.stdout.write("compiled");';
+  const compiled=checkRun(process.execPath,['-e',source,modulePath,spec.devDependencies.esbuild]);if(compiled===null)return result;
+  assert.equal(compiled,'compiled');
+  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(binary)).digest('hex'),result.binaryDigest);
+  result.checks.push({stage,outcome:'matches'});result.state='ready';
+ }catch{result.checks.push({stage,outcome:'invalid_or_missing'});}
+ return result;
+}
 if(require.main===module){
  if(process.argv.length>2){
   (async()=>{
    const args=process.argv.slice(2),values={};
+   const preflight=args[0]==='--preflight';if(preflight)args.shift();
    assert.ok(args.length%2===0,'Expected --verify-live <origin> --output <candidate> [--receipt <private-file>]');
-   for(let i=0;i<args.length;i+=2){assert.ok(['--verify-live','--output','--receipt'].includes(args[i])&&!Object.hasOwn(values,args[i]),'Unknown or duplicate publication argument');values[args[i]]=args[i+1];}
-   assert.ok(values['--verify-live']&&values['--output'],'Expected live origin and exact prepared output');
+   for(let i=0;i<args.length;i+=2){assert.ok((preflight?['--receipt','--toolchain-dir']:['--verify-live','--output','--receipt']).includes(args[i])&&!Object.hasOwn(values,args[i]),'Unknown or duplicate publication argument');values[args[i]]=args[i+1];}
+   assert.ok(preflight||values['--verify-live']&&values['--output'],'Expected live origin and exact prepared output');
    const receipt=values['--receipt']?receiptTarget(values['--receipt']):null;
-   const result=await verifyPublication({url:values['--verify-live'],output:values['--output']});
+   const result=preflight?preflightToolchain({...(values['--toolchain-dir']?{directory:values['--toolchain-dir']}:{})}):await verifyPublication({url:values['--verify-live'],output:values['--output']});
    if(receipt)fs.writeFileSync(receipt,JSON.stringify(result,null,2)+'\n',{mode:0o600,flag:'wx'});
-   console.log(JSON.stringify(result));if(result.state!=='live_verified')process.exitCode=1;
-  })().catch(()=>{console.error('Publication verification blocked by invalid candidate or arguments. No remote writes performed.');process.exitCode=1;});
+   console.log(JSON.stringify(result));if(result.state!==(preflight?'ready':'live_verified'))process.exitCode=1;
+  })().catch(()=>{console.error('Release check did not complete. Check arguments, candidate files and private receipt destination. No remote writes performed.');process.exitCode=1;});
  }else{
  let stage='checking feed configuration';
  const started=performance.now();let stageStarted=started;
@@ -236,4 +289,4 @@ if(require.main===module){
  });
  }
 }
-module.exports={load,write,build,validateTrip,verifyPublication};
+module.exports={load,write,build,validateTrip,verifyPublication,preflightToolchain};
