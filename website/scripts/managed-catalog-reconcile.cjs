@@ -44,14 +44,22 @@ function describeManagedReconciliation(beforeRuntime,afterRuntime,currentHead,{t
  const before=snapshot(beforeRuntime),after=snapshot(afterRuntime),current=snapshot(currentHead);const p=prepared(before,after,current,trip);
  return {v:1,trip,beforeRuntimeDigest:digest(before),afterRuntimeDigest:digest(after),currentPayloadDigest:digest(current.payload),delta:delta(before,after),managedDelta:p.managedDelta};
 }
-function reconcileManagedCatalog(beforeRuntime,afterRuntime,currentHead,{trip,review}={}){
+function reconcileManagedCatalog(beforeRuntime,afterRuntime,currentHead,{trip,review,checklistSourceReview}={}){
  const before=snapshot(beforeRuntime),after=snapshot(afterRuntime),current=snapshot(currentHead),approved=snapshot(review),p=prepared(before,after,current,trip);
  exact(approved,['v','trip','beforeRuntimeDigest','afterRuntimeDigest','currentPayloadDigest','delta','managedDelta','evidenceDigest','reviewDigest']);for(const key of ['evidenceDigest','reviewDigest'])assert.match(approved[key]??'',/^[a-f0-9]{64}$/,'Independent review/evidence digest required');
  const description=describeManagedReconciliation(before,after,current,{trip});for(const[key,value]of Object.entries(description))assert.deepEqual(approved[key],value,'Exact reviewed reconciliation differs: '+key);
  // Epochs and financial/booking projections have separate authority contracts.
  const epochs=(v,path='')=>v&&typeof v==='object'?Object.entries(v).flatMap(([k,x])=>k==='resultsEpoch'?[{path:path+'/'+k,value:x}]:epochs(x,path+'/'+k)):[];
  assert.deepEqual(epochs(before),epochs(after),'Result epochs changed');assert.deepEqual(epochs(current.payload.runtime),epochs(after),'Current result epochs changed');
- for(const key of ['finances','bookings','bookingChecklist','stays','weather','weatherHistory'])assert.deepEqual(after.sections[key],before.sections[key],'Protected section requires separate owner intake: '+key);
+ for(const key of ['finances','bookings','stays','weather','weatherHistory'])assert.deepEqual(after.sections[key],before.sections[key],'Protected section requires separate owner intake: '+key);
+ // Only the source-owned PUBLIC checklist projection can use this exact,
+ // separately reviewed binding. It does not permit actual booking/stay changes.
+ const checklistChanged=!same(before.sections.bookingChecklist,after.sections.bookingChecklist);
+ if(checklistChanged||checklistSourceReview!==undefined){
+  const bound=snapshot(checklistSourceReview);exact(bound,['v','trip','beforeChecklistDigest','afterChecklistDigest','reviewDigest']);assert.equal(bound.v,1);assert.equal(bound.trip,trip);
+  assert.equal(bound.beforeChecklistDigest,digest(before.sections.bookingChecklist??null),'Checklist source before differs');assert.equal(bound.afterChecklistDigest,digest(after.sections.bookingChecklist??null),'Checklist source after differs');assert.match(bound.reviewDigest??'',/^[a-f0-9]{64}$/,'Scoped checklist review required');
+ }
+
  const b=new Map(p.b.bundle.records.map(r=>[r.id,r])),a=new Map(p.a.bundle.records.map(r=>[r.id,r])),c=new Map(current.payload.bundle.records.map(r=>[r.id,r]));
  const source=merge(p.b.source,p.a.source,extract(current.payload.runtime,{trip,generatedTranslations:translationPointers(current.payload.runtime,p.translated)}).source),chosen=[];
  for(const id of new Set([...b.keys(),...a.keys(),...c.keys()])){
@@ -71,6 +79,6 @@ function reconcileManagedCatalog(beforeRuntime,afterRuntime,currentHead,{trip,re
  const payload={v:1,trip,source:{revision:previous.source.revision+(previous.source.digest!==final.bundle.sourceDigest?1:0),digest:final.bundle.sourceDigest},managed:{revision:previous.managed.revision+(previous.managed.digest!==final.bundle.manifestDigest?1:0),digest:final.bundle.manifestDigest},bundle:final.bundle,runtime:source};
  for(const component of [payload.source,payload.managed])assert(Number.isSafeInteger(component.revision)&&component.revision>=0&&component.revision<Number.MAX_SAFE_INTEGER,'Managed revision overflow');
  verifyManagedRuntime(source,{trip,source:payload.source,managed:payload.managed,bundle:payload.bundle},p.options);
- return {payload,expected:{revision:current.revision,sourceRevision:previous.source.revision,managedRevision:previous.managed.revision},preservedMode:current.mode,reviewDigest:approved.reviewDigest,generatedTranslations,delta:delta(current.payload.runtime,source)};
+ return {payload,expected:{revision:current.revision,sourceRevision:previous.source.revision,managedRevision:previous.managed.revision},preservedMode:current.mode,reviewDigest:approved.reviewDigest,generatedTranslations,...(checklistSourceReview===undefined?{}:{checklistSourceReviewDigest:digest(checklistSourceReview)}),delta:delta(current.payload.runtime,source)};
 }
 module.exports={describeManagedReconciliation,reconcileManagedCatalog};
