@@ -168,6 +168,59 @@ function testDiffs() {
   assert.ok(!serialized.includes('TEST01') && !serialized.includes('ticket.pdf') && !serialized.includes('Example Museum'));
 }
 
+function testDistinctExplicitReplacementIdentities() {
+  const cases = [
+    { name: 'same-name stops', prepare(before, after) {
+      for (const value of [before, after]) for (const stop of value.trips.example.days[0].stops) stop.title = 'Same visit';
+      after.trips.example.days[0].stops.forEach((stop, index) => { stop.id = 'replacement-' + index; });
+    }, types: ['stop'] },
+    { name: 'quiz questions and theme memberships', prepare(before, after) {
+      for (const value of [before, after]) value.trips.example.sections.overview = { quiz: {
+        id: 'synthetic-bank', questions: ['first', 'second'].map(id => ({ id, prompt: ['Same topic', '相同主题'], answer: 0 })),
+        themes: [{ id: 'synthetic-theme', questionIds: ['first', 'second'] }]
+      } };
+      after.trips.example.sections.overview.quiz.questions.forEach((question, index) => { question.id = 'replacement-' + index; });
+      after.trips.example.sections.overview.quiz.themes[0].questionIds = ['replacement-0', 'replacement-1'];
+    }, types: ['quiz-question', 'quiz-theme-question'] },
+    { name: 'schedule states', prepare(before, after) {
+      for (const value of [before, after]) value.trips.example.sections.route['2099-01-01'] = { stops:
+        value.trips.example.days[0].stops.map(stop => ({ sourceId: stop.id, scheduleState: { originDate: '2099-01-01', skipped: false } })) };
+      after.trips.example.days[0].stops.forEach((stop, index) => { stop.id = 'replacement-' + index; });
+      after.trips.example.sections.route['2099-01-01'].stops.forEach((stop, index) => { stop.sourceId = 'replacement-' + index; });
+    }, types: ['stop', 'schedule-state'] }
+  ];
+  for (const scenario of cases) {
+    const before = dataset(), after = clone(before); scenario.prepare(before, after);
+    const report = compareItineraries(before, after);
+    assert.deepEqual(report.conflicts, [], scenario.name + ': distinct explicit IDs are never ambiguous legacy matches');
+    for (const type of scenario.types) {
+      const changes = report.changes.filter(change => change.entityType === type);
+      assert.equal(changes.filter(change => change.kind === 'removed' && change.destructive).length, 2, scenario.name);
+      assert.equal(changes.filter(change => change.kind === 'added').length, 2, scenario.name);
+      assert.ok(changes.every(change => ['removed', 'added'].includes(change.kind)), 'Distinct IDs must not be paired by name or content');
+    }
+    assert.throws(() => enforcePreservation(report), /Unapproved itinerary/);
+    const approval = { beforeDigest: report.beforeDigest, afterDigest: report.afterDigest,
+      approvedBy: 'Synthetic reviewer', approvedAt: '2099-01-01T00:00:00.000Z',
+      changes: report.changes.filter(change => change.destructive).map(change => ({ id: change.id, reason: 'Explicit synthetic replacement approval.' })) };
+    assert.equal(enforcePreservation(report, approval), report);
+    assert.throws(() => enforcePreservation(report, { ...approval, afterDigest: 'stale' }), /Unapproved itinerary/);
+    assert.throws(() => enforcePreservation(report, { ...approval, changes: approval.changes.slice(1) }), /Missing explicit approval/);
+  }
+  // A single missing identity still leaves the whole unmatched name group ambiguous.
+  const before = dataset();
+  before.trips.example.days[0].stops.forEach(stop => { stop.title = 'Same visit'; });
+  delete before.trips.example.days[0].stops[0].id;
+  const after = clone(before);
+  after.trips.example.days[0].stops.forEach((stop, index) => { stop.id = 'replacement-' + index; stop.note = 'Different synthetic details.'; });
+  const report = compareItineraries(before, after);
+  assert.ok(report.conflicts.some(conflict => conflict.entityType === 'stop'));
+  assert.throws(() => enforcePreservation(report, { beforeDigest: report.beforeDigest, afterDigest: report.afterDigest,
+    approvedBy: 'Synthetic reviewer', approvedAt: '2099-01-01T00:00:00.000Z',
+    changes: report.changes.filter(change => change.destructive).map(change => ({ id: change.id, reason: 'Cannot resolve missing identity.' })) }), /ambiguous legacy/);
+}
+testDistinctExplicitReplacementIdentities();
+
 function testGuideLabels() {
   const before = dataset();
   before.trips.example.sections.route['2099-01-01'] = { stops: [{ sourceOrder: 1, guide: {

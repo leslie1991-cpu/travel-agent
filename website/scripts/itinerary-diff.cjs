@@ -273,7 +273,9 @@ function compareItineraries(before, after) {
     oldItems = oldItems.filter(item => remainingBefore.has(item));
     if (oldItems.length === 1 && newItems.length === 1 && (!oldItems[0].id || !newItems[0].id)) {
       match(oldItems[0], newItems[0]);
-    } else if (oldItems.length > 1 && newItems.length) {
+    } else if (oldItems.length > 1 && newItems.length &&
+        (oldItems.some(item => !item.id) || newItems.some(item => !item.id))) {
+      // Distinct explicit IDs are replacements, not an ambiguous legacy match.
       conflicts.push({ trip: oldItems[0].trip, entityType: oldItems[0].type,
         identity: digest(group), reason: 'Ambiguous legacy identity; add stable IDs before changing these records.' });
     }
