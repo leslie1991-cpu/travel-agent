@@ -61,6 +61,7 @@ function renderer(functions, additions = {}, language = 'en') {
     URL, URLSearchParams, AbortSignal,
     tripData: { sections: { route: {}, arrival: {} }, images: {} },
     registryAuthorityReady: () => true, // This partial-function VM receives prepared renderer data.
+    appManagedEndpoint: () => '', // Legacy authority unless a journey explicitly selects native runtime.
     localDate: '2099-01-01',
     activeTrip: { timezone: 'Asia/Tokyo' },
     ...additions
