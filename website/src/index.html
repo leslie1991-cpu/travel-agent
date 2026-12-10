@@ -3259,10 +3259,13 @@ function hotelEndpoint(day){
  if(index<0)return '';
  const label=overnightLabel(index,{showAmenities:true});
  const config=tripData.sections.arrival?.[day.date]??tripData.sections.route?.[day.date];
- const arrival=config?.localDraft?undefined:(config?.journey??[]).filter(group=>group.placement==='end').at(-1)?.suggestedArrival;
+ const end=(config?.journey??[]).filter(group=>group.placement==='end').at(-1);
+ const arrival=config?.localDraft?undefined:end?.suggestedArrival;
+ const unknownArrival=!config?.localDraft&&config?.scheduleAdjusted===true&&end&&arrival===undefined;
  const card=stayWidget(day,label);
  return label?'<div class="hotel-endpoint">'+timelineMarker('bed')+
-  timelineTime(arrival,local('Estimated hotel arrival','预计抵达酒店'))+card+'</div>':'';
+  timelineTime(arrival,local('Estimated hotel arrival','预计抵达酒店'))+
+  (unknownArrival?'<p class="flight-missing">'+local('Hotel arrival time missing · confirm return travel','抵达酒店时间缺失 · 请确认返程交通')+'</p>':'')+card+'</div>':'';
 }
 const hourlyHistoryCache=new Map();
 function historicalHours(day,place){

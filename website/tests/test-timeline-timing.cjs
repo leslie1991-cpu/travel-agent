@@ -59,6 +59,16 @@ for (const mutate of [
   const trip = fixture(); mutate(trip); assert.throws(() => validate(trip));
   assert.throws(() => projectExport({ trips: { example: trip } }), 'Export also enforces completeness before filtering');
 }
+// Revised travel plans may explain an unknown hotel arrival instead of inventing a clock.
+{
+ const trip=fixture(),route=trip.sections.route[date],end=route.journey.at(-1);
+ route.scheduleAdjusted=true;delete end.suggestedArrival;
+ assert.throws(()=>validate(trip),/unknownArrivalNote/,'Adjusted plans need a bilingual explanation');
+ end.note=['Departure follows dinner; hotel arrival depends on the unverified return journey.','晚餐后出发；酒店抵达时间取决于未核实的返程交通。'];
+ const before=JSON.stringify(trip);validate(trip);assert.equal(JSON.stringify(trip),before);
+ for(const invalid of [null,'','late','25:00']){end.suggestedArrival=invalid;assert.throws(()=>validate(trip),'Supplied arrival clocks remain strict');}
+ delete end.suggestedArrival;delete end.suggestedStart;assert.throws(()=>validate(trip),'Unknown arrival never removes the departure anchor');
+}
 // Final departure needs lunch but no invented dinner, hotel or home transfer.
 const departure = fixture(); departure.days[0].lodging = '';
 departure.sections.route[date].stops[1].meal = 'lunch';

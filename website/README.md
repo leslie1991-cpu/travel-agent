@@ -351,6 +351,10 @@ days or add another hotel card. Both fields reuse the activity time-pill style,
 with bilingual suggested/estimated labels. Unknown fields and invalid times
 remain rejected. No clock time is inferred from leg durations, check-in hours or
 generic “Evening” text. Missing values remain absent and need source planning.
+A revised route (`scheduleAdjusted: true`) may omit the final arrival clock when
+the return journey retains its departure clock and a bilingual explanation. The
+hotel endpoint then displays a missing-arrival notice. Ordinary planned days
+still require an arrival clock; supplied clocks and meal chronology remain strict.
 Append these definitions to the shared Website Schema and verify the append
 before release; that workbook is currently inaccessible to this session.
 

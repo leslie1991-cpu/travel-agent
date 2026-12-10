@@ -692,6 +692,14 @@ function timelineTiming(trip, label) {
     const events = [], meals = new Set(), mealPaths=[],ids = new Set();let activeLane=null;
     const add = (start, where, minutes = 0) => { clock(start, where); events.push([clockMinutes(start), where, minutes,activeLane]); };
     const groups = placement => (route.journey ?? []).filter(g => g.placement === placement);
+    const hotelArrival = (end, where) => {
+      // Revised plans may retain an untimed return, with an explicit bilingual explanation.
+      // Missing clocks on ordinary planned days still fail, as do malformed supplied clocks.
+      if (end.suggestedArrival === undefined && route.scheduleAdjusted === true) {
+        pair(end.note, where + '.unknownArrivalNote');
+        clock(end.suggestedStart, where + '.departure');
+      } else clock(end.suggestedArrival, where);
+    };
     const addMeal = meal => {
       assert.ok(!ids.has(meal.id), 'Duplicate meal ID: ' + at + '/' + meal.id); ids.add(meal.id);
       timing(meal.timing, at + '/' + meal.id); meals.add(meal.kind);mealPaths.push([meal.kind,activeLane]); add(meal.timing.start, at + '/' + meal.id, meal.timing.minutes);
@@ -756,14 +764,14 @@ function timelineTiming(trip, label) {
       assert.ok(meals.has('dinner'), 'Missing planned dinner: ' + at);
       const end = groups('end').at(-1);
       assert.ok(end, 'Missing hotel return: ' + at);
-      clock(end.suggestedArrival,at+'.hotelArrival');
+      hotelArrival(end,at+'.hotelArrival');
     } else assert.equal(dayIndex, trip.days.length - 1, 'Only the departure day may omit the hotel endpoint: ' + at);
     assert.ok((route.journey ?? []).length, 'Missing start journey: ' + at);
     assert.equal(journeyIds.size, route.journey.length, 'Unrendered journey anchor: ' + at);
     const lanes=[...new Set(events.map(event=>event[3]).filter(Boolean))];
     for(const lane of lanes.length?lanes:[null]){
       for(const kind of day.lodging?['lunch','dinner']:['lunch'])assert.ok(mealPaths.some(([meal,group])=>meal===kind&&(!group||group===lane)),'Missing parallel-branch meal: '+at);
-      if(day.lodging){const end=groups('end').filter(g=>!g.parallelGroup||g.parallelGroup===lane).at(-1);assert.ok(end,'Missing parallel-branch hotel return: '+at);clock(end.suggestedArrival,at+'.branchHotelArrival');}
+      if(day.lodging){const end=groups('end').filter(g=>!g.parallelGroup||g.parallelGroup===lane).at(-1);assert.ok(end,'Missing parallel-branch hotel return: '+at);hotelArrival(end,at+'.branchHotelArrival');}
       const path=events.filter(event=>!event[3]||event[3]===lane);
       for(let i=1;i<path.length;i++)assert.ok(path[i][0]>=path[i-1][0]+path[i-1][2],'Timeline overlaps or is out of order: '+path[i][1]);
     }

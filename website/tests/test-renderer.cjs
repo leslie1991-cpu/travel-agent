@@ -1613,6 +1613,17 @@ function checkHotelTimelineEndpoint() {
     assert.match(timed, /data-timeline-icon="bed"/);
     assert.equal((timed.match(/class="day-overnight stay-widget"/g) ?? []).length, 1);
   }
+  ctx.tripData.sections.route[day.date]={scheduleAdjusted:true,journey:[{placement:'end',suggestedStart:'20:30',note:['Arrival unverified.','抵达时间未核实。']}]};
+  for(const language of ['en','zh-Hans']){
+    ctx.document.documentElement.lang=language;
+    const unknown=ctx.hotelEndpoint(day);
+    assert.match(unknown,language==='en'?/Hotel arrival time missing/:/抵达酒店时间缺失/);
+    assert.doesNotMatch(unknown,/datetime=|20:30/,'A departure clock never becomes a hotel arrival');
+    assert.equal((unknown.match(/class="day-overnight stay-widget"/g)??[]).length,1,'Unknown arrival keeps the full hotel endpoint');
+    ctx.tripData.sections.route[day.date].localDraft=true;
+    assert.doesNotMatch(ctx.hotelEndpoint(day),/arrival time missing|抵达酒店时间缺失/,'Local drafts do not expose retained source timing as current');
+    delete ctx.tripData.sections.route[day.date].localDraft;
+  }
   ctx.document.documentElement.lang = 'en';
   const arrival = ctx.airportTransfer({ start: 'Airport', end: 'Example Hotel', legs: [], note: 'Arrival note.' }, day);
   assert.equal((arrival.match(/Example Hotel/g) ?? []).length, 1, 'Move the existing stay widget to the arrival endpoint without a duplicate hotel label');
