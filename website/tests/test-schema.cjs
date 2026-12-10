@@ -11,6 +11,12 @@ const pair = ['Example', '示例'];
 const date = '2099-01-01';
 const allowedDates = new Set([date]);
 
+// Prepared flight separators and numeric/named terminal labels remain source-owned.
+for(const route of ['Origin → Destination','Origin -> Destination','起点飞往终点','起点飞终点'])schema.flightRoute(route,'synthetic flight');
+for(const route of [undefined,null,0,'','Origin Destination','Origin →','→ Destination','Origin -> ','起点飞往','飞终点','A → B → C','A -> B飞C','A飞往B飞C','A → -> B'])assert.throws(()=>schema.flightRoute(route,'invalid synthetic flight'));
+for(const terminal of ['1','12','1A','International Terminal','国际航站楼','Terminal 2 (International)','T1'])schema.flightTerminal(terminal,'synthetic terminal');
+for(const terminal of [undefined,null,0,'','0','01','1a',' International Terminal','International Terminal ','Named\nTerminal','<script>','Terminal"','https://example.org','x'.repeat(81)])assert.throws(()=>schema.flightTerminal(terminal,'invalid synthetic terminal'));
+
 // Advice has no mandatory categories or quota; each supplied tip stays bilingual.
 {
   schema.recommendation(undefined, 'synthetic/recommendation');

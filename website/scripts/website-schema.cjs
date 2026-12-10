@@ -133,6 +133,18 @@ function url(value, label) {
   assert.ok(present(value) && protocol === 'https:', 'Expected HTTPS link: ' + label);
 }
 
+// Flight routes use the same prepared separators as the shared heading renderer.
+function flightRoute(value,label){
+ assert.ok(typeof value==='string','Expected flight route text: '+label);
+ const endpoints=value.split(/\s*(?:→|->|飞往|飞)\s*/);
+ assert.ok(endpoints.length===2&&endpoints.every(part=>part.trim()),'Expected exactly two flight endpoints: '+label);
+}
+function flightTerminal(value,label){
+ assert.ok(typeof value==='string'&&value.length<=80&&value===value.trim()&&
+  (/^[1-9]\d*[A-Z]?$/.test(value)||/^\p{L}[\p{L}\p{M}\p{N} .()（）&/-]*$/u.test(value)),
+  'Invalid departure terminal: '+label);
+}
+
 function date(value, label) {
   assert.ok(present(value) && simpleDate.test(value) && Number.isFinite(Date.parse(value)) &&
     new Date(value).toISOString().slice(0, 10) === value, 'Expected valid YYYY-MM-DD date: ' + label);
@@ -624,7 +636,7 @@ function planning(value, label) {
   }
 }
 
-module.exports = { artwork, bookingChecklist, cityGuide, date, guide, pair, present, planning, recommendation, sectionKeys, shapes, url, walking, walkingPlan };
+module.exports = { artwork, bookingChecklist, cityGuide, date, flightRoute, flightTerminal, guide, pair, present, planning, recommendation, sectionKeys, shapes, url, walking, walkingPlan };
 
 // Additive transport groups are anchored to original source orders, never new stop indices.
 function journey(groups, label, sourceCount, provider = 'google') {

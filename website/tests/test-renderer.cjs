@@ -881,6 +881,16 @@ function checkFlightFinanceAndJourneys() {
     const headingBefore=JSON.stringify(headingFixture);
     assert.equal(ctx.flightHeading(headingFixture),lang==='en'?'XY101 · Origin (T1) → Destination (T2)':'XY101 · 起点 (T1) → 终点 (T2)');
     assert.equal(ctx.flightHeading({...headingFixture,route:'Origin → Destination',routeZh:'起点飞终点',departureTerminal:'3'}),lang==='en'?'XY101 · Origin (T3) → Destination':'XY101 · 起点 (T3) → 终点');
+    for(const departureTerminal of ['1A','International Terminal','国际航站楼']){
+     const named={number:'XY101',route:'Origin -> Destination (T2)',routeZh:'起点飞往终点（T2）',departureTerminal},before=JSON.stringify(named),label=departureTerminal==='1A'?'T1A':departureTerminal;
+     assert.equal(ctx.flightHeading(named),lang==='en'?'XY101 · Origin ('+label+') → Destination (T2)':'XY101 · 起点 ('+label+') → 终点 (T2)');
+     assert.doesNotMatch(ctx.flightHeading(named),/TInternational|T国际/);assert.equal(JSON.stringify(named),before);
+     const headingContext=renderer(['flightCards','flightPassenger','flightCabin','flightHeading','flightTime','formatTimes','lineIcon','externalUrl'],{tripData:{sections:{bookings:{flights:[{...flight,...named}]}}},panel:{addEventListener(){}},documentLink:()=>''},lang);
+     const headingMarkup=headingContext.flightCards();assert.ok(headingMarkup.includes(ctx.flightHeading(named)),'Shared flight disclosure exposes the full named terminal in its readable heading');assert.doesNotMatch(headingMarkup,/TInternational|T国际/);
+
+     const existing={...named,route:'Origin ('+label+') -> Destination',routeZh:'起点（'+label+'）飞往终点'};
+     assert.equal(ctx.flightRoute(existing).split(label).length-1,1,'Recorded terminal already beside origin appears once');
+    }
     assert.equal(JSON.stringify(headingFixture),headingBefore,'Heading formatting preserves prepared flight data');
     assert.match(cards, /<details class="travel-doc flight-card">/);
     assert.doesNotMatch(cards, /<details[^>]*\bopen/);

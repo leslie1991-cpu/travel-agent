@@ -1211,11 +1211,14 @@ function hotelCard(hotel){
 function flightRoute(flight){
  const route=String(bilingual(flight.route,flight.routeZh)??'');
  const parts=route.split(/\s*(?:→|->|飞往|飞)\s*/);
- const normalize=value=>value.trim().replace(/\s*[（(]\s*T\s*(\d+)\s*[）)]/gi,' (T$1)');
+ const normalize=value=>value.trim().replace(/\s*[（(]\s*T\s*(\d+[A-Z]?)\s*[）)]/gi,' (T$1)');
  let heading=normalize(route);
  if(parts.length===2&&parts.every(part=>part.trim())){
   const [origin,destination]=parts.map(normalize);
-  const terminal=flight.departureTerminal&&!/\(T\d+\)/i.test(origin)?' (T'+flight.departureTerminal+')':'';
+  const recorded=String(flight.departureTerminal??'').trim(),numeric=/^[1-9]\d*[A-Z]?$/.test(recorded);
+  const terminalLabel=numeric?'T'+recorded:recorded;
+  const hasTerminal=/\(T\d+[A-Z]?\)/i.test(origin)||!numeric&&recorded&&origin.toLocaleLowerCase().includes(terminalLabel.toLocaleLowerCase());
+  const terminal=recorded&&!hasTerminal?' ('+terminalLabel+')':'';
   heading=origin+terminal+' → '+destination;
  }
  return heading;

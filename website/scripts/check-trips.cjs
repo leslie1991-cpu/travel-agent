@@ -328,11 +328,9 @@ for (const { key, href, flag } of data.registry) {
     assert.ok(matchesTrip || preTrip || postTrip, 'Flight date/scope does not match the trip: ' + flight.number);
     schema.pair([flight.route, flight.routeZh], key + '/bookings flight route ' + flight.number);
     checkSourceLiteral(flight.number, 'flight number ' + flight.number);
-    if (flight.departureTerminal !== undefined) {
-      assert.match(flight.departureTerminal, /^[1-9]\d*[A-Z]?$/, 'Invalid departure terminal: ' + flight.number);
-      assert.ok(flight.route.includes('→') && (!flight.routeZh || flight.routeZh.includes('→')),
-        'Use an arrow between airports in the flight route: ' + flight.number);
-    }
+    schema.flightRoute(flight.route,key+'/bookings flight route '+flight.number);
+    schema.flightRoute(flight.routeZh,key+'/bookings Chinese flight route '+flight.number);
+    if (flight.departureTerminal !== undefined) schema.flightTerminal(flight.departureTerminal,flight.number);
     const ids = new Set();
     assert.ok(flight.travellers === undefined || Array.isArray(flight.travellers), 'Flight travellers must be an array: ' + flight.number);
     for (const traveller of flight.travellers ?? []) {

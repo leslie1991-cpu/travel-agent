@@ -44,6 +44,11 @@ Every heading uses flight number · departure → arrival in both languages.
 Normalize prepared arrow/Chinese flight separators and terminal punctuation for
 presentation; insert a recorded departure terminal beside the origin only once.
 Preserve destination terminals and original Sheet values; never infer a terminal.
+Prepared routes must contain exactly two nonempty endpoints separated by `→`,
+`->`, `飞往` or `飞` in each language. A recorded numeric terminal (including an
+uppercase letter suffix) renders as T1/T1A; a prepared named terminal renders
+its safe plain-text name without adding a T prefix. Keep names bounded to 80
+characters and never replace source values to satisfy presentation punctuation.
 Omit baggage, fare codes, confirmation status and the word Class. Full names,
 cabin values and metadata remain intact in source. No flight-wide missing-seat
 notice or duplicate booking widget is needed. Use the flight-wide grid and nested
