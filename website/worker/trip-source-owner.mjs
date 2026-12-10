@@ -72,5 +72,42 @@ export function createTripSourceOwner(db,{authorizeOwner,validateEvidence}={}){
    let saved;try{saved=await plan.readback();}catch{throw Error('trip_source_owner_save_unknown');}return await coherent(saved,false);
   }catch(error){const code=String(error?.message);throw Error(/^trip_source_owner_(?:invalid|reserved_provenance|evidence_required|unauthorized|stale|idempotency_conflict|superseded|save_unknown)$/.test(code)?code:code==='trip_source_stale'?'trip_source_owner_stale':code==='trip_source_idempotency_conflict'?'trip_source_owner_idempotency_conflict':'trip_source_owner_invalid');}
  }
- return{commit};
+ async function setMode(input,{context}={}){
+  try{
+   const request=freeze(copy(input));
+   check(exact(request,['v','trip','operationId','expected','mode','evidence','includePublicFlightDetails'])&&request.v===1&&slug(request.trip)&&typeof request.operationId==='string'&&/^[a-z0-9][a-z0-9._:-]{7,127}$/.test(request.operationId)&&['active','paused'].includes(request.mode)&&typeof request.includePublicFlightDetails==='boolean');
+   check(exact(request.expected,['source','catalog','provenance']));const e=request.expected,c=e.catalog,s=e.source,p=e.provenance;
+   check(exact(s,['revision','version','digest','publicDigest'])&&rev(s.revision)&&uuid(s.version)&&hex(s.digest)&&hex(s.publicDigest));catalogExpected(c);check(c!==null&&c.mode!==request.mode&&rev(c.revision+1));
+   check(exact(p,['feedRevision','checkedAt','changedAt'])&&hex(p.feedRevision));for(const k of['checkedAt','changedAt'])check(typeof p[k]==='string'&&Number.isFinite(Date.parse(p[k]))&&new Date(p[k]).toISOString()===p[k]);check(p.changedAt<=p.checkedAt);
+   check(object(request.evidence)&&hex(request.evidence.evidenceDigest)&&hex(request.evidence.reviewDigest),'trip_source_owner_evidence_required');
+   const{trip,operationId}=request,requestDigest=await managedCatalogDigest(request),nextCatalog={...c,mode:request.mode,revision:c.revision+1};
+   async function authorize(phase){check(await authorizeOwner(context,{operation:'set-mode',trip,operationId})===true,'trip_source_owner_unauthorized');check(await validateEvidence(request.evidence,{requestDigest,request,operation:'set-mode',phase})===true,'trip_source_owner_evidence_required');}
+   const matches=(b,wanted)=>b&&same({revision:b.source.revision,version:b.source.version,digest:b.source.digest,publicDigest:b.source.publicDigest},s)&&same(expectedCatalog(b.catalog),wanted)&&same(b.provenance,p);
+   async function snapshot(){try{return await binding.readBindingSnapshot(trip);}catch{throw Error('trip_source_owner_superseded');}}
+   await authorize('before-read');const initial=await snapshot();check(matches(initial,c)||matches(initial,nextCatalog),'trip_source_owner_stale');
+   const currentSource=await source.load(trip),store=createManagedCatalogStore(db,{validateRuntime:(runtime,meta)=>managedTools.verifyManagedRuntime(runtime,meta,{includePublicFlightDetails:request.includePublicFlightDetails})}),currentCatalog=await store.load(trip);
+   check(currentSource&&currentSource.version===s.version&&currentSource.revision===s.revision&&currentSource.digest===s.digest&&currentSource.payload.digests.public===s.publicDigest&&currentCatalog&&same(expectedCatalog(currentCatalog),expectedCatalog(initial.catalog)),'trip_source_owner_superseded');
+   managedTools.verifyManagedRuntime(currentCatalog.payload.runtime,{trip,source:currentCatalog.source,managed:currentCatalog.managed,bundle:currentCatalog.payload.bundle},{includePublicFlightDetails:request.includePublicFlightDetails});
+   const replayed=matches(initial,nextCatalog);
+   if(!replayed){
+    await authorize('immediate-pre-batch');const token=crypto.randomUUID();
+    // Guard the original coherent binding, both heads and approved provenance
+    // before changing mode. Binding replacement participates in this same batch.
+    const guard=db.prepare(`INSERT INTO trip_runtime_guards(token,accepted) SELECT ?,CASE WHEN EXISTS(
+     SELECT 1 FROM trip_runtime_bindings b JOIN trip_source_heads s ON s.trip=b.trip
+     JOIN trip_source_versions sv ON sv.trip=s.trip AND sv.version=s.version
+     JOIN managed_catalog_heads c ON c.trip=b.trip JOIN managed_catalog_versions cv ON cv.trip=c.trip AND cv.version=c.version
+     WHERE b.trip=? AND s.revision=? AND s.version=? AND s.digest=? AND sv.public_digest=?
+     AND b.source_revision=s.revision AND b.source_version=s.version AND b.source_digest=s.digest AND b.source_public_digest=sv.public_digest
+     AND c.revision=? AND c.version=? AND c.mode=? AND cv.checksum=? AND cv.runtime_checksum=? AND cv.source_revision=? AND cv.managed_revision=?
+     AND b.catalog_revision=c.revision AND b.catalog_version=c.version AND b.catalog_checksum=cv.checksum AND b.runtime_checksum=cv.runtime_checksum
+     AND json_extract(b.provenance_json,'$.feedRevision')=? AND json_extract(b.provenance_json,'$.checkedAt')=? AND json_extract(b.provenance_json,'$.changedAt')=?) THEN 1 ELSE 0 END`).bind(token,trip,s.revision,s.version,s.digest,s.publicDigest,c.revision,c.version,c.mode,c.checksum,c.runtimeChecksum,c.sourceRevision,c.managedRevision,p.feedRevision,p.checkedAt,p.changedAt);
+    const next={...currentCatalog,mode:request.mode,revision:nextCatalog.revision},statements=[guard,db.prepare('UPDATE managed_catalog_heads SET mode=?,revision=? WHERE trip=?').bind(request.mode,nextCatalog.revision,trip),...binding.plan(currentSource,next,p),db.prepare('DELETE FROM trip_runtime_guards WHERE token=?').bind(token)];
+    let results;try{results=await db.batch(statements);}catch(error){throw Error(/trip_runtime_cas/.test(String(error?.message))?'trip_source_owner_stale':'trip_source_owner_save_unknown');}check(results?.length===statements.length&&results.every(r=>r?.success===true)&&results[1].meta?.changes===1,'trip_source_owner_save_unknown');
+   }
+   const accepted=await snapshot();check(matches(accepted,nextCatalog),'trip_source_owner_superseded');await authorize('before-final-read');check(same(await snapshot(),accepted),'trip_source_owner_superseded');
+   return{v:1,trip,operationId,requestDigest,replayed,source:sourceMetadata(currentSource),catalog:{...catalogMetadata(currentCatalog),mode:request.mode,revision:nextCatalog.revision},sourceAndCatalogBound:true};
+  }catch(error){const code=String(error?.message);throw Error(/^trip_source_owner_(?:invalid|reserved_provenance|evidence_required|unauthorized|stale|idempotency_conflict|superseded|save_unknown)$/.test(code)?code:'trip_source_owner_invalid');}
+ }
+ return{commit,setMode};
 }

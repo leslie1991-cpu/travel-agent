@@ -121,3 +121,55 @@ Registry, activation and result mutations.
 These checks do not establish a deployed owner transport, installed schemas,
 real-source preservation, live D1 parity or runtime cutover. Those remain release
 owner responsibilities and require fresh source/review and live read-back.
+
+## Bound activation and pause
+
+Use `owner.setMode(request, { context })` instead of calling catalog `setMode`
+then rebinding. A standalone head mode/revision update invalidates the binding.
+The exact mode request is:
+
+```js
+{
+  v: 1, trip, operationId,
+  expected: {
+    source: { revision, version, digest, publicDigest },
+    catalog: { revision, version, checksum, runtimeChecksum,
+               sourceRevision, managedRevision, mode },
+    provenance: { feedRevision, checkedAt, changedAt }
+  },
+  mode: 'active', // or 'paused'; must differ from expected current mode
+  evidence: { evidenceDigest, reviewDigest /* trusted owner proof */ },
+  includePublicFlightDetails: true
+}
+```
+
+Expected source, catalog and provenance must describe the same current bound
+snapshot. This operation never changes source versions, public content, catalog
+payload versions, result ledgers or deployment flags. It validates the existing
+source/catalog payloads and atomically guards the exact original binding, both
+heads and approved provenance, increments the catalog head revision by one,
+changes its mode, and updates the binding in one native batch. Initial
+`prepared -> active` and subsequent `active <-> paused` changes use this path.
+There is no transition back to `prepared`.
+
+Callbacks use operation `set-mode` with the same three evidence phases. The full
+mode request digest binds external approval, including source/catalog versions,
+provenance, target mode and operation ID. Keep immutable approval, intent and ACK
+receipts outside Git. **No D1 mode-operation ledger is created:** operation-ID
+uniqueness and evidence-digest approval are responsibilities of the external owner
+proof validator. This differs from source commit's persisted operation lookup.
+
+If a mode batch loses its acknowledgement, exact-request reconciliation only
+acknowledges the exact next state: original catalog revision plus one, same
+version/checksums, requested mode, same current bound source and original approved
+provenance. It performs no write. Any later/superseding revision or different proof
+fails rather than rewinding or repairing the binding. A final native snapshot
+runs after external evidence validation to reject concurrent changes. A successful
+mode result uses the same metadata-only shape as commit, with the updated catalog
+mode/revision and `replayed` flag.
+
+The 27 synthetic journeys also cover activation/pause coherence without payload
+rewrites, exact-next-state lost-ACK reconciliation, authorization and stale proof,
+rollback at every mode batch stage, superseded retry, prebatch revocation,
+mutation during final authorization, and a same-version mode race before a
+private-only source commit. These remain local checks, not activation evidence.
