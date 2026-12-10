@@ -5,6 +5,8 @@ import {createMockD1} from './helpers/mock-d1.mjs';
 import {createBookingRecords,MAX_BOOKING_BYTES} from '../worker/booking-records.mjs';
 import {createManagedCatalogStore,managedCatalogDigest} from '../worker/managed-catalog.mjs';
 import {createCatalogProvenance} from '../worker/catalog-provenance.mjs';
+import {createRegistryOwner} from '../worker/registry.mjs';
+import {createD1Store} from '../worker/d1-store.mjs';
 const require=createRequire(import.meta.url),booking=require('../scripts/booking-source.cjs'),reader=require('../scripts/workbook-normalized-reader.cjs'),{tripRows}=require('./fixtures/site.cjs'),{digest}=require('../scripts/itinerary-diff.cjs'),managed=require('../scripts/managed-catalog-source.cjs');
 const copy=structuredClone,trip='example',registryDigest='a'.repeat(64),proof={feedRevision:'f'.repeat(64),checkedAt:'2026-12-09T00:00:00.000Z',changedAt:'2026-12-08T00:00:00.000Z'};
 const ce=h=>({revision:h.revision,sourceRevision:h.source.revision,managedRevision:h.managed.revision}),be=h=>({revision:h.revision,digest:h.bookingDigest}),minimal=h=>({v:1,trip,mode:h.mode,revision:h.revision,payload:h.payload});
@@ -12,7 +14,7 @@ const verifyRuntime=(runtime,context)=>managed.verifyManagedRuntime(runtime,cont
 function entity(rows){const families=reader.defaultFamilies(),names=['plan','flights','stays','reading','journeys','guides','cards','context','bookingRecords'],stages=Object.fromEntries(names.map(n=>[n,families[n].prepare(rows,trip)])),{manifest,tables}=reader.prepare(rows,trip,stages);return JSON.parse(JSON.stringify({sourceFormat:'normalized-entity-tables-v1',manifest,tables,sharedProfiles:null,linkedFinance:JSON.parse(rows.find(r=>r[11]==='finances')[12])}));}
 function ctx(source,head=null,catalog=null){return {registry:{trip,revision:4,digest:registryDigest},source:{workbook:'synthetic-workbook',manifestDigest:digest(source.manifest),capturedAt:'2026-12-09T00:00:00.000Z'},expectedHead:head?be(head):null,provenance:{evidenceDigest:digest('evidence'),reviewDigest:digest('review')},managed:{current:catalog?minimal(catalog):null},includePublicFlightDetails:true};}
 function edit(rows,name,fn){const r=rows.find(r=>r[11]===name),v=JSON.parse(r[12]);fn(v);r[12]=JSON.stringify(v);}
-const snapshot=db=>Object.fromEntries(['booking_heads','booking_versions','booking_chunks','booking_guards','managed_catalog_heads','managed_catalog_versions','managed_catalog_chunks','managed_catalog_provenance','managed_catalog_guards','registry_head','registry_snapshots','app_state_heads'].map(t=>[t,db.sqlite.prepare('SELECT * FROM '+t+' ORDER BY rowid').all().map(r=>({...r}))]));
+const snapshot=db=>Object.fromEntries(['booking_heads','booking_versions','booking_chunks','booking_guards','managed_catalog_heads','managed_catalog_versions','managed_catalog_chunks','managed_catalog_provenance','managed_catalog_guards','registry_head','registry_snapshots','app_state_heads','app_state_chunks','app_state_guards'].map(t=>[t,db.sqlite.prepare('SELECT * FROM '+t+' ORDER BY rowid').all().map(r=>({...r}))]));
 let passed=0;
 async function run(name,fn){
  const db=createMockD1();for(const f of ['0003_managed_catalog.sql','0007_registry.sql','0009_catalog_provenance.sql','0010_bookings.sql'])db.sqlite.exec(readFileSync(new URL('../worker/migrations/'+f,import.meta.url),'utf8'));
@@ -141,5 +143,46 @@ await run('active cold reads require neither Google nor writes and freeze return
 await run('corruption/missing chunks fail closed and revisions never prune accepted private evidence',async h=>{
  await h.store.commit(h.packet,{provenance:proof});for(let i=0;i<3;i++){const packet=await h.prepare(rows=>edit(rows,'bookings',b=>b.hotel.paymentMethod='Private evidence '+i));await h.store.commit(packet,{provenance:proof});}assert.equal(h.db.sqlite.prepare('SELECT COUNT(*) n FROM booking_versions').get().n,4);
  h.db.sqlite.exec("UPDATE booking_chunks SET data='corrupt' WHERE version=(SELECT version FROM booking_heads) AND position=0");await assert.rejects(()=>h.store.load(trip),/booking_unavailable/);h.db.sqlite.exec('DELETE FROM booking_chunks WHERE version=(SELECT version FROM booking_heads)');await assert.rejects(()=>h.store.load(trip),/booking_unavailable/);
+});
+// Real archived/indexed Registry fixture for the actual later-unrelated-revision
+// activation journey. All data are synthetic; no production packets are used.
+async function laterRegistryRun(name,fn,mutateArchive=null){
+ const db=createMockD1();for(const f of ['0003_managed_catalog.sql','0007_registry.sql','0009_catalog_provenance.sql','0010_bookings.sql'])db.sqlite.exec(readFileSync(new URL('../worker/migrations/'+f,import.meta.url),'utf8'));
+ try{
+  const rf=require('./test-registry-owner-updates.cjs'),rs=require('../scripts/managed-registry-source.cjs'),updates=require('../scripts/registry-owner-updates.cjs'),archive=rf.fixture(),source=entity(tripRows(0)),pin=digest(source.manifest);
+  for(const part of ['values','formulas']){const route=archive.registry[part].valueRanges.find(r=>r.range.includes("'Service routes'")).values[1];route[4]=pin;route[10]='Reviewed';}
+  archive.participants.example.manifestDigest=pin;archive.participants.example.reviewedBasePin=pin;
+  const parent=rs.prepareRegistrySnapshot(archive),owner=createRegistryOwner(db,{authorizeOwner:async()=>true,validateSnapshot:rs.verifyRegistrySnapshot});await owner.prepare(parent,{expectedRevision:null});await owner.transition({from:'prepared',to:'active',expectedRevision:0});
+  const context={...ctx(source),registry:{trip,revision:1,digest:parent.source.digest},source:{...ctx(source).source,workbook:parent.projection.routes[0].workbook}},catalog=createManagedCatalogStore(db,{validateRuntime:verifyRuntime});let ch=await catalog.commit(trip,null,booking.prepare(source,context).public.managed);ch=await catalog.setMode(trip,ce(ch),'active');context.managed.current=minimal(ch);
+  await createCatalogProvenance(db,{authorizeOwner:async()=>true,validateEvidence:async()=>true}).bind(trip,{catalogRevision:ch.revision,version:ch.version,runtimeChecksum:ch.runtimeChecksum,sourceRevision:ch.source.revision,sourceDigest:ch.source.digest,managedRevision:ch.managed.revision,managedDigest:ch.managed.digest,registryRevision:1,provenanceRevision:null},proof);
+  const hooks={authorizeOwner:async()=>true,validateEvidence:async()=>true,validatePacket:(p,s,c)=>booking.verify(p,s,c),loadSource:async()=>({sourcePacket:source,context}),validateRuntime:verifyRuntime,validateActivation:async()=>true},store=createBookingRecords(db,hooks),packet=booking.prepare(source,context),saved=await store.commit(packet,{provenance:proof});
+  const intent=rf.makeIntent(parent,{attempt:'synthetic-unrelated-new-trip',workbook:'synthetic_new_workbook',spec:{slug:'unrelated',code:'OTHER',name:'Other trip',nameZh:'其他旅行',start:'2027-01-01',end:'2027-01-03',timezone:'Asia/Singapore',flag:'',participants:['alex']},newUsers:[]});let next=updates.appendNewTripDraft(parent,intent,{verifiedAt:proof.checkedAt}).snapshot;if(mutateArchive){const changed=copy(archive);mutateArchive(changed);next=rs.prepareRegistrySnapshot(changed);}await owner.commit(next,{expectedRevision:1});
+  await fn({db,store,hooks,saved,packet,parent,next,owner,catalog,archive,rs,source});passed++;
+ }catch(e){e.message=name+': '+e.message;throw e;}finally{db.close();}
+}
+await laterRegistryRun('later unrelated Registry revision activates without altering private packets/results/provenance; retry and CAS remain exact',async h=>{
+ for(const scope of ['expenses','quiz','votes-lunch','votes-dinner'])await createD1Store(h.db).commit(scope,trip,null,{v:1,resultsEpoch:3,resetEpoch:7,rows:[{id:'synthetic-retained-'+scope,value:1}]});
+ const before=snapshot(h.db),saved=await h.store.setMode(trip,be(h.saved),'active',{evidence:{}}),after=snapshot(h.db);assert.equal(saved.mode,'active');assert.equal(saved.revision,1);assert.deepEqual(saved.packet,h.packet);
+ for(const table of Object.keys(before).filter(t=>t!=='booking_heads'))assert.deepEqual(after[table],before[table],table);
+ const n=h.db.batches.length;assert.equal((await h.store.setMode(trip,be(saved),'active',{evidence:{}})).revision,1);assert.equal(h.db.batches.length,n);await assert.rejects(h.store.setMode(trip,be(h.saved),'active',{evidence:{}}),/booking_stale/);assert.equal(h.db.batches.length,n);
+ const paused=await h.store.setMode(trip,be(saved),'paused',{evidence:{}});assert.equal(paused.mode,'paused');assert.deepEqual(paused.packet,h.packet);
+});
+function changeTripDependency(archive,kind){
+ if(kind==='route')for(const part of ['values','formulas'])archive.registry[part].valueRanges.find(r=>r.range.includes("'Service routes'")).values[1][4]='9'.repeat(64);
+ if(kind==='route')archive.participants.example.manifestDigest=archive.participants.example.reviewedBasePin='9'.repeat(64);
+ if(kind==='profile')for(const part of ['values','formulas'])archive.registry[part].valueRanges.find(r=>r.range.includes("'Users'")).values[1][1]='Changed profile';
+ if(kind==='membership')archive.participants.example.rows[1][2]='planned';
+ if(kind==='trip'){for(const part of ['values','formulas'])archive.registry[part].valueRanges.find(r=>r.range.includes("'Trips'")).values[1][1]='Changed trip';archive.registry.values.valueRanges.find(r=>r.range.includes("'Trip Registry'")).values[1][2]='Changed trip';}
+}
+for(const kind of ['route','profile','membership','trip'])await laterRegistryRun('later Registry '+kind+' change cannot be called unrelated',async h=>{
+ // Original evidence remains retained; both snapshots are valid. Only the
+ // target-trip dependency comparison may reject this related change.
+ const before=snapshot(h.db),n=h.db.batches.length;await assert.rejects(h.store.setMode(trip,be(h.saved),'active',{evidence:{}}),/^Error: booking_activation_required$/);assert.equal(h.db.batches.length,n);assert.deepEqual(snapshot(h.db),before);
+},archive=>changeTripDependency(archive,kind));
+for(const sql of ["UPDATE registry_head SET revision=revision+1","UPDATE registry_records SET data_json='corrupt' WHERE kind='route'","UPDATE registry_memberships SET data_json='corrupt'",'UPDATE managed_catalog_heads SET revision=revision+1',"UPDATE managed_catalog_provenance SET checksum='"+'0'.repeat(64)+"'",'UPDATE booking_heads SET revision=revision+1'])await laterRegistryRun('later-revision activation CAS rejects dependency change during await: '+sql,async h=>{
+ const store=createBookingRecords(h.db,{...h.hooks,validateActivation:async()=>{h.db.sqlite.exec(sql);return true;}}),before=snapshot(h.db);await assert.rejects(store.setMode(trip,be(h.saved),'active',{evidence:{}}),/booking_stale/);assert.equal((await h.store.load(trip)).mode,'prepared');assert.deepEqual(snapshot(h.db).booking_chunks,before.booking_chunks);assert.deepEqual(snapshot(h.db).app_state_heads,before.app_state_heads);
+});
+await laterRegistryRun('later-revision mode refuses missing original evidence and paused/corrupt current Registry',async h=>{
+ for(const sql of ["UPDATE registry_head SET mode='paused'",'DELETE FROM registry_archive_chunks WHERE snapshot_revision=0',"UPDATE registry_records SET data_json='corrupt' WHERE kind='user'"]){h.db.sqlite.exec('SAVEPOINT invalid');try{h.db.sqlite.exec(sql);const n=h.db.batches.length;await assert.rejects(h.store.setMode(trip,be(h.saved),'active',{evidence:{}}));assert.equal(h.db.batches.length,n);assert.equal((await h.store.load(trip)).mode,'prepared');}finally{h.db.sqlite.exec('ROLLBACK TO invalid');h.db.sqlite.exec('RELEASE invalid');}}
 });
 console.log('Booking records: '+passed+' native SQLite owner/source/CAS/atomic-provenance/rollback/preservation/read-race journeys passed; inactive, no remote IO or schema installation.');

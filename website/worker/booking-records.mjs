@@ -1,6 +1,8 @@
 // Inactive private owner primitive. No routes, external calls or source writes.
 import {createManagedCatalogStore,managedCatalogDigest} from './managed-catalog.mjs';
 import {createCatalogProvenance,prepareCatalogProvenanceInsert} from './catalog-provenance.mjs';
+import {createRegistryOwner,createRegistryStore} from './registry.mjs';
+import registrySource from '../scripts/managed-registry-source.cjs';
 export const MAX_BOOKING_BYTES=32*1024*1024;
 const encoder=new TextEncoder(),modes=['prepared','active','paused'];
 const check=(value,code='booking_invalid')=>{if(!value)throw Error(code);};
@@ -67,13 +69,13 @@ export function createBookingRecords(db,{authorizeOwner,validateEvidence,validat
  const {status,load}=createBookingRecordsReader(db);
  async function rows(sql,values=[]){const result=await db.prepare(sql).bind(...values).all();check(result?.success===true&&Array.isArray(result.results),'booking_unavailable');return result.results;}
  function registryCondition(packet){return {sql:"EXISTS(SELECT 1 FROM registry_head r JOIN registry_snapshots s ON s.revision=r.snapshot_revision WHERE r.singleton=1 AND r.mode='active' AND r.revision=? AND json_extract(s.source_json,'$.digest')=?)",values:[packet.context.registry.revision,packet.context.registry.digest]};}
- function fenceSpec(packet,old,catalogHead){
-  const parent=registryCondition(packet),own=old?'EXISTS(SELECT 1 FROM booking_heads WHERE trip=? AND revision=? AND version=? AND booking_digest=? AND public_digest=? AND mode=?)':'NOT EXISTS(SELECT 1 FROM booking_heads WHERE trip=?) AND NOT EXISTS(SELECT 1 FROM booking_versions WHERE trip=?) AND NOT EXISTS(SELECT 1 FROM booking_chunks WHERE trip=?)',ownValues=old?[packet.trip,old.revision,old.version,old.bookingDigest,old.publicDigest,old.mode]:[packet.trip,packet.trip,packet.trip];
+ function fenceSpec(packet,old,catalogHead,parent=registryCondition(packet)){
+  const own=old?'EXISTS(SELECT 1 FROM booking_heads WHERE trip=? AND revision=? AND version=? AND booking_digest=? AND public_digest=? AND mode=?)':'NOT EXISTS(SELECT 1 FROM booking_heads WHERE trip=?) AND NOT EXISTS(SELECT 1 FROM booking_versions WHERE trip=?) AND NOT EXISTS(SELECT 1 FROM booking_chunks WHERE trip=?)',ownValues=old?[packet.trip,old.revision,old.version,old.bookingDigest,old.publicDigest,old.mode]:[packet.trip,packet.trip,packet.trip];
   const managed=catalogHead?'EXISTS(SELECT 1 FROM managed_catalog_heads WHERE trip=? AND revision=? AND version=? AND mode=?)':'NOT EXISTS(SELECT 1 FROM managed_catalog_heads WHERE trip=?)',managedValues=catalogHead?[packet.trip,catalogHead.revision,catalogHead.version,catalogHead.mode]:[packet.trip];
   return {sql:parent.sql+' AND '+own+' AND '+managed,values:[...parent.values,...ownValues,...managedValues]};
  }
- function fence(packet,old,catalogHead,token){
-  const spec=fenceSpec(packet,old,catalogHead);return db.prepare('INSERT INTO booking_guards(token,accepted) SELECT ?,CASE WHEN '+spec.sql+' THEN 1 ELSE 0 END').bind(token,...spec.values);
+ function fence(packet,old,catalogHead,token,parent){
+  const spec=fenceSpec(packet,old,catalogHead,parent);return db.prepare('INSERT INTO booking_guards(token,accepted) SELECT ?,CASE WHEN '+spec.sql+' THEN 1 ELSE 0 END').bind(token,...spec.values);
  }
  async function catalogResidue(trip,head){
   const versions=await rows('SELECT version,revision,chunk_count FROM managed_catalog_versions WHERE trip=? ORDER BY revision',[trip]);
@@ -141,25 +143,61 @@ export function createBookingRecords(db,{authorizeOwner,validateEvidence,validat
   const head=await catalog().load(trip);check(head&&await managedCatalogDigest(sections(head.payload.runtime))===saved.publicDigest,'booking_stale');
   const latest=await status(trip);check(latest&&latest.version===saved.version&&latest.revision===saved.revision&&latest.mode===saved.mode&&latest.publicDigest===saved.publicDigest&&latest.bookingDigest===saved.bookingDigest,'booking_stale');return saved;
  }
+ // Mode changes may follow an unrelated Registry update. Preserve the original
+ // packet/source evidence; validate retained/current archives and compare only
+ // this trip's complete identity, route, membership and referenced profiles.
+ // Every Registry row is then fenced in the same native mode transaction.
+ const modeTables=[
+  ['registry_head','singleton,mode,revision,snapshot_revision,previous_revision','singleton'],
+  ['registry_snapshots','revision,source_json,source_hash,archive_hash,archive_bytes,archive_chunks,projection_hash,discovery_hash,discovery_count','revision'],
+  ['registry_archive_chunks','snapshot_revision,position,data','snapshot_revision,position'],
+  ['registry_records','snapshot_revision,kind,id,position,data_json,data_hash,public_json,public_hash,members_count,members_hash,linked_hash','snapshot_revision,kind,id'],
+  ['registry_record_index','snapshot_revision,kind,id,expected_hash','snapshot_revision,kind,id'],
+  ['registry_memberships','snapshot_revision,position,trip,user,member_order,data_json,data_hash','snapshot_revision,trip,user']
+ ];
+ const modeFields=modeTables.map(([table,columns,order])=>({table,sql:`(SELECT json_group_array(json_array(${columns})) FROM (SELECT * FROM ${table} ORDER BY ${order}))`}));
+ async function modeSnapshot(){const result=await rows('SELECT '+modeFields.map(f=>f.sql+' AS '+f.table).join(','));check(result.length===1,'booking_stale');return result[0];}
+ function tripDependencies(parent,trip){
+  const p=parent.projection,record=p.trips.find(t=>t.key===trip),route=p.routes.find(r=>r.trip===trip),members=p.memberships.filter(m=>m.trip===trip),ids=new Set(members.map(m=>m.user)),users=p.users.filter(u=>ids.has(u.id)),portraits=new Set(users.map(u=>u.portrait).filter(Boolean));
+  check(record?.recordType==='trip'&&route?.reviewState==='Reviewed'&&members.length>0&&users.length===ids.size,'booking_activation_required');
+  return {trip:record,route,members,users,media:p.media.filter(m=>portraits.has(m.id))};
+ }
+ async function modeRegistry(packet){
+  const initial=await modeSnapshot(),heads=JSON.parse(initial.registry_head);check(heads.length===1,'booking_stale');
+  const [singleton,mode,currentRevision,snapshotRevision]=heads[0];check(singleton===1&&mode==='active'&&revision(currentRevision)&&currentRevision>=packet.context.registry.revision,'booking_stale');
+  if(currentRevision===packet.context.registry.revision){
+   const matches=await rows('SELECT 1 AS accepted WHERE '+registryCondition(packet).sql,registryCondition(packet).values);check(matches.length===1,'booking_stale');
+  }else{
+   const owner=createRegistryOwner(db,{authorizeOwner:async()=>true,validateSnapshot:registrySource.verifyRegistrySnapshot});
+   const candidates=await rows("SELECT revision FROM registry_snapshots WHERE json_extract(source_json,'$.digest')=?",[packet.context.registry.digest]);check(candidates.length===1,'booking_activation_required');
+   const {snapshot:original}=await owner.readArchiveSnapshot({revision:candidates[0].revision}),{snapshot:current}=await owner.readArchiveSnapshot({revision:snapshotRevision});
+   check(registrySource.verifyRegistrySnapshot(original)===true&&registrySource.verifyRegistrySnapshot(current)===true&&original.source.digest===packet.context.registry.digest,'booking_activation_required');
+   const metadata=await createRegistryStore(db).sourceMetadata();check(metadata.revision===currentRevision&&await same(metadata.trips,current.projection.trips)&&await same(metadata.routes,current.projection.routes),'booking_activation_required');
+   const before=tripDependencies(original,packet.trip),after=tripDependencies(current,packet.trip);
+   check(before.route.workbook===packet.context.source.workbook&&before.route.manifestDigest===packet.context.source.manifestDigest&&await same(before,after),'booking_activation_required');
+  }
+  const latest=await modeSnapshot();check(JSON.stringify(latest)===JSON.stringify(initial),'booking_stale');
+  return {revision:currentRevision,spec:{sql:modeFields.map(f=>f.sql+'=?').join(' AND '),values:modeFields.map(f=>initial[f.table])}};
+ }
  async function setMode(trip,e,mode,{ownerContext,evidence}={}){
   tripKey(trip);expectedValue(e);e=snapshotJSON(e);evidence=snapshotJSON(evidence);check(e!==null&&modes.includes(mode));
   check(await authorizeOwner(ownerContext,{operation:'booking-mode',trip,mode})===true,'booking_owner_required');check(await validateEvidence(evidence,{operation:'booking-mode',trip,mode})===true,'booking_evidence_required');
   const old=await load(trip);check(old&&await same(expected(old),e),'booking_stale');check(mode!=='prepared'||old.mode==='prepared');
-  const head=await catalog().load(trip),activation=[];let proofSpec=null;
+  const parent=await modeRegistry(old.packet),head=await catalog().load(trip),activation=[];let proofSpec=null;
   if(mode==='active'){
    check(head?.mode==='active'&&await managedCatalogDigest(sections(head.payload.runtime))===old.publicDigest,'booking_activation_required');
    const proofRows=await rows('SELECT checksum FROM managed_catalog_provenance WHERE trip=? AND version=?',[trip,head.version]);check(proofRows.length===1&&hex(proofRows[0].checksum),'booking_activation_required');
-   const e={catalogRevision:head.revision,version:head.version,runtimeChecksum:head.runtimeChecksum,sourceRevision:head.source.revision,sourceDigest:head.source.digest,managedRevision:head.managed.revision,managedDigest:head.managed.digest,registryRevision:old.packet.context.registry.revision,provenanceRevision:0};
+   const e={catalogRevision:head.revision,version:head.version,runtimeChecksum:head.runtimeChecksum,sourceRevision:head.source.revision,sourceDigest:head.source.digest,managedRevision:head.managed.revision,managedDigest:head.managed.digest,registryRevision:parent.revision,provenanceRevision:0};
    let proof;try{proof=await createCatalogProvenance(db,{authorizeOwner:async()=>false,validateEvidence:async()=>false}).readActive(trip,e);}catch{throw Error('booking_activation_required');}
    check(await validateActivation(old,{evidence})===true,'booking_activation_required');
    proofSpec={sql:'EXISTS(SELECT 1 FROM managed_catalog_provenance WHERE trip=? AND version=? AND checksum=? AND revision=0 AND runtime_checksum=? AND source_revision=? AND source_digest=? AND managed_revision=? AND managed_digest=? AND bound_registry_revision<=? AND feed_revision=? AND checked_at=? AND changed_at=?)',values:[trip,head.version,proofRows[0].checksum,head.runtimeChecksum,head.source.revision,head.source.digest,head.managed.revision,head.managed.digest,e.registryRevision,proof.feedRevision,proof.checkedAt,proof.changedAt]};
    const nonce=crypto.randomUUID();activation.push(db.prepare('INSERT INTO booking_guards(token,accepted) SELECT ?,CASE WHEN '+proofSpec.sql+' THEN 1 ELSE 0 END').bind(nonce,...proofSpec.values));activation.push(db.prepare('DELETE FROM booking_guards WHERE token=?').bind(nonce));
   }
   if(mode===old.mode){
-   const spec=fenceSpec(old.packet,old,head),final=await rows('SELECT 1 AS coherent WHERE '+spec.sql+(proofSpec?' AND '+proofSpec.sql:''),[...spec.values,...(proofSpec?.values??[])]);check(final.length===1,'booking_stale');return old;
+   const spec=fenceSpec(old.packet,old,head,parent.spec),final=await rows('SELECT 1 AS coherent WHERE '+spec.sql+(proofSpec?' AND '+proofSpec.sql:''),[...spec.values,...(proofSpec?.values??[])]);check(final.length===1,'booking_stale');return old;
   }
   const next=old.revision+1;check(revision(next));const token=crypto.randomUUID();
-  await transaction([fence(old.packet,old,head,token),...activation,db.prepare('UPDATE booking_heads SET mode=?,revision=? WHERE trip=?').bind(mode,next,trip),db.prepare('DELETE FROM booking_guards WHERE token=?').bind(token)]);
+  await transaction([fence(old.packet,old,head,token,parent.spec),...activation,db.prepare('UPDATE booking_heads SET mode=?,revision=? WHERE trip=?').bind(mode,next,trip),db.prepare('DELETE FROM booking_guards WHERE token=?').bind(token)]);
   try{const saved=await load(trip);check(saved?.revision===next&&saved.mode===mode,'booking_save_unknown');return saved;}catch{throw Error('booking_save_unknown');}
  }
  async function readPublic(trip,loadRuntime){
