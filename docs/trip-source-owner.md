@@ -88,8 +88,9 @@ differ from the final runtime checksum after managed overlays.
 
 The private source store retains source versions. Existing catalog two-version
 retention remains unchanged; this module does not reset results, epochs, trips,
-booking history or any unrelated data. It does not read global Registry or fetch
-Google/provider sources.
+booking history or any unrelated data. Without the explicit catalog-provenance option below it does not read native
+Registry. It never activates global Registry authority or fetches Google/provider
+sources.
 
 ## Unknown acknowledgement and recovery
 
@@ -173,3 +174,51 @@ rewrites, exact-next-state lost-ACK reconciliation, authorization and stale proo
 rollback at every mode batch stage, superseded retry, prebatch revocation,
 mutation during final authorization, and a same-version mode race before a
 private-only source commit. These remain local checks, not activation evidence.
+
+## Preserving existing native catalog provenance
+
+An owner commit may include one optional request field:
+
+```js
+catalogProvenance: { registryRevision: 4 } // exact reviewed native Registry head
+```
+
+This option is part of the full immutable request digest and external evidence.
+It is required when replacing an active catalog used by native weather or another
+existing signed-provenance consumer. It does not activate global Registry flags,
+change Registry contents, or require other trips to change authority. Without the
+option the prior inactive library contract remains unchanged, including no native
+Registry reads.
+
+For a new catalog version, the companion uses the existing
+`prepareCatalogProvenanceInsert` with the exact next catalog fingerprints,
+reviewed native Registry revision and original approved `publicProvenance`.
+It inserts the signed provenance in the same native transaction as source,
+catalog and runtime binding. A guard requires the native Registry head to remain
+`active` at the exact reviewed revision before payload writes; a revision or
+mode race rolls back the entire transaction. Orphan provenance is pruned only
+for this trip according to existing two-version catalog retention. Private source
+history retention is unchanged.
+
+For an unchanged public catalog, the current signed provenance must already be
+valid. The service verifies its signature/fingerprints and pins every existing
+row field in the batch guard. It preserves the immutable row and its original
+feed revision/timestamps byte-for-byte, even if a private-only source update has
+newer source-capture provenance. It never fills a missing row, refreshes its
+clock, or repairs invalid proof as part of a no-op.
+
+Exact request reconciliation validates the existing provenance as well as both
+bound heads. A later unrelated native Registry revision can be accepted when
+active, with the original signed bound Registry revision no newer than the
+current head, following the existing provenance verifier rule. It does not
+rewrite the original row or repeat the batch. The final native snapshot jointly
+pins the Registry, provenance, catalog, private source and runtime binding after
+all asynchronous checks; drift rejects the acknowledgement. Mode-only changes
+create no catalog version and leave its provenance row unchanged.
+
+Focused synthetic SQLite checks additionally cover active native weather context
+before/after a new catalog version, private-only no-op immutable timestamps,
+missing/invalid proof, exact Registry CAS races, signed-row drift, rollback at
+every opted-in bootstrap stage, lost acknowledgement/replay without repair,
+Registry advance, provenance pruning and final snapshot drift. A real-source
+replay and live native weather checks remain separate release evidence.
