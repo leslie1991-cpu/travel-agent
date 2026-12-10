@@ -281,11 +281,11 @@ function testPendingAlternativesInChecker() {
       titleZh: '示例城市', summary: 'Example day.', summaryZh: '示例行程。', stops: [stop] }], images: {}, schedules: {},
       sections: { arrival: {}, route: { [date]: { title: pair, stops: [{ sourceOrder: 1 }],
         pendingAlternatives: [{ id: 'example-island', name: pair, notes: pair, status: 'decision_required' }] } } } } } };
-    function check(candidate, { release = false } = {}) {
+    function check(candidate, { release = false, photoPolicy = true } = {}) {
       if (release) {
         candidate = clone(candidate);
         Object.assign(candidate, { sourceVerified: true, sourceDigest: 'a'.repeat(64), sourceVerifiedAt: new Date().toISOString() });
-        candidate.trips.example.sections.overview = { attractionPhotos: 'required' };
+        if(photoPolicy)candidate.trips.example.sections.overview = { attractionPhotos: 'required' };
       }
       fs.writeFileSync(path.join(out, 'trips.json'), JSON.stringify(candidate));
       for (const [file, html] of renderPages(candidate, fs.readFileSync(path.join(scratch, 'src/index.html'), 'utf8'))) {
@@ -388,6 +388,13 @@ function testPendingAlternativesInChecker() {
     emptyTrip.days[0].summary = ''; emptyTrip.days[0].summaryZh = '';
     emptyTrip.sections.route[date] = { stops: [] };
     result = check(empty, { release: true }); assert.equal(result.status, 0, result.stderr);
+    const emptyBefore=JSON.stringify(empty);
+    result=check(empty,{release:true,photoPolicy:false});assert.equal(result.status,0,result.stderr);assert.equal(JSON.stringify(empty),emptyBefore,'Empty trips need no fabricated attraction policy');
+    for(const scheduleState of [undefined,{skipped:true},{deferred:true}]){
+      const retainedSource=clone(data);delete retainedSource.trips.example.sections.route[date];if(scheduleState)retainedSource.trips.example.days[0].stops[0].scheduleState=scheduleState;
+      result=check(retainedSource,{release:true,photoPolicy:false});assert.notEqual(result.status,0);assert.match(result.stderr,/attraction photo policy/,'Every retained source stop requires policy even with no overlay or an inactive state');
+    }
+    const overlayOnly=clone(empty);overlayOnly.trips.example.sections.route[date].stops=[{sourceOrder:1}];result=check(overlayOnly,{release:true,photoPolicy:false});assert.notEqual(result.status,0);assert.match(result.stderr,/attraction photo policy/,'An overlay stop cannot evade the policy gate');
     const noOverlay = clone(empty); delete noOverlay.trips.example.sections.route[date];
     result = check(noOverlay, { release: true }); assert.equal(result.status, 0, result.stderr);
     for (const mutate of [

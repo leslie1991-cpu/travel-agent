@@ -70,7 +70,11 @@ for (const [, attributes, body] of template.matchAll(/<summary([^>]*)>([\s\S]*?)
 assert.match(template, /class="action external-route compact-row"/, 'Map actions must use the compact row layout');
 for (const { key, href, flag } of data.registry) {
   const { days, sections, images, schedules } = data.trips[key];
-  if (release) assert.equal(sections.overview?.attractionPhotos, 'required', 'Release requires the attraction photo policy: ' + key + '/overview.attractionPhotos');
+  // Empty, unplanned trips have no attraction-photo slots. Any retained source
+  // or overlay stop keeps the explicit policy gate, including skipped/deferred
+  // records and source attractions whose route overlay is absent.
+  const hasRetainedStops=days.some(day=>day.stops?.length)||['route','arrival'].some(section=>Object.values(sections[section]??{}).some(view=>view.stops?.length));
+  if (release&&hasRetainedStops) assert.equal(sections.overview?.attractionPhotos, 'required', 'Release requires the attraction photo policy: ' + key + '/overview.attractionPhotos');
   schema.sectionKeys(sections, key);
   schema.timelineTiming(data.trips[key], key);
   schema.bilingualTitles(data.trips[key], key);
