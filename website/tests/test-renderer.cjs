@@ -1084,6 +1084,29 @@ function checkContinuousJourney() {
   console.log('Continuous journeys use one end-to-end map action, retain transfer references, and keep Amap destination searches labelled.');
 }
 
+// Missing prepared journey maps use one compact, noninteractive shared indicator.
+{
+ const leg={from:['Hotel','酒店'],to:['Garden','花园'],mode:['Walking','步行'],duration:['10 min','10分钟']};
+ const single={id:'missing-map',placement:'start',title:['Hotel → Garden','酒店 → 花园'],legs:[leg]};
+ const staged={...single,title:['Hotel → Garden → Station','酒店 → 花园 → 车站'],legs:[leg,{from:['Garden','花园'],to:['Station','车站'],mode:leg.mode,duration:leg.duration,map:'https://www.google.com/maps/dir/?api=1&origin=Garden&destination=Station&travelmode=walking'}]};
+ const ordinary={...staged,title:['Transfer','接驳']},source=JSON.stringify([single,staged,ordinary]);
+ const functions=['mapsButton','journeyGroups','journeyMap','journeyReferenceLabel','lineIcon','timelineMarker','timelineIcon','readableParagraph','externalUrl','formatTimes'];
+ for(const language of ['en','zh-Hans'])for(const trip of ['japan','china','penang7']){
+  const ctx=renderer(functions,{activeTrip:{key:trip}},language),marker=language==='en'?'Map · Missing':'地图 · 缺失';
+  for(const group of [single,staged,ordinary]){
+   const out=ctx.journeyGroups({journey:[group]},'start');assert.match(out,/class="flight-missing"/);assert.equal(out.split(marker).length-1,1,'One marker per missing leg');assert.doesNotMatch(out,/href=["'](?:#|undefined|null)["']|<a[^>]*>[^<]*Missing/,'Missing maps never become links');
+   if(group!==single)assert(out.includes('origin=Garden&amp;destination=Station'),'Known leg maps retain their exact URL');
+  }
+  assert.equal(ctx.mapsButton('Unused missing label',undefined),'<span class="flight-missing">'+marker+'</span>');
+  // The reference path is defensive even if an aggregate map is supplied later.
+  ctx.journeyMap=()=> 'https://www.google.com/maps/dir/?api=1&origin=Hotel&destination=Station&travelmode=walking';
+  const refs=ctx.journeyGroups({journey:[ordinary]},'start');assert.match(refs,/journey-map-references/);assert.equal(refs.split(marker).length-1,1);assert.doesNotMatch(refs,/href=["'](?:#|undefined|null)["']/);
+  const valid=ctx.mapsButton('Directions','https://uri.amap.com/search?keyword=Garden');assert.match(valid,/<a class="action external-route compact-row"/);assert.match(valid,/href="https:\/\/uri.amap.com\/search\?keyword=Garden"/);assert.doesNotMatch(valid,/flight-missing/);
+ }
+ assert.equal(JSON.stringify([single,staged,ordinary]),source,'Map rendering preserves absent source values and all existing legs');
+ console.log('Absent journey maps render compact bilingual missing markers across trips, stages and references, without placeholder links.');
+}
+
 function checkDatePaging() {
   for (const language of ['en', 'zh-Hans']) {
     const buttons = [];
