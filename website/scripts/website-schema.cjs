@@ -224,7 +224,7 @@ function bookingChecklist(value, label, allowedDates) {
     });
     item.restaurantOptions?.forEach((item, index) => restaurant(item, location + '.restaurantOptions[' + index + ']'));
     assert.ok(present(item.category), 'Missing checklist category: ' + location);
-    if (item.date !== null) assert.ok(allowedDates.has(item.date), 'Checklist date outside trip and related flights: ' + location);
+    if (item.date != null) assert.ok(allowedDates.has(item.date), 'Checklist date outside trip and related flights: ' + location);
     if (item.bookingOpens != null) {
       date(item.bookingOpens, location + '.bookingOpens');
       assert.ok(!item.date || item.bookingOpens <= item.date, 'Booking opens after activity: ' + location);

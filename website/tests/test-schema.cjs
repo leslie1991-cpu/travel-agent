@@ -223,6 +223,20 @@ function testWalking() {
   schema.walking({ measurement: 'verified_route', distanceKm: 1, source: 'https://example.org/pedestrian-route' }, 'fixture/walking');
 }
 
+// Undated checklist requirements preserve absent dates without inventing trip days.
+{
+ for(const dateValue of [undefined,null,date]){
+  const value=checklist({date:dateValue});
+  if(dateValue===undefined)delete value.items[0].date;
+  const original=clone(value);
+  schema.bookingChecklist(value,'fixture/optional-checklist-date',allowedDates);
+  assert.deepEqual(value,original,'Optional checklist date validation preserves source');
+ }
+ for(const invalid of ['',false,0,{},[], 'not a date','2099-02-30','2099-01-02']){
+  assert.throws(()=>schema.bookingChecklist(checklist({date:invalid}),'fixture/invalid-checklist-date',allowedDates),/Checklist date outside trip/);
+ }
+}
+
 // Confirmed flights need no invented booking window or filler notes.
 {
  const confirmed=checklist({status:'confirmed',category:'flight'});delete confirmed.windowDatesAreEstimates;delete confirmed.items[0].notes;delete confirmed.items[0].bookingOpens;const original=clone(confirmed);
