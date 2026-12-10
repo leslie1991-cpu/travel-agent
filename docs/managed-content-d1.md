@@ -50,6 +50,25 @@ navigation/profile choice remain local.
   collections; cross-day article reassignment is unsupported. Missing/ambiguous identity
   blocks affected migration rather than guessing.
 
+### Independently scoped expense defaults
+
+`PREFERENCES_D1=active` can activate the existing fixed-profile preference API
+before public `REGISTRY_D1` consumers switch. Direct preference requests resolve
+the registered trip, reviewed website route, membership and expense account graph
+from one active native D1 Registry context; they never read Google or the asset
+catalog. Missing, paused or changing native authority fails closed. Preference
+values and receipts retain their existing validation and revision-safe save
+contract. An empty preference record remains absent until an explicit save or
+the existing guarded device-default migration; GET does not seed records.
+
+This scoped switch does not activate public Registry discovery/rosters, editors,
+managed content, bookings or weather, and does not change result-service routing.
+Sync discovery retains its existing trip lookup and advertises preferences
+separately; no global Registry authority marker is asserted. Device-only legacy
+defaults have no Google writer to freeze. Owner activation still requires verified
+native profile/account parity, service modes, exact-commit review and deployed
+client/API acceptance. No schema, seed, reset or activation occurs from this code.
+
 ## Rate invariants and cutover
 
 MYR/SGD collection starts 2026-12-05 and runs daily with missed-day catchup.
