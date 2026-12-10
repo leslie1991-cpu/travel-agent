@@ -13,18 +13,21 @@ function config(value,workbook,registry){
  if(value.finance!==null){exact(value.finance,['sheet','cell',...(Object.hasOwn(value.finance??{},'provider')?['provider']:[])]);assert.ok(title(value.finance.sheet)&&typeof value.finance.cell==='string'&&/^[A-Z]{1,3}[1-9]\d*$/.test(value.finance.cell),'Invalid finance binding');if(Object.hasOwn(value.finance,'provider'))assert.equal(value.finance.provider,'prism','Unsupported finance provider');}
  return value;
 }
-function compilePhysical(packet){
+function compilePhysical(packet,{storedAssetPaths}={}){
+ require('./import-website-data.cjs').validateStoredAssetPaths(storedAssetPaths);
  exact(packet,['sourceFormat','manifest','tables','sharedProfiles','linkedFinance',...(packet.scheduling===undefined?[]:['scheduling']),...(packet.registryAuthority===undefined?[]:['registryAuthority'])]);assert.equal(packet.sourceFormat,format,'Unsupported entity packet');
  if(packet.scheduling!==undefined)require('./entity-schedule-authority.cjs').validate(packet.scheduling,packet.manifest);
  if(!packet.manifest.finance)assert.equal(packet.linkedFinance,null,'Unexpected finance input');
  if(packet.registryAuthority!==undefined)assert.equal(packet.scheduling?.rootManifest??digest(packet.manifest),packet.registryAuthority.route?.manifestDigest,'D1 Registry reviewed source root differs');
  const tables=authorityTables(packet);
- return require('./workbook-normalized-reader.cjs').compile(packet.manifest,tables,{sharedProfiles:packet.sharedProfiles,...(packet.registryAuthority===undefined?{}:{registryAuthority:packet.registryAuthority}),...(packet.manifest.finance?{linkedFinance:packet.linkedFinance}:{})});
+ return require('./workbook-normalized-reader.cjs').compile(packet.manifest,tables,{storedAssetPaths,sharedProfiles:packet.sharedProfiles,...(packet.registryAuthority===undefined?{}:{registryAuthority:packet.registryAuthority}),...(packet.manifest.finance?{linkedFinance:packet.linkedFinance}:{})});
 }
 // Effective booking source is a read projection. Physical tables and manifests
 // remain intact for preservation and future reviewed scheduling roundtrips.
-function compile(packet,{includePublicFlightDetails=true}={}){
- if(packet.bookingAuthority===undefined&&packet.bookingWorkbook===undefined)return compilePhysical(packet);
+function compile(packet,{includePublicFlightDetails=true,storedAssetPaths}={}){
+ require('./import-website-data.cjs').validateStoredAssetPaths(storedAssetPaths);
+ if(packet.bookingAuthority===undefined&&packet.bookingWorkbook===undefined)return compilePhysical(packet,{storedAssetPaths});
+ assert.equal(storedAssetPaths,undefined,'Portable booking authority composition requires separate reviewed support');
  const {bookingAuthority,bookingWorkbook,...physical}=packet;
  assert.ok(bookingAuthority&&typeof bookingWorkbook==='string','Booking authority and route workbook must be paired');
  assert.equal(bookingAuthority.sourceBinding?.workbook,bookingWorkbook,'Booking source workbook differs from route');

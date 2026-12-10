@@ -203,3 +203,10 @@ checks or certify rendered geometry, subject accuracy or image rights. Missing
 source photos remain visible in the review report; do not fill slots by copying
 the thumbnail, repeating another photo or treating research search text as an
 asset. Record Sheet cells and paths in a private source-preparation checklist.
+
+The release attraction-photo policy is mandatory for any trip retaining source
+or overlay stops, including skipped/deferred records and source attractions with
+a missing overlay. A completely unplanned trip whose source and overlay stop
+arrays are all empty has no attraction-photo slots and needs no invented policy
+field. This exception does not relax field-shape, source-coverage or photo checks
+for populated trips.

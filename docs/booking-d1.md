@@ -190,3 +190,61 @@ Synthetic native router acceptance:
 booking-source/runtime and quiz/meal catalog regressions. These fixtures establish
 service composition only; actual source overlay, authority activation and live
 publication remain separate checked owner work.
+
+## Current-Registry initial preparation adapter (inactive)
+
+`worker/booking-initial-owner.mjs` separately exports `createInitialBookingOwner`.
+The original `managed-bootstrap.mjs` revision-1/snapshot-0 restrictions remain
+unchanged. The new adapter supports the actual current active Registry head,
+including revisions 2/3 and retained owner-update archive/projection provenance.
+It exposes only `prepare` and explicit read-only `reconcile`; no HTTP route,
+activation, mode switch, flags, credentials, migration or source write is added.
+
+A strict JSON packet has exactly `{v,operation,trip,pins,booking,provenance}`.
+Operations are `booking-initial-prepare` and `booking-initial-reconcile`.
+`pins` contains `registry:{head,snapshotDigest,archiveDigest}`, `catalogDigest`
+(the complete loaded catalog head) and `provenanceDigest` (the existing verified
+public provenance proof). Digests use the existing canonical SHA-256 contract.
+The full Registry snapshot is replay-verified, its reviewed route must bind this
+trip/workbook/root, the booking head must be absent, and the complete prepared
+public managed payload must equal the accepted current catalog. Historical
+feed timestamps and signatures remain exact; initial preservation cannot repair
+or refresh a stale catalog. The injected owner/evidence callbacks must approve
+this exact frozen packet digest under the coordinated source freeze.
+
+Trusted `loadSource(trip)` supplies both independent `{sourcePacket,context}`
+reads through the existing full booking verifier. Caller-supplied source reads
+are not accepted. Source capture freshness and external source freeze remain the
+trusted execution owner's responsibility; packet hashes alone prove neither.
+Preparation preserves complete private sections/family bindings while touching
+only booking tables. A single native `db.batch` additionally fences every retained
+Registry row and every row of this trip's current/retained catalog and provenance.
+A final joint native SELECT checks those dependencies and the exact accepted
+private head/version/chunk bytes after all awaited validators. Races, orphans,
+cross-trip bindings, unknown outcomes and changed evidence fail closed. An unknown
+outcome requires explicit read-only reconciliation of the same packet; preparing
+again never replays an accepted initial import.
+
+`node website/scripts/prepare-booking-initial.cjs INPUT INPUT_SHA256 PACKET RECEIPT`
+materializes inert private files. Its exported pure `prepare(input,{now})` accepts
+`{v,trip,registry:{head,snapshot},catalog,provenance,captures,evidenceDigest,reviewDigest}`.
+`captures` is exactly two independently obtained `{capturedAt,sourcePacket}`
+records, identical complete source packets with ordered canonical UTC capture
+times, neither in the future and both within 15 minutes. Existing source capture
+and feed provenance times are retained, never generated or refreshed. The
+materializer cannot authenticate evidence or confer approval; its receipt says
+`executionApproved:false` and `activation:false` and carries both capture times.
+The owner must still obtain fresh trusted source reads at execution.
+
+The CLI requires an exact input-byte SHA-256, a private regular input, absolute
+paths outside Git and exclusive mode-0600 output writes. It refuses symlinked
+parents, existing output files, stale/changed captures and public catalog drift.
+No private input, output, booking evidence or PDFs belong in Git. The supplied
+D1 binding must support native transactions and JSON aggregation; database size
+limits may refuse a large freeze and never authorize a weaker guard.
+
+Synthetic SQLite and pure/filesystem acceptance:
+`node website/tests/test-booking-initial-owner.mjs`. This code does not establish
+live preparation, Google consent/source intake, broad consumer activation,
+active-booking scheduling/Undo integration or publication. Those remain separate
+execution and acceptance gates.

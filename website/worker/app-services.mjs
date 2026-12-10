@@ -26,14 +26,15 @@ export function appServiceFlags(env){
  bookingServiceFlag(env);
  const flags={};for(const key of switches){check(env[key]===undefined||['inactive','active'].includes(env[key]));flags[key]=env[key]==='active';}
  check(!flags.MANAGED_CONTENT_D1||flags.REGISTRY_D1);
- check(!flags.PREFERENCES_D1||flags.REGISTRY_D1);
  check(!flags.WEATHER_D1||flags.REGISTRY_D1&&flags.MANAGED_CONTENT_D1);
  return flags;
 }
 export function createAppServices(db,env,{fetchForecast}={}){
  const flags=appServiceFlags(env);if(!Object.values(flags).some(Boolean))return null;
  check(db?.prepare&&db?.batch);
- const registry=flags.REGISTRY_D1?createRegistryStore(db):null;
+ // Fixed-profile defaults may use the native Registry context before its public
+ // discovery/roster consumers switch. This does not activate those consumers.
+ const registry=flags.REGISTRY_D1||flags.PREFERENCES_D1?createRegistryStore(db):null;
  const context=registry?createRegistryContext(registry,{loadLedger:trip=>createD1Store(db).load('expenses',trip)}):null;
  const managed=flags.MANAGED_CONTENT_D1?createManagedRuntime({enabled:true,
   store:createManagedCatalogStore(db,{validateRuntime:verifyManagedRuntime}),

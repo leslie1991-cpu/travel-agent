@@ -26,6 +26,30 @@ const columns = ['Date', 'Day', 'City', 'Overview', 'Stay', 'Order', 'Time', 'St
 const sectionNames = new Set(['overview', 'points', 'weather', 'weatherHistory', 'estimatedSteps', 'stays', 'bookings', 'bookingChecklist', 'finances', 'planning', 'itineraryRules']);
 const imageHeaders = ['Image key', 'Site image path', 'Alt (EN)', 'Alt (中文)'];
 const storedImagePattern = /^\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
+// Server-internal asset evidence; never inferred from incoming source paths.
+function validateStoredAssetPaths(value) {
+  if (value === undefined) return value;
+  assert.ok(Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype && Object.isFrozen(value) && value.length <= 4096,
+    'Immutable stored asset paths required');
+  assert.ok(Reflect.ownKeys(value).length === value.length + 1 && Object.keys(value).every((key, index) => key === String(index)), 'Invalid stored asset paths');
+  const seen = new Set();
+  for (let index = 0; index < value.length; index++) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    assert.ok(descriptor && Object.hasOwn(descriptor, 'value') && descriptor.enumerable && typeof descriptor.value === 'string' && storedImagePattern.test(descriptor.value) && !seen.has(descriptor.value), 'Invalid or duplicate stored asset path');
+    seen.add(descriptor.value);
+  }
+  return value;
+}
+function assertStoredAssetPath(imagePath, storedAssetPaths) {
+  validateStoredAssetPaths(storedAssetPaths);
+  if (!storedImagePattern.test(imagePath)) return;
+  if (storedAssetPaths !== undefined) assert.ok(storedAssetPaths.includes(imagePath), 'Stored image is outside trusted asset paths: ' + imagePath);
+  else {
+    const { output } = localFilesystemPaths();
+    assert.ok(fs.existsSync(path.join(output, imagePath)), 'Missing stored image ' + imagePath);
+  }
+}
+
 const imageExtension = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -148,8 +172,9 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
   return { registry, pastTrips, ...(sourceRouting?{sourceRouting}:{}), ...Object.fromEntries(itineraries), retrievedAt: new Date().toISOString() };
 }
 
-function importTrip(rows, key) {
-  if(rows?.sourceFormat==='normalized-entity-tables-v1'){assert.equal(rows.manifest.trip,key,'Wrong entity source trip');return require('./entity-sheet-source.cjs').compile(rows).source;}
+function importTrip(rows, key, {storedAssetPaths} = {}) {
+  validateStoredAssetPaths(storedAssetPaths);
+  if(rows?.sourceFormat==='normalized-entity-tables-v1'){assert.equal(rows.manifest.trip,key,'Wrong entity source trip');return require('./entity-sheet-source.cjs').compile(rows,{storedAssetPaths}).source;}
   if (rows && !Array.isArray(rows)) rows = require('./source-workbook.cjs').compile(rows);
   assert.deepEqual(rows[0].slice(0, 10), columns, 'Unexpected itinerary headers for ' + key);
   assert.deepEqual(rows[0].slice(11, 13), ['Website field', 'Configuration (JSON)'], 'Unexpected configuration headers for ' + key);
@@ -210,8 +235,7 @@ function importTrip(rows, key) {
       assert.ok(!Object.hasOwn(images, image), 'Duplicate image key ' + image);
       assert.ok(alt && altZh, 'Add alt text in both languages for ' + image);
       if (storedImagePattern.test(imagePath)) {
-        const { output } = localFilesystemPaths();
-        assert.ok(fs.existsSync(path.join(output, imagePath)), 'Missing stored image ' + imagePath);
+        assertStoredAssetPath(imagePath, storedAssetPaths);
       } else {
         let url;
         try { url = new URL(imagePath); } catch { /* Report the image key below. */ }
@@ -569,11 +593,11 @@ function renderPages(data, template) {
   ]));
 }
 
+module.exports = { validateStoredAssetPaths, assertStoredAssetPath, loadSheets, importArguments, importTrip, readRegistry, readArchive, renderPages, inlineExpenseScripts, sourceDigest, writeGeneratedFiles };
+
 if (require.main === module) {
   main().catch(error => {
     console.error(error.message);
     process.exitCode = 1;
   });
 }
-
-module.exports = { loadSheets, importArguments, importTrip, readRegistry, readArchive, renderPages, inlineExpenseScripts, sourceDigest, writeGeneratedFiles };

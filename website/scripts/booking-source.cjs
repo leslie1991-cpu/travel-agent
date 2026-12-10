@@ -17,7 +17,11 @@ function options(value,trip){
  exact(value.source,['workbook','manifestDigest','capturedAt'],'Unexpected source binding');assert.ok(typeof value.source.workbook==='string'&&/^[a-zA-Z0-9_-]{1,160}$/.test(value.source.workbook),'Invalid workbook identity');hash(value.source.manifestDigest);assert.ok(typeof value.source.capturedAt==='string'&&new Date(value.source.capturedAt).toISOString()===value.source.capturedAt,'Invalid source capture time');
  if(value.expectedHead!==null){exact(value.expectedHead,['revision','digest'],'Unexpected booking head');revision(value.expectedHead.revision);hash(value.expectedHead.digest);}
  exact(value.provenance,['evidenceDigest','reviewDigest'],'Unexpected booking provenance');hash(value.provenance.evidenceDigest);hash(value.provenance.reviewDigest);
- exact(value.managed,['current',...(Object.hasOwn(value.managed,'generatedTranslations')?['generatedTranslations']:[]),...(Object.hasOwn(value.managed,'manualTranslations')?['manualTranslations']:[]),...(Object.hasOwn(value.managed,'translationBaseline')?['translationBaseline']:[])],'Unexpected managed preparation options');
+ if(Object.hasOwn(value.managed,'reconciliation')){
+  exact(value.managed,['current','reconciliation'],'Unexpected reconciled managed options');
+  exact(value.managed.reconciliation,['beforeRuntime','review',...(Object.hasOwn(value.managed.reconciliation,'checklistSourceReview')?['checklistSourceReview']:[])],'Unexpected reconciliation context');
+  assert.ok(value.managed.current,'Reconciliation requires current native managed head');
+ }else exact(value.managed,['current',...(Object.hasOwn(value.managed,'generatedTranslations')?['generatedTranslations']:[]),...(Object.hasOwn(value.managed,'manualTranslations')?['manualTranslations']:[]),...(Object.hasOwn(value.managed,'translationBaseline')?['translationBaseline']:[])],'Unexpected managed preparation options');
  if(value.managed.current!==null){exact(value.managed.current,['v','trip','mode','revision','payload'],'Unexpected managed head');assert.equal(value.managed.current.v,1);revision(value.managed.current.revision);}
  assert.equal(typeof value.includePublicFlightDetails,'boolean');
  assert.deepEqual(value,JSON.parse(JSON.stringify(value)),'Booking context must be serialized JSON');
@@ -35,10 +39,29 @@ function families(packet){
  for(const table of excludedTables){records.tables[table]=[clone(require('./workbook-booking-records.cjs').headers[table])];records.bindings.tables[table]={};}
  return result;
 }
-function prepare(sourcePacket,context){
+// Only existing catalog media may satisfy portable source validation. Callers in
+// owners supply the freshly native-verified current catalog, never a new source.
+function currentStoredAssetPaths(current){
+ const images=current?.payload?.runtime?.images;
+ assert.ok(images&&typeof images==='object'&&!Array.isArray(images),'Current catalog images required');
+ const stored=/^\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
+ // An immutable same-repository dist URL names the same site asset. Current
+ // catalog evidence may retain that URL while the source compiler uses its
+ // canonical /images path. Derive aliases only from the verified current
+ // catalog, never from incoming source, and keep original images untouched.
+ const pinned=/^https:\/\/raw\.githubusercontent\.com\/leslie1991-cpu\/travel-agent\/[a-f0-9]{40}\/website\/dist(\/images\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|svg|webp))$/;
+ const paths=[...new Set(Object.values(images).flatMap(image=>{
+  const path=image?.path;if(typeof path!=='string')return [];
+  if(stored.test(path))return [path];
+  const alias=path.match(pinned);return alias?[alias[1]]:[];
+ }))];
+ assert.ok(paths.length<=4096,'Current stored asset limit');
+ return Object.freeze(paths);
+}
+function prepare(sourcePacket,context,{storedAssetPaths}={}){
  // Full normalized compile includes schema, privacy, unknown-field and every
  // itinerary/flight/stay/checklist reference check before extracting ownership.
- const compiled=entity.compile(sourcePacket),trip=sourcePacket.manifest.trip;
+ const compiled=entity.compile(sourcePacket,{storedAssetPaths}),trip=sourcePacket.manifest.trip;
  options(context,trip);
  assert.equal(context.source.manifestDigest,sourcePacket.scheduling?.rootManifest??digest(sourcePacket.manifest),'Reviewed source root differs');
  const privateSections=sections(compiled.source),stages=families(sourcePacket);
@@ -54,13 +77,23 @@ function prepare(sourcePacket,context){
  // The reader may carry absent optional image keys as undefined internally;
  // use its existing JSON wire projection for the public catalog verifier.
  const runtime=JSON.parse(JSON.stringify(compiled.public.trips[trip])),publicSections=sections(runtime);
- const publicPayload=managed.prepareManagedPayload(runtime,{trip,...context.managed,includePublicFlightDetails:context.includePublicFlightDetails});
+ // Optional owner-only composition: derive the exact managed replacement from
+ // independently bound before/after review, never handpatch a prepared packet.
+ // verify() recomputes this same derivation against the real current head.
+ // Resolve only when invoked: the reconciler shares refresh primitives whose
+ // existing preparation module imports booking-source. Avoid capturing partial
+ // CommonJS exports when any of these pure entry points is loaded first.
+ const reconcile=context.managed.reconciliation;
+ if(reconcile)managed.validatePublicRuntime(runtime,{trip,includePublicFlightDetails:context.includePublicFlightDetails});
+ const publicPayload=reconcile
+  ?require('./managed-catalog-reconcile.cjs').reconcileManagedCatalog(reconcile.beforeRuntime,runtime,context.managed.current,{trip,review:reconcile.review,...(Object.hasOwn(reconcile,'checklistSourceReview')?{checklistSourceReview:reconcile.checklistSourceReview}:{})}).payload
+  :managed.prepareManagedPayload(runtime,{trip,...context.managed,includePublicFlightDetails:context.includePublicFlightDetails});
  assert.deepEqual(sections(publicPayload.runtime),publicSections,'Managed refresh changed booking projection');
  const body={v:1,scope:'private-booking-source',trip,context:clone(context),source:{packetDigest:digest(sourcePacket),sourceDigest:compiled.sourceDigest,contextDigest:digest(dependencies)},private:{sections:privateSections,families:stages},bookingDigest:digest(privateSections),public:{sections:publicSections,projectionDigest:digest(publicSections),managed:publicPayload,expectedManagedHeadDigest:context.managed.current===null?null:digest(context.managed.current)}};
  return {...body,digest:digest(body)};
 }
-function verify(packet,sourcePacket,context){
+function verify(packet,sourcePacket,context,options){
  exact(packet,['v','scope','trip','context','source','private','bookingDigest','public','digest'],'Unexpected booking packet');
- assert.deepEqual(packet,prepare(sourcePacket,context),'Booking packet/source/context changed');return true;
+ assert.deepEqual(packet,prepare(sourcePacket,context,options),'Booking packet/source/context changed');return true;
 }
-module.exports={prepare,verify};
+module.exports={prepare,verify,currentStoredAssetPaths};

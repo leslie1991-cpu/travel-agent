@@ -38,7 +38,51 @@ async function fixture(){
  h.get=path=>h.request(path);return h;
 }
 function journey(name,fn){test(name,async()=>{const h=await fixture();try{await fn(h);}finally{h.db.close();}});}
-test('absent owner switches do not inspect a database or activate anything',()=>{assert.equal(createAppServices(null,{}),null);assert.throws(()=>appServiceFlags({REGISTRY_D1:'typo'}));for(const key of ['MANAGED_CONTENT_D1','PREFERENCES_D1','WEATHER_D1'])assert.throws(()=>appServiceFlags({[key]:'active'}));});
+test('absent owner switches do not inspect a database; only scoped preferences permits a private Registry context',()=>{assert.equal(createAppServices(null,{}),null);assert.throws(()=>appServiceFlags({REGISTRY_D1:'typo'}));for(const key of ['MANAGED_CONTENT_D1','WEATHER_D1'])assert.throws(()=>appServiceFlags({[key]:'active'}));const flags=appServiceFlags({PREFERENCES_D1:'active'});assert.equal(flags.PREFERENCES_D1,true);assert.equal(flags.REGISTRY_D1,false);});
+function preferenceOnly(h){for(const key of ['REGISTRY_D1','MANAGED_CONTENT_D1','RATES_D1','WEATHER_D1'])delete h.env[key];}
+function resultBytes(h){return JSON.stringify(['app_state_heads','app_state_chunks','app_state_guards','app_sync_services'].map(table=>[table,h.db.sqlite.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()]));}
+journey('preferences-only cold reads and two-device saves use native identities without changing any result bytes',async h=>{
+ preferenceOnly(h);const url='/api/trips/example/preferences',before=resultBytes(h),batches=h.db.batches.length;
+ const read=await h.get(url+'?profile=alex'),first=await read.json();assert.equal(read.status,200);assert.equal(first.preferences,null);assert.equal(first.revision,null);assert.equal(h.db.batches.length,batches);
+ const second=await(await h.get(url+'?profile=alex')).json();assert.deepEqual(second,first);
+ const defaults={v:1,currency:'JPY',payer:'profile',basis:'person',network:'visa',rateMode:'card',fee:'0',fixedRates:{}},body={v:1,trip,profile:'alex',id:'first-device',revision:first.revision,preferences:defaults};
+ const post=value=>h.request(url,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://travel.test'},body:JSON.stringify(value)});
+ const saved=await post(body),ack=await saved.json();assert.equal(saved.status,200);assert.equal(ack.revision,0);assert.equal(ack.receipt.replayed,false);assert.deepEqual(ack.preferences,defaults);
+ assert.equal((await(await post(body)).json()).receipt.replayed,true);
+ const other=await(await h.get(url+'?profile=alex')).json();assert.deepEqual(other.preferences,defaults);
+ const newer={...body,id:'second-device',revision:other.revision,preferences:{...defaults,network:'mastercard'}};assert.equal((await post(newer)).status,200);
+ const stale=await post({...body,id:'stale-device',revision:second.revision});assert.equal(stale.status,409);assert.equal((await stale.json()).error,'preferences_stale');
+ assert.deepEqual((await(await h.get(url+'?profile=alex')).json()).preferences,newer.preferences);
+ assert.equal((await(await h.get(url+'?profile=bea')).json()).preferences,null);assert.equal(resultBytes(h),before);assert.equal(h.assets,0);assert.equal(h.google,0);
+});
+journey('preferences-only rejects invalid and foreign writes without reading legacy assets or mutating results',async h=>{
+ preferenceOnly(h);const url='/api/trips/example/preferences',before=resultBytes(h),batches=h.db.batches.length;
+ assert.equal((await h.get(url+'?profile=unknown')).status,403);assert.equal((await h.get('/api/trips/unknown/preferences?profile=alex')).status,404);assert.equal((await h.get(url+'?profile=alex&extra=1')).status,400);
+ assert.equal((await h.request(url,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://travel.test'},body:'{}'})).status,400);
+ assert.equal((await h.request(url,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://other.test'},body:'{}'})).status,403);
+ assert.equal(resultBytes(h),before);assert.equal(h.db.batches.length,batches);assert.equal(h.assets,0);assert.equal(h.google,0);
+});
+journey('preferences-only leaves global endpoints closed and discovery and result routing on their existing source',async h=>{
+ preferenceOnly(h);const before=resultBytes(h);
+ // Old asset participants intentionally differ from the native Registry names/order.
+ h.env.ASSETS.fetch=async()=>{h.assets++;return Response.json({sourceVerified:true,registry:[{key:trip,timezone:'Asia/Tokyo'}],trips:{[trip]:h.runtime}});};
+ h.handler=createRuntime({catalogProvider:{load:async()=>{h.google++;return copy(h.runtime);}}});
+ for(const path of ['/api/registry','/api/trips/example/roster'])assert.equal((await h.get(path)).status,404);
+ assert.equal((await h.get('/api/internal/registry/trips/example/website')).status,503);
+ assert.equal(h.assets,0);assert.equal(h.google,0);
+ const config=await(await h.get('/api/sync/config?trip=example&v=2')).json();assert.deepEqual(config.capabilities,{registry:false,content:false,preferences:true,rates:false,weather:false});assert.equal(h.assets,1);
+ const expenses=await h.get('/api/trips/example/expenses?v=1&trip=example');assert.equal(expenses.status,200);assert.equal(h.assets,2);assert.equal(h.google,0);
+ assert.equal((await h.get('/api/trips/example/quiz?v=2&trip=example')).status,200);assert.equal(h.assets,3);assert.equal(h.google,1);
+ for(const path of ['/api/trips/example/content','/api/trips/example/weather'])assert.equal((await h.get(path)).status,404);
+ assert.equal(resultBytes(h),before);
+});
+journey('preferences-only fails closed on paused or changing native authority without legacy fallback',async h=>{
+ preferenceOnly(h);const before=resultBytes(h),batches=h.db.batches.length,url='/api/trips/example/preferences?profile=alex';
+ h.db.sqlite.exec("UPDATE registry_head SET mode='paused'");assert.equal((await h.get(url)).status,503);
+ h.db.sqlite.exec("UPDATE registry_head SET mode='active'");let changed=false;
+ h.db.beforeRead=sql=>{if(!changed&&sql.includes('FROM registry_records')){changed=true;h.db.sqlite.exec('UPDATE registry_head SET revision=revision+1');}};
+ assert.equal((await h.get(url)).status,503);assert.equal(changed,true);assert.equal(resultBytes(h),before);assert.equal(h.db.batches.length,batches);assert.equal(h.assets,0);assert.equal(h.google,0);
+});
 journey('cold Google-off router discovery, quiz and meals use active D1 with no asset catalog dependency',async h=>{
  const writes=h.db.batches.length;
  assert.equal((await(await h.get('/api/sync/config?trip=example')).json()).services.quiz,true);

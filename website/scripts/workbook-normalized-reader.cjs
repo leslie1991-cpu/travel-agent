@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 const {isDeepStrictEqual}=require('node:util');
 const {digest}=require('./itinerary-diff.cjs');
 const {inventory}=require('./workbook-contract.cjs');
-const {importTrip}=require('./import-website-data.cjs');
+const {importTrip,validateStoredAssetPaths,assertStoredAssetPath}=require('./import-website-data.cjs');
 const {projectExport}=require('./export-policy.cjs');
 const {checkPrivacy}=require('./privacy-check.cjs');
 const {applyPatches}=require('./workbook-table-assembly.cjs');
@@ -86,7 +86,8 @@ function validateParticipantArchive(manifest,members){
  }
  assert.ok(isDeepStrictEqual([...ids].sort(),manifest.participants.ids.slice().sort()),'Physical participant membership differs from reviewed layout');return members;
 }
-function compile(manifest,tables,{families=defaultFamilies(),sharedProfiles,linkedFinance,registryAuthority}={}){
+function compile(manifest,tables,{families=defaultFamilies(),sharedProfiles,linkedFinance,registryAuthority,storedAssetPaths}={}){
+ validateStoredAssetPaths(storedAssetPaths);
  validateManifest(manifest);const wanted=new Set(['Media','Participants']),patches=[],owners=[];
  const validValue=value=>value===null||['string','boolean'].includes(typeof value)||typeof value==='number'&&Number.isFinite(value)||Array.isArray(value)&&value.every(validValue)||value&&typeof value==='object'&&!Array.isArray(value)&&Object.entries(value).every(([k,v])=>!['__proto__','constructor','prototype'].includes(k)&&validValue(v));
  const add=patch=>{
@@ -125,11 +126,13 @@ function compile(manifest,tables,{families=defaultFamilies(),sharedProfiles,link
  const rows=applyPatches(manifest.layout,patches);
  for(const[id,asset]of sharedAssets)if(!Object.hasOwn(manifest.media,id))rows.push([...Array(24).fill(''),id,asset[1],asset[2],asset[3],'','',asset[4],asset[5]]);
  for(const [r,row]of rows.entries())if(r){for(const [c,value]of row.entries()){const decoded=c===12&&row[11]?JSON.parse(value):value;assert.ok(!unresolved(decoded),'Unmapped normalized source at row '+(r+1)+' column '+(c+1));}}
- inventory(rows,manifest.trip,{includePublicFlightDetails:true});const raw=importTrip(rows,manifest.trip),model=structuredClone(raw),changedSharedAssets=[];
+ inventory(rows,manifest.trip,{includePublicFlightDetails:true,storedAssetPaths});const raw=importTrip(rows,manifest.trip,{storedAssetPaths}),model=structuredClone(raw),changedSharedAssets=[];
  // Profile assets are Registry-owned in the display model. Original trip asset
  // metadata remains in the full reconstructed source for preservation evidence;
  // it is not another editable profile directory.
  for(const [id,asset]of sharedAssets){const image={path:asset[1],alt:asset.slice(2,4),credit:asset[4],source:asset[5]};if(!isDeepStrictEqual(model.images[id],image))changedSharedAssets.push(id);model.images[id]=image;}
+ // Validate the final projection too, including shared overrides of existing IDs.
+ if(storedAssetPaths!==undefined)for(const image of Object.values(model.images))assertStoredAssetPath(image.path,storedAssetPaths);
  const publicData=projectExport({trips:{[manifest.trip]:model}});validatePublic(publicData);
  return {rows,source:raw,model,public:publicData,sourceDigest:digest({trips:{[manifest.trip]:raw}}),publicDigest:digest(publicData),sharedAssetProjectionChanges:changedSharedAssets,legacyRowsRead:false};
 }

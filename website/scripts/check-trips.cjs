@@ -70,7 +70,11 @@ for (const [, attributes, body] of template.matchAll(/<summary([^>]*)>([\s\S]*?)
 assert.match(template, /class="action external-route compact-row"/, 'Map actions must use the compact row layout');
 for (const { key, href, flag } of data.registry) {
   const { days, sections, images, schedules } = data.trips[key];
-  if (release) assert.equal(sections.overview?.attractionPhotos, 'required', 'Release requires the attraction photo policy: ' + key + '/overview.attractionPhotos');
+  // Empty, unplanned trips have no attraction-photo slots. Any retained source
+  // or overlay stop keeps the explicit policy gate, including skipped/deferred
+  // records and source attractions whose route overlay is absent.
+  const hasRetainedStops=days.some(day=>day.stops?.length)||['route','arrival'].some(section=>Object.values(sections[section]??{}).some(view=>view.stops?.length));
+  if (release&&hasRetainedStops) assert.equal(sections.overview?.attractionPhotos, 'required', 'Release requires the attraction photo policy: ' + key + '/overview.attractionPhotos');
   schema.sectionKeys(sections, key);
   schema.timelineTiming(data.trips[key], key);
   schema.bilingualTitles(data.trips[key], key);
@@ -328,11 +332,9 @@ for (const { key, href, flag } of data.registry) {
     assert.ok(matchesTrip || preTrip || postTrip, 'Flight date/scope does not match the trip: ' + flight.number);
     schema.pair([flight.route, flight.routeZh], key + '/bookings flight route ' + flight.number);
     checkSourceLiteral(flight.number, 'flight number ' + flight.number);
-    if (flight.departureTerminal !== undefined) {
-      assert.match(flight.departureTerminal, /^[1-9]\d*[A-Z]?$/, 'Invalid departure terminal: ' + flight.number);
-      assert.ok(flight.route.includes('→') && (!flight.routeZh || flight.routeZh.includes('→')),
-        'Use an arrow between airports in the flight route: ' + flight.number);
-    }
+    schema.flightRoute(flight.route,key+'/bookings flight route '+flight.number);
+    schema.flightRoute(flight.routeZh,key+'/bookings Chinese flight route '+flight.number);
+    if (flight.departureTerminal !== undefined) schema.flightTerminal(flight.departureTerminal,flight.number);
     const ids = new Set();
     assert.ok(flight.travellers === undefined || Array.isArray(flight.travellers), 'Flight travellers must be an array: ' + flight.number);
     for (const traveller of flight.travellers ?? []) {

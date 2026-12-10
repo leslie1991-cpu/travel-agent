@@ -133,6 +133,18 @@ function url(value, label) {
   assert.ok(present(value) && protocol === 'https:', 'Expected HTTPS link: ' + label);
 }
 
+// Flight routes use the same prepared separators as the shared heading renderer.
+function flightRoute(value,label){
+ assert.ok(typeof value==='string','Expected flight route text: '+label);
+ const endpoints=value.split(/\s*(?:→|->|飞往|飞)\s*/);
+ assert.ok(endpoints.length===2&&endpoints.every(part=>part.trim()),'Expected exactly two flight endpoints: '+label);
+}
+function flightTerminal(value,label){
+ assert.ok(typeof value==='string'&&value.length<=80&&value===value.trim()&&
+  (/^[1-9]\d*[A-Z]?$/.test(value)||/^\p{L}[\p{L}\p{M}\p{N} .()（）&/-]*$/u.test(value)),
+  'Invalid departure terminal: '+label);
+}
+
 function date(value, label) {
   assert.ok(present(value) && simpleDate.test(value) && Number.isFinite(Date.parse(value)) &&
     new Date(value).toISOString().slice(0, 10) === value, 'Expected valid YYYY-MM-DD date: ' + label);
@@ -168,8 +180,9 @@ function recommendation(value, label) {
 function bookingChecklist(value, label, allowedDates) {
   date(value.asOf, label + '.asOf');
   if (value.releaseRulesChecked) date(value.releaseRulesChecked, label + '.releaseRulesChecked');
-  assert.equal(typeof value.windowDatesAreEstimates, 'boolean', label + '.windowDatesAreEstimates must be a boolean');
   assert.ok(Array.isArray(value.items), label + '.items must be an array');
+  const hasReleaseSchedule=value.items.some(item=>['bookingOpens','releaseTime','releaseTimeSingapore','releaseTimeZone','releaseRule','releaseTimeLookup'].some(field=>item[field]!=null)||item.releaseRuleVerified===true);
+  if(value.windowDatesAreEstimates!==undefined||hasReleaseSchedule)assert.equal(typeof value.windowDatesAreEstimates,'boolean',label+'.windowDatesAreEstimates must be a boolean for prepared booking/release windows');
   if (value.categoryOrder) assert.ok(Array.isArray(value.categoryOrder) && value.categoryOrder.every(present), label + '.categoryOrder must contain category names');
   if (value.completionRules) {
     for (const [key, statuses] of Object.entries(value.completionRules)) {
@@ -183,7 +196,7 @@ function bookingChecklist(value, label, allowedDates) {
     assert.ok(!seen.has(item.id), 'Duplicate checklist ID: ' + location);
     seen.add(item.id);
     pair(item.name, location + '.name');
-    pair(item.notes, location + '.notes');
+    if(item.notes!==undefined)pair(item.notes, location + '.notes');
     assert.ok(['confirmed', 'confirmed_paid', 'confirmed_unpaid', 'partial', 'pending', 'optional', 'waiting_window',
       'booking_required', 'booking_available', 'pending_confirmation', 'onsite', 'on_site', 'decision_required',
       'decision_pending', 'reservation_check', 'cancelled'].includes(item.status),
@@ -212,7 +225,7 @@ function bookingChecklist(value, label, allowedDates) {
     item.restaurantOptions?.forEach((item, index) => restaurant(item, location + '.restaurantOptions[' + index + ']'));
     assert.ok(present(item.category), 'Missing checklist category: ' + location);
     if (item.date !== null) assert.ok(allowedDates.has(item.date), 'Checklist date outside trip and related flights: ' + location);
-    if (item.bookingOpens !== null) {
+    if (item.bookingOpens != null) {
       date(item.bookingOpens, location + '.bookingOpens');
       assert.ok(!item.date || item.bookingOpens <= item.date, 'Booking opens after activity: ' + location);
     }
@@ -624,7 +637,7 @@ function planning(value, label) {
   }
 }
 
-module.exports = { artwork, bookingChecklist, cityGuide, date, guide, pair, present, planning, recommendation, sectionKeys, shapes, url, walking, walkingPlan };
+module.exports = { artwork, bookingChecklist, cityGuide, date, flightRoute, flightTerminal, guide, pair, present, planning, recommendation, sectionKeys, shapes, url, walking, walkingPlan };
 
 // Additive transport groups are anchored to original source orders, never new stop indices.
 function journey(groups, label, sourceCount, provider = 'google') {
@@ -652,6 +665,9 @@ function journey(groups, label, sourceCount, provider = 'google') {
       const at = where + '.legs[' + i + ']';
       for (const key of ['from', 'to', 'mode', 'duration']) pair(leg[key], at + '.' + key);
       if (leg.note) pair(leg.note, at + '.note');
+      // An absent prepared map is an explicit renderer missing state; supplied
+      // values still require the complete HTTPS/provider contract below.
+      if (leg.map === undefined) continue;
       url(leg.map, at + '.map');
       const host = new URL(leg.map).hostname;
       assert.ok(provider === 'amap' ? ['uri.amap.com', 'www.amap.com', 'ditu.amap.com'].includes(host) : ['www.google.com', 'maps.google.com'].includes(host), 'Journey map provider differs from trip: ' + at);

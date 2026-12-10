@@ -11,6 +11,12 @@ const pair = ['Example', '示例'];
 const date = '2099-01-01';
 const allowedDates = new Set([date]);
 
+// Prepared flight separators and numeric/named terminal labels remain source-owned.
+for(const route of ['Origin → Destination','Origin -> Destination','起点飞往终点','起点飞终点'])schema.flightRoute(route,'synthetic flight');
+for(const route of [undefined,null,0,'','Origin Destination','Origin →','→ Destination','Origin -> ','起点飞往','飞终点','A → B → C','A -> B飞C','A飞往B飞C','A → -> B'])assert.throws(()=>schema.flightRoute(route,'invalid synthetic flight'));
+for(const terminal of ['1','12','1A','International Terminal','国际航站楼','Terminal 2 (International)','T1'])schema.flightTerminal(terminal,'synthetic terminal');
+for(const terminal of [undefined,null,0,'','0','01','1a',' International Terminal','International Terminal ','Named\nTerminal','<script>','Terminal"','https://example.org','x'.repeat(81)])assert.throws(()=>schema.flightTerminal(terminal,'invalid synthetic terminal'));
+
 // Advice has no mandatory categories or quota; each supplied tip stays bilingual.
 {
   schema.recommendation(undefined, 'synthetic/recommendation');
@@ -217,6 +223,21 @@ function testWalking() {
   schema.walking({ measurement: 'verified_route', distanceKm: 1, source: 'https://example.org/pedestrian-route' }, 'fixture/walking');
 }
 
+// Confirmed flights need no invented booking window or filler notes.
+{
+ const confirmed=checklist({status:'confirmed',category:'flight'});delete confirmed.windowDatesAreEstimates;delete confirmed.items[0].notes;delete confirmed.items[0].bookingOpens;const original=clone(confirmed);
+ schema.bookingChecklist(confirmed,'fixture/confirmed-flight',allowedDates);assert.deepEqual(confirmed,original);
+ for(const bookingOpens of [undefined,null])schema.bookingChecklist({...confirmed,items:[{...confirmed.items[0],bookingOpens}]},'fixture/no-window',allowedDates);
+ for(const flag of [true,false])schema.bookingChecklist({...confirmed,windowDatesAreEstimates:flag},'fixture/explicit-flag',allowedDates);
+ for(const flag of [null,0,'false',{}])assert.throws(()=>schema.bookingChecklist({...confirmed,windowDatesAreEstimates:flag},'fixture/bad-flag',allowedDates),/boolean/);
+ for(const notes of [null,'',[],['Only English'],['English',''],[1,2],{}])assert.throws(()=>schema.bookingChecklist({...confirmed,items:[{...confirmed.items[0],notes}]},'fixture/bad-notes',allowedDates),/English and Chinese/);
+ for(const bookingOpens of ['',false,'2099-02-30','not a date','2099-01-02'])assert.throws(()=>schema.bookingChecklist({...confirmed,windowDatesAreEstimates:false,items:[{...confirmed.items[0],bookingOpens}]},'fixture/bad-window',allowedDates));
+ for(const schedule of [{bookingOpens:date},{releaseTime:'09:00'},{releaseTimeSingapore:'10:00'},{releaseTimeZone:'Asia/Singapore'},{releaseRule:'Synthetic release rule'},{releaseTimeLookup:'https://example.org/release'},{releaseRuleVerified:true}]){
+  const scheduled={...confirmed,items:[{...confirmed.items[0],...schedule}]};assert.throws(()=>schema.bookingChecklist(scheduled,'fixture/window-needs-flag',allowedDates),/boolean/);
+ }
+ const scheduled={...confirmed,windowDatesAreEstimates:false,items:[{...confirmed.items[0],bookingOpens:date}]};schema.bookingChecklist(scheduled,'fixture/verified-window',allowedDates);
+}
+
 function testBookingAndPlanning() {
   for (const status of ['confirmed', 'confirmed_paid', 'confirmed_unpaid', 'partial', 'pending', 'optional',
     'waiting_window', 'booking_required', 'booking_available', 'pending_confirmation', 'onsite', 'on_site',
@@ -260,11 +281,11 @@ function testPendingAlternativesInChecker() {
       titleZh: '示例城市', summary: 'Example day.', summaryZh: '示例行程。', stops: [stop] }], images: {}, schedules: {},
       sections: { arrival: {}, route: { [date]: { title: pair, stops: [{ sourceOrder: 1 }],
         pendingAlternatives: [{ id: 'example-island', name: pair, notes: pair, status: 'decision_required' }] } } } } } };
-    function check(candidate, { release = false } = {}) {
+    function check(candidate, { release = false, photoPolicy = true } = {}) {
       if (release) {
         candidate = clone(candidate);
         Object.assign(candidate, { sourceVerified: true, sourceDigest: 'a'.repeat(64), sourceVerifiedAt: new Date().toISOString() });
-        candidate.trips.example.sections.overview = { attractionPhotos: 'required' };
+        if(photoPolicy)candidate.trips.example.sections.overview = { attractionPhotos: 'required' };
       }
       fs.writeFileSync(path.join(out, 'trips.json'), JSON.stringify(candidate));
       for (const [file, html] of renderPages(candidate, fs.readFileSync(path.join(scratch, 'src/index.html'), 'utf8'))) {
@@ -367,6 +388,13 @@ function testPendingAlternativesInChecker() {
     emptyTrip.days[0].summary = ''; emptyTrip.days[0].summaryZh = '';
     emptyTrip.sections.route[date] = { stops: [] };
     result = check(empty, { release: true }); assert.equal(result.status, 0, result.stderr);
+    const emptyBefore=JSON.stringify(empty);
+    result=check(empty,{release:true,photoPolicy:false});assert.equal(result.status,0,result.stderr);assert.equal(JSON.stringify(empty),emptyBefore,'Empty trips need no fabricated attraction policy');
+    for(const scheduleState of [undefined,{skipped:true},{deferred:true}]){
+      const retainedSource=clone(data);delete retainedSource.trips.example.sections.route[date];if(scheduleState)retainedSource.trips.example.days[0].stops[0].scheduleState=scheduleState;
+      result=check(retainedSource,{release:true,photoPolicy:false});assert.notEqual(result.status,0);assert.match(result.stderr,/attraction photo policy/,'Every retained source stop requires policy even with no overlay or an inactive state');
+    }
+    const overlayOnly=clone(empty);overlayOnly.trips.example.sections.route[date].stops=[{sourceOrder:1}];result=check(overlayOnly,{release:true,photoPolicy:false});assert.notEqual(result.status,0);assert.match(result.stderr,/attraction photo policy/,'An overlay stop cannot evade the policy gate');
     const noOverlay = clone(empty); delete noOverlay.trips.example.sections.route[date];
     result = check(noOverlay, { release: true }); assert.equal(result.status, 0, result.stderr);
     for (const mutate of [
@@ -408,6 +436,15 @@ for (const mutate of [
 ]) {
   const bad = clone(journey); mutate(bad);
   assert.throws(() => schema.journey(bad, 'fixture/journey', 2));
+}
+// Missing prepared maps remain absent; supplied invalid values never become missing.
+for(const provider of ['google','amap']){
+ const missing=clone(journey);delete missing[0].legs[0].map;const before=clone(missing);
+ schema.journey(missing,'fixture/missing-map',2,provider);assert.deepEqual(missing,before);
+ missing[0].legs[0].map=undefined;schema.journey(missing,'fixture/undefined-map',2,provider);
+ for(const map of [null,'',' ',false,0,{},[],'not a url','http://www.google.com/maps/','javascript:alert(1)','https://example.org/maps/']){
+  const invalid=clone(journey);invalid[0].legs[0].map=map;assert.throws(()=>schema.journey(invalid,'fixture/invalid-map',2,provider));
+ }
 }
 const amap = clone(journey); amap[0].legs[0].map = 'https://uri.amap.com/navigation';
 schema.journey(amap, 'fixture/journey', 2, 'amap');

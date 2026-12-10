@@ -116,6 +116,7 @@ return async function handleRuntime(request,env){
   const quizRequest=quizOwned&&match?.[2]==='quiz',mealRequest=mealOwned&&['lunch','dinner'].includes(match?.[3]);
   if(quizRequest){const loaded=await createQuizCatalog(session(env)).load(trip);entry=loaded.entry;quizRuntime=loaded.runtime;}
   else if(mealRequest){const loaded=await createMealCatalog(session(env)).load(trip);entry=loaded.entry;mealRuntime=loaded.runtime;}
+  else if(match?.[2]==='preferences'&&app?.flags.PREFERENCES_D1)entry=await app.entry(trip);
   else if(app?.flags.REGISTRY_D1){const kind=match?.[3]||match?.[2];entry=await app.entry(trip,['quiz','lunch','dinner'].includes(kind)?kind:'website');}
   else{const content=await catalog(request,env);entry=content.registry.find(item=>item.key===trip);data=Object.hasOwn(content.trips,trip)?content.trips[trip]:null;if(!data)return denied('unknown_trip',404);}
   if(!entry)return denied('unknown_trip',404);

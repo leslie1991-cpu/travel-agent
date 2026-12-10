@@ -124,3 +124,11 @@ Node/VM/HTTP checks do not certify browser geometry. Complete approved mobile
 (320/390px) and desktop checks in both languages/themes, including keyboard/focus,
 200% text resize, nested disclosures, filtering, seats popup and copy actions,
 before publication. A browser policy block remains a blocker; do not bypass it.
+
+Prepared confirmed-flight checklist records may omit optional notes and booking
+opening dates; render neither filler nor a new Missing slot for those fields.
+A supplied note remains a complete bilingual pair. An absent/null bookingOpens
+means no opening window; supplied dates must be valid and no later than the
+activity. windowDatesAreEstimates may be absent only when every item has no
+booking opening or release schedule. Any prepared opening/release schedule
+requires an explicit boolean, and any supplied flag must always be boolean.
