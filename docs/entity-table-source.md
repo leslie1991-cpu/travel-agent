@@ -222,6 +222,29 @@ flight. Existing flights must remain an identical ordered prefix, identities
 must remain unique, and all nonflight booking data and finance remain exact.
 Without this list, the entire bookings object must remain unchanged. This is
 a digest-bound migration review, not permission for arbitrary booking edits.
+
+An optional `mediaRemovals` list permits explicitly authorized removals of
+existing media objects. It must contain 1–100 unique entries with exactly
+`{id,digest}`: the original asset ID and the digest of its complete **before**
+image object, including its original attribution. The before object must exist
+with that exact digest and its ID must be entirely absent after the migration.
+Listing an image cannot authorize changing, replacing or retaining it; unlisted
+existing images remain exact. Unknown IDs, duplicate entries, unknown fields,
+wrong digests and stale baseline/current-source bindings fail closed. The list
+is part of the exact digest-bound private migration review, not a general media
+mutation waiver or permission to delete site files. Preserve the original full
+source, image metadata, rights/credits and user authorization privately with the
+existing review/state archives before adoption; do not erase historical evidence.
+
+The ordinary itinerary comparator does not inventory unreferenced image objects;
+this explicit list supplies only their narrowly scoped deletion authorization.
+Removing active photo/gallery references or other itinerary/guide content still
+requires every ordinary exact preservation decision in `approval.changes`. The
+media list never substitutes for those decisions, waives schema/privacy checks
+or authorizes unrelated booking/finance changes. Source saved, reader package
+reviewed/deployed, private archive verified and migration accepted remain separate
+steps; do not apply a source deletion before the installed reader supports it.
+
 The approval has exactly
 `beforeDigest`, `afterDigest`, `approvedBy`, `approvedAt` and `changes`, with unique
 `{id,reason}` decisions bound to the actual comparison. Never generate an approval
@@ -236,7 +259,8 @@ must establish actual private-folder access; a local path is not a transfer.
 
 The reader validates two independent complete source reads against the review's
 exact before/after content and manifest digests, protects bookings, actual finance
-and existing media, and enforces the scoped preservation approval. Equal manifest
+and every unlisted existing media object, and enforces the scoped preservation
+approval. Equal manifest
 digests are allowed for reviewed content-only changes. Pending reviews leave the
 old state intact while the source still matches the before version. Changed
 reviews, duplicate filenames, wrong owners and stale baseline digests fail closed.

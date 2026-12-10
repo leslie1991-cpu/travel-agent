@@ -97,6 +97,7 @@ function validateMigrationReview(review){
  const keys=['version','trip','beforeManifest','afterManifest','beforeDigest','afterDigest','approval'];
  if(review&&Object.hasOwn(review,'flightAdditions'))keys.push('flightAdditions');
  if(review&&Object.hasOwn(review,'bookingDocumentAdditions'))keys.push('bookingDocumentAdditions');
+ if(review&&Object.hasOwn(review,'mediaRemovals'))keys.push('mediaRemovals');
  assert.ok(review&&typeof review==='object'&&!Array.isArray(review)&&Object.keys(review).sort().join()===keys.sort().join(),'Invalid migration review');
  assert.equal(review.version,1);assert.match(review.trip??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid migration trip');
  for(const key of ['beforeManifest','afterManifest','beforeDigest','afterDigest'])assert.match(review[key]??'',/^[a-f0-9]{64}$/,'Invalid migration digest');
@@ -106,6 +107,15 @@ function validateMigrationReview(review){
  const ids=new Set();
  for(const change of approval.changes){
   assert.ok(change&&Object.keys(change).sort().join()==='id,reason'&&typeof change.id==='string'&&change.id.trim()&&change.id.length<=500&&!ids.has(change.id)&&typeof change.reason==='string'&&change.reason.trim()&&change.reason.length<=4000,'Invalid or duplicate migration decision');ids.add(change.id);
+ }
+ if(Object.hasOwn(review,'mediaRemovals')){
+  assert.ok(Array.isArray(review.mediaRemovals)&&review.mediaRemovals.length>0&&review.mediaRemovals.length<=100,'Invalid reviewed media removals');
+  const mediaIds=new Set();
+  for(const removal of review.mediaRemovals){
+   assert.ok(removal&&typeof removal==='object'&&!Array.isArray(removal)&&Object.keys(removal).sort().join()==='digest,id','Invalid reviewed media removal fields');
+   assert.ok(typeof removal.id==='string'&&removal.id.trim()===removal.id&&removal.id.length>0&&removal.id.length<=200&&!mediaIds.has(removal.id),'Invalid or duplicate reviewed media identity');mediaIds.add(removal.id);
+   assert.match(removal.digest??'',/^[a-f0-9]{64}$/,'Invalid reviewed media digest');
+  }
  }
  if(Object.hasOwn(review,'flightAdditions')){
   assert.ok(Array.isArray(review.flightAdditions)&&review.flightAdditions.length>0&&review.flightAdditions.length<=100,'Invalid reviewed flight additions');
@@ -177,7 +187,13 @@ function reviewedMigration(first,second,baseline,review,{now=Date.now(),publicFl
    assert.equal(digest(flight),addition.digest,'Reviewed appended flight content changed');
   }
  }
- for(const[id,image]of Object.entries(before.images??{}))assert.equal(digest(image),digest(after.images?.[id]),'Existing media changed');
+ const mediaRemovals=new Map((review.mediaRemovals??[]).map(removal=>[removal.id,removal]));
+ for(const removal of mediaRemovals.values()){
+  assert.ok(Object.hasOwn(before.images??{},removal.id),'Reviewed media removal missing from baseline');
+  assert.equal(digest(before.images[removal.id]),removal.digest,'Reviewed removed media content changed');
+  assert.ok(!Object.hasOwn(after.images??{},removal.id),'Reviewed removed media must be absent');
+ }
+ for(const[id,image]of Object.entries(before.images??{}))if(!mediaRemovals.has(id))assert.equal(digest(image),digest(after.images?.[id]),'Existing media changed');
  const report=compareItineraries(baseline.source.tripSource,b.source.tripSource);
  enforcePreservation(report,review.approval);return b;
 }

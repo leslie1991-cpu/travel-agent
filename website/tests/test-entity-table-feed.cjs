@@ -76,3 +76,51 @@ assert.deepEqual(capability,{v:1,ok:true,trip:'example',capabilities:{sheetServi
 assert.equal(JSON.parse(context.doGet({parameter:{v:'1',trip:'example',capabilities:'yes'}}).text).error,'invalid_request');
 assert.equal(JSON.parse(context.doGet({parameter:{v:'1',trip:'example',capabilities:'1',revision:'a'.repeat(64)}}).text).error,'invalid_request');
 console.log('Generated feed Services setup, unchanged finance/itinerary, preserved baseline and value-free capability discovery passed.');
+
+// Explicitly authorized media removal is a separate exact exception to existing
+// media immutability. It never approves removal of active itinerary/guide copy.
+const {compareItineraries}=require('../scripts/itinerary-diff.cjs');
+function mediaEnvelope(sourceRows,retrievedAt){
+ const sourceStages=Object.fromEntries(Object.keys(prepared.manifest.families).map(name=>[name,families[name].prepare(sourceRows,'example')])),encoded=reader.prepare(sourceRows,'example',sourceStages);
+ return {...clone(first),retrievedAt,manifestDigest:digest(encoded.manifest),manifestTable:reader.manifestTable(encoded.manifest),tabs:encoded.tables};
+}
+const mediaRows=clone(rows),artTemplate=mediaRows.find(row=>row[24]==='example-art');
+for(const id of ['removable-art','retained-art']){const asset=clone(artTemplate);asset[24]=id;asset[25]=mediaRows.find(row=>row[24]==='example-photo')[25];asset[26]='Synthetic unused photograph';asset[27]='合成未使用照片';mediaRows.push(asset);}
+const mediaBeforeEnvelope=mediaEnvelope(mediaRows,first.retrievedAt),mediaBaseline=feed.read(mediaBeforeEnvelope,options);
+function mediaRevision({remove=['removable-art'],changeRetained=false,keepRemoved=false,active=false}={}){
+ const original=clone(mediaRows);
+ if(active){const route=original.find(row=>/^route /.test(row[11]));const config=JSON.parse(route[12]);config.stops[0].guide.gallery.push({image:'removable-art',label:['Removable synthetic photograph','可删除合成照片']});route[12]=JSON.stringify(config);}
+ const sourceBaseline=active?feed.read(mediaEnvelope(original,first.retrievedAt),options):mediaBaseline;
+ const next=original.filter(row=>!remove.includes(row[24]));
+ if(keepRemoved)next.push(clone(original.find(row=>row[24]==='removable-art')));
+ if(changeRetained)next.find(row=>row[24]==='retained-art')[26]='Changed retained artwork';
+ if(active){const route=next.find(row=>/^route /.test(row[11])),config=JSON.parse(route[12]);config.stops[0].guide.gallery=config.stops[0].guide.gallery.filter(item=>item.image!=='removable-art');route[12]=JSON.stringify(config);}
+ const one=mediaEnvelope(next,first.retrievedAt),two={...clone(one),retrievedAt:second.retrievedAt},result=feed.read(one,options),report=compareItineraries(sourceBaseline.source.tripSource,result.source.tripSource);
+ const review={version:1,trip:'example',beforeManifest:sourceBaseline.source.manifestDigest,afterManifest:result.source.manifestDigest,beforeDigest:report.beforeDigest,afterDigest:report.afterDigest,approval:{beforeDigest:report.beforeDigest,afterDigest:report.afterDigest,approvedBy:'Synthetic owner',approvedAt:new Date(now).toISOString(),changes:report.changes.filter(change=>change.destructive).map(change=>({id:change.id,reason:'Explicit synthetic content removal'}))},mediaRemovals:[{id:'removable-art',digest:digest(sourceBaseline.source.tripSource.trips.example.images['removable-art'])}]};
+ return {one,two,result,review,baseline:sourceBaseline,report};
+}
+const mediaRemoval=mediaRevision(),migrateMedia=value=>feed.reviewedMigration(value.one,value.two,value.baseline,value.review,options);
+assert.deepEqual(migrateMedia(mediaRemoval),feed.read(mediaRemoval.two,options),'Exact before-image digest and absent after-image permit only the listed media removal');
+assert.deepEqual(mediaRemoval.result.source.tripSource.trips.example.images['retained-art'],mediaBaseline.source.tripSource.trips.example.images['retained-art']);
+assert.throws(()=>feed.prepare(mediaRemoval.one,mediaRemoval.two,mediaRemoval.baseline,options),/reviewed migration/,'Routine refresh does not inherit removal permission');
+const noMediaReview=clone(mediaRemoval);delete noMediaReview.review.mediaRemovals;assert.throws(()=>migrateMedia(noMediaReview),/Existing media changed/,'Existing reviews keep exact media preservation');
+for(const mutate of [
+ review=>review.mediaRemovals=[],review=>review.mediaRemovals=null,review=>review.mediaRemovals=Array(101).fill(review.mediaRemovals[0]),
+ review=>review.mediaRemovals[0].extra=true,review=>delete review.mediaRemovals[0].id,
+ review=>review.mediaRemovals[0].id='',review=>review.mediaRemovals[0].id=' removable-art',review=>review.mediaRemovals[0].id='x'.repeat(201),
+ review=>review.mediaRemovals[0].digest='invalid',review=>review.mediaRemovals.push(clone(review.mediaRemovals[0]))
+]){const review=clone(mediaRemoval.review);mutate(review);assert.throws(()=>feed.validateMigrationReview(review),'Malformed, duplicate, unbounded or unknown removal fields fail closed');}
+const wrongMediaDigest=clone(mediaRemoval);wrongMediaDigest.review.mediaRemovals[0].digest='0'.repeat(64);assert.throws(()=>migrateMedia(wrongMediaDigest),/Reviewed removed media content changed/);
+const unknownMedia=clone(mediaRemoval);unknownMedia.review.mediaRemovals[0].id='unknown-art';assert.throws(()=>migrateMedia(unknownMedia),/missing from baseline/,'Listing an unknown image cannot authorize a different removal');
+assert.throws(()=>migrateMedia(mediaRevision({keepRemoved:true})),/must be absent/,'A listed image must be deleted, not retained');
+const changedListed=mediaRevision({keepRemoved:true});changedListed.one.tabs.Media.find(row=>row[0]==='removable-art')[2]='Changed listed artwork';changedListed.two=clone(changedListed.one);changedListed.two.retrievedAt=second.retrievedAt;const changedListedAfter=feed.read(changedListed.one,options);changedListed.review.afterDigest=digest(changedListedAfter.source.tripSource);changedListed.review.approval.afterDigest=changedListed.review.afterDigest;
+assert.throws(()=>migrateMedia(changedListed),/must be absent/,'A listed removal is never permission to replace or rewrite that media object');
+assert.throws(()=>migrateMedia(mediaRevision({remove:['removable-art','retained-art']})),/Existing media changed/,'Unlisted existing media cannot be removed');
+assert.throws(()=>migrateMedia(mediaRevision({changeRetained:true})),/Existing media changed/,'Unlisted existing media cannot be changed');
+const staleMediaReview=clone(mediaRemoval);staleMediaReview.review.beforeDigest='a'.repeat(64);staleMediaReview.review.approval.beforeDigest=staleMediaReview.review.beforeDigest;assert.throws(()=>migrateMedia(staleMediaReview),/baseline content changed/);
+assert.throws(()=>feed.reviewedMigration(mediaRemoval.one,mediaRemoval.two,mediaRemoval.baseline,mediaRemoval.review,{...options,now:now+3600000}),/stale/,'Media exception retains fresh paired-read requirements');
+const racingMedia=clone(mediaRemoval.two);racingMedia.tabs.Media.find(row=>row[0]==='retained-art')[2]='Concurrent media edit';assert.throws(()=>feed.reviewedMigration(mediaRemoval.one,racingMedia,mediaRemoval.baseline,mediaRemoval.review,options),/content changed/);
+const activeMediaRemoval=mediaRevision({active:true});assert(activeMediaRemoval.report.changes.some(change=>change.destructive),'Active reference removal is an ordinary destructive content change');assert.deepEqual(migrateMedia(activeMediaRemoval),feed.read(activeMediaRemoval.two,options));
+const missingContentDecision=clone(activeMediaRemoval);missingContentDecision.review.approval.changes=[];assert.throws(()=>migrateMedia(missingContentDecision),/Missing explicit approval/,'Media authorization alone cannot approve deleting active photo/guide content');
+assert.deepEqual(clone(context.TableFeed.reviewedMigration(clone(mediaRemoval.one),clone(mediaRemoval.two),clone(mediaRemoval.baseline),clone(mediaRemoval.review),options)),clone(feed.read(mediaRemoval.two,options)),'The actual generated ES2020 Google bundle enforces the same exact media-removal contract');
+console.log('Reviewed media removal passed: exact before digest/absence, strict bounded list, unlisted media protection, stale/racing source rejection, ordinary active-content approvals and generated Google decoder parity. No source writes or activation.');
