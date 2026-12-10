@@ -1436,7 +1436,8 @@ function flightCards(date,number,extra='',{includePreTrip=false,includePostTrip=
  return flights.filter(flight=>(!date||flight.date===date||(includePreTrip&&flight.scope==='pre-trip'&&flight.date<date)||(includePostTrip&&flight.scope==='post-trip'&&flight.date>date))&&(!number||flight.number===number)&&!(excludeTimelineBound&&flight.date===date&&flightTimelineStop(flight)))
  .sort((a,b)=>includePreTrip||includePostTrip?a.date.localeCompare(b.date):0).map(flight=>{
   const flightIndex=flights.indexOf(flight);
-  const supplement=extra+(includeStopNotes?flightStopNotes(flight):'');
+  const fullRoute=flightRoute(flight);
+  const supplement=(widgetHeading(fullRoute)!==fullRoute?'<p class="widget-location-details">'+esc(fullRoute)+'</p>':'')+extra+(includeStopNotes?flightStopNotes(flight):'');
   const parties=new Map();
   for(const passenger of (flight.travellers??[]).filter(person=>[person.en,person.zh,person.seat,person.bookingCode,person.ticket].some(Boolean))){
    const key=passenger.bookingCode?.trim().toUpperCase()||'';
@@ -4109,10 +4110,11 @@ function widgetHeading(value){
   let label=part.trim();
   // Remove duplicate translated names only when an English identifier remains.
   if(english){
-   const withoutChinese=label.replace(/\s*[（(][^()（）]*[\p{Script=Han}][^()（）]*[）)]/gu,part=>/航站楼|航廈|入口|出口|店[）)]$/.test(part)?part:'').trim();
+   const withoutChinese=label.replace(/\s*[（(][^()（）]*[\p{Script=Han}][^()（）]*[）)]/gu,'').trim();
    if(/[A-Za-z]/.test(withoutChinese))label=withoutChinese;
   }
   // A street name can identify a venue; only a separate numbered address is removed.
+  label=label.replace(/\s*[（(][^()（）]*(?:路|街|巷|道)[^()（）]*[\d一二三四五六七八九十百]+号[^()（）]*[）)]/gu,'');
   label=label.replace(/\s*[（(](?:No\.?\s*)?\d+[A-Za-z-]*\s+[^()（）]*(?:Road|Rd\.?|Street|St\.?|Lane|Ln\.?|Avenue|Ave\.?|Boulevard|Blvd\.?|Drive|Floor)[^()（）]*[）)]/gi,'');
   label=label.replace(/[,，]\s*(?:(?:No\.?\s*)?\d+[A-Za-z-]*\s+[^,，]*(?:Road|Rd\.?|Street|St\.?|Lane|Ln\.?|Avenue|Ave\.?|Boulevard|Blvd\.?|Drive|Floor)\b.*|[^,，]*(?:路|街|巷|道)[^,，]*[\d一二三四五六七八九十百]+号.*)$/gi,'').trim();
   return label||part.trim();
@@ -4933,7 +4935,7 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
     return '<div class="journey-stop'+(first&&group.suggestedStart?' has-suggested-start':'')+'" data-journey-stage="'+esc(group.id)+'">'+timelineMarker(timelineIcon(leg.mode))+
      (first?timelineTime(group.suggestedStart,null,true):'')+
      '<details class="journey-group"><summary title="'+esc(widgetHeading(heading))+'">'+esc(widgetHeading(heading))+'</summary>'+
-     (widgetHeading(heading)!==heading?'<p class="journey-path">'+esc(origin(leg,legIndex)+' → '+text(leg.to))+'</p>':'')+
+     (widgetHeading(heading)!==origin(leg,legIndex)+' → '+text(leg.to)?'<p class="journey-path">'+esc(origin(leg,legIndex)+' → '+text(leg.to))+'</p>':'')+
      '<p><strong>'+esc(modeLabel(leg))+'</strong> · '+esc(text(leg.duration))+'</p>'+
      readableParagraph(leg.note)+
      (map?'':mapsButton(mapLabel(leg,legIndex),(leg.map===undefined||leg.map==='')?undefined:externalUrl(leg.map)))+
@@ -4948,7 +4950,7 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
   (widgetHeading(title)!==title?'<p class="journey-location-details">'+esc(title)+'</p>':'')+
   readableParagraph(group.note)+(index===0?supplementalBody:'')+(map?mapsButton(local('Route','全程'),map):'')+
   '<'+(group.legs.length===1?'ul':'ol')+' class="journey-steps'+(group.legs.length===1?' single-journey-leg':'')+'">'+group.legs.map((leg,legIndex)=>'<li><p><strong>'+esc(modeLabel(leg))+'</strong> · '+esc(text(leg.duration))+'</p>'+
-   (singleRoute?'':'<p class="journey-path">'+esc(origin(leg,legIndex))+' → '+esc(text(leg.to))+'</p>')+readableParagraph(leg.note)+
+   (singleRoute&&widgetHeading(title)===fullRoute?'':'<p class="journey-path">'+esc(origin(leg,legIndex))+' → '+esc(text(leg.to))+'</p>')+readableParagraph(leg.note)+
    (map?'':mapsButton(mapLabel(leg,legIndex),(leg.map===undefined||leg.map==='')?undefined:externalUrl(leg.map)))+'</li>').join('')+'</'+(group.legs.length===1?'ul':'ol')+'>'+
   (map?'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+'</details></div>'+journeyMeals(group,'after',date);
  }).join('');

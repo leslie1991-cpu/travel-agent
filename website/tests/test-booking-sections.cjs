@@ -12,7 +12,7 @@ function fixture(){return {days:[{date,lodging:'Example Hotel — PREPAID',stops
  {id:'optional',category:'attraction',date,status:'on_site',name:pair('Garden'),notes:pair('Buy on site')},
  {id:'cancelled',category:'hotel',status:'cancelled',name:pair('Older booking'),notes:pair('Cancelled record')}
  ]}}};}
-const functions=['bookingCategory','bookingStayPeriods','bookingWindowWaiting','bookingRecordState','bookingToday','compareBookingRecords','bookingModel','bookingStateLabel','bookingDate','bookingRequirementDetails','bookingStayCard','bookingRecordCard','bookingUi','captureBookingState','bookingSectionsMarkup','restoreBookingState'];
+const functions=['widgetHeading','bookingCategory','bookingStayPeriods','bookingWindowWaiting','bookingRecordState','bookingToday','compareBookingRecords','bookingModel','bookingStateLabel','bookingDate','bookingRequirementDetails','bookingStayCard','bookingRecordCard','bookingUi','captureBookingState','bookingSectionsMarkup','restoreBookingState'];
 const ctx=vm.createContext({Intl,Date,Map,Set,JSON,tripData:fixture(),trip:fixture().days,activeTrip:{key:'example'},localDate:'2098-12-01',document:{documentElement:{lang:'en'}},view:'bookings',panel:{querySelectorAll:()=>[]},
  local:(en,zh)=>ctx.document.documentElement.lang==='en'?en:zh,text:value=>Array.isArray(value)?ctx.document.documentElement.lang==='en'?value[0]:value[1]:value,
  esc:value=>String(value??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;'),

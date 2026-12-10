@@ -884,10 +884,10 @@ function checkFlightFinanceAndJourneys() {
     assert.equal(ctx.flightHeading({...headingFixture,route:'Origin → Destination',routeZh:'起点飞终点',departureTerminal:'3'}),lang==='en'?'XY101 · Origin (T3) → Destination':'XY101 · 起点 (T3) → 终点');
     for(const departureTerminal of ['1A','International Terminal','国际航站楼']){
      const named={number:'XY101',route:'Origin -> Destination (T2)',routeZh:'起点飞往终点（T2）',departureTerminal},before=JSON.stringify(named),label=departureTerminal==='1A'?'T1A':departureTerminal;
-     assert.equal(ctx.flightHeading(named),lang==='en'?'XY101 · Origin ('+label+') → Destination (T2)':'XY101 · 起点 ('+label+') → 终点 (T2)');
+     assert.equal(ctx.flightHeading(named),lang==='en'?'XY101 · Origin'+(departureTerminal==='国际航站楼'?'':' ('+label+')')+' → Destination (T2)':'XY101 · 起点 ('+label+') → 终点 (T2)');
      assert.doesNotMatch(ctx.flightHeading(named),/TInternational|T国际/);assert.equal(JSON.stringify(named),before);
      const headingContext=renderer(['flightCards','flightPassenger','flightCabin','flightHeading','flightTime','formatTimes','lineIcon','externalUrl'],{tripData:{sections:{bookings:{flights:[{...flight,...named}]}}},panel:{addEventListener(){}},documentLink:()=>''},lang);
-     const headingMarkup=headingContext.flightCards();assert.ok(headingMarkup.includes(ctx.flightHeading(named)),'Shared flight disclosure exposes the full named terminal in its readable heading');assert.doesNotMatch(headingMarkup,/TInternational|T国际/);
+     const headingMarkup=headingContext.flightCards();assert.ok(headingMarkup.includes(ctx.flightHeading(named)),'Shared flight disclosure uses the compact heading and preserves the full terminal in details');assert.doesNotMatch(headingMarkup,/TInternational|T国际/);assert.ok(headingMarkup.includes(label),'Full terminal information remains in the widget');
 
      const existing={...named,route:'Origin ('+label+') -> Destination',routeZh:'起点（'+label+'）飞往终点'};
      assert.equal(ctx.flightRoute(existing).split(label).length-1,1,'Recorded terminal already beside origin appears once');
@@ -1038,7 +1038,8 @@ function checkContinuousJourney() {
     ctx.document.documentElement.lang=language;
     const out=ctx.journeyGroups({journey:[single]},'before',1);
     assert.match(out,/<ul class="journey-steps single-journey-leg">/);
-    assert.doesNotMatch(out,/class="journey-path"|Suggested start|建议出发|private car|专车/);
+    assert.doesNotMatch(out,/Suggested start|建议出发|private car|专车/);
+    assert.match(out,/class="journey-path"/,'Full endpoints remain in details when the heading is an alias');
     assert.match(out,/datetime="12:25"/);
     assert.match(out,/30.*P2/);
     assert.ok(out.includes(single.legs[0].map));
@@ -1059,7 +1060,7 @@ function checkContinuousJourney() {
     assert.ok(!rendered.includes('<summary>'+staged.title[language==='en'?0:1]+'</summary>'),'No combined chain card remains');
     assert.equal((rendered.match(/datetime="10:15"/g)??[]).length,1,'Only the existing departure time is displayed');
     assert.equal((rendered.match(/class="primary-journey-map"/g)??[]).length,1,'Combined directions remain one action');
-    assert.equal((rendered.match(/class="journey-path"/g)??[]).length,0,'Explicit stage headings show the route once; complete endpoints remain in summary titles');
+    assert.equal((rendered.match(/class="journey-path"/g)??[]).length,3,'Short stage labels retain each full endpoint inside details');
     for(const leg of staged.legs)assert.ok(rendered.includes((leg.to[language==='en'?0:1]||leg.to).replaceAll('&','&amp;')),'Complete source endpoints remain accessible');
     assert.equal(rendered.split(extra).length-1,1,'Supplemental instructions remain once');
     assert.equal(rendered.split(staged.note[language==='en'?0:1]).length-1,1,'Original journey notes remain once');
@@ -2440,11 +2441,15 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  assert.equal(ctx.widgetHeading('Lunch near the hotel → Yantai Hill Park, 14 Meiwu Road (烟台山公园，梅坞路14号)'), 'Lunch near the hotel → Yantai Hill Park');
  for(const name of ['JI Hotel Dongjiekou','East Street Shopping Lane','No. 2 Aiguo Road','South Putuo Temple East Gate','Terminal 2'])assert.equal(ctx.widgetHeading(name),name);
  assert.equal(ctx.widgetHeading('JI Hotel (Dongjiekou)'), 'JI Hotel (Dongjiekou)');
+ assert.equal(ctx.widgetHeading('JI Hotel Dongjiekou (全季酒店东街口店)'), 'JI Hotel Dongjiekou');
+ assert.equal(ctx.widgetHeading('Yantai Hill Park (烟台山公园)'), 'Yantai Hill Park');
  assert.equal(ctx.widgetHeading('JI Hotel, 39 Yanzhi Lane'), 'JI Hotel');
  assert.equal(ctx.widgetHeading('南普陀寺'), '南普陀寺');
  assert.equal(ctx.widgetHeading(''), '');
  ctx.document.documentElement.lang='zh-Hans';
  assert.equal(ctx.widgetHeading('烟台山公园，梅坞路14号'), '烟台山公园');
+ assert.equal(ctx.widgetHeading('烟台山公园（梅坞路14号）'), '烟台山公园');
+ assert.equal(ctx.widgetHeading('烟台山公园(梅坞路14号)'), '烟台山公园');
  assert.equal(ctx.widgetHeading('全季酒店（东街口店）'), '全季酒店（东街口店）');
  assert.equal(ctx.widgetHeadingHtml('<strong>烟台山公园，梅坞路14号</strong>'), '<strong>烟台山公园</strong>');
 }
