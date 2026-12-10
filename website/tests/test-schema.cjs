@@ -223,6 +223,21 @@ function testWalking() {
   schema.walking({ measurement: 'verified_route', distanceKm: 1, source: 'https://example.org/pedestrian-route' }, 'fixture/walking');
 }
 
+// Confirmed flights need no invented booking window or filler notes.
+{
+ const confirmed=checklist({status:'confirmed',category:'flight'});delete confirmed.windowDatesAreEstimates;delete confirmed.items[0].notes;delete confirmed.items[0].bookingOpens;const original=clone(confirmed);
+ schema.bookingChecklist(confirmed,'fixture/confirmed-flight',allowedDates);assert.deepEqual(confirmed,original);
+ for(const bookingOpens of [undefined,null])schema.bookingChecklist({...confirmed,items:[{...confirmed.items[0],bookingOpens}]},'fixture/no-window',allowedDates);
+ for(const flag of [true,false])schema.bookingChecklist({...confirmed,windowDatesAreEstimates:flag},'fixture/explicit-flag',allowedDates);
+ for(const flag of [null,0,'false',{}])assert.throws(()=>schema.bookingChecklist({...confirmed,windowDatesAreEstimates:flag},'fixture/bad-flag',allowedDates),/boolean/);
+ for(const notes of [null,'',[],['Only English'],['English',''],[1,2],{}])assert.throws(()=>schema.bookingChecklist({...confirmed,items:[{...confirmed.items[0],notes}]},'fixture/bad-notes',allowedDates),/English and Chinese/);
+ for(const bookingOpens of ['',false,'2099-02-30','not a date','2099-01-02'])assert.throws(()=>schema.bookingChecklist({...confirmed,windowDatesAreEstimates:false,items:[{...confirmed.items[0],bookingOpens}]},'fixture/bad-window',allowedDates));
+ for(const schedule of [{bookingOpens:date},{releaseTime:'09:00'},{releaseTimeSingapore:'10:00'},{releaseTimeZone:'Asia/Singapore'},{releaseRule:'Synthetic release rule'},{releaseTimeLookup:'https://example.org/release'},{releaseRuleVerified:true}]){
+  const scheduled={...confirmed,items:[{...confirmed.items[0],...schedule}]};assert.throws(()=>schema.bookingChecklist(scheduled,'fixture/window-needs-flag',allowedDates),/boolean/);
+ }
+ const scheduled={...confirmed,windowDatesAreEstimates:false,items:[{...confirmed.items[0],bookingOpens:date}]};schema.bookingChecklist(scheduled,'fixture/verified-window',allowedDates);
+}
+
 function testBookingAndPlanning() {
   for (const status of ['confirmed', 'confirmed_paid', 'confirmed_unpaid', 'partial', 'pending', 'optional',
     'waiting_window', 'booking_required', 'booking_available', 'pending_confirmation', 'onsite', 'on_site',

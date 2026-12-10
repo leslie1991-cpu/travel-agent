@@ -1094,6 +1094,13 @@ function checkContinuousJourney() {
   console.log('Continuous journeys use one end-to-end map action, retain transfer references, and keep Amap destination searches labelled.');
 }
 
+// Optional confirmed-flight checklist notes and booking windows have no empty slot.
+for(const language of ['en','zh-Hans']){
+ const ctx=renderer(['bookingRequirementDetails','bookingDate','readableParagraph','formatTimes'],{tripData:{sections:{bookingChecklist:{}}},documentLink:()=>'',guideRestaurants:()=>''},language);
+ const item={id:'confirmed-flight',name:['Flight','航班'],status:'confirmed'},before=JSON.stringify(item);
+ const out=ctx.bookingRequirementDetails(item,{kind:'flight',flight:{travellers:[]},items:[item]});assert.doesNotMatch(out,/Missing|缺失|undefined|null|Expected opening|Booking opens|预计开售|开售时间|<p>\s*<\/p>/);assert.equal(JSON.stringify(item),before);
+}
+
 // Missing prepared journey maps use one compact, noninteractive shared indicator.
 {
  const leg={from:['Hotel','酒店'],to:['Garden','花园'],mode:['Walking','步行'],duration:['10 min','10分钟']};

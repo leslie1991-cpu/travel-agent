@@ -180,8 +180,9 @@ function recommendation(value, label) {
 function bookingChecklist(value, label, allowedDates) {
   date(value.asOf, label + '.asOf');
   if (value.releaseRulesChecked) date(value.releaseRulesChecked, label + '.releaseRulesChecked');
-  assert.equal(typeof value.windowDatesAreEstimates, 'boolean', label + '.windowDatesAreEstimates must be a boolean');
   assert.ok(Array.isArray(value.items), label + '.items must be an array');
+  const hasReleaseSchedule=value.items.some(item=>['bookingOpens','releaseTime','releaseTimeSingapore','releaseTimeZone','releaseRule','releaseTimeLookup'].some(field=>item[field]!=null)||item.releaseRuleVerified===true);
+  if(value.windowDatesAreEstimates!==undefined||hasReleaseSchedule)assert.equal(typeof value.windowDatesAreEstimates,'boolean',label+'.windowDatesAreEstimates must be a boolean for prepared booking/release windows');
   if (value.categoryOrder) assert.ok(Array.isArray(value.categoryOrder) && value.categoryOrder.every(present), label + '.categoryOrder must contain category names');
   if (value.completionRules) {
     for (const [key, statuses] of Object.entries(value.completionRules)) {
@@ -195,7 +196,7 @@ function bookingChecklist(value, label, allowedDates) {
     assert.ok(!seen.has(item.id), 'Duplicate checklist ID: ' + location);
     seen.add(item.id);
     pair(item.name, location + '.name');
-    pair(item.notes, location + '.notes');
+    if(item.notes!==undefined)pair(item.notes, location + '.notes');
     assert.ok(['confirmed', 'confirmed_paid', 'confirmed_unpaid', 'partial', 'pending', 'optional', 'waiting_window',
       'booking_required', 'booking_available', 'pending_confirmation', 'onsite', 'on_site', 'decision_required',
       'decision_pending', 'reservation_check', 'cancelled'].includes(item.status),
@@ -224,7 +225,7 @@ function bookingChecklist(value, label, allowedDates) {
     item.restaurantOptions?.forEach((item, index) => restaurant(item, location + '.restaurantOptions[' + index + ']'));
     assert.ok(present(item.category), 'Missing checklist category: ' + location);
     if (item.date !== null) assert.ok(allowedDates.has(item.date), 'Checklist date outside trip and related flights: ' + location);
-    if (item.bookingOpens !== null) {
+    if (item.bookingOpens != null) {
       date(item.bookingOpens, location + '.bookingOpens');
       assert.ok(!item.date || item.bookingOpens <= item.date, 'Booking opens after activity: ' + location);
     }
