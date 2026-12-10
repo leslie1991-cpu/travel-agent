@@ -75,3 +75,35 @@ does not invent transactions or a new Sheet finance section.
 
 No source deletion or activation is certified by this contract. Private receipts
 live in `~/.local/share/emilie-travel-sync/prism-finance-20261208/`.
+
+## Narrow Registry provider update
+
+`POST /api/internal/registry/owner/finance-provider` accepts only
+`{v:1,expectedRevision,intent}`. It uses the existing private
+`REGISTRY_OWNER_TOKEN` and configured administrator. Route, bounds and read
+credentials are rejected; shared credential values fail closed. Browser-origin
+requests, query parameters and methods other than POST are rejected before
+database access. No public client exposes this operation.
+
+The existing finance journal validates the exact reviewed change from
+`{sheet,cell}` to `{sheet,cell,provider:'prism'}`. Every other route field stays
+identical. First acceptance requires bound parity/review digests captured within
+15 minutes and the expected active Registry revision. The journal records the
+original source archive, review and immutable attempt receipt. The owner must
+verify the actual two fresh source reads and hosted parity; digest validation
+alone cannot establish that evidence.
+
+An uncertain acknowledgement is reconciled by the identical request. A recorded
+attempt returns its original receipt and the latest accepted route/revision,
+including later source pins, without another write or restoring older data.
+Changed requests with the same attempt, stale new operations and non-active D1
+authority fail closed. The operation neither enables Registry nor changes any
+result data, Sheet cell, reader property, catalog or PRISM transaction.
+
+While public Registry consumers remain inactive, the existing exact
+`REGISTRY_OWNER_MIGRATIONS:'active'` flag permits this operation alongside the
+bounded route/bounds updates. Discovery, roster, source reads and new-trip
+operations remain inactive. This transport closes one cutover dependency; Google
+reader publication/runtime authorization, actual provider activation, compatibility
+repair, feed acceptance and exact finance-tab deletion remain separate owner
+steps in the sequence above.

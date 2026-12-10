@@ -71,6 +71,18 @@ export function createRegistryOwnerService(db,{secret,administrator,now=Date.now
    // accepted bounds; it never restores an older date or Registry suffix.
    return finish({v:1,ok:true,mode:'active',revision:after.head.revision,sourceDigest:after.snapshot.source.digest,receipt,replayed:prepared.replayed,trip},after.head);
   }),
+  financeProvider:request=>execute(request,'POST',async()=>{
+   const input=await body(request);check(exact(input,['v','expectedRevision','intent'])&&input.v===1&&integer(input.expectedRevision),'registry_owner_invalid');
+   const {head,snapshot}=await current();check(input.intent?.binding?.administrator===administrator&&input.intent?.binding?.registry===snapshot.source.registryId,'registry_owner_denied');
+   let prepared;try{prepared=updates.appendFinanceProvider(snapshot,input.intent,{verifiedAt:new Date(now()).toISOString()});}catch{throw Error('registry_owner_conflict');}
+   if(!prepared.replayed){check(head.revision===input.expectedRevision,'registry_owner_stale');await owner.commit(prepared.snapshot,{expectedRevision:head.revision,context:authorized});}
+   const after=await current();let receipt;try{receipt=updates.findFinanceProvider(after.snapshot,input.intent);}catch{throw Error('registry_owner_conflict');}
+   check(receipt&&JSON.stringify(receipt)===JSON.stringify(prepared.receipt),'registry_owner_conflict');
+   const route=after.snapshot.projection.routes.find(value=>value.trip===input.intent.trip);check(route,'registry_owner_conflict');
+   // A lost acknowledgement may follow a newer reviewed source pin. Return the
+   // accepted current route, never replay the original route over that suffix.
+   return finish({v:1,ok:true,mode:'active',revision:after.head.revision,sourceDigest:after.snapshot.source.digest,receipt,replayed:prepared.replayed,route},after.head);
+  }),
   reviewedRoute:request=>execute(request,'POST',async()=>{
    const input=await body(request);check(exact(input,['v','expectedRevision','intent'])&&input.v===1&&integer(input.expectedRevision),'registry_owner_invalid');
    const {head,snapshot}=await current();check(input.intent?.binding?.administrator===administrator&&input.intent?.binding?.registry===snapshot.source.registryId,'registry_owner_denied');

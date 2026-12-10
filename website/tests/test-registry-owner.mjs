@@ -11,10 +11,11 @@ import {createRuntime} from '../worker/index.mjs';
 const require=createRequire(import.meta.url),source=require('../scripts/managed-registry-source.cjs');
 const {fixture:archive,makeIntent,makeRouteIntent,makeBoundsIntent,routeDigest,verifiedAt}=require('./test-registry-owner-updates.cjs');
 const {digest}=require('../scripts/itinerary-diff.cjs');
+const {baseline:financeBaseline,makeFinanceIntent}=require('./test-registry-finance-provider.cjs');
 const secret='ab'.repeat(32),administrator='admin@example.test',now=()=>Date.parse(verifiedAt);
-async function fixture({active=true}={}){
+async function fixture({active=true,finance=false}={}){
  const db=createMockD1();db.sqlite.exec(readFileSync(new URL('../worker/migrations/0007_registry.sql',import.meta.url),'utf8'));
- const snapshot=source.prepareRegistrySnapshot(archive()),owner=createRegistryOwner(db,{authorizeOwner:async()=>true,validateSnapshot:source.verifyRegistrySnapshot,now});
+ const snapshot=finance?financeBaseline():source.prepareRegistrySnapshot(archive()),owner=createRegistryOwner(db,{authorizeOwner:async()=>true,validateSnapshot:source.verifyRegistrySnapshot,now});
  await owner.prepare(snapshot,{expectedRevision:null});if(active)await owner.transition({from:'prepared',to:'active',expectedRevision:0});
  const results=createD1Store(db);await results.commit('quiz','example',null,{v:1,resultsEpoch:2,rows:[{sentinel:'real-result-preserved'}]});
  const service=createRegistryOwnerService(db,{secret,administrator,now}),intent=makeIntent(snapshot);
@@ -205,4 +206,53 @@ test('narrow migration router recovers exact lost CAS acknowledgements without d
   assert.equal((await runtime(migrationRequest(h,kind,input,token),env)).status,503);assert.equal((await h.store.status()).revision,2);const saved=await savedSnapshot(h),writes=h.db.batches.length;
   const retry=await json(await runtime(migrationRequest(h,kind,input,token),env));assert.equal(retry.replayed,true);assert.equal(retry.revision,2);assert.equal(h.db.batches.length,writes);assert.deepEqual(await savedSnapshot(h),saved);assert.deepEqual(await h.results.load('quiz','example'),before);
  });
+});
+
+// Finance relocation appends only the already-reviewed provider flag. The
+// synthetic parity digests below are integrity fixtures, not live parity proof.
+function financeRequest(h,input,headers={}){return new Request('https://travel.test/api/internal/registry/owner/finance-provider',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',...headers},body:JSON.stringify(input??{v:1,expectedRevision:1,intent:makeFinanceIntent(h.snapshot)})});}
+function repinFinance(intent){intent.review.beforeRouteDigest=digest(intent.beforeRoute);intent.review.afterRouteDigest=digest(intent.afterRoute);intent.review.parityDigest=digest(intent.parity);intent.requestDigest=routeDigest(intent);return intent;}
+test('finance provider commits one exact journal delta and preserves original captures, roster, pins and epoch2 results',async()=>journey(async h=>{
+ const before=await h.results.load('quiz','example'),intent=makeFinanceIntent(h.snapshot),input={v:1,expectedRevision:1,intent};
+ const first=await json(await h.service.financeProvider(financeRequest(h,input)));assert.equal(first.replayed,false);assert.equal(first.revision,2);assert.equal(first.receipt.kind,'finance-provider');assert.deepEqual(first.route,intent.afterRoute);
+ assert.deepEqual(Object.keys(first).sort(),['mode','ok','receipt','replayed','revision','route','sourceDigest','v']);
+ const saved=await savedSnapshot(h);assert.equal(first.sourceDigest,saved.source.digest);assert.deepEqual(saved.archive.registry,h.snapshot.archive.registry);assert.deepEqual(saved.archive.participants,h.snapshot.archive.participants);
+ assert.deepEqual(saved.projection,{...h.snapshot.projection,routes:[intent.afterRoute]});assert.deepEqual(await h.results.load('quiz','example'),before);
+ const writes=h.db.batches.length,retry=await json(await h.service.financeProvider(financeRequest(h,input)));assert.equal(retry.replayed,true);assert.deepEqual(retry.receipt,first.receipt);assert.equal(h.db.batches.length,writes);
+},{finance:true}));
+test('finance lost CAS acknowledgement reconciles after a later source pin without duplicate writes or restoring the old route',async()=>journey(async h=>{
+ const input={v:1,expectedRevision:1,intent:makeFinanceIntent(h.snapshot)},before=await h.results.load('quiz','example');
+ h.db.afterBatch=()=>{h.db.afterBatch=null;throw Error('Synthetic lost CAS acknowledgement');};
+ await json(await h.service.financeProvider(financeRequest(h,input)),503);assert.equal((await h.store.status()).revision,2);
+ const snapshot=await savedSnapshot(h),later=makeRouteIntent(snapshot);await json(await h.service.reviewedRoute(routeRequest(h,{v:1,expectedRevision:2,intent:later})));
+ const saved=await savedSnapshot(h),writes=h.db.batches.length,lateService=createRegistryOwnerService(h.db,{secret,administrator,now:()=>Date.parse('2036-01-01T00:00:00.000Z')});
+ const retry=await json(await lateService.financeProvider(financeRequest(h,input)));assert.equal(retry.replayed,true);assert.equal(retry.revision,3);assert.deepEqual(retry.route,later.afterRoute);assert.equal(retry.route.finance.provider,'prism');assert.equal(h.db.batches.length,writes);assert.deepEqual(await savedSnapshot(h),saved);assert.deepEqual(await h.results.load('quiz','example'),before);
+},{finance:true}));
+test('finance first commit rejects stale revision/proof, invalid parity and otherwise digest-valid broad route edits without writes',async()=>journey(async h=>{
+ const good=makeFinanceIntent(h.snapshot),mutations=[v=>v.afterRoute.manifestDigest='f'.repeat(64),v=>v.afterRoute.finance.sheet='Other',v=>v.afterRoute.finance.provider='other',v=>v.parity.prismAggregateDigest='f'.repeat(64),v=>v.review.reviewOwner='other@example.test',v=>v.binding.administrator='other@example.test'];
+ const inputs=[{v:1,expectedRevision:0,intent:good},{v:1,expectedRevision:1,intent:good,extra:true},...mutations.map(m=>{const intent=structuredClone(good);m(intent);repinFinance(intent);return{v:1,expectedRevision:1,intent};})];
+ for(const input of inputs){const writes=h.db.batches.length,response=await h.service.financeProvider(financeRequest(h,input));assert.notEqual(response.status,200);assert.equal(h.db.batches.length,writes);assert.deepEqual(await savedSnapshot(h),h.snapshot);const raw=await response.text();assert.equal(raw.includes(secret),false);assert.equal(raw.includes('other@example.test'),false);}
+ const staleService=createRegistryOwnerService(h.db,{secret,administrator,now:()=>now()+16*60000}),writes=h.db.batches.length;await json(await staleService.financeProvider(financeRequest(h)),409);assert.equal(h.db.batches.length,writes);assert.equal((await h.store.status()).revision,1);
+},{finance:true}));
+test('finance owner authentication, method, JSON and size boundaries precede database reads',async()=>journey(async h=>{
+ for(const headers of [{Authorization:''},{Authorization:'Bearer '+'f'.repeat(64)},{Origin:'https://travel.test'},{'Sec-Fetch-Site':'same-origin'}]){const reads=h.db.queries.length;await json(await h.service.financeProvider(financeRequest(h,undefined,headers)),403);assert.equal(h.db.queries.length,reads);}
+ let reads=h.db.queries.length;await json(await h.service.financeProvider(new Request(financeRequest(h).url,{headers:{Authorization:'Bearer '+secret}})),405);assert.equal(h.db.queries.length,reads);
+ for(const [body,status]of [['{',400],['x'.repeat(131073),413]]){reads=h.db.queries.length;await json(await h.service.financeProvider(new Request(financeRequest(h),{body})),status);assert.equal(h.db.queries.length,reads);}
+ reads=h.db.queries.length;await json(await h.service.financeProvider(financeRequest(h,undefined,{'Content-Type':'text/plain'})),400);assert.equal(h.db.queries.length,reads);
+},{finance:true}));
+test('finance migration router uses owner credential only while public Registry and unrelated owner APIs remain inactive',async()=>journey(async h=>{
+ const runtime=createRuntime(),env=migrationEnv(h),before=await h.results.load('quiz','example');
+ const intent=makeFinanceIntent(h.snapshot);intent.parity.checkedAt=new Date().toISOString();intent.review.approvedAt=intent.parity.checkedAt;repinFinance(intent);
+ for(const token of [env.REGISTRY_ROUTE_TOKEN,env.REGISTRY_BOUNDS_TOKEN,env.REGISTRY_SOURCE_READ_TOKEN]){const reads=h.db.queries.length;await json(await runtime(financeRequest(h,undefined,{Authorization:'Bearer '+token}),env),403);assert.equal(h.db.queries.length,reads);}
+ for(const value of [undefined,'a'.repeat(63),env.REGISTRY_ROUTE_TOKEN,env.REGISTRY_BOUNDS_TOKEN,env.REGISTRY_SOURCE_READ_TOKEN]){const reads=h.db.queries.length;await json(await runtime(financeRequest(h),{...env,REGISTRY_OWNER_TOKEN:value}),503);assert.equal(h.db.queries.length,reads);}
+ for(const value of [undefined,'inactive','invalid',true]){const reads=h.db.queries.length;await json(await runtime(financeRequest(h),{...env,REGISTRY_OWNER_MIGRATIONS:value}),503);assert.equal(h.db.queries.length,reads);}
+ for(const headers of [{Origin:'https://travel.test'},{'Sec-Fetch-Site':'same-origin'}]){const reads=h.db.queries.length;await json(await runtime(financeRequest(h,undefined,headers),env),403);assert.equal(h.db.queries.length,reads);}
+ const first=await json(await runtime(financeRequest(h,{v:1,expectedRevision:1,intent}),env));assert.equal(first.replayed,false);assert.deepEqual(first.route,intent.afterRoute);assert.equal(env.REGISTRY_D1,'inactive');
+ for(const [path,status]of [['/api/registry',404],['/api/trips/example/roster',404],['/api/internal/registry/metadata',503],['/api/internal/registry/catalog',503]]){const reads=h.db.queries.length;assert.equal((await runtime(new Request('https://travel.test'+path,{headers:{Authorization:'Bearer '+env.REGISTRY_SOURCE_READ_TOKEN}}),env)).status,status);assert.equal(h.db.queries.length,reads);}
+ for(const request of [h.request(),h.request('POST',{v:1,expectedRevision:1,intent:h.intent})]){const reads=h.db.queries.length;assert.equal((await runtime(request,env)).status,503);assert.equal(h.db.queries.length,reads);}
+ assert.deepEqual(await h.results.load('quiz','example'),before);
+},{finance:true}));
+test('finance cannot activate prepared/paused authority or acknowledge a head changed after CAS',async()=>{
+ for(const active of [false,true])await journey(async h=>{if(active)await h.owner.transition({from:'active',to:'paused',expectedRevision:1});const mode=(await h.store.status()).mode,writes=h.db.batches.length;await json(await h.service.financeProvider(financeRequest(h)),503);assert.equal((await h.store.status()).mode,mode);assert.equal(h.db.batches.length,writes);},{active,finance:true});
+ await journey(async h=>{h.db.afterBatch=()=>{h.db.afterBatch=null;h.db.sqlite.exec("UPDATE registry_head SET mode='paused',revision=revision+1");};await json(await h.service.financeProvider(financeRequest(h)),503);assert.equal((await h.store.status()).mode,'paused');assert.equal((await savedSnapshot(h)).projection.routes[0].finance.provider,'prism');},{finance:true});
 });
