@@ -2,6 +2,8 @@
 // activation, source fetch, result writes or fallback. Caller owns authentication.
 'use strict';
 const {createHash,randomUUID}=require('node:crypto');
+const {Buffer}=require('node:buffer');
+const {validateStoredAssetPaths}=require('./import-website-data.cjs');
 const entity=require('./entity-sheet-source.cjs');
 const {checkPrivacy}=require('./privacy-check.cjs');
 const {digest}=require('./itinerary-diff.cjs');
@@ -47,8 +49,11 @@ function json(v,seen=new Set(),depth=0){
  for(const k of Object.keys(v)){check(!['__proto__','constructor','prototype'].includes(k));json(descriptors[k].value,seen,depth+1);}seen.delete(v);
 }
 function snapshot(input){json(input);const raw=JSON.stringify(input);check(Buffer.byteLength(raw)<=MAX_BYTES,'trip_source_limit');return {raw,value:JSON.parse(raw)};}
-function compile(packet,trip,policy){
- check(packet?.manifest?.trip===trip);let compiled;try{compiled=entity.compile(packet);}catch{throw Error('trip_source_invalid');}
+// Server-internal compiler evidence stays outside persisted source/request bytes.
+// Omission preserves the existing local CLI filesystem check.
+function compilerCapability(input={}){check(object(input)&&Object.keys(input).every(k=>k==='storedAssetPaths'));const paths=input.storedAssetPaths;validateStoredAssetPaths(paths);return Object.freeze(paths===undefined?{}:{storedAssetPaths:Object.freeze(paths.slice())});}
+function compile(packet,trip,policy,capability){
+ check(packet?.manifest?.trip===trip);let compiled;try{compiled=entity.compile(packet,capability);}catch{throw Error('trip_source_invalid');}
  check(compiled.legacyRowsRead===false&&compiled.sourceDigest===digest({trips:{[trip]:compiled.source}})&&compiled.publicDigest===digest(compiled.public));
  check(Object.keys(compiled.public.trips).length===1&&Object.hasOwn(compiled.public.trips,trip));
  try{checkPrivacy(compiled.public,{includePublicFlightDetails:policy});}catch{throw Error('trip_source_invalid');}return compiled;
@@ -60,15 +65,16 @@ function provenance(v,trip,packet){
  // Additional plain JSON provenance is retained exactly, never interpreted as
  // authentication, approval, evidence validity, or an authority activation.
 }
-function prepare(packet,options){
+function prepare(packet,options,compilerOptions={}){
+ const capability=compilerCapability(compilerOptions);
  const input=snapshot({packet,options}).value;exact(input.options,['trip','provenance','includePublicFlightDetails']);
  const {trip,provenance:proof,includePublicFlightDetails:policy}=input.options;check(slug(trip)&&typeof policy==='boolean');provenance(proof,trip,input.packet);
- const compiled=compile(input.packet,trip,policy),body={v:1,scope:'private-trip-source',trip,packet:input.packet,provenance:proof,policy:{includePublicFlightDetails:policy},digests:{packet:digest(input.packet),manifest:digest(input.packet.manifest),source:compiled.sourceDigest,public:compiled.publicDigest,provenance:digest(proof)}};
+ const compiled=compile(input.packet,trip,policy,capability),body={v:1,scope:'private-trip-source',trip,packet:input.packet,provenance:proof,policy:{includePublicFlightDetails:policy},digests:{packet:digest(input.packet),manifest:digest(input.packet.manifest),source:compiled.sourceDigest,public:compiled.publicDigest,provenance:digest(proof)}};
  return snapshot({...body,digest:digest(body)}).value;
 }
-function verify(payload,trip){
+function verify(payload,trip,compilerOptions={}){
  const v=snapshot(payload).value;exact(v,['v','scope','trip','packet','provenance','policy','digests','digest']);check(v.v===1&&v.scope==='private-trip-source'&&slug(trip)&&v.trip===trip);exact(v.policy,['includePublicFlightDetails']);
- const expected=prepare(v.packet,{trip,provenance:v.provenance,includePublicFlightDetails:v.policy.includePublicFlightDetails});check(digest(v)===digest(expected));return v;
+ const expected=prepare(v.packet,{trip,provenance:v.provenance,includePublicFlightDetails:v.policy.includePublicFlightDetails},compilerOptions);check(digest(v)===digest(expected));return v;
 }
 function expectedValue(v){if(v===null)return;exact(v,['revision','digest']);check(rev(v.revision)&&hex(v.digest));}
 function split(raw){const bytes=Buffer.from(raw),decoder=new TextDecoder('utf-8',{fatal:true}),parts=[];for(let start=0;start<bytes.length;){let end=Math.min(start+CHUNK_BYTES,bytes.length);while(end<bytes.length&&(bytes[end]&192)===128)end--;parts.push(decoder.decode(bytes.subarray(start,end)));start=end;}return parts;}
@@ -76,7 +82,8 @@ function split(raw){const bytes=Buffer.from(raw),decoder=new TextDecoder('utf-8'
  * facade. This module installs nothing and exposes no HTTP/public API. All
  * returned payloads/compiled source are PRIVATE; projectPublic is explicit. */
 function freeze(v){if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Object.freeze(v);}return v;}
-function createTripSourceStore(db){
+function createTripSourceStore(db,compilerOptions={}){
+ const capability=compilerCapability(compilerOptions);
  check(db&&typeof db.prepare==='function'&&typeof db.batch==='function');
  async function read(trip,selector,parameter){
   check(slug(trip));let sql=selector==='head'?'SELECT v.*,h.trip AS head_trip,h.revision AS head_revision,h.version AS head_version,h.digest AS head_digest,c.position,c.data FROM trip_source_heads h LEFT JOIN trip_source_versions v ON h.trip=v.trip AND h.version=v.version ':'SELECT v.*,c.position,c.data FROM trip_source_versions v ';
@@ -90,7 +97,7 @@ function createTripSourceStore(db){
   const raw=parts.join('');check(Buffer.byteLength(raw)===h.byte_length&&hash(raw)===h.digest,'trip_source_unavailable');
   let originalExpected;try{originalExpected=JSON.parse(h.expected_json);expectedValue(originalExpected);}catch{throw Error('trip_source_unavailable');}
   check(h.revision===(originalExpected===null?0:originalExpected.revision+1)&&digest({trip,expected:originalExpected,payloadDigest:h.digest})===h.operation_digest,'trip_source_unavailable');
-  let payload;try{payload=verify(JSON.parse(raw),trip);}catch{throw Error('trip_source_unavailable');}
+  let payload;try{payload=verify(JSON.parse(raw),trip,capability);}catch{throw Error('trip_source_unavailable');}
   check(payload.digests.packet===h.packet_digest&&payload.digests.source===h.source_digest&&payload.digests.public===h.public_digest,'trip_source_unavailable');
   return {trip,revision:h.revision,version:h.version,digest:h.digest,operationId:h.operation_id,operationDigest:h.operation_digest,payload};
  }
@@ -98,7 +105,7 @@ function createTripSourceStore(db){
  async function prepareCommit(trip,expected,input,options){
   // Freeze caller bytes before the first await; no asynchronous mutation can
   // replace the validated payload, request identity or expected head.
-  check(slug(trip));const settings=snapshot(options).value;exact(settings,['operationId']);const id=settings.operationId,wanted=snapshot(expected).value;expectedValue(wanted);operationId(id);const payload=verify(input,trip),{raw}=snapshot(payload),sha=hash(raw),operationDigest=digest({trip,expected:wanted,payloadDigest:sha});
+  check(slug(trip));const settings=snapshot(options).value;exact(settings,['operationId']);const id=settings.operationId,wanted=snapshot(expected).value;expectedValue(wanted);operationId(id);const payload=verify(input,trip,capability),{raw}=snapshot(payload),sha=hash(raw),operationDigest=digest({trip,expected:wanted,payloadDigest:sha});
   const prior=await read(trip,'operation',id);if(prior){check(prior.operationDigest===operationDigest,'trip_source_idempotency_conflict');return Object.freeze({replayed:true,saved:freeze(prior),before:Object.freeze([]),after:Object.freeze([])});}
   const current=await load(trip);check(wanted===null?!current:current&&current.revision===wanted.revision&&current.digest===wanted.digest,'trip_source_stale');
   const revision=wanted===null?0:wanted.revision+1;check(rev(revision));const version=randomUUID(),token=randomUUID(),parts=split(raw),condition=wanted===null?'NOT EXISTS(SELECT 1 FROM trip_source_heads WHERE trip=?)':'EXISTS(SELECT 1 FROM trip_source_heads WHERE trip=? AND revision=? AND digest=?)';
@@ -132,5 +139,5 @@ function createTripSourceStore(db){
 }
 function validOperation(v){return typeof v==='string'&&/^[a-z0-9][a-z0-9._:-]{7,127}$/.test(v);}
 function operationId(v){check(validOperation(v));}
-function projectPublic(payload,trip){const v=verify(payload,trip);return compile(v.packet,trip,v.policy.includePublicFlightDetails).public;}
+function projectPublic(payload,trip,compilerOptions={}){const capability=compilerCapability(compilerOptions),v=verify(payload,trip,capability);return compile(v.packet,trip,v.policy.includePublicFlightDetails,capability).public;}
 module.exports={MAX_BYTES,CHUNK_BYTES,schema,prepare,verify,createTripSourceStore,projectPublic};

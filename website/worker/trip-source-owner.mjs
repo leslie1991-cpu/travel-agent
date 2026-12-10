@@ -2,6 +2,7 @@
 // activation, schema install, result reset or editor UI. Optional native Registry
 // proof pinning does not activate global Registry authority.
 import sourceTools from'../scripts/trip-source-store.cjs';
+import sourceImporter from'../scripts/import-website-data.cjs';
 import managedTools from'../scripts/managed-catalog-source.cjs';
 import {createManagedCatalogStore,managedCatalogDigest}from'./managed-catalog.mjs';
 import {createTripRuntimeBinding}from'./trip-runtime-binding.mjs';
@@ -34,14 +35,14 @@ function validateRequest(request){
  * validateEvidence(evidence,{requestDigest,request,operation,phase}) MUST consult
  * trusted external auth/review evidence. Neither may infer approval from input.
  * db.batch MUST be native transactional, never a sequential SQL facade. */
-export function createTripSourceOwner(db,{authorizeOwner,validateEvidence}={}){
- check(db?.prepare&&db?.batch&&typeof authorizeOwner==='function'&&typeof validateEvidence==='function');const source=sourceTools.createTripSourceStore(db),binding=createTripRuntimeBinding(db);
+export function createTripSourceOwner(db,{authorizeOwner,validateEvidence,storedAssetPaths}={}){
+ check(db?.prepare&&db?.batch&&typeof authorizeOwner==='function'&&typeof validateEvidence==='function');sourceImporter.validateStoredAssetPaths(storedAssetPaths);const capability=Object.freeze(storedAssetPaths===undefined?{}:{storedAssetPaths:Object.freeze(storedAssetPaths.slice())}),source=sourceTools.createTripSourceStore(db,capability),binding=createTripRuntimeBinding(db);
  async function commit(input,{context}={}){
   try{
    const request=freeze(copy(input));validateRequest(request);const{trip,operationId}=request,requestDigest=await managedCatalogDigest(request);
    async function authorize(operation,phase){check(await authorizeOwner(context,{operation,trip,operationId})===true,'trip_source_owner_unauthorized');check(await validateEvidence(request.evidence,{requestDigest,request,operation,phase})===true,'trip_source_owner_evidence_required');}
    await authorize('commit','before-read');
-   const sourcePayload=sourceTools.prepare(request.packet,{trip,provenance:{...request.sourceProvenance,ownerIntake:{v:1,requestDigest}},includePublicFlightDetails:request.includePublicFlightDetails});
+   const sourcePayload=sourceTools.prepare(request.packet,{trip,provenance:{...request.sourceProvenance,ownerIntake:{v:1,requestDigest}},includePublicFlightDetails:request.includePublicFlightDetails},capability);
    const opted=Object.hasOwn(request,'catalogProvenance'),registryRevision=request.catalogProvenance?.registryRevision;
    const proofExpected=(c,r)=>({catalogRevision:c.revision,version:c.version,runtimeChecksum:c.runtimeChecksum,sourceRevision:c.source.revision,sourceDigest:c.source.digest,managedRevision:c.managed.revision,managedDigest:c.managed.digest,registryRevision:r,provenanceRevision:null});
    async function takeProof(c,saved=null){
@@ -80,7 +81,7 @@ export function createTripSourceOwner(db,{authorizeOwner,validateEvidence}={}){
    const current=await catalogStore().load(trip);check(same(expectedCatalog(current),request.expected.catalog),'trip_source_owner_stale');
    // Compiler objects contain intentional undefined optional display slots; the
    // existing managed intake contract consumes their actual serialized wire projection.
-   const publicBase=JSON.parse(JSON.stringify(sourceTools.projectPublic(sourcePayload,trip).trips[trip]));
+   const publicBase=JSON.parse(JSON.stringify(sourceTools.projectPublic(sourcePayload,trip,capability).trips[trip]));
    const managedPayload=managedTools.prepareManagedPayload(publicBase,{trip,current,...request.managed,includePublicFlightDetails:request.includePublicFlightDetails});
    const plan=await source.prepareCommit(trip,request.expected.source,sourcePayload,{operationId});
    if(plan.replayed){check(plan.saved.payload.provenance.ownerIntake?.requestDigest===requestDigest,'trip_source_owner_idempotency_conflict');return await coherent(plan.saved,true);}

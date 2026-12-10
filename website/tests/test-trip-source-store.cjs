@@ -128,5 +128,17 @@ let passed=0;
  await test('public no-op never executes companion; private-only source change needs owner path',async(s,db)=>{
   const a=await composition(s,db),cat=await a.run(),source=await a.plan.readback(),p=payload('original',trip,{extraEvidence:'new private evidence'}),b=await composition(s,db,p,expected(source),cat,op(2)),n=db.batches.length;assert.equal((await b.run()).version,cat.version);assert.equal(b.called(),false);assert.equal(db.batches.length,n);assert.equal((await s.load(trip)).version,source.version);await assert.rejects(b.plan.readback(),/save_unknown/);
  });
+ await test('trusted asset capability preserves exact payload through every private store boundary without filesystem',async(_s,db)=>{
+  const p=payload(),paths=Object.freeze(['/images/jp3/uji-osaka-banner.webp','/images/jp3/temple-1.webp','/images/jp3/kobe-1.webp','/images/jp3/kobe-2.webp']),capability={storedAssetPaths:paths},fs=require('node:fs'),exists=fs.existsSync;
+  fs.existsSync=()=>{throw Error('filesystem forbidden');};try{
+   assert.deepEqual(storeModule.prepare(p.packet,{trip,provenance:p.provenance,includePublicFlightDetails:true},capability),p);assert.deepEqual(storeModule.verify(p,trip,capability),p);
+   const projected=storeModule.projectPublic(p,trip,capability);assert.ok(projected.trips[trip]);const s=storeModule.createTripSourceStore(db,capability),saved=await s.commit(trip,null,p,{operationId:op(1)});assert.deepEqual((await s.load(trip)).payload,p);assert.deepEqual((await s.loadVersion(trip,saved.version)).payload,p);assert.equal((await s.prepareCommit(trip,null,p,{operationId:op(1)})).saved.version,saved.version);
+   assert.throws(()=>storeModule.projectPublic(p,trip,{storedAssetPaths:Object.freeze([])}),/trip_source_invalid/);assert.throws(()=>storeModule.prepare(p.packet,{trip,provenance:p.provenance,includePublicFlightDetails:true}),/trip_source_invalid/);
+  }finally{fs.existsSync=exists;}
+ });
+ await test('malformed mutable duplicate or incomplete asset capabilities reject before database writes',async(_s,db)=>{
+  for(const storedAssetPaths of [[],Object.freeze(['/images/jp3/temple-1.webp','/images/jp3/temple-1.webp']),Object.freeze(['../private.webp']),Object.freeze([null])])assert.throws(()=>storeModule.createTripSourceStore(db,{storedAssetPaths}));
+  const s=storeModule.createTripSourceStore(db,{storedAssetPaths:Object.freeze([])});await assert.rejects(s.commit(trip,null,payload(),{operationId:op(1)}),/trip_source_invalid/);assert.equal(db.batches.length,0);
+ });
  console.log(JSON.stringify({suite:'trip-source-store',passed,syntheticOnly:true,inactive:true,network:false,remoteWrites:false}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

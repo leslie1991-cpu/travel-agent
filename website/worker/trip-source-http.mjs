@@ -1,9 +1,11 @@
 // Private owner transport. Exact externally reviewed request digests only;
 // never a browser editor, generic SQL endpoint, schema installer or public source.
 import {createTripSourceOwner} from './trip-source-owner.mjs';
-import {managedCatalogDigest} from './managed-catalog.mjs';
+import {createManagedCatalogStore,managedCatalogDigest} from './managed-catalog.mjs';
 import sourceTools from '../scripts/trip-source-store.cjs';
 import {createTripRuntimeBinding} from './trip-runtime-binding.mjs';
+import catalogSource from '../scripts/managed-catalog-source.cjs';
+import bookingSource from '../scripts/booking-source.cjs';
 const response=(body,status)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 const check=(v,code)=>{if(!v)throw Error(code);};
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -12,14 +14,17 @@ function approvals(env){
  let pins;try{pins=JSON.parse(env.TRIP_SOURCE_OWNER_APPROVALS);}catch{throw Error('not_configured');}
  check(Array.isArray(pins)&&pins.length>=1&&pins.length<=20&&pins.every(p=>exact(p,['operation','trip','operationId','requestDigest','evidenceDigest','reviewDigest'])&&['commit','setMode'].includes(p.operation)&&[p.requestDigest,p.evidenceDigest,p.reviewDigest].every(hex)),'not_configured');return pins;
 }
-export async function inspectTripSourceOperation(db,{trip,operationId}){
+// Resolve only after authentication/pinning, from verified native current state.
+// An incoming source packet can never grant itself stored-asset authority.
+async function currentStoredAssetPaths(db,trip){const catalog=await createManagedCatalogStore(db,{validateRuntime:(runtime,meta)=>catalogSource.verifyManagedRuntime(runtime,meta,{includePublicFlightDetails:true})}).load(trip);check(catalog,'catalog_unavailable');return bookingSource.currentStoredAssetPaths(catalog);}
+export async function inspectTripSourceOperation(db,{trip,operationId},{storedAssetPaths}={}){
  const result=await db.prepare('SELECT version FROM trip_source_versions WHERE trip=? AND operation_id=?').bind(trip,operationId).all();
  check(result?.success===true&&Array.isArray(result.results)&&result.results.length<=1,'inspection_unavailable');
- const saved=result.results.length?await sourceTools.createTripSourceStore(db).loadVersion(trip,result.results[0].version):null;
+ const saved=result.results.length?await sourceTools.createTripSourceStore(db,storedAssetPaths===undefined?{}:{storedAssetPaths}).loadVersion(trip,result.results[0].version):null;
  const binding=await createTripRuntimeBinding(db).readBindingSnapshot(trip);
  return {v:1,trip,operationId,readOnly:true,operation:saved?{found:true,requestDigest:saved.payload.provenance.ownerIntake?.requestDigest??null,source:{revision:saved.revision,version:saved.version,digest:saved.digest,publicDigest:saved.payload.digests.public}}:{found:false},binding};
 }
-export async function handleTripSourceOwner(request,env,db,{factory=createTripSourceOwner,inspect=inspectTripSourceOperation}={}){
+export async function handleTripSourceOwner(request,env,db,{factory=createTripSourceOwner,inspect=inspectTripSourceOperation,loadStoredAssetPaths=currentStoredAssetPaths}={}){
  try{
   const secret=env.TRIP_SOURCE_OWNER_TOKEN;
   check(hex(secret),'not_configured');
@@ -32,7 +37,7 @@ export async function handleTripSourceOwner(request,env,db,{factory=createTripSo
    const trip=url.searchParams.get('trip'),operationId=url.searchParams.get('operationId');
    check(typeof trip==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(trip)&&typeof operationId==='string'&&/^[a-z0-9][a-z0-9._:-]{7,127}$/.test(operationId),'invalid_request');
    check(pins.some(p=>p.trip===trip&&p.operationId===operationId),'unapproved');
-   return response({ok:true,...await inspect(db,{trip,operationId})},200);
+   const storedAssetPaths=await loadStoredAssetPaths(db,trip);check(Array.isArray(storedAssetPaths),'catalog_unavailable');return response({ok:true,...await inspect(db,{trip,operationId},{storedAssetPaths})},200);
   }
   check(request.method==='POST','method_not_allowed');check(!url.search,'invalid_request');
   check(request.headers.get('Content-Type')?.split(';')[0].trim()==='application/json','invalid_request');
@@ -44,7 +49,8 @@ export async function handleTripSourceOwner(request,env,db,{factory=createTripSo
   check(exact(outer,['v','operation','request'])&&outer.v===1&&['commit','setMode'].includes(outer.operation),'invalid_request');
   const digest=await managedCatalogDigest(outer.request),pin=pins.find(p=>p.operation===outer.operation&&p.trip===outer.request?.trip&&p.operationId===outer.request?.operationId&&p.requestDigest===digest);
   check(pin,'unapproved');
-  const service=factory(db,{authorizeOwner:async(_context,meta)=>meta.trip===pin.trip&&meta.operationId===pin.operationId,
+  const storedAssetPaths=await loadStoredAssetPaths(db,pin.trip);check(Array.isArray(storedAssetPaths),'catalog_unavailable');
+  const service=factory(db,{storedAssetPaths,authorizeOwner:async(_context,meta)=>meta.trip===pin.trip&&meta.operationId===pin.operationId,
    validateEvidence:async(evidence,meta)=>meta.requestDigest===pin.requestDigest&&evidence.evidenceDigest===pin.evidenceDigest&&evidence.reviewDigest===pin.reviewDigest});
   check(typeof service[outer.operation]==='function','not_configured');
   const result=await service[outer.operation](outer.request,{context:{requestDigest:digest}});
