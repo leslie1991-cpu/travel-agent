@@ -12,7 +12,7 @@ function fixture(){return {days:[{date,lodging:'Example Hotel — PREPAID',stops
  {id:'optional',category:'attraction',date,status:'on_site',name:pair('Garden'),notes:pair('Buy on site')},
  {id:'cancelled',category:'hotel',status:'cancelled',name:pair('Older booking'),notes:pair('Cancelled record')}
  ]}}};}
-const functions=['bookingCategory','bookingStayPeriods','bookingWindowWaiting','bookingRecordState','bookingToday','bookingPriority','compareBookingRecords','bookingModel','bookingStateLabel','bookingDate','bookingRequirementDetails','bookingStayCard','bookingRecordCard','bookingUi','captureBookingState','bookingSectionsMarkup','restoreBookingState'];
+const functions=['bookingCategory','bookingStayPeriods','bookingWindowWaiting','bookingRecordState','bookingToday','compareBookingRecords','bookingModel','bookingStateLabel','bookingDate','bookingRequirementDetails','bookingStayCard','bookingRecordCard','bookingUi','captureBookingState','bookingSectionsMarkup','restoreBookingState'];
 const ctx=vm.createContext({Intl,Date,Map,Set,JSON,tripData:fixture(),trip:fixture().days,activeTrip:{key:'example'},localDate:'2098-12-01',document:{documentElement:{lang:'en'}},view:'bookings',panel:{querySelectorAll:()=>[]},
  local:(en,zh)=>ctx.document.documentElement.lang==='en'?en:zh,text:value=>Array.isArray(value)?ctx.document.documentElement.lang==='en'?value[0]:value[1]:value,
  esc:value=>String(value??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;'),
@@ -69,15 +69,14 @@ const {JSDOM}=require('../itinerary-editor/node_modules/jsdom');
 const mixedDoc=new JSDOM(mixedMarkup).window.document;
 assert.deepEqual([...mixedDoc.querySelectorAll('[data-booking-category]')].map(node=>node.dataset.bookingCategory),['flights','accommodation','transport','activities'],'Category widgets keep their usual order');
 const transport=mixedDoc.querySelector('[data-booking-category="transport"]');
-assert.deepEqual([...transport.querySelectorAll('[data-booking-record]')].map(node=>node.dataset.bookingRecord),['requirement:car','requirement:rail','requirement:later-ferry'],'Arrange-now car leads its own widget; future sales stay there, ordered by opening date');
+assert.deepEqual([...transport.querySelectorAll('[data-booking-record]')].map(node=>node.dataset.bookingRecord),['requirement:later-ferry','requirement:rail','requirement:car'],'Transport follows travel date, regardless of booking priority or sale date');
 assert.equal(mixedDoc.querySelector('[data-booking-secondary="waiting"]'),null,'No separate future-sale widget');
 for(const id of ['rail','later-ferry'])assert.equal(mixedDoc.querySelectorAll('[data-booking-record="requirement:'+id+'"]').length,1,'No repeated future record '+id);
 assert.equal(ctx.bookingCategory('bus'),'transport');assert.equal(ctx.bookingCategory('buses'),'transport');
 for(const current of ['2098-12-15','2098-12-16']){
  const rail=plain(ctx.bookingModel(data,current)).records.find(r=>r.id==='requirement:rail');assert.equal(rail.state,'availability');assert.equal(rail.attention,'review');
 }
-// Prioritize what can be arranged now, then review tasks and future sale dates;
-// older confirmed dates must not displace work that is actionable today.
+// Trip chronology wins over booking importance, deadlines and sale dates.
 const priority=fixture();priority.days=[];priority.sections.bookings.flights=[];
 priority.sections.bookingChecklist.items=[
  {id:'confirmed-paid',category:'attraction',date:'2099-01-01',status:'confirmed_paid',bookingRequired:true},
@@ -92,8 +91,8 @@ priority.sections.bookingChecklist.items=[
 ].map(item=>({...item,name:pair(item.id),notes:pair('Retained condition')}));
 const priorityBefore=JSON.stringify(priority);
 assert.deepEqual(plain(ctx.bookingModel(priority,'2098-12-01')).records.map(r=>r.items[0].id),
- ['required-deadline','required-later','review','onsite','confirmed-paid','confirmed','confirmed-unpaid','first-sale','later-sale']);
-assert.equal(JSON.stringify(priority),priorityBefore,'Priority is a display order, not a source reorder');
+ ['confirmed-paid','review','onsite','later-sale','confirmed','confirmed-unpaid','required-later','first-sale','required-deadline']);
+assert.equal(JSON.stringify(priority),priorityBefore,'Chronology is a display order, not a source reorder');
 assert.equal(plain(ctx.bookingModel(priority,'2098-12-15')).records.find(r=>r.items[0].id==='first-sale').attention,'review','Reached windows become actionable availability checks, never confirmed bookings');
 const timed=structuredClone(data);Object.assign(timed.sections.bookingChecklist.items.find(item=>item.id==='rail'),{releaseRuleVerified:true,releaseTime:'09:00',releaseTimeZone:'Asia/Shanghai'});
 for(const [instant,state]of [['2098-12-14T16:01:00Z','waiting'],['2098-12-15T00:59:59Z','waiting'],['2098-12-15T01:00:00Z','availability'],['2098-12-15T01:01:00Z','availability']]){
@@ -122,6 +121,24 @@ schema.bookingRecords(multi,'example');const hotels=plain(ctx.bookingModel(multi
 const returnStay=fixture();returnStay.days.push({date:'2099-01-03',lodging:'Other Hotel',stops:[]},{date:'2099-01-04',lodging:'Example Hotel — PREPAID',stops:[]});returnStay.sections.stays['Other Hotel']={nameZh:'其他酒店'};returnStay.sections.bookingChecklist.items.push({...returnStay.sections.bookingChecklist.items[2],id:'return-stay',date:'2099-01-04',record:{kind:'stay',stay:'Example Hotel',date:'2099-01-04'}});schema.bookingRecords(returnStay,'example');assert.equal(plain(ctx.bookingModel(returnStay)).records.filter(r=>r.kind==='hotel').length,3,'Returning to a hotel is a distinct period');
 const gap=fixture();delete gap.days[0].lodging;const gaps=plain(ctx.bookingModel(gap)).records.filter(r=>r.kind==='coverage');assert.equal(gaps.length,1);assert.equal(gaps[0].attention,'review');assert.equal(gaps[0].state,'unknown','Missing coverage never asserts a booking is absent');gap.sections.itineraryRules={dayZero:{date,longHaulRedEye:true}};assert.equal(plain(ctx.bookingModel(gap)).records.filter(r=>r.kind==='coverage').length,0,'Explicit long-haul red-eye exception');
 const reordered=fixture();reordered.sections.bookings.flights.reverse();assert.deepEqual(plain(ctx.bookingModel(reordered)).records.filter(r=>r.kind==='flight').map(r=>r.flight.number),['XY101','XY102'],'Same-date flights sort by recorded departure');
+// Missing dates follow dated records; equal times retain source order.
+const chronological=fixture();chronological.days=[];chronological.sections.bookings.flights=[];
+chronological.sections.bookingChecklist.items=[
+ {id:'undated',status:'booking_required'},
+ {id:'later-urgent',date:'2099-01-03',status:'booking_required',deadline:'2098-01-01'},
+ {id:'earlier-booked',date:'2099-01-01',status:'confirmed'},
+ {id:'same-day-first',date:'2099-01-03',status:'confirmed'},
+ {id:'undated-second',status:'confirmed'}
+].map(item=>({...item,category:'other',name:pair(item.id)}));
+const chronologicalBefore=JSON.stringify(chronological);
+assert.deepEqual(plain(ctx.bookingModel(chronological)).other.map(r=>r.items[0].id),['earlier-booked','later-urgent','same-day-first','undated','undated-second']);
+assert.equal(JSON.stringify(chronological),chronologicalBefore);
+const ampm=fixture();ampm.sections.bookings.flights[0].time='12:10 pm';ampm.sections.bookings.flights[1].time='9:00 am';
+assert.deepEqual(plain(ctx.bookingModel(ampm)).records.filter(r=>r.kind==='flight').map(r=>r.flight.number),['XY102','XY101']);
+const missingTime=fixture();missingTime.sections.bookings.flights=[{...missingTime.sections.bookings.flights[0],time:undefined},{...missingTime.sections.bookings.flights[1],time:'10:00'},{...missingTime.sections.bookings.flights[0],number:'XY103',time:'08:00'}];
+assert.deepEqual(plain(ctx.bookingModel(missingTime)).records.filter(r=>r.kind==='flight').map(r=>r.flight.number),['XY103','XY102','XY101'],'Timed flights remain chronological around a missing departure time');
+const unsortedStays=fixture();unsortedStays.days.reverse();
+assert.deepEqual(plain(ctx.bookingModel(unsortedStays)).records.filter(r=>r.kind==='hotel').map(r=>r.date),['2099-01-01','2099-01-02'],'Accommodation is ordered by check-in, even with unsorted source periods');
 const unlinked=fixture();delete unlinked.sections.bookingChecklist.items[0].record;
 assert.throws(()=>schema.bookingRecords(unlinked,'example'),/Missing booking record link/);
 assert.equal(plain(ctx.bookingModel(unlinked)).findings[0].kind,'missing-link','Unlinked requirements do not disappear through fuzzy name/date matching');
@@ -144,7 +161,7 @@ for(const lang of ['en','zh-Hans']){
  assert.equal((markup.match(/data-booking-category=/g)??[]).length,4);
  assert.equal((markup.match(/data-booking-record="flight:/g)??[]).length,2);
  assert.equal((markup.match(/data-booking-record="stay:/g)??[]).length,1);
- assert.deepEqual([...markup.matchAll(/data-booking-category="([^"]+)"/g)].map(match=>match[1]),['flights','accommodation','transport','activities'],'Categories stay in their usual order; priority sorts items within them');
+ assert.deepEqual([...markup.matchAll(/data-booking-category="([^"]+)"/g)].map(match=>match[1]),['flights','accommodation','transport','activities'],'Categories stay in their usual order; trip chronology sorts items within them');
  assert.equal((markup.match(/data-booking-record="requirement:rail"/g)??[]).length,1,'Future-sale cards appear exactly once');
  const doc=new JSDOM(markup).window.document;
  assert.ok(doc.querySelector('[data-booking-category="transport"] [data-booking-record="requirement:rail"]'),'Future-sale train stays inside Transport');
@@ -168,7 +185,7 @@ for(const lang of ['en','zh-Hans']){
  within.records.push({...car,id:'requirement:confirmed-transport',state:'booked',attention:null,items:[{...car.items[0],id:'confirmed-transport',status:'confirmed'}]});
  within.records.reverse();
  const withinBefore=JSON.stringify(within),withinDoc=new JSDOM(ctx.bookingSectionsMarkup(within,{onlyAttention:false,initialized:false,openCategories:new Set(),details:new Map()})).window.document;
- assert.deepEqual([...withinDoc.querySelectorAll('[data-booking-category="transport"] [data-booking-record]')].map(node=>node.dataset.bookingRecord),['requirement:car','requirement:confirmed-transport','requirement:rail','requirement:later-ferry'],'Each widget sorts its own items with future sales last, even after confirmed items');
+ assert.deepEqual([...withinDoc.querySelectorAll('[data-booking-category="transport"] [data-booking-record]')].map(node=>node.dataset.bookingRecord),['requirement:later-ferry','requirement:rail','requirement:confirmed-transport','requirement:car'],'Each widget follows travel date; same-date ties preserve input order');
  assert.match(withinDoc.querySelector('[data-booking-record="'+sale.id+'"] small').textContent,lang==='en'?/Not on sale yet/:/尚未开售/,'Future-sale status remains visible');
  assert.equal(JSON.stringify(within),withinBefore,'Rendering does not reorder or alter the source/model');
 

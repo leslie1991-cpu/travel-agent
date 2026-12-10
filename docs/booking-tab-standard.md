@@ -5,9 +5,14 @@ one shared layout, not a per-trip alternative application. Four native category
 disclosures contain Flights, Accommodation, Transport, and Activities & dining.
 Keep item counts and unresolved/release-window counts visible while closed.
 Categories with arrangement/review tasks start open; opening and closing remains
-under the user's control. Order categories by their highest-priority visible task.
-Future-sale records appear once in a separate Not on sale yet disclosure below
-all actionable categories and Other arrangements, ordered by their opening date.
+under the user's control. Keep categories in their familiar Flights, Accommodation, Transport, then
+Activities & dining order. Future-sale records remain in their own category.
+Within every category and Other arrangements, display ascending trip date,
+with same-date flights ordered by departure time. Undated records follow dated
+records. Same-day flights without a departure time follow timed flights;
+equal times and other same-date records retain source order. This trip-flow order
+also applies to cancelled history and is independent of booking importance,
+deadlines and sale-opening dates (Leslie, 10 December 2026).
 Authorised documents, actual trip spending, itinerary planning and cancelled
 history sit below as quieter disclosures.
 
@@ -83,10 +88,8 @@ restore focus after filtering, hide categories with no tasks when on, and count
 only visible records. Waiting-window counts remain visible in the
 overall summary. Keep category, nested-card,
 secondary-disclosure and filter state through language/theme changes and tab
-navigation. Isolate state between trips. Sort required arrangements first, then
-review tasks, optional/on-site plans and confirmed records. Within a priority,
-use the recorded deadline, then travel date; sort same-date flights by recorded
-departure when available and otherwise preserve source order. Refresh the current
+navigation. Isolate state between trips. Use the chronological trip-flow order above in both full and attention-only
+views; status still controls warnings and filtering, never ranking. Refresh the current
 trip-local date whenever Bookings renders. Never reorder the source records.
 
 ## Financial and visual rules

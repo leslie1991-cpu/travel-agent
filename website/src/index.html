@@ -1662,18 +1662,17 @@ function bookingRecordState(items,kind,today,now=new Date()){
 function bookingToday(){
  return activeTrip.timezone?new Intl.DateTimeFormat('sv-SE',{timeZone:activeTrip.timezone}).format(new Date()):localDate;
 }
-function bookingPriority(record){
- return record.attention==='arrange'?0:record.attention==='review'?1:record.state==='waiting'?4:record.state==='booked'?3:2;
-}
 function compareBookingRecords(a,b){
- const actionDate=record=>{
-  const dates=record.items.filter(item=>!['cancelled','confirmed','confirmed_paid','confirmed_unpaid'].includes(item.status))
-   .map(item=>record.state==='waiting'?item.bookingOpens:item.deadline).filter(Boolean).sort();
-  return dates[0]??record.date??'';
+ const date=record=>record.date||'9999-12-31';
+ const departure=record=>{
+  const match=record.flight?.time?.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+  if(!match)return null;
+  let hour=Number(match[1]);
+  if(match[3])hour=hour%12+(match[3].toLowerCase()==='pm'?12:0);
+  return hour*60+Number(match[2]);
  };
- const departure=record=>{const m=record.flight?.time?.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?/i);if(!m)return null;let hour=Number(m[1]);if(m[3])hour=hour%12+(m[3].toLowerCase()==='pm'?12:0);return hour*60+Number(m[2]);};
- return bookingPriority(a)-bookingPriority(b)||actionDate(a).localeCompare(actionDate(b))||a.date.localeCompare(b.date)||
-  (departure(a)!==null&&departure(b)!==null?departure(a)-departure(b):0);
+ const first=departure(a),second=departure(b);
+ return date(a).localeCompare(date(b))||(first??1440)-(second??1440);
 }
 function bookingModel(data=tripData,today=bookingToday(),now=new Date()){
  const records=[],other=[],history=[],findings=[];
@@ -1791,7 +1790,7 @@ function bookingSectionsMarkup(model,ui){
  }).join('');
  const secondary=(id,title,content,open=false)=>content?'<details class="booking-secondary" data-booking-secondary="'+id+'"'+(open?' open':'')+'><summary>'+title+'</summary>'+content+'</details>':'';
  const other=model.other.filter(r=>!ui.onlyAttention||r.attention).sort(compareBookingRecords).map(bookingRecordCard).join('');
- const history=model.history.map(item=>'<div><strong>'+esc(text(item.name))+'</strong><p>'+local('Cancelled','已取消')+'</p>'+bookingRequirementDetails(item,{kind:'requirement',items:[item]})+'</div>').join('');
+ const history=[...model.history].sort(compareBookingRecords).map(item=>'<div><strong>'+esc(text(item.name))+'</strong><p>'+local('Cancelled','已取消')+'</p>'+bookingRequirementDetails(item,{kind:'requirement',items:[item]})+'</div>').join('');
  return filter+(ui.onlyAttention&&!attention?'<p class="booking-empty">'+local('Nothing needs attention.','暂无待处理事项。')+'</p>':'')+body+
   secondary('other',local('Other arrangements','其他安排')+(summary(model.other)?' · '+esc(summary(model.other)):''),other,model.other.some(r=>r.attention))+
   secondary('documents',local('Travel documents','旅行文件'),travelDocuments(false))+
