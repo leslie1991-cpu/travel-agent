@@ -83,7 +83,12 @@ test('immutable explicitly pinned asset capability allows no-op and repeated ski
  const fs=require('node:fs'),exists=fs.existsSync,portable={...context,storedAssetPaths};let touched=0;
  fs.existsSync=()=>{touched++;throw Error('Filesystem asset access forbidden');};
  try{
-  for(const family of Object.values(families))family.prepare(rows,'example',{storedAssetPaths});
+  for(const [name,family]of Object.entries(families)){
+   const prepare=()=>family.prepare(rows,'example',{storedAssetPaths});
+   if(name==='quizzes')assert.throws(prepare,/No prepared quiz banks/);
+   else if(name==='reading')assert.throws(prepare,/No prepared city\/region\/topic articles/);
+   else prepare();
+  }
   assert.equal(adapter.prepare(packet,request(packet,'restore'),portable).status,'unchanged');
   const native=structuredClone(typedPacket);delete native.bookingAuthority;delete native.bookingWorkbook;
   let current=native;
