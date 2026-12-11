@@ -17,7 +17,10 @@ the date and optional branch identify one unique directed edge. `journey` has
 required `id`, `title` and `legs`, optional `note`, `sources`, `parallelGroup` and `meals`.
 Titles/notes and leg `from`, `to`,
 `mode`, `duration`, optional `note` are English/Chinese pairs. Each leg has a
-credential-free HTTPS `map`; sources are bounded HTTPS URLs. Maps follow the
+credential-free HTTPS `map` in verified v1. With fully validated v2 planning
+rules, an absent map remains absent for a retained leg; any supplied map must
+still be a credential-free HTTPS URL. This does not create navigation evidence.
+Sources are bounded HTTPS URLs. Maps follow the
 trip provider rule, including Amap for China. Internal legs must connect, and
 endpoint labels must agree across alternatives for each dated identity.
 Journey IDs are unique across the catalog. Unknown fields fail validation.
@@ -36,7 +39,9 @@ may omit the state; its original date is then its present date. `sourceId` and
 valid timing are required. Only flexible attractions can have optional `unscheduled:true`, together with
 `skipped:false`. They retain reference timing for identity/history and Undo,
 but occupy no timetable slot, route edge, map visit or walking total. Meals,
-rest, fixed commitments and essential transport cannot become unscheduled. Changed days
+rest, fixed commitments and essential transport cannot become unscheduled. In v2 planning only, already skipped or unscheduled records may retain
+their original non-clock display labels. Active records and verified v1 keep
+clock-only aliases; malformed numeric clocks remain invalid. Changed days
 have public `scheduleAdjusted: true` so the shared renderer distinguishes original
 route/map references and suppresses outdated aggregate walking estimates.
 

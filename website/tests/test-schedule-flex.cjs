@@ -40,6 +40,19 @@ if(require.main===module){
   row[8]='Rest';row[29]='休息';if(explicit)route.stops.find(stop=>stop.sourceId===first.id).type=['Rest','休息'];routeRow[12]=JSON.stringify(route);
   assert.throws(()=>apply(rest,[{id:first.id,kind:'unschedule'}]),/Only attractions may be unscheduled/,'A flexible non-attraction cannot become an untimed attraction, whether its type is explicit or inherited');
  }
+ // Planning-only inactive backup labels retain their source wording and no slot.
+ const labelled=copy(untimed),labelRule=labelled.find(row=>row[11]==='itineraryRules'),labelRules=JSON.parse(labelRule[12]);
+ labelRules.scheduling.v=2;labelRules.scheduling.mode='planning';labelRules.scheduling.preparedAt=labelRules.scheduling.verifiedAt;delete labelRules.scheduling.verifiedAt;
+ labelRules.scheduling.links.forEach(link=>link.certainty='verified');labelRules.scheduling.stops.forEach(stop=>stop.availability='unknown');labelRule[12]=JSON.stringify(labelRules);
+ const labelRow=labelled.find(row=>row[10]===first.id);labelRow[6]='Optional backup';labelRow[28]='可选备用';
+ const labelRouteRow=labelled.find(row=>row[11]==='route '+first.date),labelRoute=JSON.parse(labelRouteRow[12]);labelRoute.stops.find(stop=>stop.sourceId===first.id).time=['Optional backup','可选备用'];labelRouteRow[12]=JSON.stringify(labelRoute);
+ const checkLabel=prepared=>{const row=prepared.find(row=>row[10]===first.id),route=JSON.parse(prepared.find(row=>row[11]==='route '+first.date)[12]);assert.deepEqual([row[6],row[28]],['Optional backup','可选备用']);assert.deepEqual(route.stops.find(stop=>stop.sourceId===first.id).time,['Optional backup','可选备用']);};
+ checkLabel(apply(labelled,[{id:other.id,kind:'skip'}]));
+ checkLabel(apply(apply(labelled,[{id:other.id,kind:'skip'}]),[{id:other.id,kind:'restore'}]));
+ const activeLabel=copy(rows);activeLabel.find(row=>row[11]==='itineraryRules')[12]=JSON.stringify(labelRules);activeLabel.find(row=>row[10]===first.id)[6]='Optional backup';
+ assert.throws(()=>adapter.describe(activeLabel),/curated clocks|prepared schedule/,'Active labels never become valid timing aliases');
+ const malformedLabel=copy(labelled);malformedLabel.find(row=>row[10]===first.id)[6]='25:99';assert.throws(()=>adapter.describe(malformedLabel),/curated clocks/,'Inactive labels cannot hide malformed numeric clocks');
+ const verifiedLabel=copy(labelled);verifiedLabel.find(row=>row[11]==='itineraryRules')[12]=JSON.stringify(JSON.parse(rows.find(row=>row[11]==='itineraryRules')[12]));assert.throws(()=>adapter.describe(verifiedLabel),/curated clocks/,'Verified v1 does not accept nonclock aliases');
  const report=enforcePreservation(compareItineraries(source(rows),source(skipped)));assert.ok(report.changes.some(change=>change.kind==='deferred'));assert.equal(report.changes.filter(change=>change.destructive).length,0);
  assert.equal(feed(skipped,'example',source(rows),true).data.days.length,2,'Normal runtime feed accepts retained, evidence-backed journey changes');
  const restored=apply(skipped,[{id:first.id,kind:'restore'}]);assert.equal(adapter.describe(restored).plan.find(stop=>stop.id===first.id).skipped,false);

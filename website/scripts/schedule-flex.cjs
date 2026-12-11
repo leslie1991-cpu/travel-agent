@@ -40,7 +40,7 @@ function load(rows,trip,policy,now){
  assert.equal(imported.sections.overview?.timelineTiming,'planned','Complete timeline source preparation is required');
  let rules=imported.sections.itineraryRules?.scheduling,templates=imported.sections.itineraryRules?.schedulingRoutes;
  const scope=scopeTools.partition(imported);
- assert.ok(rules&&templates,'Verified scheduling constraints and route alternatives are required');validateRoutes(templates);
+ assert.ok(rules&&templates,'Verified scheduling constraints and route alternatives are required');validateRoutes(templates,{rules});
  scopeTools.assertCoverage(imported,rules);
  const records=[],routes=[],slots=[],days=new Map(),fixedParts={};
  for(const day of imported.days){
@@ -77,7 +77,8 @@ function load(rows,trip,policy,now){
    assert.ok(imported.days.some(day=>day.date===origin),'Original day is not part of this trip');
    const labels=[...(first?[item.row[6],item.row[28]]:[]),...(stop.time===undefined?[]:Array.isArray(stop.time)?stop.time:[stop.time])];
    assert.ok(labels.length,'A split card needs its own prepared clock aliases');
-   assert.ok(labels.every(value=>typeof value==='string'&&/^\d{2}:\d{2}(?:[–-]\d{2}:\d{2})?$/.test(value)),'Preserve curated clocks through source review');
+   const inactivePlanning=kernel.planning(rules)&&Boolean(stop.scheduleState?.skipped||stop.scheduleState?.unscheduled);
+   assert.ok(labels.every(value=>typeof value==='string'&&(/^(?:[01]\d|2[0-3]):[0-5]\d(?:[–-](?:[01]\d|2[0-3]):[0-5]\d)?$/.test(value)||inactivePlanning&&value.trim()&&!/\d{1,2}:/.test(value))),'Preserve curated clocks through source review');
    records.push({id,date:day.date,start:stop.timing.start,minutes:stop.timing.minutes,skipped:stop.scheduleState?.skipped??false,...(stop.scheduleState?.unscheduled?{unscheduled:true}:{}),origin,row:item.row,index:item.index,overlay:stop,splitPart:!first});
   }
   assert.equal(seenSources.size,dated.length,'Every source row needs a retained primary card');

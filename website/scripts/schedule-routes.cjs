@@ -4,7 +4,9 @@ const exact=(value,required,optional=[])=>{assert.ok(value&&typeof value==='obje
 const id=value=>assert.match(value??'',/^[a-z][a-z0-9-]{0,79}$/,'Invalid prepared route identity');
 const pair=value=>assert.ok(Array.isArray(value)&&value.length===2&&value.every(text=>typeof text==='string'&&text.trim()),'Expected bilingual route text');
 function https(value){const url=new URL(value);assert.ok(url.protocol==='https:'&&!url.username&&!url.password,'Expected credential-free HTTPS route URL');return url;}
-function validate(value){
+function validate(value,{rules}={}){
+ if(rules!==undefined)require('./schedule-constraints.cjs').validate(rules);
+ const planning=rules?.v===2&&rules.mode==='planning';
  assert.ok(Array.isArray(value)&&value.length>0&&value.length<=2000,'Expected bounded prepared route alternatives');const keys=new Set(),ids=new Set();
  for(const item of value){
   exact(item,['date','from','to','journey'],['through','coversStops','sourceTiming']);assert.match(item.date??'',/^\d{4}-\d\d-\d\d$/);assert.equal(new Date(item.date).toISOString().slice(0,10),item.date);id(item.from);id(item.to);assert.notEqual(item.from,item.to,'Route edge must connect distinct identities');
@@ -29,7 +31,7 @@ function validate(value){
   id(group.id);assert.ok(!ids.has(group.id),'Duplicate prepared journey identity');ids.add(group.id);pair(group.title);if(group.note!==undefined)pair(group.note);
   if(group.sources!==undefined){assert.ok(Array.isArray(group.sources)&&group.sources.length>0&&group.sources.length<=20,'Invalid prepared route sources');group.sources.forEach(https);}
   assert.ok(Array.isArray(group.legs)&&group.legs.length>0&&group.legs.length<=20,'Prepared route needs legs');
-  for(const leg of group.legs){exact(leg,['from','to','mode','duration','map'],['note']);for(const key of ['from','to','mode','duration'])pair(leg[key]);if(leg.note!==undefined)pair(leg.note);https(leg.map);}
+  for(const leg of group.legs){exact(leg,['from','to','mode','duration',...(planning?[]:['map'])],['note',...(planning?['map']:[])]);for(const key of ['from','to','mode','duration'])pair(leg[key]);if(leg.note!==undefined)pair(leg.note);if(Object.hasOwn(leg,'map'))https(leg.map);}
   for(let i=1;i<group.legs.length;i++)assert.deepEqual(group.legs[i-1].to,group.legs[i].from,'Prepared route legs do not connect');
  }
  const meals=new Map();for(const item of value)for(const meal of item.journey.meals??[]){const key=item.date+'/'+meal.id,content={...meal};delete content.timing;if(meals.has(key))assert.deepEqual(meals.get(key),content,'Prepared meal alternatives change retained content');else meals.set(key,content);}

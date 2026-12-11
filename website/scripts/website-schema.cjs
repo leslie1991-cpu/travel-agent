@@ -113,7 +113,7 @@ function keys(value, schemaPath, sheetPath, { source = false } = {}) {
   const allowed = shapes[schemaPath]?.split(' ');
   assert.ok(allowed || dictionaries.has(schemaPath), 'Unsupported configuration object at ' + sheetPath);
   for (const [key, item] of Object.entries(value)) {
-    if (source && validateSourceField(schemaPath, key, item, sheetPath + '.' + key)) continue;
+    if (source && validateSourceField(schemaPath, key, item, sheetPath + '.' + key, value)) continue;
     if (allowed && !allowed.includes(key)) {
       throw new Error('Unsupported Website Data field: ' + sheetPath + '.' + key);
     }
@@ -362,7 +362,7 @@ function sectionKeys(sections, trip, options) {
     }
   }
   if(options?.source&&sections.itineraryRules?.schedulingRoutes){
-    require('./schedule-routes.cjs').validate(sections.itineraryRules.schedulingRoutes);
+    require('./schedule-routes.cjs').validate(sections.itineraryRules.schedulingRoutes,{rules:sections.itineraryRules.scheduling});
     let rules=sections.itineraryRules.scheduling;assert.ok(rules,'Prepared route alternatives need scheduling constraints');
     const provider=sections.overview?.mapProvider??'google';
     for(const item of sections.itineraryRules.schedulingRoutes){

@@ -72,10 +72,11 @@ function validate(value, type, location) {
   });
 }
 
-function validateSourceField(schemaPath, key, value, location) {
+function validateSourceField(schemaPath, key, value, location, parent) {
   const fields = sourceFields[schemaPath];
   if (!fields || !Object.hasOwn(fields, key)) return false;
-  validate(value, fields[key], location);
+  if (fields[key] === 'schedulingRoutes') require('./schedule-routes.cjs').validate(value, {rules:parent?.scheduling});
+  else validate(value, fields[key], location);
   return true;
 }
 
