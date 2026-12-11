@@ -60,7 +60,11 @@ function plan(envelope,request,options){
  const packed=compact.pack(prepared.tables,value.manifest.physical.groups);
  const manifest={...prepared.manifest,physical:packed.physical};
  const candidate={...clone(envelope),manifestDigest:digest(manifest),manifestTable:reader.manifestTable(manifest),tabs:prepared.tables};
- const after=feed.read(candidate,options),rebuilt=reader.compile(manifest,candidate.tabs,{sharedProfiles:candidate.sharedProfiles,linkedFinance:candidate.linkedFinance,storedAssetPaths:options?.storedAssetPaths});
+ // Validate the newly rebuilt candidate independently of the prior load, then
+ // reuse only that same synchronous physical compilation for reconstruction.
+ // Projected authorities keep the established separate physical read path.
+ const reusable=candidate.registryAuthority===undefined&&candidate.bookingAuthority===undefined?feed.readCompiled(candidate,options):null;
+ const after=reusable?reusable.current:feed.read(candidate,options),rebuilt=reusable?reusable.compilation:reader.compile(manifest,candidate.tabs,{sharedProfiles:candidate.sharedProfiles,linkedFinance:candidate.linkedFinance,storedAssetPaths:options?.storedAssetPaths});
  const expected=require('./import-website-data.cjs').importTrip(nextRows,envelope.trip,{storedAssetPaths:options?.storedAssetPaths});
  assert.deepEqual(rebuilt.source,expected,'Structural projection lost prepared source content');
  for(const key of ['registryTrips','sharedProfiles','linkedFinance','workbook','trip'])assert.deepEqual(candidate[key],envelope[key],'Scheduling changed a protected dependency');
