@@ -4466,11 +4466,17 @@ function sourceLinks(sources,preferred){
   const href=externalUrl(source?.url??source);
   if(href!=='#'&&!links.has(href)){
    const label=text(source?.label)||new URL(href).hostname;
-   links.set(href,'<li><a href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(label)+'</a></li>');
+   links.set(href,{label,explicit:Boolean(text(source?.label))});
   }
  }
+ const counts=new Map(),positions=new Map();
+ for(const {label,explicit}of links.values())if(!explicit)counts.set(label,(counts.get(label)??0)+1);
+ const rows=[...links].map(([href,{label,explicit}])=>{
+  if(!explicit&&counts.get(label)>1){const index=(positions.get(label)??0)+1;positions.set(label,index);label+=' · '+local('Reference ','参考资料 ')+index;}
+  return '<li><a href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(label)+'</a></li>';
+ });
  return links.size?'<div class="guide-reference"><strong>'+local('Sources','资料来源')+
-  '</strong><ul>'+[...links.values()].join('')+'</ul></div>':'';
+  '</strong><ul>'+rows.join('')+'</ul></div>':'';
 }
 function dayRecommendation(day,plan){
  const structured=plan&&typeof plan==='object'&&!Array.isArray(plan);

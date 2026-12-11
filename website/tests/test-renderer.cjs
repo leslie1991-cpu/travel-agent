@@ -308,6 +308,11 @@ function checkBookings() {
   ];
   const tripData = { sections: { bookingChecklist: { asOf: '2099-01-01', windowDatesAreEstimates: true, items } } };
   const context = renderer(dependencies, { tripData });
+  const references=['https://example.org/one','https://example.org/two','https://example.org/one',{url:'https://other.example/three',label:['Official hours','官方开放时间']}];
+  const links=context.sourceLinks(references);
+  assert.match(links,/example.org · Reference 1/);assert.match(links,/example.org · Reference 2/);
+  assert.match(links,/>Official hours<\/a>/);assert.equal((links.match(/target="_blank"/g)??[]).length,3,'Reference URLs remain exact and deduplicated');
+  context.document.documentElement.lang='zh-Hans';assert.match(context.sourceLinks(references),/example.org · 参考资料 2/);context.document.documentElement.lang='en';
   let output = context.bookingChecklist();
   assert.match(output, /3 required bookings · 2 confirmed · 1 optional/);
   assert.match(output, /Booking window not open/); assert.match(output, /Booking required/);
