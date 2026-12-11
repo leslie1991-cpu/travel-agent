@@ -5145,6 +5145,8 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
   const values=value=>[value].flat(Infinity).filter(value=>typeof value==='string');
   const endpoint=value=>{
    const full=text(value),names=values(value).map(normalize);
+   // An alternative/condition is part of the endpoint choice, not a hotel branch.
+   if(values(value).some(name=>/\b(?:or|if|unless)\b|或|若|如果|选.{0,30}则/i.test(name)))return full;
    const matching=name=>Object.entries(tripData.sections.stays??{}).filter(([key,stay])=>values([key,stay.displayName,stay.nameZh]).some(alias=>normalize(alias)===name));
    const primary=matching(names[0]),stays=primary.length?primary:Object.entries(tripData.sections.stays??{}).filter(([key,stay])=>values([key,stay.displayName,stay.nameZh]).some(name=>names.includes(normalize(name))));
    if(stays.length&&new Set(stays.map(([key,stay])=>values(stay.displayName??[key,stay.nameZh]).map(normalize).join('|'))).size===1){

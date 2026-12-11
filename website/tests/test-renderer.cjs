@@ -2615,6 +2615,13 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.ok(stages.includes(districtLeg.from[zh?1:0]),'Specific street/exit remains in expanded details');
   for(const item of staged.legs)assert.ok(stages.includes(item.map),'Exact original maps remain unchanged');
   assert.doesNotMatch(stages,/<summary[^>]*>[^<]*(?:hotel bags|酒店取行李)/i);
+  const conditional=['JI Hotel Dongjiekou, or Nanhou entrance if choosing the stroll','东街口全季酒店；选赏灯则到南后街入口'];
+  const branch=ctx.journeyGroups({journey:[{...afterTrain,meals:[],legs:[{...leg,to:conditional}]}]},'before',1);
+  assert.ok(branch.includes('>'+ctx.widgetHeading(station[zh?1:0]+' → '+conditional[zh?1:0])+'</summary>'),'Actual hotel/Nanhou choice remains explicit in both language headers');
+  for(const alternative of [conditional,['JI Hotel Riverside Branch unless the alternate entrance is chosen','若选其他入口则改到该处'],['JI Hotel Riverside Branch or ferry terminal','全季酒店或客运码头']]){
+   const choice=ctx.journeyGroups({journey:[{...afterTrain,meals:[],legs:[{...leg,to:alternative}]}]},'before',1);
+   assert.ok(choice.includes('>'+ctx.widgetHeading(station[zh?1:0]+' → '+alternative[zh?1:0])+'</summary>'),'Conditional endpoint suffixes never disappear under brand formatting');
+  }
   const legacy=['JI Hotel Harbour Road Metro Branch','全季海港路地铁站酒店'];
   const legacyOut=ctx.journeyGroups({journey:[{...afterTrain,meals:[],legs:[{...leg,to:legacy}]}]},'before',1);
   assert.ok(legacyOut.includes('>'+(zh?'示例火车站 → 全季酒店':'Example Railway Station → JI Hotel')+'</summary>'),'Explicit legacy JI brand labels shorten without a stay binding');

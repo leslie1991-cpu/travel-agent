@@ -363,7 +363,9 @@ renderer regression suite must cover these rules in both languages:
 - In combined route headers, a uniquely identified prepared stay may use its
   hotel brand (for example JI Hotel / 全季酒店); explicit legacy JI Hotel / 全季
   journey names use the same short brand even without a stay alias. This formats
-  the label only and never binds a stay or changes navigation. Retain the full
+  the label only and never binds a stay or changes navigation. Preserve every
+  conditional/alternative endpoint (for example hotel or a lantern-stroll
+  entrance) in the header; brand shortening must not hide a route choice. Retain the full
   branch in expanded location details. Transfers between two different hotels of
   the same brand keep both branches to distinguish their endpoints. Standalone hotel cards retain their identifying branch.
   “Hotel bags” describes an action, not a location: staged routes use the actual
