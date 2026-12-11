@@ -33,11 +33,13 @@ run('per-trip config selects canonical routes and defaults omitted known trips t
  for(const parse of parsers)assert.deepEqual(normalize(parse(config)),{v:1,trips:{japan:'d1',china:'native',penang7:'d1'},legacy:null});
 });
 run('whole configuration is strict even when corruption is on an unselected trip',()=>{
- const invalid=['unknown','null','[]','{}','true','1','{"v":1,"trips":{},"extra":true}','{"v":2,"trips":{}}','{"v":1,"trips":[]}','{"v":1,"trips":null}','{"v":1,"trips":{"japan":"d1","china":"typo"}}','{"v":1,"trips":{"penang":"d1"}}','{"v":1,"trips":{"unknown":"native"}}','{"v":1,"trips":{"__proto__":"d1"}}'];
+ const invalid=['unknown','{"v":1,"trips":{"china":"d1"}}','null','[]','{}','true','1','{"v":1,"trips":{},"extra":true}','{"v":2,"trips":{}}','{"v":1,"trips":[]}','{"v":1,"trips":null}','{"v":1,"trips":{"japan":"d1","china":"typo"}}','{"v":1,"trips":{"penang":"d1"}}','{"v":1,"trips":{"unknown":"native"}}','{"v":1,"trips":{"__proto__":"d1"}}'];
  for(const raw of invalid)for(const resolve of resolvers)assert.throws(()=>resolve(raw,'japan'),/config/);
  for(const trip of ['',null,'JAPAN','china/../japan'])for(const resolve of resolvers)assert.throws(()=>resolve(config,trip),/invalid/);
 });
 run('native and malformed feed selection fails before token, verification or transport access',()=>{
+ properties.TABLE_BOOKING_AUTHORITY='{"v":1,"trips":{"china":"d1"}}';
+ assert.throws(()=>feed.tableBookingRead_('china','synthetic-workbook'),/config/);
  properties.TABLE_BOOKING_AUTHORITY=config;
  assert.throws(()=>feed.tableBookingRead_('china','synthetic-workbook'),/native/);
  properties.TABLE_BOOKING_AUTHORITY='d1';assert.throws(()=>feed.tableBookingRead_('china','synthetic-workbook'),/config/);
@@ -58,6 +60,7 @@ run('editor fences only selected trip while malformed whole config and legacy Ch
  for(const phase of ['prepare','commit','undo'])assert.throws(()=>editor.editorImmediateGuard_({trip:'china'}),/dependency and Undo support/);
  properties.TABLE_BOOKING_AUTHORITY=config;assert.throws(()=>editor.editorImmediateGuard_({trip:'japan'}),/dependency and Undo support/);
  properties.TABLE_BOOKING_AUTHORITY='{"v":1,"trips":{"china":"typo"}}';assert.throws(()=>editor.editorImmediateGuard_({trip:'japan'}),/config/);
+ properties.TABLE_BOOKING_AUTHORITY='{"v":1,"trips":{"china":"d1"}}';assert.throws(()=>editor.editorImmediateGuard_({trip:'japan'}),/config/);
  properties.TABLE_BOOKING_AUTHORITY='d1';assert.throws(()=>editor.editorImmediateGuard_({trip:'china'}),/config/);
  properties.TABLE_BOOKING_AUTHORITY='sheets';editor.editorImmediateGuard_({trip:'china'});
 });

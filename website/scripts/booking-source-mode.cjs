@@ -11,6 +11,7 @@ function parseBookingSourceMode(raw) {
   const selected={};
   for(const trip of Object.keys(trips)){
     if(!['japan','china','penang7'].includes(trip)||!['sheets','d1','native'].includes(trips[trip]))throw Error('table_booking_config');
+    if(trip==='china'&&trips[trip]==='d1')throw Error('table_booking_config');
     selected[trip]=trips[trip];
   }
   return {v:1,trips:selected,legacy:null};
