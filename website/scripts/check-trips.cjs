@@ -257,7 +257,7 @@ for (const { key, href, flag } of data.registry) {
     route.actions?.forEach(checkDirections);
     checkMap(route.map, date);
     checkDayArtwork(route, date, 'route');
-    schema.journey(route.journey, key + '/route ' + date + '.journey', sourceDay.stops.length, sections.overview?.mapProvider);
+    schema.journey(route.journey, key + '/route ' + date + '.journey', sourceDay.stops.length, sections.overview?.mapProvider, {scheduleAdjusted:route.scheduleAdjusted});
     schema.walkingPlan(route.walkingPlan, route.stops, key + '/route ' + date + '.walkingPlan', sourceDay.stops.length);
     const alternativeIds = new Set();
     const alternativeNames = new Set();

@@ -368,7 +368,8 @@ function sectionKeys(sections, trip, options) {
     for(const item of sections.itineraryRules.schedulingRoutes){
       assert.ok(require('./schedule-routes.cjs').path(item).slice(1).every((to,i)=>rules.links.some(link=>link.date===item.date&&link.from===require('./schedule-routes.cjs').path(item)[i]&&link.to===to)),'Prepared route lacks a verified travel allowance: '+trip);
       keys({...item.journey,placement:'start'},'route.journey[]',trip+'/prepared-route');
-      journey([{...item.journey,placement:'start'}],trip+'/prepared-route',0,provider);
+      // Source templates already passed the direct unknown-link planning gate.
+      journey([{...item.journey,placement:'start'}],trip+'/prepared-route',0,provider,{scheduleAdjusted:rules.v===2&&rules.mode==='planning'});
     }
     let plan=Object.entries(sections.route??{}).flatMap(([day,route])=>[
       ...(route.stops??[]).map(stop=>({id:stop.sourcePart?stop.sourceId+'-part-'+stop.sourcePart:stop.sourceId,date:day,start:stop.timing?.start,minutes:stop.timing?.minutes,skipped:stop.scheduleState?.skipped??false,...(stop.scheduleState?.unscheduled?{unscheduled:true}:{})})),
@@ -640,7 +641,7 @@ function planning(value, label) {
 module.exports = { artwork, bookingChecklist, cityGuide, date, flightRoute, flightTerminal, guide, pair, present, planning, recommendation, sectionKeys, shapes, url, walking, walkingPlan };
 
 // Additive transport groups are anchored to original source orders, never new stop indices.
-function journey(groups, label, sourceCount, provider = 'google') {
+function journey(groups, label, sourceCount, provider = 'google', {scheduleAdjusted=false} = {}) {
   if (groups === undefined) return;
   assert.ok(Array.isArray(groups), 'Expected journey array: ' + label);
   const ids = new Set();
@@ -663,7 +664,13 @@ function journey(groups, label, sourceCount, provider = 'google') {
     assert.ok(Array.isArray(group.legs) && group.legs.length, 'Journey needs legs: ' + where);
     for (const [i, leg] of group.legs.entries()) {
       const at = where + '.legs[' + i + ']';
-      for (const key of ['from', 'to', 'mode', 'duration']) pair(leg[key], at + '.' + key);
+      // Public callers must pass the actual route's revised flag; no default relaxation.
+      const missing=['mode','duration'].filter(key=>!Object.hasOwn(leg,key));
+      if(missing.length){
+        assert.equal(scheduleAdjusted,true,'Absent travel fields require an explicitly revised planning route: '+at);
+        pair(leg.note,at+'.unknownTravelNote');
+      }
+      for (const key of ['from', 'to', 'mode', 'duration'].filter(key=>!missing.includes(key))) pair(leg[key], at + '.' + key);
       if (leg.note) pair(leg.note, at + '.note');
       // Absent or blank prepared maps are missing; nonempty supplied values
       // still require the complete HTTPS/provider contract below.

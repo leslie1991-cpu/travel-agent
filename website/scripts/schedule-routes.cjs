@@ -31,7 +31,17 @@ function validate(value,{rules}={}){
   id(group.id);assert.ok(!ids.has(group.id),'Duplicate prepared journey identity');ids.add(group.id);pair(group.title);if(group.note!==undefined)pair(group.note);
   if(group.sources!==undefined){assert.ok(Array.isArray(group.sources)&&group.sources.length>0&&group.sources.length<=20,'Invalid prepared route sources');group.sources.forEach(https);}
   assert.ok(Array.isArray(group.legs)&&group.legs.length>0&&group.legs.length<=20,'Prepared route needs legs');
-  for(const leg of group.legs){exact(leg,['from','to','mode','duration',...(planning?[]:['map'])],['note',...(planning?['map']:[])]);for(const key of ['from','to','mode','duration'])pair(leg[key]);if(leg.note!==undefined)pair(leg.note);if(Object.hasOwn(leg,'map'))https(leg.map);}
+  for(const leg of group.legs){
+   const missing=['mode','duration'].filter(key=>!Object.hasOwn(leg,key));
+   if(missing.length){
+    const link=rules?.links.find(link=>link.date===item.date&&link.from===item.from&&link.to===item.to);
+    assert.ok(planning&&group.legs.length===1&&!item.through&&!item.coversStops&&!group.meals&&link?.certainty==='unknown'&&link.minutes===null,'Absent travel fields require one explicit unknown planning link');
+    pair(leg.note);
+   }
+   exact(leg,['from','to',...['mode','duration'].filter(key=>!missing.includes(key)),...(planning?[]:['map'])],['note',...(planning?['map']:[])]);
+   for(const key of ['from','to','mode','duration'].filter(key=>!missing.includes(key)))pair(leg[key]);
+   if(leg.note!==undefined)pair(leg.note);if(Object.hasOwn(leg,'map'))https(leg.map);
+  }
   for(let i=1;i<group.legs.length;i++)assert.deepEqual(group.legs[i-1].to,group.legs[i].from,'Prepared route legs do not connect');
  }
  const meals=new Map();for(const item of value)for(const meal of item.journey.meals??[]){const key=item.date+'/'+meal.id,content={...meal};delete content.timing;if(meals.has(key))assert.deepEqual(meals.get(key),content,'Prepared meal alternatives change retained content');else meals.set(key,content);}

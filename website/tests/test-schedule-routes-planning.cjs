@@ -69,4 +69,39 @@ const adjustedPresentation=clone(originalPresentation);adjustedPresentation.find
 assert.deepEqual(adjustedPresentation.map(stop=>stop.id),['active-later','active-earlier','later-reference','earlier-reference'],'Active moves remain chronological without reordering retained options');
 adjustedPresentation.find(stop=>stop.id==='active-earlier').start='09:00';adjustedPresentation.sort(routes.orderFor(optionRules));assert.deepEqual(adjustedPresentation,originalPresentation,'An edit and inverse restore the exact retained presentation order');
 assert.deepEqual(retainedOptions.slice().sort(routes.orderFor({v:1})).map(stop=>stop.id),['earlier-reference','later-reference'],'Legacy verified ordering is unchanged');
+// Truly absent mode/duration is supported only for one explicitly unknown
+// source planning edge, with bilingual explanation. Never normalize bad input.
+{
+ const schema=require('../scripts/website-schema.cjs'),prepared=structuredClone(planning);
+ prepared.preparedAt=prepared.verifiedAt;delete prepared.verifiedAt;prepared.stops.forEach(stop=>stop.availability='unknown');
+ const missing=structuredClone(inbound);delete missing.journey.legs[0].mode;delete missing.journey.legs[0].duration;delete missing.journey.legs[0].map;
+ missing.journey.legs[0].note=['The connecting transport and travel time have not been verified.','接驳交通方式及用时尚未核实。'];
+ const before=structuredClone(missing),publicGroup={...missing.journey,placement:'start'},context={scheduleAdjusted:true};
+ routes.validate([missing],{rules:prepared});schema.journey([publicGroup],'synthetic/unknown-planning',0,'google',context);
+ assert.deepEqual(missing,before,'Validation never fills absent source fields');
+ for(const field of ['mode','duration','map'])assert.equal(Object.hasOwn(missing.journey.legs[0],field),false);
+ assert.throws(()=>schema.journey([publicGroup],'synthetic/ordinary',0),/revised planning/);
+ assert.throws(()=>schema.journey([publicGroup],'synthetic/ordinary',0,'google',{scheduleAdjusted:false}),/revised planning/);
+ assert.throws(()=>routes.validate([missing],{rules:rules.scheduling}),/unknown planning link/);
+ const known=structuredClone(prepared),knownLink=known.links.find(link=>link.date===missing.date&&link.from===missing.from&&link.to===missing.to);knownLink.certainty='verified';knownLink.minutes=10;
+ assert.throws(()=>routes.validate([missing],{rules:known}),/unknown planning link/);
+ const absentLink=structuredClone(prepared);absentLink.links=absentLink.links.filter(link=>!(link.date===missing.date&&link.from===missing.from&&link.to===missing.to));
+ assert.throws(()=>routes.validate([missing],{rules:absentLink}),/unknown planning link/);
+ for(const field of ['mode','duration']){
+  const oneMissing=structuredClone(inbound);delete oneMissing.journey.legs[0][field];oneMissing.journey.legs[0].note=before.journey.legs[0].note;
+  routes.validate([oneMissing],{rules:prepared});schema.journey([{...oneMissing.journey,placement:'start'}],'synthetic/one-missing',0,'google',context);
+  for(const bad of [undefined,null,'',[],['Only English'],['English',''],['English',7]]){
+   const value=structuredClone(missing);value.journey.legs[0][field]=bad;
+   assert.throws(()=>routes.validate([value],{rules:prepared}));assert.throws(()=>schema.journey([{...value.journey,placement:'start'}],'synthetic/malformed',0,'google',context));
+  }
+ }
+ for(const field of ['from','to','note'])for(const bad of [undefined,null,'',[],['English',''],['English']]){
+  const value=structuredClone(missing);if(bad===undefined)delete value.journey.legs[0][field];else value.journey.legs[0][field]=bad;
+  assert.throws(()=>routes.validate([value],{rules:prepared}));assert.throws(()=>schema.journey([{...value.journey,placement:'start'}],'synthetic/missing-context',0,'google',context));
+ }
+ const multiple=structuredClone(missing);multiple.journey.legs.push({...multiple.journey.legs[0]});assert.throws(()=>routes.validate([multiple],{rules:prepared}),/one explicit/);
+ const through=structuredClone(missing);through.through=[next.id];assert.throws(()=>routes.validate([through],{rules:prepared}));
+ // Full verified source routes retain their original strict field requirements.
+ routes.validate([inbound],{rules:rules.scheduling});schema.journey([{...inbound.journey,placement:'start'}],'synthetic/verified',0);
+}
 console.log('Planning routes passed: no null-to-zero arithmetic, preserved planning boundaries, no invented missing-route widgets, strict v1 refusal, retained fixed transport and source planning buffers.');
