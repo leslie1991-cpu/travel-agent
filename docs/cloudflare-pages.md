@@ -274,6 +274,34 @@ Use the existing [builder verification CLI](../website/scripts/build-cloudflare.
 and applicable runtime acceptance checks rather than adding another release
 framework, scheduler or deployment authority.
 
+After an accepted deploy, the first management GET can still show the exact
+previous deployment. This occurred on the `f45ca11` release: one upload and one
+deployment succeeded, then a later read confirmed the new version at100%.
+Use [the bounded deployment readback helper](../website/scripts/cloudflare-deployment-readback.cjs)
+in the existing owner orchestration instead of repeating that write or failing
+the release on that first stale observation:
+
+```js
+const {latestDeployment, reconcileDeployment} = require('./cloudflare-deployment-readback.cjs');
+const observation = await reconcileDeployment({
+  expectedVersion: acceptedUploadedVersion,
+  previous: latestDeployment(immutablePredeployRead),
+  readLatest: async ({signal}) => latestDeployment(await existingPinnedManagementGET({signal}))
+});
+// Preserve observation in a new private receipt. Continue only on
+// deployment_verified, then verify exact static bytes, runtime and bindings.
+```
+
+The caller retains the existing authenticated, account/Worker-pinned GET; the
+helper receives no credentials or upload/deploy function. It waits only while
+observing the exact prior deployment ID and traffic allocation, for at most
+30seconds and16reads by default. A different/mixed deployment, malformed reply
+or failed read stops reconciliation; it never overwrites another release.
+Reads have an independent deadline even when a client ignores abort. Pending
+or failed verification requires owner read-only reconciliation, without any
+automatic upload/deployment retry. A deployment acknowledgement or successful
+readback alone does not certify the static assets, D1 binding, runtime or browser.
+
 Measure delivery from the actual start of fresh source capture to the last
 required actual verification. Record code preparation and review separately,
 and distinguish build/network work from owner analysis or dispatch gaps inside
