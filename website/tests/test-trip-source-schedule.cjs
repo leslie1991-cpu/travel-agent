@@ -10,7 +10,7 @@ const packet={sourceFormat:base.e.sourceFormat,manifest,tables:prepared.tables,s
 const actor='a'.repeat(64),context={workbook:base.e.workbook,registryTrips:base.e.registryTrips,now,actor,allowedActors:[actor],publicFlightDetails:true};
 const envelope={...base.e,manifestDigest:digest(manifest),manifestTable:reader.manifestTable(manifest),tabs:packet.tables};
 const model=planner.describe(envelope,{now,publicFlightDetails:true}),first=model.plan[0];
-let count=0,sequence=0;
+let count=0,sequence=0,typedPacket;
 const request=(p,kind='skip',id=first.id)=>({v:1,trip:'example',attempt:'synthetic-native-skip-'+String(++sequence).padStart(6,'0'),before:digest(p),operation:{id,kind}});
 function test(name,run){try{run();count++;}catch(error){error.message=name+': '+error.message;throw error;}}
 test('no-op preserves exact packet and creates no history or proposal',()=>{
@@ -67,6 +67,7 @@ test('combined D1 Registry roster and booking projection remain exact across ret
  const booking=require('../scripts/booking-source.cjs').prepare(native,{registry:{trip:'example',revision:7,digest:digest('synthetic Registry')},source:{workbook:context.workbook,manifestDigest:digest(native.manifest),capturedAt:new Date(now).toISOString()},expectedHead:null,provenance:{evidenceDigest:digest('synthetic booking evidence'),reviewDigest:digest('synthetic booking review')},managed:{current:null},includePublicFlightDetails:true});
  native.bookingAuthority=require('../scripts/booking-source-authority.cjs').prepare({trip:'example',mode:'active',revision:3,version:'11111111-1111-4111-8111-111111111111',sourceBinding:{workbook:context.workbook,manifestDigest:digest(native.manifest)},bookingDigest:booking.bookingDigest,publicDigest:booking.public.projectionDigest,sections:booking.private.sections,families:booking.private.families});
  native.bookingWorkbook=context.workbook;
+ typedPacket=native;
  let current=native;
  for(const kind of ['skip','restore','skip','restore']){
   const result=adapter.prepare(current,request(current,kind),context);
@@ -74,5 +75,28 @@ test('combined D1 Registry roster and booking projection remain exact across ret
   current=result.packet;
  }
  assert.equal(current.scheduling.records.length,4);assert.equal(current.scheduling.rootManifest,native.registryAuthority.route.manifestDigest);
+});
+test('immutable explicitly pinned asset capability allows no-op and repeated skip/Revert without filesystem',()=>{
+ // Independently specified fixture asset inventory, never derived from a
+ // request, packet Media table or a browser-provided path.
+ const storedAssetPaths=Object.freeze(['/images/jp3/uji-osaka-banner.webp','/images/jp3/temple-1.webp','/images/jp3/kobe-1.webp','/images/jp3/kobe-2.webp']);
+ const fs=require('node:fs'),exists=fs.existsSync,portable={...context,storedAssetPaths};let touched=0;
+ fs.existsSync=()=>{touched++;throw Error('Filesystem asset access forbidden');};
+ try{
+  for(const family of Object.values(families))family.prepare(rows,'example',{storedAssetPaths});
+  assert.equal(adapter.prepare(packet,request(packet,'restore'),portable).status,'unchanged');
+  const native=structuredClone(typedPacket);delete native.bookingAuthority;delete native.bookingWorkbook;
+  let current=native;
+  for(const kind of ['skip','restore','skip','restore'])current=adapter.prepare(current,request(current,kind),portable).packet;
+  assert.equal(current.scheduling.records.length,4);assert.equal(current.scheduling.rootManifest,digest(native.manifest));
+  assert.deepEqual(current.tables.Media,native.tables.Media);assert.deepEqual(current.registryAuthority,native.registryAuthority);
+  assert.throws(()=>adapter.prepare(packet,request(packet),{...portable,storedAssetPaths:storedAssetPaths.slice()}),/Immutable stored asset/);
+  assert.throws(()=>adapter.prepare(packet,request(packet),{...portable,storedAssetPaths:Object.freeze(storedAssetPaths.filter(path=>!path.endsWith('temple-1.webp')))}),/outside trusted asset/);
+  assert.throws(()=>adapter.prepare(typedPacket,request(typedPacket),portable),/Portable booking authority composition requires separate reviewed support/);
+  assert.throws(()=>planner.choices(envelope,first.id,first.minutes,{now,publicFlightDetails:true,storedAssetPaths}),/Portable time-choice planning requires separate reviewed support/);
+  assert.equal(touched,0,'Capability paths never query filesystem');
+  assert.throws(()=>adapter.prepare(packet,request(packet),context),/Filesystem asset access forbidden/,'Absent capability retains existing filesystem validation');
+  assert.equal(touched,1);
+ }finally{fs.existsSync=exists;}
 });
 console.log(`${count} native packet scheduling proof journeys passed (no writer/activation).`);

@@ -18,8 +18,8 @@ function coverage(){
   assert.deepEqual(shapes[path+'.sources[]'].split(' ').sort(),['label','url'],'Review article source fields');
  }
 }
-function prepare(rows,trip){
- coverage();inventory(rows,trip,{includePublicFlightDetails:true});
+function prepare(rows,trip,{storedAssetPaths}={}){
+ coverage();inventory(rows,trip,{includePublicFlightDetails:true,storedAssetPaths});
  const tables=Object.fromEntries(Object.entries(headers).map(([name,h])=>[name,[h.slice()]])),bindings={articles:{},sources:{}};
  for(const [r,row]of rows.entries())if(r&&/^(arrival|route) \d{4}-\d\d-\d\d$/.test(String(row[11]))){
   const config=JSON.parse(row[12]),date=row[11].split(' ')[1];

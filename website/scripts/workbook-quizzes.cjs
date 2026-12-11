@@ -24,8 +24,8 @@ function coverage(){
 const fields=value=>Object.keys(value??{});
 const integer=value=>{if(typeof value==='string'&&/^(?:0|[1-9]\d*)$/.test(value))value=Number(value);assert.ok(Number.isSafeInteger(value)&&value>=0,'Expected a canonical nonnegative integer');return value;};
 const ordered=list=>{const sorted=list.slice().sort((a,b)=>a.Order-b.Order);sorted.forEach((r,i)=>assert.equal(r.Order,i+1,'Missing or duplicate quiz order'));return sorted;};
-function prepare(rows,trip){
- coverage();inventory(rows,trip,{includePublicFlightDetails:true});
+function prepare(rows,trip,{storedAssetPaths}={}){
+ coverage();inventory(rows,trip,{includePublicFlightDetails:true,storedAssetPaths});
  const tables=Object.fromEntries(Object.entries(headers).map(([name,h])=>[name,[h.slice()]])),bindings={banks:{},questions:{},themes:{},overview:null};
  for(const [r,row]of rows.entries())if(r&&(row[11]==='overview'||String(row[11]).startsWith('quiz '))){
   const section=JSON.parse(row[12]),quiz=row[11]==='overview'?section.quiz:section;if(!quiz)continue;

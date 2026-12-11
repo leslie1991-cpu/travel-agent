@@ -9,8 +9,8 @@ const stopFields={5:'Order',6:'Time',7:'Name',8:'Type',9:'Note',10:'Declared sou
 const timeFields={14:'Date',15:'Stop order',16:'Start',17:'Minutes'};
 const headers={Days:['Day ID',...Object.values(dayFields)],Plan:['Event ID','Day ID',...Object.values(stopFields)],'Event Times':['Timing ID',...Object.values(timeFields)]};
 const nonempty=v=>v!==''&&v!==undefined&&v!==null;
-function prepare(rows,trip){
- inventory(rows,trip,{includePublicFlightDetails:true});const source=importTrip(rows,trip),tables=Object.fromEntries(Object.entries(headers).map(([name,h])=>[name,[h.slice()]]));
+function prepare(rows,trip,{storedAssetPaths}={}){
+ inventory(rows,trip,{includePublicFlightDetails:true,storedAssetPaths});const source=importTrip(rows,trip,{storedAssetPaths}),tables=Object.fromEntries(Object.entries(headers).map(([name,h])=>[name,[h.slice()]]));
  const bindings={days:{},stops:{},times:{},cells:[]},days=new Map(),stopsByDate=new Map(source.days.map(d=>[d.date,d.stops]));
  const link=(r,c,table,id,field,value)=>{bindings.cells.push({row:r,column:c,table,id,field,type:typeof value});};
  for(const [r,row]of rows.entries())if(r){

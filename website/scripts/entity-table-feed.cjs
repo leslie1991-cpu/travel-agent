@@ -34,17 +34,17 @@ function inspectEnvelope(envelope){
  const tables=require('./entity-sheet-source.cjs').authorityTables({manifest,tables:envelope.tabs,sharedProfiles:envelope.sharedProfiles,...(envelope.registryAuthority===undefined?{}:{registryAuthority:envelope.registryAuthority})});
  return {manifest,tables};
 }
-function read(envelope,{publicFlightDetails=false}={}){
+function read(envelope,{publicFlightDetails=false,storedAssetPaths}={}){
  if(envelope?.v===1)return legacy.read(envelope,{publicFlightDetails});
- return readInspected(envelope,inspectEnvelope(envelope),publicFlightDetails);
+ return readInspected(envelope,inspectEnvelope(envelope),publicFlightDetails,storedAssetPaths);
 }
-function readInspected(envelope,{manifest,tables},publicFlightDetails){
+function readInspected(envelope,{manifest,tables},publicFlightDetails,storedAssetPaths){
  // Ordinary feed reads also evaluate proposed structural layouts before their
  // journal is committed. Keep that established reader path; the physical-load
  // compiler independently checks the immutable Registry root on source intake.
  const result=envelope.bookingAuthority===undefined
-  ?reader.compile(manifest,tables,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance,...(envelope.registryAuthority===undefined?{}:{registryAuthority:envelope.registryAuthority})})
-  :require('./entity-sheet-source.cjs').compile({sourceFormat:format,manifest,tables,sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance??null,...(envelope.scheduling?{scheduling:envelope.scheduling}:{}),...(envelope.registryAuthority?{registryAuthority:envelope.registryAuthority}:{}),...(envelope.bookingAuthority?{bookingAuthority:envelope.bookingAuthority,bookingWorkbook:envelope.workbook}:{})},{includePublicFlightDetails:publicFlightDetails===true});
+  ?reader.compile(manifest,tables,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance,storedAssetPaths,...(envelope.registryAuthority===undefined?{}:{registryAuthority:envelope.registryAuthority})})
+  :require('./entity-sheet-source.cjs').compile({sourceFormat:format,manifest,tables,sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance??null,...(envelope.scheduling?{scheduling:envelope.scheduling}:{}),...(envelope.registryAuthority?{registryAuthority:envelope.registryAuthority}:{}),...(envelope.bookingAuthority?{bookingAuthority:envelope.bookingAuthority,bookingWorkbook:envelope.workbook}:{})},{includePublicFlightDetails:publicFlightDetails===true,storedAssetPaths});
  reader.validatePublic(result.public,{includePublicFlightDetails:publicFlightDetails===true});
  const source={version:format,manifestDigest:envelope.manifestDigest,manifestTable:envelope.manifestTable,workbook:envelope.workbook,tripSource:{trips:{[envelope.trip]:result.source}},tables:envelope.tabs,registryTrips:envelope.registryTrips,sharedProfiles:envelope.sharedProfiles??null,linkedFinance:envelope.linkedFinance??null,...(envelope.registryAuthority===undefined?{}:{registryAuthority:envelope.registryAuthority,registryRoute:envelope.registryRoute}),...(envelope.scheduling===undefined?{}:{scheduling:envelope.scheduling})};
  if(envelope.bookingAuthority!==undefined){assert.ok(envelope.bookingAuthority,'Missing active booking authority');source.bookingAuthority=envelope.bookingAuthority;source.physicalSource={tripSource:{trips:{[envelope.trip]:result.physical.compiled.source}},sourceDigest:result.physical.sourceDigest,packetDigest:result.physical.packetDigest};}
@@ -97,16 +97,16 @@ function sameRegistryDay(first,second,started,finished){
  const times=[Date.parse(first.retrievedAt),Date.parse(second.retrievedAt),started,finished];
  return [...zones].every(timeZone=>{const format=new Intl.DateTimeFormat('sv-SE',{timeZone}),days=times.map(time=>format.format(new Date(time)));return days.every(day=>day===days[0]);});
 }
-function prepare(first,second,baseline,{now=Date.now(),publicFlightDetails=false}={}){
+function prepare(first,second,baseline,{now=Date.now(),publicFlightDetails=false,storedAssetPaths}={}){
  if(first?.v===1&&second?.v===1)return legacy.prepare(first,second,baseline,{now,publicFlightDetails});
  const started=Date.now(),firstInput=inspectEnvelope(first),secondInput=inspectEnvelope(second);
  assert.equal(first.trip,second.trip);for(const value of [first,second]){const age=now-Date.parse(value.retrievedAt);assert.ok(age>=-60000&&age<=15*60*1000,'Source read is stale');}
  assert.ok(Date.parse(second.retrievedAt)>Date.parse(first.retrievedAt),'Second read must be later and independent');
- const a=readInspected(first,firstInput,publicFlightDetails);let b;
+ const a=readInspected(first,firstInput,publicFlightDetails,storedAssetPaths);let b;
  // Both envelopes are independently validated; only their full compilation may
  // be shared when complete inputs and every Registry local day are equal.
  if(first.scheduling===undefined&&second.scheduling===undefined&&sameSample(first,second)&&sameRegistryDay(first,second,started,Date.now())){reader.validatePublic({trips:{[a.trip]:a.data}},{includePublicFlightDetails:publicFlightDetails===true});b={...a,retrievedAt:second.retrievedAt};}
- else b=readInspected(second,secondInput,publicFlightDetails);
+ else b=readInspected(second,secondInput,publicFlightDetails,storedAssetPaths);
  assert.equal(a.trip,b.trip);for(const value of [a,b]){const age=now-Date.parse(value.retrievedAt);assert.ok(age>=-60000&&age<=15*60*1000,'Source read is stale');}
  assert.ok(Date.parse(b.retrievedAt)>Date.parse(a.retrievedAt),'Second read must be later and independent');assert.equal(a.sourceRevision,b.sourceRevision,'Source changed between reads');assert.equal(a.revision,b.revision,'Derived output changed between reads');
  assert.ok(baseline?.trip===b.trip&&baseline.source?.version===format,'Reviewed normalized full-source baseline required');validateSourceState(baseline);
@@ -175,12 +175,12 @@ function validateMigrationReview(review){
  }
  return review;
 }
-function reviewedMigration(first,second,baseline,review,{now=Date.now(),publicFlightDetails=false}={}){
+function reviewedMigration(first,second,baseline,review,{now=Date.now(),publicFlightDetails=false,storedAssetPaths}={}){
  validateMigrationReview(review);assert.equal(review.trip,baseline.trip);
  validateSourceState(baseline);
  assert.equal(baseline.source.manifestDigest,review.beforeManifest,'Migration baseline layout changed');
  assert.equal(digest(baseline.source.tripSource),review.beforeDigest,'Migration baseline content changed');
- const a=read(first,{publicFlightDetails}),b=read(second,{publicFlightDetails});
+ const a=read(first,{publicFlightDetails,storedAssetPaths}),b=read(second,{publicFlightDetails,storedAssetPaths});
  assert.equal(a.trip,review.trip);assert.equal(b.trip,review.trip);
  for(const value of [a,b]){const age=now-Date.parse(value.retrievedAt);assert.ok(age>=-60000&&age<=15*60*1000,'Source read is stale');assert.equal(value.source.manifestDigest,review.afterManifest);assert.equal(value.source.workbook,baseline.source.workbook);assert.equal(digest(value.source.tripSource),review.afterDigest,'Reviewed migration content changed');}
  assert.ok(Date.parse(b.retrievedAt)>Date.parse(a.retrievedAt),'Second read must be later and independent');

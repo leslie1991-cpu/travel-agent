@@ -38,8 +38,8 @@ function cells(value, table) {
   });
 }
 function present(value) { return Object.fromEntries(Object.entries(value).map(([key,v]) => [key, v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v])); }
-function prepare(rows, trip) {
-  coverage(); inventory(rows,trip,{includePublicFlightDetails:true});
+function prepare(rows, trip, {storedAssetPaths} = {}) {
+  coverage(); inventory(rows,trip,{includePublicFlightDetails:true,storedAssetPaths});
   const index = rows.findIndex((row,i) => i && row[11] === 'bookings');
   assert.ok(index > 0,'Missing bookings source');
   const bookings = JSON.parse(rows[index][12]);

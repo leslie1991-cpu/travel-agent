@@ -1,7 +1,8 @@
 // Pure native-source skip/same-slot restore proposal. No authentication,
 // network, writes or activation: a caller supplies independently trusted source
 // and capability context, then use its existing atomic owner commit boundary.
-// Existing compiler asset-existence validation still requires Node/filesystem.
+// An explicitly supplied immutable storedAssetPaths capability replaces local
+// asset existence reads; absence retains the existing Node/filesystem behavior.
 'use strict';
 const assert=require('node:assert/strict');
 const entity=require('./entity-sheet-source.cjs'),reader=require('./workbook-normalized-reader.cjs');
@@ -36,8 +37,8 @@ function prepare(input,request,context){
  assert.equal(r.trip,packet.manifest.trip,'Wrong native scheduling trip');assert.equal(r.before,before,'Native source changed; reload before saving');
  assert.ok(Number.isFinite(context?.now),'Trusted scheduling time required');
  assert.match(context.actor??'',/^[a-f0-9]{64}$/);assert.ok(Array.isArray(context.allowedActors)&&context.allowedActors.includes(context.actor),'Trusted scheduling capability required');
- const options={now:context.now,publicFlightDetails:context.publicFlightDetails===true};
- const original=entity.compile(packet,{includePublicFlightDetails:options.publicFlightDetails});
+ const options={now:context.now,publicFlightDetails:context.publicFlightDetails===true,storedAssetPaths:context.storedAssetPaths};
+ const original=entity.compile(packet,{includePublicFlightDetails:options.publicFlightDetails,storedAssetPaths:options.storedAssetPaths});
  const journal=packet.scheduling??{rootManifest:digest(packet.manifest),records:[],actors:clone(context.allowedActors)};
  authority.validate(journal,packet.manifest);
  assert.ok(journal.actors.includes(context.actor),'Actor not authorized by retained scheduling history');
@@ -49,7 +50,7 @@ function prepare(input,request,context){
  // meal and transport protections. A no-op adds no journal or source revision.
  const wanted=r.operation.kind==='skip';
  if(stop.skipped===wanted){
-  require('./schedule-flex.cjs').factory(r.trip,options.publicFlightDetails,context.now).prepare(reader.compile(packet.manifest,packet.tables,{sharedProfiles:packet.sharedProfiles,linkedFinance:packet.linkedFinance}).rows,[r.operation]);
+  require('./schedule-flex.cjs').factory(r.trip,options.publicFlightDetails,context.now,{storedAssetPaths:options.storedAssetPaths}).prepare(reader.compile(packet.manifest,packet.tables,{sharedProfiles:packet.sharedProfiles,linkedFinance:packet.linkedFinance,storedAssetPaths:options.storedAssetPaths}).rows,[r.operation]);
   return {v:1,trip:r.trip,status:'unchanged',writesEnabled:false,before,after:before,packet,record:null};
  }
  const nativeRequest={v:1,trip:r.trip,attempt:r.attempt,before:feed.read(envelope,options).sourceRevision,action:{kind:'apply',operations:[r.operation]}};
@@ -61,7 +62,7 @@ function prepare(input,request,context){
  next.scheduling=authority.packet(journal.rootManifest,next.manifest,[...clone(journal.records),record],r.trip,clone(journal.actors));
  const afterModel=planner.describe(physicalEnvelope(next,context),options).plan;
  assert.deepEqual(afterModel,model.plan.map(item=>item.id===stop.id?{...item,skipped:wanted}:item),'Skip/restore changed a retained slot');
- const compiled=entity.compile(next,{includePublicFlightDetails:options.publicFlightDetails});
+ const compiled=entity.compile(next,{includePublicFlightDetails:options.publicFlightDetails,storedAssetPaths:options.storedAssetPaths});
  for(const key of ['registryAuthority','bookingAuthority','bookingWorkbook','sharedProfiles','linkedFinance'])assert.deepEqual(next[key],packet[key],'Protected native authority changed');
  for(const key of ['bookings','finances','stays','bookingChecklist','quiz'])assert.deepEqual(compiled.source.sections[key],original.source.sections[key],'Protected effective content changed');
  assert.deepEqual(compiled.source.images,original.source.images,'Native media changed');

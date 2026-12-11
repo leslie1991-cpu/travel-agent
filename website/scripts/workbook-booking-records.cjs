@@ -67,8 +67,8 @@ function decode(row,map,fields){const out={};for(const [key,{label,type}]of Obje
  else if(['pair','union'].includes(type)){assert.ok(values.every(v=>typeof v==='string'),'Expected booking text cells');if(type==='union'&&fields[key]==='string'){assert.equal(values[1],'','Explicit bilingual conversion required');out[key]=values[0];}else out[key]=values;}
  else{assert.equal(typeof values[0],'string','Expected booking text');out[key]=values[0];}
  }return out;}
-function prepare(rows,trip){
- coverage();inventory(rows,trip,{includePublicFlightDetails:true});
+function prepare(rows,trip,{storedAssetPaths}={}){
+ coverage();inventory(rows,trip,{includePublicFlightDetails:true,storedAssetPaths});
  const tables=Object.fromEntries(Object.entries(headers).map(([n,h])=>[n,[h.slice()]])),bindings={sections:{},tables:Object.fromEntries(Object.keys(headers).map(n=>[n,{}]))};
  function add(table,id,prefix,obj,meta={}){bindings.tables[table][id]={fields:types(obj),...meta};tables[table].push([...prefix,...(maps[table]?encode(obj,maps[table]):[])]);}
  function strings(table,list,parent,valueColumn){for(const [i,value]of (list??[]).entries()){assert.equal(typeof value,'string','Expected booking source text list');const id=parent+'-'+table.toLowerCase().replaceAll(' ','-')+'-'+(i+1);add(table,id,table==='Hotel Requests'||table==='Checklist Categories'?[id,i+1,value]:[id,parent,i+1,value],{}, {parent,order:i+1,valueColumn});}}

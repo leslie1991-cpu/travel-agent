@@ -67,8 +67,8 @@ function coverage(){
 function shape(value){if(Array.isArray(value))return value.map(shape);if(object(value))return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,shape(v)]));return null;}
 function at(value,path){return path.reduce((current,key)=>current?.[key],value);}
 function set(value,path,item){if(!path.length)return item;let parent=value;for(const key of path.slice(0,-1))parent=parent[key];Object.defineProperty(parent,path.at(-1),{value:item,writable:true,configurable:true,enumerable:true});return value;}
-function prepare(rows,trip){
- coverage();inventory(rows,trip,{includePublicFlightDetails:true});
+function prepare(rows,trip,{storedAssetPaths}={}){
+ coverage();inventory(rows,trip,{includePublicFlightDetails:true,storedAssetPaths});
  const tables=Object.fromEntries(Object.entries(headers).map(([n,h])=>[n,[h.slice()]])),bindings={roots:{},records:{},cells:[]};
  function record(table,root,path,order=1,anchors={}){
   const id='context-'+digest([root.name,table,path,order]).slice(0,20),row=Array(headers[table].length).fill('');

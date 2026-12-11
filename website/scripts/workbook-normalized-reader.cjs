@@ -21,8 +21,8 @@ function shape(value,state){
  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>{assert.ok(!['__proto__','constructor','prototype'].includes(k),'Unsafe layout key');return [k,shape(v,state)];}));
  return sentinel(++state.leaves);
 }
-function prepare(rows,trip,stages,{families=defaultFamilies()}={}){
- inventory(rows,trip,{includePublicFlightDetails:true});assert.ok(stages&&typeof stages==='object','Missing normalized families');
+function prepare(rows,trip,stages,{families=defaultFamilies(),storedAssetPaths}={}){
+ inventory(rows,trip,{includePublicFlightDetails:true,storedAssetPaths});assert.ok(stages&&typeof stages==='object','Missing normalized families');
  // Optional families never add empty mandatory tables to existing manifests.
  stages=Object.fromEntries(Object.entries(stages).filter(([name,stage])=>{if(stage!==undefined)return true;assert.ok(name==='foodPool'&&families[name],'Missing normalized family stage');return false;}));
  const state={leaves:0},layout=rows.map((row,r)=>r===0?row.slice():row.map((v,c)=>c===11?v:c===12&&row[11]?JSON.stringify(shape(JSON.parse(v),state)):v===''||v===null?v:sentinel(++state.leaves)));

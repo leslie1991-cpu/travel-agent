@@ -38,8 +38,8 @@ function encode(obj,map){return Object.entries(map).flatMap(([key,{type}])=>{
  if(type==='r'){assert.ok(Array.isArray(v)&&v.length===2&&v.every(Number.isFinite),'Unmapped guide range');return v;}
  assert.ok(type==='n'?Number.isFinite(v):typeof v==='string','Unmapped scalar guide field');return [v];
 });}
-function prepare(rows,trip){
- coverage();inventory(rows,trip,{includePublicFlightDetails:true});
+function prepare(rows,trip,{storedAssetPaths}={}){
+ coverage();inventory(rows,trip,{includePublicFlightDetails:true,storedAssetPaths});
  const tables=Object.fromEntries(Object.entries(headers).map(([n,h])=>[n,[h.slice()]])),bindings=Object.fromEntries(Object.keys(headers).map(n=>[n,{}]));
  for(const [r,row]of rows.entries())if(r&&/^route \d{4}-\d\d-\d\d$/.test(String(row[11]))){
   const config=JSON.parse(row[12]);for(const [index,stop]of (config.stops??[]).entries())if(stop.guide){

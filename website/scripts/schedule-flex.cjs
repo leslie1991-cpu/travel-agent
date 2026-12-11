@@ -34,8 +34,8 @@ function withoutOptionalBindings(value){
 function preservationSource(state){
  const source=copy(state.source);for(const trip of Object.values(source.trips))for(const route of Object.values(trip.sections.route??{}))withoutOptionalBindings(route);return source;
 }
-function load(rows,trip,policy,now){
- const imported=importTrip(rows,trip),source={trips:{[trip]:imported}};
+function load(rows,trip,policy,now,{storedAssetPaths}={}){
+ const imported=importTrip(rows,trip,{storedAssetPaths}),source={trips:{[trip]:imported}};
  checkPrivacy(projectExport(source),{includePublicFlightDetails:policy===true});
  assert.equal(imported.sections.overview?.timelineTiming,'planned','Complete timeline source preparation is required');
  let rules=imported.sections.itineraryRules?.scheduling,templates=imported.sections.itineraryRules?.schedulingRoutes;
@@ -126,9 +126,9 @@ function semantic(state){
  return {remaining,optional,protectedStepBindings:Object.fromEntries(Object.entries(steps.value?.perStopByDate??{}).filter(([date])=>state.scope.protectedDates.includes(date)).map(([date,entries])=>[date,copy(entries)])),steps:steps.entries.map(({id,entry,date})=>{const value=copy(entry),protectedDate=state.scope.protectedDates.includes(date);if(!protectedDate){delete value.sourceId;delete value.sourceOrder;}return {id,...(protectedDate?{date}:{}),value};}).sort((a,b)=>a.id.localeCompare(b.id)),days:state.imported.days.map(day=>({date:day.date,dayNumber:day.dayNumber,title:day.title,titleZh:day.titleZh,summary:day.summary,summaryZh:day.summaryZh,lodging:day.lodging,recommendation:day.recommendation??null})),
   stops:state.records.filter(record=>!record.separateDinner).map(record=>({id:record.id,origin:record.origin,raw:record.splitPart||record.journeyMeal?[]:stopColumns.filter(column=>![6,28].includes(column)).map(column=>literal(record.row,column)),overlay:overlayCore(record.overlay)})).sort((a,b)=>a.id.localeCompare(b.id))};
 }
-function factory(trip,policy=false,now=Date.now()){
+function factory(trip,policy=false,now=Date.now(),{storedAssetPaths}={}){
  function validate(before,after){
-  const old=load(before,trip,policy,now),next=load(after,trip,policy,now);
+  const old=load(before,trip,policy,now,{storedAssetPaths}),next=load(after,trip,policy,now,{storedAssetPaths});
   scopeTools.assertImmutable(before,old.imported,after,next.imported,old.scope);
   assert.equal(digest(semantic(old)),digest(semantic(next)),'Flexible scheduling changed immutable itinerary or source content');
   for(const stop of old.plan){const current=next.plan.find(item=>item.id===stop.id),kind=old.rules.stops.find(rule=>rule.id===stop.id).kind;
@@ -137,10 +137,10 @@ function factory(trip,policy=false,now=Date.now()){
   }
   enforcePreservation(compareItineraries(preservationSource(old),preservationSource(next)));
  }
- return {describe(rows){const state=load(rows,trip,policy,now);return {v:1,mode:'flexible',evidenceMode:kernel.planning(state.rules)?'planning':'verified',sourceRevision:digest(rows),...(state.scope.scoped?{supportedDates:state.scope.supportedDates,protectedDates:state.scope.protectedDates}:{}),plan:state.plan,warnings:state.warnings,
+ return {describe(rows){const state=load(rows,trip,policy,now,{storedAssetPaths});return {v:1,mode:'flexible',evidenceMode:kernel.planning(state.rules)?'planning':'verified',sourceRevision:digest(rows),...(state.scope.scoped?{supportedDates:state.scope.supportedDates,protectedDates:state.scope.protectedDates}:{}),plan:state.plan,warnings:state.warnings,
   stops:state.records.map(record=>{const rule=state.rules.stops.find(rule=>rule.id===record.id);return {id:record.id,date:record.date,originDate:record.origin,title:record.separateDinner?['Dinner','晚餐']:Array.isArray(record.overlay.title)?record.overlay.title:typeof record.overlay.title==='string'?[record.overlay.title,record.overlay.title]:[record.row[7],record.row[20]],kind:rule.kind,canEdit:!['fixed','transfer'].includes(rule.kind),minimumMinutes:rule.minimumMinutes,mealException:rule.mealException,windows:rule.windows};}),fixed:state.rules.stops.filter(rule=>['fixed','transfer'].includes(rule.kind)).map(rule=>rule.id)};},
   prepare(rows,operations){
-   const state=load(rows,trip,policy,now);scopeTools.assertOperations(state.scope,operations);
+   const state=load(rows,trip,policy,now,{storedAssetPaths});scopeTools.assertOperations(state.scope,operations);
    const result=kernel.prepare(state.plan,state.rules,{v:1,before:digest({plan:state.plan,rules:state.rules}),operations},now),next=copy(rows);
    const groups=journeys(result.plan,state.rules,state.templates,{separateDinners:state.separateDinners,fixedParts:state.fixedParts,journeyMeals:state.journeyMeals}),ordered=[];
    for(const day of state.imported.days){

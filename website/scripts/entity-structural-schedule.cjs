@@ -6,11 +6,11 @@ const feed=require('./entity-table-feed.cjs'),reader=require('./workbook-normali
 const flexible=require('./schedule-flex.cjs'),transactions=require('./schedule-transactions.cjs');
 const {digest,compareItineraries,enforcePreservation}=require('./itinerary-diff.cjs');
 const clone=value=>JSON.parse(JSON.stringify(value));
-function load(envelope,{now=Date.now(),publicFlightDetails=false}={}){
- const current=feed.read(envelope,{publicFlightDetails}),manifest=reader.readManifest(envelope.manifestTable);
+function load(envelope,{now=Date.now(),publicFlightDetails=false,storedAssetPaths}={}){
+ const current=feed.read(envelope,{publicFlightDetails,storedAssetPaths}),manifest=reader.readManifest(envelope.manifestTable);
  assert.ok(manifest.physical,'Structural scheduling requires an explicit compact layout');
- const source=reader.compile(manifest,envelope.tabs,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance});
- const adapter=flexible.factory(envelope.trip,publicFlightDetails,now);
+ const source=reader.compile(manifest,envelope.tabs,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance,storedAssetPaths});
+ const adapter=flexible.factory(envelope.trip,publicFlightDetails,now,{storedAssetPaths});
  return {current,manifest,source,adapter};
 }
 function describe(envelope,options){
@@ -18,6 +18,7 @@ function describe(envelope,options){
  return {...model,sourceRevision:value.current.sourceRevision,publicRevision:value.current.revision,sourceFormat:feed.format,mode:'compact_structural_candidate',writesEnabled:false};
 }
 function choices(envelope,id,minutes,options){
+ assert.equal(options?.storedAssetPaths,undefined,'Portable time-choice planning requires separate reviewed support');
  const value=load(envelope,options);
  const result=require('./schedule-flex-choices.cjs').choices(value.source.rows,envelope.trip,id,minutes,options);
  return {...result,sourceRevision:value.current.sourceRevision};
@@ -31,8 +32,8 @@ function plan(envelope,request,options){
  // route bindings follow their original stable source identities together.
  // Nothing is decoded using the old manifest after its structure changes.
  const families=reader.defaultFamilies(),stages={};
- for(const name of Object.keys(value.manifest.families))stages[name]=families[name].prepare(nextRows,envelope.trip);
- const prepared=reader.prepare(nextRows,envelope.trip,stages);
+ for(const name of Object.keys(value.manifest.families))stages[name]=families[name].prepare(nextRows,envelope.trip,{storedAssetPaths:options?.storedAssetPaths});
+ const prepared=reader.prepare(nextRows,envelope.trip,stages,{storedAssetPaths:options?.storedAssetPaths});
  // The decoder appends Registry-only portraits so normal source validation can
  // resolve participant references. They are display dependencies, not newly
  // trip-owned Media rows. Keep those derived tail rows out of the rebuilt pin.
@@ -58,8 +59,8 @@ function plan(envelope,request,options){
  const packed=compact.pack(prepared.tables,value.manifest.physical.groups);
  const manifest={...prepared.manifest,physical:packed.physical};
  const candidate={...clone(envelope),manifestDigest:digest(manifest),manifestTable:reader.manifestTable(manifest),tabs:prepared.tables};
- const after=feed.read(candidate,options),rebuilt=reader.compile(manifest,candidate.tabs,{sharedProfiles:candidate.sharedProfiles,linkedFinance:candidate.linkedFinance});
- const expected=require('./import-website-data.cjs').importTrip(nextRows,envelope.trip);
+ const after=feed.read(candidate,options),rebuilt=reader.compile(manifest,candidate.tabs,{sharedProfiles:candidate.sharedProfiles,linkedFinance:candidate.linkedFinance,storedAssetPaths:options?.storedAssetPaths});
+ const expected=require('./import-website-data.cjs').importTrip(nextRows,envelope.trip,{storedAssetPaths:options?.storedAssetPaths});
  assert.deepEqual(rebuilt.source,expected,'Structural projection lost prepared source content');
  for(const key of ['registryTrips','sharedProfiles','linkedFinance','workbook','trip'])assert.deepEqual(candidate[key],envelope[key],'Scheduling changed a protected dependency');
  for(const key of ['bookings','finances','stays','bookingChecklist','quiz'])assert.deepEqual(rebuilt.source.sections[key],value.source.source.sections[key],'Scheduling changed protected trip content');

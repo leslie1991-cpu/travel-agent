@@ -14,8 +14,8 @@ function coverage(){
 }
 const presence=value=>Object.fromEntries(Object.entries(value).map(([k,v])=>[k,v===null?'null':Array.isArray(v)?'array':typeof v]));
 const exact=(value,keys,label)=>assert.ok(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k)),'Unexpected '+label);
-function prepare(rows,trip){
- coverage();inventory(rows,trip,{includePublicFlightDetails:true});
+function prepare(rows,trip,{storedAssetPaths}={}){
+ coverage();inventory(rows,trip,{includePublicFlightDetails:true,storedAssetPaths});
  const r=rows.findIndex((row,i)=>i&&row[11]==='stays');assert.ok(r>0,'Missing stay source');
  const stays=JSON.parse(rows[r][12]),tables=Object.fromEntries(Object.entries(headers).map(([name,h])=>[name,[h.slice()]])),bindings={};
  for(const [i,[name,stay]]of Object.entries(stays).entries()){

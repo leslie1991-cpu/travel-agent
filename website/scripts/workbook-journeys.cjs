@@ -23,8 +23,8 @@ function coverage(){for(const section of ['arrival','route']){
  const root=section+'.journey[]';
  for(const [path,fields]of [[root,[...Object.keys(groupScalars),...Object.keys(groupPairs),'legs','meals','sources']],[root+'.legs[]',[...Object.keys(legPairs),'map']],[root+'.meals[]',[...Object.keys(mealScalars),...Object.keys(mealPairs),'timing']],[root+'.meals[].timing',['start','minutes']]])assert.deepEqual(shapes[path].split(' ').sort(),fields.sort(),'Review journey mapping after schema change');
 }}
-function prepare(rows,trip){
- coverage();inventory(rows,trip,{includePublicFlightDetails:true});
+function prepare(rows,trip,{storedAssetPaths}={}){
+ coverage();inventory(rows,trip,{includePublicFlightDetails:true,storedAssetPaths});
  const tables=Object.fromEntries(Object.entries(headers).map(([n,h])=>[n,[h.slice()]])),bindings={groups:{},legs:{},meals:{},sources:{}};
  for(const [r,row]of rows.entries())if(r&&/^(arrival|route) \d{4}-\d\d-\d\d$/.test(String(row[11]))){
   const config=JSON.parse(row[12]),[section,date]=row[11].split(' ');
