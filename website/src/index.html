@@ -2758,7 +2758,9 @@ function flushManagedContent(){
   panel.querySelectorAll('details').forEach(node=>{if(opened.has(managedContentDisclosureKey(node)))node.open=true;});window.scrollTo(0,scroll??0);
   managedContentDisplay={raw,data:entry.data,entry};managedContentPending=null;updateScheduleDraftStatus();
   document.querySelector('.bottom-nav').hidden=false;document.getElementById('itinerary-fallback').hidden=true;
-  if(!oldDisplay)queueMicrotask(()=>refreshSharedData(true));
+  // The first mount already verified discovery, runtime and Registry. Start
+  // ancillary reads without forcing that complete startup sequence again.
+  if(!oldDisplay)queueMicrotask(()=>refreshSharedData(false,{refreshContent:false}));
  }catch{tripData=old;trip=oldTrip;activeTrip=oldActiveTrip;adoptManagedDirectory(oldRegistry);selectedDay=oldSelected;managedContentDisplay=oldDisplay;managedContentPending=null;if(!oldDisplay&&view!=='expenses')managedContentNotice(true);}
 }
 async function mountManagedContent(raw,tripKey,{force=false}={}){
@@ -2860,14 +2862,17 @@ async function refreshTripFeed(force=false){
  }catch(error){state.status=error.message==='blocked'?'blocked':'offline';state.failures++;state.next=Date.now()+Math.min(900000,30000*2**Math.min(5,state.failures));}
  finally{state.busy=false;finish();updateFeedStatus();}
 }
-function refreshSharedData(force=false){
+function refreshSharedData(force=false,{refreshContent=true}={}){
  if(document.hidden)return;
  refreshFinance(force);
- refreshTripFeed(force);
  const contentTrip=activeTrip.key;
- discoverAppSync(contentTrip,{force}).then(()=>{
+ return discoverAppSync(contentTrip,{force:force&&refreshContent}).then(()=>{
   if(activeTrip.key!==contentTrip)return;
-  if(!managedContentReady()||!tripFeedContext())managedContentBootJob=mountManagedContent(scheduleDraftContext().base,contentTrip,{force});
+  // Cold focus/visibility events must learn the authority before selecting a
+  // legacy feed; native trips must never start their archived Google reader.
+  const ownership=appSyncState(contentTrip);
+  if(!ownership.error&&(ownership.verified||ownership.legacy404))refreshTripFeed(force);
+  if(refreshContent&&(!managedContentReady()||!tripFeedContext()))managedContentBootJob=mountManagedContent(scheduleDraftContext().base,contentTrip,{force});
   quizSyncRefresh();
   for(const day of trip??[])for(const meal of ['lunch','dinner']){const dinner=tripData.sections.route?.[day.date]?.[meal];if(dinner)syncDinnerVotes(dinner,day.date);}
   if(view==='expenses')expenseController?.refreshShared?.();

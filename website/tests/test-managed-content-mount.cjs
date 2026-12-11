@@ -18,7 +18,7 @@ function source({feedEnabled=false}={}){
 function packet(model,{revision=2,generatedTranslations=[]}={}){const prepared=extractManagedContent(model,{trip,generatedTranslations});return {ok:true,v:1,trip,mode:'active',revision,version:'12345678-1234-4234-8234-123456789abc',source:{revision:revision-1,digest:prepared.bundle.sourceDigest},managed:{revision:revision-1,digest:prepared.bundle.manifestDigest},stored:{checksum:'a'.repeat(64),runtimeChecksum:digest(model)},bundle:prepared.bundle};}
 function runtimePacket(model,revision=3){return {ok:true,v:1,trip,mode:'active',authority:'d1',revision,version:'12345678-1234-4234-8234-123456789abc',stored:{checksum:'a'.repeat(64),runtimeChecksum:digest(model)},runtime:model,source:{revision:1,version:'23456789-1234-4234-8234-123456789abc',publicDigest:'b'.repeat(64)},provenance:{feedRevision:'c'.repeat(64),checkedAt:'2026-12-10T14:00:00.000Z',changedAt:'2026-12-10T13:00:00.000Z'}};}
 function newer(model){const value=copy(model);value.sections.route[value.days[0].date].stops[0].guide.about=['Verified D1 museum fact','D1博物馆知识'];return value;}
-function open({mode='active',raw=source(),held=false,content,contentStatus=200,language='en',registry=null}={}){
+function open({mode='active',raw=source(),held=false,content,contentStatus=200,language='en',registry=null,quizCatalogInactive=false}={}){
  let discoveryMode=mode,releaseDiscovery,payload=content||(mode==='runtime'?runtimePacket(newer(raw)):packet(newer(raw))),status=contentStatus,holdContent=null,registryState=registry;
  const calls=[],requests=[],errors=[],console=new VirtualConsole();console.on('jsdomError',error=>{if(error.type==='unhandled exception')errors.push(error.message);});
  const data={updated:new Date().toISOString(),registry:[{key:trip,code:'EX',name:'Example',nameZh:'示例',flag:'',timezone:'Asia/Singapore',href:'/example/'}],pastTrips:[],trips:{example:raw}},html=[...renderPages(data,template).values()][0];
@@ -29,6 +29,7 @@ function open({mode='active',raw=source(),held=false,content,contentStatus=200,l
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
   w.fetch=async(url,options={})=>{const u=new URL(url,'https://synthetic.invalid');calls.push(u.href);
    if(u.pathname==='/api/sync/config'){if(held){held=false;await new Promise(resolve=>releaseDiscovery=resolve);}return discovery();}
+   if(u.pathname==='/api/trips/example/quiz-catalog'&&quizCatalogInactive)return Response.json({v:1,ok:false,error:'quiz_catalog_inactive'},{status:404});
    if(u.pathname==='/api/registry'&&registryState){registryState.beforeDiscovery?.();return Response.json({v:1,ok:true,revision:registryState.revision,trips:[{key:trip,code:'EX',name:'Example',nameZh:'示例',flag:'',timezone:'Asia/Singapore',start:raw.days[0].date,end:raw.days.at(-1).date,filename:'',month:'',recordType:'trip',status:'Upcoming',websiteState:'Sheet linked'}]});}
    if(u.pathname==='/api/trips/example/roster'&&registryState)return Response.json({v:1,ok:true,trip,mode:'active',revision:registryState.rosterRevision??registryState.revision,participants:registryState.participants,images:registryState.images??{}});
    if(u.pathname==='/api/trips/example/content'||u.pathname==='/api/trips/example/runtime'){assert.equal(u.origin,'https://synthetic.invalid');assert.equal(options.method,'GET');assert.equal(options.redirect,'error');if(holdContent){const wait=holdContent;holdContent=null;return wait;}return Response.json(payload,{status});}
@@ -39,6 +40,76 @@ function open({mode='active',raw=source(),held=false,content,contentStatus=200,l
  return {dom,w,d,ev,raw,calls,requests,errors,ready:()=>ev('managedContentReady()'),get registry(){return registryState;},set registry(v){registryState=v;},get content(){return payload;},set content(v){payload=v;},set status(v){status=v;},set mode(v){discoveryMode=v;},release(){releaseDiscovery();},hold(){let release;holdContent=new Promise(resolve=>release=resolve);return release;},async replyFeed(value){await until(()=>requests.length);const pending=requests.shift(),now=new Date().toISOString();pending.resolve(browserReply(w,{v:1,ok:true,contract:1,trip,revision:digest(value),checkedAt:now,changedAt:now,data:value}));await ev('tripFeedContext().state.finished');},async close(){await ev('managedContentBootJob');await tick();await tick();w.eval('expenseController?.destroy();');w.close();}};
 }
 const firstGuide=expr=>expr+'.sections.route['+expr+'.days[0].date].stops[0].guide.about[0]';
+
+test('native startup verifies once without a forced second mount, while finance still starts',async()=>{
+ for(const language of ['en','zh-Hans']){
+  const f=open({mode:'runtime',raw:nativePeople(source({feedEnabled:true})),registry:currentRoster(),quizCatalogInactive:true,language});
+  try{
+   await until(f.ready);await f.ev('managedContentBootJob');await tick();await tick();
+   const count=path=>f.calls.filter(url=>new URL(url).pathname===path).length;
+   assert.equal(count('/api/sync/config'),1,'reuse the discovery already verified at startup');
+   assert.equal(count('/api/trips/example/runtime'),1,'do not download the native trip twice');
+   assert.equal(count('/api/registry'),2,'one complete Registry verification, including final fence');
+   assert.equal(count('/api/trips/example/roster'),1);
+   assert.equal(count('/api/trips/example/quiz-catalog'),1);
+   assert.equal(count('/api/trips/example/finance'),1,'ancillary bootstrap remains active');
+   assert(!f.calls.some(url=>new URL(url).hostname.endsWith('google.com')));
+   assert.deepEqual(f.errors,[]);
+  }finally{await f.close();}
+ }
+});
+
+test('background native refresh still fetches a changed runtime after the quiet bootstrap',async()=>{
+ const f=open({mode:'runtime',raw:nativePeople(source()),registry:currentRoster()});
+ try{
+  await until(f.ready);await f.ev('managedContentBootJob');await tick();await tick();
+  const next=newer(f.raw);next.sections.route[next.days[0].date].stops[0].guide.about[0]='External native update';
+  f.content={...runtimePacket(next,4),version:'34567890-1234-4234-8234-123456789abc'};
+  f.ev('refreshSharedData(true)');
+  await until(()=>f.ev(firstGuide('tripData'))==='External native update');
+  assert.equal(f.calls.filter(url=>new URL(url).pathname==='/api/trips/example/runtime').length,2);
+  assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+
+test('focus during cold discovery never starts an archived Google read for a native trip',async()=>{
+ const f=open({mode:'runtime',raw:nativePeople(source({feedEnabled:true})),registry:currentRoster(),held:true});
+ let released=false;
+ try{
+  const refresh=f.ev('refreshSharedData()');await tick();
+  assert.equal(f.requests.length,0,'wait for authority discovery before selecting a Sheet feed');
+  f.release();released=true;await refresh;await until(f.ready);await f.ev('managedContentBootJob');await tick();
+  assert.equal(f.requests.length,0);assert(!f.calls.some(url=>new URL(url).hostname.endsWith('google.com')));
+  assert.deepEqual(f.errors,[]);
+ }finally{if(!released)f.release();await f.close();}
+});
+
+test('failed discovery cannot start a legacy feed, and a later successful refresh recovers',async()=>{
+ const f=open({mode:'error',raw:source({feedEnabled:true})});
+ try{
+  await f.ev('managedContentBootJob');await f.ev('refreshSharedData(true)');await tick();
+  assert.equal(f.requests.length,0);assert.equal(f.ready(),false);
+  assert(!f.calls.some(url=>new URL(url).hostname.endsWith('google.com')));
+  f.mode='runtime';f.content=runtimePacket(newer(f.raw));
+  await f.ev('refreshSharedData(true)');await until(f.ready);
+  assert.equal(f.ev('managedContentDisplay.entry.fullRuntime'),true);
+  assert.equal(f.requests.length,0);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+
+test('quiet bootstrap retains the initial Sheet refresh for a verified legacy itinerary',async()=>{
+ for(const language of ['en','zh-Hans']){
+  const f=open({mode:'inactive',raw:source({feedEnabled:true}),language});
+  try{
+   await until(f.ready);await until(()=>f.requests.length===1);
+   assert.equal(f.calls.filter(url=>new URL(url).hostname==='script.google.com').length,1);
+   await f.replyFeed(f.raw);
+   assert.equal(f.ev('tripFeedContext().state.status'),'ready');
+   assert.equal(f.ev('managedContentDisplay.entry.authority'),'legacy');
+   assert.deepEqual(f.errors,[]);
+  }finally{await f.close();}
+ }
+});
 
 test('actual bundle gates cold init on discovery, hides legacy fallback and composes D1 while Google is off',async()=>{
  const f=open({held:true});try{

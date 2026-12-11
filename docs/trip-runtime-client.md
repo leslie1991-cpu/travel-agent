@@ -68,6 +68,13 @@ this public packet. The client cannot prove private provenance from public bytes
 
 ## Refresh, failure and race behavior
 
+The page's first successful mount starts finance, results and any verified legacy
+itinerary refresh without forcing another discovery/runtime/Registry mount.
+Normal focus, visibility, periodic and explicit refreshes retain their existing
+refresh paths. A background refresh waits for successful service discovery before
+selecting a legacy itinerary feed: unknown or failed discovery cannot start an
+archived Google request while a native trip's authority is being resolved.
+
 Concurrent `load()` calls coalesce into one promise. Each subsequent completed
 load makes a fresh request, with a bounded deadline even if a fetch implementation
 ignores AbortSignal. A generation check after hashing/async validation prevents
