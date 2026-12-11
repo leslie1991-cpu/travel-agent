@@ -61,7 +61,7 @@ for(const [label,sql] of drift)await run('native final binding catches '+label+'
  for(const kind of ['load','content','private']){h.db.sqlite.exec('SAVEPOINT drift');let reads=0;h.db.queries.length=0;h.db.beforeRead=query=>{if(query.includes('FROM trip_runtime_bindings b')&&++reads===4)h.db.sqlite.exec(sql);};try{if(kind==='private')assert.notEqual((await h.service().read(request())).status,200);else await assert.rejects(h.app()[kind](trip));assert.equal(reads,4);}finally{h.db.beforeRead=null;h.db.sqlite.exec('ROLLBACK TO drift');h.db.sqlite.exec('RELEASE drift');}}
 });
 await run('native booking paths reject invalid Registry ancestry before private source projection',async h=>{
- for(const sql of ['UPDATE registry_head SET previous_revision=snapshot_revision','UPDATE registry_head SET revision=snapshot_revision-1']){
+ for(const sql of ['UPDATE registry_head SET previous_revision=snapshot_revision',"INSERT INTO registry_snapshots SELECT revision+1,source_json,source_hash,archive_hash,archive_bytes,archive_chunks,projection_hash,discovery_hash,discovery_count FROM registry_snapshots; UPDATE registry_head SET revision=0,snapshot_revision=1"]){
   h.db.sqlite.exec('SAVEPOINT ancestry');h.db.sqlite.exec(sql);
   try{await assert.rejects(h.app().load(trip));await assert.rejects(h.app().content(trip));h.db.queries.length=0;assert.notEqual((await h.service().read(request())).status,200);assert(h.db.queries.every(q=>!/(?:FROM|JOIN) trip_source_chunks\b/.test(q.sql)));}
   finally{h.db.sqlite.exec('ROLLBACK TO ancestry');h.db.sqlite.exec('RELEASE ancestry');}
