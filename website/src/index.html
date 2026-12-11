@@ -5152,6 +5152,9 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
     const brand=english.match(/^(.+?\s+Hotel)\b/i)?.[1];
     if(brand){const chinese=values([stay.displayName,stay.nameZh]).find(name=>/酒店/.test(name));return local(brand,chinese?.match(/^.*?酒店/)?.[0]??full);}
    }
+   // Formatting an explicit hotel brand is not a stay identity/location binding.
+   // Legacy prepared journey labels can spell out a branch absent from stay aliases.
+   if(values(value).some(name=>/^JI Hotel(?:\s|$)/i.test(name)||/^全季(?:酒店|.*酒店)/.test(name)))return local('JI Hotel','全季酒店');
    // A comma-delimited sublocation can name an existing prepared district.
    // Use that district only when one source point matches; never infer geography.
    const english=values(value)[0]??'',parts=english.replace(/\s*[（(][^()（）]*[）)]/g,'').split(/[,，]\s*/);
