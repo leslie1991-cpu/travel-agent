@@ -2,6 +2,7 @@
 // No upload/deploy callback, credentials, network client or retry of a write.
 'use strict';
 const assert=require('node:assert/strict');
+const {isDeepStrictEqual}=require('node:util');
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const keys=(value,list)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===list.slice().sort().join();
 function snapshot(value){
@@ -19,6 +20,18 @@ function latestDeployment(response){
  const latest=response.result.deployments[0];
  assert.equal(latest?.strategy,'percentage','Unexpected deployment strategy');
  return snapshot({id:latest.id,versions:latest.versions});
+}
+// Compare management API settings result objects after an explicitly annotated
+// release. Only the two values issued by this release may differ; preserve every
+// other annotation, setting and binding, including keys not known to this tool.
+function assertReleaseSettings(before,after,issued){
+ const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype;
+ assert.ok(object(before)&&object(after)&&object(before.annotations)&&object(after.annotations),'Invalid release settings');
+ assert.ok(keys(issued,['tag','message'])&&typeof issued.tag==='string'&&typeof issued.message==='string','Explicit release tag and message required');
+ const expected={...before,annotations:{...before.annotations,'workers/tag':issued.tag,'workers/message':issued.message}};
+ // Do not include settings (which may contain private binding values) in errors.
+ assert.ok(isDeepStrictEqual(after,expected),'Release settings changed beyond the explicitly issued tag/message');
+ return true;
 }
 async function reconcileDeployment({expectedVersion,previous,readLatest,maxWaitMs=30000,maxReads=16,intervalMs=2000,readTimeoutMs=5000,now=()=>performance.now(),delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
  assert.ok(uuid(expectedVersion),'Invalid expected version');
@@ -63,4 +76,4 @@ async function reconcileDeployment({expectedVersion,previous,readLatest,maxWaitM
  return result('deployment_pending');
  }finally{clearTimeout(deadlineTimer);}
 }
-module.exports={latestDeployment,reconcileDeployment};
+module.exports={latestDeployment,reconcileDeployment,assertReleaseSettings};
