@@ -136,14 +136,14 @@ function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{assets=tracke
    assert.ok(fs.lstatSync(asset.source).isFile(),'Asset must be a regular file');
    const target=path.join(stage,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(asset.source,target);
   }
-  for(const [file,html]of renderPages(data,template)){
+  for(const [file,html]of renderPages(data,template.replace('<!--APP_BUILD_IDENTITY-->',()=>'<meta name="app-code-sha" content="'+commit+'">'))){
    const relative=path.relative(path.join(root,'dist'),file);assert.ok(relative&&!relative.startsWith('..')&&!path.isAbsolute(relative),'Unsafe generated page path');
    const target=path.join(stage,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,html);
   }
   fs.writeFileSync(path.join(stage,'trips.json'),JSON.stringify(data));
   assert.ok(Object.keys(scheduleOptions).sort().join()==='trips,v'&&scheduleOptions.v===1&&scheduleOptions.trips&&Object.keys(scheduleOptions.trips).every(key=>data.trips[key]&&require('../src/schedule-options.js').validate(scheduleOptions.trips[key],data.trips[key],key)),'Invalid scheduling options projection');
   fs.writeFileSync(path.join(stage,'schedule-options.json'),JSON.stringify(scheduleOptions));
-  fs.writeFileSync(path.join(stage,'_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/trips.json\n  Cache-Control: no-cache\n/schedule-options.json\n  Cache-Control: no-cache\n');
+  fs.writeFileSync(path.join(stage,'_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/build-info.json\n  Cache-Control: no-store\n/trips.json\n  Cache-Control: no-cache\n/schedule-options.json\n  Cache-Control: no-cache\n');
   const files=[];const visit=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())visit(file);else{assert.ok(entry.isFile(),'Non-file static output');assert.ok(fs.statSync(file).size<=25*1024*1024,'Static asset exceeds Pages Free size limit');files.push(file);}}};visit(stage);
   assert.ok(files.length+1<=20000,'Static output exceeds Pages Free file limit');
   for(const trip of Object.values(data.trips))for(const asset of Object.values(trip.images))if(asset.path.startsWith('/')){

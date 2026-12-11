@@ -92,6 +92,8 @@ function mock({badTrip,badCatalog,changedCatalog,drafts=false,changedDrafts=fals
   const assets=Object.values(trip.images).filter(a=>a.path.startsWith('/')).map(a=>({source,relative:a.path.slice(1)}));
   const output=path.join(dir,'site');
   const receipt=write(good,output,{assets,commit:'1'.repeat(40)});assert.equal(receipt.sourceAuthority,'validated-public-google-feed');
+  assert.ok(fs.readFileSync(path.join(output,'index.html'),'utf8').includes('<meta name="app-code-sha" content="'+receipt.codeSha+'">'),'Page update baseline is bound to its exact generated build receipt');
+  assert.ok(fs.readFileSync(path.join(output,'_headers'),'utf8').includes('/build-info.json\n  Cache-Control: no-store'),'Update check identity cannot use an ordinary stale cache');
   assert.ok(fs.existsSync(path.join(output,'index.html')));assert.ok(fs.existsSync(path.join(output,'trips.json')));
   assert.equal(fs.existsSync(path.join(output,'scripts')),false);assert.equal(fs.existsSync(path.join(output,'.private')),false);
   const before=fs.readFileSync(path.join(output,'trips.json'),'utf8');

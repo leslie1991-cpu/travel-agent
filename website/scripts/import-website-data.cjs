@@ -579,7 +579,7 @@ function inlineExpenseScripts(template) {
   // Inline the shared expense modules so published trip pages remain self-contained.
   return template.replace('/*EXPENSE_BUNDLE*/', () => {
     const { root } = localFilesystemPaths();
-    return [require('./managed-browser-bundle.cjs').buildManagedBrowserBundle(), ...['schedule-options.js', 'schedule-adjustments.js', 'schedule-intents.js', 'expense-rates.js', 'shared-expenses.js', 'shared-expenses-sync.js', 'shared-expenses-local.js', 'preference-sync.js', 'shared-expenses-ui.js', 'managed-weather.js', 'managed-content-client.js', 'registry-client.js', 'trip-runtime-client.js'].map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8'))].join('\n');
+    return [require('./managed-browser-bundle.cjs').buildManagedBrowserBundle(), ...['app-update.js', 'schedule-options.js', 'schedule-adjustments.js', 'schedule-intents.js', 'expense-rates.js', 'shared-expenses.js', 'shared-expenses-sync.js', 'shared-expenses-local.js', 'preference-sync.js', 'shared-expenses-ui.js', 'managed-weather.js', 'managed-content-client.js', 'registry-client.js', 'trip-runtime-client.js'].map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8'))].join('\n');
   });
 }
 

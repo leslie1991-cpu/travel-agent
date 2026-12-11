@@ -1,0 +1,33 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const create=require('../src/app-update.js');
+const old='a'.repeat(40),next='b'.repeat(40),info=codeSha=>({v:1,codeSha,sourceAuthority:'validated-public-mixed-trip-authorities'});
+(async()=>{
+ let value=info(old),reloads=0,changes=[],held=false;
+ const monitor=create({currentCodeSha:old,fetchBuild:async()=>value,onChange:value=>changes.push(value),canReload:()=>!held,reload:()=>reloads++});
+ await monitor.check();assert.equal(monitor.available,null);
+ value={...info(old),sourceDigest:'new trip data',builtAt:'new data capture'};await monitor.check();assert.equal(monitor.available,null,'Trip/source-only refresh is not an app code update');
+ value=info(next);await monitor.check();assert.equal(monitor.available,next);assert.equal(reloads,0,'Detection never reloads');
+ await monitor.check();assert.equal(changes.length,1,'Identical checks do not recreate notice');
+ held=true;assert.equal(monitor.apply(),false);assert.equal(reloads,0,'Apply checks pending work again at click time');
+ held=false;assert.equal(monitor.apply(),true);assert.equal(reloads,1);
+ for(const invalid of [null,{...info(next),v:2},{...info(next),sourceAuthority:'unknown'},{...info(next),codeSha:'bad'}]){value=invalid;await monitor.check();assert.equal(monitor.available,next);}
+ value=info(old);await monitor.check();assert.equal(monitor.available,null,'Rollback to running code clears offer');assert.equal(monitor.apply(),false);
+ let calls=0;await create({currentCodeSha:'',fetchBuild:async()=>{calls++;}}).check();assert.equal(calls,0,'Unbound preview cannot acquire a guessed baseline');
+ await create({currentCodeSha:old,fetchBuild:async()=>{throw Error('offline')}}).check();
+ let resolve;calls=0;const concurrent=create({currentCodeSha:old,fetchBuild:()=>{calls++;return new Promise(done=>resolve=done);}}),one=concurrent.check();await concurrent.check();assert.equal(calls,1);resolve(info(next));await one;
+ const html=fs.readFileSync(require('node:path').join(__dirname,'../src/index.html'),'utf8');
+ const guard=html.slice(html.indexOf('function appUpdateReloadHeld(){'),html.indexOf('function paintAppUpdate(){'));
+ let editing=false;
+ const context={document:{querySelector:()=>editing,activeElement:null},scheduleDraftStates:new Map(),tripQuizOutbox:new Map(),tripQuizSyncJobs:new Map(),dinnerVoteStates:new Map(),globalThis:{createExpenseUI:{sharedAdapters:new Map(),preferenceClients:new Map()}}};
+ vm.createContext(context);vm.runInContext(guard,context);const blocked=()=>context.appUpdateReloadHeld();
+ assert.equal(blocked(),false);editing=true;assert.equal(blocked(),true,'Open form/dialog or active source operation prevents reload');editing=false;
+ context.document.activeElement={matches:()=>true};assert.equal(blocked(),true);context.document.activeElement=null;
+ for(const state of [{operations:[{}]},{operations:[],attempt:{}},{operations:[],nativeRecovering:true}]){context.scheduleDraftStates.set('trip',state);assert.equal(blocked(),true);}context.scheduleDraftStates.clear();
+ context.tripQuizOutbox.set('pending',{});assert.equal(blocked(),true);context.tripQuizOutbox.clear();context.tripQuizSyncJobs.set('write',{});assert.equal(blocked(),true);context.tripQuizSyncJobs.clear();
+ for(const state of [{busy:true},{pending:{}},{intents:{person:{choice:true}}}]){context.dinnerVoteStates.set('vote',state);assert.equal(blocked(),true);}context.dinnerVoteStates.clear();
+ const ui=context.globalThis.createExpenseUI;
+ for(const status of [{pending:1},{phase:'syncing'},{phase:'loading'}]){ui.sharedAdapters.set('ledger',{status});assert.equal(blocked(),true);}ui.sharedAdapters.clear();
+ ui.preferenceClients.set('prefs',{snapshot:()=>({pending:{id:'save'}})});assert.equal(blocked(),true);ui.preferenceClients.clear();assert.equal(blocked(),false);
+ assert.ok(html.indexOf('id="app-update-notice"')<html.indexOf('id="itinerary"'),'Notice lives outside replaceable trip content');
+ console.log('ATLAS release monitor and reload guards passed: valid embedded baseline, app vs trip identity, manual-only apply, rollback/offline/concurrency, forms/source writes/expense+quiz+vote/preference queues. Browser geometry remains unverified.');
+})().catch(error=>{console.error(error);process.exitCode=1;});
