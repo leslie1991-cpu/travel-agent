@@ -27,6 +27,7 @@ const old='a'.repeat(40),next='b'.repeat(40),info=codeSha=>({v:1,codeSha,sourceA
  for(const state of [{busy:true},{pending:{}},{intents:{person:{choice:true}}}]){context.dinnerVoteStates.set('vote',state);assert.equal(blocked(),true);}context.dinnerVoteStates.clear();
  const ui=context.globalThis.createExpenseUI;
  for(const status of [{pending:1},{phase:'syncing'},{phase:'loading'}]){ui.sharedAdapters.set('ledger',{status});assert.equal(blocked(),true);}ui.sharedAdapters.clear();
+ ui.preferenceClients.set('prefs',{busy:true,snapshot:()=>({pending:null})});assert.equal(blocked(),true,'Preference preparation before durable outbox also holds reload');ui.preferenceClients.clear();
  ui.preferenceClients.set('prefs',{snapshot:()=>({pending:{id:'save'}})});assert.equal(blocked(),true);ui.preferenceClients.clear();assert.equal(blocked(),false);
  assert.ok(html.indexOf('id="app-update-notice"')<html.indexOf('id="itinerary"'),'Notice lives outside replaceable trip content');
  console.log('ATLAS release monitor and reload guards passed: valid embedded baseline, app vs trip identity, manual-only apply, rollback/offline/concurrency, forms/source writes/expense+quiz+vote/preference queues. Browser geometry remains unverified.');

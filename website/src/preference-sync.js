@@ -100,7 +100,7 @@ function createPreferenceSync(options) {
   await load();if(record.head.revision!==null){await persist(current=>({...current,migrated:true}));return snapshot();}check(candidate!==null,'preferences_no_local_defaults');await freeze(candidate,'migration');return send();
  }
  async function discardPending(id){check(!sending,'preferences_inflight');check(record.pending?.id===id&&record.pending.status==='review','preferences_review_required');await persist(current=>{check(current.pending?.id===id&&current.pending.status==='review','preferences_review_required');return {...current,pending:null};});phase='checked';error=null;emit();return snapshot();}
- return {snapshot,load,save,retry:send,migrateLocalDefaults,discardPending,subscribe(listener){check(typeof listener==='function');listeners.add(listener);return()=>listeners.delete(listener);},cacheKey,metadataKey};
+ return {get busy(){return Boolean(preparing||sending);},snapshot,load,save,retry:send,migrateLocalDefaults,discardPending,subscribe(listener){check(typeof listener==='function');listeners.add(listener);return()=>listeners.delete(listener);},cacheKey,metadataKey};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=createPreferenceSync;
 else globalThis.createPreferenceSync=createPreferenceSync;

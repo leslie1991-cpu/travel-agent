@@ -5660,7 +5660,7 @@ function appUpdateReloadHeld(){
  if(tripQuizOutbox.size||tripQuizSyncJobs.size)return true;
  for(const state of dinnerVoteStates.values())if(state.busy||state.pending||Object.values(state.intents??{}).some(value=>Object.keys(value).length))return true;
  for(const adapter of globalThis.createExpenseUI?.sharedAdapters?.values?.()??[])if(adapter.status?.pending||['loading','syncing','saving'].includes(adapter.status?.phase))return true;
- for(const client of globalThis.createExpenseUI?.preferenceClients?.values?.()??[])if(client.snapshot().pending)return true;
+ for(const client of globalThis.createExpenseUI?.preferenceClients?.values?.()??[])if(client.busy||client.snapshot().pending)return true;
  return false;
 }
 function paintAppUpdate(){
