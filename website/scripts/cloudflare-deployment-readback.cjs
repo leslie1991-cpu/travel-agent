@@ -31,12 +31,17 @@ async function reconcileDeployment({expectedVersion,previous,readLatest,maxWaitM
  const observations=[];
  const elapsed=()=>{const current=now();assert.ok(Number.isFinite(current)&&current>=last,'Invalid reconciliation clock');last=current;return current-start;};
  const result=state=>({v:1,state,expectedVersion,observations,elapsedMs:elapsed(),remoteWrites:0,nextAction:state==='deployment_verified'?'verify_exact_static_runtime_and_bindings':state==='deployment_pending'?'owner_read_only_reconciliation':'owner_review_without_write_retry'});
+ const expired=Symbol('total deadline');let deadlineTimer;
+ const deadline=new Promise(resolve=>{deadlineTimer=setTimeout(()=>resolve(expired),maxWaitMs);});
+ try{
  for(let index=0;index<maxReads;index++){
   const remaining=maxWaitMs-elapsed();if(remaining<=0)return result('deployment_pending');
   const controller=new AbortController();let timer,observed;
   try{
    const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('read_deadline'));},Math.min(remaining,readTimeoutMs));});
-   observed=snapshot(await Promise.race([Promise.resolve().then(()=>readLatest({signal:controller.signal})),timeout]));
+   const value=await Promise.race([Promise.resolve().then(()=>readLatest({signal:controller.signal})),timeout,deadline]);
+   if(value===expired){controller.abort();observations.push({read:index+1,elapsedMs:elapsed(),outcome:'deadline_exceeded'});return result('deployment_pending');}
+   observed=snapshot(value);
   }catch{
    observations.push({read:index+1,elapsedMs:elapsed(),outcome:'read_failed'});return result('verification_failed');
   }finally{clearTimeout(timer);}
@@ -49,8 +54,13 @@ async function reconcileDeployment({expectedVersion,previous,readLatest,maxWaitM
   // A different/mixed deployment is another owner's state, not a reason to retry.
   if(JSON.stringify(observed)!==JSON.stringify(prior))return result('deployment_changed');
   if(index+1===maxReads||done>=maxWaitMs)return result('deployment_pending');
-  await delay(Math.min(intervalMs,maxWaitMs-done));
+  try{
+   if(await Promise.race([Promise.resolve().then(()=>delay(Math.min(intervalMs,maxWaitMs-done))),deadline])===expired)return result('deployment_pending');
+  }catch{
+   observations.push({read:index+1,elapsedMs:elapsed(),outcome:'wait_failed'});return result('verification_failed');
+  }
  }
  return result('deployment_pending');
+ }finally{clearTimeout(deadlineTimer);}
 }
 module.exports={latestDeployment,reconcileDeployment};

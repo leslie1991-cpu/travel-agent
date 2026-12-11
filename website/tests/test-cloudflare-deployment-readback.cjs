@@ -30,6 +30,20 @@ test('a read that ignores abort cannot hang reconciliation',async()=>{
 test('a late valid read cannot be accepted after the total deadline',async()=>{
  let clock=0;const f=fixture([current]),r=await reconcileDeployment({...f.options,maxWaitMs:10,now:()=>clock,readLatest:async()=>{clock=11;return current;}});assert.equal(r.state,'deployment_pending');assert.equal(r.observations[0].outcome,'deadline_exceeded');
 });
+test('the real global deadline bounds a stalled delay even if the supplied clock stops',async()=>{
+ const f=fixture([previous]),started=performance.now();
+ const r=await reconcileDeployment({...f.options,maxWaitMs:15,delay:()=>new Promise(()=>{})});
+ assert.equal(r.state,'deployment_pending');assert.equal(f.reads(),1);assert(performance.now()-started<1000);
+});
+test('the real global deadline aborts a stalled read before its longer per-read timeout',async()=>{
+ const f=fixture([current]);let signal;
+ const r=await reconcileDeployment({...f.options,maxWaitMs:15,readTimeoutMs:5000,readLatest:({signal:s})=>{signal=s;return new Promise(()=>{});}});
+ assert.equal(r.state,'deployment_pending');assert(signal.aborted);assert.equal(r.observations[0].outcome,'deadline_exceeded');
+});
+test('failed delay is sanitized and cannot trigger another read or deploy',async()=>{
+ const f=fixture([previous,current]),r=await reconcileDeployment({...f.options,delay:async()=>{throw Error('private-delay-secret');}});
+ assert.equal(r.state,'verification_failed');assert.equal(f.reads(),1);assert(!JSON.stringify(r).includes('private-delay-secret'));assert.equal(r.observations.at(-1).outcome,'wait_failed');
+});
 test('bad targets, unsafe bounds and mixed prior state reject before reads',async()=>{
  for(const override of [{expectedVersion:'bad'},{expectedVersion:old},{maxWaitMs:60001},{maxReads:21},{intervalMs:0},{readTimeoutMs:0},{previous:{id:previous.id,versions:[{version_id:old,percentage:50},{version_id:other,percentage:50}]}}]){
   const f=fixture([current]);await assert.rejects(reconcileDeployment({...f.options,...override}));assert.equal(f.reads(),0);
