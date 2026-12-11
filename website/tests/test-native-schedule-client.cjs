@@ -91,3 +91,10 @@ test('verified external restore or changed skipped timing clears stale confirmed
   if(change==='retime'){assert.equal(h.ev('scheduleDraftRecord(tripData,'+JSON.stringify(h.id)+').start'),'10:15');h.control('restore').click();assert.equal(h.draft().operations[0].start,'10:15','Same-slot Revert uses the current retained source slot after stale metadata is retired');}
  }finally{await h.close();}}
 });
+
+test('consecutive no-op native refreshes retain the same status/live-announcement DOM and send no edits',async()=>{
+ const h=await open();try{h.control('skip').click();await h.refresh();const bar=h.d.getElementById('schedule-draft-status'),status=bar.querySelector('[role=status]'),text=status.textContent;
+  for(let i=0;i<3;i++){await h.ev('refreshSharedData(true)');await h.ev('managedContentBootJob');assert.equal(bar.querySelector('[role=status]'),status,'Unchanged background refresh retains aria-live node');assert.equal(status.textContent,text);}
+  await h.refresh();assert.equal(bar.querySelector('[role=status]'),status,'Explicit no-op refresh also keeps unchanged announcement node');assert.equal(h.posts.length,1);assert.deepEqual(h.errors,[]);
+ }finally{await h.close();}
+});
