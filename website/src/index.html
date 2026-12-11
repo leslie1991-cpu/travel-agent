@@ -4066,7 +4066,8 @@ function overview(){
   }
   const title=dayTitle(entry,true);
   const now=day.date===localDate;
-  return '<button class="overview-row" data-index="'+i+'"'+(now?' aria-current="date"':'')+'><span class="date-tile">'+esc(month)+'<b>'+esc(number)+'</b>'+esc(weekday)+'</span><span class="row-copy"><strong>'+esc(title)+(now?local(' · Today',' · 今天'):'')+'</strong><span class="day-summary" title="'+esc(formatTimes(day.summary))+'">'+esc(formatTimes(day.summary))+'</span><span class="overnight-meta">'+overnightLabel(i,{overview:true})+'<span class="weather-summary"></span></span></span><span class="row-chevron" aria-hidden="true">›</span></button>';
+  const summary=formatTimes(day.summary??'').trim(),summaryMissing=local('Day summary · Missing','每日概要 · 缺失');
+  return '<button class="overview-row" data-index="'+i+'"'+(now?' aria-current="date"':'')+'><span class="date-tile">'+esc(month)+'<b>'+esc(number)+'</b>'+esc(weekday)+'</span><span class="row-copy"><strong>'+esc(title)+(now?local(' · Today',' · 今天'):'')+'</strong><span class="day-summary" title="'+esc(summary||summaryMissing)+'">'+(summary?esc(summary):'<span class="flight-missing">'+summaryMissing+'</span>')+'</span><span class="overnight-meta">'+overnightLabel(i,{overview:true})+'<span class="weather-summary"></span></span></span><span class="row-chevron" aria-hidden="true">›</span></button>';
  }).join('');
 
  mountOverviewRouteMap();

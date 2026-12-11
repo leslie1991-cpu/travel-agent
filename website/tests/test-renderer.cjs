@@ -469,6 +469,14 @@ function checkTripWeatherRange() {
   assert.match(todayPanel.innerHTML, /data-icon="pin"[\s\S]*overview-weather[\s\S]*data-icon="thermometer"/);
  }
  overview.bundledHours=()=>[];
+ const savedSummary=overview.trip[0].summary;
+ overview.trip[0].summary='  ';
+ for(const language of ['en','zh-Hans']){
+  overview.document.documentElement.lang=language;overview.overview();
+  assert.match(todayPanel.innerHTML,language==='en'?/<span class="flight-missing">Day summary · Missing<\/span>/:/<span class="flight-missing">每日概要 · 缺失<\/span>/,'Blank overview summaries explicitly identify the missing field');
+  assert.equal(overview.trip[0].summary,'  ','A missing display marker never populates the source field');
+ }
+ overview.trip[0].summary=savedSummary;
  overview.overview();
  assert.match(todayPanel.innerHTML, /class="overview-meta overview-weather" hidden/);
  const places={Singapore:['Singapore','新加坡',1.36,103.82],Changi:['Changi Airport','樟宜机场',1.36,103.99],
