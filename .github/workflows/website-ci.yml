@@ -26,7 +26,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  regression:
+  regression-shard:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -42,13 +46,52 @@ jobs:
           cache-dependency-path: website/itinerary-editor/package-lock.json
       - run: npm ci --ignore-scripts --no-fund --no-audit
         working-directory: website/itinerary-editor
-      - run: node scripts/test-website.cjs --timings "$RUNNER_TEMP/website-timings.json"
+      - run: node scripts/test-website.cjs --shard ${{ matrix.shard }}/3 --timings "$RUNNER_TEMP/website-timings-${{ matrix.shard }}.json"
       - run: |
           if git ls-files -- 'dist/index.html' 'dist/*/index.html' 'dist/trips.json' '.private/**' '.env*' | grep -q .; then
             printf 'Generated itinerary or local data is tracked.\n'
             exit 1
           fi
       - name: Retain regression timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-timings-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/website-timings-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Preserve the required check name; shard success alone is not full coverage.
+  regression:
+    if: always()
+    needs: regression-shard
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: website/itinerary-editor/package-lock.json
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+        working-directory: website/itinerary-editor
+      - name: Require every shard job
+        env:
+          SHARD_RESULT: ${{ needs['regression-shard'].result }}
+        run: test "$SHARD_RESULT" = success
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: website-timings-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/website-shards
+          merge-multiple: true
+      - name: Verify complete exact-candidate regression coverage
+        run: node scripts/test-website.cjs --verify-shards "$RUNNER_TEMP/website-shards" --timings "$RUNNER_TEMP/website-timings.json"
+      - name: Retain aggregate regression timings
         if: always()
         uses: actions/upload-artifact@v4
         with:

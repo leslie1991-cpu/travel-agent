@@ -412,3 +412,38 @@ file. [Workers Static Assets](https://developers.cloudflare.com/workers/static-a
 serve generated assets alongside the current Worker entry point. Check the account's build
 minute allowance separately; Pages' 500-build allowance does not describe this
 Workers Git project. See [custom builds](https://developers.cloudflare.com/workers/wrangler/custom-builds/).
+
+
+## Exact-candidate regression shards
+
+The default `node website/scripts/test-website.cjs` remains the complete sequential
+local regression suite followed by the release wrapper. GitHub CI divides the
+same sorted, dynamically discovered files into three deterministic shards using
+`--shard 1/3`, `2/3` and `3/3`. Each shard has its own checkout and runs files
+sequentially, including the existing release-wrapper checks. Tests that build
+shared generated Apps Script packages must not run concurrently in one checkout.
+Every checkout retains full Git history, Node 24 and the committed dependency
+installation. No test family, privacy check or wrapper is excluded.
+
+The final required job remains `regression`. It requires successful matrix jobs,
+downloads their timing receipts and runs the existing runner with
+`--verify-shards <directory> --timings <aggregate.json>`. It recomputes discovery
+and shard membership from its own checkout. Missing, duplicate, incomplete,
+failed or stale reports fail the gate. Every discovered file must pass exactly
+once, with passing wrappers, the actual checkout SHA, GitHub run/attempt, exact
+Node version and matching lockfile/installed-package context. The aggregate
+artifact retains the usual run/attempt name; individual shard artifacts add the
+shard number. Its elapsed time is the maximum shard process duration, excluding
+queueing, setup and aggregation; it is not complete deployment time.
+
+A publisher that previously assumed exactly one workflow job must explicitly
+adopt the stable aggregate `regression` result and its complete coverage evidence
+before using this workflow for a later release. Three shard successes alone do
+not certify the complete suite. Historical single-job receipts remain historical;
+they must not be relabelled as aggregate execution. This CI-only change does not
+modify or relax any frozen application's existing publication gate.
+
+A previous sequential timing artifact suggests shorter test wall time, but an
+actual reviewed matrix run is required to measure the result. This does not
+promise that code edits, CI queues, source capture and publication all finish
+within five minutes.

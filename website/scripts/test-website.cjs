@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
+const shards = require('./regression-shards.cjs');
 
 const root = path.resolve(__dirname, '..');
 const template = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
@@ -94,10 +95,15 @@ function runRegressionTest(file, { quiet = false, index, total } = {}) {
 
 async function main({ report } = {}) {
   if (process.argv[2] === '--baseline' && process.argv[3]) return checkLiveParity(process.argv[3]);
+  const shard = shards.parseShard(process.argv);
+  assert.ok(!shard || !process.argv.includes('--preview'), 'Preview cannot be sharded');
   if (!process.argv.includes('--preview')) {
-    const tests = fs.readdirSync(path.join(root, 'tests')).filter(file => /^test-.*\.(?:cjs|mjs)$/.test(file)).sort();
-    assert.ok(tests.length, 'Regression suite must discover tests');
-    if (report) report.discoveredTests = tests.length;
+    const discovered = shards.discover(root), tests = shards.select(discovered, shard);
+    if (report) {
+      report.discoveredTests = discovered.length;
+      if (shard) Object.assign(report, { shard, discoveredNames: discovered, selectedTests: tests,
+        inputContext: shards.inputContext(root, report.codeSha) });
+    }
     for (const [index, test] of tests.entries()) {
       const started = performance.now();
       let passed = false;
@@ -123,6 +129,7 @@ async function main({ report } = {}) {
     if (report) report.releaseWrapper = timing;
     console.log(`[timing] Release-wrapper checks ${passed ? 'passed' : 'FAILED'} in ${timing.elapsedMs} ms`);
   }
+  if (report?.shard) assert.deepEqual(shards.inputContext(root, report.codeSha), report.inputContext, 'Shard input context changed during execution');
 }
 
 async function checkReleaseWrapper() {
@@ -261,18 +268,36 @@ if (require.main === module) {
     mode: process.argv.includes('--preview') ? 'preview' : process.argv.includes('--baseline') ? 'baseline' : 'regression',
     passed: false, discoveredTests: 0, tests: [], releaseWrapper: null };
   const timingIndex = process.argv.indexOf('--timings');
+  const aggregateIndex = process.argv.indexOf('--verify-shards');
+  let aggregateReport;
   Promise.resolve().then(() => {
     if (timingIndex !== -1) assert.ok(process.argv[timingIndex + 1] && !process.argv[timingIndex + 1].startsWith('--'), '--timings requires an output file');
+    if (aggregateIndex !== -1) {
+      assert.equal(process.argv.filter(arg => arg === '--verify-shards').length, 1, 'Duplicate --verify-shards');
+      assert.ok(!process.argv.some(arg => ['--shard', '--preview', '--baseline'].includes(arg)), 'Aggregate cannot run another mode');
+      assert.ok(timingIndex !== -1, 'Aggregate requires --timings receipt');
+      const directory = process.argv[aggregateIndex + 1];
+      assert.ok(directory && !directory.startsWith('--'), '--verify-shards requires a report directory');
+      const files = fs.readdirSync(directory).sort();
+      assert.equal(files.length, 3, 'Exactly three shard reports required');
+      assert.ok(files.every(file => /^website-timings-[123]\.json$/.test(file)), 'Unexpected shard report file');
+      aggregateReport = shards.aggregate(files.map(file => JSON.parse(fs.readFileSync(path.join(directory, file)))), {
+        tests: shards.discover(root), context: shards.inputContext(root, report.codeSha), shardCount: 3
+      });
+      return;
+    }
+    assert.ok(!process.argv.includes('--shard') || !process.argv.includes('--baseline'), 'Baseline cannot be sharded');
     return main({ report });
   }).then(() => { report.passed = true; }).catch(error => {
     console.error(error.message); process.exitCode = 1;
   }).finally(() => {
     report.elapsedMs = Math.round(performance.now() - started);
-    console.log(`[timing] ${report.mode} ${report.passed ? 'passed' : 'FAILED'} in ${report.elapsedMs} ms (${report.tests.length}/${report.discoveredTests} regressions completed)`);
+    const summary = aggregateReport || report;
+    console.log(`[timing] ${aggregateReport ? 'aggregate ' : ''}${summary.mode} ${summary.passed ? 'passed' : 'FAILED'} in ${summary.elapsedMs} ms (${summary.tests.length}/${summary.discoveredTests} regressions completed)`);
     if (timingIndex !== -1 && process.argv[timingIndex + 1] && !process.argv[timingIndex + 1].startsWith('--')) {
       const file = path.resolve(process.argv[timingIndex + 1]);
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, JSON.stringify(report, null, 2) + '\n');
+      fs.writeFileSync(file, JSON.stringify(aggregateReport || report, null, 2) + '\n');
     }
   }).catch(error => { console.error('Could not write regression timings: ' + error.message); process.exitCode = 1; });
 }
