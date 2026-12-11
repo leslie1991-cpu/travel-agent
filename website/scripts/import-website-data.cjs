@@ -583,13 +583,13 @@ function inlineExpenseScripts(template) {
   });
 }
 
-function renderPages(data, template) {
+function renderPages(data, template, { appReleaseVersion } = {}) {
   // The branded web release is maintained separately from build/source identities.
   const { root, output } = localFilesystemPaths();
   // Local metadata must not become a dependency of the portable Apps Script bundle.
-  const { version } = read(path.join(root, 'app-release.json'));
-  assert.match(version, /^\d+\.\d+(?:\.\d+)?$/, 'Invalid app release version');
-  template = template.replace('<!--APP_RELEASE_VERSION-->', () => escapeHtml(version));
+  appReleaseVersion ??= read(path.join(root, 'app-release.json')).version;
+  assert.match(appReleaseVersion, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/, 'Invalid app release version');
+  template = template.replace('<!--APP_RELEASE_VERSION-->', () => escapeHtml(appReleaseVersion));
   template = inlineExpenseScripts(template);
   assert.ok(template.includes('<!--TRIP_LINKS-->') && template.includes('<!--TRIP_DATA-->') &&
     template.includes('<!--FALLBACK-->'), 'Missing page template placeholders');

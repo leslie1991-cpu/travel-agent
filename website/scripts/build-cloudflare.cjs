@@ -11,6 +11,7 @@ const {checkPrivacy}=require('./privacy-check.cjs');
 const {validatePublic}=require('./workbook-normalized-reader.cjs');
 const schema=require('./website-schema.cjs');
 const {renderPages}=require('./import-website-data.cjs');
+const {prepareAppRelease,validateAppRelease,appReleaseFingerprint}=require('./prepare-app-release.cjs');
 const root=path.resolve(__dirname,'..');
 const GOOGLE_AUTHORITY='validated-public-google-feed',MIXED_AUTHORITY='validated-public-mixed-trip-authorities';
 const builderAuthority=value=>[GOOGLE_AUTHORITY,MIXED_AUTHORITY].includes(value);
@@ -118,8 +119,12 @@ function trackedAssets(){
  const repo=path.dirname(root),files=cp.execFileSync('git',['ls-files','-z','--','website/dist'],{cwd:repo,encoding:'utf8'}).split('\0').filter(Boolean);
  return files.map(file=>({source:path.join(repo,file),relative:file.slice('website/dist/'.length)}));
 }
-function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{assets=trackedAssets(),template=fs.readFileSync(path.join(root,'src/index.html'),'utf8'),commit=process.env.CF_PAGES_COMMIT_SHA||process.env.WORKERS_CI_COMMIT_SHA||cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.dirname(root),encoding:'utf8'}).trim()}={}){
+function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{appRelease,previousAppRelease=null,releaseBump,assets=trackedAssets(),template=fs.readFileSync(path.join(root,'src/index.html'),'utf8'),commit=process.env.CF_PAGES_COMMIT_SHA||process.env.WORKERS_CI_COMMIT_SHA||cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.dirname(root),encoding:'utf8'}).trim()}={}){
  assert.match(commit??'',/^[a-f0-9]{40}$/,'Expected exact build commit');
+ const releaseId=appReleaseFingerprint({data,scheduleOptions},commit);
+ appRelease=appRelease?validateAppRelease(appRelease):prepareAppRelease({releaseId,previous:previousAppRelease,...(releaseBump?{bump:releaseBump}:{})});
+ assert.equal(appRelease.releaseId,releaseId,'Frozen app release differs from prepared artifact');
+ if(previousAppRelease)assert.deepEqual(appRelease,prepareAppRelease({releaseId,previous:previousAppRelease,...(releaseBump?{bump:releaseBump}:{})}),'Frozen app release differs from predecessor bump plan');
  output=path.resolve(output);assert.notEqual(output,path.join(root,'dist'),'Do not replace tracked assets');
  const repo=path.dirname(root),inside=(base,target)=>target===base||target.startsWith(base+path.sep);
  assert.ok(output===path.join(root,'cloudflare-dist')||!inside(repo,output)&&!inside(output,repo),'Output must be the dedicated build directory or outside the repository');
@@ -136,7 +141,7 @@ function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{assets=tracke
    assert.ok(fs.lstatSync(asset.source).isFile(),'Asset must be a regular file');
    const target=path.join(stage,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(asset.source,target);
   }
-  for(const [file,html]of renderPages(data,template.replace('<!--APP_BUILD_IDENTITY-->',()=>'<meta name="app-code-sha" content="'+commit+'">'))){
+  for(const [file,html]of renderPages(data,template.replace('<!--APP_BUILD_IDENTITY-->',()=>'<meta name="app-code-sha" content="'+commit+'">'),{appReleaseVersion:appRelease.version})){
    const relative=path.relative(path.join(root,'dist'),file);assert.ok(relative&&!relative.startsWith('..')&&!path.isAbsolute(relative),'Unsafe generated page path');
    const target=path.join(stage,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,html);
   }
@@ -150,7 +155,7 @@ function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{assets=tracke
    const resolved=path.resolve(stage,'.'+asset.path);assert.ok(resolved.startsWith(stage+path.sep)&&fs.existsSync(resolved)&&fs.statSync(resolved).isFile(),'Referenced local image is missing');
   }
   const mixed=reads.some(read=>read.authority==='d1-whole-trip');
-  const receipt={v:1,codeSha:commit,builtAt:new Date().toISOString(),sourceAuthority:mixed?MIXED_AUTHORITY:GOOGLE_AUTHORITY,
+  const receipt={v:1,codeSha:commit,appRelease,builtAt:new Date().toISOString(),sourceAuthority:mixed?MIXED_AUTHORITY:GOOGLE_AUTHORITY,
    ...(mixed?{tripAuthorities:Object.fromEntries(reads.map(read=>[read.trip,read.authority??'google-feed']))}:{}),
    sourceVerifiedAt:data.sourceVerifiedAt,sourceDigest:data.sourceDigest,trips:data.registry.map(e=>e.key),reads,
    publicSnapshotDigest:digest(data),scheduleOptionsDigest:digest(scheduleOptions),fileCount:files.length+1,browserVerified:false};
@@ -164,7 +169,11 @@ function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{assets=tracke
  }finally{if(fs.existsSync(stage))fs.rmSync(stage,{recursive:true});}
 }
 async function build({url=process.env.EMILIE_FEED_ENDPOINT,output=path.join(root,'cloudflare-dist'),...options}={}){
- const prepared=await load(url,options);options.onStage?.('rendering and validating static files');return write(prepared,output,options);
+ const prepared=await load(url,options);options.onStage?.('rendering and validating static files');
+ if(process.env.EMILIE_APP_RELEASE_FILE&&!options.appRelease)options.appRelease=JSON.parse(fs.readFileSync(process.env.EMILIE_APP_RELEASE_FILE,'utf8'));
+ if(process.env.EMILIE_APP_RELEASE_PREVIOUS_FILE&&!options.previousAppRelease)options.previousAppRelease=require('./prepare-app-release.cjs').previousRelease(JSON.parse(fs.readFileSync(process.env.EMILIE_APP_RELEASE_PREVIOUS_FILE,'utf8')));
+ if(process.env.EMILIE_APP_RELEASE_BUMP&&!options.releaseBump)options.releaseBump=process.env.EMILIE_APP_RELEASE_BUMP;
+ return write(prepared,output,options);
 }
 function publicModelShape(data){
  const object=value=>value&&typeof value==='object'&&!Array.isArray(value)&&[Object.prototype,null].includes(Object.getPrototypeOf(value));
@@ -210,6 +219,7 @@ function publicationCandidate(output){
  assert.match(info.sourceDigest??'',/^[a-f0-9]{64}$/);
  assert.equal(info.publicSnapshotDigest,digest(data),'Candidate snapshot differs from build receipt');
  assert.equal(info.scheduleOptionsDigest,digest(options),'Candidate scheduling options differ from build receipt');
+ if(info.appRelease){validateAppRelease(info.appRelease);assert.equal(info.appRelease.releaseId,appReleaseFingerprint({data,scheduleOptions:options},info.codeSha),'Candidate release fingerprint differs');}
  assert.equal(info.sourceDigest,data.sourceDigest,'Candidate source identity differs');
  assert.equal(info.sourceVerifiedAt,data.sourceVerifiedAt,'Candidate source observation differs');
  assert.ok(Array.isArray(data.registry)&&data.registry.length>0,'Missing candidate Registry');
@@ -233,7 +243,7 @@ function publicationCandidate(output){
   assert.match(entry.href??'',/^\/(?:[a-z0-9-]+\/)?$/,'Invalid candidate route');
   routes.add(entry.href);
  }
- for(const route of routes)files.push({path:route,bytes:read(route.slice(1)+'index.html')});
+ for(const route of routes){const bytes=read(route.slice(1)+'index.html');if(info.appRelease){assert.ok(bytes.includes(Buffer.from('ATLAS · v'+info.appRelease.version+' · made by LIFTNEST')),'Page footer differs from frozen app release');assert.ok(bytes.includes(Buffer.from('<meta name="app-code-sha" content="'+info.codeSha+'">')),'Page code identity differs from frozen app release');}files.push({path:route,bytes});}
  return {info,files};
 }
 function inspectPreparedBuild(output){

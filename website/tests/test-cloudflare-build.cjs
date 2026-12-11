@@ -110,7 +110,9 @@ function mock({badTrip,badCatalog,changedCatalog,drafts=false,changedDrafts=fals
   assert.equal(fs.readFileSync(path.join(output,'trips.json'),'utf8'),before);
   await assert.rejects(build({url:endpoint,output,assets,fetchImpl:mock({drafts:true,badDraft:{v:1,ok:false,error:'not_ready'}})}));
   assert.equal(fs.readFileSync(path.join(output,'trips.json'),'utf8'),before,'Failed draft feed preserves the last good active-trip output');
-  const mixedReceipt=write(mixed,output,{assets,commit:'2'.repeat(40)});
+  const mixedReceipt=write(mixed,output,{assets,commit:'2'.repeat(40),previousAppRelease:receipt.appRelease});
+  assert.equal(receipt.appRelease.version,'1.0.0');assert.equal(mixedReceipt.appRelease.version,'1.0.1','A distinct production artifact defaults to a patch release');
+  assert.ok(fs.readFileSync(path.join(output,'index.html'),'utf8').includes('ATLAS · v1.0.1 · made by LIFTNEST'),'Footer uses the frozen receipt version');
   assert.equal(mixedReceipt.sourceAuthority,'validated-public-mixed-trip-authorities');
   assert.deepEqual(mixedReceipt.tripAuthorities,{example:'d1-whole-trip',blank:'google-feed'});
   const live=await verifyPublication({output,url:'https://travel.example/',fetchImpl:async url=>{const relative=new URL(url).pathname.slice(1);return new Response(fs.readFileSync(path.join(output,relative.endsWith('.json')?relative:relative+'index.html')));}});
