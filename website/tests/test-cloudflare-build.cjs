@@ -19,6 +19,9 @@ function mock({badTrip,badCatalog,changedCatalog,drafts=false,changedDrafts=fals
  return {ok:true,headers:{get:()=>null},text:async()=>html?'<html>Sign in</html>':JSON.stringify(body)};
 };}
 (async()=>{
+ const workerConfig=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../wrangler.jsonc'),'utf8'));
+ assert.ok(workerConfig.compatibility_flags.includes('nodejs_compat'));
+ assert.ok(workerConfig.compatibility_flags.includes('fetch_redirect_error'),'Provider fetches retain redirect rejection in the Worker runtime');
  const good=await load(endpoint,{fetchImpl:mock()});assert.equal(good.data.registry.length,1);assert.equal(good.data.trips.example.sections.overview.dataFeed.endpoint,endpoint);
  // Retry only the documented read-only lock response, with a bounded delay.
  const busy={v:1,ok:false,error:'busy'},response=body=>({ok:true,headers:{get:()=>null},text:async()=>JSON.stringify(body)});

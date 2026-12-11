@@ -4,7 +4,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "compatibility_date": "2026-12-04",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "assets": {
     "directory": "./website/cloudflare-dist",
     "binding": "ASSETS",
