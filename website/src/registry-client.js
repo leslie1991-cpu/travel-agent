@@ -129,7 +129,7 @@
     if(prepared)preparedTime(prepared);
     const snapshot=await (prepared?prepared.snapshot:load());sameOrigin();if(prepared)preparedTime(prepared);acceptedDiscovery(snapshot.discovery);for(const value of Object.values(snapshot.rosters))acceptedRoster(value);
     const data=overlay(original,snapshot),outputGuard=directoryGuard(data);accepted=snapshot;
-    cache={snapshot,checkedAt:time(),failed:false,guards:new Set([guard,outputGuard])};return {data,revision:snapshot.discovery.revision,stale:false};
+    cache={snapshot,checkedAt:prepared?prepared.createdAt:time(),failed:false,guards:new Set([guard,outputGuard])};return {data,revision:snapshot.discovery.revision,stale:false};
    }catch(error){
     sameOrigin();const previous=cache;
     if(error.transport&&previous&&previous.guards.has(guard)&&compatible(error,previous.snapshot)){previous.failed=true;return {data:overlay(original,previous.snapshot),revision:previous.snapshot.discovery.revision,stale:true};}

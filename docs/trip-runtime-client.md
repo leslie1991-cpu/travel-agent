@@ -80,7 +80,8 @@ read. Its opaque, one-use prepared handle applies the verified directory only
 to the subsequently validated native model. It retains the usual discovery and
 roster fences, rejects a newer read generation or an expired/backwards clock,
 and observes failures even when native loading prevents consumption. Superseding
-mounts share the initial handle; later ordinary refresh/cache behavior is unchanged.
+mounts share the initial handle. Its cache age starts at preparation, so delayed
+consumption cannot extend freshness; later ordinary refresh behavior is unchanged.
 
 Concurrent `load()` calls coalesce into one promise. Each subsequent completed
 load makes a fresh request, with a bounded deadline even if a fetch implementation

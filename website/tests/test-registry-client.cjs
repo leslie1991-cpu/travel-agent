@@ -65,6 +65,12 @@ test('prepared handle expires at thirty seconds and rejects clocks before its cr
  for(const clock of [30999,31000,999]){const f=harness(),handle=f.client.prepare();await pause();f.clock=clock;if(clock===30999)assert.equal((await handle.compose(f.data)).revision,7);else await assert.rejects(handle.compose(f.data),/registry_stale_read/);assert.equal(f.calls.length,4);}
 });
 
+test('delayed prepared consumption does not restart the thirty-second cache window',async()=>{
+ const f=harness(),handle=f.client.prepare();await pause();assert.equal(f.calls.length,4);
+ f.clock=30000;assert.equal((await handle.compose(f.data)).revision,7);
+ f.clock=32000;await result(f);assert.equal(f.calls.length,8,'read again when the original prepared snapshot is older than thirty seconds');
+});
+
 test('prepared freshness is checked after awaited loading and backwards movement during consumption is rejected',async()=>{
  for(const clock of [31000,1500]){const f=harness();let release;const waiting=new Promise(resolve=>release=resolve);f.handler=async url=>{await waiting;return Response.json(url.endsWith('/api/registry')?f.catalog:f.rosters[url.split('/')[5]]);};
   const handle=f.client.prepare();f.clock=2000;const pending=handle.compose(f.data);f.clock=clock;release();await assert.rejects(pending,/registry_stale_read/);f.handler=async()=>{throw TypeError('offline');};await assert.rejects(result(f),/registry_transport/,'expired reads do not become a reusable cache');
