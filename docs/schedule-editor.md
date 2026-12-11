@@ -43,7 +43,14 @@ does not create a durable attempt receipt. Unsupported old timing, untimed or
 multi-stop drafts remain intact. Background refresh never submits edits; equal
 status retains its existing live-announcement node. A verified external restore
 or timing change retires stale confirmed gap metadata while keeping pending
-drafts. This describes implementation, not deployment or browser verification.
+drafts. A typed conflict triggers a fresh verified runtime read and offers an
+explicit **Use latest shared itinerary** action. That action reads again, then
+archives the exact immutable attempt and observed source in the same local v1
+outbox before clearing its overlay. It sends no edit and does not assert that
+the earlier save failed: a committed save may have been superseded. Storage,
+cross-tab or read failures retain the active attempt. Kept records are available
+under Details, capped at 20 without automatic pruning. This describes
+implementation, not deployment or browser verification.
 
 ## Local drafts and explicit batch sync — 7 December 2026
 
