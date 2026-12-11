@@ -29,6 +29,14 @@ const old='a'.repeat(40),next='b'.repeat(40),info=codeSha=>({v:1,codeSha,sourceA
  for(const status of [{pending:1},{phase:'syncing'},{phase:'loading'}]){ui.sharedAdapters.set('ledger',{status});assert.equal(blocked(),true);}ui.sharedAdapters.clear();
  ui.preferenceClients.set('prefs',{busy:true,snapshot:()=>({pending:null})});assert.equal(blocked(),true,'Preference preparation before durable outbox also holds reload');ui.preferenceClients.clear();
  ui.preferenceClients.set('prefs',{snapshot:()=>({pending:{id:'save'}})});assert.equal(blocked(),true);ui.preferenceClients.clear();assert.equal(blocked(),false);
+ const jobSource=html.slice(html.indexOf('function quizSyncRun(context,operation){'),html.indexOf('async function quizSyncDrain(context){'));
+ context.quizSyncBox=()=>({});context.quizSyncRender=()=>{};vm.runInContext(jobSource,context);
+ let finishFirst,finishSecond;const firstJob=context.quizSyncRun({trip:'trip'},()=>new Promise(resolve=>finishFirst=resolve));
+ assert.equal(blocked(),true);await new Promise(setImmediate);
+ const secondJob=context.quizSyncRun({trip:'trip'},()=>new Promise(resolve=>finishSecond=resolve));finishFirst();await firstJob;assert.equal(blocked(),true,'An earlier completion cannot release a later queued job');
+ await new Promise(setImmediate);finishSecond();await secondJob;assert.equal(blocked(),false,'Settled quiz jobs no longer hold reload permanently');
+ await context.quizSyncRun({trip:'trip'},()=>{throw Error('offline');});assert.equal(blocked(),false,'Rejected settled quiz job releases its hold');
+ context.tripQuizOutbox.set('unsent',{});await context.quizSyncRun({trip:'trip'},()=>{});assert.equal(blocked(),true,'Finishing a job never discards the actual unsent outbox');context.tripQuizOutbox.clear();
  assert.ok(html.indexOf('id="app-update-notice"')<html.indexOf('id="itinerary"'),'Notice lives outside replaceable trip content');
  console.log('ATLAS release monitor and reload guards passed: valid embedded baseline, app vs trip identity, manual-only apply, rollback/offline/concurrency, forms/source writes/expense+quiz+vote/preference queues. Browser geometry remains unverified.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

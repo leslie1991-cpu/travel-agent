@@ -95,6 +95,10 @@ function mock({badTrip,badCatalog,changedCatalog,drafts=false,changedDrafts=fals
   assert.ok(fs.readFileSync(path.join(output,'index.html'),'utf8').includes('<meta name="app-code-sha" content="'+receipt.codeSha+'">'),'Page update baseline is bound to its exact generated build receipt');
   assert.ok(fs.readFileSync(path.join(output,'_headers'),'utf8').includes('/build-info.json\n  Cache-Control: no-store'),'Update check identity cannot use an ordinary stale cache');
   assert.ok(fs.existsSync(path.join(output,'index.html')));assert.ok(fs.existsSync(path.join(output,'trips.json')));
+  assert.throws(()=>write(good,output,{assets,requirePreparedAppRelease:true}),/requires a prepared/,'Production render refuses a missing frozen version');
+  assert.throws(()=>write(good,output,{assets,commit:'1'.repeat(40),requirePreparedAppRelease:true,previousAppRelease:receipt.appRelease,appRelease:{...receipt.appRelease,version:'9.0.0'}}),/predecessor bump plan/,'Same-artifact retry cannot substitute a different version');
+  const versioned=await build({url:endpoint,output:path.join(dir,'versioned'),assets,commit:'3'.repeat(40),fetchImpl:mock(),requirePreparedAppRelease:true,previousAppRelease:receipt.appRelease});
+  assert.equal(versioned.appRelease.version,'1.0.1','Verified predecessor feeds the automatic production preparation hook');
   assert.equal(fs.existsSync(path.join(output,'scripts')),false);assert.equal(fs.existsSync(path.join(output,'.private')),false);
   const before=fs.readFileSync(path.join(output,'trips.json'),'utf8');
   await assert.rejects(build({url:endpoint,output,assets,delayImpl:async()=>{},fetchImpl:async()=>response(busy)}),/busy after five attempts/);

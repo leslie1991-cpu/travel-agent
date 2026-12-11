@@ -119,8 +119,9 @@ function trackedAssets(){
  const repo=path.dirname(root),files=cp.execFileSync('git',['ls-files','-z','--','website/dist'],{cwd:repo,encoding:'utf8'}).split('\0').filter(Boolean);
  return files.map(file=>({source:path.join(repo,file),relative:file.slice('website/dist/'.length)}));
 }
-function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{appRelease,previousAppRelease=null,releaseBump,assets=trackedAssets(),template=fs.readFileSync(path.join(root,'src/index.html'),'utf8'),commit=process.env.CF_PAGES_COMMIT_SHA||process.env.WORKERS_CI_COMMIT_SHA||cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.dirname(root),encoding:'utf8'}).trim()}={}){
+function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{appRelease,previousAppRelease=null,releaseBump,requirePreparedAppRelease=false,assets=trackedAssets(),template=fs.readFileSync(path.join(root,'src/index.html'),'utf8'),commit=process.env.CF_PAGES_COMMIT_SHA||process.env.WORKERS_CI_COMMIT_SHA||cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.dirname(root),encoding:'utf8'}).trim()}={}){
  assert.match(commit??'',/^[a-f0-9]{40}$/,'Expected exact build commit');
+ assert.ok(!requirePreparedAppRelease||appRelease,'Production render requires a prepared app release plan');
  const releaseId=appReleaseFingerprint({data,scheduleOptions},commit);
  appRelease=appRelease?validateAppRelease(appRelease):prepareAppRelease({releaseId,previous:previousAppRelease,...(releaseBump?{bump:releaseBump}:{})});
  assert.equal(appRelease.releaseId,releaseId,'Frozen app release differs from prepared artifact');
@@ -169,10 +170,16 @@ function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{appRelease,pr
  }finally{if(fs.existsSync(stage))fs.rmSync(stage,{recursive:true});}
 }
 async function build({url=process.env.EMILIE_FEED_ENDPOINT,output=path.join(root,'cloudflare-dist'),...options}={}){
- const prepared=await load(url,options);options.onStage?.('rendering and validating static files');
  if(process.env.EMILIE_APP_RELEASE_FILE&&!options.appRelease)options.appRelease=JSON.parse(fs.readFileSync(process.env.EMILIE_APP_RELEASE_FILE,'utf8'));
- if(process.env.EMILIE_APP_RELEASE_PREVIOUS_FILE&&!options.previousAppRelease)options.previousAppRelease=require('./prepare-app-release.cjs').previousRelease(JSON.parse(fs.readFileSync(process.env.EMILIE_APP_RELEASE_PREVIOUS_FILE,'utf8')));
+ if(process.env.EMILIE_APP_RELEASE_PREVIOUS_FILE&&!Object.hasOwn(options,'previousAppRelease'))options.previousAppRelease=require('./prepare-app-release.cjs').previousRelease(JSON.parse(fs.readFileSync(process.env.EMILIE_APP_RELEASE_PREVIOUS_FILE,'utf8')));
  if(process.env.EMILIE_APP_RELEASE_BUMP&&!options.releaseBump)options.releaseBump=process.env.EMILIE_APP_RELEASE_BUMP;
+ assert.ok(!options.requirePreparedAppRelease||options.appRelease||Object.hasOwn(options,'previousAppRelease'),'Production build requires a frozen release plan or verified predecessor receipt');
+ const prepared=await load(url,options);options.onStage?.('rendering and validating static files');
+ if(options.requirePreparedAppRelease&&!options.appRelease){
+  const commit=options.commit||process.env.CF_PAGES_COMMIT_SHA||process.env.WORKERS_CI_COMMIT_SHA||cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.dirname(root),encoding:'utf8'}).trim();
+  options.commit=commit;
+  options.appRelease=prepareAppRelease({releaseId:appReleaseFingerprint(prepared,commit),previous:options.previousAppRelease,...(options.releaseBump?{bump:options.releaseBump}:{})});
+ }
  return write(prepared,output,options);
 }
 function publicModelShape(data){
@@ -382,12 +389,12 @@ if(require.main===module){
    console.log(JSON.stringify(result));if(result.state!==(preflight?'ready':'live_verified'))process.exitCode=1;
   })().catch(()=>{console.error('Release check did not complete. Check arguments, candidate files and private receipt destination. No remote writes performed.');process.exitCode=1;});
  }else{
- let stage='checking feed configuration';
+ let stage='checking app release preparation';
  const started=performance.now();let stageStarted=started;
  const finishStage=passed=>{
   const now=performance.now();console.log(JSON.stringify({timing:'cloudflare-stage',stage,passed,elapsedMs:Math.round(now-stageStarted),totalMs:Math.round(now-started)}));stageStarted=now;
  };
- Promise.resolve().then(()=>build({...buildSelection(process.argv.slice(2)),onStage:value=>{finishStage(true);stage=value;console.log('Cloudflare build: '+stage);}})).then(r=>{
+ Promise.resolve().then(()=>build({...buildSelection(process.argv.slice(2)),requirePreparedAppRelease:true,onStage:value=>{finishStage(true);stage=value;console.log('Cloudflare build: '+stage);}})).then(r=>{
   finishStage(true);console.log(JSON.stringify({built:true,trips:r.trips,files:r.fileCount,sourceAuthority:r.sourceAuthority,elapsedMs:Math.round(performance.now()-started)}));
  }).catch(error=>{
   finishStage(false);

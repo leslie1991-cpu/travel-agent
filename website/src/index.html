@@ -3810,7 +3810,7 @@ function quizSyncRender(context){
 }
 function quizSyncRun(context,operation){
  const previous=tripQuizSyncJobs.get(context.trip)??Promise.resolve();
- const job=previous.catch(()=>{}).then(operation).catch(error=>{const box=quizSyncBox(context);box.status=error.message==='source_changed'?'source_changed':'offline';quizSyncRender(context);});
+ const job=previous.catch(()=>{}).then(operation).catch(error=>{const box=quizSyncBox(context);box.status=error.message==='source_changed'?'source_changed':'offline';quizSyncRender(context);}).finally(()=>{if(tripQuizSyncJobs.get(context.trip)===job)tripQuizSyncJobs.delete(context.trip);});
  tripQuizSyncJobs.set(context.trip,job);return job;
 }
 async function quizSyncDrain(context){

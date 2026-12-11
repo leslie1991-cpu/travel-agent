@@ -8,7 +8,7 @@ The sole release owner must integrate this into its actual preparation path **be
 
 1. Read and verify the current deployment and its `/build-info.json` through the existing predecessor checks. `previousRelease(info)` extracts the predecessor release; a verified older build without release metadata starts the branded sequence at `1.0.0`.
 2. Use `appReleaseFingerprint(prepared, codeSha)` and `prepareAppRelease({releaseId, previous, bump})` from `website/scripts/prepare-app-release.cjs`. Save that plan once in the existing private release package, retaining and reconciling any conflicting pending plan.
-3. Pass `appRelease`, `previousAppRelease` and the explicit `releaseBump` to the existing builder's `write(prepared, output, options)`. It binds the plan to the artifact, puts the same version in every footer and the build receipt, then the ordinary freeze/review/publication gates apply. Never rewrite the candidate after freezing.
+3. Pass `appRelease`, `previousAppRelease`, `requirePreparedAppRelease: true` and the explicit `releaseBump` to the existing builder's `write(prepared, output, options)`. It binds the plan to the artifact, puts the same version in every footer and the build receipt, then the ordinary freeze/review/publication gates apply. Never rewrite the candidate after freezing.
 4. Reuse the original frozen plan on retries; check the actual deployment outcome before another publication. Preserve the owner’s existing single-writer and predecessor fences.
 
 The optional CLI prepares a private plan without deploying:
@@ -17,7 +17,7 @@ The optional CLI prepares a private plan without deploying:
 node website/scripts/prepare-app-release.cjs --release-id ARTIFACT_SHA256 --previous VERIFIED_BUILD_INFO_JSON --bump patch --output PRIVATE_PENDING_PLAN_JSON
 ```
 
-The native build wrapper accepts `EMILIE_APP_RELEASE_FILE`, `EMILIE_APP_RELEASE_PREVIOUS_FILE` and `EMILIE_APP_RELEASE_BUMP`; the files must come from the same verified owner preparation. Without predecessor integration, a standalone build only establishes the initial version. Merely adding this helper does **not** establish an automatic production bump hook.
+The native build wrapper accepts `EMILIE_APP_RELEASE_FILE`, `EMILIE_APP_RELEASE_PREVIOUS_FILE` and `EMILIE_APP_RELEASE_BUMP`; the files must come from the same verified owner preparation. The production build CLI refuses to run without a frozen plan or verified predecessor file; with a predecessor it prepares the next version before rendering. Direct programmatic production publishers must enable `requirePreparedAppRelease: true`, which refuses an unprepared plan. Library-only preview/test rendering can use the initial version. These guards do not prove that the existing private production publisher has enabled the hook; verify its actual invocation before claiming activation.
 
 The update banner separately detects **app code** changes using the exact code SHA embedded in each generated page and a same-origin, uncached build receipt. A live itinerary-feed change does not masquerade as new app code. Checks run initially, when the visible page gains focus, and once per minute while visible. An offline or invalid response leaves the app and pending work untouched. A rollback to the running code removes the offer.
 

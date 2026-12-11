@@ -15,4 +15,6 @@ try{
  const run=id=>cp.spawnSync(process.execPath,[cli,'--release-id',id,'--output',file],{encoding:'utf8'});
  assert.equal(run(first).status,0);const saved=fs.readFileSync(file);assert.equal(run(first).status,0);assert.deepEqual(fs.readFileSync(file),saved);assert.notEqual(run(next).status,0);assert.deepEqual(fs.readFileSync(file),saved,'Conflicting pending artifact cannot overwrite the frozen plan');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
+const env={...process.env};delete env.EMILIE_APP_RELEASE_FILE;delete env.EMILIE_APP_RELEASE_PREVIOUS_FILE;delete env.EMILIE_APP_RELEASE_BUMP;delete env.EMILIE_FEED_ENDPOINT;
+const unprepared=cp.spawnSync(process.execPath,[path.join(__dirname,'../scripts/build-cloudflare.cjs')],{encoding:'utf8',env});assert.notEqual(unprepared.status,0);assert.ok(unprepared.stdout.includes('checking app release preparation'),'Native production CLI blocks before any source fetch when release preparation is missing');
 console.log('ATLAS X.Y.Z release preparation passed: first1.0.0, patch default, explicit minor/major, exact retry reuse, source-refresh identities, strict predecessor/overflow checks and immutable pending plan. No deployment.');

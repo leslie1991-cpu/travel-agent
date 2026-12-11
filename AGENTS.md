@@ -131,6 +131,21 @@ adding an overlapping framework.
 These checks preserve existing autonomy, source ownership, privacy and release
 rules; they do not authorize automatic publication or extra setup confirmations.
 
+## ATLAS production release version hook
+
+For every distinct production artifact, including a rendered data refresh,
+prepare X.Y.Z from the last verified deployed release before rendering/freezing:
+patch by default, minor or major only as an explicit release selection. Exact
+frozen retries reuse their original version. Follow
+[the app release hook](docs/app-release-updates.md). The sole release owner must
+pass the frozen `appRelease`, verified `previousAppRelease`, explicit bump when
+needed, and `requirePreparedAppRelease: true` into its actual builder/publisher.
+A missing or mismatched plan blocks production; never invent a predecessor,
+reset the version, auto-commit a counter or rewrite an already frozen candidate.
+The native build CLI similarly requires a frozen release file or verified
+predecessor receipt. Instructions and prepared source code alone do not prove
+that a private publisher has activated the hook; verify its actual invocation.
+
 ## Standing website publication authorization
 
 On 5 December 2026, Leslie replaced automatic publication after each request
