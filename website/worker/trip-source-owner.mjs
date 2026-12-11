@@ -92,19 +92,23 @@ function createSourceWriter(db,{authorizeOwner,validateEvidence,storedAssetPaths
    const prior=await db.prepare('SELECT version FROM trip_source_versions WHERE trip=? AND operation_id=?').bind(trip,operationId).all();check(prior?.success===true&&Array.isArray(prior.results)&&prior.results.length<=1);
    if(prior.results.length){const saved=await source.loadVersion(trip,prior.results[0].version);check(saved&&(schedulePolicy?saved.payload.provenance.scheduleIntake:saved.payload.provenance.ownerIntake)?.v===1&&(schedulePolicy?saved.payload.provenance.scheduleIntake:saved.payload.provenance.ownerIntake).requestDigest===requestDigest,'trip_source_owner_idempotency_conflict');return await coherent(saved,true);}
    const current=await catalogStore().load(trip);check(same(expectedCatalog(current),request.expected.catalog),'trip_source_owner_stale');
-   // Compiler objects contain intentional undefined optional display slots; the
-   // existing managed intake contract consumes their actual serialized wire projection.
-   const publicBase=JSON.parse(JSON.stringify(sourceTools.projectPublic(sourcePayload,trip,capability).trips[trip]));
    let managedPayload;
    if(schedulePolicy){
     managedPayload=copy(schedulePolicy.managedPayload);
-   }else if(Object.hasOwn(request.managed,'reconciliation')){
-    // The reviewed three-way preimage comes only from the native private source.
-    // The same source/catalog/Registry CAS below still guards the final batch.
-    const previous=await source.load(trip),expected=request.expected.source;check(previous&&previous.revision===expected.revision&&previous.digest===expected.digest,'trip_source_owner_stale');
-    const beforeRuntime=JSON.parse(JSON.stringify(sourceTools.projectPublic(previous.payload,trip,capability).trips[trip]));
-    managedPayload=managedReconciliation.reconcileManagedCatalog(beforeRuntime,publicBase,current,{trip,review:request.managed.reconciliation.review}).payload;
-   }else managedPayload=managedTools.prepareManagedPayload(publicBase,{trip,current,...request.managed,includePublicFlightDetails:request.includePublicFlightDetails});
+   }else{
+    // Only owner intake consumes this wire projection. Typed scheduling already
+    // supplies its independently constrained managed payload. Optional undefined
+    // display slots require the serialized wire projection for owner intake.
+    // Source preparation and prepareCommit retain their full validations.
+    const publicBase=JSON.parse(JSON.stringify(sourceTools.projectPublic(sourcePayload,trip,capability).trips[trip]));
+    if(Object.hasOwn(request.managed,'reconciliation')){
+     // The reviewed three-way preimage comes only from the native private source.
+     // The same source/catalog/Registry CAS below still guards the final batch.
+     const previous=await source.load(trip),expected=request.expected.source;check(previous&&previous.revision===expected.revision&&previous.digest===expected.digest,'trip_source_owner_stale');
+     const beforeRuntime=JSON.parse(JSON.stringify(sourceTools.projectPublic(previous.payload,trip,capability).trips[trip]));
+     managedPayload=managedReconciliation.reconcileManagedCatalog(beforeRuntime,publicBase,current,{trip,review:request.managed.reconciliation.review}).payload;
+    }else managedPayload=managedTools.prepareManagedPayload(publicBase,{trip,current,...request.managed,includePublicFlightDetails:request.includePublicFlightDetails});
+   }
    const plan=await source.prepareCommit(trip,request.expected.source,sourcePayload,{operationId});
    if(plan.replayed){check((schedulePolicy?plan.saved.payload.provenance.scheduleIntake:plan.saved.payload.provenance.ownerIntake)?.requestDigest===requestDigest,'trip_source_owner_idempotency_conflict');return await coherent(plan.saved,true);}
    const unchanged=current&&managedPayload.source.digest===current.source.digest&&managedPayload.managed.digest===current.managed.digest&&await managedCatalogDigest(managedPayload.runtime)===current.runtimeChecksum;

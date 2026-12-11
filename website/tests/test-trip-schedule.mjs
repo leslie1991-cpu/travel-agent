@@ -101,6 +101,15 @@ try{
   return s;
  }
  let saved;
+ // Changed typed saves use the prepared managed payload, never a discarded
+ // owner projection. Both source preparation and store prepareCommit must still
+ // run their real validators for every skip and restore.
+ const project=sourceTools.projectPublic,prepare=sourceTools.prepare,createStore=sourceTools.createTripSourceStore;
+ let preparations=0,commitPreparations=0;
+ sourceTools.projectPublic=()=>assert.fail('Typed scheduling must not invoke unused owner projection');
+ sourceTools.prepare=(...args)=>{preparations++;return prepare(...args);};
+ sourceTools.createTripSourceStore=(...args)=>{const store=createStore(...args),prepareCommit=store.prepareCommit;return {...store,prepareCommit(...values){commitPreparations++;return prepareCommit(...values);}};};
+ try{
  for(const kind of ['skip','restore','skip','restore']){
   const r=await command(kind),n=db.batches.length,a=await service.apply(r);assert.equal(a.ok,true);assert.equal(a.status,'saved');assert.equal(a.replayed,false);assert.equal(db.batches.length,n+1);assert.deepEqual(a.operation,r.operation);
   saved=await checkRetained();assert.deepEqual(a.source,{revision:saved.revision,version:saved.version,publicDigest:saved.payload.digests.public});
@@ -108,6 +117,8 @@ try{
   const retry=await service.apply(r);assert.equal(retry.replayed,true);assert.equal(db.batches.length,n+1);
   const changed=structuredClone(r);changed.operation.kind=kind==='skip'?'restore':'skip';await assert.rejects(service.apply(changed),/schedule_conflict/);
  }
+ assert.equal(preparations,4);assert.equal(commitPreparations,4);
+ }finally{sourceTools.projectPublic=project;sourceTools.prepare=prepare;sourceTools.createTripSourceStore=createStore;}
  assert.equal(saved.payload.packet.scheduling.records.length,4);passed++;
  const noop=await command('restore'),n=db.batches.length,unchanged=await service.apply(noop);assert.equal(unchanged.status,'unchanged');assert.equal(db.batches.length,n);await checkRetained();passed++;
  const lost=await command('skip'),before=db.batches.length;db.afterBatch=()=>{db.afterBatch=null;throw Error('Synthetic lost native ACK');};await assert.rejects(service.apply(lost),/schedule_recovery/);const recovered=await service.apply(lost);assert.equal(recovered.replayed,true);assert.equal(db.batches.length,before+1);await checkRetained();passed++;
