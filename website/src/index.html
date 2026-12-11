@@ -2197,6 +2197,71 @@ function legacyScheduleSlots(saved){
   return !previous&&!original.skipped&&!original.unscheduled?[original]:[];
  });
 }
+function validNativeScheduleIdentity(value){return value&&Object.keys(value).sort().join()==='publicDigest,revision,version'&&Number.isSafeInteger(value.revision)&&value.revision>=0&&value.revision<Number.MAX_SAFE_INTEGER&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value.version??'')&&/^[a-f0-9]{64}$/.test(value.publicDigest??'');}
+function sameNativeScheduleIdentity(a,b){return validNativeScheduleIdentity(a)&&validNativeScheduleIdentity(b)&&a.revision===b.revision&&a.version===b.version&&a.publicDigest===b.publicDigest;}
+function validNativeScheduleCapability(value,trip){return value&&Object.keys(value).sort().join()==='endpoint,ids,mode,v'&&value.v===1&&value.mode==='active'&&value.endpoint==='/api/trips/'+encodeURIComponent(trip)+'/schedule'&&Array.isArray(value.ids)&&value.ids.length>0&&value.ids.length<=100&&new Set(value.ids).size===value.ids.length&&value.ids.every(id=>/^[a-z][a-z0-9-]{0,79}$/.test(id));}
+function validNativeScheduleBody(value,trip,attempt){return value&&Object.keys(value).sort().join()==='attempt,base,operation,trip,v'&&value.v===1&&value.trip===trip&&value.attempt===attempt&&validNativeScheduleIdentity(value.base)&&value.operation&&Object.keys(value.operation).sort().join()==='id,kind'&&/^[a-z][a-z0-9-]{0,79}$/.test(value.operation.id??'')&&['skip','restore'].includes(value.operation.kind);}
+function nativeScheduleContext(state=scheduleDraftContext()){
+ if(!state||!appManagedEndpoint(state.trip,'runtime'))return null;
+ const discovery=appSyncState(state.trip),capability=discovery.schedule,entry=managedContentDisplay?.raw===state.base?managedContentDisplay.entry:null;
+ if(discovery.error||!validNativeScheduleCapability(capability,state.trip)||!entry?.fullRuntime||!validNativeScheduleIdentity(entry.runtimePacket?.source))return null;
+ return {capability,entry};
+}
+function nativeScheduleDraftSupported(state,context=nativeScheduleContext(state)){
+ if(!context||state.operations.length!==1||state.originals.length!==1)return false;
+ const op=state.operations[0],original=state.originals[0],record=scheduleDraftRecord(context.entry.data,op.id);
+ if(!context.capability.ids.includes(op.id)||original.id!==op.id||!record||original.unscheduled||record.unscheduled||JSON.stringify(scheduleDraftOriginal(record))!==JSON.stringify(original))return false;
+ return op.kind==='skip'&&!original.skipped||op.kind==='restore'&&original.skipped&&op.date===original.date&&op.start===original.start&&op.minutes===original.minutes;
+}
+function nativeScheduleActionAvailable(id,intent,state=scheduleDraftContext()){
+ const context=nativeScheduleContext(state);if(!context||state.operations.length&&!nativeScheduleDraftSupported(state,context)||!['skip','restore'].includes(intent)||!context.capability.ids.includes(id)||state.operations.some(op=>op.id!==id))return false;
+ const record=scheduleDraftRecord(context.entry.data,id);return Boolean(record&&!record.unscheduled);
+}
+function stageNativeScheduleDraft(batch){
+ const state=scheduleDraftContext(),context=nativeScheduleContext(state);
+ if(!state||!context||state.attempt||!state.storage||!Array.isArray(batch)||batch.length!==1||!validScheduleDraftOperation(batch[0]))return false;
+ const op=batch[0],record=scheduleDraftRecord(tripData,op.id),original=state.originals.find(item=>item.id===op.id)??scheduleDraftRecord(context.entry.data,op.id);
+ if(!nativeScheduleActionAvailable(op.id,op.kind,state)||!record||!original||record.unscheduled||original.unscheduled)return false;
+ if(op.kind==='restore'&&(op.date!==original.date||op.start!==original.start||op.minutes!==original.minutes))return false;
+ const same=op.kind==='restore'&&!original.skipped||op.kind==='skip'&&original.skipped,operations=same?[]:[structuredClone(op)],originals=same?[]:[scheduleDraftOriginal(original)];
+ let slots=state.slots;if(op.kind==='skip'&&!record.skipped)slots=[...slots.filter(slot=>slot.id!==op.id),scheduleDraftOriginal(record)];
+ const next={...state,operations,originals,slots,attempt:null,undo:[...state.undo,{operations:state.operations,originals:state.originals,slots:state.slots}].slice(-30)};
+ if(!persistScheduleDraft(state,next))return false;Object.assign(state,{operations,originals,slots,undo:next.undo,status:operations.length?'local':'idle',error:''});renderScheduleDrafts();return true;
+}
+function completeNativeScheduleDraftSync(state,entry){
+ const attempt=state?.attempt;if(!attempt?.native||!attempt.ack||!entry?.fullRuntime)return false;
+ const source=entry.runtimePacket?.source,ack=attempt.ack;
+ if(!validNativeScheduleIdentity(source)||!sameNativeScheduleIdentity(source,ack.source)){state.status=source?.revision>=ack.source.revision?'changed-after-save':'awaiting-feed';return false;}
+ const record=scheduleDraftRecord(entry.data,attempt.body.operation.id),original=attempt.originals[0],op=attempt.operations[0];
+ const matches=record&&!record.unscheduled&&record.date===original.date&&record.start===original.start&&record.minutes===original.minutes&&record.skipped===(op.kind==='skip');
+ if(!matches){state.status='changed-after-save';return false;}
+ const slots=state.slots.filter(slot=>scheduleDraftRecord(entry.data,slot.id)?.skipped),confirmedSlotSources=slots.map(slot=>scheduleDraftOriginal(scheduleDraftRecord(entry.data,slot.id)));
+ const next={...state,operations:[],originals:[],undo:[],slots,confirmedSlots:slots,confirmedSlotSources,attempt:null};
+ if(!persistScheduleDraft(state,next))return false;Object.assign(state,{operations:[],originals:[],undo:[],slots,confirmedSlots:slots,confirmedSlotSources,attempt:null,status:'synced',error:'',nativeNeedsRender:true});return true;
+}
+async function syncNativeScheduleDrafts(state){
+ if(state.status==='syncing')return;
+ if(!state.operations.length||state.attempt?.ack){document.activeElement?.blur?.();await mountManagedContent(state.base,state.trip,{force:true});updateScheduleDraftStatus();return;}
+ const context=nativeScheduleContext(state);
+ if(!state.storage||!context||!state.attempt&&!nativeScheduleDraftSupported(state,context)||state.attempt&&!state.attempt.native){updateScheduleDraftStatus();return;}
+ if(!state.attempt){
+  const id=crypto.randomUUID(),op=state.operations[0],attempt={id,native:true,operations:structuredClone(state.operations),originals:structuredClone(state.originals),body:{v:1,trip:state.trip,attempt:id,base:structuredClone(context.entry.runtimePacket.source),operation:{id:op.id,kind:op.kind}},ack:null};
+  if(!persistScheduleDraft(state,{...state,attempt}))return;state.attempt=attempt;
+ }
+ const attempt=state.attempt;
+ if(!validNativeScheduleBody(attempt.body,state.trip,attempt.id)||!context.capability.ids.includes(attempt.body.operation.id)||!persistScheduleDraft(state))return;
+ state.status='syncing';updateScheduleDraftStatus();
+ try{
+  const response=await fetch(new URL(context.capability.endpoint,location.origin).href,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(attempt.body),signal:AbortSignal.timeout(45000)});
+  const raw=await readAppSyncDenial(response);const value=JSON.parse(raw);
+  if(!response.ok){if(response.status===409&&value?.v===1&&value.ok===false&&value.error==='schedule_conflict')throw Error('schedule_conflict');throw Error('schedule_recovery');}
+  if(response.status!==200||response.redirected||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers?.get?.('content-type')??'')||Object.keys(value??{}).sort().join()!=='attempt,ok,operation,replayed,source,status,trip,v'||value.v!==1||value.ok!==true||value.trip!==state.trip||value.attempt!==attempt.id||!['saved','unchanged'].includes(value.status)||typeof value.replayed!=='boolean'||!validNativeScheduleIdentity(value.source)||!value.operation||Object.keys(value.operation).sort().join()!=='id,kind'||value.operation.id!==attempt.body.operation.id||value.operation.kind!==attempt.body.operation.kind||value.source.revision<attempt.body.base.revision||value.source.revision===attempt.body.base.revision&&!sameNativeScheduleIdentity(value.source,attempt.body.base))throw Error('schedule_recovery');
+  const acknowledged={...attempt,ack:{publicRevision:value.source.publicDigest,source:structuredClone(value.source),operation:structuredClone(value.operation),at:Date.now()}};
+  if(state.attempt!==attempt||!persistScheduleDraft(state,{...state,attempt:acknowledged}))return;
+  state.attempt=acknowledged;state.status='awaiting-feed';updateScheduleDraftStatus();document.activeElement?.blur?.();await mountManagedContent(state.base,state.trip,{force:true});
+ }catch(error){if(state.attempt===attempt){state.status=error.message==='schedule_conflict'?'conflict':'recovery';}}
+ finally{updateScheduleDraftStatus();}
+}
 function scheduleDraftContext(){
  if(!activeTrip||!tripData)return null;
  const key=activeTrip.key,endpoint=tripData.sections.overview?.scheduleEditor?.endpoint;
@@ -2206,7 +2271,7 @@ function scheduleDraftContext(){
    const raw=localStorage.getItem('emilie-schedule-draft:v1:'+key);state.persisted=raw;
    if(raw){
     const saved=JSON.parse(raw),valid=(operations,originals)=>Array.isArray(operations)&&operations.length<=100&&operations.every(validScheduleDraftOperation)&&Array.isArray(originals)&&originals.length===operations.length&&originals.every(validScheduleDraftOriginal)&&new Set(operations.map(op=>op.id)).size===operations.length&&operations.every(op=>originals.filter(item=>item.id===op.id).length===1);
-    if(saved.v!==1||saved.trip!==key||saved.endpoint!==endpoint||!valid(saved.operations,saved.originals)||!validScheduleSlots(saved.slots)||!validScheduleSlots(saved.confirmedSlots)||!validScheduleSlots(saved.confirmedSlotSources)||!Array.isArray(saved.undo)||saved.undo.length>30||saved.undo.some(item=>!valid(item.operations,item.originals)||!validScheduleSlots(item.slots))||saved.attempt&&(!/^[A-Za-z0-9-]{16,80}$/.test(saved.attempt.id??'')||JSON.stringify(saved.attempt.operations)!==JSON.stringify(saved.operations)||JSON.stringify(saved.attempt.originals)!==JSON.stringify(saved.originals)||saved.attempt.ack&&!/^[a-f0-9]{64}$/.test(saved.attempt.ack.publicRevision??'')))throw Error('draft');
+    if(saved.v!==1||saved.trip!==key||saved.endpoint!==endpoint||!valid(saved.operations,saved.originals)||!validScheduleSlots(saved.slots)||!validScheduleSlots(saved.confirmedSlots)||!validScheduleSlots(saved.confirmedSlotSources)||!Array.isArray(saved.undo)||saved.undo.length>30||saved.undo.some(item=>!valid(item.operations,item.originals)||!validScheduleSlots(item.slots))||saved.attempt&&(!/^[A-Za-z0-9-]{16,80}$/.test(saved.attempt.id??'')||JSON.stringify(saved.attempt.operations)!==JSON.stringify(saved.operations)||JSON.stringify(saved.attempt.originals)!==JSON.stringify(saved.originals)||saved.attempt.ack&&!/^[a-f0-9]{64}$/.test(saved.attempt.ack.publicRevision??'')||saved.attempt.native&&(!validNativeScheduleBody(saved.attempt.body,key,saved.attempt.id)||saved.attempt.operations.length!==1||saved.attempt.body.operation.id!==saved.attempt.operations[0].id||saved.attempt.body.operation.kind!==saved.attempt.operations[0].kind||saved.attempt.ack&&(!validNativeScheduleIdentity(saved.attempt.ack.source)||!saved.attempt.ack.operation||Object.keys(saved.attempt.ack.operation).sort().join()!=='id,kind'||saved.attempt.ack.operation.id!==saved.attempt.body.operation.id||saved.attempt.ack.operation.kind!==saved.attempt.body.operation.kind))))throw Error('draft');
     Object.assign(state,{operations:saved.operations,originals:saved.originals,undo:saved.undo.map((item,index)=>({...item,slots:item.slots??legacyScheduleSlots({...item,undo:saved.undo.slice(0,index)})})),slots:saved.slots??legacyScheduleSlots(saved),confirmedSlots:saved.confirmedSlots??[],confirmedSlotSources:saved.confirmedSlotSources??[],attempt:saved.attempt??null,status:saved.attempt?'recovery':'local'});
    }
   }catch{state.storage=false;state.error='storage';state.status='error';}
@@ -2278,7 +2343,7 @@ function renderScheduleDrafts(){
  window.scrollTo(0,scroll??0);updateScheduleDraftStatus();
 }
 function stageScheduleDraftBatch(batch){
- if(appManagedEndpoint(activeTrip.key,'runtime'))return false;
+ if(appManagedEndpoint(activeTrip.key,'runtime'))return stageNativeScheduleDraft(batch);
  const state=scheduleDraftContext();if(!state||state.attempt||!state.storage||!Array.isArray(batch)||!batch.length||batch.length>100||new Set(batch.map(op=>op?.id)).size!==batch.length||!batch.every(validScheduleDraftOperation))return false;
  let operations=state.operations,originals=state.originals,slots=state.slots;
  for(const operation of batch){
@@ -2300,11 +2365,15 @@ function stageScheduleDraft(operation){return stageScheduleDraftBatch([operation
 function updateScheduleDraftStatus(){
  const state=scheduleDraftContext();if(!state)return;
  let bar=document.getElementById('schedule-draft-status');if(!bar){bar=document.createElement('div');bar.id='schedule-draft-status';bar.className='schedule-draft-status';document.querySelector('.masthead')?.after(bar);}
- panel.querySelectorAll('[data-schedule-stop]').forEach(button=>{button.disabled=button.hasAttribute('data-schedule-unavailable')||Boolean(state.attempt)||!state.storage||Boolean(appManagedEndpoint(activeTrip.key,'runtime'));if(appManagedEndpoint(activeTrip.key,'runtime'))button.title=local('Itinerary editing is temporarily unavailable. Saved drafts are kept.','行程编辑暂不可用，已有草稿已保留。');});
- const count=state.operations.length,busy=Boolean(state.attempt),unsupported=!busy&&state.operations.some(op=>!scheduleDraftProjectable(state.base,op)),message=appManagedEndpoint(activeTrip.key,'runtime')&&count?local('Itinerary editing is temporarily unavailable. Your local edits are kept.','行程编辑暂不可用，本地修改已保留。'):state.error==='other-tab'?local('Edits changed in another tab. Reload to use that saved draft.','其他标签页已修改草稿，请重新载入以使用已保存的草稿。'):state.error==='storage'?local('Device storage is unavailable. Your edits cannot be saved here.','此设备无法储存修改，暂时不能编辑。'):unsupported?local('A draft stop or day is no longer available. Edits are kept; revise, Undo or Discard before syncing.','草稿中的景点或日期已不可用。修改仍保留；请修改、撤销或放弃后再同步。'):state.status==='synced'?local('Itinerary synced','行程已同步'):state.status==='conflict'?local('The Sheet changed. Your local edits are kept; review them or discard to use the Sheet.','表格已更改。本地修改已保留；请检查，或放弃本地修改以采用表格。'):state.status==='changed-after-save'?local('Saved, then changed in Sheets. Discard this local view to use the latest plan.','已保存，但表格随后又有更改。放弃本地显示以采用最新行程。'):state.status==='awaiting-feed'?local('Saved to Sheets · refreshing itinerary…','已保存至表格 · 正在刷新行程…'):state.status==='syncing'?local('Syncing edits…','正在同步修改…'):state.status==='recovery'?local('Sync not confirmed · edits kept. Press Refresh to retry.','同步尚未确认，修改已保留。请按刷新重试。'):count?local(count+' local edit'+(count===1?'':'s')+' · Refresh to sync',count+' 项本地修改 · 按刷新同步'):'';
+ panel.querySelectorAll('[data-schedule-stop]').forEach(button=>{
+  const native=Boolean(appManagedEndpoint(activeTrip.key,'runtime')),unavailable=native&&!nativeScheduleActionAvailable(button.dataset.scheduleStop,button.dataset.scheduleIntent,state);
+  button.disabled=(native?unavailable:button.hasAttribute('data-schedule-unavailable'))||Boolean(state.attempt)||!state.storage;
+  if(native){button.toggleAttribute('data-schedule-unavailable',unavailable);const label=button.dataset.scheduleLabel??button.getAttribute('aria-label'),name=label+(unavailable?' · '+local('This action is not available yet. Saved drafts are kept.','此操作暂不可用，已有草稿已保留。'):'');button.title=name;button.setAttribute('aria-label',name);}
+ });
+ const count=state.operations.length,busy=Boolean(state.attempt),unsupported=!busy&&state.operations.some(op=>!scheduleDraftProjectable(state.base,op)),message=appManagedEndpoint(activeTrip.key,'runtime')&&count&&!state.attempt&&!nativeScheduleDraftSupported(state)?local('Itinerary editing is temporarily unavailable. Your local edits are kept.','行程编辑暂不可用，本地修改已保留。'):state.error==='other-tab'?local('Edits changed in another tab. Reload to use that saved draft.','其他标签页已修改草稿，请重新载入以使用已保存的草稿。'):state.error==='storage'?local('Device storage is unavailable. Your edits cannot be saved here.','此设备无法储存修改，暂时不能编辑。'):unsupported?local('A draft stop or day is no longer available. Edits are kept; revise, Undo or Discard before syncing.','草稿中的景点或日期已不可用。修改仍保留；请修改、撤销或放弃后再同步。'):state.status==='synced'?local('Itinerary synced','行程已同步'):state.status==='conflict'?appManagedEndpoint(activeTrip.key,'runtime')?local('The shared itinerary changed. Your edit and retry record are kept.','共享行程已更改，本地修改及重试记录已保留。'):local('The Sheet changed. Your local edits are kept; review them or discard to use the Sheet.','表格已更改。本地修改已保留；请检查，或放弃本地修改以采用表格。'):state.status==='changed-after-save'?appManagedEndpoint(activeTrip.key,'runtime')?local('Saved, then changed in the shared itinerary. Discard this local view to use the latest plan.','已保存，但共享行程随后有更改。放弃本地显示以采用最新行程。'):local('Saved, then changed in Sheets. Discard this local view to use the latest plan.','已保存，但表格随后又有更改。放弃本地显示以采用最新行程。'):state.status==='awaiting-feed'?appManagedEndpoint(activeTrip.key,'runtime')?local('Saved · refreshing itinerary…','已保存 · 正在刷新行程…'):local('Saved to Sheets · refreshing itinerary…','已保存至表格 · 正在刷新行程…'):state.status==='syncing'?local('Syncing edits…','正在同步修改…'):state.status==='recovery'?local('Sync not confirmed · edits kept. Press Refresh to retry.','同步尚未确认，修改已保留。请按刷新重试。'):count?local(count+' local edit'+(count===1?'':'s')+' · Refresh to sync',count+' 项本地修改 · 按刷新同步'):'';
  bar.hidden=!message;bar.innerHTML='<span role="status" aria-live="polite">'+esc(message)+'</span>'+(state.status==='recovery'&&state.bridge?'<button type="button" data-draft-recovery>'+local('Details','详情')+'</button>':'')+(count&&(!busy||state.status==='changed-after-save')?'<button type="button" data-draft-undo'+(!state.undo.length||busy?' disabled':'')+'>'+local('Undo','撤销')+'</button><button type="button" data-draft-discard>'+local('Discard','放弃')+'</button>':'');
  bar.onclick=event=>{if(event.target.closest('[data-draft-recovery]')){openScheduleSyncRecovery();return;}if(state.attempt&&state.status!=='changed-after-save')return;let next;if(event.target.closest('[data-draft-undo]')){const previous=state.undo.at(-1);if(!previous)return;next={...state,...previous,slots:previous.slots??state.confirmedSlots,undo:state.undo.slice(0,-1)};}else if(event.target.closest('[data-draft-discard]'))next={...state,operations:[],originals:[],undo:[],slots:state.confirmedSlots,attempt:null};else return;if(persistScheduleDraft(state,next)){Object.assign(state,{operations:next.operations,originals:next.originals,undo:next.undo,slots:next.slots,attempt:next.attempt,status:next.operations.length?'local':'idle',error:''});if(!state.attempt){state.bridge?.cleanup?.();state.bridge?.frame.remove();state.bridge=null;}renderScheduleDrafts();}};
- const button=document.getElementById('reload-page');if(button){button.setAttribute('aria-label',count&&!appManagedEndpoint(activeTrip.key,'runtime')?local('Refresh and sync itinerary edits','刷新并同步行程修改'):local('Refresh','刷新'));button.title=button.getAttribute('aria-label');button.setAttribute('aria-busy',String(state.status==='syncing'||state.status==='awaiting-feed'));}
+ const button=document.getElementById('reload-page');if(button){button.setAttribute('aria-label',count&&(!appManagedEndpoint(activeTrip.key,'runtime')||nativeScheduleDraftSupported(state))?local('Refresh and sync itinerary edits','刷新并同步行程修改'):local('Refresh','刷新'));button.title=button.getAttribute('aria-label');button.setAttribute('aria-busy',String(state.status==='syncing'||state.status==='awaiting-feed'));}
 }
 function createScheduleSyncDialog(bridge){
  const dialog=document.createElement('dialog');dialog.id='schedule-sync-dialog';dialog.className='schedule-editor-dialog';dialog.setAttribute('aria-label',local('Sync status','同步状态'));
@@ -2404,14 +2473,14 @@ function openLocalScheduleEditor(control){
 }
 function runLocalScheduleAction(control){
  const intent=control?.dataset.scheduleIntent;if(!['skip','restore'].includes(intent))return;
- const id=control.dataset.scheduleStop,slot=scheduleDraftContext()?.slots.find(slot=>slot.id===id);
+ const id=control.dataset.scheduleStop,state=scheduleDraftContext(),native=appManagedEndpoint(activeTrip.key,'runtime'),record=native?scheduleDraftRecord(tripData,id):null,slot=state?.slots.find(slot=>slot.id===id)??(native&&record&&!record.unscheduled?record:null);
  stageScheduleDraft(intent==='restore'&&slot?{id,kind:'restore',date:slot.date,start:slot.start,minutes:slot.minutes}:{id,kind:intent==='skip'?'skip':'unschedule'});
 }
 function scheduleDraftMatches(data,operations){
  return operations.every(op=>{const record=scheduleDraftRecord(data,op.id);return record&&(op.kind==='skip'?record.skipped:op.kind==='unschedule'?!record.skipped&&record.unscheduled:!record.skipped&&!record.unscheduled&&record.date===op.date&&record.start===op.start&&record.minutes===op.minutes);});
 }
 function completeScheduleDraftSync(state,reply){
- if(!state.attempt?.ack||!reply.data)return false;
+ if(state.attempt?.native||!state.attempt?.ack||!reply.data)return false;
  if(!scheduleDraftMatches(reply.data,state.attempt.operations)){state.status=reply.revision===state.attempt.ack.publicRevision||Date.parse(reply.checkedAt)>state.attempt.ack.at+5000?'changed-after-save':'awaiting-feed';return false;}
  const slots=state.slots.filter(slot=>scheduleDraftRecord(reply.data,slot.id)?.skipped),confirmedSlotSources=slots.map(slot=>scheduleDraftOriginal(scheduleDraftRecord(reply.data,slot.id)));
  const next={...state,operations:[],originals:[],undo:[],slots,confirmedSlots:slots,confirmedSlotSources,attempt:null};if(!persistScheduleDraft(state,next))return false;
@@ -2419,7 +2488,7 @@ function completeScheduleDraftSync(state,reply){
 }
 async function syncScheduleDrafts(){
  const state=scheduleDraftContext();if(!state)return;
- if(appManagedEndpoint(activeTrip.key,'runtime')){await mountManagedContent(state.base,activeTrip.key,{force:true});updateScheduleDraftStatus();return;}
+ if(appManagedEndpoint(activeTrip.key,'runtime')){await syncNativeScheduleDrafts(state);return;}
  if(!state.operations.length){document.activeElement?.blur?.();await refreshTripFeed(true);return;}
  if(!state.storage){updateScheduleDraftStatus();return;}
  if(!state.attempt&&state.operations.some(op=>!scheduleDraftProjectable(state.base,op))){updateScheduleDraftStatus();return;}
@@ -2477,16 +2546,18 @@ async function discoverAppSync(tripKey,{force=false}={}){
  state.job=(async()=>{try{
   const url=new URL('/api/sync/config',location.origin);url.searchParams.set('trip',tripKey);url.searchParams.set('v','2');
   const response=await fetch(url.href,{method:'GET',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
-  if(response.status===404){const body=await readAppSyncDenial(response),type=response.headers?.get?.('content-type')??'';if(/^\s*[\[{]/.test(body)||/application\/json/i.test(type))throw Error('sync_denied');state.legacy404=true;state.verified=null;state.error=false;return state;}
+  if(response.status===404){const body=await readAppSyncDenial(response),type=response.headers?.get?.('content-type')??'';if(/^\s*[\[{]/.test(body)||/application\/json/i.test(type))throw Error('sync_denied');state.legacy404=true;state.verified=null;state.schedule=null;state.error=false;return state;}
   if(!response.ok)throw Error('sync_unavailable');const body=await response.text();if(body.length>4096)throw Error('sync_unavailable');const data=JSON.parse(body);
   if(!data||Object.keys(data).sort().join(',')!==(data.capabilities===undefined?'ok,services,trip,v':'capabilities,ok,services,trip,v')||data.v!==1||data.ok!==true||data.trip!==tripKey||!data.services||Object.keys(data.services).sort().join(',')!=='dinner,expenses,lunch,quiz'||!appSyncServices.every(service=>typeof data.services[service]==='boolean'))throw Error('sync_unavailable');
-  if(data.capabilities!==undefined&&(!data.capabilities||!['content,preferences,rates,registry,weather','content,preferences,rates,registry,runtime,weather'].includes(Object.keys(data.capabilities).sort().join(','))||!appManagedServices.filter(service=>service!=='runtime'||Object.hasOwn(data.capabilities,'runtime')).every(service=>typeof data.capabilities[service]==='boolean')))throw Error('sync_unavailable');
+  if(data.capabilities!==undefined&&(!data.capabilities||!['content,preferences,rates,registry,weather','content,preferences,rates,registry,runtime,weather'].includes(Object.keys(data.capabilities).filter(key=>key!=='schedule').sort().join(','))||!appManagedServices.filter(service=>service!=='runtime'||Object.hasOwn(data.capabilities,'runtime')).every(service=>typeof data.capabilities[service]==='boolean')))throw Error('sync_unavailable');
+  if(data.capabilities?.schedule!==undefined&&!validNativeScheduleCapability(data.capabilities.schedule,tripKey))throw Error('sync_unavailable');
+  const scheduleChanged=JSON.stringify(state.schedule??null)!==JSON.stringify(data.capabilities?.schedule??null);state.schedule=data.capabilities?.schedule??null;
   const contentActivated=(data.capabilities?.content&&!state.managed.has('content'))||(data.capabilities?.runtime&&!state.managed.has('runtime')),registryActivated=data.capabilities?.registry&&!state.managed.has('registry');
   for(const service of appManagedServices)if(data.capabilities?.[service])state.managed.add(service);
-  state.verified=data.services;state.legacy404=false;state.error=false;for(const service of appSyncServices)if(data.services[service])state.active.add(service);
+  state.verified=data.services;state.legacy404=false;state.error=false;if(scheduleChanged&&typeof activeTrip!=='undefined'&&activeTrip?.key===tripKey&&scheduleDraftStates.has(tripKey))updateScheduleDraftStatus();for(const service of appSyncServices)if(data.services[service])state.active.add(service);
   appSyncState(tripKey);try{for(const service of state.active)localStorage.setItem('emilie-app-sync:v1:'+tripKey+':'+service,'1');for(const service of state.managed)localStorage.setItem('emilie-app-managed:v1:'+tripKey+':'+service,'1');localStorage.setItem('emilie-app-sync:v1:'+tripKey,JSON.stringify([...state.active]));}catch{}
   if((contentActivated||registryActivated)&&typeof activeTrip!=='undefined'&&activeTrip?.key===tripKey&&managedContentState(tripKey).views.has(scheduleDraftContext()?.base)){if(registryActivated)hideRegistryAuthority();if(view!=='expenses')managedContentNotice();queueMicrotask(()=>{managedContentBootJob=mountManagedContent(scheduleDraftContext().base,tripKey);});}
- }catch(error){state.error=true;state.legacy404=false;state.verified=null;if(typeof activeTrip!=='undefined'&&activeTrip?.key===tripKey&&(error.message==='sync_denied'||registryView?.registryAuthority==='legacy')){if(error.message==='sync_denied')managedContentState(tripKey).views.delete(scheduleDraftContext().base);hideRegistryAuthority();if(view!=='expenses')managedContentNotice(true);}}finally{state.checked=Date.now();}return state;})();const job=state.job;job.finally(()=>{if(state.job===job)state.job=null;});return job;
+ }catch(error){state.error=true;state.legacy404=false;state.verified=null;state.schedule=null;if(typeof activeTrip!=='undefined'&&activeTrip?.key===tripKey&&(error.message==='sync_denied'||registryView?.registryAuthority==='legacy')){if(error.message==='sync_denied')managedContentState(tripKey).views.delete(scheduleDraftContext().base);hideRegistryAuthority();if(view!=='expenses')managedContentNotice(true);}}finally{state.checked=Date.now();}return state;})();const job=state.job;job.finally(()=>{if(state.job===job)state.job=null;});return job;
 }
 function appSyncEndpoint(tripKey,service,legacy){const state=appSyncState(tripKey);return state.active.has(service)||state.error||!state.verified&&!state.legacy404?appSyncRoute(tripKey,service):legacy||'';}
 function appManagedEndpoint(tripKey,service){return appSyncState(tripKey).managed.has(service)?location.origin+(['registry','rates'].includes(service)?'/api/'+service:'/api/trips/'+encodeURIComponent(tripKey)+'/'+service):'';}
@@ -2739,6 +2810,7 @@ async function prepareManagedContent(raw,tripKey,{force=false}={}){
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
   const previous=state.views.get(raw);
   if(previous&&previous.authority===entry.authority&&Boolean(previous.fullRuntime)===Boolean(entry.fullRuntime)&&previous.runtimeIdentity===entry.runtimeIdentity&&previous.revision===entry.revision&&previous.version===entry.version&&previous.registryRevision===entry.registryRevision&&previous.registryIdentity===entry.registryIdentity&&previous.quizCatalogDigest===entry.quizCatalogDigest)entry={...entry,data:previous.data};
+  if(entry.fullRuntime)completeNativeScheduleDraftSync(scheduleDraftContext(),entry);
   state.views.set(raw,entry);state.stale=entry.stale;state.error=false;return entry;
  }catch{
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
@@ -2755,7 +2827,7 @@ function flushManagedContent(){
  const {raw,tripKey,entry}=pending,draft=scheduleDraftContext();
  if(activeTrip.key!==tripKey||draft?.base!==raw||managedContentState(tripKey).views.get(raw)!==entry){managedContentPending=null;return;}
  try{if(managedContentViewBase(raw)!==entry.data){managedContentPending=null;return;}}catch{managedContentPending=null;if(view!=='expenses')managedContentNotice(true);return;}
- if(managedContentDisplay?.raw===raw&&managedContentDisplay.data===entry.data&&managedContentAdoptedBase(raw)){managedContentPending=null;return;}
+ if(managedContentDisplay?.raw===raw&&managedContentDisplay.data===entry.data&&managedContentAdoptedBase(raw)&&!draft.nativeNeedsRender){managedContentPending=null;updateScheduleDraftStatus();return;}
  if(managedContentInteractionHeld())return;
  const old=tripData,oldTrip=trip,oldDisplay=managedContentDisplay,date=trip[selectedDay]?.date,oldSelected=selectedDay,scroll=window.scrollY,oldRegistry=registryView,oldActiveTrip=activeTrip;
  const opened=new Set([...panel.querySelectorAll('details[open]')].map(managedContentDisclosureKey));
@@ -2763,7 +2835,7 @@ function flushManagedContent(){
   tripData=projectScheduleDrafts(entry.data,draft.operations,draft.slots);trip=tripData.days;selectedDay=Math.max(0,trip.findIndex(day=>day.date===date));adoptManagedDirectory(entry);
   if(view==='day')show(selectedDay);else if(view==='bookings')bookings(false);else if(view==='about')about();else if(view==='expenses')expenses();else overview();
   panel.querySelectorAll('details').forEach(node=>{if(opened.has(managedContentDisclosureKey(node)))node.open=true;});window.scrollTo(0,scroll??0);
-  managedContentDisplay={raw,data:entry.data,entry};managedContentPending=null;updateScheduleDraftStatus();
+  managedContentDisplay={raw,data:entry.data,entry};managedContentPending=null;draft.nativeNeedsRender=false;updateScheduleDraftStatus();
   document.querySelector('.bottom-nav').hidden=false;document.getElementById('itinerary-fallback').hidden=true;
   // The first mount already verified discovery, runtime and Registry. Start
   // ancillary reads without forcing that complete startup sequence again.
@@ -3065,9 +3137,10 @@ function scheduleStopActions(stop,date,{traffic=false}={}){
  if([stop.guide?.bookingInfo?.status].flat().some(value=>/^(confirmed(?:_paid|_unpaid)?|booked|prepaid|paid|已预订|已確認|已确认|已付款)$/i.test(value??'')))return '';
  const meal=Boolean(stop.meal)||/food|meal|lunch|dinner|用餐|餐饮|餐飲|午餐|晚餐/i.test(types),attraction=!meal&&/attraction|visit|sightseeing|shopping|optional alternative|备选方案|景点|景點|参观|參觀|游览|遊覽|观光|觀光|购物|購物/i.test(types),rest=!meal&&!attraction&&/(?:^|\s)(rest|休息)(?:$|\s)/i.test(types);
  if(!meal&&!attraction&&!rest||stop.scheduleState?.skipped&&!attraction)return '';
- const unavailable=appManagedEndpoint(activeTrip.key,'runtime')?local('Itinerary editing is temporarily unavailable; saved drafts are kept.','行程编辑暂不可用，已有草稿已保留。'):!scheduleDateSupported(scheduleStopDate(id,date))?local('Editing is unavailable for this day.','此日期暂不可编辑。'):!scheduleEditorUrl(id,'time')?local('Itinerary editing is unavailable.','行程编辑暂不可用。'):'';
+ const native=Boolean(appManagedEndpoint(activeTrip.key,'runtime'));
+ const unavailable=native?(typeof nativeScheduleContext==='function'&&nativeScheduleContext()?'':local('Itinerary editing is temporarily unavailable; saved drafts are kept.','行程编辑暂不可用，已有草稿已保留。')):!scheduleDateSupported(scheduleStopDate(id,date))?local('Editing is unavailable for this day.','此日期暂不可编辑。'):!scheduleEditorUrl(id,'time')?local('Itinerary editing is unavailable.','行程编辑暂不可用。'):'';
  if(unavailable&&!attraction)return '';
- const link=(intent,label,icon)=>{const name=label+' · '+text(stop.title??local('Food choices','美食选择'))+(unavailable?' · '+unavailable:'');return '<button type="button" class="schedule-stop-action'+(intent==='restore'?' schedule-revert':'')+'" data-schedule-stop="'+esc(id)+'" data-schedule-intent="'+intent+'"'+(unavailable?' disabled data-schedule-unavailable="true"':'')+' title="'+esc(name)+'" aria-label="'+esc(name)+'"'+(intent==='time'?' aria-haspopup="dialog"':'')+'>'+(icon?lineIcon(icon):esc(label))+'</button>';};
+ const link=(intent,label,icon)=>{const blocked=unavailable||(native&&(typeof nativeScheduleActionAvailable!=='function'||!nativeScheduleActionAvailable(id,intent))?local('This action is not available yet. Saved drafts are kept.','此操作暂不可用，已有草稿已保留。'):'');const name=label+' · '+text(stop.title??local('Food choices','美食选择'))+(blocked?' · '+blocked:'');return '<button type="button" class="schedule-stop-action'+(intent==='restore'?' schedule-revert':'')+'" data-schedule-stop="'+esc(id)+'" data-schedule-intent="'+intent+'"'+(native?' data-schedule-label="'+esc(label+' · '+text(stop.title??local('Food choices','美食选择')))+'"':'')+(blocked?' disabled data-schedule-unavailable="true"':'')+' title="'+esc(name)+'" aria-label="'+esc(name)+'"'+(intent==='time'?' aria-haspopup="dialog"':'')+'>'+(icon?lineIcon(icon):esc(label))+'</button>';};
  const actions=stop.scheduleState?.skipped?link('restore',local('Revert skip','撤销跳过'),'revert')+link('time',local('Add to day at another time','选择时间加入当天'),'edit'):link('time',meal||rest?local('Change time','调整时间'):local('Change day or time','调整日期或时间'),'edit')+(attraction?link('skip',local('Skip for everyone','全组跳过'),'close'):'');
  const visible=traffic&&attraction?(stop.scheduleState?.skipped?link('restore',local('Revert skip','撤销跳过'),'revert'):link('skip',local('Skip for everyone','全组跳过'),'close'))+link('time',stop.scheduleState?.skipped?local('Add to day at another time','选择时间加入当天'):local('Change day or time','调整日期或时间'),'edit'):actions;
  return '<div class="schedule-stop-tools" data-schedule-tools="'+(stop.scheduleState?.skipped?'restore':attraction?'attraction':'time')+'">'+visible+'</div>';
