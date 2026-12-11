@@ -123,7 +123,7 @@ function semantic(state){
  if(steps.index>=0){const value=copy(steps.value);delete value.perStopByDate;remaining[steps.index][12]=JSON.stringify(value);}
  // Pad source rows equivalently: the Sheets API omits trailing empty cells.
  for(const row of remaining)while(row.length&&row.at(-1)==='')row.pop();
- return {remaining,optional,steps:steps.entries.map(({id,entry})=>{const value=copy(entry);delete value.sourceId;delete value.sourceOrder;return {id,value};}).sort((a,b)=>a.id.localeCompare(b.id)),days:state.imported.days.map(day=>({date:day.date,dayNumber:day.dayNumber,title:day.title,titleZh:day.titleZh,summary:day.summary,summaryZh:day.summaryZh,lodging:day.lodging,recommendation:day.recommendation??null})),
+ return {remaining,optional,steps:steps.entries.map(({id,entry,date})=>{const value=copy(entry),protectedDate=state.scope.protectedDates.includes(date);if(!protectedDate){delete value.sourceId;delete value.sourceOrder;}return {id,...(protectedDate?{date}:{}),value};}).sort((a,b)=>a.id.localeCompare(b.id)),days:state.imported.days.map(day=>({date:day.date,dayNumber:day.dayNumber,title:day.title,titleZh:day.titleZh,summary:day.summary,summaryZh:day.summaryZh,lodging:day.lodging,recommendation:day.recommendation??null})),
   stops:state.records.filter(record=>!record.separateDinner).map(record=>({id:record.id,origin:record.origin,raw:record.splitPart||record.journeyMeal?[]:stopColumns.filter(column=>![6,28].includes(column)).map(column=>literal(record.row,column)),overlay:overlayCore(record.overlay)})).sort((a,b)=>a.id.localeCompare(b.id))};
 }
 function factory(trip,policy=false,now=Date.now()){
@@ -170,7 +170,10 @@ function factory(trip,policy=false,now=Date.now()){
    const estimates=stepBindings(state);
    if(estimates.value?.perStopByDate){
     const grouped=Object.fromEntries(Object.keys(estimates.value.perStopByDate).map(date=>[date,[]]));
-    for(const {id,entry}of estimates.entries){const target=targets.get(id);assert.ok(target,'Step estimate lost its retained source');if(!grouped[target.date])grouped[target.date]=[];grouped[target.date].push({...entry,sourceId:id,...(entry.sourceOrder===undefined?{}:{sourceOrder:target.order})});}
+    for(const {id,entry,date}of estimates.entries){
+     if(state.scope.protectedDates.includes(date)){grouped[date].push(copy(entry));continue;}
+     const target=targets.get(id);assert.ok(target,'Step estimate lost its retained source');if(!grouped[target.date])grouped[target.date]=[];grouped[target.date].push({...entry,sourceId:id,...(entry.sourceOrder===undefined?{}:{sourceOrder:target.order})});
+    }
     estimates.value.perStopByDate=grouped;next[estimates.index][12]=JSON.stringify(estimates.value);
    }
    const optional=optionalBindings(state);

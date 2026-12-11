@@ -28,4 +28,23 @@ for(const mutate of [
 ]){const forged=clone(moved),row=forged.find(row=>row[11]==='estimatedSteps'),value=JSON.parse(row[12]);mutate(value);row[12]=JSON.stringify(value);assert.throws(()=>adapter.validate(moved,forged),/immutable|source content/,'Rebinding authority never permits estimate or prose changes');}
 const missingOptional=clone(moved),target=missingOptional.find(row=>row[11]==='route '+other.date),targetRoute=JSON.parse(target[12]);targetRoute.walkingPlan.optionalSourceOrders=[];target[12]=JSON.stringify(targetRoute);assert.throws(()=>adapter.validate(moved,missingOptional),/immutable|source content/,'Optional estimate membership cannot be silently removed');
 assert.deepEqual(rows,frozen,'Binding preparation does not mutate the source');
+
+// A bounded scope must not canonicalize stale aliases on retained read-only days.
+const scoped=clone(rows),scopedRuleRow=scoped.find(row=>row[11]==='itineraryRules'),scopedRules=JSON.parse(scopedRuleRow[12]);
+const supportedIds=new Set(source(scoped).days.find(day=>day.date===first.date).stops.map(stop=>stop.id));
+scopedRules.schedulingScope={v:2,supportedDates:[first.date]};scopedRules.scheduling.days=scopedRules.scheduling.days.filter(day=>day.date===first.date);
+scopedRules.scheduling.stops=scopedRules.scheduling.stops.filter(stop=>supportedIds.has(stop.id)).map(stop=>({...stop,windows:stop.windows.filter(window=>window.date===first.date)}));
+const supportedPoints=new Set([...supportedIds,...scopedRules.scheduling.days.flatMap(day=>[day.startPoint,day.endPoint])]);
+scopedRules.scheduling.links=scopedRules.scheduling.links.filter(link=>link.date===first.date&&supportedPoints.has(link.from)&&supportedPoints.has(link.to));scopedRules.schedulingRoutes=scopedRules.schedulingRoutes.filter(route=>route.date===first.date&&supportedPoints.has(route.from)&&supportedPoints.has(route.to));scopedRuleRow[12]=JSON.stringify(scopedRules);
+const scopedEstimateRow=scoped.find(row=>row[11]==='estimatedSteps'),scopedEstimates=JSON.parse(scopedEstimateRow[12]);
+scopedEstimates.perStopByDate[other.date]=[{sourceId:other.id,sourceOrder:2,steps:890},{sourceOrder:2,steps:777}];scopedEstimateRow[12]=JSON.stringify(scopedEstimates);
+const scopedSkipped=apply(scoped,[{id:first.id,kind:'skip'}]),scopedRestored=apply(scopedSkipped,[{id:first.id,kind:'restore'}]);
+for(const prepared of [scopedSkipped,scopedRestored]){
+ const value=section(prepared);assert.equal(JSON.stringify(value.perStopByDate[other.date]),JSON.stringify(scopedEstimates.perStopByDate[other.date]),'Protected explicit stale alias and order-only entry remain byteexact');
+ for(const field of ['byDate','baselineStopCountByDate','method'])assert.deepEqual(value[field],scopedEstimates[field],'Historic totals/date arrays/advice remain untouched');
+ const bound=value.perStopByDate[first.date].find(entry=>entry.sourceId===first.id),day=source(prepared).days.find(day=>day.date===first.date);assert.equal(bound.sourceOrder,day.stops.findIndex(stop=>stop.id===first.id)+1,'Supported-day skip/restore bindings still follow current order');assert.equal(bound.steps,1234);
+}
+const forgedProtected=clone(scopedSkipped),forgedEstimateRow=forgedProtected.find(row=>row[11]==='estimatedSteps'),forgedEstimate=JSON.parse(forgedEstimateRow[12]);forgedEstimate.perStopByDate[other.date][0].sourceOrder=1;forgedEstimateRow[12]=JSON.stringify(forgedEstimate);
+assert.throws(()=>adapter.validate(scopedSkipped,forgedProtected),/immutable|source content/,'Validation also rejects protected alias canonicalization');
+
 console.log('Flexible step bindings passed: stable-ID cross-day estimates and optional membership, order-only identity recovery, preserved amounts/parallel metadata/historic aggregates, skip/restore/Undo and immutable-content guards.');
