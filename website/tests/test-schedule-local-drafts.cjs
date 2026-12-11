@@ -148,7 +148,9 @@ async function harness({lang='en',theme='light',storage=new Map(),data=publicFix
   const original=JSON.stringify(data),h=await harness({lang,theme,data});try{
    await h.feedReply();h.ev('show(trip.length-1)');const panel=h.d.getElementById('itinerary');
    assert.equal(panel.querySelector('.hotel-booking'),null,'Checkout metadata does not append a legacy standalone hotel card');assert.equal(panel.querySelector('.hotel-endpoint'),null,'No overnight stay is invented');
-   assert.match(panel.textContent,lang==='en'?/Hotel check-out.*Airport/:/酒店退房.*机场/,'Actual checkout/airport journey remains');
+   const departure=panel.querySelector('.journey-group');
+   assert.match(departure.querySelector('summary').textContent,lang==='en'?/Example Hotel.*Airport/:/示例酒店.*机场/,'Departure header identifies the prepared hotel and airport');
+   assert.ok(departure.querySelector('a[href="https://example.org/airport"]'),'Actual checkout/airport journey retains its prepared map');
    assert.equal(JSON.stringify(data),original,'Booking dates and hotel source records remain unchanged');assert.deepEqual(h.errors,[]);
   }finally{h.close();}
  }
