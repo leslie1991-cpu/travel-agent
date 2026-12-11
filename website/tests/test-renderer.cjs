@@ -1167,6 +1167,29 @@ for(const missingMap of [undefined,'']){
  console.log('Absent/blank journey maps render compact bilingual missing markers across trips, stages and references, without placeholder links.');
 }
 
+// Unknown prepared travel keeps genuine source absence and explicit shared markers.
+for(const missingKeys of [['mode'],['duration'],['mode','duration']]){
+ const leg={from:['Example Temple','示例寺庙'],to:['Example Waterfront','示例海滨'],mode:['Walk','步行'],duration:['~10 min','约10分钟'],note:['The connecting route needs checking.','接驳路线待核实。']};
+ for(const key of missingKeys)delete leg[key];
+ const known={from:leg.to,to:['Example Hotel','示例酒店'],mode:['Taxi','出租车'],duration:['~15 min','约15分钟'],map:'https://uri.amap.com/search?keyword=ExampleHotel'};
+ const single={id:'unknown-travel',placement:'start',title:['Example Temple → Example Waterfront','示例寺庙 → 示例海滨'],legs:[leg]};
+ const staged={...single,title:['Example Temple → Example Waterfront → Example Hotel','示例寺庙 → 示例海滨 → 示例酒店'],legs:[leg,known]};
+ const grouped={...staged,title:['Return journey','返程']},before=JSON.stringify([single,staged,grouped]);
+ const functions=['mapsButton','journeyGroups','journeyMap','journeyReferenceLabel','lineIcon','timelineMarker','timelineIcon','readableParagraph','externalUrl','formatTimes'];
+ for(const language of ['en','zh-Hans'])for(const trip of ['japan','china','penang7']){
+  const ctx=renderer(functions,{activeTrip:{key:trip}},language);
+  for(const group of [single,staged,grouped]){
+   const out=ctx.journeyGroups({journey:[group],scheduleAdjusted:true},'start');
+   for(const [key,label]of [['mode',language==='en'?'Transport · Missing':'交通方式 · 缺失'],['duration',language==='en'?'Duration · Missing':'用时 · 缺失']])assert.equal(out.split(label).length-1,missingKeys.includes(key)?1:0,'Every genuinely absent field has one labelled marker');
+   assert.equal(out.split(language==='en'?'Map · Missing':'地图 · 缺失').length-1,1);
+   assert.match(out,/class="flight-missing"/);assert.doesNotMatch(out,/<strong>\s*<\/strong>|href=["'](?:#|undefined|null)["']/);
+   assert.ok(out.includes(leg.note[language==='en'?0:1]),'The concrete source explanation remains visible in the disclosure');
+   if(group!==single){assert.ok(out.includes(known.map),'Known map references survive');assert.ok(out.includes(known.duration[language==='en'?0:1]),'Known travel details stay intact');}
+  }
+ }
+ assert.equal(JSON.stringify([single,staged,grouped]),before,'Missing UI markers never populate the source');
+}
+
 function checkDatePaging() {
   for (const language of ['en', 'zh-Hans']) {
     const buttons = [];
