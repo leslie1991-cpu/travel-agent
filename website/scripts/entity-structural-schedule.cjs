@@ -34,7 +34,11 @@ function choices(envelope,id,minutes,options){
  const result=require('./schedule-flex-choices.cjs').choices(value.source.rows,envelope.trip,id,minutes,options);
  return {...result,sourceRevision:value.current.sourceRevision};
 }
-function plan(envelope,request,options){
+function ownedPlan(plan){
+ const value=clone(plan),freeze=item=>{if(item&&typeof item==='object'){Object.values(item).forEach(freeze);Object.freeze(item);}return item;};
+ return freeze(value);
+}
+function planInternal(envelope,request,options,includePlans){
  assert.ok(request&&Object.keys(request).sort().join()==='before,operations,v'&&request.v===1,'Invalid structural scheduling request');
  const value=load(envelope,options);assert.equal(request.before,value.current.sourceRevision,'Source changed; reload before planning');
  const proposed=value.adapter.prepare(value.source.rows,request.operations),nextRows=transactions.patch(value.source.rows,proposed.writes);
@@ -87,10 +91,15 @@ function plan(envelope,request,options){
  // other source content remain covered by the adapter and full reconstruction.
  const comparison=compareItineraries(flexible.preservationSource({source:value.current.source.tripSource}),flexible.preservationSource({source:after.source.tripSource}));enforcePreservation(comparison);
  const changedTables=Object.keys(prepared.tables).filter(name=>digest(prepared.tables[name])!==digest(envelope.tabs[name]));
- return {v:1,trip:envelope.trip,mode:'compact_structural_candidate',writesEnabled:false,candidate,physical:packed.sheets,
+ const planned={v:1,trip:envelope.trip,mode:'compact_structural_candidate',writesEnabled:false,candidate,physical:packed.sheets,
   transition:{beforeSourceRevision:value.current.sourceRevision,afterSourceRevision:after.sourceRevision,beforeManifest:envelope.manifestDigest,afterManifest:candidate.manifestDigest,beforeDigest:digest(value.current.source.tripSource),afterDigest:digest(after.source.tripSource)},
   changedTables,comparison,requirements:['Authenticated coordinated structural writer and exact source/layout history','Reviewed feed/result-reader source-pin transition','Fresh physical/formula checks, atomic commit, read-back and Undo','Verified real source constraints and Google/browser activation']};
+ // Only this invocation's validated physical compilations supply inverse-plan
+ // evidence. Keep caller models/proofs out, and return no compiler/row aliases.
+ return includePlans?{planned,beforePlan:ownedPlan(value.adapter.describe(value.source.rows).plan),afterPlan:ownedPlan(value.adapter.describe(rebuilt.rows).plan)}:planned;
 }
+function plan(envelope,request,options){return planInternal(envelope,request,options,false);}
+function planWithPlans(envelope,request,options){return planInternal(envelope,request,options,true);}
 function verify(before,request,candidate,options){
  // A caller-supplied candidate, digest or approval flag cannot establish its
  // own validity. Recompute from the independently trusted exact prior source.
@@ -99,4 +108,4 @@ function verify(before,request,candidate,options){
  assert.equal(candidate.manifestDigest,expected.transition.afterManifest,'Structural candidate layout changed');
  return {trip:expected.trip,transition:expected.transition,changedTables:expected.changedTables};
 }
-module.exports={describe,describeWithNoopValidation,choices,plan,verify};
+module.exports={describe,describeWithNoopValidation,choices,plan,planWithPlans,verify};

@@ -68,7 +68,7 @@ function prepare(envelope,request,actor,history=[],options={}){
   for(const guard of original.guards)assert.equal(digest(envelope.tabs[guard.table]),guard.after,'Newer changes in an affected table prevent Undo');
   ops=original.inverse;
  }
- const planning={v:1,before:request.before,operations:clone(ops)},planned=planner.plan(envelope,planning,options),before=planner.describe(envelope,options),after=planner.describe(planned.candidate,options);
+ const planning={v:1,before:request.before,operations:clone(ops)},prepared=planner.planWithPlans(envelope,planning,options),planned=prepared.planned,before={plan:prepared.beforePlan},after={plan:prepared.afterPlan};
  assert.ok(planned.changedTables.length,'No structural changes');
  const body={v:2,kind:'structural-schedule',id:request.attempt,trip:request.trip,actor,requestHash:digest({request,actor}),createdAt:new Date(options.now??Date.now()).toISOString(),request:clone(request),operations:clone(ops),inverse:inverse(before,after,ops),undoOf:request.action.kind==='undo'?request.action.transaction:'',transition:planned.transition,guards:planned.changedTables.map(table=>({table,after:digest(planned.candidate.tabs[table])}))};
  const record={...body,state:'prepared',proof:digest(body)};validRecord(record);return {record,candidate:planned.candidate,planning,beforePlan:ownedPlan(before.plan),afterPlan:ownedPlan(after.plan)};

@@ -6,6 +6,20 @@ const stages=Object.fromEntries(Object.keys(reader.readManifest(base.e.manifestT
 const prepared=reader.prepare(rows,'example',stages),packed=compact.pack(prepared.tables),manifest={...prepared.manifest,physical:packed.physical},e={...base.e,manifestDigest:digest(manifest),manifestTable:reader.manifestTable(manifest),tabs:prepared.tables};
 const options={now,publicFlightDetails:true},original=feed.read(e,options),model=planner.describe(e,options),first=model.plan[0],other=model.plan[3],frozen=structuredClone(e);
 const apply=(source,operations)=>planner.plan(source,{v:1,before:feed.read(source,options).sourceRevision,operations},options);
+{
+ const request={v:1,before:original.sourceRevision,operations:[{id:first.id,kind:'skip'}]},compile=reader.compile;
+ const measured=run=>{let count=0;reader.compile=(...args)=>{count++;return compile(...args);};try{return {value:run(),count};}finally{reader.compile=compile;}};
+ const retained=structuredClone(e),current=measured(()=>planner.planWithPlans(e,request,{...options,compiled:{rows:[]},beforePlan:[],afterPlan:[]}));
+ const baseline=measured(()=>{const planned=planner.plan(e,request,options);return {planned,beforePlan:planner.describe(e,options).plan,afterPlan:planner.describe(planned.candidate,options).plan};});
+ assert.deepEqual(current.value,baseline.value);assert.equal(JSON.stringify(current.value.planned),JSON.stringify(baseline.value.planned),'Legacy proposal bytes and public output shape stay exact');
+ assert.equal(current.count,2);assert.equal(baseline.count,4,'Only the two repeated description compilations are removed');
+ for(const plan of [current.value.beforePlan,current.value.afterPlan]){assert.ok(Object.isFrozen(plan));assert.ok(plan.every(Object.isFrozen));}
+ const before=structuredClone(current.value.beforePlan),after=structuredClone(current.value.afterPlan);
+ current.value.planned.candidate.tabs.Plan[1][current.value.planned.candidate.tabs.Plan[0].indexOf('Note')]='Mutated returned candidate';
+ assert.deepEqual(current.value.beforePlan,before);assert.deepEqual(current.value.afterPlan,after);assert.deepEqual(e,retained);
+ assert.throws(()=>planner.verify(e,request,current.value.planned.candidate,options),/differs from|Invalid|Unknown/,'Owned plan output never replaces independent candidate verification');
+ assert.throws(()=>planner.planWithPlans(e,{...request,before:'0'.repeat(64)},options),/Source changed/);
+}
 for(const operations of [[{id:first.id,kind:'skip'}],[{id:first.id,kind:'time',date:other.date,start:'15:00',minutes:60}],[{id:first.id,kind:'time',date:first.date,start:'15:00',minutes:60}]]){
  const result=apply(e,operations),next=feed.read(result.candidate,options);
  assert.equal(result.writesEnabled,false);assert.equal(result.writes,undefined,'A structural candidate cannot masquerade as an applied transaction');assert.notEqual(result.transition.beforeManifest,result.transition.afterManifest);assert.ok(result.changedTables.includes('Plan')||result.changedTables.includes('Card State'));

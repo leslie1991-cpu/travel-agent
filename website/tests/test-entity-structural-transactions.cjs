@@ -12,6 +12,46 @@ function harness(){
 let sequence=0;
 const request=(h,operations)=>({v:1,trip:'example',attempt:'synthetic-structural-'+String(++sequence).padStart(6,'0'),before:feed.read(h.state.source,options).sourceRevision,action:{kind:'apply',operations}});
 const move={id:first.id,kind:'time',date:other.date,start:'15:00',minutes:60};
+// Simulate the original transaction preparation's fresh descriptions, keeping
+// every production entry point and record constructor identical for comparison.
+function equivalentPreparation(envelope,r,history=[],settings=options){
+ const helper=planner.planWithPlans,compile=reader.compile,retained=clone(envelope);
+ const measured=run=>{let count=0;reader.compile=(...args)=>{count++;return compile(...args);};try{return {value:run(),count};}finally{reader.compile=compile;}};
+ const current=measured(()=>tx.prepare(envelope,r,actor,history,settings));
+ planner.planWithPlans=(source,planning,opts)=>{const planned=planner.plan(source,planning,opts);return {planned,beforePlan:planner.describe(source,opts).plan,afterPlan:planner.describe(planned.candidate,opts).plan};};
+ let baseline;try{baseline=measured(()=>tx.prepare(envelope,r,actor,history,settings));}finally{planner.planWithPlans=helper;}
+ assert.deepEqual(current.value,baseline.value);assert.equal(JSON.stringify(current.value),JSON.stringify(baseline.value),'Record/proof/inverse/proposal bytes are unchanged');
+ assert.equal(baseline.count-current.count,2,'Preparation removes exactly two description compilations');
+ assert.deepEqual(envelope,retained);return current.value;
+}
+{
+ const h=harness(),skip=request(h,[{id:first.id,kind:'skip'}]),skipped=equivalentPreparation(h.state.source,skip);
+ assert.equal(skipped.record.inverse[0].kind,'restore');
+ const restore={...skip,attempt:'synthetic-reuse-restore-0001',before:skipped.record.transition.afterSourceRevision,action:{kind:'apply',operations:[{id:first.id,kind:'restore'}]}};
+ equivalentPreparation(skipped.candidate,restore);
+ const moved=equivalentPreparation(original,request(h,[move]));
+ const history=[{...moved.record,state:'committed'}],undo={v:1,trip:'example',attempt:'synthetic-reuse-undo-00001',before:moved.record.transition.afterSourceRevision,action:{kind:'undo',transaction:moved.record.id}};
+ equivalentPreparation(moved.candidate,undo,history);
+ const unscheduled=equivalentPreparation(original,request(h,[{id:first.id,kind:'unschedule'}]));
+ equivalentPreparation(unscheduled.candidate,{...undo,attempt:'synthetic-reuse-untime-undo',before:unscheduled.record.transition.afterSourceRevision,action:{kind:'undo',transaction:unscheduled.record.id}},[{...unscheduled.record,state:'committed'}]);
+ const paths=Object.freeze([...new Set(Object.values(feed.read(original,options).data.images).map(image=>image.path).filter(path=>path.startsWith('/')))]),fs=require('node:fs'),exists=fs.existsSync;
+ fs.existsSync=()=>{throw Error('Filesystem asset lookup forbidden');};
+ try{equivalentPreparation(original,skip,[],{...options,storedAssetPaths:paths});}finally{fs.existsSync=exists;}
+}
+{
+ // Registry-derived portrait tails, recorded attendance and evaluated finance
+ // remain independent of itinerary changes, including portable compilation.
+ const projectedRows=clone(rows),overviewRow=projectedRows.find(row=>row[11]==='overview'),overview=JSON.parse(overviewRow[12]);
+ overview.participants=[{id:'relative-one',name:['Relative One','家人一']}];overviewRow[12]=JSON.stringify(overview);
+ const stages=Object.fromEntries(Object.keys(reader.readManifest(original.manifestTable).families).map(name=>[name,families[name].prepare(projectedRows,'example')])),p=reader.prepare(projectedRows,'example',stages),packed=compact.pack(p.tables),manifest={...p.manifest,physical:packed.physical,finance:{...p.manifest.finance,sourceTab:'Finance export',sourceCell:'A1'}};
+ p.tables.Participants[1][2]='attended';
+ const profiles=require('../scripts/registry-users.cjs'),sharedProfiles={Users:[profiles.headers.Users,['relative-one','Relative One','家人一','shared-portrait']],'Profile media':[profiles.headers['Profile media'],['shared-portrait','https://example.com/global.png','Family portrait','家人照片','Family','https://example.com/artwork']]};
+ const source={...original,manifestDigest:digest(manifest),manifestTable:reader.manifestTable(manifest),tabs:p.tables,sharedProfiles},publicBefore=feed.read(source,options).data,paths=Object.freeze([...new Set(Object.values(publicBefore.images).map(image=>image.path).filter(path=>path.startsWith('/')))]);
+ const r={v:1,trip:'example',attempt:'synthetic-reuse-projected-001',before:feed.read(source,options).sourceRevision,action:{kind:'apply',operations:[{id:first.id,kind:'skip'}]}},prepared=equivalentPreparation(source,r,[],{...options,storedAssetPaths:paths}),after=feed.read(prepared.candidate,options).data;
+ assert.deepEqual(prepared.candidate.tabs.Participants,source.tabs.Participants);assert.deepEqual(prepared.candidate.tabs.Media,source.tabs.Media);
+ assert.deepEqual(reader.readManifest(prepared.candidate.manifestTable).finance,manifest.finance);assert.deepEqual(after.sections.finances,publicBefore.sections.finances);
+ assert.equal(after.images['shared-portrait'].path,'https://example.com/global.png');
+}
 {
  const h=harness(),skip=request(h,[{id:first.id,kind:'skip'}]);tx.run(h.storage,skip,actor,options);const before=planner.describe(h.state.source,options).plan.find(stop=>stop.id===first.id);
  const untime=request(h,[{id:first.id,kind:'unschedule'}]);h.state.fail='after';assert.throws(()=>tx.run(h.storage,untime,actor,options),/outcome unknown/);h.state.fail='';
