@@ -16,7 +16,9 @@ source readiness: the typed service must independently validate current prepared
 constraints, trusted family actor, immutable base and operation, and coherent
 source/catalog authority. No profile selection, browser-supplied source packet,
 review hash or private owner token establishes scheduling permission. Normal
-runtime GETs and discovery remain read-only. Full time/day/reorder editing is
+runtime GETs and discovery remain read-only. The browser POST must carry its
+exact same-origin Origin header; missing/null/cross-origin requests are rejected.
+Full time/day/reorder editing is
 separate from this narrow skip/same-slot restore path. Route tests alone do not
 prove service activation, acknowledged saves or browser interaction.
 

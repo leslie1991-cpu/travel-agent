@@ -27,7 +27,7 @@ try{
  let response=await send();assert.equal(response.status,200);assert.equal(calls,1);
  assert.equal(last.trip,trip);assert.equal(last.db,db);assert.deepEqual(last.allowedIds,[id]);assert.deepEqual(last.enabledTrips,[trip]);assert.deepEqual(last.historicalTrips,[trip]);
  assert.equal(Object.hasOwn(last,'actor'),false);assert.equal(Object.hasOwn(last,'evidence'),false);
- for(const headers of [{Origin:'https://other.invalid'},{Origin:origin,'Sec-Fetch-Site':'cross-site'}])assert.equal((await send(undefined,{headers})).status,403);
+ for(const headers of [{},{Origin:'null'},{Origin:'https://other.invalid'},{Origin:origin,'Sec-Fetch-Site':'cross-site'}])assert.equal((await send(undefined,{headers})).status,403);
  assert.equal((await send(undefined,{method:'GET',body:undefined})).status,405);
  assert.equal((await send('/api/trips/'+trip+'/schedule?sql=private')).status,400);
  assert.equal((await send('/api/trips/'+trip+'/schedule#fragment')).status,400);

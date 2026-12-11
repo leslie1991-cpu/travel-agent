@@ -73,6 +73,7 @@ return async function handleRuntime(request,env){
   const schedulePath=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/schedule$/);
   if(schedulePath){
    if(request.method!=='POST')return denied('method_not_allowed',405);
+   if(request.headers.get('origin')!==url.origin)return denied('same_origin_required',403);
    if(url.search||url.hash)return denied('invalid_request',400);
    const trip=schedulePath[1],policy=tripSchedulePolicy(env),capability=tripScheduleCapability(policy,trip,fullRuntime?.capability(trip).mode==='active');
    if(!capability)return denied('schedule_unavailable',404);
