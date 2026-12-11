@@ -1,6 +1,6 @@
 // Narrow read-only transport for the existing trip spending projection.
 const assert=require('node:assert/strict');
-const origin='https://go.emilie-travel.workers.dev';
+const origin='https://go.liftnest.workers.dev';
 function endpoint(trip){assert.match(trip,/^[a-z][a-z0-9-]{0,79}$/,'Invalid finance trip');return origin+'/api/trips/'+trip+'/finance';}
 function project(value,trip){
  endpoint(trip);

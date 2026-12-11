@@ -1,7 +1,7 @@
 // Optional owner-configured read authority. This file installs/writes nothing.
 // Display profiles never authenticate a caller or grant editor permissions.
 var TableRegistryAuthority_=(function(){
- const base='https://go.emilie-travel.workers.dev/api/internal/registry',limit=1048576;
+ const base='https://go.liftnest.workers.dev/api/internal/registry',limit=1048576;
  const tripKeys=['code','name','nameZh','start','end','spreadsheet','filename','key','flag','timezone','month','recordType','status','websiteState'];
  const publicKeys=tripKeys.filter(key=>key!=='spreadsheet');
  const routeKeys=['sourceFormat','workbook','registry','manifestSheet','tablePrefix','manifestDigest','finance'];

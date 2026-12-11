@@ -1,7 +1,7 @@
 // Authenticated owner package only. Never bundle into family/feed/result apps.
 // The existing newTripAdmin_ identity check runs on both sides of every RPC.
 var NewTripAuthority_=(function(){
- const base='https://go.emilie-travel.workers.dev/api/internal/registry/owner/',limit=1048576;
+ const base='https://go.liftnest.workers.dev/api/internal/registry/owner/',limit=1048576;
  const tripKeys=['code','name','nameZh','start','end','spreadsheet','filename','key','flag','timezone','month','recordType','status','websiteState'];
  const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===keys.slice().sort().join();
  const check=(ok,code='new_trip_authority_invalid')=>{if(!ok)throw Error(code);};

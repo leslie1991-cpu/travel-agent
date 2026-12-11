@@ -17,7 +17,7 @@ function tableConfig_(trip){
 function entityRange_(name,range){return "'"+name.replace(/'/g,"''")+"'"+(range?'!'+range:'');}
 function tablePrismFinance_(trip){
  if(typeof trip!=='string'||!/^[a-z][a-z0-9-]{0,79}$/.test(trip))throw Error('table_finance_invalid');
- const response=UrlFetchApp.fetch('https://go.emilie-travel.workers.dev/api/trips/'+trip+'/finance',{method:'get',followRedirects:false,muteHttpExceptions:true,headers:{Accept:'application/json'}});
+ const response=UrlFetchApp.fetch('https://go.liftnest.workers.dev/api/trips/'+trip+'/finance',{method:'get',followRedirects:false,muteHttpExceptions:true,headers:{Accept:'application/json'}});
  if(response.getResponseCode()!==200)throw Error('table_finance_unavailable');
  const raw=response.getContentText();if(raw.length>65536)throw Error('table_finance_invalid');let value;try{value=JSON.parse(raw);}catch{throw Error('table_finance_invalid');}
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).sort().join()!=='byCategory,currency,ok,revision,trip,v'||value.v!==1||value.ok!==true||value.trip!==trip||value.currency!=='SGD'||!Number.isSafeInteger(value.revision)||value.revision<0)throw Error('table_finance_invalid');

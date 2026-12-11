@@ -4,7 +4,7 @@ const clientPath=require.resolve('../scripts/registry-source-client.cjs'),load=M
 let eagerHttps=0;
 try{Module._load=function(name,...rest){if(name==='node:https'){eagerHttps++;throw Error('eager HTTPS import');}return load.call(this,name,...rest);};delete require.cache[clientPath];require(clientPath);}finally{Module._load=load;}
 assert.equal(eagerHttps,0,'Bundled validators must not load a Node networking adapter at import time');
-const client=require(clientPath),secret='ab'.repeat(32),target='https://go.emilie-travel.workers.dev/api/internal/registry/catalog';
+const client=require(clientPath),secret='ab'.repeat(32),target='https://go.liftnest.workers.dev/api/internal/registry/catalog';
 const record={code:'EX',name:'Example',nameZh:'示例',start:'2099-01-01',end:'2099-01-02',filename:'',key:'example',flag:'',timezone:'UTC',month:'',recordType:'trip',status:'Upcoming',websiteState:'Sheet linked'};
 const catalog={v:1,ok:true,mode:'active',revision:1,trips:[record]};
 let passed=0;const test=async(name,fn)=>{await fn();passed++;};

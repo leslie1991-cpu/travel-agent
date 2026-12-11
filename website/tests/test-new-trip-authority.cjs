@@ -10,7 +10,7 @@ function fixture(){
 }
 test('canonical owner context uses fixed HTTPS and separate token; no Registry Sheet reads',()=>{
  const h=fixture(),value=h.api.context(1);assert.equal(value.authority,'d1');assert.deepEqual(JSON.parse(JSON.stringify(value.records)),snapshot.projection.trips);assert.equal(h.requests.length,1);
- const {url,options}=h.requests[0];assert.equal(url,'https://go.emilie-travel.workers.dev/api/internal/registry/owner/new-trip-context');assert.equal(options.headers.Authorization,'Bearer '+token);assert.equal(options.followRedirects,false);assert.equal(options.method,'get');assert.equal(options.payload,undefined);
+ const {url,options}=h.requests[0];assert.equal(url,'https://go.liftnest.workers.dev/api/internal/registry/owner/new-trip-context');assert.equal(options.headers.Authorization,'Bearer '+token);assert.equal(options.followRedirects,false);assert.equal(options.method,'get');assert.equal(options.payload,undefined);
 });
 test('owner identity/config checked before request and rechecked after response',()=>{
  for(const change of [h=>h.state.denied=true,h=>h.props.delete('REGISTRY_OWNER_TOKEN'),h=>h.props.set('TABLE_REGISTRY_AUTHORITY','invalid')]){const h=fixture();change(h);assert.throws(()=>h.api.context());assert.equal(h.requests.length,0);}

@@ -1,7 +1,7 @@
 // Real Apps Script source in a VM with read-only stubs; no Google installation.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{test}=require('node:test');
 const code=fs.readFileSync(require.resolve('../table-feed/RegistryAuthority.gs'),'utf8');require('../scripts/apps-script-syntax.cjs').check(code,'RegistryAuthority.gs');
-const secret='0123456789abcdef'.repeat(4),copy=v=>JSON.parse(JSON.stringify(v)),base='https://go.emilie-travel.workers.dev/api/internal/registry';
+const secret='0123456789abcdef'.repeat(4),copy=v=>JSON.parse(JSON.stringify(v)),base='https://go.liftnest.workers.dev/api/internal/registry';
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store',Vary:'Authorization','X-Content-Type-Options':'nosniff'};
 const record=(key='example',patch={})=>({code:key.toUpperCase(),name:key,nameZh:'测试 '+key,start:'2099-01-01',end:'2099-01-02',spreadsheet:'synthetic_book_'+key,filename:'',key,flag:'',timezone:'Asia/Singapore',month:'',recordType:'trip',status:'Upcoming',websiteState:'Sheet linked',...patch});
 const publicRecord=value=>Object.fromEntries(Object.entries(value).filter(([key])=>key!=='spreadsheet'));

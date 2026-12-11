@@ -14,7 +14,7 @@ const snapshot={v:1,authority:'d1',registryId,revision,catalog,packets:{example:
 let calls=[],race=false,failed=false;
 async function fetchImpl(raw,request){
  const url=new URL(raw);calls.push(url.href);assert.equal(request.method??'GET','GET');
- if(url.origin==='https://go.emilie-travel.workers.dev'){
+ if(url.origin==='https://go.liftnest.workers.dev'){
   assert.equal(request.redirect,'error');
   assert.equal(request.headers.Authorization,'Bearer '+secret);assert.ok(!url.search);assert.equal(request.credentials,'omit');
   if(failed)return new Response('private token body must not be surfaced',{status:503});

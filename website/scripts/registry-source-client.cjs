@@ -2,7 +2,7 @@
 // snapshots contain only validated source projections, never authentication.
 const assert=require('node:assert/strict');
 const registry=require('./registry-trips.cjs'),profiles=require('./registry-users.cjs');
-const origin='https://go.emilie-travel.workers.dev',base=origin+'/api/internal/registry/';
+const origin='https://go.liftnest.workers.dev',base=origin+'/api/internal/registry/';
 const fields=['code','name','nameZh','start','end','spreadsheet','filename','key','flag','timezone','month','recordType','status','websiteState'];
 const publicFields=fields.filter(key=>key!=='spreadsheet');
 const exact=(v,keys)=>assert.ok(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join()===keys.slice().sort().join(),'Invalid D1 Registry fields');

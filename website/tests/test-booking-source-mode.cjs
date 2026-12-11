@@ -9,7 +9,7 @@ const feedText=fs.readFileSync(path.join(root,'table-feed/BookingAuthority.gs'),
 const editorText=fs.readFileSync(path.join(root,'itinerary-editor/Code.gs'),'utf8');
 const properties={};let fetches=0,verifications=0;
 const projection={trip:'japan',sourceBinding:{workbook:'synthetic-workbook'}};
-const feed=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:key=>properties[key]??null})},UrlFetchApp:{fetch:(url,options)=>{fetches++;assert.equal(url,'https://go.emilie-travel.workers.dev/api/internal/bookings/trips/japan/source');assert.equal(options.followRedirects,false);assert.equal(options.headers.Authorization,'Bearer '+'1'.repeat(64));return {getResponseCode:()=>200,getContentText:()=>JSON.stringify(projection),getBlob:()=>({getBytes:()=>Buffer.from(JSON.stringify(projection))})};}},TableFeed:{bookingVerify:()=>verifications++}});
+const feed=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:key=>properties[key]??null})},UrlFetchApp:{fetch:(url,options)=>{fetches++;assert.equal(url,'https://go.liftnest.workers.dev/api/internal/bookings/trips/japan/source');assert.equal(options.followRedirects,false);assert.equal(options.headers.Authorization,'Bearer '+'1'.repeat(64));return {getResponseCode:()=>200,getContentText:()=>JSON.stringify(projection),getBlob:()=>({getBytes:()=>Buffer.from(JSON.stringify(projection))})};}},TableFeed:{bookingVerify:()=>verifications++}});
 vm.runInContext(feedText,feed);
 const editor=vm.createContext({});vm.runInContext(editorText,editor);
 editor.editorScheduleAccess_=()=>({getProperty:key=>properties[key]??null});

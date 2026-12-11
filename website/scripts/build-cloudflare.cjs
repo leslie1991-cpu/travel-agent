@@ -49,7 +49,7 @@ function runtimeAuthorities(input){
 }
 function buildSelection(args){
  assert.ok(Array.isArray(args)&&(args.length===0||args.length===1&&args[0]==='--native-china'),'Expected only --native-china for a production build');
- return args.length?{tripRuntimeAuthorities:runtimeAuthorities({china:'https://go.emilie-travel.workers.dev/api/trips/china/runtime'})}:{};
+ return args.length?{tripRuntimeAuthorities:runtimeAuthorities({china:'https://go.liftnest.workers.dev/api/trips/china/runtime'})}:{};
 }
 
 async function load(url,{fetchImpl=fetch,timeoutMs=180000,onStage=()=>{},delayImpl=ms=>new Promise(resolve=>setTimeout(resolve,ms)),tripRuntimeAuthorities={}}={}){

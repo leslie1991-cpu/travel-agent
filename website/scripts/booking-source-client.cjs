@@ -1,6 +1,6 @@
 // Private build/owner transport. Inert until explicitly constructed; no browser credential.
 const assert=require('node:assert/strict'),authority=require('./booking-source-authority.cjs');
-const origin='https://go.emilie-travel.workers.dev';
+const origin='https://go.liftnest.workers.dev';
 function nativeBookingRead(raw,token){
  const url=new URL(raw);
  assert.ok(url.origin===origin&&!url.username&&!url.password&&!url.search&&!url.hash&&url.href===raw&&/^\/api\/internal\/bookings\/trips\/[a-z][a-z0-9-]{0,79}\/source$/.test(url.pathname),'Invalid D1 booking source target');

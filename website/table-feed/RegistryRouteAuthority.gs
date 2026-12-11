@@ -1,6 +1,6 @@
 // Feed-project manual owner operation only. Never include in family/results.
 var RegistryRouteAuthority_=(function(){
- const endpoint='https://go.emilie-travel.workers.dev/api/internal/registry/owner/reviewed-route';
+ const endpoint='https://go.liftnest.workers.dev/api/internal/registry/owner/reviewed-route';
  const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join()===keys.slice().sort().join();
  const check=(ok,code='migration_authority_invalid')=>{if(!ok)throw Error(code);};
  const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v),revision=v=>Number.isSafeInteger(v)&&v>=0&&v<Number.MAX_SAFE_INTEGER;

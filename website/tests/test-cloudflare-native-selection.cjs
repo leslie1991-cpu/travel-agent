@@ -3,7 +3,7 @@ const {build,buildSelection}=require('../scripts/build-cloudflare.cjs');
 const {digest}=require('../scripts/itinerary-diff.cjs');
 const {snapshot}=require('./fixtures/site.cjs'),{importTrip}=require('../scripts/import-website-data.cjs');
 const endpoint='https://script.google.com/macros/s/synthetic_native_selection_1234567890/exec';
-const runtime='https://go.emilie-travel.workers.dev/api/trips/china/runtime';
+const runtime='https://go.liftnest.workers.dev/api/trips/china/runtime';
 const publicTrip=require('../scripts/export-policy.cjs').projectExport({trips:{example:importTrip(snapshot().example,'example')}}).trips.example;
 publicTrip.sections.overview.dataFeed={endpoint};
 const china=JSON.parse(JSON.stringify(publicTrip));china.sections.overview.scheduleEditor={endpoint};
