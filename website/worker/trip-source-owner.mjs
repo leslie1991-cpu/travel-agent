@@ -174,15 +174,20 @@ export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],
   check(enabled.includes(command.trip)&&historical.includes(command.trip)&&ids.includes(command.operation.id),'schedule_unavailable');
  }
  const publicSource=s=>({revision:s.revision,version:s.version,publicDigest:s.payload.digests.public});
- async function coherent(trip,s,c){
-  const b=await binding.readBindingSnapshot(trip);
+ async function registryFence(trip){try{return await binding.readRegistryBindingSnapshot(trip);}catch{throw Error('schedule_conflict');}}
+ async function coherent(trip,s,c,registry){
+  const snapshot=await registryFence(trip),b=snapshot.binding;check(same(snapshot.registry,registry),'schedule_conflict');
   check(b?.source&&b.catalog.mode==='active'&&b.source.revision===s.revision&&b.source.version===s.version&&b.source.digest===s.digest&&b.source.publicDigest===s.payload.digests.public&&b.catalog.revision===c.revision&&b.catalog.version===c.version&&b.catalog.checksum===c.checksum&&b.catalog.runtimeChecksum===c.runtimeChecksum,'schedule_conflict');
-  return b;
+  return snapshot;
  }
  async function apply(input){
   const command=freeze(copy(input));validate(command);
   const{trip,attempt,operation}=command;
   const currentCatalog=await catalog.load(trip);check(currentCatalog,'schedule_unavailable');
+  // Both retry and no-op acknowledgements depend on a current, active Registry
+  // route; the final combined query fences it with both source/catalog heads.
+  const boundary=await registryFence(trip);let registry;try{registry=await createRegistryStore(db,{now}).sourceTrip(trip);}catch{throw Error('schedule_unavailable');}
+  check(registry.revision===boundary.registry.revision&&registry.trip?.key===trip&&registry.route?.workbook,'schedule_conflict');
   const paths=storedAssetPaths===undefined?bookingTools.currentStoredAssetPaths(currentCatalog):storedAssetPaths;sourceImporter.validateStoredAssetPaths(paths);
   const capability=Object.freeze({storedAssetPaths:Object.freeze(paths.slice())}),source=sourceTools.createTripSourceStore(db,capability);
   const actor=scheduleAuthority.familyActor(trip),commandDigest=digest(command),operationId='family-schedule:'+digest({trip,attempt});
@@ -194,12 +199,13 @@ export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],
    const saved=await source.loadVersion(trip,prior.results[0].version),proof=saved?.payload.provenance.schedule;
    check(proof?.actor===actor&&proof.requestDigest===commandDigest&&same(proof.command,command),'schedule_conflict');
    const current=await source.load(trip),c=currentCatalog;check(current&&c&&current.version===saved.version&&current.digest===saved.digest,'schedule_conflict');
-   const b=await coherent(trip,current,c);check(same(await binding.readBindingSnapshot(trip),b),'schedule_conflict');
+   check(registry.route.workbook===saved.payload.provenance.sourceBinding.workbook,'schedule_conflict');
+   const b=await coherent(trip,current,c,boundary.registry);check(same(await registryFence(trip),b),'schedule_conflict');
    return{v:1,ok:true,trip,attempt,status:'saved',replayed:true,source:publicSource(saved),operation:copy(operation)};
   }
   const current=await source.load(trip),c=currentCatalog;check(current&&c,'schedule_unavailable');
-  const b=await coherent(trip,current,c);check(same(publicSource(current),command.base),'schedule_conflict');
-  const packet=current.payload.packet,registry=await createRegistryStore(db,{now}).sourceTrip(trip);
+  const b=await coherent(trip,current,c,boundary.registry);check(same(publicSource(current),command.base),'schedule_conflict');
+  const packet=current.payload.packet;
   check(registry.trip?.key===trip&&registry.route?.workbook===current.payload.provenance.sourceBinding.workbook&&rev(registry.revision),'schedule_unavailable');
   const a={record:registry.trip,route:registry.route};
   const allowedActors=packet.scheduling?.actors??[actor];check(allowedActors.includes(actor),'schedule_unavailable');
@@ -207,7 +213,7 @@ export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],
   const instant=now();check(Number.isFinite(instant),'schedule_unavailable');
   const context={workbook:a.route.workbook,registryTrips:rows,now:instant,actor,allowedActors,publicFlightDetails:current.payload.policy.includePublicFlightDetails,...capability};
   let prepared;try{prepared=managedReconciliation.prepareScheduledCatalog(packet,{v:1,trip,attempt,before:digest(packet),operation},context,c);}catch{throw Error('schedule_conflict');}
-  check(same(await binding.readBindingSnapshot(trip),b),'schedule_conflict');
+  check(same(await registryFence(trip),b),'schedule_conflict');
   // Zero-write no-op: this ACK is not a durable attempt receipt. Committed
   // attempts have immutable identity; clients retire an acknowledged no-op ID.
   if(prepared.proposal.status==='unchanged')return{v:1,ok:true,trip,attempt,status:'unchanged',replayed:false,source:publicSource(current),operation:copy(operation)};
@@ -219,7 +225,7 @@ export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],
   const writer=createSourceWriter(db,{...capability,schedulePolicy:policy});
   try{await writer.commit(request);}catch(error){throw Error(/stale|superseded|idempotency/.test(error.message)?'schedule_conflict':error.message==='trip_source_owner_save_unknown'?'schedule_recovery':'schedule_unavailable');}
   const saved=await source.load(trip),latest=await catalog.load(trip);check(saved&&latest&&saved.operationId===operationId,'schedule_conflict');
-  const final=await coherent(trip,saved,latest);check(same(await binding.readBindingSnapshot(trip),final),'schedule_conflict');
+  const final=await coherent(trip,saved,latest,boundary.registry);check(same(await registryFence(trip),final),'schedule_conflict');
   return{v:1,ok:true,trip,attempt,status:'saved',replayed:false,source:publicSource(saved),operation:copy(operation)};
  }
  return{apply};

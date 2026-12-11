@@ -121,6 +121,15 @@ try{
  const denied=await handleTripSchedule(http(body,{Origin:'https://cross.invalid'}),context);assert.equal(denied.status,400);
  const huge=await handleTripSchedule(http({...body,huge:'x'.repeat(5000)}),context);assert.equal(huge.status,400);
  const fs=require('node:fs'),exists=fs.existsSync;let probes=0;fs.existsSync=()=>{probes++;throw Error('Filesystem forbidden in Worker');};let response;try{response=await handleTripSchedule(http(body,{Origin:'https://synthetic.invalid'}),context);}finally{fs.existsSync=exists;}assert.equal(probes,0);assert.equal(response.status,200);assert.equal((await response.json()).status,'saved');await checkRetained();passed++;
+ // A paused Registry must block even an already committed exact retry ACK.
+ const pausedBatches=db.batches.length;db.sqlite.exec("UPDATE registry_head SET mode='paused'");
+ try{await assert.rejects(service.apply(body),/schedule_conflict|schedule_unavailable/);}finally{db.sqlite.exec("UPDATE registry_head SET mode='active'");}
+ assert.equal(db.batches.length,pausedBatches);passed++;
+ // Mutate only this local fixture immediately before the final combined read;
+ // no-op must not ACK a route that ceased being active during preparation.
+ const finalNoop=await command('restore');let combined=0;db.beforeRead=sql=>{if(sql.includes('FROM trip_runtime_bindings b')&&sql.includes('CROSS JOIN registry_head r')&&++combined===3)db.sqlite.exec("UPDATE registry_head SET mode='paused'");};
+ try{await assert.rejects(service.apply(finalNoop),/schedule_conflict/);}finally{db.beforeRead=null;db.sqlite.exec("UPDATE registry_head SET mode='active'");}
+ assert.equal(combined,3);assert.equal(db.batches.length,pausedBatches);await checkRetained();passed++;
  // Old attempt cannot claim its source is current after a later accepted save.
  await assert.rejects(service.apply(lost),/schedule_conflict/);passed++;
  const last=await source.load(trip),proof=structuredClone(last.payload.provenance);proof.schedule.command.operation.kind='skip';assert.throws(()=>sourceTools.prepare(last.payload.packet,{trip,provenance:proof,includePublicFlightDetails:true}),/trip_source_invalid/);
