@@ -15,9 +15,12 @@ that night's hotel.**
 Use the actual prior night's hotel as the starting point on city-change days,
 and the new hotel as the endpoint. Account for checkout, luggage storage,
 collection and check-in. A station-to-station journey alone is incomplete.
-When a meal precedes a journey, show the onward connection from that meal's
-place or prepared area, not an implied return to the hotel. Until a restaurant
-is selected, use the existing meal/area label and retain honest map anchors.
+When a meal changes the physical departure location, prepare the onward
+connection from that restaurant or area rather than implying a hotel return.
+An activity label is not a location: never replace a prepared station with
+“Lunch on the train”, or a hotel name with “Hotel bags”. A meal eaten on a train
+does not change its arrival station. Keep unresolved restaurant locations
+explicit and preserve the actual map anchors.
 
 The first day can start at the destination arrival airport. The last day can end
 at the destination departure airport. Preserve recorded flights and exceptional
@@ -26,6 +29,33 @@ and departure days still require explicit lunch/dinner coverage review using
 the actual local times. A midday arrival is not an exemption from lunch.
 Shopping, rest and transfer days need a coherent plan, not invented attractions
 to fill a checklist. Day 0 still requires the existing long-haul-red-eye rule.
+
+### China railway station and hotel comparison
+
+Compare the complete hotel-to-hotel journey before recommending a station.
+Treat the unsuffixed station and 南/东/北/西 stations as separate destinations;
+match the exact Chinese station name and railway identity, not a city label.
+Check the actual booked hotel branch and street address at both ends. Never
+assume a city-centre hotel is beside the “main” station or that the closest
+station has a suitable train.
+
+Inspect the places returned by routing, not just the search terms. Reject a
+different hotel branch, station management office, nearby bus/metro stop or
+unverified entrance as proof of an exact hotel-door-to-railway-entrance route.
+An explicitly labelled station-area comparison can inform an early choice,
+but cannot certify the final car drop-off. Distinguish driving distance from
+straight-line distance and show current route estimates as estimates, with
+their checked date and actual endpoints. Do not reuse present traffic as a
+future departure-time prediction.
+
+Compare pickup/access and station entry buffers, driving at both ends, actual
+rail duration and useful departure/arrival times. Verify the trip-date service
+and sales/seat status separately; an off-date timetable is a reference, not a
+confirmed booking. Prefer less car travel where the timetable remains suitable,
+and explain a materially slower train or changed morning plan before switching.
+Keep the exact branch/address in navigation even when a combined route header
+shortens the hotel name. Retain this analysis in the existing private review
+receipt; do not invent distances, purchase tickets or silently change a choice.
 
 ### Airport arrival and ground transfer
 
