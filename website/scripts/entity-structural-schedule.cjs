@@ -7,9 +7,10 @@ const flexible=require('./schedule-flex.cjs'),transactions=require('./schedule-t
 const {digest,compareItineraries,enforcePreservation}=require('./itinerary-diff.cjs');
 const clone=value=>JSON.parse(JSON.stringify(value));
 function load(envelope,{now=Date.now(),publicFlightDetails=false,storedAssetPaths}={}){
- const current=feed.read(envelope,{publicFlightDetails,storedAssetPaths}),manifest=reader.readManifest(envelope.manifestTable);
+ const reusable=envelope.registryAuthority===undefined&&envelope.bookingAuthority===undefined?feed.readCompiled(envelope,{publicFlightDetails,storedAssetPaths}):null;
+ const current=reusable?reusable.current:feed.read(envelope,{publicFlightDetails,storedAssetPaths}),manifest=reader.readManifest(envelope.manifestTable);
  assert.ok(manifest.physical,'Structural scheduling requires an explicit compact layout');
- const source=reader.compile(manifest,envelope.tabs,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance,storedAssetPaths});
+ const source=reusable?reusable.compilation:reader.compile(manifest,envelope.tabs,{sharedProfiles:envelope.sharedProfiles,linkedFinance:envelope.linkedFinance,storedAssetPaths});
  const adapter=flexible.factory(envelope.trip,publicFlightDetails,now,{storedAssetPaths});
  return {current,manifest,source,adapter};
 }
