@@ -356,8 +356,23 @@ renderer regression suite must cover these rules in both languages:
 - A story section contains actual context; a place name alone never creates one.
 - Show a title or equivalent subtitle once. Remove duplicate translated names
   before splitting route arrows; preserve distinct addresses, branches and maps.
-- Use identifying terminal/station names, while a known hotel can remain “Hotel”
-  in a route header. Do not repeat the full hotel name beneath that route.
+- Journey headers use the actual prepared leg locations, including identifying
+  station/terminal names. A preceding meal title is activity context, never a
+  replacement for a station or restaurant origin. Keep meal widgets chronological
+  and preserve selected restaurant endpoints and their exact map anchors.
+- In combined route headers, a uniquely identified prepared stay may use its
+  hotel brand (for example JI Hotel / 全季酒店); retain the full branch in expanded
+  location details. Standalone hotel cards retain their identifying branch.
+  “Hotel bags” describes an action, not a location: staged routes use the actual
+  prepared hotel at both ends. A sublocation may use its existing source district
+  alias when uniquely matched; keep the specific lane/entrance in details.
+  Never infer a district, hotel binding or map origin from the preceding activity.
+  Show every actual multi-leg transfer as its own route card, even when an old
+  aggregate title omits a pier or station; only the recorded group departure
+  receives a time pill. Show mode/duration concisely inside the disclosure;
+  DiDi uses a car icon, and rail service IDs in prepared mode fields use a train
+  icon. Never infer rail travel from a booking ID or activity title. Preserve
+  raw endpoints, map links, timing and source records unchanged.
 - Present explicit timed visit stages as separate readable steps. Preserve all
   qualifications and avoid inventing dates, travel times or historical facts.
 - Deferred/replaced records belong to collapsed itinerary history, never pending

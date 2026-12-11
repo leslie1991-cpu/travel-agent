@@ -1065,9 +1065,9 @@ function checkContinuousJourney() {
     const withNote=ctx.journeyGroups({journey:[group,{...group,id:'second'}]},'before',1,extra);
     assert.equal(withNote.split(extra).length-1,1,'Supplemental transfer instructions appear once even with several journey groups');
     assert.ok(withNote.indexOf(extra)>withNote.indexOf('<details class="journey-group">'));
-    assert.ok(withNote.indexOf(extra)<withNote.indexOf('<ol class="journey-steps">'),'Instructions sit inside the first journey before its legs');
+    assert.ok(withNote.indexOf(extra)<withNote.indexOf('data-journey-stage="second"'),'Instructions stay inside the first source journey before the next journey begins');
     assert.equal((rendered.match(/class="primary-journey-map"/g) ?? []).length, 1, 'One primary map action for a continuous journey');
-    assert.equal((rendered.match(/class="journey-path"/g) ?? []).length, 3, 'Every transfer remains available');
+    assert.equal((rendered.match(/data-journey-stage="outbound"/g) ?? []).length, 3, 'Every actual transfer has its own location header');
     assert.match(rendered, /<details class="journey-map-references"><summary>/, 'Individual maps are secondary and closed by default');
     assert.doesNotMatch(rendered, /Map for this leg|这一段地图/);
     for (const leg of group.legs) assert.ok(rendered.includes(leg.map.replaceAll('&', '&amp;')), 'Preserve every original map reference');
@@ -1086,7 +1086,7 @@ function checkContinuousJourney() {
     assert.match(out,/30.*P2/);
     assert.ok(out.includes(single.legs[0].map));
     const distinct={...single,title:['Lunch → Garden','午餐 → 花园']};
-    assert.match(ctx.journeyGroups({journey:[distinct]},'before',1),/class="journey-path"/,'Different endpoints stay visible');
+    assert.ok(ctx.journeyGroups({journey:[distinct]},'before',1).includes('>'+ctx.widgetHeading(single.legs[0].from[language==='en'?0:1]+' → '+single.legs[0].to[language==='en'?0:1])+'</summary>'),'Actual endpoints replace unrelated activity labels');
   }
   assert.equal(JSON.stringify(single),singleBefore);
   assert.equal(JSON.stringify(group), original, 'Presentation must not rewrite the saved journey');
@@ -1097,7 +1097,7 @@ function checkContinuousJourney() {
     const extra='<p>Retained transfer instruction</p>',rendered=ctx.journeyGroups({journey:[staged]},'before',1,extra);
     assert.equal((rendered.match(/data-journey-stage="outbound"/g)??[]).length,3,'Named stages have separate cards');
     assert.equal((rendered.match(/<details class="journey-group">/g)??[]).length,3);
-    for(const leg of staged.legs){const i=staged.legs.indexOf(leg),short=staged.title[language==='en'?0:1].split(' → '),pick=(v,full)=>/^(?:hotel(?: bags| luggage drop)?|酒店(?:取行李|寄存行李)?)$/i.test(v)?v:full;const label=ctx.widgetHeading(pick(short[i],leg.from[language==='en'?0:1])+' → '+pick(short[i+1],leg.to[language==='en'?0:1]));assert.ok(rendered.includes('>'+label.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</summary>'),'Complete identifying route endpoints are visible before expanding');}
+    for(const leg of staged.legs){const label=ctx.widgetHeading(leg.from[language==='en'?0:1]+' → '+leg.to[language==='en'?0:1]);assert.ok(rendered.includes('>'+label.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</summary>'),'Actual prepared route endpoints replace activity stage labels');}
     assert.ok(!rendered.includes('<summary>'+staged.title[language==='en'?0:1]+'</summary>'),'No combined chain card remains');
     assert.equal((rendered.match(/datetime="10:15"/g)??[]).length,1,'Only the existing departure time is displayed');
     assert.equal((rendered.match(/class="primary-journey-map"/g)??[]).length,1,'Combined directions remain one action');
@@ -1107,7 +1107,7 @@ function checkContinuousJourney() {
     assert.equal(rendered.split(staged.note[language==='en'?0:1]).length-1,1,'Original journey notes remain once');
     for(const leg of staged.legs)assert.ok(rendered.includes(leg.map.replaceAll('&','&amp;')),'Stage cards preserve every map reference');
     const unmatched={...staged,title:['Hill → station','山丘 → 车站']};
-    assert.equal((ctx.journeyGroups({journey:[unmatched]},'before',1).match(/<details class="journey-group">/g)??[]).length,1,'Ordinary end-to-end titles keep their continuous journey');
+    assert.equal((ctx.journeyGroups({journey:[unmatched]},'before',1).match(/<details class="journey-group">/g)??[]).length,3,'Incomplete aggregate titles never hide actual transfer locations');
   }
   assert.equal(JSON.stringify(staged),stagedBefore,'Stage cards preserve the scheduling journey and source');
   assert.equal(new URL(ctx.journeyMap({ legs: [group.legs[0]] })).searchParams.get('travelmode'), 'walking');
@@ -1123,11 +1123,11 @@ function checkContinuousJourney() {
   for(const language of ['en','zh-Hans']){
     ctx.document.documentElement.lang=language;
     const rendered=ctx.journeyGroups({journey:[afterLunch]},'before',1);
-    const heading=language==='en'?'Lunch near the hotel → Example Garden':'酒店附近午餐 → 示例花园';
-    assert.ok(rendered.includes('<summary>'+heading+'</summary>'),'The journey starts from its preceding meal');
-    assert.ok(rendered.includes(language==='en'?'Lunch near the hotel → First Station':'酒店附近午餐 → 第一站'),'The first displayed leg uses the meal context');
+    const heading=language==='en'?'Example Hotel → First Station':'示例酒店 → 第一站';
+    assert.ok(rendered.includes('>'+heading+'</summary>'),'Meal activity never replaces the actual transport origin');
+    assert.ok(rendered.includes(language==='en'?'Example Hotel → First Station':'示例酒店 → 第一站'),'The first displayed leg keeps the real prepared origin');
     const mealHeading='<h3>'+(language==='en'?'Lunch near the hotel':'酒店附近午餐')+'</h3>';
-    assert.ok(rendered.indexOf(mealHeading)>=0&&rendered.indexOf(mealHeading)<rendered.indexOf('<summary>'+heading),'Named lunch renders before the onward journey');
+    assert.ok(rendered.indexOf(mealHeading)>=0&&rendered.indexOf(mealHeading)<rendered.indexOf('>'+heading+'</summary>'),'Named lunch renders before the onward journey');
     assert.doesNotMatch(rendered,/>Route<|>全程</,'Do not claim hotel-based directions are from an unselected restaurant');
     assert.equal((rendered.match(/class="primary-journey-map"/g)??[]).length,3,'Each retained reference uses the shared directions action');
     assert.ok(rendered.includes(language==='en'?'Map from Example Hotel':'地图起点：示例酒店'),'Retained directions disclose their actual prepared origin');
@@ -2584,4 +2584,60 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
   assert.match(links,lang==='en'?/Reference 2/:/参考资料 2/);
  }
  assert.equal(ctx.timelineIcon(['HSR target']),'train','HSR uses train icon without inferring a route from station names');
+}
+
+
+// Journey headings describe actual locations, never preceding meal activities or bags.
+{
+ const hotel=['JI Hotel Riverside Branch','全季酒店（江滨店）'],hotelKey='JI Hotel Riverside Branch';
+ const stays={[hotelKey]:{displayName:hotel,nameZh:hotel[1]},'Earlier hotel alias':{displayName:hotel,nameZh:hotel[1]}};
+ const points={district:[1,2,'Historic Quarter (district centre)','历史街区（街区中心）']};
+ const functions=['mapsButton','journeyGroups','journeyMap','journeyReferenceLabel','lineIcon','timelineMarker','timelineIcon','readableParagraph','externalUrl','formatTimes','stayName','timedStop','activityIcon'];
+ const station=['Example Railway Station','示例火车站'],leg={from:station,to:hotel,mode:['DiDi','滴滴'],duration:['~20 min','约20分钟'],map:'https://uri.amap.com/search?keyword=exact-hotel'};
+ const meal={id:'train-lunch',kind:'lunch',placement:'before',title:['Lunch on the train','列车上午餐'],timing:{start:'12:35',minutes:40},note:['Buy food before boarding.','上车前购买餐食。']};
+ const afterTrain={id:'train-hotel',placement:'before',sourceOrder:1,suggestedStart:'13:29',title:['Station → hotel','车站 → 酒店'],legs:[leg],meals:[meal]};
+ const districtLeg={from:['Side Lane, Historic Quarter (历史街区小巷)','历史街区小巷'],to:hotel,mode:['Walk','步行'],duration:['~10 min','约10分钟'],map:'https://uri.amap.com/search?keyword=hotel-pickup'};
+ const secondLeg={from:hotel,to:station,mode:['DiDi','滴滴'],duration:['~30 min','约30分钟'],map:'https://uri.amap.com/search?keyword=exact-station'};
+ const staged={id:'bags-chain',placement:'before',sourceOrder:1,title:['Side Lane → hotel bags → station','小巷 → 酒店取行李 → 车站'],legs:[districtLeg,secondLeg]};
+ const restaurant=['Chosen Noodle House','已选面馆'],restaurantMap='https://www.google.com/maps/dir/?api=1&origin=Chosen+Noodle+House&destination=Example+Garden&travelmode=walking';
+ const selected={id:'restaurant-garden',placement:'before',sourceOrder:1,title:['After lunch','午餐后'],meals:[{...meal,id:'restaurant-lunch',title:['Lunch at Chosen Noodle House','在已选面馆午餐']}],legs:[{from:restaurant,to:['Example Garden','示例花园'],mode:['Walk','步行'],duration:['~15 min','约15分钟'],map:restaurantMap}]};
+ const source={sections:{route:{},arrival:{},stays,points}},before=JSON.stringify([source,afterTrain,staged,selected]);
+ for(const trip of ['china','japan','penang7'])for(const language of ['en','zh-Hans']){
+  const ctx=renderer(functions,{tripData:source,activeTrip:{key:trip},image:()=>''},language),zh=language!=='en';
+  const out=ctx.journeyGroups({journey:[afterTrain]},'before',1),header=zh?'示例火车站 → 全季酒店':'Example Railway Station → JI Hotel';
+  assert.ok(out.includes('>'+header+'</summary>'),'Station remains origin after the train meal in every trip/language');
+  assert.ok(out.includes(zh?'全季酒店（江滨店）':'JI Hotel Riverside Branch'),'Full prepared branch remains inside expanded details');
+  assert.ok(out.includes('<strong>'+(zh?'滴滴':'DiDi')+'</strong>'),'Transport mode is explicit in the disclosure');
+  assert.ok(out.includes(meal.title[zh?1:0])&&out.includes(meal.note[zh?1:0]),'Meal context remains in its own chronological widget');
+  assert.ok(out.includes(leg.map));assert.match(out,/datetime="13:29"/);
+  const stages=ctx.journeyGroups({journey:[staged]},'before',1);
+  for(const header of zh?['历史街区 → 全季酒店','全季酒店 → 示例火车站']:['Historic Quarter → JI Hotel','JI Hotel → Example Railway Station'])assert.ok(stages.includes('>'+header+'</summary>'),'Stage activity labels use source district/hotel/station locations: '+header+' actual '+(stages.match(/<summary[^>]*>[^<]*<\/summary>/g)||[]).join('|'));
+  assert.ok(stages.includes(districtLeg.from[zh?1:0]),'Specific street/exit remains in expanded details');
+  for(const item of staged.legs)assert.ok(stages.includes(item.map),'Exact original maps remain unchanged');
+  assert.doesNotMatch(stages,/<summary[^>]*>[^<]*(?:hotel bags|酒店取行李)/i);
+  const unknown=['Unbound Hotel Branch','未绑定酒店分店'],unknownLeg={...leg,to:unknown};
+  const unknownOut=ctx.journeyGroups({journey:[{...afterTrain,meals:[],legs:[unknownLeg]}]},'before',1);
+  assert.ok(unknownOut.includes(unknown[zh?1:0]),'Unbound hotel names retain their identifying branch');
+  const other=['JI Hotel Station Branch','全季酒店（车站店）'];
+  source.sections.stays[other[0]]={displayName:other};
+  const transfer=ctx.journeyGroups({journey:[{...afterTrain,meals:[],legs:[{...leg,from:hotel,to:other}]}]},'before',1);
+  assert.ok(transfer.includes('>'+ctx.widgetHeading(hotel[zh?1:0]+' → '+other[zh?1:0])+'</summary>'),'Same-brand hotel transfers retain both branches to distinguish endpoints');
+  delete source.sections.stays[other[0]];
+  const chosen=ctx.journeyGroups({journey:[selected]},'before',1);
+  assert.ok(chosen.includes('>'+(zh?'已选面馆 → 示例花园':'Chosen Noodle House → Example Garden')+'</summary>'),'Selected restaurant stays the actual route origin');
+  assert.ok(chosen.includes(restaurantMap.replaceAll('&','&amp;')),'Restaurant map is never replaced with a generic hotel map');
+  assert.equal(ctx.stayName({displayName:hotel}),hotel[zh?1:0],'Standalone hotel heading preserves the identifying branch');
+ }
+ const modeCtx=renderer(['timelineIcon','activityIcon']);
+ for(const mode of ['DiDi','滴滴'])assert.equal(modeCtx.timelineIcon(mode,'pin',true),'car');
+ for(const mode of ['D9627 · UNCONFIRMED reference','D9627 · 未确认参考车次','G255','K123'])assert.equal(modeCtx.timelineIcon(mode,'pin',true),'train');
+ for(const label of ['D9627 Gallery','Booking D9627','Room D9627'])assert.equal(modeCtx.activityIcon('Other',label),'attraction','Rail service IDs are interpreted only in prepared transport modes');
+ const incomplete={...staged,title:['Hotel → ferry → museum','酒店 → 渡轮 → 博物馆'],legs:[districtLeg,{...secondLeg,from:hotel,to:['Departure Terminal','出发码头'],mode:['Ferry','渡轮']},{...secondLeg,from:['Arrival Terminal','到达码头'],to:station,mode:['Walk','步行']}]};
+ const incompleteCtx=renderer(functions,{tripData:source,image:()=>''});
+ const transfers=incompleteCtx.journeyGroups({journey:[incomplete]},'before',1);
+ assert.equal((transfers.match(/data-journey-stage=/g)||[]).length,3,'All actual legs split even when aggregate title stage count is stale');
+ assert.match(transfers,/Departure Terminal/);assert.match(transfers,/Arrival Terminal/);
+ assert.equal((transfers.match(/datetime=/g)||[]).length,0,'Splitting actual legs never invents departure clocks');
+ assert.equal(JSON.stringify([source,afterTrain,staged,selected]),before,'Header formatting never rewrites source, meal, time or map data');
+ console.log('Journey locations: train meals, hotel bags, prepared district aliases, compact route hotel brands, full branch details and selected restaurant maps passed across three trips/two languages.');
 }

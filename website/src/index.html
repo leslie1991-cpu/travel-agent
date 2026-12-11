@@ -4262,13 +4262,14 @@ function overview(){
  });
  window.scrollTo(0,0);
 }
-function timelineIcon(values,fallback='pin'){
+function timelineIcon(values,fallback='pin',transportMode=false){
  const modes=[values].flat(Infinity).join(' ').toLowerCase();
+ const railService=transportMode&&[values].flat(Infinity).some(value=>typeof value==='string'&&/^\s*[gdkztc]\d{1,5}\b/i.test(value));
  if(/\b(flight|plane|aircraft)\b|航班|飞机|飛機/.test(modes))return 'flight';
- if(/\b(train|rail|railway|metro|subway|shinkansen|jr|mrt|hida|hsr)\b|火车|火車|铁路|鐵路|列车|列車|地铁|地鐵|高铁|高鐵|新干线|新幹線|特急/.test(modes))return 'train';
+ if(railService||/\b(train|rail|railway|metro|subway|shinkansen|jr|mrt|hida|hsr)\b|火车|火車|铁路|鐵路|列车|列車|地铁|地鐵|高铁|高鐵|新干线|新幹線|特急/.test(modes))return 'train';
  if(/\b(ferry|boat|cruise)\b|轮渡|輪渡|渡轮|渡輪|游船|遊船/.test(modes))return 'boat';
  if(/\b(bus|coach|shuttle)\b|巴士|公交|公车|公車|接驳|接駁/.test(modes))return 'bus';
- if(/\b(taxi|car|drive|driving)\b|出租车|出租車|打车|打車|包车|包車/.test(modes))return 'car';
+ if(/\b(taxi|car|drive|driving|didi)\b|滴滴|出租车|出租車|打车|打車|包车|包車/.test(modes))return 'car';
  if(/\b(walk|walking)\b|步行/.test(modes))return 'walk';
  return fallback;
 }
@@ -5130,35 +5131,58 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
   (placement!=='before'||group.sourceOrder===sourceOrder)).map((group,index)=>{
   if(group.localDraft)return journeyMeals(group,'before',date)+'<div class="journey-stop"><details class="journey-group"><summary>'+local('Previous route · ','原路线 · ')+esc(widgetHeading(text(group.title)))+'</summary>'+readableParagraph(group.note)+(index===0?supplementalBody:'')+'<ol>'+group.legs.map(leg=>'<li>'+esc(text(leg.from))+' → '+esc(text(leg.to))+(modeLabel(leg)?' · '+esc(modeLabel(leg)):'')+readableParagraph(leg.note)+'</li>').join('')+'</ol></details></div>'+journeyMeals(group,'after',date);
   const priorMeal=(group.meals??[]).filter(meal=>meal.placement==='before'&&['lunch','dinner'].includes(meal.kind)).at(-1);
-  const mealOrigin=priorMeal?text(priorMeal.title):'';
-  const origin=(leg,legIndex)=>legIndex===0&&mealOrigin?mealOrigin:text(leg.from);
-  const title=mealOrigin&&group.legs.length?mealOrigin+' → '+text(group.legs.at(-1).to):text(group.title);
-  // A meal title supplies context, not coordinates for a selected restaurant.
-  // Retain prepared map anchors as explicit references rather than relabelling
-  // their directions as restaurant navigation.
-  const map=mealOrigin?null:journeyMap(group);
-  const mapLabel=(leg,legIndex)=>mealOrigin&&legIndex===0&&journeyReferenceLabel(leg)!==local('Destination search','目的地搜索')?
+  // Meals describe a preceding activity; only prepared leg endpoints locate travel.
+  const origin=leg=>text(leg.from);
+  const title=text(group.title);
+  // A meal may leave its restaurant unselected. Retain exact prepared map
+  // references instead of claiming an old hotel route starts at that meal.
+  const map=priorMeal?null:journeyMap(group);
+  const mapLabel=(leg,legIndex)=>priorMeal&&legIndex===0&&journeyReferenceLabel(leg)!==local('Destination search','目的地搜索')?
    local('Map from ','地图起点：')+text(leg.from):journeyReferenceLabel(leg);
   const references=group.legs.map(leg=>'<li>'+((leg.map===undefined||leg.map==='')?mapsButton(local('Map','地图'),undefined):'<a href="'+esc(externalUrl(leg.map))+'" target="_blank" rel="noopener">'+
    esc(journeyReferenceLabel(leg))+' · '+esc(text(leg.from))+' → '+esc(text(leg.to))+'</a>')+'</li>').join('');
-  const stages=title.split(/\s*→\s*/);
   const normalize=value=>String(value??'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
-  const covers=(heading,endpoint)=>{const h=normalize(heading),e=normalize(endpoint);return h===e||h.length>=3&&(e.startsWith(h)||e.endsWith(h));};
-  const singleRoute=group.legs.length===1&&stages.length===2&&covers(stages[0],origin(group.legs[0],0))&&covers(stages[1],text(group.legs[0].to));
-  const endpoint=(short,full)=>/^(?:hotel(?: bags| luggage drop)?|酒店(?:取行李|寄存行李)?)$/i.test(short.trim())?short:full;
-  const fullRoute=singleRoute?endpoint(stages[0],origin(group.legs[0],0))+' → '+endpoint(stages[1],text(group.legs[0].to)):'';
-  const displayTitle=singleRoute?fullRoute:title;
-  // Explicit stage chains can expose their existing legs without changing the
-  // canonical journey used by scheduling, history or map aggregation.
-  if(stages.length>2&&stages.length===group.legs.length+1&&stages.every(Boolean)){
+  const values=value=>[value].flat(Infinity).filter(value=>typeof value==='string');
+  const endpoint=value=>{
+   const full=text(value),names=values(value).map(normalize);
+   const matching=name=>Object.entries(tripData.sections.stays??{}).filter(([key,stay])=>values([key,stay.displayName,stay.nameZh]).some(alias=>normalize(alias)===name));
+   const primary=matching(names[0]),stays=primary.length?primary:Object.entries(tripData.sections.stays??{}).filter(([key,stay])=>values([key,stay.displayName,stay.nameZh]).some(name=>names.includes(normalize(name))));
+   if(stays.length&&new Set(stays.map(([key,stay])=>values(stay.displayName??[key,stay.nameZh]).map(normalize).join('|'))).size===1){
+    const [key,stay]=stays[0],english=values(stay.displayName)[0]??key;
+    const brand=english.match(/^(.+?\s+Hotel)\b/i)?.[1];
+    if(brand){const chinese=values([stay.displayName,stay.nameZh]).find(name=>/酒店/.test(name));return local(brand,chinese?.match(/^.*?酒店/)?.[0]??full);}
+   }
+   // A comma-delimited sublocation can name an existing prepared district.
+   // Use that district only when one source point matches; never infer geography.
+   const english=values(value)[0]??'',parts=english.replace(/\s*[（(][^()（）]*[）)]/g,'').split(/[,，]\s*/);
+   if(parts.length>1){
+    const points=Object.values(tripData.sections.points??{}).filter(point=>Array.isArray(point)&&typeof point[2]==='string'&&parts.slice(1).some(part=>normalize(part)===normalize(point[2].replace(/\s*[（(][^()（）]*[）)]/g,''))));
+    if(points.length===1)return text(points[0].slice(2,4).map(name=>String(name??'').replace(/\s*[（(][^()（）]*[）)]/g,'').trim()));
+   }
+   return full;
+  };
+  const routeTitle=(from,to)=>{
+   const start=endpoint(from),end=endpoint(to);
+   return normalize(start)===normalize(end)&&normalize(text(from))!==normalize(text(to))?text(from)+' → '+text(to):start+' → '+end;
+  };
+  const singleRoute=group.legs.length===1;
+  const firstLeg=group.legs[0],lastLeg=group.legs.at(-1);
+  const displayTitle=firstLeg?routeTitle(firstLeg.from,lastLeg.to):title;
+  const locationDetails=(leg,className='journey-path')=>{
+   const full=text(leg.from)+' → '+text(leg.to),heading=widgetHeading(routeTitle(leg.from,leg.to));
+   return widgetHeading(full)!==heading||widgetAddressDetails(full)?'<p class="'+className+'">'+esc(full)+'</p>':'';
+  };
+  // Every prepared transfer gets its actual endpoints and mode, even when an
+  // old summary title omits a terminal. Source scheduling/maps remain unchanged.
+  if(group.legs.length>1){
    const notes=readableParagraph(group.note)+(index===0?supplementalBody:'');
    const cards=group.legs.map((leg,legIndex)=>{
     const first=legIndex===0,last=legIndex===group.legs.length-1;
-    const heading=endpoint(stages[legIndex],origin(leg,legIndex))+' → '+endpoint(stages[legIndex+1],text(leg.to));
-    return '<div class="journey-stop'+(first&&group.suggestedStart?' has-suggested-start':'')+'" data-journey-stage="'+esc(group.id)+'">'+timelineMarker(timelineIcon(leg.mode))+
+    const heading=routeTitle(leg.from,leg.to);
+    return '<div class="journey-stop'+(first&&group.suggestedStart?' has-suggested-start':'')+'" data-journey-stage="'+esc(group.id)+'">'+timelineMarker(timelineIcon(leg.mode,'pin',true))+
      (first?timelineTime(group.suggestedStart,null,true):'')+
      '<details class="journey-group"><summary title="'+esc(widgetHeading(heading))+'">'+esc(widgetHeading(heading))+'</summary>'+
-     widgetAddressDetails(heading,'journey-path')+
+     locationDetails(leg)+
      legDetails(leg)+
      readableParagraph(leg.note)+
      (map?'':mapsButton(mapLabel(leg,legIndex),(leg.map===undefined||leg.map==='')?undefined:externalUrl(leg.map)))+
@@ -5167,13 +5191,13 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
    }).join('');
    return journeyMeals(group,'before',date)+cards+journeyMeals(group,'after',date);
   }
-  return journeyMeals(group,'before',date)+'<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode)))+
+  return journeyMeals(group,'before',date)+'<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker(timelineIcon(group.legs.map(leg=>leg.mode),'pin',true))+
   timelineTime(group.suggestedStart,null,true)+
   '<details class="journey-group"><summary'+(singleRoute?' title="'+esc(widgetHeading(displayTitle))+'"':'')+'>'+esc(widgetHeading(displayTitle))+'</summary>'+
-  widgetAddressDetails(displayTitle,'journey-location-details')+
+  (singleRoute?locationDetails(firstLeg,'journey-location-details'):'')+
   readableParagraph(group.note)+(index===0?supplementalBody:'')+(map?mapsButton(local('Route','全程'),map):'')+
   '<'+(group.legs.length===1?'ul':'ol')+' class="journey-steps'+(group.legs.length===1?' single-journey-leg':'')+'">'+group.legs.map((leg,legIndex)=>'<li>'+legDetails(leg)+
-   (singleRoute?'':'<p class="journey-path">'+esc(origin(leg,legIndex))+' → '+esc(text(leg.to))+'</p>')+readableParagraph(leg.note)+
+   (singleRoute?'':'<p class="journey-path">'+esc(origin(leg))+' → '+esc(text(leg.to))+'</p>')+readableParagraph(leg.note)+
    (map?'':mapsButton(mapLabel(leg,legIndex),(leg.map===undefined||leg.map==='')?undefined:externalUrl(leg.map)))+'</li>').join('')+'</'+(group.legs.length===1?'ul':'ol')+'>'+
   (map?'<details class="journey-map-references"><summary>'+local('Individual map references','分段地图参考')+'</summary><ol>'+references+'</ol></details>':'')+'</details></div>'+journeyMeals(group,'after',date);
  }).join('');
