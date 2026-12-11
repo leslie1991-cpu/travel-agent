@@ -1,0 +1,78 @@
+'use strict';
+const assert=require('node:assert/strict');
+const adapter=require('../scripts/trip-source-schedule.cjs'),reader=require('../scripts/workbook-normalized-reader.cjs'),compact=require('../scripts/workbook-compact.cjs');
+const planner=require('../scripts/entity-structural-schedule.cjs'),authority=require('../scripts/entity-schedule-authority.cjs');
+const {digest}=require('../scripts/itinerary-diff.cjs'),{fixture,now}=require('./fixtures/entity-schedule.cjs');
+const base=fixture(),rows=require('./test-schedule-flex.cjs').fixture(),families=reader.defaultFamilies();
+const stages=Object.fromEntries(Object.keys(reader.readManifest(base.e.manifestTable).families).map(name=>[name,families[name].prepare(rows,'example')]));
+const prepared=reader.prepare(rows,'example',stages),packed=compact.pack(prepared.tables),manifest={...prepared.manifest,physical:packed.physical};
+const packet={sourceFormat:base.e.sourceFormat,manifest,tables:prepared.tables,sharedProfiles:base.e.sharedProfiles,linkedFinance:base.e.linkedFinance};
+const actor='a'.repeat(64),context={workbook:base.e.workbook,registryTrips:base.e.registryTrips,now,actor,allowedActors:[actor],publicFlightDetails:true};
+const envelope={...base.e,manifestDigest:digest(manifest),manifestTable:reader.manifestTable(manifest),tabs:packet.tables};
+const model=planner.describe(envelope,{now,publicFlightDetails:true}),first=model.plan[0];
+let count=0,sequence=0;
+const request=(p,kind='skip',id=first.id)=>({v:1,trip:'example',attempt:'synthetic-native-skip-'+String(++sequence).padStart(6,'0'),before:digest(p),operation:{id,kind}});
+function test(name,run){try{run();count++;}catch(error){error.message=name+': '+error.message;throw error;}}
+test('no-op preserves exact packet and creates no history or proposal',()=>{
+ const frozen=structuredClone(packet),result=adapter.prepare(packet,request(packet,'restore'),context);
+ assert.equal(result.status,'unchanged');assert.equal(result.writesEnabled,false);assert.equal(result.record,null);assert.equal(result.before,result.after);assert.deepEqual(result.packet,packet);assert.deepEqual(packet,frozen);assert.ok(!result.packet.scheduling);
+});
+test('skip and same-slot Revert preserve root and append nonempty journal repeatedly',()=>{
+ let current=packet;const root=digest(packet.manifest),records=[];
+ for(const kind of ['skip','restore','skip','restore']){
+  const frozen=structuredClone(current),result=adapter.prepare(current,request(current,kind),context);
+  assert.equal(result.status,'proposed');assert.equal(result.writesEnabled,false);assert.equal(result.record.state,'committed');
+  assert.deepEqual(current,frozen);assert.equal(result.packet.scheduling.rootManifest,root);assert.deepEqual(result.packet.scheduling.records.slice(0,-1),records);
+  records.push(result.record);assert.deepEqual(result.packet.scheduling.records,records);authority.validate(result.packet.scheduling,result.packet.manifest);
+  for(const key of ['Media','Participants'])assert.deepEqual(result.packet.tables[key],packet.tables[key]);
+  current=result.packet;
+ }
+ assert.equal(current.scheduling.records.length,4);
+ // The established engine retains revised-plan/held-route evidence after
+ // Revert. Same-slot restoration preserves timing/content, not byte identity.
+ const restored={...envelope,manifestDigest:digest(current.manifest),manifestTable:reader.manifestTable(current.manifest),tabs:current.tables};
+ assert.deepEqual(planner.describe(restored,{now,publicFlightDetails:true}).plan,model.plan);
+ const idle=adapter.prepare(current,request(current,'restore'),context);assert.equal(idle.status,'unchanged');assert.deepEqual(idle.packet,current);
+});
+test('reject all browser-supplied records, inverses, source and targeted times',()=>{
+ for(const field of ['source','packet','inverse','records','actor','target'])assert.throws(()=>adapter.prepare(packet,{...request(packet),[field]:{}},context),/fields/);
+ for(const field of ['date','start','minutes']){const r=request(packet);r.operation[field]=field==='minutes'?60:'2099-01-01';assert.throws(()=>adapter.prepare(packet,r,context),/fields/);}
+ for(const kind of ['time','unschedule','undo'])assert.throws(()=>adapter.prepare(packet,{...request(packet),operation:{id:first.id,kind}},context),/Only skip/);
+ let called=false;const r=request(packet);Object.defineProperty(r.operation,'kind',{enumerable:true,get(){called=true;return 'skip';}});assert.throws(()=>adapter.prepare(packet,r,context),/accessors/);assert.equal(called,false);
+});
+test('stale packet, wrong identity, unknown target and untrusted actor fail',()=>{
+ assert.throws(()=>adapter.prepare(packet,{...request(packet),before:'0'.repeat(64)},context),/source changed/);
+ assert.throws(()=>adapter.prepare(packet,{...request(packet),trip:'wrong'},context),/Wrong native/);
+ assert.throws(()=>adapter.prepare(packet,request(packet,'skip','missing-stop'),context),/Unknown/);
+ assert.throws(()=>adapter.prepare(packet,request(packet),{...context,actor:'b'.repeat(64)}),/capability/);
+});
+test('protected meal and transport constraints remain enforced even for no-ops',()=>{
+ assert.throws(()=>adapter.prepare(packet,request(packet,'skip','stop-0-1'),context));
+ assert.throws(()=>adapter.prepare(packet,request(packet,'restore','stop-0-1'),context));
+});
+test('corrupt retained history and duplicate attempt require reconciliation',()=>{
+ const r=request(packet),result=adapter.prepare(packet,r,context),current=result.packet;
+ assert.throws(()=>adapter.prepare(current,{...request(current),attempt:r.attempt},context),/already exists/);
+ const bad=structuredClone(current);bad.scheduling.records[0].inverse[0].kind='skip';assert.throws(()=>adapter.prepare(bad,request(bad,'restore'),context),/integrity/);
+ const pending=structuredClone(current);pending.scheduling.records.push({...pending.scheduling.records[0],id:'synthetic-pending-other-1'});assert.throws(()=>adapter.prepare(pending,request(pending,'restore'),context));
+});
+test('combined D1 Registry roster and booking projection remain exact across retained history',()=>{
+ const profiles=require('../scripts/registry-users.cjs'),registry=require('../scripts/registry-trips.cjs'),memberRows=structuredClone(rows),overviewRow=memberRows.find(row=>row[11]==='overview'),overview=JSON.parse(overviewRow[12]);
+ overview.participants=[{id:'owner',name:['Archived owner','原主人']}];overviewRow[12]=JSON.stringify(overview);
+ const memberStages=Object.fromEntries(Object.keys(stages).map(name=>[name,families[name].prepare(memberRows,'example')])),memberPrepared=reader.prepare(memberRows,'example',memberStages),memberPacked=compact.pack(memberPrepared.tables);
+ const native={...structuredClone(packet),manifest:{...memberPrepared.manifest,physical:memberPacked.physical},tables:memberPrepared.tables};
+ native.sharedProfiles={Users:[profiles.headers.Users,['owner','Current owner','新主人','']],'Profile media':[profiles.headers['Profile media']]};
+ const record=registry.read(base.e.registryTrips,{now})[0];
+ native.registryAuthority={v:1,ok:true,mode:'active',revision:7,trip:'example',record,route:{sourceFormat:native.sourceFormat,workbook:context.workbook,registry:'synthetic-shared-registry-123456',manifestSheet:'Source layout',tablePrefix:'',manifestDigest:digest(native.manifest),finance:{sheet:native.manifest.finance.sourceTab,cell:native.manifest.finance.sourceCell}},participants:structuredClone(native.tables.Participants),sharedProfiles:structuredClone(native.sharedProfiles)};
+ const booking=require('../scripts/booking-source.cjs').prepare(native,{registry:{trip:'example',revision:7,digest:digest('synthetic Registry')},source:{workbook:context.workbook,manifestDigest:digest(native.manifest),capturedAt:new Date(now).toISOString()},expectedHead:null,provenance:{evidenceDigest:digest('synthetic booking evidence'),reviewDigest:digest('synthetic booking review')},managed:{current:null},includePublicFlightDetails:true});
+ native.bookingAuthority=require('../scripts/booking-source-authority.cjs').prepare({trip:'example',mode:'active',revision:3,version:'11111111-1111-4111-8111-111111111111',sourceBinding:{workbook:context.workbook,manifestDigest:digest(native.manifest)},bookingDigest:booking.bookingDigest,publicDigest:booking.public.projectionDigest,sections:booking.private.sections,families:booking.private.families});
+ native.bookingWorkbook=context.workbook;
+ let current=native;
+ for(const kind of ['skip','restore','skip','restore']){
+  const result=adapter.prepare(current,request(current,kind),context);
+  for(const key of ['registryAuthority','bookingAuthority','bookingWorkbook','sharedProfiles','linkedFinance'])assert.deepEqual(result.packet[key],native[key]);
+  current=result.packet;
+ }
+ assert.equal(current.scheduling.records.length,4);assert.equal(current.scheduling.rootManifest,native.registryAuthority.route.manifestDigest);
+});
+console.log(`${count} native packet scheduling proof journeys passed (no writer/activation).`);
