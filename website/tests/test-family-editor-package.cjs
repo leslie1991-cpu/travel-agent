@@ -13,6 +13,26 @@ try{
  assert.match(source,/const EDITOR_FAMILY_DEPLOYMENT=true;/);assert.equal(fs.readFileSync(path.join(temporary,'ImmediateEditor.html'),'utf8'),fs.readFileSync(path.join(generated,'ImmediateEditor.html'),'utf8'));
  assert.equal(fs.existsSync(path.join(temporary,'Editor.html')),false);assert.equal(fs.existsSync(path.join(temporary,'Setup.gs')),false);
  assert.throws(()=>packageFamilyEditor(generated,temporary),/Refusing to overwrite/);
+ // Execute the actual generated HTML's complete initialization, independently
+ // of the server dispatch allowlist. No Google callback or save is invoked.
+ const {JSDOM}=require('../itinerary-editor/node_modules/jsdom'),generatedHtml=fs.readFileSync(path.join(temporary,'ImmediateEditor.html'),'utf8');
+ const knownParents=['https://go.emilie-travel.workers.dev','https://go.liftnest.workers.dev','https://atlas.liftnest.workers.dev','http://127.0.0.1:8082'];
+ const rejectedParents=['https://evil.invalid','http://go.liftnest.workers.dev','https://go.liftnest.workers.dev:8443','https://go.liftnest.workers.dev/','https://go.liftnest.workers.dev.evil.invalid','https://unknown.liftnest.workers.dev','https://atlas.liftnest.workers.dev?parent=1','https://user@atlas.liftnest.workers.dev'];
+ for(const parent of [...knownParents,...rejectedParents]){
+  const config={stop:'museum',intent:'time',lang:'en',embedded:true,bridge:'a'.repeat(36),parent};
+  const html=generatedHtml.replace(/(<script id="focus-config"[^>]*>)[\s\S]*?(<\/script>)/,'$1'+JSON.stringify(config)+'$2').replace('const trip=<?!= JSON.stringify(trip) ?>;','const trip="china";');
+  assert.doesNotMatch(html,/<\?!=/,'all synthetic template values are rendered');
+  const dom=new JSDOM(html,{url:'https://n-synthetic-script.googleusercontent.com/editor',runScripts:'outside-only'}),w=dom.window;let reads=0,commands=0;
+  try{
+   const rpc={withSuccessHandler(){return this;},withFailureHandler(){return this;},getImmediateEditor(trip){assert.equal(trip,'china');reads++;}};w.google={script:{run:rpc}};
+   vm.runInContext([...w.document.querySelectorAll('script')].find(node=>node.type!=='application/json').textContent,dom.getInternalVMContext());
+   assert.equal(reads,1,'actual initialization performs only the existing read RPC');assert.equal(w.eval('scheduleBridge!==null'),knownParents.includes(parent),'client bridge activation for '+parent);
+   w.bridgeTimeCommand=()=>commands++;
+   const data={v:1,bridge:config.bridge,type:'check-schedule-time'};
+   w.bridgeCommand({source:w.top,origin:'https://evil.invalid',data});w.bridgeCommand({source:{},origin:parent,data});assert.equal(commands,0,'wrong message origin or window never reaches the command handler');
+   w.bridgeCommand({source:w.top,origin:parent,data});assert.equal(commands,knownParents.includes(parent)?1:0,'only the exact initialized parent reaches the existing command parser');
+  }finally{w.close();}
+ }
  // Test the actual family dispatch against the existing strict request parser.
  const state={available:true,calls:[],fail:false},context=vm.createContext({Utilities:{newBlob:text=>({getBytes:()=>Array.from(Buffer.from(text))})},ContentService:{MimeType:{JSON:'application/json'},createTextOutput:text=>({setMimeType:()=>({text})})},HtmlService:{createHtmlOutput:text=>({html:text,setXFrameOptionsMode(value){this.frame=value;return this;}})}});
  vm.runInContext('const EDITOR_FAMILY_DEPLOYMENT=true;\n'+schedulingSource(ownerCode)+'\n'+fs.readFileSync(path.join(editor,'FamilyEntrypoint.gs'),'utf8'),context);
