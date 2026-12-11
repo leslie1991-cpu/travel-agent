@@ -5,6 +5,8 @@ import {createRegistryContext} from './registry-context.mjs';
 import {createManagedCatalogStore} from './managed-catalog.mjs';
 import {createManagedRuntime} from './managed-runtime.mjs';
 import {compose as composeBookingRuntime} from './booking-runtime.mjs';
+import {createTripRuntime,createNativeTripCatalogReader} from './trip-runtime.mjs';
+import {createTripRuntimeBinding} from './trip-runtime-binding.mjs';
 import {validatePublicRuntime,verifyManagedRuntime} from './managed-validation.mjs';
 import {createPreferenceStore,handlePreferences} from './preferences.mjs';
 import {createRateStore,readPublicRate} from './rates.mjs';
@@ -39,6 +41,26 @@ export function createAppServices(db,env,{fetchForecast}={}){
   store:createManagedCatalogStore(db,{validateRuntime:verifyManagedRuntime}),
   loadRegistry:context.loadRoster,validateRuntime:validatePublicRuntime}):null;
  const bookings=flags.BOOKINGS_D1?composeBookingRuntime(db,{loadManaged:trip=>managed.load(trip)}):null;
+ // A whole-trip native source owns its bookings too. A separately prepared
+ // booking packet for that trip is an archive, never a second runtime head.
+ const nativeBinding=managed&&env.TRIP_RUNTIME_D1!==undefined?createTripRuntimeBinding(db):null;
+ const nativeReader=nativeBinding?createNativeTripCatalogReader(db):null;
+ const native=nativeBinding?createTripRuntime({authority:JSON.parse(env.TRIP_RUNTIME_D1),readCatalog:nativeReader.readCatalog,readBindingSnapshot:nativeBinding.readBindingSnapshot}):null;
+ const nativeSelected=trip=>native?.capability(trip).mode==='active';
+ async function nativeManaged(trip,method){
+  const initial=await nativeBinding.readBindingSnapshot(trip);
+  const accepted=await native.load(trip),value=await managed[method](trip);
+  check(initial?.source&&accepted.mode==='active'&&value.mode==='active','trip_runtime_unavailable');
+  check(value.revision===accepted.revision&&value.version===accepted.version&&JSON.stringify(value.stored)===JSON.stringify(accepted.stored),'trip_runtime_unavailable');
+  const c=initial.catalog,s=initial.source;
+  check(c.mode==='active'&&c.revision===value.revision&&c.version===value.version&&c.checksum===value.stored.checksum&&c.runtimeChecksum===value.stored.runtimeChecksum,'trip_runtime_unavailable');
+  check(JSON.stringify(c.source)===JSON.stringify(value.source)&&JSON.stringify(c.managed)===JSON.stringify(value.managed),'trip_runtime_unavailable');
+  check(s.revision===accepted.source.revision&&s.version===accepted.source.version&&s.publicDigest===accepted.source.publicDigest,'trip_runtime_unavailable');
+  // Managed validation composes the current Registry roster. Its additional
+  // awaits may not return a replaced source/catalog/provenance binding.
+  const final=await nativeBinding.readBindingSnapshot(trip);
+  check(JSON.stringify(final)===JSON.stringify(initial),'trip_runtime_unavailable');return value;
+ }
  async function entryWithRevision(trip,kind='website'){
   check(registry,'registry_not_active');const found=await registry.trip(trip);
   if(!found.trip||found.trip.recordType!=='trip')return null;
@@ -48,7 +70,7 @@ export function createAppServices(db,env,{fetchForecast}={}){
  }
  async function entry(trip,kind='website'){return (await entryWithRevision(trip,kind))?.trip??null;}
  async function load(trip){
-  check(managed,'catalog_not_active');const current=await(bookings?bookings.load(trip):managed.load(trip));
+  check(managed,'catalog_not_active');const current=await(nativeSelected(trip)?nativeManaged(trip,'load'):bookings?bookings.load(trip):managed.load(trip));
   check(current.mode==='active','catalog_not_active');return current.runtime;
  }
  async function composeRoster(trip,runtime){
@@ -75,7 +97,8 @@ export function createAppServices(db,env,{fetchForecast}={}){
   },
   content:async trip=>{
    check(managed,'catalog_not_active');let value;
-   if(bookings){
+   if(nativeSelected(trip))value=await nativeManaged(trip,'publicContent');
+   else if(bookings){
     // The guard's final joint snapshot must follow BOTH managed reads. Matching
     // envelopes ensure the bundle and accepted booking runtime share one version.
     const guarded=composeBookingRuntime(db,{loadManaged:async key=>{
