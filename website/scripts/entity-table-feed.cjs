@@ -13,8 +13,7 @@ function describe(table,expected){
  for(const family of Object.values(manifest.families))for(const[name,rows]of Object.entries(family.tables)){assert.ok(!Object.hasOwn(tables,name),'Competing table ownership');tables[name]=rows[0];}
  return {manifest,tables,finance:manifest.finance};
 }
-function read(envelope,{publicFlightDetails=false}={}){
- if(envelope?.v===1)return legacy.read(envelope,{publicFlightDetails});
+function inspectEnvelope(envelope){
  assert.ok(envelope&&Object.keys(envelope).every(k=>['v','sourceFormat','trip','workbook','retrievedAt','manifestDigest','manifestTable','tabs','registryTrips','sharedProfiles','linkedFinance','registryAuthority','registryRoute','scheduling','bookingAuthority'].includes(k)),'Unexpected entity source envelope');
  assert.equal(envelope.v,2);assert.equal(envelope.sourceFormat,format,'Unsupported entity source format');
  assert.match(envelope.workbook??'',/^[A-Za-z0-9_-]{20,100}$/,'Invalid source workbook');
@@ -33,6 +32,13 @@ function read(envelope,{publicFlightDetails=false}={}){
   if(envelope.scheduling!==undefined)assert.equal(authority.route.manifestDigest,envelope.scheduling.rootManifest,'D1 Registry scheduling root differs');
  }
  const tables=require('./entity-sheet-source.cjs').authorityTables({manifest,tables:envelope.tabs,sharedProfiles:envelope.sharedProfiles,...(envelope.registryAuthority===undefined?{}:{registryAuthority:envelope.registryAuthority})});
+ return {manifest,tables};
+}
+function read(envelope,{publicFlightDetails=false}={}){
+ if(envelope?.v===1)return legacy.read(envelope,{publicFlightDetails});
+ return readInspected(envelope,inspectEnvelope(envelope),publicFlightDetails);
+}
+function readInspected(envelope,{manifest,tables},publicFlightDetails){
  // Ordinary feed reads also evaluate proposed structural layouts before their
  // journal is committed. Keep that established reader path; the physical-load
  // compiler independently checks the immutable Registry root on source intake.
@@ -73,9 +79,34 @@ function preservedSource(source){
  for(const trip of Object.values(value.trips))trip.images=Object.fromEntries(Object.entries(trip.images??{}).filter(([id])=>originalMedia.has(id)));
  return value;
 }
+// Exact JSON values only: preserve key presence/types and never equate an
+// omitted field with undefined, sparse arrays, accessors or non-JSON objects.
+function sameSample(a,b,depth=0){
+ if(depth>100||typeof a!==typeof b)return false;
+ if(a===null||b===null||typeof a!=='object')return a!==undefined&&['string','number','boolean','object'].includes(typeof a)&&Object.is(a,b)&&(typeof a!=='number'||Number.isFinite(a));
+ if(Array.isArray(a)!==Array.isArray(b))return false;
+ if([a,b].some(value=>Array.isArray(value)?Object.getPrototypeOf(value)!==Array.prototype:![Object.prototype,null].includes(Object.getPrototypeOf(value))))return false;
+ const keys=value=>Reflect.ownKeys(value).filter(key=>depth!==0||key!=='retrievedAt'),ak=keys(a),bk=keys(b);
+ if(ak.length!==bk.length||ak.some(key=>typeof key!=='string'||!Object.hasOwn(b,key)))return false;
+ if(Array.isArray(a)&&[a,b].some(value=>Reflect.ownKeys(value).length!==value.length+1||Object.keys(value).length!==value.length||Object.keys(value).some(key=>!/^(0|[1-9]\d*)$/.test(key)||Number(key)>=value.length)))return false;
+ return ak.every(key=>{const x=Object.getOwnPropertyDescriptor(a,key),y=Object.getOwnPropertyDescriptor(b,key);return Object.hasOwn(x,'value')&&Object.hasOwn(y,'value')&&(key==='length'&&Array.isArray(a)||x.enumerable&&y.enumerable)&&sameSample(x.value,y.value,depth+1);});
+}
+function sameRegistryDay(first,second,started,finished){
+ if(!Number.isFinite(started)||!Number.isFinite(finished)||finished<started)return false;
+ const rows=registry.canonicalRows(first.registryTrips),zones=new Set(rows.slice(1).filter(row=>row.some(value=>value!==''&&value!=null)&&row[13]!=='archive').map(row=>row[11]));
+ const times=[Date.parse(first.retrievedAt),Date.parse(second.retrievedAt),started,finished];
+ return [...zones].every(timeZone=>{const format=new Intl.DateTimeFormat('sv-SE',{timeZone}),days=times.map(time=>format.format(new Date(time)));return days.every(day=>day===days[0]);});
+}
 function prepare(first,second,baseline,{now=Date.now(),publicFlightDetails=false}={}){
  if(first?.v===1&&second?.v===1)return legacy.prepare(first,second,baseline,{now,publicFlightDetails});
- const a=read(first,{publicFlightDetails}),b=read(second,{publicFlightDetails});
+ const started=Date.now(),firstInput=inspectEnvelope(first),secondInput=inspectEnvelope(second);
+ assert.equal(first.trip,second.trip);for(const value of [first,second]){const age=now-Date.parse(value.retrievedAt);assert.ok(age>=-60000&&age<=15*60*1000,'Source read is stale');}
+ assert.ok(Date.parse(second.retrievedAt)>Date.parse(first.retrievedAt),'Second read must be later and independent');
+ const a=readInspected(first,firstInput,publicFlightDetails);let b;
+ // Both envelopes are independently validated; only their full compilation may
+ // be shared when complete inputs and every Registry local day are equal.
+ if(first.scheduling===undefined&&second.scheduling===undefined&&sameSample(first,second)&&sameRegistryDay(first,second,started,Date.now())){reader.validatePublic({trips:{[a.trip]:a.data}},{includePublicFlightDetails:publicFlightDetails===true});b={...a,retrievedAt:second.retrievedAt};}
+ else b=readInspected(second,secondInput,publicFlightDetails);
  assert.equal(a.trip,b.trip);for(const value of [a,b]){const age=now-Date.parse(value.retrievedAt);assert.ok(age>=-60000&&age<=15*60*1000,'Source read is stale');}
  assert.ok(Date.parse(b.retrievedAt)>Date.parse(a.retrievedAt),'Second read must be later and independent');assert.equal(a.sourceRevision,b.sourceRevision,'Source changed between reads');assert.equal(a.revision,b.revision,'Derived output changed between reads');
  assert.ok(baseline?.trip===b.trip&&baseline.source?.version===format,'Reviewed normalized full-source baseline required');validateSourceState(baseline);
