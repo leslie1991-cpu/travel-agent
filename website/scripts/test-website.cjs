@@ -98,7 +98,7 @@ async function main({ report } = {}) {
   const shard = shards.parseShard(process.argv);
   assert.ok(!shard || !process.argv.includes('--preview'), 'Preview cannot be sharded');
   if (!process.argv.includes('--preview')) {
-    const discovered = shards.discover(root), tests = shards.select(discovered, shard);
+    const discovered = shards.discover(root), tests = shard ? shards.selectCI(discovered, shard) : shards.select(discovered, null);
     if (report) {
       report.discoveredTests = discovered.length;
       if (shard) Object.assign(report, { shard, discoveredNames: discovered, selectedTests: tests,
@@ -279,10 +279,10 @@ if (require.main === module) {
       const directory = process.argv[aggregateIndex + 1];
       assert.ok(directory && !directory.startsWith('--'), '--verify-shards requires a report directory');
       const files = fs.readdirSync(directory).sort();
-      assert.equal(files.length, 3, 'Exactly three shard reports required');
-      assert.ok(files.every(file => /^website-timings-[123]\.json$/.test(file)), 'Unexpected shard report file');
-      aggregateReport = shards.aggregate(files.map(file => JSON.parse(fs.readFileSync(path.join(directory, file)))), {
-        tests: shards.discover(root), context: shards.inputContext(root, report.codeSha), shardCount: 3
+      const expectedFiles = Array.from({ length: shards.CI_SHARD_COUNT }, (_, index) => `website-timings-${index + 1}.json`);
+      assert.deepEqual(files, expectedFiles, 'Exactly five named shard reports required');
+      aggregateReport = shards.aggregateCI(files.map(file => JSON.parse(fs.readFileSync(path.join(directory, file)))), {
+        tests: shards.discover(root), context: shards.inputContext(root, report.codeSha)
       });
       return;
     }

@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -46,7 +46,7 @@ jobs:
           cache-dependency-path: website/itinerary-editor/package-lock.json
       - run: npm ci --ignore-scripts --no-fund --no-audit
         working-directory: website/itinerary-editor
-      - run: node scripts/test-website.cjs --shard ${{ matrix.shard }}/3 --timings "$RUNNER_TEMP/website-timings-${{ matrix.shard }}.json"
+      - run: node scripts/test-website.cjs --shard ${{ matrix.shard }}/5 --timings "$RUNNER_TEMP/website-timings-${{ matrix.shard }}.json"
       - run: |
           if git ls-files -- 'dist/index.html' 'dist/*/index.html' 'dist/trips.json' '.private/**' '.env*' | grep -q .; then
             printf 'Generated itinerary or local data is tracked.\n'

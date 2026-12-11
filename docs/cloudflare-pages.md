@@ -418,8 +418,12 @@ Workers Git project. See [custom builds](https://developers.cloudflare.com/worke
 
 The default `node website/scripts/test-website.cjs` remains the complete sequential
 local regression suite followed by the release wrapper. GitHub CI divides the
-same sorted, dynamically discovered files into three deterministic shards using
-`--shard 1/3`, `2/3` and `3/3`. Each shard has its own checkout and runs files
+same dynamically discovered files into five deterministic shards using
+`--shard 1/5` through `5/5`. The measured dominant generated structural Google
+regression runs alone in shard 1; the remaining sorted files are divided modulo
+four among the other shards. If that expected heavy test is missing or renamed,
+the CI selection fails closed until its deliberate replacement is reviewed.
+New tests join ordinary discovery automatically. Each shard has its own checkout and runs files
 sequentially, including the existing release-wrapper checks. Tests that build
 shared generated Apps Script packages must not run concurrently in one checkout.
 Every checkout retains full Git history, Node 24 and the committed dependency
@@ -438,12 +442,17 @@ queueing, setup and aggregation; it is not complete deployment time.
 
 A publisher that previously assumed exactly one workflow job must explicitly
 adopt the stable aggregate `regression` result and its complete coverage evidence
-before using this workflow for a later release. Three shard successes alone do
+before using this workflow for a later release. Five shard successes alone do
 not certify the complete suite. Historical single-job receipts remain historical;
 they must not be relabelled as aggregate execution. This CI-only change does not
 modify or relax any frozen application's existing publication gate.
 
-A previous sequential timing artifact suggests shorter test wall time, but an
-actual reviewed matrix run is required to measure the result. This does not
+The initial three-shard run passed all 249 files, three real release wrappers
+and the aggregate, but took 344 seconds end to end. Its largest test took
+178 seconds and shared a shard with 134 seconds of other tests. Repartitioning
+those measured times predicts about 213 seconds of CI with five isolated shards
+and the heavy test alone, compared with 246 seconds using four such shards.
+These are predictions from one run; a reviewed actual five-shard run is required
+to measure the result. This does not
 promise that code edits, CI queues, source capture and publication all finish
 within five minutes.
