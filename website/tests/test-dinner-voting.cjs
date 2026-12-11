@@ -65,10 +65,10 @@ function browser(store=new Map(),input=trip,appServices=null){
 async function main(){
  // Late responses reconcile their original durable ballot, but cannot repaint
  // a newer menu, removed meal or another trip's same-date card.
- for(const meal of ['lunch','dinner'])for(const language of ['en','zh-Hans'])for(const scenario of ['replacement-get','replacement-ack','trip-get','removed-ack']){
+ for(const meal of ['lunch','dinner'])for(const language of ['en','zh-Hans'])for(const scenario of ['replacement-get','replacement-ack','trip-get','removed-ack','replacement-start']){
   const model=copy(trip);model.sections.overview[meal+'Voting']={endpoint};model.sections.route[date][meal]={...copy(dinner),meal};
   const client=browser(new Map(),model);client.store.set('emilie-profile:v1','alpha');client.document.documentElement.lang=language;
-  const original=client.fixture.sections.route[date][meal],context=client.dinnerVoteContext(original,date),saving=scenario.endsWith('ack');context.state.resetEpoch=900;
+  const original=client.fixture.sections.route[date][meal],context=client.dinnerVoteContext(original,date),saving=scenario.endsWith('ack'),lateStart=scenario.endsWith('start');context.state.resetEpoch=900;
   let release,entered,posts=0;const started=new Promise(resolve=>entered=resolve);
   const reply=body=>({v:2,ok:true,trip:'example',meal,resetEpoch:900,catalog:[{date,fingerprint:context.fingerprint,options:copy(context.choices)}],votes:body?[{date,fingerprint:context.fingerprint,player:body.player,choice:body.choice,revision:body.before+1}]:[],...(body?{ack:{request:body.request,date,player:body.player,fingerprint:context.fingerprint,revision:body.before+1}}:{})});
   client.fetch=async(url,options)=>{
@@ -77,7 +77,7 @@ async function main(){
    return {ok:true,type:'cors',json:async()=>reply(body)};
   };
   if(saving){context.state.loaded=true;context.state.records={};}
-  const job=saving?client.castDinnerVote(original,date,context.choices[0]):client.syncDinnerVotes(original,date);await started;
+  let job;if(!lateStart){job=saving?client.castDinnerVote(original,date,context.choices[0]):client.syncDinnerVotes(original,date);await started;}
   const savedRequest=context.state.pending?.request;if(saving)assert(savedRequest,'request is durable before transport acknowledgement');
   const replacement={...copy(original),groups:[[pair('New menu','新菜单'),[{id:'replacement-place',name:pair('New restaurant','新餐厅'),source:'https://example.org/replacement'}]]]};
   client.replacement=replacement;
@@ -89,6 +89,7 @@ async function main(){
   client.mountDinnerVotes(replacement,date);
   const display=()=>JSON.stringify({status:status.textContent,pressed:button['aria-pressed'],label:button['aria-label'],html:button.innerHTML});
   const before=display();assert.equal(button['aria-pressed'],'true');
+  if(lateStart){job=client.syncDinnerVotes(original,date);assert.equal(display(),before,meal+'/'+language+': queued old ballot cannot repaint at request start');await started;}
   if(scenario.startsWith('removed'))vm.runInContext('delete tripData.sections.route["'+date+'"]["'+meal+'"]',client);
   release();await job;
   assert.equal(display(),before,meal+'/'+language+'/'+scenario+': stale completion cannot repaint the current card');

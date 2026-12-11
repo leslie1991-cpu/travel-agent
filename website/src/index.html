@@ -4427,7 +4427,7 @@ async function dinnerTransport(c,body){
  if(reply?.ok===false)throw Error(['revision_conflict','source_changed','request_conflict','reset_required'].includes(reply.error)?reply.error:'offline');return reply;
 }
 async function syncDinnerVotes(dinner,date){
- const c=dinnerVoteContext(dinner,date);if(!c?.endpoint||c.state.busy)return;const state=c.state;state.busy=true;state.error='';mountDinnerVotes(dinner,date);
+ const c=dinnerVoteContext(dinner,date);if(!c?.endpoint||c.state.busy)return;const state=c.state;state.busy=true;state.error='';mountDinnerVotes(dinner,date,c);
  try{
   state.records=dinnerReply(await dinnerTransport(c),c);state.loaded=true;
   let conflicts=0;
