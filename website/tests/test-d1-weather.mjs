@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {createWeatherService,FORECAST_PROVIDER} from '../worker/weather.mjs';
+import {WEATHER_REFRESH_MS} from '../worker/app-services.mjs';
 const HOUR=3600000,DAY=24*HOUR,start=Date.parse('2026-12-08T00:00:00Z');
 const copy=v=>structuredClone(v),date='2026-12-09';
 function forecast(first=date,last=first,temperature=20){const dates=[];for(let n=Date.parse(first);n<=Date.parse(last);n+=DAY)dates.push(new Date(n).toISOString().slice(0,10));return{latitude:35.1,longitude:135.1,timezone:'Asia/Tokyo',daily_units:{time:'iso8601',weather_code:'wmo code',temperature_2m_min:'°C',temperature_2m_max:'°C'},hourly_units:{time:'iso8601',temperature_2m:'°C',precipitation_probability:'%'},daily:{time:dates,weather_code:dates.map(()=>2),temperature_2m_min:dates.map(()=>10),temperature_2m_max:dates.map(()=>30)},hourly:{time:dates.flatMap(d=>Array.from({length:24},(_,h)=>d+'T'+String(h).padStart(2,'0')+':00')),temperature_2m:dates.flatMap(()=>Array(24).fill(temperature)),precipitation_probability:dates.flatMap(()=>Array(24).fill(20))}};}
@@ -75,4 +76,11 @@ test('lease write and failed retry persistence are safe typed failures rather th
  for(const sqlPrefix of ['INSERT INTO weather_refresh','UPDATE weather_refresh SET failures=MIN']){
   const h=fixture();try{h.provider=async()=>{throw Error(secretFailure);};h.db.beforeExecute=(sql,mode)=>{if(mode==='run'&&sql.startsWith(sqlPrefix))throw Error(secretFailure);};await assert.rejects(()=>h.service.refreshTrip('example'),error=>{assert.equal(error.message,'weather_unavailable');assert.deepEqual(error.weatherFailure,{stage:'persistence',category:'write'});assert.doesNotMatch(JSON.stringify(error),/private|secret|owner@/);return true;});assert.equal(h.sqlite.prepare('SELECT count(*) n FROM weather_records').get().n,0);}finally{h.close();}
  }
+});
+
+test('daily application interval retains three-failure stop and never clock-rearms an exhausted job',async()=>{
+ const h=fixture({refreshMs:WEATHER_REFRESH_MS});try{h.ctx.locations[0].dates=['2026-12-14','2026-12-15'];await h.service.refreshTrip('example');const saved=await h.service.readTrip('example');h.provider=async()=>{throw Error('Synthetic provider failure');};
+ for(const days of [1,2,4]){h.clock=start+days*DAY;assert.equal((await h.service.refreshTrip('example')).status,'failed');assert.deepEqual(await h.service.readTrip('example'),saved);}
+ const state=h.sqlite.prepare('SELECT failures,stopped,next_attempt_at FROM weather_refresh').get();assert.equal(state.failures,3);assert.equal(state.stopped,1);assert.equal(state.next_attempt_at,null);const calls=h.stats.calls.length;h.clock=start+6*DAY;await h.service.refreshTrip('example');assert.equal(h.stats.calls.length,calls);assert.deepEqual(await h.service.readTrip('example'),saved);
+ }finally{h.close();}
 });

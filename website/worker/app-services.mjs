@@ -17,6 +17,8 @@ import {createD1Store} from './d1-store.mjs';
 const check=(value,code='service_unavailable')=>{if(!value)throw Error(code);};
 const switches=['REGISTRY_D1','MANAGED_CONTENT_D1','PREFERENCES_D1','RATES_D1','WEATHER_D1','BOOKINGS_D1'];
 const copy=value=>structuredClone(value);
+// Weather refreshes daily; the shared scheduler retains its hourly rate cadence.
+export const WEATHER_REFRESH_MS=24*60*60*1000;
 // Validate this switch even on independently scoped quiz/meal routes.
 export function bookingServiceFlag(env){
  check(env.BOOKINGS_D1===undefined||['inactive','active'].includes(env.BOOKINGS_D1));
@@ -84,7 +86,7 @@ export function createAppServices(db,env,{fetchForecast}={}){
  }
  const weatherCatalog=flags.WEATHER_D1?createWeatherCatalog(db):null;
  async function weatherContext(trip){return (await weatherCatalog.load(trip)).context;}
- const weather=flags.WEATHER_D1?createWeatherService({db,enabled:true,loadTrip:weatherContext,fetchForecast}):null;
+ const weather=flags.WEATHER_D1?createWeatherService({db,enabled:true,loadTrip:weatherContext,fetchForecast,refreshMs:WEATHER_REFRESH_MS}):null;
  return {flags,entry,load,composeRoster,
   discovery:async()=>{check(registry,'registry_not_active');const value=await registry.discovery();return {v:1,ok:true,...value};},
   roster:async trip=>{

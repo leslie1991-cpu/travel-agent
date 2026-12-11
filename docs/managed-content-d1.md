@@ -113,8 +113,12 @@ on GET. Saved climate records retain their “Climate averages” label; retaine
 forecasts remain forecasts.
 
 `WEATHER_JOBS_D1` requires `WEATHER_D1` independently of the public Registry and
-content flags. Existing completed-trip checks, hourly refresh floor, per-run
-bounds, unchanged-content handling and exhausted-retry limits remain in force.
+content flags. Application composition sets a 24-hour successful forecast refresh
+interval. Hourly shared scheduler checks retain the existing rate cadence and
+skip weather providers until that forecast is due; weather GETs remain read-only.
+Existing completed-trip checks, per-run bounds, unchanged-content handling and
+exhausted-retry limits remain in force. Retained forecasts remain forecasts, not
+actual observations; failures preserve the last good saved data.
 This composition does not install schema, import records, change service modes,
 reset results, configure a cron or enable either switch. Code readiness is
 separate from owner activation and deployed API/client/provider verification;

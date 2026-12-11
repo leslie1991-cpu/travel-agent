@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {createMockD1} from './helpers/mock-d1.mjs';
 import {createRuntime} from '../worker/index.mjs';
-import {createAppServices,appServiceFlags} from '../worker/app-services.mjs';
+import {createAppServices,appServiceFlags,WEATHER_REFRESH_MS} from '../worker/app-services.mjs';
 import {createRegistryOwner,createRegistryStore,registryDigest} from '../worker/registry.mjs';
 import {createManagedCatalogStore} from '../worker/managed-catalog.mjs';
 import {verifyManagedRuntime} from '../worker/managed-validation.mjs';
@@ -284,4 +284,17 @@ test('native Registry portrait cannot overwrite an unrelated native image',async
  const h=await fixture({portraits:true});try{const before=resultBytes(h),f=nativeRosterRuntime(h,{mutateNative:runtime=>{runtime.images['alex-current']={path:'https://example.invalid/sight.jpg',alt:['Unrelated sight','无关景点'],credit:'Synthetic',source:'https://example.invalid/sight'};}});
   assert.equal((await h.get('/api/trips/example/expenses?v=1&trip=example')).status,503);assert.equal(f.compositions,1);assert.equal(resultBytes(h),before);assert.equal(h.assets,0);assert.equal(h.google,0);
  }finally{h.db.close();}
+});
+
+journey('daily weather composition skips hourly provider work, refreshes at 24h, and preserves last good forecast on failure/completion',async h=>{
+ const DAY=24*60*60*1000,HOUR=60*60*1000;assert.equal(WEATHER_REFRESH_MS,DAY);
+ let clock=Date.parse(h.runtime.days[0].date)-DAY,calls=0,fail=false;const originalNow=Date.now;
+ h.db.sqlite.function('unixepoch',{varargs:true},()=>clock/1000);Date.now=()=>clock;
+ try{
+  const app=createAppServices(h.db,h.env,{fetchForecast:async v=>{calls++;if(fail)throw Error('Synthetic provider failure');const dates=[];for(let n=Date.parse(v.startDate);n<=Date.parse(v.endDate);n+=DAY)dates.push(new Date(n).toISOString().slice(0,10));return{latitude:v.latitude,longitude:v.longitude,timezone:v.timezone,daily_units:{time:'iso8601',weather_code:'wmo code',temperature_2m_min:'°C',temperature_2m_max:'°C'},hourly_units:{time:'iso8601',temperature_2m:'°C',precipitation_probability:'%'},daily:{time:dates,weather_code:dates.map(()=>2),temperature_2m_min:dates.map(()=>10),temperature_2m_max:dates.map(()=>30)},hourly:{time:dates.flatMap(d=>Array.from({length:24},(_,i)=>d+'T'+String(i).padStart(2,'0')+':00')),temperature_2m:dates.flatMap(()=>Array(24).fill(20)),precipitation_probability:dates.flatMap(()=>Array(24).fill(20))}};}});
+  const firstAt=clock,first=await app.refreshWeather(trip);assert(first.locations.some(v=>v.status==='refreshed'));const firstCalls=calls,saved=await app.weather(trip);assert(firstCalls>0);assert(saved.records.every(v=>v.refreshAfter===firstAt+DAY));
+  const batches=h.db.batches.length;for(let hour=1;hour<24;hour++){clock=firstAt+hour*HOUR;const checked=await app.refreshWeather(trip);assert(checked.locations.every(v=>v.status==='not_due'));await app.weather(trip);assert.equal(calls,firstCalls);assert.equal(h.db.batches.length,batches);}
+  clock=firstAt+DAY;assert((await app.refreshWeather(trip)).locations.some(v=>v.status==='refreshed'));assert(calls>firstCalls);const refreshed=await app.weather(trip);assert(refreshed.records.filter(v=>v.fetchedAt===clock).every(v=>v.refreshAfter===clock+DAY));
+  clock+=DAY;fail=true;assert.equal((await app.refreshWeather(trip)).status,'failed');assert.deepEqual(await app.weather(trip),refreshed);const failedCalls=calls;clock=Date.parse(h.runtime.days.at(-1).date)+2*DAY;assert.equal((await app.refreshWeather(trip)).status,'completed');assert.equal(calls,failedCalls);assert.deepEqual(await app.weather(trip),refreshed);assert.equal(h.assets,0);assert.equal(h.google,0);
+ }finally{Date.now=originalNow;}
 });
