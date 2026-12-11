@@ -48,7 +48,7 @@ export function createBookingSource(db,{enabled=false,secret,forbiddenSecrets=[]
  const nativeReader=binding?createNativeTripCatalogReader(db):null;
  const native=binding?createTripRuntime({authority:tripAuthority,readCatalog:nativeReader.readCatalog,readBindingSnapshot:binding.readBindingSnapshot}):null;
  async function nativeProjection(trip){
-  const initial=await binding.readBindingSnapshot(trip),accepted=await native.load(trip);
+  const initialSnapshot=await binding.readRegistryBindingSnapshot(trip),initial=initialSnapshot.binding,accepted=await native.load(trip);
   check(initial?.source&&accepted.mode==='active','booking_source_stale');
   const c=initial.catalog,s=initial.source;
   check(c.mode==='active'&&c.revision===accepted.revision&&c.version===accepted.version&&c.checksum===accepted.stored.checksum&&c.runtimeChecksum===accepted.stored.runtimeChecksum,'booking_source_stale');
@@ -70,7 +70,7 @@ export function createBookingSource(db,{enabled=false,secret,forbiddenSecrets=[]
   const projection=authority.prepare({trip,mode:'active',revision:saved.revision,version:saved.version,sourceBinding:saved.payload.provenance.sourceBinding,bookingDigest:diff.digest(sections),publicDigest:diff.digest(publicSections),sections,families});
   const raw=JSON.stringify(projection);check(encoder.encode(raw).length<=MAX_BOOKING_BYTES,'booking_source_limit');
   // All source loading, codecs and hashes precede this final coherent snapshot.
-  const final=await binding.readBindingSnapshot(trip);check(JSON.stringify(final)===JSON.stringify(initial),'booking_source_stale');return response(raw);
+  const final=await binding.readRegistryBindingSnapshot(trip);check(JSON.stringify(final)===JSON.stringify(initialSnapshot),'booking_source_stale');return response(raw);
  }
  async function authenticate(request){
   check(configured,'booking_source_not_configured');

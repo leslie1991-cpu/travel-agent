@@ -78,7 +78,7 @@ return async function handleRuntime(request,env){
    if(!/^\/api\/internal\/bookings\/trips\/([a-z][a-z0-9-]{0,79})\/source$/.test(url.pathname))return denied('not_found',404);
    if(!bookingsOwned)return denied('bookings_not_active',404);
    const forbiddenSecrets=Object.entries(env).filter(([key,value])=>key.startsWith('REGISTRY_')&&typeof value==='string'&&value.length>0).map(([,value])=>value);
-   return await createBookingSource(session(env),{enabled:true,secret:env.BOOKING_SOURCE_TOKEN,forbiddenSecrets}).read(request);
+   return await createBookingSource(session(env),{enabled:true,secret:env.BOOKING_SOURCE_TOKEN,forbiddenSecrets,authority:env.TRIP_RUNTIME_D1===undefined?undefined:JSON.parse(env.TRIP_RUNTIME_D1)}).read(request);
   }
   const mealOwned=mealCatalogFlag(env),quizOwned=quizCatalogFlag(env),quizCatalogPath=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/quiz-catalog$/);
   if(quizCatalogPath){

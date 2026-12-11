@@ -48,8 +48,9 @@ export function createAppServices(db,env,{fetchForecast}={}){
  const native=nativeBinding?createTripRuntime({authority:JSON.parse(env.TRIP_RUNTIME_D1),readCatalog:nativeReader.readCatalog,readBindingSnapshot:nativeBinding.readBindingSnapshot}):null;
  const nativeSelected=trip=>native?.capability(trip).mode==='active';
  async function nativeManaged(trip,method){
-  const initial=await nativeBinding.readBindingSnapshot(trip);
+  const initialSnapshot=await nativeBinding.readRegistryBindingSnapshot(trip),initial=initialSnapshot.binding;
   const accepted=await native.load(trip),value=await managed[method](trip);
+  if(method==='load')check(value.rosterRevision===initialSnapshot.registry.revision,'trip_runtime_unavailable');
   check(initial?.source&&accepted.mode==='active'&&value.mode==='active','trip_runtime_unavailable');
   check(value.revision===accepted.revision&&value.version===accepted.version&&JSON.stringify(value.stored)===JSON.stringify(accepted.stored),'trip_runtime_unavailable');
   const c=initial.catalog,s=initial.source;
@@ -58,8 +59,8 @@ export function createAppServices(db,env,{fetchForecast}={}){
   check(s.revision===accepted.source.revision&&s.version===accepted.source.version&&s.publicDigest===accepted.source.publicDigest,'trip_runtime_unavailable');
   // Managed validation composes the current Registry roster. Its additional
   // awaits may not return a replaced source/catalog/provenance binding.
-  const final=await nativeBinding.readBindingSnapshot(trip);
-  check(JSON.stringify(final)===JSON.stringify(initial),'trip_runtime_unavailable');return value;
+  const final=await nativeBinding.readRegistryBindingSnapshot(trip);
+  check(JSON.stringify(final)===JSON.stringify(initialSnapshot),'trip_runtime_unavailable');return value;
  }
  async function entryWithRevision(trip,kind='website'){
   check(registry,'registry_not_active');const found=await registry.trip(trip);
