@@ -15,6 +15,7 @@ import {createMealCatalog,mealCatalogFlag} from './meal-catalog.mjs';
 import {createTripRuntime,createNativeTripCatalogReader} from './trip-runtime.mjs';
 import {createTripRuntimeBinding} from './trip-runtime-binding.mjs';
 import {handleTripSourceOwner} from './trip-source-http.mjs';
+import {tripSchedulePolicy,tripScheduleCapability} from './trip-schedule-policy.mjs';
 
 const scopes={expenses:'expenses',quiz:'quiz',lunch:'votes-lunch',dinner:'votes-dinner'};
 const slug=value=>typeof value==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(value);
@@ -59,7 +60,8 @@ function writeOrigin(request){
  const origin=request.headers.get('origin'),site=request.headers.get('sec-fetch-site');
  return (!origin||origin===new URL(request.url).origin)&&site!=='cross-site';
 }
-export function createRuntime({catalogProvider=createCatalogProvider(),appServicesFactory=createAppServices,tripRuntimeFactory=fullTripRuntime}={}){
+const nativeSchedule=async(request,context)=>(await import('./trip-schedule.mjs')).handleTripSchedule(request,context);
+export function createRuntime({catalogProvider=createCatalogProvider(),appServicesFactory=createAppServices,tripRuntimeFactory=fullTripRuntime,tripScheduleHandler=nativeSchedule}={}){
 return async function handleRuntime(request,env){
  const url=new URL(request.url);
  if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(request);
@@ -68,6 +70,14 @@ return async function handleRuntime(request,env){
  try{
   if(url.pathname==='/api/internal/trip-source/owner')return await handleTripSourceOwner(request,env,session(env));
   const fullRuntime=tripRuntimeFactory(env),runtimePath=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/runtime$/);
+  const schedulePath=url.pathname.match(/^\/api\/trips\/([a-z][a-z0-9-]{0,79})\/schedule$/);
+  if(schedulePath){
+   if(request.method!=='POST')return denied('method_not_allowed',405);
+   if(url.search||url.hash)return denied('invalid_request',400);
+   const trip=schedulePath[1],policy=tripSchedulePolicy(env),capability=tripScheduleCapability(policy,trip,fullRuntime?.capability(trip).mode==='active');
+   if(!capability)return denied('schedule_unavailable',404);
+   return await tripScheduleHandler(request,{trip,db:session(env),enabledTrips:Object.keys(policy.trips).filter(key=>policy.trips[key].mode==='active'),historicalTrips:policy.historicalTrips,allowedIds:capability.ids});
+  }
   if(runtimePath){
    if(request.method!=='GET'||url.search||url.hash)return denied('invalid_request',400);
    if(fullRuntime?.capability(runtimePath[1]).mode!=='active')return denied('trip_runtime_not_active',404);
@@ -152,7 +162,8 @@ return async function handleRuntime(request,env){
   }
   const db=session(env),rows=await serviceRows(db,trip);
   if(discovery){
-   return json({v:1,ok:true,trip,services:Object.fromEntries(Object.entries(scopes).map(([name,scope])=>[name,rows.some(row=>row.scope===scope&&['active','paused'].includes(row.mode))])),...(extended?{capabilities:{...Object.fromEntries(Object.entries({registry:'REGISTRY_D1',content:'MANAGED_CONTENT_D1',preferences:'PREFERENCES_D1',rates:'RATES_D1',weather:'WEATHER_D1'}).map(([key,flag])=>[key,app?.flags[flag]===true])),...(fullRuntime?{runtime:fullRuntime.capability(trip).mode==='active'}:{})}}:{})});
+   const schedule=extended?tripScheduleCapability(tripSchedulePolicy(env),trip,fullRuntime?.capability(trip).mode==='active'):null;
+   return json({v:1,ok:true,trip,services:Object.fromEntries(Object.entries(scopes).map(([name,scope])=>[name,rows.some(row=>row.scope===scope&&['active','paused'].includes(row.mode))])),...(extended?{capabilities:{...Object.fromEntries(Object.entries({registry:'REGISTRY_D1',content:'MANAGED_CONTENT_D1',preferences:'PREFERENCES_D1',rates:'RATES_D1',weather:'WEATHER_D1'}).map(([key,flag])=>[key,app?.flags[flag]===true])),...(fullRuntime?{runtime:fullRuntime.capability(trip).mode==='active'}:{}),...(schedule?{schedule}:{})}}:{})});
   }
   const feature=match[3]||match[2],scope=scopes[feature],setting=rows.find(row=>row.scope===scope);
   if(!setting||setting.mode==='prepared')return denied('service_not_active',404);

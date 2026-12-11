@@ -1,5 +1,25 @@
 # Itinerary scheduling editor
 
+## Narrow native D1 scheduling scope
+
+The native route is separately gated from read-only whole-trip D1 authority.
+Deployment-owned `TRIP_SCHEDULE_D1` has the exact shape
+`{v:1,trips:{example:{mode:"active",ids:["example-attraction"]}},historicalTrips:["example"]}`.
+Missing configuration leaves writes inactive. Each active trip must also have
+native runtime authority and an explicit nonempty target allowlist. An inactive
+write scope retains its historical trip entry; disabling new writes must not
+invalidate retained scheduling history.
+
+Extended sync discovery advertises only the selected target IDs and same-origin
+`/api/trips/<trip>/schedule` endpoint. This deployment scope does not establish
+source readiness: the typed service must independently validate current prepared
+constraints, trusted family actor, immutable base and operation, and coherent
+source/catalog authority. No profile selection, browser-supplied source packet,
+review hash or private owner token establishes scheduling permission. Normal
+runtime GETs and discovery remain read-only. Full time/day/reorder editing is
+separate from this narrow skip/same-slot restore path. Route tests alone do not
+prove service activation, acknowledged saves or browser interaction.
+
 ## Local drafts and explicit batch sync — 7 December 2026
 
 Leslie replaced per-click Google saves with local-first editing. Pencil opens a
