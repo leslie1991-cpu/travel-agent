@@ -2,6 +2,11 @@
 // activation, schema install, result reset or editor UI. Optional native Registry
 // proof pinning does not activate global Registry authority.
 import sourceTools from'../scripts/trip-source-store.cjs';
+import scheduleAuthority from'../scripts/entity-schedule-authority.cjs';
+import registryRows from'../scripts/registry-trips.cjs';
+import itineraryDiff from'../scripts/itinerary-diff.cjs';
+import {createRegistryStore} from './registry.mjs';
+import bookingTools from '../scripts/booking-source.cjs';
 import sourceImporter from'../scripts/import-website-data.cjs';
 import managedTools from'../scripts/managed-catalog-source.cjs';
 import managedReconciliation from'../scripts/managed-catalog-reconcile.cjs';
@@ -40,14 +45,17 @@ function validateRequest(request){
  * validateEvidence(evidence,{requestDigest,request,operation,phase}) MUST consult
  * trusted external auth/review evidence. Neither may infer approval from input.
  * db.batch MUST be native transactional, never a sequential SQL facade. */
-export function createTripSourceOwner(db,{authorizeOwner,validateEvidence,storedAssetPaths}={}){
- check(db?.prepare&&db?.batch&&typeof authorizeOwner==='function'&&typeof validateEvidence==='function');sourceImporter.validateStoredAssetPaths(storedAssetPaths);const capability=Object.freeze(storedAssetPaths===undefined?{}:{storedAssetPaths:Object.freeze(storedAssetPaths.slice())}),source=sourceTools.createTripSourceStore(db,capability),binding=createTripRuntimeBinding(db);
+export function createTripSourceOwner(db,{authorizeOwner,validateEvidence,storedAssetPaths}={}){return createSourceWriter(db,{authorizeOwner,validateEvidence,storedAssetPaths});}
+// Shared atomic writer, private to this module. The family policy is constructed
+// only below from the typed command and independently constrained engine output.
+function createSourceWriter(db,{authorizeOwner,validateEvidence,storedAssetPaths,schedulePolicy}={}){
+ check(db?.prepare&&db?.batch&&(schedulePolicy||typeof authorizeOwner==='function'&&typeof validateEvidence==='function'));sourceImporter.validateStoredAssetPaths(storedAssetPaths);const capability=Object.freeze(storedAssetPaths===undefined?{}:{storedAssetPaths:Object.freeze(storedAssetPaths.slice())}),source=sourceTools.createTripSourceStore(db,capability),binding=createTripRuntimeBinding(db);
  async function commit(input,{context}={}){
   try{
-   const request=freeze(copy(input));validateRequest(request);const{trip,operationId}=request,requestDigest=await managedCatalogDigest(request);
-   async function authorize(operation,phase){check(await authorizeOwner(context,{operation,trip,operationId})===true,'trip_source_owner_unauthorized');check(await validateEvidence(request.evidence,{requestDigest,request,operation,phase})===true,'trip_source_owner_evidence_required');}
+   const request=freeze(copy(input));if(!schedulePolicy)validateRequest(request);const{trip,operationId}=request,requestDigest=await managedCatalogDigest(request);
+   async function authorize(operation,phase){if(schedulePolicy){check(operation!=='setMode'&&requestDigest===schedulePolicy.requestDigest&&trip===schedulePolicy.trip&&operationId===schedulePolicy.operationId&&schedulePolicy.enabledTrips.includes(trip)&&schedulePolicy.historicalTrips.includes(trip)&&schedulePolicy.allowedIds.includes(schedulePolicy.command.operation.id),'trip_source_owner_unauthorized');}else{check(await authorizeOwner(context,{operation,trip,operationId})===true,'trip_source_owner_unauthorized');check(await validateEvidence(request.evidence,{requestDigest,request,operation,phase})===true,'trip_source_owner_evidence_required');}}
    await authorize('commit','before-read');
-   const sourcePayload=sourceTools.prepare(request.packet,{trip,provenance:{...request.sourceProvenance,ownerIntake:{v:1,requestDigest}},includePublicFlightDetails:request.includePublicFlightDetails},capability);
+   const sourcePayload=sourceTools.prepare(request.packet,{trip,provenance:{...request.sourceProvenance,...(schedulePolicy?{scheduleIntake:{v:1,requestDigest}}:{ownerIntake:{v:1,requestDigest}})},includePublicFlightDetails:request.includePublicFlightDetails},capability);
    const opted=Object.hasOwn(request,'catalogProvenance'),registryRevision=request.catalogProvenance?.registryRevision;
    const proofExpected=(c,r)=>({catalogRevision:c.revision,version:c.version,runtimeChecksum:c.runtimeChecksum,sourceRevision:c.source.revision,sourceDigest:c.source.digest,managedRevision:c.managed.revision,managedDigest:c.managed.digest,registryRevision:r,provenanceRevision:null});
    async function takeProof(c,saved=null){
@@ -82,13 +90,15 @@ export function createTripSourceOwner(db,{authorizeOwner,validateEvidence,stored
    // Existing immutable operation lookup only; never create a second source
    // record merely to discover whether an unknown native batch committed.
    const prior=await db.prepare('SELECT version FROM trip_source_versions WHERE trip=? AND operation_id=?').bind(trip,operationId).all();check(prior?.success===true&&Array.isArray(prior.results)&&prior.results.length<=1);
-   if(prior.results.length){const saved=await source.loadVersion(trip,prior.results[0].version);check(saved&&saved.payload.provenance.ownerIntake?.v===1&&saved.payload.provenance.ownerIntake.requestDigest===requestDigest,'trip_source_owner_idempotency_conflict');return await coherent(saved,true);}
+   if(prior.results.length){const saved=await source.loadVersion(trip,prior.results[0].version);check(saved&&(schedulePolicy?saved.payload.provenance.scheduleIntake:saved.payload.provenance.ownerIntake)?.v===1&&(schedulePolicy?saved.payload.provenance.scheduleIntake:saved.payload.provenance.ownerIntake).requestDigest===requestDigest,'trip_source_owner_idempotency_conflict');return await coherent(saved,true);}
    const current=await catalogStore().load(trip);check(same(expectedCatalog(current),request.expected.catalog),'trip_source_owner_stale');
    // Compiler objects contain intentional undefined optional display slots; the
    // existing managed intake contract consumes their actual serialized wire projection.
    const publicBase=JSON.parse(JSON.stringify(sourceTools.projectPublic(sourcePayload,trip,capability).trips[trip]));
    let managedPayload;
-   if(Object.hasOwn(request.managed,'reconciliation')){
+   if(schedulePolicy){
+    managedPayload=copy(schedulePolicy.managedPayload);
+   }else if(Object.hasOwn(request.managed,'reconciliation')){
     // The reviewed three-way preimage comes only from the native private source.
     // The same source/catalog/Registry CAS below still guards the final batch.
     const previous=await source.load(trip),expected=request.expected.source;check(previous&&previous.revision===expected.revision&&previous.digest===expected.digest,'trip_source_owner_stale');
@@ -96,7 +106,7 @@ export function createTripSourceOwner(db,{authorizeOwner,validateEvidence,stored
     managedPayload=managedReconciliation.reconcileManagedCatalog(beforeRuntime,publicBase,current,{trip,review:request.managed.reconciliation.review}).payload;
    }else managedPayload=managedTools.prepareManagedPayload(publicBase,{trip,current,...request.managed,includePublicFlightDetails:request.includePublicFlightDetails});
    const plan=await source.prepareCommit(trip,request.expected.source,sourcePayload,{operationId});
-   if(plan.replayed){check(plan.saved.payload.provenance.ownerIntake?.requestDigest===requestDigest,'trip_source_owner_idempotency_conflict');return await coherent(plan.saved,true);}
+   if(plan.replayed){check((schedulePolicy?plan.saved.payload.provenance.scheduleIntake:plan.saved.payload.provenance.ownerIntake)?.requestDigest===requestDigest,'trip_source_owner_idempotency_conflict');return await coherent(plan.saved,true);}
    const unchanged=current&&managedPayload.source.digest===current.source.digest&&managedPayload.managed.digest===current.managed.digest&&await managedCatalogDigest(managedPayload.runtime)===current.runtimeChecksum;
    function catalogGuard(){const token=crypto.randomUUID(),e=request.expected.catalog,condition=e===null?'NOT EXISTS(SELECT 1 FROM managed_catalog_heads WHERE trip=?)':'EXISTS(SELECT 1 FROM managed_catalog_heads h JOIN managed_catalog_versions v ON v.trip=h.trip AND v.version=h.version WHERE h.trip=? AND h.revision=? AND h.version=? AND h.mode=? AND v.checksum=? AND v.runtime_checksum=? AND v.source_revision=? AND v.managed_revision=?)';return{before:db.prepare('INSERT INTO trip_runtime_guards(token,accepted) SELECT ?,CASE WHEN '+condition+' THEN 1 ELSE 0 END').bind(token,trip,...(e===null?[]:[e.revision,e.version,e.mode,e.checksum,e.runtimeChecksum,e.sourceRevision,e.managedRevision])),after:db.prepare('DELETE FROM trip_runtime_guards WHERE token=?').bind(token)};}
    if(unchanged){
@@ -146,4 +156,71 @@ export function createTripSourceOwner(db,{authorizeOwner,validateEvidence,stored
   }catch(error){const code=String(error?.message);throw Error(/^trip_source_owner_(?:invalid|reserved_provenance|evidence_required|unauthorized|stale|idempotency_conflict|superseded|save_unknown)$/.test(code)?code:'trip_source_owner_invalid');}
  }
  return{commit,setMode};
+}
+
+// This is a typed family-link policy boundary, not the private owner transport.
+// It never accepts a packet, actor, inverse or asserted review from a browser.
+export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],allowedIds=[],storedAssetPaths,now=Date.now}={}){
+ const enabled=freeze(copy(enabledTrips)),historical=freeze(copy(historicalTrips)),ids=freeze(copy(allowedIds));
+ scheduleAuthority.familyHistoryTrips(enabled);scheduleAuthority.familyHistoryTrips(historical);
+ check(enabled.every(t=>historical.includes(t))&&ids.length<=100&&new Set(ids).size===ids.length&&ids.every(slug));
+ sourceImporter.validateStoredAssetPaths(storedAssetPaths);
+ const binding=createTripRuntimeBinding(db),catalog=createManagedCatalogStore(db,{validateRuntime:managedTools.verifyManagedRuntime});
+ const digest=itineraryDiff.digest;
+ function validate(command){
+  check(exact(command,['v','trip','attempt','base','operation'])&&command.v===1&&slug(command.trip)&&typeof command.attempt==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(command.attempt),'schedule_invalid');
+  check(exact(command.base,['revision','version','publicDigest'])&&rev(command.base.revision)&&uuid(command.base.version)&&hex(command.base.publicDigest),'schedule_invalid');
+  check(exact(command.operation,['id','kind'])&&slug(command.operation.id)&&['skip','restore'].includes(command.operation.kind),'schedule_invalid');
+  check(enabled.includes(command.trip)&&historical.includes(command.trip)&&ids.includes(command.operation.id),'schedule_unavailable');
+ }
+ const publicSource=s=>({revision:s.revision,version:s.version,publicDigest:s.payload.digests.public});
+ async function coherent(trip,s,c){
+  const b=await binding.readBindingSnapshot(trip);
+  check(b?.source&&b.catalog.mode==='active'&&b.source.revision===s.revision&&b.source.version===s.version&&b.source.digest===s.digest&&b.source.publicDigest===s.payload.digests.public&&b.catalog.revision===c.revision&&b.catalog.version===c.version&&b.catalog.checksum===c.checksum&&b.catalog.runtimeChecksum===c.runtimeChecksum,'schedule_conflict');
+  return b;
+ }
+ async function apply(input){
+  const command=freeze(copy(input));validate(command);
+  const{trip,attempt,operation}=command;
+  const currentCatalog=await catalog.load(trip);check(currentCatalog,'schedule_unavailable');
+  const paths=storedAssetPaths===undefined?bookingTools.currentStoredAssetPaths(currentCatalog):storedAssetPaths;sourceImporter.validateStoredAssetPaths(paths);
+  const capability=Object.freeze({storedAssetPaths:Object.freeze(paths.slice())}),source=sourceTools.createTripSourceStore(db,capability);
+  const actor=scheduleAuthority.familyActor(trip),commandDigest=digest(command),operationId='family-schedule:'+digest({trip,attempt});
+  // Reconcile BEFORE proposal: a committed journal already contains this ID,
+  // and its packet digest necessarily differs from the original command base.
+  const prior=await db.prepare('SELECT version FROM trip_source_versions WHERE trip=? AND operation_id=?').bind(trip,operationId).all();
+  check(prior?.success===true&&Array.isArray(prior.results)&&prior.results.length<=1,'schedule_recovery');
+  if(prior.results.length){
+   const saved=await source.loadVersion(trip,prior.results[0].version),proof=saved?.payload.provenance.schedule;
+   check(proof?.actor===actor&&proof.requestDigest===commandDigest&&same(proof.command,command),'schedule_conflict');
+   const current=await source.load(trip),c=currentCatalog;check(current&&c&&current.version===saved.version&&current.digest===saved.digest,'schedule_conflict');
+   const b=await coherent(trip,current,c);check(same(await binding.readBindingSnapshot(trip),b),'schedule_conflict');
+   return{v:1,ok:true,trip,attempt,status:'saved',replayed:true,source:publicSource(saved),operation:copy(operation)};
+  }
+  const current=await source.load(trip),c=currentCatalog;check(current&&c,'schedule_unavailable');
+  const b=await coherent(trip,current,c);check(same(publicSource(current),command.base),'schedule_conflict');
+  const packet=current.payload.packet,registry=await createRegistryStore(db,{now}).sourceTrip(trip);
+  check(registry.trip?.key===trip&&registry.route?.workbook===current.payload.provenance.sourceBinding.workbook&&rev(registry.revision),'schedule_unavailable');
+  const a={record:registry.trip,route:registry.route};
+  const allowedActors=packet.scheduling?.actors??[actor];check(allowedActors.includes(actor),'schedule_unavailable');
+  const r=a.record,rows=[registryRows.headers,[r.code,r.name,r.nameZh,r.start,r.end,r.status,r.websiteState,r.spreadsheet,r.filename,r.key,r.flag,r.timezone,r.month,r.recordType]];
+  const instant=now();check(Number.isFinite(instant),'schedule_unavailable');
+  const context={workbook:a.route.workbook,registryTrips:rows,now:instant,actor,allowedActors,publicFlightDetails:current.payload.policy.includePublicFlightDetails,...capability};
+  let prepared;try{prepared=managedReconciliation.prepareScheduledCatalog(packet,{v:1,trip,attempt,before:digest(packet),operation},context,c);}catch{throw Error('schedule_conflict');}
+  check(same(await binding.readBindingSnapshot(trip),b),'schedule_conflict');
+  // Zero-write no-op: this ACK is not a durable attempt receipt. Committed
+  // attempts have immutable identity; clients retire an acknowledged no-op ID.
+  if(prepared.proposal.status==='unchanged')return{v:1,ok:true,trip,attempt,status:'unchanged',replayed:false,source:publicSource(current),operation:copy(operation)};
+  const next=prepared.proposal.packet,stamp=new Date(instant).toISOString();
+  const request={v:1,trip,operationId,expected:{source:{revision:current.revision,digest:current.digest},catalog:expectedCatalog(c)},packet:next,
+   sourceProvenance:{v:1,trip,capturedAt:stamp,sourceBinding:{workbook:a.route.workbook,manifestDigest:digest(next.manifest)},schedule:{v:1,actor,requestDigest:commandDigest,command}},
+   publicProvenance:{feedRevision:digest(prepared.payload.runtime),checkedAt:stamp,changedAt:stamp},managed:{},includePublicFlightDetails:current.payload.policy.includePublicFlightDetails,catalogProvenance:{registryRevision:registry.revision}};
+  const policy=freeze({trip,operationId,command,enabledTrips:enabled,historicalTrips:historical,allowedIds:ids,managedPayload:prepared.payload,requestDigest:await managedCatalogDigest(request)});
+  const writer=createSourceWriter(db,{...capability,schedulePolicy:policy});
+  try{await writer.commit(request);}catch(error){throw Error(/stale|superseded|idempotency/.test(error.message)?'schedule_conflict':error.message==='trip_source_owner_save_unknown'?'schedule_recovery':'schedule_unavailable');}
+  const saved=await source.load(trip),latest=await catalog.load(trip);check(saved&&latest&&saved.operationId===operationId,'schedule_conflict');
+  const final=await coherent(trip,saved,latest);check(same(await binding.readBindingSnapshot(trip),final),'schedule_conflict');
+  return{v:1,ok:true,trip,attempt,status:'saved',replayed:false,source:publicSource(saved),operation:copy(operation)};
+ }
+ return{apply};
 }

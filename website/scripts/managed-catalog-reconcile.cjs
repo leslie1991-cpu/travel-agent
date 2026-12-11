@@ -48,6 +48,9 @@ function reconcileManagedCatalog(beforeRuntime,afterRuntime,currentHead,{trip,re
  const before=snapshot(beforeRuntime),after=snapshot(afterRuntime),current=snapshot(currentHead),approved=snapshot(review),p=prepared(before,after,current,trip);
  exact(approved,['v','trip','beforeRuntimeDigest','afterRuntimeDigest','currentPayloadDigest','delta','managedDelta','evidenceDigest','reviewDigest']);for(const key of ['evidenceDigest','reviewDigest'])assert.match(approved[key]??'',/^[a-f0-9]{64}$/,'Independent review/evidence digest required');
  const description=describeManagedReconciliation(before,after,current,{trip});for(const[key,value]of Object.entries(description))assert.deepEqual(approved[key],value,'Exact reviewed reconciliation differs: '+key);
+ return reconcilePrepared(before,after,current,p,{trip,reviewDigest:approved.reviewDigest,checklistSourceReview});
+}
+function reconcilePrepared(before,after,current,p,{trip,reviewDigest,checklistSourceReview}){
  // Epochs and financial/booking projections have separate authority contracts.
  const epochs=(v,path='')=>v&&typeof v==='object'?Object.entries(v).flatMap(([k,x])=>k==='resultsEpoch'?[{path:path+'/'+k,value:x}]:epochs(x,path+'/'+k)):[];
  assert.deepEqual(epochs(before),epochs(after),'Result epochs changed');assert.deepEqual(epochs(current.payload.runtime),epochs(after),'Current result epochs changed');
@@ -79,6 +82,17 @@ function reconcileManagedCatalog(beforeRuntime,afterRuntime,currentHead,{trip,re
  const payload={v:1,trip,source:{revision:previous.source.revision+(previous.source.digest!==final.bundle.sourceDigest?1:0),digest:final.bundle.sourceDigest},managed:{revision:previous.managed.revision+(previous.managed.digest!==final.bundle.manifestDigest?1:0),digest:final.bundle.manifestDigest},bundle:final.bundle,runtime:source};
  for(const component of [payload.source,payload.managed])assert(Number.isSafeInteger(component.revision)&&component.revision>=0&&component.revision<Number.MAX_SAFE_INTEGER,'Managed revision overflow');
  verifyManagedRuntime(source,{trip,source:payload.source,managed:payload.managed,bundle:payload.bundle},p.options);
- return {payload,expected:{revision:current.revision,sourceRevision:previous.source.revision,managedRevision:previous.managed.revision},preservedMode:current.mode,reviewDigest:approved.reviewDigest,generatedTranslations,...(checklistSourceReview===undefined?{}:{checklistSourceReviewDigest:digest(checklistSourceReview)}),delta:delta(current.payload.runtime,source)};
+ return {payload,expected:{revision:current.revision,sourceRevision:previous.source.revision,managedRevision:previous.managed.revision},preservedMode:current.mode,...(reviewDigest===undefined?{}:{reviewDigest}),generatedTranslations,...(checklistSourceReview===undefined?{}:{checklistSourceReviewDigest:digest(checklistSourceReview)}),delta:delta(current.payload.runtime,source)};
 }
-module.exports={describeManagedReconciliation,reconcileManagedCatalog};
+// This policy accepts no asserted approval or after-runtime. It derives the only
+// permitted change from the existing constrained scheduling engine itself.
+function prepareScheduledCatalog(beforePacket,command,context,currentHead){
+ const proposal=require('./trip-source-schedule.cjs').prepare(beforePacket,command,context);
+ const entity=require('./entity-sheet-source.cjs'),options={includePublicFlightDetails:context.publicFlightDetails===true,storedAssetPaths:context.storedAssetPaths};
+ const before=JSON.parse(JSON.stringify(entity.compile(beforePacket,options).public.trips[command.trip]));
+ const after=JSON.parse(JSON.stringify(entity.compile(proposal.packet,options).public.trips[command.trip]));
+ assert.deepEqual(after.sections.bookingChecklist,before.sections.bookingChecklist,'Scheduling changed booking checklist');
+ const current=snapshot(currentHead),p=prepared(before,after,current,command.trip);
+ return {...reconcilePrepared(before,after,current,p,{trip:command.trip}),proposal};
+}
+module.exports={describeManagedReconciliation,reconcileManagedCatalog,prepareScheduledCatalog};

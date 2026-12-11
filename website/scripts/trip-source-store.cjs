@@ -61,7 +61,17 @@ function compile(packet,trip,policy,capability){
 function provenance(v,trip,packet){
  check(object(v)&&v.v===1&&v.trip===trip&&typeof v.capturedAt==='string'&&new Date(v.capturedAt).toISOString()===v.capturedAt);
  exact(v.sourceBinding,['workbook','manifestDigest']);check(typeof v.sourceBinding.workbook==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(v.sourceBinding.workbook)&&v.sourceBinding.manifestDigest===digest(packet.manifest));
- check(hex(v.evidenceDigest)&&hex(v.reviewDigest));
+ if(Object.hasOwn(v,'schedule')){
+  // Typed family scheduling is machine-checked policy provenance, not a human
+  // owner review. Never mint evidence/review hashes to impersonate that path.
+  check(!Object.hasOwn(v,'evidenceDigest')&&!Object.hasOwn(v,'reviewDigest')&&!Object.hasOwn(v,'ownerIntake'));
+  const s=v.schedule;exact(s,['v','actor','requestDigest','command']);check(s.v===1&&hex(s.actor)&&hex(s.requestDigest));
+  const c=s.command;exact(c,['v','trip','attempt','base','operation']);check(c.v===1&&c.trip===trip&&typeof c.attempt==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(c.attempt));
+  exact(c.base,['revision','version','publicDigest']);check(rev(c.base.revision)&&uuid(c.base.version)&&hex(c.base.publicDigest));
+  exact(c.operation,['id','kind']);check(slug(c.operation.id)&&['skip','restore'].includes(c.operation.kind));
+  check(s.requestDigest===digest(c));
+  if(Object.hasOwn(v,'scheduleIntake')){exact(v.scheduleIntake,['v','requestDigest']);check(v.scheduleIntake.v===1&&hex(v.scheduleIntake.requestDigest));}
+ }else check(hex(v.evidenceDigest)&&hex(v.reviewDigest));
  // Additional plain JSON provenance is retained exactly, never interpreted as
  // authentication, approval, evidence validity, or an authority activation.
 }
