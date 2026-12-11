@@ -53,7 +53,7 @@ test('source reads use bounded indexed methods and never reread private snapshot
  f.db.queries.length=0;const before=f.db.batches.length;await json(await f.source.trip(request(),{trip:'example'}));const queries=f.db.queries;assert(queries.length<40);assert(!queries.some(q=>/registry_archive_chunks|ORDER BY kind|SELECT \* FROM registry_snapshots/.test(q.sql)));assert(queries.filter(q=>q.sql.includes('registry_memberships')).every(q=>q.sql.includes('AND trip=?')));assert.equal(queries.filter(q=>q.sql.includes('registry_records')&&q.values.includes('media')).length,1);assert.equal(f.db.batches.length,before);
 }));
 test('revision changes at every awaited indexed boundary or final status fail instead of mixing records',async()=>{
- for(const method of ['trip','route','roster','user','media'])await journey(async f=>{let changed=false;const wrapper={...f.store,[method]:async(...args)=>{const result=await f.store[method](...args);if(!changed){changed=true;await f.pause();}return result;}};const source=createRegistrySource(wrapper,{secret});const reply=await source.trip(request(),{trip:'example'});assert.notEqual(reply.status,200);});
+ for(const method of ['trip','route','roster','user','media'])await journey(async f=>{let changed=false;const wrapper={...f.store,sourceTrip:undefined,[method]:async(...args)=>{const result=await f.store[method](...args);if(!changed){changed=true;await f.pause();}return result;}};const source=createRegistrySource(wrapper,{secret});const reply=await source.trip(request(),{trip:'example'});assert.notEqual(reply.status,200);});
  await journey(async f=>{let calls=0;const wrapper={...f.store,status:async()=>{const result=await f.store.status();if(++calls===2)return {...result,revision:result.revision+1};return result;}};await json(await createRegistrySource(wrapper,{secret}).trip(request(),{trip:'example'}),409);});
 });
 test('catalog checks final head and rejects excess public records',async()=>journey(async f=>{
@@ -61,8 +61,8 @@ test('catalog checks final head and rejects excess public records',async()=>jour
  const excess={...f.store,discovery:async()=>({...original,trips:Array.from({length:501},(_,i)=>({...original.trips[0],key:'trip-'+i}))})};await json(await createRegistrySource(excess,{secret}).catalog(request()),413);
 }));
 test('overlarge rosters and response byte budgets fail without truncation',async()=>journey(async f=>{
- const roster=await f.store.roster('example'),many={...f.store,roster:async()=>({...roster,members:Array.from({length:201},()=>roster.members[0])})};await json(await createRegistrySource(many,{secret}).trip(request(),{trip:'example'}),413);
- const user=await f.store.user('alex'),huge={...f.store,user:async id=>id==='alex'?{revision:user.revision,user:{...user.user,name:'x'.repeat(1048576)}}:f.store.user(id)};await json(await createRegistrySource(huge,{secret}).trip(request(),{trip:'example'}),413);
+ const roster=await f.store.roster('example'),many={...f.store,sourceTrip:undefined,roster:async()=>({...roster,members:Array.from({length:201},()=>roster.members[0])})};await json(await createRegistrySource(many,{secret}).trip(request(),{trip:'example'}),413);
+ const user=await f.store.user('alex'),huge={...f.store,sourceTrip:undefined,user:async id=>id==='alex'?{revision:user.revision,user:{...user.user,name:'x'.repeat(1048576)}}:f.store.user(id)};await json(await createRegistrySource(huge,{secret}).trip(request(),{trip:'example'}),413);
 }));
 test('private/unknown fields, broken media references and duplicate/sorted membership corruption fail closed',async()=>{
  for(const replacement of [
@@ -73,7 +73,7 @@ test('private/unknown fields, broken media references and duplicate/sorted membe
   ['route',result=>({...result,route:{...result.route,editorEmails:['private@example.invalid']}})],
   ['roster',result=>({...result,members:[result.members[0],result.members[0]]})],
   ['roster',result=>({...result,members:result.members.slice().reverse()})]
- ])await journey(async f=>{const [method,mutate]=replacement,wrapper={...f.store,[method]:async(...args)=>mutate(await f.store[method](...args))};const result=await createRegistrySource(wrapper,{secret}).trip(request(),{trip:'example'});assert.equal(result.status,503);const raw=await result.text();assert(!raw.includes('do-not-echo'));assert(!raw.includes('private@example.invalid'));});
+ ])await journey(async f=>{const [method,mutate]=replacement,wrapper={...f.store,sourceTrip:undefined,[method]:async(...args)=>mutate(await f.store[method](...args))};const result=await createRegistrySource(wrapper,{secret}).trip(request(),{trip:'example'});assert.equal(result.status,503);const raw=await result.text();assert(!raw.includes('do-not-echo'));assert(!raw.includes('private@example.invalid'));});
 });
 test('full source allowlist includes only scoped roster media and never private archive/roles/results',async()=>journey(async f=>{
  const result=await json(await f.source.trip(request(),{trip:'example'})),raw=JSON.stringify(result);for(const forbidden of ['stranger','other-photo','private.jpg','privateEditorEmail','editorRoles','rawFormula','sourceToken','private-archive-sentinel','expenses','resetEpoch','ownerToken'])assert(!raw.includes(forbidden));result.sharedProfiles.Users[1][1]='Changed';assert.equal((await json(await f.source.trip(request(),{trip:'example'}))).sharedProfiles.Users[1][1],'Alex');
@@ -119,3 +119,66 @@ test('actual Worker private draft route preserves activation and rejects browser
  assert.equal((await json(await runtime(request({},'GET',url),env))).record.recordType,'draft');for(const headers of [{Authorization:''},{Origin:'https://source.invalid'},{'Sec-Fetch-Mode':'navigate'}]){const n=f.db.queries.length;await json(await runtime(request(headers,'GET',url),env),403);assert.equal(f.db.queries.length,n);}
  await json(await runtime(request({},'POST',url),env),405);await json(await runtime(request({},'GET',url+'?x=1'),env),400);await json(await runtime(request({},'GET',url),{...env,REGISTRY_D1:undefined}),503);await f.pause();await json(await runtime(request({},'GET',url),env),503);
 },{mutate:draftMembers}));
+
+test('scoped source packet matches legacy readers for sparse/shared/blank portraits and trip-local status',async()=>{
+ const variants=[()=>{},s=>{s.projection.users[0].portrait='';},s=>{s.projection.users[1].portrait='other-photo';},s=>{s.projection.trips[0].timezone='Pacific/Honolulu';s.projection.trips[0].start='2099-01-02';s.projection.trips[0].end='2099-01-03';}];
+ for(const mutate of variants)await journey(async f=>{
+  const legacy=createRegistrySource({...f.store,sourceTrip:undefined},{secret}),before=f.db.batches.length;
+  const fast=await f.source.trip(request(),{trip:'example'}),slow=await legacy.trip(request(),{trip:'example'});
+  assert.deepEqual([...fast.headers],[...slow.headers]);assert.deepEqual(await json(fast),await json(slow));assert.equal(f.db.batches.length,before);
+ },{mutate});
+});
+test('four unique scoped portraits reduce real SQL reads from 61 to 19 without projection/archive scans',async()=>journey(async f=>{
+ const legacy=createRegistrySource({...f.store,sourceTrip:undefined},{secret});f.db.queries.length=0;
+ const old=await json(await legacy.trip(request(),{trip:'example'}));assert.equal(f.db.queries.length,61);
+ f.db.queries.length=0;assert.deepEqual(await json(await f.source.trip(request(),{trip:'example'})),old);assert.equal(f.db.queries.length,19);
+ assert.equal(f.db.queries.filter(q=>q.sql.includes('FROM registry_head h')).length,8);
+ assert(!f.db.queries.some(q=>/registry_archive_chunks|ORDER BY kind|SELECT \* FROM registry_snapshots/.test(q.sql)));
+ const probes=f.db.queries.filter(q=>q.sql.includes('UNION ALL'));assert.equal(probes.length,10);
+ for(const q of probes){const plan=f.db.sqlite.prepare('EXPLAIN QUERY PLAN '+q.sql).all(...q.values).map(p=>p.detail).join('\n');assert.doesNotMatch(plan,/SCAN [ri]\b/);}
+},{mutate:s=>{
+ s.projection.users=[];s.projection.media=[];s.projection.memberships=[];
+ for(let i=0;i<4;i++){const id='person-'+i,portrait='photo-'+i;s.projection.users.push({id,name:id,nameZh:'测试'+i,portrait});s.projection.media.push({id:portrait,url:'https://images.test/'+i,alt:id,altZh:'测试'+i,credit:'Synthetic',sourceUrl:'https://images.test/credit'});s.projection.memberships.push({trip:'example',user:id,order:i*3+1,participation:'planned'});}
+}}));
+test('scoped source denials match legacy readers for missing/draft/routes and service review gates',async()=>{
+ const variants=[()=>{},s=>{s.projection.routes=[];},s=>{s.projection.routes[0].reviewState='Prepared';},s=>{s.projection.routes[0].reviewState='Paused';},s=>{s.projection.routes[0].quiz='Disabled';},s=>{s.projection.memberships=[];}];
+ for(const mutate of variants)await journey(async f=>{
+  const legacy=createRegistrySource({...f.store,sourceTrip:undefined},{secret});
+  for(const args of [{trip:'unknown'},{trip:'draft'},{trip:'past'},{trip:'example'},{trip:'example',kind:'quiz'},{trip:'example',kind:'lunch'}]){
+   const fast=await f.source.trip(request(),args),slow=await legacy.trip(request(),args);assert.equal(fast.status,slow.status);assert.deepEqual(await fast.json(),await slow.json());
+  }
+ },{mutate});
+});
+test('scoped source detects record/index peer loss, link corruption, membership loss and missing linked identities',async()=>journey(async f=>{
+ const damage=[];
+ for(const [kind,id] of [['trip','example'],['route','example'],['user','alex'],['media','shared-photo']])for(const table of ['registry_records','registry_record_index'])damage.push(`DELETE FROM ${table} WHERE kind='${kind}' AND id='${id}'`);
+ for(const kind of ['user','media'])damage.push(`DELETE FROM registry_records WHERE kind='${kind}'; DELETE FROM registry_record_index WHERE kind='${kind}'`);
+ damage.push("UPDATE registry_records SET linked_hash=NULL WHERE kind='trip' AND id='example'","DELETE FROM registry_memberships WHERE user='alex'","UPDATE registry_memberships SET member_order=member_order+100","UPDATE registry_memberships SET data_json='{}'","UPDATE registry_records SET members_count=99 WHERE kind='trip' AND id='example'","UPDATE registry_records SET members_hash='"+'0'.repeat(64)+"' WHERE kind='trip' AND id='example'","UPDATE registry_records SET data_json='{}' WHERE kind='media'","UPDATE registry_record_index SET expected_hash='"+'0'.repeat(64)+"' WHERE kind='user'");
+ for(const sql of damage){f.db.sqlite.exec('SAVEPOINT scoped_damage');try{f.db.sqlite.exec(sql);const response=await f.source.trip(request(),{trip:'example'});assert.equal(response.status,503,sql);assert.equal((await response.json()).error,'registry_source_unavailable',sql);}finally{f.db.sqlite.exec('ROLLBACK TO scoped_damage');f.db.sqlite.exec('RELEASE scoped_damage');}}
+}));
+test('scoped source rejects owner transitions during membership/user/media crypto and its final head digest',async()=>{
+ for(const stage of ['membership','user','media','scoped-final-head','final-head'])for(const mode of ['active','paused'])await journey(async f=>{
+  const digest=crypto.subtle.digest.bind(crypto.subtle);let changed=false,headReads=0;
+  f.db.beforeRead=sql=>{if(sql.includes('FROM registry_head h'))headReads++;};
+  crypto.subtle.digest=async(...args)=>{
+   const result=await digest(...args),raw=new TextDecoder().decode(args[1]);
+   const hit=stage==='membership'?raw.includes('"participation"'):stage==='user'?raw.includes('"nameZh"')&&raw.includes('"portrait"'):stage==='media'?raw.includes('"sourceUrl"'):headReads===(stage==='scoped-final-head'?5:7);
+   if(hit&&!changed){changed=true;f.db.sqlite.exec(`UPDATE registry_head SET mode='${mode}',revision=revision+1`);}return result;
+  };
+  try{const response=await f.source.trip(request(),{trip:'example'});assert.notEqual(response.status,200);assert.equal((await response.json()).error,'registry_stale_read');assert.equal(changed,true,stage);}finally{crypto.subtle.digest=digest;f.db.beforeRead=null;}
+ });
+});
+test('scoped source retains source field validation and final handler fence after the composite returns',async()=>journey(async f=>{
+ const original=await f.store.sourceTrip('example');
+ for(const mutate of [p=>p.users[0].editorRole='owner',p=>p.users[0].name='',p=>p.media[0].alt='',p=>p.media[0].url='https://secret@images.test/image',p=>p.members.reverse(),p=>p.members.push(p.members[0]),p=>p.route.privateToken='private']){
+  const packet=copy(original);mutate(packet);const response=await createRegistrySource({...f.store,sourceTrip:async()=>packet},{secret}).trip(request(),{trip:'example'});assert.equal(response.status,503);
+ }
+ const wrapped={...f.store,sourceTrip:async(...args)=>{const packet=await f.store.sourceTrip(...args);await f.pause();return packet;}};
+ await json(await createRegistrySource(wrapped,{secret}).trip(request(),{trip:'example'}),503);
+}));
+
+test('scoped source rejects 201 members before linked user or media reads',async()=>journey(async f=>{
+ f.db.queries.length=0;const response=await f.source.trip(request(),{trip:'example'});assert.equal(response.status,413);assert.equal((await response.json()).error,'registry_source_limit');assert.equal(f.db.queries.filter(q=>q.values.includes('user')||q.values.includes('media')).length,0);
+},{mutate:s=>{
+ s.projection.memberships=[];for(let i=0;i<201;i++){const id='extra-'+i;s.projection.users.push({id,name:id,nameZh:'成员'+i,portrait:''});s.projection.memberships.push({trip:'example',user:id,order:i+1,participation:'planned'});}
+}}));

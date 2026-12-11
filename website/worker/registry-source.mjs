@@ -54,15 +54,15 @@ export function createRegistrySource(registry,{secret}={}){
    const latest=activeHead(await registry.status());check(sameHead(latest,head),'registry_stale_read');return response(packet);
   }catch(error){const code=Object.hasOwn(errorStatuses,error?.message)?error.message:'registry_source_unavailable';return response({v:1,ok:false,error:code},errorStatuses[code]||503);}
  }
- async function rosterProjection(head,trip){
-   const members=envelope(await registry.roster(trip),'members',head.revision);check(Array.isArray(members)&&members.length>0&&members.length<=MAX_MEMBERS,'registry_source_limit');
+ async function rosterProjection(head,trip,reader=registry){
+   const members=envelope(await reader.roster(trip),'members',head.revision);check(Array.isArray(members)&&members.length>0&&members.length<=MAX_MEMBERS,'registry_source_limit');
    const users=[headers.Users.slice()],media=[headers['Profile media'].slice()],participants=[headers.Participants.slice()],seen=new Set(),assets=new Set();let previous=0;
    for(const member of members){
     check(exact(member,['trip','user','order','participation'])&&member.trip===trip&&slug(member.user)&&!seen.has(member.user)&&Number.isSafeInteger(member.order)&&member.order>previous&&['planned','attended','unconfirmed'].includes(member.participation));seen.add(member.user);previous=member.order;
-    const user=envelope(await registry.user(member.user),'user',head.revision);check(exact(user,['id','name','nameZh','portrait'])&&user.id===member.user&&text(user.name)&&text(user.nameZh)&&typeof user.portrait==='string'&&(!user.portrait||slug(user.portrait)));
+    const user=envelope(await reader.user(member.user),'user',head.revision);check(exact(user,['id','name','nameZh','portrait'])&&user.id===member.user&&text(user.name)&&text(user.nameZh)&&typeof user.portrait==='string'&&(!user.portrait||slug(user.portrait)));
     users.push([user.id,user.name,user.nameZh,user.portrait]);participants.push([user.id,member.order,member.participation]);
     if(user.portrait&&!assets.has(user.portrait)){
-     const image=envelope(await registry.media(user.portrait),'media',head.revision);check(exact(image,['id','url','alt','altZh','credit','sourceUrl'])&&image.id===user.portrait&&[image.alt,image.altZh,image.credit].every(text));https(image.url);https(image.sourceUrl);assets.add(image.id);media.push([image.id,image.url,image.alt,image.altZh,image.credit,image.sourceUrl]);
+     const image=envelope(await reader.media(user.portrait),'media',head.revision);check(exact(image,['id','url','alt','altZh','credit','sourceUrl'])&&image.id===user.portrait&&[image.alt,image.altZh,image.credit].every(text));https(image.url);https(image.sourceUrl);assets.add(image.id);media.push([image.id,image.url,image.alt,image.altZh,image.credit,image.sourceUrl]);
     }
    }
    return {participants,sharedProfiles:{Users:users,'Profile media':media}};
@@ -89,9 +89,17 @@ export function createRegistrySource(registry,{secret}={}){
   }),
   trip:(request,{trip,kind='website'}={})=>execute(request,async head=>{
    check(slug(trip)&&['website','quiz','dinner','lunch'].includes(kind),'registry_source_invalid');
-   const found=envelope(await registry.trip(trip),'trip',head.revision);check(found,'registry_source_missing');const record=tripRecord(found,tripKeys);check(record.key===trip&&record.recordType==='trip'&&/^[A-Za-z0-9_-]+$/.test(record.spreadsheet),'registry_source_missing');
-   const route=envelope(await registry.route(trip,kind),'route',head.revision);check(route,'registry_source_missing');const source=sourceRoute(route,record);check(kind==='website'||route[kind]==='Enabled','registry_service_disabled');
-   return {trip,record,route:source,...await rosterProjection(head,trip)};
+   let reader=registry;
+   if(typeof registry.sourceTrip==='function'){
+    const packet=await registry.sourceTrip(trip,kind);check(exact(packet,['revision','trip','route','members','users','media'])&&packet.revision===head.revision,'registry_stale_read');
+    check(Array.isArray(packet.users)&&Array.isArray(packet.media));
+    // Run the same response validators for both the scoped D1 read and legacy
+    // stores. Arrays preserve first-encounter order and shared portrait reuse.
+    reader={trip:async()=>({revision:packet.revision,trip:packet.trip}),route:async()=>({revision:packet.revision,route:packet.route}),roster:async()=>({revision:packet.revision,members:packet.members}),user:async id=>({revision:packet.revision,user:packet.users.find(value=>value?.id===id)??null}),media:async id=>({revision:packet.revision,media:packet.media.find(value=>value?.id===id)??null})};
+   }
+   const found=envelope(await reader.trip(trip),'trip',head.revision);check(found,'registry_source_missing');const record=tripRecord(found,tripKeys);check(record.key===trip&&record.recordType==='trip'&&/^[A-Za-z0-9_-]+$/.test(record.spreadsheet),'registry_source_missing');
+   const route=envelope(await reader.route(trip,kind),'route',head.revision);check(route,'registry_source_missing');const source=sourceRoute(route,record);check(kind==='website'||route[kind]==='Enabled','registry_service_disabled');
+   return {trip,record,route:source,...await rosterProjection(head,trip,reader)};
   })
  };
 }

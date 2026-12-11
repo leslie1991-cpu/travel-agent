@@ -141,8 +141,14 @@ async function verifiedProjection(db,rev,s){
 export function createRegistryStore(db,{now=Date.now}={}){
  backend(db);check(typeof now==='function');
  async function read(fn){const h=await head(db);active(h);const result=await fn(h);await coherent(db,h);return {revision:h.revision,...result};}
- async function get(kind,key){check(id(key));return read(async h=>{const found=await row(db,h,kind,key);if(found){try{if(kind==='trip')validateTrip(found.value);else if(kind==='user'){exact(found.value,['id','name','nameZh','portrait']);check(text(found.value.name)&&text(found.value.nameZh)&&(found.value.portrait===''||id(found.value.portrait)));}else if(kind==='media'){exact(found.value,['id','url','alt','altZh','credit','sourceUrl']);https(found.value.url);https(found.value.sourceUrl);}}catch{throw Error('registry_unavailable');}}
-   const value=found?.value??null;if(value&&kind==='trip'){const time=now();check(Number.isFinite(time),'registry_unavailable');value.status=tripStatus(value,time);}return {[kind]:value};});}
+ async function getAt(h,kind,key){const found=await row(db,h,kind,key);if(found){try{if(kind==='trip')validateTrip(found.value);else if(kind==='user'){exact(found.value,['id','name','nameZh','portrait']);check(text(found.value.name)&&text(found.value.nameZh)&&(found.value.portrait===''||id(found.value.portrait)));}else if(kind==='media'){exact(found.value,['id','url','alt','altZh','credit','sourceUrl']);https(found.value.url);https(found.value.sourceUrl);}}catch{throw Error('registry_unavailable');}}
+   const value=found?.value??null;if(value&&kind==='trip'){const time=now();check(Number.isFinite(time),'registry_unavailable');value.status=tripStatus(value,time);}return value;}
+ async function get(kind,key){check(id(key));return read(async h=>({[kind]:await getAt(h,kind,key)}));}
+ async function routeAt(h,key,kind,trip){
+   if(!trip)return null;const route=await row(db,h,'route',key);
+   check((route?.r.data_hash??null)===trip.r.linked_hash,'registry_unavailable');if(!route)return null;try{validateRoute(route.value,new Map([[key,trip.value]]),h.source);}catch{throw Error('registry_unavailable');}
+   check(route.value.reviewState==='Reviewed','registry_route_not_reviewed');check(kind==='website'||route.value[kind]==='Enabled','registry_service_disabled');return route.value;
+ }
  return {
   async status(){const h=await head(db);return h?{mode:h.mode,revision:h.revision,snapshotRevision:h.snapshot_revision,previousRevision:h.previous_revision}:null;},
   // Private source preparation only: exact stored status/order and draft/route
@@ -155,9 +161,20 @@ export function createRegistryStore(db,{now=Date.now}={}){
   });},
   trip:key=>get('trip',key),user:key=>get('user',key),media:key=>get('media',key),
   async route(key,kind='website'){check(id(key)&&['website','quiz','dinner','lunch'].includes(kind));return read(async h=>{
-   const trip=await row(db,h,'trip',key);if(!trip)return {route:null};const route=await row(db,h,'route',key);
-   check((route?.r.data_hash??null)===trip.r.linked_hash,'registry_unavailable');if(!route)return {route:null};try{validateRoute(route.value,new Map([[key,trip.value]]),h.source);}catch{throw Error('registry_unavailable');}
-   check(route.value.reviewState==='Reviewed','registry_route_not_reviewed');check(kind==='website'||route.value[kind]==='Enabled','registry_service_disabled');return {route:route.value};
+   return {route:await routeAt(h,key,kind,await row(db,h,'trip',key))};
+  });},
+  // One private trip packet, scoped to its linked route, roster and portraits.
+  // Each indexed row keeps its peer/hash checks; one shared head fence follows
+  // every awaited digest. No archive, projection scan or cached values.
+  async sourceTrip(key,kind='website'){check(id(key)&&['website','quiz','dinner','lunch'].includes(kind));return read(async h=>{
+   const found=await row(db,h,'trip',key),packet={trip:null,route:null,members:null,users:[],media:[]};if(!found)return packet;
+   try{validateTrip(found.value);}catch{throw Error('registry_unavailable');}
+   const time=now();check(Number.isFinite(time),'registry_unavailable');packet.trip={...found.value,status:tripStatus(found.value,time)};
+   if(found.value.recordType!=='trip')return packet;
+   packet.route=await routeAt(h,key,kind,found);if(!packet.route)return packet;
+   packet.members=await members(db,h,'trip',key,found.r);check(packet.members.length>0&&packet.members.length<=200,'registry_source_limit');const portraits=new Set();
+   for(const member of packet.members){const user=await getAt(h,'user',member.user);packet.users.push(user);if(user?.portrait&&!portraits.has(user.portrait)){portraits.add(user.portrait);packet.media.push(await getAt(h,'media',user.portrait));}}
+   return packet;
   });},
   async roster(key){check(id(key));return read(async h=>{const t=await row(db,h,'trip',key);return {members:t?await members(db,h,'trip',key,t.r):null};});},
   async memberships(key){check(id(key));return read(async h=>{const u=await row(db,h,'user',key);return {members:u?await members(db,h,'user',key,u.r):null};});}
