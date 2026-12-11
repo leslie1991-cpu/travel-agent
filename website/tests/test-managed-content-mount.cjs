@@ -41,6 +41,25 @@ function open({mode='active',raw=source(),held=false,content,contentStatus=200,l
 }
 const firstGuide=expr=>expr+'.sections.route['+expr+'.days[0].date].stops[0].guide.about[0]';
 
+test('cold Registry verification overlaps held runtime and the latest mount composes native data once',async()=>{
+ const raw=nativePeople(source()),native=newer(raw);native.days[0].title=['Verified native day','原生日期'];
+ const f=open({mode:'runtime',raw,content:runtimePacket(native),registry:currentRoster(),held:true});
+ const releaseRuntime=f.hold();let released=false;
+ try{
+  f.release();
+  await until(()=>f.calls.filter(url=>new URL(url).pathname==='/api/registry').length===2);
+  assert.equal(f.ready(),false,'do not display the embedded model before native verification');
+  const latest=f.ev('mountManagedContent(scheduleDraftContext().base,activeTrip.key)');
+  await tick();releaseRuntime(Response.json(f.content));released=true;
+  await latest;await until(f.ready);await tick();
+  assert.equal(f.ev('tripData.days[0].title[0]'),'Verified native day');
+  assert.equal(f.ev('profileParticipants()[0].name[0]'),'Current Bea');
+  assert.equal(f.calls.filter(url=>new URL(url).pathname==='/api/registry').length,2);
+  assert.equal(f.calls.filter(url=>new URL(url).pathname==='/api/trips/example/runtime').length,1);
+  assert.deepEqual(f.errors,[]);
+ }finally{if(!released)releaseRuntime(Response.json(f.content));await f.close();}
+});
+
 test('native startup verifies once without a forced second mount, while finance still starts',async()=>{
  for(const language of ['en','zh-Hans']){
   const f=open({mode:'runtime',raw:nativePeople(source({feedEnabled:true})),registry:currentRoster(),quizCatalogInactive:true,language});

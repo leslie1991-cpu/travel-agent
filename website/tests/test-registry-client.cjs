@@ -23,6 +23,60 @@ const result=async f=>f.client.compose(f.data);
 const pause=()=>new Promise(resolve=>setImmediate(resolve));
 function readonly(value){if(value&&typeof value==='object'){Object.values(value).forEach(readonly);Object.freeze(value);}return value;}
 
+test('prepared composition starts discovery immediately and overlays the actual later native directory once',async()=>{
+ const f=harness(),handle=f.client.prepare();assert(Object.isFrozen(handle));assert.deepEqual(Object.keys(handle),['compose']);assert.equal(f.calls.length,1);
+ await pause();assert.equal(f.calls.length,4);const native=copy(f.data);native.trips.example.images.native={path:'/native-only.webp',alt:['Native','原生']};native.trips.example.days[0].title=['Native day','原生日期'];
+ const reply=await handle.compose(native);assert.equal(reply.revision,7);assert.equal(reply.stale,false);assert.deepEqual(reply.data.trips.example.images.native,native.trips.example.images.native);assert.deepEqual(reply.data.trips.example.days,native.trips.example.days);
+ assert.deepEqual(reply.data.trips.example.sections.overview.participants,f.rosters.example.participants);assert.equal(f.calls.length,4);assert.equal(f.calls.filter(v=>v.url.endsWith('/api/registry')).length,2);
+ assert.throws(()=>handle.compose(native),/registry_stale_read/);await result(f);assert.equal(f.calls.length,4,'prepared success enters the ordinary guarded cache');
+});
+
+test('prepared and ordinary concurrent composition share existing discovery, roster and final-fence reads',async()=>{
+ const f=harness();let release;const waiting=new Promise(resolve=>release=resolve);f.handler=async url=>{await waiting;return Response.json(url.endsWith('/api/registry')?f.catalog:f.rosters[url.split('/')[5]]);};
+ const handle=f.client.prepare(),ordinary=result(f),prepared=handle.compose(f.data);release();const replies=await Promise.all([ordinary,prepared]);assert(replies.every(v=>v.revision===7&&!v.stale));assert.equal(f.calls.length,4);
+});
+
+test('abandoned prepared transport failure is observed and does not prevent a subsequent ordinary retry',async()=>{
+ const f=harness();f.handler=async()=>{throw TypeError('offline');};f.client.prepare();await pause();await pause();assert.equal(f.calls.length,1);f.handler=null;assert.equal((await result(f)).revision,7);assert.equal(f.calls.length,5);
+});
+
+test('prepared handle rejects an older snapshot after a newer revision has been accepted',async()=>{
+ const f=harness(),handle=f.client.prepare();await pause();f.catalog.revision=8;Object.values(f.rosters).forEach(value=>value.revision=8);assert.equal((await f.client.compose(f.data,{force:true})).revision,8);
+ await assert.rejects(handle.compose(f.data),/registry_stale_read/);assert.equal(f.calls.length,8);f.catalog.revision=7;Object.values(f.rosters).forEach(value=>value.revision=7);await assert.rejects(result(f),/registry_stale_read/);
+});
+
+test('prepared handle cannot publish after a newer read starts, including between its consumption awaits',async()=>{
+ for(const consumeFirst of [false,true]){const f=harness(),handle=f.client.prepare();await pause();f.catalog.revision=8;Object.values(f.rosters).forEach(value=>value.revision=8);
+  let release,rosterStarted=false;const waiting=new Promise(resolve=>release=resolve);f.handler=async url=>{if(!url.endsWith('/api/registry')){rosterStarted=true;await waiting;}return Response.json(url.endsWith('/api/registry')?f.catalog:f.rosters[url.split('/')[5]]);};
+  const old=consumeFirst?handle.compose(f.data):null,refresh=f.client.compose(f.data,{force:true});
+  // Attach before yielding: the old handle may reject at its post-await fence.
+  const rejected=assert.rejects(old??handle.compose(f.data),/registry_stale_read/);await pause();assert(rosterStarted);await rejected;release();assert.equal((await refresh).revision,8);assert.equal(f.calls.length,8);
+  assert.equal((await result(f)).revision,8);assert.equal(f.calls.length,8,'newer completed read remains the only reusable success');
+ }
+});
+
+test('a failed later read cannot make an older prepared handle valid again',async()=>{
+ for(const failure of ['http','transport']){const f=harness(),handle=f.client.prepare();await pause();f.handler=async()=>{if(failure==='transport')throw TypeError('offline');return new Response('',{status:503});};
+  await assert.rejects(f.client.compose(f.data,{force:true}));await assert.rejects(handle.compose(f.data),/registry_stale_read/);assert.equal(f.calls.length,5);
+ }
+});
+
+test('prepared handle expires at thirty seconds and rejects clocks before its creation',async()=>{
+ for(const clock of [30999,31000,999]){const f=harness(),handle=f.client.prepare();await pause();f.clock=clock;if(clock===30999)assert.equal((await handle.compose(f.data)).revision,7);else await assert.rejects(handle.compose(f.data),/registry_stale_read/);assert.equal(f.calls.length,4);}
+});
+
+test('prepared freshness is checked after awaited loading and backwards movement during consumption is rejected',async()=>{
+ for(const clock of [31000,1500]){const f=harness();let release;const waiting=new Promise(resolve=>release=resolve);f.handler=async url=>{await waiting;return Response.json(url.endsWith('/api/registry')?f.catalog:f.rosters[url.split('/')[5]]);};
+  const handle=f.client.prepare();f.clock=2000;const pending=handle.compose(f.data);f.clock=clock;release();await assert.rejects(pending,/registry_stale_read/);f.handler=async()=>{throw TypeError('offline');};await assert.rejects(result(f),/registry_transport/,'expired reads do not become a reusable cache');
+ }
+});
+
+test('prepared malformed roster or final discovery cannot establish a successful cache',async()=>{
+ for(const failed of ['roster','final']){const f=harness();let discoveries=0;f.handler=async url=>{if(url.endsWith('/api/registry')){const value=copy(f.catalog);if(++discoveries===2&&failed==='final')value.revision++;return Response.json(value);}const value=copy(f.rosters[url.split('/')[5]]);if(failed==='roster')value.mode='paused';return Response.json(value);};
+  const handle=f.client.prepare();await assert.rejects(handle.compose(f.data));f.handler=async()=>{throw TypeError('offline');};await assert.rejects(result(f),/registry_transport/);assert.equal(f.data.trips.example.sections.overview.participants[0].name[0],'Old Alex');
+ }
+});
+
 test('composes canonical display, ordered profiles and referenced portraits while preserving all other source content',async()=>{
  const f=harness(),original=copy(f.data);readonly(f.data);const reply=await result(f);
  assert.deepEqual(Object.keys(reply),['data','revision','stale']);assert.equal(reply.revision,7);assert.equal(reply.stale,false);

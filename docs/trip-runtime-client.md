@@ -75,6 +75,13 @@ refresh paths. A background refresh waits for successful service discovery befor
 selecting a legacy itinerary feed: unknown or failed discovery cannot start an
 archived Google request while a native trip's authority is being resolved.
 
+On the first native mount, Registry verification starts alongside the runtime
+read. Its opaque, one-use prepared handle applies the verified directory only
+to the subsequently validated native model. It retains the usual discovery and
+roster fences, rejects a newer read generation or an expired/backwards clock,
+and observes failures even when native loading prevents consumption. Superseding
+mounts share the initial handle; later ordinary refresh/cache behavior is unchanged.
+
 Concurrent `load()` calls coalesce into one promise. Each subsequent completed
 load makes a fresh request, with a bounded deadline even if a fetch implementation
 ignores AbortSignal. A generation check after hashing/async validation prevents

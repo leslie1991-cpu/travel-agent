@@ -89,7 +89,7 @@
   let parsed;try{parsed=new URL(origin);}catch{}check(parsed&&['http:','https:'].includes(parsed.protocol)&&parsed.origin===origin&&!parsed.username&&!parsed.password&&typeof fetchImpl==='function'&&typeof now==='function');
   // Keep the accepted revision and content even after a protocol error revokes
   // the reusable cache; a failed refresh cannot reset the revision watermark.
-  let cache=null,job=null,accepted=null;
+  let cache=null,job=null,accepted=null,readGeneration=0;
   const time=()=>{const value=now();check(integer(value));return value;};
   const sameOrigin=()=>check(!globalThis.location?.origin||globalThis.location.origin===origin);
   function acceptedDiscovery(value){
@@ -100,6 +100,7 @@
   function compatible(observed,snapshot){return (!observed.discovery||discoveryIdentity(observed.discovery)===discoveryIdentity(snapshot.discovery))&&Object.entries(observed.rosters||{}).every(([trip,value])=>own(snapshot.rosters,trip)&&fingerprint(value)===fingerprint(snapshot.rosters[trip]));}
   async function load(){
    if(job)return job;
+   readGeneration++;
    const controller=new AbortController(),budget={size:0},observation={discovery:null,rosters:{},failure:null};let timer;
    const request=async path=>{sameOrigin();check(!controller.signal.aborted);let response;try{response=await fetchImpl(origin+path,{method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{Accept:'application/json'},signal:controller.signal});}catch(error){throw transport(error);}check(response?.ok===true&&response.status===200&&!response.redirected);return body(response,budget);};
    const work=(async()=>{
@@ -118,11 +119,15 @@
    const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(transport(Error('deadline')));},DEADLINE);});
    const pending=(async()=>{try{return await Promise.race([work,deadline]);}catch(error){controller.abort();const failure=observation.failure&&!observation.failure.transport?observation.failure:error;failure.discovery=observation.discovery;failure.rosters=copy(observation.rosters);throw failure;}finally{clearTimeout(timer);}})();job=pending;try{return await pending;}finally{if(job===pending)job=null;}
   }
-  return {async compose(directory,{force=false}={}){
+  function preparedTime(prepared){
+   const checked=time();check(prepared.generation===readGeneration&&checked>=prepared.checkedAt&&checked-prepared.createdAt<TTL,'registry_stale_read');prepared.checkedAt=checked;
+  }
+  async function compose(directory,{force=false}={},prepared=null){
    sameOrigin();check(typeof force==='boolean');const original=copy(directory),guard=directoryGuard(original),checked=time();
-   if(!job&&!force&&cache&&!cache.failed&&cache.guards.has(guard)&&checked>=cache.checkedAt&&checked-cache.checkedAt<TTL)return {data:overlay(original,cache.snapshot),revision:cache.snapshot.discovery.revision,stale:false};
+   if(!prepared&&!job&&!force&&cache&&!cache.failed&&cache.guards.has(guard)&&checked>=cache.checkedAt&&checked-cache.checkedAt<TTL)return {data:overlay(original,cache.snapshot),revision:cache.snapshot.discovery.revision,stale:false};
    try{
-    const snapshot=await load();sameOrigin();acceptedDiscovery(snapshot.discovery);for(const value of Object.values(snapshot.rosters))acceptedRoster(value);
+    if(prepared)preparedTime(prepared);
+    const snapshot=await (prepared?prepared.snapshot:load());sameOrigin();if(prepared)preparedTime(prepared);acceptedDiscovery(snapshot.discovery);for(const value of Object.values(snapshot.rosters))acceptedRoster(value);
     const data=overlay(original,snapshot),outputGuard=directoryGuard(data);accepted=snapshot;
     cache={snapshot,checkedAt:time(),failed:false,guards:new Set([guard,outputGuard])};return {data,revision:snapshot.discovery.revision,stale:false};
    }catch(error){
@@ -130,6 +135,13 @@
     if(error.transport&&previous&&previous.guards.has(guard)&&compatible(error,previous.snapshot)){previous.failed=true;return {data:overlay(original,previous.snapshot),revision:previous.snapshot.discovery.revision,stale:true};}
     if(!error.transport||previous&&!compatible(error,previous.snapshot))cache=null;throw error;
    }
+  }
+  return {compose:(directory,options)=>compose(directory,options),prepare(){
+   sameOrigin();const createdAt=time(),snapshot=load(),prepared={snapshot,generation:readGeneration,createdAt,checkedAt:createdAt};let used=false;
+   // Native trip loading may fail before consumption. Observe this read without
+   // hiding its rejection from the eventual one-use composition.
+   snapshot.catch(()=>{});
+   return Object.freeze({compose(directory){check(!used,'registry_stale_read');used=true;return compose(directory,{},prepared);}});
   }};
  };
 });

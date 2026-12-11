@@ -2536,13 +2536,13 @@ function hideRegistryAuthority(){
  const popup=document.querySelector('#trip-menu .popup');popup.querySelectorAll('.trip-menu-row,.trip-link').forEach(link=>link.remove());
  document.getElementById('switch-label').hidden=true;document.getElementById('past-label').hidden=true;document.getElementById('past-status').hidden=true;
 }
-async function prepareRegistryDirectory(raw,tripKey,{force=false}={}){
+async function prepareRegistryDirectory(raw,tripKey,{force=false,registryPreparation=null}={}){
  const ownership=appSyncState(tripKey);
  if(ownership.error||!ownership.verified&&!ownership.legacy404)throw Error('registry_unavailable');
  const source={...managedContentEmbedded,trips:{...managedContentEmbedded.trips,[tripKey]:raw}};let prepared;
  if(appManagedEndpoint(tripKey,'registry')){
   registryClient??=globalThis.createRegistryClient();
-  prepared={...await registryClient.compose(source,{force}),registryAuthority:'d1'};
+  prepared={...await (registryPreparation?registryPreparation.compose(source):registryClient.compose(source,{force})),registryAuthority:'d1'};
  }else prepared={data:source,revision:null,stale:false,registryAuthority:'legacy'};
  const directory=prepared.data;
  const identity=JSON.stringify([directory.registry,directory.pastTrips??[],Object.entries(directory.trips).map(([key,model])=>{const people=model.sections?.overview?.participants??[];return [key,people,people.filter(p=>p.image).map(p=>[p.image,model.images?.[p.image]])];})]);
@@ -2697,11 +2697,17 @@ async function prepareManagedContent(raw,tripKey,{force=false}={}){
  try{
   let native=null;
   if(runtimeEndpoint){
+   // Both inputs have their own verified revision fences. Fetch the first
+   // Registry snapshot alongside runtime, but overlay only the verified model.
+   if(!registryClient&&appManagedEndpoint(tripKey,'registry')){
+    registryClient=globalThis.createRegistryClient();state.registryPreparation=registryClient.prepare();
+   }
    state.runtimeClient??=globalThis.createTripRuntimeClient({trip:tripKey,active:true,validateRuntime:validateFullTripRuntime});
    native=await state.runtimeClient.load();
    if(activeTrip.key!==tripKey||state.generation!==generation)return null;
   }
-  const registry=await prepareRegistryDirectory(native?.data??raw,tripKey,{force});
+  const registryPreparation=state.registryPreparation;state.registryPreparation=null;
+  const registry=await prepareRegistryDirectory(native?.data??raw,tripKey,{force,registryPreparation});
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
   if(!registry.directory.registry.some(entry=>entry.key===tripKey)){state.views.delete(raw);state.views.delete(scheduleDraftContext().base);hideRegistryAuthority();if(view!=='expenses')managedContentNotice(true);throw Error('registry_trip_unavailable');}
   const managedBase=registry.registryAuthority==='d1'?registry.directory.trips[tripKey]:(native?.data??raw);
@@ -2736,6 +2742,7 @@ async function prepareManagedContent(raw,tripKey,{force=false}={}){
   state.views.set(raw,entry);state.stale=entry.stale;state.error=false;return entry;
  }catch{
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
+  state.registryPreparation=null;
   state.error=true;throw Error('content_unavailable');
  }
 }
