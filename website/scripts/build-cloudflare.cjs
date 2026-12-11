@@ -166,8 +166,36 @@ function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{assets=tracke
 async function build({url=process.env.EMILIE_FEED_ENDPOINT,output=path.join(root,'cloudflare-dist'),...options}={}){
  const prepared=await load(url,options);options.onStage?.('rendering and validating static files');return write(prepared,output,options);
 }
-// Reconcile an uncertain deployment using public GETs, never by replaying it.
-// A matching build-info alone cannot detect stale HTML or a mixed asset tree.
+function publicModelShape(data){
+ const object=value=>value&&typeof value==='object'&&!Array.isArray(value)&&[Object.prototype,null].includes(Object.getPrototypeOf(value));
+ const allowed=['registry','pastTrips','trips','updated','sourceVerified','sourceVerifiedAt','lastSuccessfulRefreshAt','sourceDigest'];
+ assert.ok(object(data)&&Reflect.ownKeys(data).every(key=>{
+  const descriptor=Object.getOwnPropertyDescriptor(data,key);
+  return typeof key==='string'&&allowed.includes(key)&&descriptor.enumerable&&Object.hasOwn(descriptor,'value')&&descriptor.value!==undefined;
+ }),'Invalid public model fields');
+ assert.ok(Object.hasOwn(data,'registry')&&Array.isArray(data.registry)&&Object.hasOwn(data,'pastTrips')&&Array.isArray(data.pastTrips)&&Object.hasOwn(data,'trips')&&object(data.trips),'Public model requires registry, pastTrips and trips');
+ const ids=entries=>{
+  assert.ok(entries.every(entry=>object(entry)&&typeof entry.key==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(entry.key)),'Invalid public model trip identity');
+  const keys=entries.map(entry=>entry.key);assert.equal(new Set(keys).size,keys.length,'Duplicate public model trip identity');return keys.sort();
+ };
+ const tripKeys=Reflect.ownKeys(data.trips);
+ assert.ok(tripKeys.every(key=>typeof key==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(key)&&Object.getOwnPropertyDescriptor(data.trips,key).enumerable&&object(data.trips[key])),'Invalid public model trips');
+ assert.deepEqual(ids(data.registry),tripKeys.sort(),'Registry must exactly cover public model trips');ids(data.pastTrips);
+ return data;
+}
+// Facts only: changes are reported, never approved or normalized away.
+function comparePublicModels(before,after){
+ publicModelShape(before);publicModelShape(after);
+ const pair=(oldValue,freshValue)=>{const oldDigest=digest(oldValue),freshDigest=digest(freshValue);return{oldDigest,freshDigest,unchanged:oldDigest===freshDigest};};
+ const keys=[...new Set([...Object.keys(before.trips),...Object.keys(after.trips)])].sort();
+ const trips=keys.map(trip=>{const change=pair(before.trips[trip],after.trips[trip]);return{trip,...change,status:!Object.hasOwn(before.trips,trip)?'added':!Object.hasOwn(after.trips,trip)?'removed':change.unchanged?'unchanged':'changed'};});
+ const fields=[...new Set([...Object.keys(before),...Object.keys(after)])].sort().map(field=>({field,...pair(before[field],after[field])}));
+ return{v:1,scope:'public-model-comparison',...pair(before,after),registry:{...pair(before.registry,after.registry),oldCount:before.registry.length,freshCount:after.registry.length},
+  pastTrips:{...pair(before.pastTrips,after.pastTrips),oldCount:before.pastTrips.length,freshCount:after.pastTrips.length},trips,
+  changedTopLevelFields:fields.filter(field=>!field.unchanged).map(field=>field.field),fields,
+  addedTrips:trips.filter(trip=>trip.status==='added').map(trip=>trip.trip),removedTrips:trips.filter(trip=>trip.status==='removed').map(trip=>trip.trip),changedTrips:trips.filter(trip=>trip.status==='changed').map(trip=>trip.trip),
+  remoteWrites:0,sourceSaveVerified:false,runtimeVerified:false,browserVerified:false};
+}
 function publicationCandidate(output){
  const directory=path.resolve(output),read=file=>{
   const target=path.join(directory,file);
@@ -176,6 +204,7 @@ function publicationCandidate(output){
   return fs.readFileSync(target);
  };
  const infoBytes=read('build-info.json'),info=JSON.parse(infoBytes),dataBytes=read('trips.json'),data=JSON.parse(dataBytes),optionsBytes=read('schedule-options.json'),options=JSON.parse(optionsBytes);
+ publicModelShape(data);
  assert.ok(info?.v===1&&builderAuthority(info.sourceAuthority),'Expected existing Cloudflare builder receipt');
  assert.match(info.codeSha??'',/^[a-f0-9]{40}$/);
  assert.match(info.sourceDigest??'',/^[a-f0-9]{64}$/);
@@ -207,11 +236,19 @@ function publicationCandidate(output){
  for(const route of routes)files.push({path:route,bytes:read(route.slice(1)+'index.html')});
  return {info,files};
 }
+function inspectPreparedBuild(output){
+ const {info,files}=publicationCandidate(output),hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
+ return{v:1,scope:'prepared-build',state:'prepared_build_verified',codeSha:info.codeSha,sourceAuthority:info.sourceAuthority,sourceDigest:info.sourceDigest,publicSnapshotDigest:info.publicSnapshotDigest,scheduleOptionsDigest:info.scheduleOptionsDigest,
+  generatedFiles:files.map(file=>({path:file.path,sha256:hash(file.bytes),bytes:file.bytes.length})),
+  methods:[],remoteWrites:0,liveVerified:false,sourceSaveVerified:false,runtimeVerified:false,browserVerified:false};
+}
 function publicationOrigin(value){
  const url=new URL(value);
  assert.ok(url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&url.pathname==='/'&&!url.search&&!url.hash,'Expected public HTTPS origin without credentials or parameters');
  return url;
 }
+// Reconcile an uncertain deployment using public GETs, never by replaying it.
+// A matching build-info alone cannot detect stale HTML or a mixed asset tree.
 async function verifyPublication({output=path.join(root,'cloudflare-dist'),url,fetchImpl=globalThis.fetch,timeoutMs=15000}={}){
  const origin=publicationOrigin(url),{info,files}=publicationCandidate(output);
  assert.ok(Number.isInteger(timeoutMs)&&timeoutMs>0&&timeoutMs<=60000,'Invalid publication check timeout');
@@ -349,4 +386,4 @@ if(require.main===module){
  });
  }
 }
-module.exports={load,write,build,buildSelection,validateTrip,verifyPublication,preflightToolchain};
+module.exports={load,write,build,buildSelection,validateTrip,inspectPreparedBuild,comparePublicModels,verifyPublication,preflightToolchain};

@@ -253,6 +253,31 @@ exception to preservation, privacy, review or source freshness.
 
 ### Dispatch an approved small release without avoidable gaps
 
+The existing builder exports two offline helpers for inspecting a prepared
+output and comparing actual parsed `trips.json` models:
+
+```js
+const {inspectPreparedBuild, comparePublicModels} = require('../website/scripts/build-cloudflare.cjs');
+const prepared = inspectPreparedBuild('/private/release/cloudflare-dist');
+const comparison = comparePublicModels(beforeData, afterData);
+```
+
+`inspectPreparedBuild(outputDirectory)` reuses the candidate gate used by the
+GET-only publication verifier. It checks receipt/model identities and returns
+compact code/source digests plus generated-file paths, SHA-256 hashes and byte
+sizes. It returns `state:prepared_build_verified`, `methods:[]`, `remoteWrites:0`
+and `liveVerified:false`; it does not return file contents or make requests.
+This observation does not certify a source save, runtime, browser or live release.
+
+`comparePublicModels(beforeData, afterData)` requires the builder's real
+`registry`, `pastTrips` and `trips` fields, unique trip identities and exact
+Registry coverage of trip keys. Unknown top-level fields are rejected. Its
+whole-model and per-field digests report metadata changes as well as Registry,
+archive and individual trip changes, including additions and removals. Output
+contains identities, counts and digests, without model values. The comparison
+does not approve changes or infer that reordered content is acceptable; retain
+the existing source, preservation and review gates.
+
 Prepare tool preflight, required exact-code review, fixed configuration and
 release inputs before beginning the fresh source capture. Run the final asset
 and candidate checks against the actual newly built output afterwards; earlier
