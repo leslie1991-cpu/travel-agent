@@ -6,7 +6,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const entity=require('./entity-sheet-source.cjs'),reader=require('./workbook-normalized-reader.cjs');
-const feed=require('./entity-table-feed.cjs'),planner=require('./entity-structural-schedule.cjs');
+const planner=require('./entity-structural-schedule.cjs');
 const tx=require('./entity-structural-transactions.cjs'),authority=require('./entity-schedule-authority.cjs');
 const {digest}=require('./itinerary-diff.cjs');
 const clone=structuredClone;
@@ -53,14 +53,14 @@ function prepare(input,request,context){
   require('./schedule-flex.cjs').factory(r.trip,options.publicFlightDetails,context.now,{storedAssetPaths:options.storedAssetPaths}).prepare(reader.compile(packet.manifest,packet.tables,{sharedProfiles:packet.sharedProfiles,linkedFinance:packet.linkedFinance,storedAssetPaths:options.storedAssetPaths}).rows,[r.operation]);
   return {v:1,trip:r.trip,status:'unchanged',writesEnabled:false,before,after:before,packet,record:null};
  }
- const nativeRequest={v:1,trip:r.trip,attempt:r.attempt,before:feed.read(envelope,options).sourceRevision,action:{kind:'apply',operations:[r.operation]}};
+ const nativeRequest={v:1,trip:r.trip,attempt:r.attempt,before:model.sourceRevision,action:{kind:'apply',operations:[r.operation]}};
  const proposed=tx.prepare(envelope,nativeRequest,context.actor,journal.records,options);
  const record={...proposed.record,state:'committed'};
  // This state is prospective evidence only. No commit has happened. The native
  // source store must atomically save this proposed source+journal together.
  const next={...packet,manifest:reader.readManifest(proposed.candidate.manifestTable),tables:proposed.candidate.tabs};
  next.scheduling=authority.packet(journal.rootManifest,next.manifest,[...clone(journal.records),record],r.trip,clone(journal.actors));
- const afterModel=planner.describe(physicalEnvelope(next,context),options).plan;
+ const afterModel=proposed.afterPlan;
  // Planning mode places skipped references after active cards. Presentation
  // order may change, but every unique identity and its retained slot must not.
  const slotsById=items=>{

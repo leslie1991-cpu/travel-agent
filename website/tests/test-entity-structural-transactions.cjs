@@ -44,6 +44,22 @@ const move={id:first.id,kind:'time',date:other.date,start:'15:00',minutes:60};
  assert.throws(()=>tx.run(h.storage,request(h,[{...move,kind:'skip'}]),actor,options),/fields/,'Caller-supplied skip targets never enter the trusted inverse path');
  for(const changes of [{start:undefined},{extra:true}]){const op={...move,kind:'restore',...changes};if(op.start===undefined)delete op.start;assert.throws(()=>tx.run(h.storage,request(h,[op]),actor,options),/fields/);}
 }
+{
+ const h=harness(),r=request(h,[{id:first.id,kind:'skip'}]),retained=clone(h.state.source);
+ const bogus={sourceRevision:r.before,plan:[]};
+ const prepared=tx.prepare(h.state.source,r,actor,[],{...options,model:bogus,beforePlan:bogus.plan,afterPlan:bogus.plan});
+ assert.deepEqual(prepared.beforePlan,model.plan,'Plan evidence is freshly derived, never taken from caller options');
+ assert.deepEqual(prepared.afterPlan,planner.describe(prepared.candidate,options).plan);
+ for(const plan of [prepared.beforePlan,prepared.afterPlan]){
+  assert.ok(Object.isFrozen(plan));assert.ok(plan.every(Object.isFrozen));
+  assert.throws(()=>plan.push({id:'forged'}),/extensible|read only|frozen/i);
+  const before=plan[0].start;Reflect.set(plan[0],'start','00:01');assert.equal(plan[0].start,before);
+ }
+ const beforePlan=clone(prepared.beforePlan),afterPlan=clone(prepared.afterPlan);
+ prepared.candidate.tabs.Plan[1][0]='mutated proposal';prepared.record.inverse[0].start='00:01';prepared.planning.operations[0].id='forged';
+ assert.deepEqual(prepared.beforePlan,beforePlan);assert.deepEqual(prepared.afterPlan,afterPlan);assert.deepEqual(h.state.source,retained);
+ assert.throws(()=>tx.prepare(h.state.source,{...r,before:'0'.repeat(64)},actor,[],{...options,model:bogus,beforePlan:model.plan,afterPlan:model.plan}),/Source changed/);
+}
 for(const operation of [move,{id:first.id,kind:'skip'}]){
  const h=harness(),r=request(h,[operation]),ack=tx.run(h.storage,r,actor,options);
  assert.equal(ack.status,'committed');assert.equal(h.state.commits,1);assert.equal(ack.currentRevision,feed.read(h.state.source,options).sourceRevision);

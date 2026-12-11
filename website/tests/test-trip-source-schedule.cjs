@@ -40,6 +40,13 @@ test('reject all browser-supplied records, inverses, source and targeted times',
  for(const kind of ['time','unschedule','undo'])assert.throws(()=>adapter.prepare(packet,{...request(packet),operation:{id:first.id,kind}},context),/Only skip/);
  let called=false;const r=request(packet);Object.defineProperty(r.operation,'kind',{enumerable:true,get(){called=true;return 'skip';}});assert.throws(()=>adapter.prepare(packet,r,context),/accessors/);assert.equal(called,false);
 });
+test('caller model hints cannot bypass preparation or alias returned native source',()=>{
+ const hints={sourceRevision:'0'.repeat(64),plan:[]},frozen=structuredClone(packet),r=request(packet);
+ const value=adapter.prepare(packet,r,{...context,model:hints,beforePlan:hints.plan,afterPlan:hints.plan});
+ assert.equal(value.status,'proposed');assert.deepEqual(packet,frozen);
+ value.packet.tables.Plan[1][0]='mutated private proposal';assert.deepEqual(packet,frozen);
+ assert.throws(()=>adapter.prepare(packet,{...request(packet),before:'0'.repeat(64)},{...context,model:hints}),/source changed/);
+});
 test('stale packet, wrong identity, unknown target and untrusted actor fail',()=>{
  assert.throws(()=>adapter.prepare(packet,{...request(packet),before:'0'.repeat(64)},context),/source changed/);
  assert.throws(()=>adapter.prepare(packet,{...request(packet),trip:'wrong'},context),/Wrong native/);

@@ -4,6 +4,13 @@
 const assert=require('node:assert/strict'),planner=require('./entity-structural-schedule.cjs'),feed=require('./entity-table-feed.cjs');
 const time=require('./schedule-transactions.cjs'),{digest}=require('./itinerary-diff.cjs');
 const clone=value=>JSON.parse(JSON.stringify(value));
+// These are outputs of this exact validated preparation, never caller-supplied
+// models. Own and freeze the returned plan leaves so a consumer cannot mutate
+// the candidate, inverse or another consumer's scheduling proof through aliases.
+function ownedPlan(plan){
+ const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
+ return freeze(clone(plan));
+}
 const revision=value=>assert.match(value??'',/^[a-f0-9]{64}$/,'Invalid structural digest');
 const identity=value=>assert.match(value??'',/^[A-Za-z0-9-]{16,80}$/,'Invalid transaction identity');
 function exact(value,keys){assert.ok(value&&typeof value==='object'&&!Array.isArray(value),'Expected structural record');assert.deepEqual(Object.keys(value).sort(),keys.slice().sort(),'Unexpected structural fields');}
@@ -64,7 +71,7 @@ function prepare(envelope,request,actor,history=[],options={}){
  const planning={v:1,before:request.before,operations:clone(ops)},planned=planner.plan(envelope,planning,options),before=planner.describe(envelope,options),after=planner.describe(planned.candidate,options);
  assert.ok(planned.changedTables.length,'No structural changes');
  const body={v:2,kind:'structural-schedule',id:request.attempt,trip:request.trip,actor,requestHash:digest({request,actor}),createdAt:new Date(options.now??Date.now()).toISOString(),request:clone(request),operations:clone(ops),inverse:inverse(before,after,ops),undoOf:request.action.kind==='undo'?request.action.transaction:'',transition:planned.transition,guards:planned.changedTables.map(table=>({table,after:digest(planned.candidate.tabs[table])}))};
- const record={...body,state:'prepared',proof:digest(body)};validRecord(record);return {record,candidate:planned.candidate,planning};
+ const record={...body,state:'prepared',proof:digest(body)};validRecord(record);return {record,candidate:planned.candidate,planning,beforePlan:ownedPlan(before.plan),afterPlan:ownedPlan(after.plan)};
 }
 function acknowledge(record,current){return {v:1,trip:record.trip,status:'committed',transaction:record.id,requestHash:record.requestHash,revision:record.transition.afterSourceRevision,currentRevision:current.sourceRevision,undoOf:record.undoOf,tables:record.guards.map(g=>g.table)};}
 function run(storage,request,actor,options={}){
