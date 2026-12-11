@@ -501,6 +501,17 @@ function checkTripWeatherRange() {
 checkTripWeatherRange();
 
 function checkHotelWidgetStandard() {
+  const missingDays=[{date:'2099-01-01',lodging:null},{date:'2099-01-02',lodging:null}];
+  const missingContext=renderer(['overnightLabel'],{trip:missingDays,tripData:{sections:{}},lineIcon:()=>'<svg></svg>'});
+  for(const language of ['en','zh-Hans']){
+    missingContext.document.documentElement.lang=language;
+    assert.match(missingContext.overnightLabel(0,{overview:true}),language==='en'?/Accommodation · Missing/:/住宿 · 缺失/);
+    assert.equal(missingContext.overnightLabel(1,{overview:true}),'','Final departure date does not invent an overnight requirement');
+    assert.equal(missingDays[0].lodging,null,'Missing accommodation stays absent in source');
+    missingContext.tripData.sections.itineraryRules={dayZero:{date:missingDays[0].date,longHaulRedEye:true}};
+    assert.equal(missingContext.overnightLabel(0,{overview:true}),'','Explicit red-eye exception is retained');
+    delete missingContext.tripData.sections.itineraryRules;
+  }
   const day = { date: '2099-01-01', lodging: 'Example Hotel — PREPAID' };
   const hotel = { name: 'Example Hotel', nameZh: '示例酒店', address: 'Example street', addressZh: '示例街',
     phone: '+6500000000', checkIn: '15:00', checkOut: '11:00', breakfast: 'Included', cancellation: 'Refundable until deadline' };

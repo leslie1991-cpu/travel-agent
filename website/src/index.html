@@ -3444,7 +3444,11 @@ function stayAmenities(amenities){
 }
 function overnightLabel(index,{showAmenities=false,overview=false}={}){
  const booking=trip[index].lodging;
- if(!booking)return '';
+ if(!booking){
+  const redEye=tripData.sections.itineraryRules?.dayZero;
+  if(!overview||index===trip.length-1||redEye?.longHaulRedEye&&redEye.date===trip[index].date)return '';
+  return '<span class="night-label">'+lineIcon('bed')+'<span class="flight-missing">'+local('Accommodation · Missing','住宿 · 缺失')+'</span></span>';
+ }
  let first=index,last=index;
  while(trip[first-1]?.lodging===booking)first--;
  while(trip[last+1]?.lodging===booking)last++;
