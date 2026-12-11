@@ -368,6 +368,10 @@ function checkHighlightsAndPlanning() {
   assert.doesNotMatch(context.planningItems('2099-01-02'), /Future option/);
   assert.match(context.planningItems('2099-01-02'), /Island option/);
   assert.equal(JSON.stringify(tripData), before, 'Rendering pending decisions must preserve their data');
+  const deferredOnly=context.planningItems('2099-01-03');
+  assert.match(deferredOnly, /^<details class="planning-list"><summary>Deferred options/);
+  assert.doesNotMatch(deferredOnly, /Pending itinerary decisions|<details[^>]* open/);
+  assert.match(deferredOnly, /<summary>Previous plan and notes<\/summary><p>Keep the scheduled activities/);
   context.document.documentElement.lang = 'zh-Hans';
   assert.match(context.planningItems(), /海岛备选/);
   tripData.sections.route['2099-01-02'].pendingAlternatives[0].status = 'selected_pending_planning';

@@ -1605,11 +1605,13 @@ function planningItems(date){
   for(const item of route.pendingAlternatives??[])items.push({...item,proposedDate:day,reason:item.notes});
  }
  if(!items.length)return '';
- const selected=items.some(item=>item.status==='selected_pending_planning');
- return '<section class="planning-list"><h3>'+(selected?local('Itinerary planning','行程安排'):local('Pending itinerary decisions','待决定的行程'))+'</h3><p>'+
-  local('These options do not replace the scheduled activities.','这些备选安排不会替换已列行程。')+'</p><ul>'+items.map(item=>
+ const active=items.filter(item=>item.status!=='deferred'),deferred=items.filter(item=>item.status==='deferred');
+ const selected=active.some(item=>item.status==='selected_pending_planning');
+ const rows=list=>'<ul>'+list.map(item=>
    '<li><strong>'+esc(text(item.name))+'</strong> · '+(item.status==='selected_pending_planning'?local('Selected · Planning pending','已选择 · 待安排行程'):item.status==='deferred'?local('Deferred','暂缓'):local('Decision required','需要决定'))+
-   (item.proposedDate?'<p>'+esc(item.proposedDate)+'</p>':'')+readableParagraph(item.reason)+sourceLinks(item.sources)+'</li>').join('')+'</ul></section>';
+   (item.proposedDate?'<p>'+esc(item.proposedDate)+'</p>':'')+(item.status==='deferred'?'<details><summary>'+local('Previous plan and notes','原计划与备注')+'</summary>'+readableParagraph(item.reason)+sourceLinks(item.sources)+'</details>':readableParagraph(item.reason)+sourceLinks(item.sources))+'</li>').join('')+'</ul>';
+ return (active.length?'<section class="planning-list"><h3>'+(selected?local('Itinerary planning','行程安排'):local('Pending itinerary decisions','待决定的行程'))+'</h3><p>'+local('These options do not replace the scheduled activities.','这些备选安排不会替换已列行程。')+'</p>'+rows(active)+'</section>':'')+
+  (deferred.length?'<details class="planning-list"><summary>'+local('Deferred options','暂缓的备选安排')+' · '+deferred.length+'</summary>'+rows(deferred)+'</details>':'');
 }
 const bookingViewStates=new Map();
 function bookingCategory(value){
