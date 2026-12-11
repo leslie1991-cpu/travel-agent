@@ -584,6 +584,10 @@ function inlineExpenseScripts(template) {
 }
 
 function renderPages(data, template) {
+  // The branded web release is maintained separately from build/source identities.
+  const { version } = require('../app-release.json');
+  assert.match(version, /^\d+\.\d+(?:\.\d+)?$/, 'Invalid app release version');
+  template = template.replace('<!--APP_RELEASE_VERSION-->', () => escapeHtml(version));
   const { output } = localFilesystemPaths();
   template = inlineExpenseScripts(template);
   assert.ok(template.includes('<!--TRIP_LINKS-->') && template.includes('<!--TRIP_DATA-->') &&
