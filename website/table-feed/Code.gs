@@ -35,7 +35,7 @@ function doGet(event){
    if(migrated)return ContentService.createTextOutput(JSON.stringify(TableFeed.response(migrated,p.trip,p.revision))).setMimeType(ContentService.MimeType.JSON);
    const age=Date.now()-Date.parse(old.checkedAt);
    if(Number.isFinite(age)&&age>=0&&age<60000&&old.publicFlightDetails===tablePolicy_())return ContentService.createTextOutput(JSON.stringify(TableFeed.response(old,p.trip,p.revision))).setMimeType(ContentService.MimeType.JSON);
-   const first=tableRead_(p.trip),second=tableRead_(p.trip);
+   const first=tableRead_(p.trip,old.source),second=tableRead_(p.trip,old.source);
    const candidate=TableFeed.prepare(first,second,old,{publicFlightDetails:tablePolicy_()});
    const next=TableFeed.state(candidate,old);reply=TableFeed.response(next,p.trip,p.revision);
    file.setContent(JSON.stringify(next));

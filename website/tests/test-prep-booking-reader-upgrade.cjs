@@ -1,11 +1,13 @@
 'use strict';
 // Synthetic local packet composition only; no credentials, Google or writes.
 const assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const path=require('node:path'),vm=require('node:vm'),{execFileSync}=require('node:child_process');
 const {prepareUpgrade,inspectTargets,hash,BASE,CANONICAL_PINS}=require('../scripts/prepare-booking-reader-upgrade.cjs');
 const acorn=require(require.resolve('acorn',{paths:[path.resolve(__dirname,'../itinerary-editor')]}));
 const clone=structuredClone;
-const canonical={commit:BASE,sources:Object.fromEntries(Object.keys(CANONICAL_PINS).map(name=>{const source=fs.readFileSync(path.resolve(__dirname,'../..',name),'utf8');return[name,{source,sha256:hash(source)}];}))};
+// The preparer deliberately pins historical canonical bytes. Later source
+// changes must not be relabelled as that historical commit by this fixture.
+const canonical={commit:BASE,sources:Object.fromEntries(Object.keys(CANONICAL_PINS).map(name=>{const source=execFileSync('git',['show',BASE+':'+name],{cwd:path.resolve(__dirname,'../..'),encoding:'utf8'});assert.equal(hash(source),CANONICAL_PINS[name],'Historical canonical source pin mismatch');return[name,{source,sha256:hash(source)}];}))};
 const source=canonical.sources['website/scripts/entity-table-feed.cjs'].source;
 const readNode=acorn.parse(source,{ecmaVersion:2020}).body.find(node=>node.type==='FunctionDeclaration'&&node.id.name==='read');
 const resultNode=readNode.body.body.find(node=>node.type==='VariableDeclaration'&&node.declarations[0].id.name==='result');

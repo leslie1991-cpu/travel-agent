@@ -25,7 +25,7 @@ function tablePrismFinance_(trip){
  if(entries.length>100||entries.some(([name,minor])=>!name.trim()||name.length>100||/[\x00-\x1f\x7f]/.test(name)||['__proto__','constructor','prototype'].includes(name)||!Number.isSafeInteger(minor))||!Number.isSafeInteger(entries.reduce((total,[,minor])=>total+Math.abs(minor),0)))throw Error('table_finance_invalid');
  return {currency:'SGD',byCategory:Object.fromEntries(entries)};
 }
-function tableBatch_(workbook,names){
+function tableBatch_(workbook,names,ordered){
  // Whole-sheet Values API reads use spreadsheets.readonly. SpreadsheetApp's
  // openById requires write-capable scope even when used only for reading.
  // Google trims empty trailing rows/columns; validate every populated cell.
@@ -33,17 +33,28 @@ function tableBatch_(workbook,names){
  for(let offset=0;offset<names.length;offset+=25){
   const chunk=names.slice(offset,offset+25),result=Sheets.Spreadsheets.Values.batchGet(workbook,{ranges:chunk.map(name=>entityRange_(name)),valueRenderOption:'FORMATTED_VALUE',dateTimeRenderOption:'FORMATTED_STRING'});
   if(result.valueRanges?.length!==chunk.length)throw Error('table_source_unavailable');
-  chunk.forEach((name,i)=>{const rows=result.valueRanges[i].values||[];if(!Array.isArray(rows)||rows.length<1||rows.length>20000||rows.some(row=>!Array.isArray(row)||row.length>702||row.some(cell=>!['string','number','boolean'].includes(typeof cell)||typeof cell==='number'&&!Number.isFinite(cell))))throw Error('table_source_unavailable');out[name]=rows;});
+  chunk.forEach((name,i)=>{const item=result.valueRanges[i];if(ordered){const match=typeof item.range==='string'&&item.range.match(/^(?:'((?:[^']|'')+)'|([^'!]+))!/);if(!match||(match[1]===undefined?match[2]:match[1].replace(/''/g,"'"))!==name)throw Error('table_source_unavailable');}const rows=item.values||[];if(!Array.isArray(rows)||rows.length<1||rows.length>20000||rows.some(row=>!Array.isArray(row)||row.length>702||row.some(cell=>!['string','number','boolean'].includes(typeof cell)||typeof cell==='number'&&!Number.isFinite(cell))))throw Error('table_source_unavailable');out[name]=rows;});
  }
  return out;
 }
 
-function tableRead_(trip){
+function tableRead_(trip,readPlanSource){
  const config=tableConfig_(trip);if(!config)throw Error('not_configured');
  const scheduling=typeof tableScheduleContext_==='function'?tableScheduleContext_(trip,config):null;
- return tableReadConfig_(trip,scheduling?scheduling.config:config,scheduling);
+ return tableReadConfig_(trip,scheduling?scheduling.config:config,scheduling,null,readPlanSource);
 }
-function tableReadConfig_(trip,config,scheduleContext,reviewedContext){
+// Only schema/range names come from the verified baseline. Every sample still
+// fetches its own manifest and every populated cell from the current workbook.
+function tableReadPlan_(trip,config,source){
+ if(!source||source.version!=='normalized-entity-tables-v1'||source.workbook!==config.workbook||source.manifestDigest!==config.manifestDigest||!source.manifestTable)return null;
+ const description=TableFeed.describe(source.manifestTable,config.manifestDigest);
+ if(description.manifest.trip!==trip||!description.manifest.physical)return null;
+ const groups=TableFeed.compactGroups(description.manifest,Object.keys(description.tables)),names=[config.manifestSheet,...groups.map(name=>config.tablePrefix+name)];
+ if(names.length>25)return null;
+ if(new Set(names).size!==names.length)throw Error('table_source_invalid');
+ return {names};
+}
+function tableReadConfig_(trip,config,scheduleContext,reviewedContext,readPlanSource){
  const booking=typeof tableBookingRead_==='function'?tableBookingRead_(trip,config.workbook):null;
  const authority=tableRegistryEnabled_()?tableRegistryAuthorityTrip_(trip,'website'):null;
  if(reviewedContext&&!authority)throw Error('table_registry_stale');
@@ -55,10 +66,11 @@ function tableReadConfig_(trip,config,scheduleContext,reviewedContext){
    if(!reviewed&&(!scheduleContext||TableFeed.digest(scheduleContext.config)!==TableFeed.digest(config)||TableFeed.schedulePin(root.manifestDigest,scheduleContext.records,trip,scheduleContext.actors)!==config.manifestDigest||TableFeed.digest(Object.assign({},config,{manifestDigest:root.manifestDigest}))!==TableFeed.digest(root)))throw Error('table_registry_stale');
   }
  }
- const book=config.workbook,registry=config.registry,manifestTable=tableBatch_(book,[config.manifestSheet])[config.manifestSheet],description=TableFeed.describe(manifestTable,config.manifestDigest);
+ const book=config.workbook,registry=config.registry,plan=tableReadPlan_(trip,config,readPlanSource),loaded=plan?tableBatch_(book,plan.names,true):null;
+ const manifestTable=(loaded||tableBatch_(book,[config.manifestSheet]))[config.manifestSheet],description=TableFeed.describe(manifestTable,config.manifestDigest);
  if(description.manifest.trip!==trip)throw Error('table_source_invalid');
  const names=Object.keys(description.tables);let tabs;
- if(description.manifest.physical){const groups=TableFeed.compactGroups(description.manifest,names),loaded=tableBatch_(book,groups.map(name=>config.tablePrefix+name));tabs=TableFeed.compactRead(description.manifest,Object.fromEntries(groups.map(name=>[name,loaded[config.tablePrefix+name]])));}
+ if(description.manifest.physical){const groups=TableFeed.compactGroups(description.manifest,names),physicalNames=groups.map(name=>config.tablePrefix+name);if(plan&&JSON.stringify([config.manifestSheet,...physicalNames])!==JSON.stringify(plan.names))throw Error('table_source_invalid');const physical=loaded||tableBatch_(book,physicalNames);tabs=TableFeed.compactRead(description.manifest,Object.fromEntries(groups.map(name=>[name,physical[config.tablePrefix+name]])));}
  else{const physical=names.map(name=>config.tablePrefix+name),loaded=tableBatch_(book,physical);tabs=Object.fromEntries(names.map((name,i)=>[name,loaded[physical[i]]]));}
  const shared=authority?Object.assign({Trips:tableRegistryAuthorityTripsRows_(authority.record)},authority.sharedProfiles):tableBatch_(registry,['Trips','Users','Profile media']);let linkedFinance;
  if(description.finance){if(!config.finance||description.finance.sourceTab!==config.finance.sheet||description.finance.sourceCell!==config.finance.cell||Object.prototype.hasOwnProperty.call(config.finance,'provider')&&config.finance.provider!=='prism')throw Error('table_source_invalid');
