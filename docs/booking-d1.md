@@ -3,7 +3,46 @@
 `website/scripts/booking-source.cjs` exports pure `prepare(sourcePacket, context)`
 and `verify(packet, sourcePacket, context)`. It performs no IO or writes. This is
 a reviewable private packet contract, not a D1 store, reader activation or booking
-update API. Existing Sheets booking authority remains in effect.
+update API. Japan and Penang retain their existing booking authority until their
+consumer cutovers. China uses its separately activated whole-trip native D1
+source; its prepared typed booking snapshot is an archive, not current authority.
+
+## Native China and scoped reader preparation
+
+The existing `TRIP_RUNTIME_D1` capability selects the accepted native source for
+China's booking reads as well as its itinerary. Native public reads never load
+private booking/source chunks. The dedicated authenticated private booking read
+projects only booking-owned sections from that accepted source and preserves its
+actual source root. Neither path falls back to China's typed archive. Final
+booking checks join Registry, source and catalog metadata in one native snapshot;
+Registry pauses, revision changes and invalid revision ancestry refuse the read.
+
+Per-trip reader selection uses the existing `TABLE_BOOKING_AUTHORITY` property
+and Node `bookingSourceMode` option. The bounded representation is
+`{v:1,trips:{japan:'d1',china:'native',penang7:'d1'}}` (JSON when stored as a
+property). Unknown trips/modes and typed China selection fail closed. Omitted
+known trips retain Sheets behavior, so activation must explicitly select China
+as native. The Node publishable Sheet importer refuses a native selection before
+starting any trip's physical reads; native runtime capture remains separate.
+This representation does not itself activate any reader or install a credential.
+
+`prepare-booking-reader-upgrade.cjs` prepares hash-bound local deltas over the
+existing reviewed Google role packets. It preserves their physical compiler,
+custom files, manifests, identities and RPCs, adds the pure booking overlay to
+every reachable compiler map, and rejects archived China reads before physical
+source access. Its candidate and static closure report still need exact review,
+runtime evidence and coordinated publication. Portable stored-asset options are
+explicitly unsupported by these historical Google compiler packets. Do not
+regenerate whole role projects or treat a prepared packet as installed code.
+
+`createBookingUpdateOwner` is an unmounted, update-only typed booking adapter.
+Its trusted `loadSource` callback must compose current accepted booking sections
+with freshly read nonbooking source and supply two independent validated reads;
+an obsolete Sheet booking base is rejected. Private-only changes preserve the
+catalog and provenance exactly; public changes commit their dependent catalog
+atomically. China is excluded both by native capability and actual native-source
+presence. Continue its updates through the existing whole-trip source owner.
+Unknown saves require explicit read-only reconciliation, never automatic replay.
 
 The input is the complete existing normalized entity packet. The existing reader
 and three booking codecs validate full source fields, privacy, stable bindings
