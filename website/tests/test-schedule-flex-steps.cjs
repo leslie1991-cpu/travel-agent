@@ -46,5 +46,7 @@ for(const prepared of [scopedSkipped,scopedRestored]){
 }
 const forgedProtected=clone(scopedSkipped),forgedEstimateRow=forgedProtected.find(row=>row[11]==='estimatedSteps'),forgedEstimate=JSON.parse(forgedEstimateRow[12]);forgedEstimate.perStopByDate[other.date][0].sourceOrder=1;forgedEstimateRow[12]=JSON.stringify(forgedEstimate);
 assert.throws(()=>adapter.validate(scopedSkipped,forgedProtected),/immutable|source content/,'Validation also rejects protected alias canonicalization');
+const reorderedProtected=clone(scopedSkipped),reorderedEstimateRow=reorderedProtected.find(row=>row[11]==='estimatedSteps'),reorderedEstimate=JSON.parse(reorderedEstimateRow[12]);reorderedEstimate.perStopByDate[other.date].reverse();reorderedEstimateRow[12]=JSON.stringify(reorderedEstimate);
+assert.throws(()=>adapter.validate(scopedSkipped,reorderedProtected),/immutable|source content/,'Protected estimate arrays preserve exact entry order, not just sorted stable identities');
 
 console.log('Flexible step bindings passed: stable-ID cross-day estimates and optional membership, order-only identity recovery, preserved amounts/parallel metadata/historic aggregates, skip/restore/Undo and immutable-content guards.');
