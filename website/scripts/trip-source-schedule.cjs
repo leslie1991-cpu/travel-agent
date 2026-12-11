@@ -61,7 +61,13 @@ function prepare(input,request,context){
  const next={...packet,manifest:reader.readManifest(proposed.candidate.manifestTable),tables:proposed.candidate.tabs};
  next.scheduling=authority.packet(journal.rootManifest,next.manifest,[...clone(journal.records),record],r.trip,clone(journal.actors));
  const afterModel=planner.describe(physicalEnvelope(next,context),options).plan;
- assert.deepEqual(afterModel,model.plan.map(item=>item.id===stop.id?{...item,skipped:wanted}:item),'Skip/restore changed a retained slot');
+ // Planning mode places skipped references after active cards. Presentation
+ // order may change, but every unique identity and its retained slot must not.
+ const slotsById=items=>{
+  assert.equal(new Set(items.map(item=>item.id)).size,items.length,'Duplicate retained scheduling identity');
+  return items.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ };
+ assert.deepEqual(slotsById(afterModel),slotsById(model.plan.map(item=>item.id===stop.id?{...item,skipped:wanted}:item)),'Skip/restore changed a retained slot');
  const compiled=entity.compile(next,{includePublicFlightDetails:options.publicFlightDetails,storedAssetPaths:options.storedAssetPaths});
  for(const key of ['registryAuthority','bookingAuthority','bookingWorkbook','sharedProfiles','linkedFinance'])assert.deepEqual(next[key],packet[key],'Protected native authority changed');
  for(const key of ['bookings','finances','stays','bookingChecklist','quiz'])assert.deepEqual(compiled.source.sections[key],original.source.sections[key],'Protected effective content changed');

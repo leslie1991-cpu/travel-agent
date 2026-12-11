@@ -104,4 +104,33 @@ test('immutable explicitly pinned asset capability allows no-op and repeated ski
   assert.equal(touched,1);
  }finally{fs.existsSync=exists;}
 });
+test('portable v2 planning skip/Revert preserves slots across reordered references and inactive labels',()=>{
+ const planningRows=structuredClone(rows),ruleRow=planningRows.find(row=>row[11]==='itineraryRules'),rules=JSON.parse(ruleRow[12]);
+ rules.scheduling.v=2;rules.scheduling.mode='planning';rules.scheduling.preparedAt=rules.scheduling.verifiedAt;delete rules.scheduling.verifiedAt;
+ rules.scheduling.links.forEach(link=>link.certainty='verified');rules.scheduling.stops.forEach(stop=>stop.availability='unknown');
+ // Retain an honestly mapless planning route and an untimed optional backup.
+ const routeTemplate=rules.schedulingRoutes[0];delete routeTemplate.journey.legs[0].map;ruleRow[12]=JSON.stringify(rules);
+ for(const row of planningRows.filter(row=>String(row[11]).startsWith('route '))){const route=JSON.parse(row[12]);for(const group of route.journey??[])if(group.id===routeTemplate.journey.id)delete group.legs[0].map;row[12]=JSON.stringify(route);}
+ const flex=require('../scripts/schedule-flex.cjs').factory('example',true,now),initial=flex.describe(planningRows),backup=initial.plan[0],target=initial.plan.find(stop=>stop.date!==backup.date);
+ const inactive=require('../scripts/schedule-transactions.cjs').patch(planningRows,flex.prepare(planningRows,[{id:backup.id,kind:'unschedule'}]).writes);
+ const backupRow=inactive.find(row=>row[10]===backup.id);backupRow[6]='Optional backup';backupRow[28]='可选备用';
+ const routeRow=inactive.find(row=>row[11]==='route '+backup.date),route=JSON.parse(routeRow[12]);route.stops.find(stop=>stop.sourceId===backup.id).time=['Optional backup','可选备用'];routeRow[12]=JSON.stringify(route);
+ const prepared=reader.prepare(inactive,'example',Object.fromEntries(Object.keys(stages).map(name=>[name,families[name].prepare(inactive,'example')]))),packed=compact.pack(prepared.tables),manifest={...prepared.manifest,physical:packed.physical};
+ let current={...packet,manifest,tables:prepared.tables};const root=digest(manifest),fs=require('node:fs'),exists=fs.existsSync,portable={...context,storedAssetPaths:Object.freeze(['/images/jp3/uji-osaka-banner.webp','/images/jp3/temple-1.webp','/images/jp3/kobe-1.webp','/images/jp3/kobe-2.webp'])};
+ const before=flex.describe(inactive).plan,sort=items=>items.slice().sort((a,b)=>a.id.localeCompare(b.id));let touched=0,changedOrder=false;
+ fs.existsSync=()=>{touched++;throw Error('Filesystem asset access forbidden');};
+ try{
+  for(const kind of ['skip','restore','skip','restore']){
+   current=adapter.prepare(current,request(current,kind,target.id),portable).packet;
+   const actual=planner.describe({...envelope,manifestDigest:digest(current.manifest),manifestTable:reader.manifestTable(current.manifest),tabs:current.tables},{now,publicFlightDetails:true,storedAssetPaths:portable.storedAssetPaths}).plan;
+   assert.deepEqual(sort(actual),sort(before.map(stop=>stop.id===target.id?{...stop,skipped:kind==='skip'}:stop)));
+   changedOrder ||= actual.map(stop=>stop.id).join()!==before.map(stop=>stop.id).join();
+   assert.equal(current.scheduling.rootManifest,root);
+   const compiled=require('../scripts/entity-sheet-source.cjs').compile(current,{storedAssetPaths:portable.storedAssetPaths}),retained=compiled.rows.find(row=>row[10]===backup.id);
+   assert.deepEqual([retained[6],retained[28]],['Optional backup','可选备用']);
+  }
+  assert.equal(changedOrder,true,'The regression exercises actual planning presentation reordering');
+  assert.equal(current.scheduling.records.length,4);assert.equal(touched,0);
+ }finally{fs.existsSync=exists;}
+});
 console.log(`${count} native packet scheduling proof journeys passed (no writer/activation).`);
