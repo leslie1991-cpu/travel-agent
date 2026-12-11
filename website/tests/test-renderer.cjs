@@ -372,6 +372,14 @@ function checkHighlightsAndPlanning() {
   assert.match(deferredOnly, /^<details class="planning-list"><summary>Deferred options/);
   assert.doesNotMatch(deferredOnly, /Pending itinerary decisions|<details[^>]* open/);
   assert.match(deferredOnly, /<summary>Previous plan and notes<\/summary><p>Keep the scheduled activities/);
+  const duplicate={id:'second-record',sourceId:'same-place',name:['Shared option','同一备选'],status:'deferred',notes:['Distinct route note','不同路线备注']};
+  tripData.sections.planning.items.push({id:'first-record',sourceId:'same-place',name:duplicate.name,status:'deferred',proposedDate:'2099-01-02',reason:['Distinct planning note','不同安排备注']});
+  tripData.sections.route['2099-01-02'].pendingAlternatives.push(duplicate);
+  const duplicateBefore=JSON.stringify(tripData),deduplicated=context.planningItems('2099-01-02');
+  assert.equal((deduplicated.match(/<strong>Shared option<\/strong>/g)??[]).length,1,'One stable source appears once across planning and route records');
+  assert.match(deduplicated,/Distinct planning note/);assert.match(deduplicated,/Distinct route note/);
+  assert.equal(JSON.stringify(tripData),duplicateBefore,'Deduplication combines display details without modifying either source record');
+  tripData.sections.planning.items.pop();tripData.sections.route['2099-01-02'].pendingAlternatives.pop();
   context.document.documentElement.lang = 'zh-Hans';
   assert.match(context.planningItems(), /海岛备选/);
   tripData.sections.route['2099-01-02'].pendingAlternatives[0].status = 'selected_pending_planning';

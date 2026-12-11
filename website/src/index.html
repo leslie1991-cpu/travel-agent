@@ -1599,10 +1599,21 @@ function backupOptionsPanel(date){
   '</p><ul>'+options.map(option=>'<li><div class="backup-heading"><strong>'+esc(text(option.name))+'</strong><span>'+esc(String(option.minutes))+local(' min','分钟')+' · '+local(...settings[option.setting])+(option.evidence==='synthetic'&&!options.every(item=>item.evidence==='synthetic')?' · '+local('Fictional','虚构'):'')+'</span></div><p>'+esc(text(option.note))+'</p></li>').join('')+'</ul></details>';
 }
 function planningItems(date){
- const items=(tripData.sections.planning?.items??[]).filter(item=>!date||item.proposedDate===date);
+ const candidates=(tripData.sections.planning?.items??[]).filter(item=>!date||item.proposedDate===date);
  for(const [day,route] of Object.entries(tripData.sections.route)){
   if(date&&date!==day)continue;
-  for(const item of route.pendingAlternatives??[])items.push({...item,proposedDate:day,reason:item.notes});
+  for(const item of route.pendingAlternatives??[])candidates.push({...item,proposedDate:day,reason:item.notes});
+ }
+ const items=[],identities=new Map();
+ for(const candidate of candidates){
+  const identity=candidate.sourceId??candidate.id,key=identity?JSON.stringify([identity,candidate.proposedDate,candidate.status]):null;
+  const existing=key&&identities.get(key);
+  if(existing){
+   existing.reason=[...new Set([text(existing.reason),text(candidate.reason)].filter(Boolean))].join('\n\n');
+   existing.sources=[...(existing.sources??[]),...(candidate.sources??[])];
+  }else{
+   const item={...candidate};items.push(item);if(key)identities.set(key,item);
+  }
  }
  if(!items.length)return '';
  const active=items.filter(item=>item.status!=='deferred'),deferred=items.filter(item=>item.status==='deferred');
