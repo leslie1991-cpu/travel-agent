@@ -104,8 +104,8 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
   familyEditorHistoryTrips = process.env.EMILIE_FAMILY_EDITOR_HISTORY_TRIPS ? JSON.parse(process.env.EMILIE_FAMILY_EDITOR_HISTORY_TRIPS) : [],
   registrySourceToken=process.env.EMILIE_REGISTRY_SOURCE_READ_TOKEN,
   bookingSourceMode=process.env.EMILIE_BOOKING_SOURCE_MODE||'sheets',bookingSourceToken=process.env.EMILIE_BOOKING_SOURCE_READ_TOKEN } = {}) {
-  assert.ok(['sheets','d1'].includes(bookingSourceMode),'Unknown booking source mode');
-  const bookingSource=bookingSourceMode==='d1'?require('./booking-source-client.cjs').createBookingSourceClient({token:bookingSourceToken,fetchImpl}):null;
+  const bookingModes=require('./booking-source-mode.cjs');
+  bookingModes.parseBookingSourceMode(bookingSourceMode);
   assert.ok(token, 'Set GOOGLE_SHEETS_ACCESS_TOKEN or pass a Sheets snapshot file');
   assert.ok(['static','registry','d1'].includes(sourceMode),'Unknown source-routing mode');
 
@@ -152,12 +152,19 @@ async function loadSheets({ token = process.env.GOOGLE_SHEETS_ACCESS_TOKEN, fetc
   }else [registry,pastTrips]=await Promise.all([
     getRows(registrySpreadsheet, "'Trip Registry'!A:G", 'Trip Registry'),getRows(registrySpreadsheet, "'Past Trips'!A:G", 'Past Trips')
   ]);
-  const itineraries = await Promise.all(readRegistry(registry).map(async ({ key, spreadsheet }) => {
+  const tripRecords=readRegistry(registry);
+  // Resolve every trip before starting physical reads. A native current source
+  // cannot be replaced by an archived Sheet packet during a publishable import.
+  const selectedBookings=new Map(tripRecords.map(({key})=>[key,bookingModes.resolveBookingSourceMode(bookingSourceMode,key)]));
+  assert.ok([...selectedBookings.values()].every(mode=>mode!=='native'),'Native trip authority cannot be imported from Sheets');
+  const bookingSource=[...selectedBookings.values()].includes('d1')?require('./booking-source-client.cjs').createBookingSourceClient({token:bookingSourceToken,fetchImpl}):null;
+  const itineraries = await Promise.all(tripRecords.map(async ({ key, spreadsheet }) => {
+    const tripBookingSource=selectedBookings.get(key)==='d1'?bookingSource:null;
     if(Object.hasOwn(sources,key)) {
       const entity=require('./entity-sheet-source.cjs'),route=entity.config(sources[key],spreadsheet,registrySpreadsheet);
-      return [key,await entity.load(route,{getRows,getRanges,getMetadata,getFinance:trip=>require('./prism-finance-source.cjs').request(trip,{fetchImpl}),trip:key,schedulingEditors,familyEditorHistoryTrips,...(bookingSource?{bookingSource}:{}),...(d1Registry?{registrySource:sourceRouting.packets[key]}:{})})];
+      return [key,await entity.load(route,{getRows,getRanges,getMetadata,getFinance:trip=>require('./prism-finance-source.cjs').request(trip,{fetchImpl}),trip:key,schedulingEditors,familyEditorHistoryTrips,...(tripBookingSource?{bookingSource:tripBookingSource}:{}),...(d1Registry?{registrySource:sourceRouting.packets[key]}:{})})];
     }
-    assert.ok(!bookingSource,'D1 booking source requires reviewed entity routing');
+    assert.ok(!tripBookingSource,'D1 booking source requires reviewed entity routing');
     assert.equal(sourceMode,'static','Registered source cannot fall back to Website Data');
     const rows = await getRows(spreadsheet, "'Website Data'!A:AF", key + ' Website Data');
     return [key, rows];
