@@ -346,3 +346,29 @@ top-right border. Do not add a separate Adjust schedule button in day or About
 views. Meals/rest retain pencil-only timing; fixed commitments remain protected.
 Skipped attractions use a pencil to open Add to day, with translated accessible
 labels and tooltips; no visible editing text row.
+
+
+## Traveller-facing content checks
+
+Treat each expanded widget and complete day as a reading journey. The shared
+renderer regression suite must cover these rules in both languages:
+
+- A story section contains actual context; a place name alone never creates one.
+- Show a title or equivalent subtitle once. Remove duplicate translated names
+  before splitting route arrows; preserve distinct addresses, branches and maps.
+- Use identifying terminal/station names, while a known hotel can remain “Hotel”
+  in a route header. Do not repeat the full hotel name beneath that route.
+- Present explicit timed visit stages as separate readable steps. Preserve all
+  qualifications and avoid inventing dates, travel times or historical facts.
+- Deferred/replaced records belong to collapsed itinerary history, never pending
+  decisions. Group identical named deferred records on the same date, retaining
+  every distinct note and source in the underlying data.
+- Internal media identifiers are not visitor prose. Preserve source assets and
+  credits; distinguish different source links rather than repeating a domain label.
+- Hotel luggage drops reuse the existing hotel widget when the accommodation
+  record and that day's lodging identify it. Unknown hotels remain unbound.
+
+Run `node website/tests/test-renderer.cjs` and the affected component/DOM checks.
+These catch known rendering defects, not factual quality: read the whole rendered
+day for clarity and review researched copy against its sources. Browser geometry
+and visual acceptance remain separate and must respect access restrictions.

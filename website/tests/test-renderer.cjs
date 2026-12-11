@@ -71,7 +71,7 @@ function renderer(functions, additions = {}, language = 'en') {
   context.flightCheckInStates=new Map();
   context.hotelExchangeRates = { date: '2099-01-01', rates: { SGD: 1, JPY: 100, KWD: 0.25 } };
   const helpers = ['local', 'text', 'bilingual', 'esc', 'preferences'].map(sourceForConst).join('\n');
-  vm.runInContext(helpers + '\n' + [...new Set(['decodeHotelExchangeRates','hotelNightlySgd','hotelExchangeRateLabel','scheduleEditorUrl','scheduleStopDate','scheduleDateSupported','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'widgetSubtext', 'widgetHeading', 'widgetHeadingHtml', 'stopBookingCaption', 'bookedFlightForStop', 'bookingStayPeriods', 'bookedHotelForStop', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', ...functions])].map(sourceForFunction).join('\n'), context);
+  vm.runInContext(helpers + '\n' + [...new Set(['decodeHotelExchangeRates','hotelNightlySgd','hotelExchangeRateLabel','scheduleEditorUrl','scheduleStopDate','scheduleDateSupported','scheduleStopActions','dayStayForStop','dayStayCardIndex','dayMapKeys','currentDayMap','flightRoute','flightCabinIcon','flightCabinLabel','flightCheckInRecord','flightCheckInLink','flightCheckInContent','flightCheckInDescription','flightCheckInButton','flightCheckInKey','flightCheckInStatus','foodBallotKey','foodFingerprint','flightSeatLayout','travellerIdentity','profileActionAttributes','profileParticipants','profileAvatar','participantStrip','participantImageFallback','dinnerHash','dinnerChoice','dinnerVoteContext','dinnerVoteLabel','dinnerVotingHeader','dinnerVoteButton','dinnerRankedOptions','quizLaunch', 'stayDisplayLabel', 'timelineTime', 'dinnerOptions', 'journeyMeals', 'dayTitle', 'widgetSubtext', 'widgetHeading', 'widgetHeadingHtml', 'widgetAddressDetails', 'stopBookingCaption', 'bookedFlightForStop', 'bookingStayPeriods', 'bookedHotelForStop', 'canonicalStop', 'stopPhoto', 'attractionPhotoGuide', 'photoPathIdentity', 'guideHighlights', 'guideVisitPlan', 'planningReason', ...functions])].map(sourceForFunction).join('\n'), context);
   return context;
 }
 
@@ -374,7 +374,7 @@ function checkHighlightsAndPlanning() {
   assert.match(context.planningItems('2099-01-02'), /Island option/);
   assert.equal(JSON.stringify(tripData), before, 'Rendering pending decisions must preserve their data');
   const deferredOnly=context.planningItems('2099-01-03');
-  assert.match(deferredOnly, /^<details class="planning-list"><summary>Deferred options/);
+  assert.match(deferredOnly, /^<details class="planning-list"><summary>Itinerary history/);
   assert.doesNotMatch(deferredOnly, /Pending itinerary decisions|<details[^>]* open/);
   assert.match(deferredOnly, /<summary>Previous plan and notes<\/summary><p>Keep the scheduled activities/);
   const duplicate={id:'second-record',sourceId:'same-place',name:['Shared option','同一备选'],status:'deferred',notes:['Distinct route note','不同路线备注']};
@@ -1075,7 +1075,7 @@ function checkContinuousJourney() {
     const out=ctx.journeyGroups({journey:[single]},'before',1);
     assert.match(out,/<ul class="journey-steps single-journey-leg">/);
     assert.doesNotMatch(out,/Suggested start|建议出发|private car|专车/);
-    assert.match(out,/class="journey-path"/,'Full endpoints remain in details when the heading is an alias');
+    assert.doesNotMatch(out,/class="journey-path"/,'Identifying endpoints shown in the header are not repeated as a loose line');
     assert.match(out,/datetime="12:25"/);
     assert.match(out,/30.*P2/);
     assert.ok(out.includes(single.legs[0].map));
@@ -1091,12 +1091,11 @@ function checkContinuousJourney() {
     const extra='<p>Retained transfer instruction</p>',rendered=ctx.journeyGroups({journey:[staged]},'before',1,extra);
     assert.equal((rendered.match(/data-journey-stage="outbound"/g)??[]).length,3,'Named stages have separate cards');
     assert.equal((rendered.match(/<details class="journey-group">/g)??[]).length,3);
-    const titles=staged.title[language==='en'?0:1].split(' → ');
-    for(let i=0;i<3;i++)assert.ok(rendered.includes('>'+titles[i]+' → '+titles[i+1]+'</summary>'),'Each short source stage is visible before expanding');
+    for(const leg of staged.legs){const i=staged.legs.indexOf(leg),short=staged.title[language==='en'?0:1].split(' → '),pick=(v,full)=>/^(?:hotel(?: bags| luggage drop)?|酒店(?:取行李|寄存行李)?)$/i.test(v)?v:full;const label=ctx.widgetHeading(pick(short[i],leg.from[language==='en'?0:1])+' → '+pick(short[i+1],leg.to[language==='en'?0:1]));assert.ok(rendered.includes('>'+label.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</summary>'),'Complete identifying route endpoints are visible before expanding');}
     assert.ok(!rendered.includes('<summary>'+staged.title[language==='en'?0:1]+'</summary>'),'No combined chain card remains');
     assert.equal((rendered.match(/datetime="10:15"/g)??[]).length,1,'Only the existing departure time is displayed');
     assert.equal((rendered.match(/class="primary-journey-map"/g)??[]).length,1,'Combined directions remain one action');
-    assert.equal((rendered.match(/class="journey-path"/g)??[]).length,3,'Short stage labels retain each full endpoint inside details');
+    assert.equal((rendered.match(/class="journey-path"/g)??[]).length,0,'Full source endpoints in the heading are not repeated as loose body lines');
     for(const leg of staged.legs)assert.ok(rendered.includes((leg.to[language==='en'?0:1]||leg.to).replaceAll('&','&amp;')),'Complete source endpoints remain accessible');
     assert.equal(rendered.split(extra).length-1,1,'Supplemental instructions remain once');
     assert.equal(rendered.split(staged.note[language==='en'?0:1]).length-1,1,'Original journey notes remain once');
@@ -1331,6 +1330,7 @@ function checkBookingStateProse() {
 
 function checkSharedHotelArrival(){
  for(const variant of [
+  {key:'Example Hotel Luggage Branch',title:'Hotel luggage drop'},
   {key:'Historic-area stay',title:'Example Hotel East Street',displayName:['Example Hotel East Street','示例东街酒店']},
   {key:'Example Hotel West Street',title:'Example Hotel West Street'},
   {key:'Example Station Hotel',title:'Example Station Hotel',bookingHotel:true}
@@ -1724,7 +1724,7 @@ function checkTimelineIcons() {
   const alternative={...stop,type:['Optional alternative','备选方案'],optional:true,photo:undefined,note:['',''],scheduleState:{skipped:true}};
   const sparse=ctx.routeStop(alternative,0,day);assert.match(sparse,/attraction-style/);assert.match(sparse,/data-schedule-intent="restore"/);assert.match(sparse,/data-schedule-intent="time"/);assert.doesNotMatch(sparse,/data-attraction-expand|<details/,'An incomplete alternative keeps restore/edit without an empty disclosure');
   assert.equal(ctx.scheduleStopActions({...alternative,timing:undefined}),'');assert.equal(ctx.scheduleStopActions({...alternative,guide:{bookingInfo:{status:'confirmed'}}}),'','Optional classification never bypasses timing or booking protection');
-  delete data.sections.overview.scheduleEditor;assert.equal(ctx.scheduleStopActions(stop),'');const readOnly=ctx.routeStop(stop,0,day);assert.doesNotMatch(readOnly,/data-schedule-stop/);assert.match(readOnly,/data-attraction-expand/);data.sections.overview.scheduleEditor={endpoint};
+  delete data.sections.overview.scheduleEditor;assert.match(ctx.scheduleStopActions(stop),/disabled data-schedule-unavailable/);const readOnly=ctx.routeStop(stop,0,day);assert.match(readOnly,/disabled data-schedule-unavailable/);assert.match(readOnly,/data-attraction-expand/);data.sections.overview.scheduleEditor={endpoint};
   assert.equal(JSON.stringify(data),before,'Rendering controls never rewrites source data');
  }
  assert.match(html,/\.schedule-stop-tools\{[^}]*top:8px;right:8px/);assert.match(html,/\.schedule-stop-action\{[^}]*min-width:32px;min-height:32px/);assert.match(html,/\.schedule-stop-action svg\{width:16px;height:16px/);assert.match(html,/\.schedule-stop-action:focus-visible\{outline-offset:-3px/);
@@ -1741,8 +1741,8 @@ function checkTimelineIcons() {
   const stop={sourceId:'stable-visit',type:['Visit','游览'],title:['Garden','花园'],timing:{start:'15:00',minutes:30}},meal={id:'journey-lunch',type:'Food',meal:'lunch',timing:{start:'12:00',minutes:90}},data={days:[{date,stops:[{id:stop.sourceId}]}],sections:{overview:{scheduleEditor:{endpoint,evidenceMode:'planning',supportedDates:[date]}},route:{[date]:{stops:[stop],journey:[{meals:[meal]}]}}}};
   const ctx=renderer(['scheduleStopActions','lineIcon'],{activeTrip:{key:'sample'},tripData:data},language),before=JSON.stringify(data);
   assert.match(ctx.scheduleStopActions(stop),/data-schedule-intent="time"/,'Stable canonical identity resolves its supported date');assert.match(ctx.scheduleStopActions(meal),/data-schedule-intent="time"/,'Journey meal identity resolves its supported date');
-  assert.equal(ctx.scheduleStopActions(stop,frozen),'');assert.equal(ctx.scheduleStopActions({...stop,scheduleState:{skipped:true}},frozen),'');assert.equal(ctx.scheduleStopActions({...meal,id:'missing-meal'}),'','Unknown date does not bypass a declared date boundary');
-  data.sections.overview.scheduleEditor.supportedDates=[frozen];assert.equal(ctx.scheduleStopActions(stop),'');assert.equal(ctx.scheduleStopActions(meal),'');data.sections.overview.scheduleEditor.supportedDates=[date];
+  assert.match(ctx.scheduleStopActions(stop,frozen),/disabled data-schedule-unavailable/);assert.match(ctx.scheduleStopActions({...stop,scheduleState:{skipped:true}},frozen),/disabled data-schedule-unavailable/);assert.equal(ctx.scheduleStopActions({...meal,id:'missing-meal'}),'','Unknown date does not bypass a declared date boundary');
+  data.sections.overview.scheduleEditor.supportedDates=[frozen];assert.match(ctx.scheduleStopActions(stop),/disabled data-schedule-unavailable/);assert.equal(ctx.scheduleStopActions(meal),'');data.sections.overview.scheduleEditor.supportedDates=[date];
   data.sections.overview.scheduleEditor.evidenceMode='verified';assert.match(ctx.scheduleStopActions(stop),/data-schedule-intent="time"/);data.sections.overview.scheduleEditor.evidenceMode='planning';assert.equal(JSON.stringify(data),before);
  }
  assert.doesNotMatch(sourceForFunction('show'),/scheduleEditorAction|Adjust schedule|调整时间与日期/,'Day view exposes only per-widget edit icons');
@@ -2467,7 +2467,7 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  const ctx=renderer(['attractionGuide','guideSection','guideList','readableParagraph','formatTimes','guideGallery','guideShops','guideRestaurants','guideAlternative','guidePrice','practicalInfo'],{highlightCards:()=>''});
  const guide={about:['Short intro','简短介绍'],aboutExtended:['Full history','完整历史'],visitorInfo:{notes:['Entry is through the east gate.','从东门进入。']},tips:['Entry is through the east gate.','从东门进入。']};
  const before=JSON.stringify(guide);
- for(const lang of ['en','zh-Hans']){ctx.document.documentElement.lang=lang;const out=ctx.attractionGuide(guide,{compactAbout:true,contextNote:['Bring cash.','携带现金。'],fullTitle:'Example Garden and Historic Museum Complex'});const note=lang==='en'?'Entry is through the east gate.':'从东门进入。';assert.equal(out.split(note).length-1,1,'Identical visitor notes/tips appear once');assert.ok(out.includes(lang==='en'?'Bring cash.':'携带现金。'));assert.ok(out.indexOf(lang==='en'?'Visit details':'参观安排')<out.indexOf(lang==='en'?'Bring cash.':'携带现金。'));assert.match(out,/Example Garden and Historic Museum Complex/);assert.ok(!out.startsWith('<p>'),'No loose introduction before the reading sections');}
+ for(const lang of ['en','zh-Hans']){ctx.document.documentElement.lang=lang;const out=ctx.attractionGuide(guide,{compactAbout:true,contextNote:['Bring cash.','携带现金。'],fullTitle:'Example Garden and Historic Museum Complex'});const note=lang==='en'?'Entry is through the east gate.':'从东门进入。';assert.equal(out.split(note).length-1,1,'Identical visitor notes/tips appear once');assert.ok(out.includes(lang==='en'?'Bring cash.':'携带现金。'));assert.ok(out.indexOf(lang==='en'?'Visit plan & practical information':'游览安排与实用信息')<out.indexOf(lang==='en'?'Bring cash.':'携带现金。'));assert.doesNotMatch(out,/Example Garden and Historic Museum Complex/,'The card title is never manufactured into story content');assert.ok(!out.startsWith('<p>'),'No loose introduction before the reading sections');}
  assert.equal(JSON.stringify(guide),before);
 }
 
@@ -2488,4 +2488,71 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
  assert.equal(ctx.widgetHeading('烟台山公园(梅坞路14号)'), '烟台山公园');
  assert.equal(ctx.widgetHeading('全季酒店（东街口店）'), '全季酒店（东街口店）');
  assert.equal(ctx.widgetHeadingHtml('<strong>烟台山公园，梅坞路14号</strong>'), '<strong>烟台山公园</strong>');
+}
+
+// Expanded attraction content must add substance instead of manufacturing a story from its name.
+{
+ const ctx=renderer(['attractionGuide','guideSection','guideList','highlightCards','readableParagraph','formatTimes','guideGallery','guideShops','guideRestaurants','guideAlternative','guidePrice','practicalInfo','timedStop','lineIcon','timelineMarker','activityIcon','timelineIcon','image']);
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  const name=lang==='en'?'Nanhou lantern stroll (南后街)':'南后街灯笼漫步';
+  const note=['Optional stroll; arrival remains unverified.','可选漫步；抵达时间仍未核实。'];
+  const guide={};const before=JSON.stringify({guide,note});
+  const details=ctx.attractionGuide(guide,{compactAbout:true,fullTitle:name,contextNote:note});
+  assert.doesNotMatch(details,/Story & context|历史与背景|<h4>/,'A title alone never creates a story section');
+  const card=ctx.timedStop(name,'21:15',details,{type:'Visit',schedule:['21:15',20]});
+  assert.doesNotMatch(card,/widget-location-details/,'Translated name alone creates no stray detail paragraph');
+  assert.match(card,lang==='en'?/arrival remains unverified/:/抵达时间仍未核实/);
+  const address=ctx.timedStop(lang==='en'?'Park, 14 Example Road (公园，示例路14号)':'公园（示例路14号）','15:00','<p>Distinct note</p>',{type:'Visit'});
+  assert.match(address,/widget-location-details/,'A real full address stays in expanded details');
+  assert.match(address,/示例路14号/);
+  assert.equal(JSON.stringify({guide,note}),before);
+ }
+ const copy='15:00–15:40 Park → pavilion; leave downhill. 15:40–16:40 Church; booking still unverified. 16:40–17:30 Riverside; sunset is a planning target.';
+ const plan=ctx.guideVisitPlan(copy);
+ assert.equal((plan.match(/<li>/g)||[]).length,3,'Explicit route stages become three readable steps');
+ for(const part of ['leave downhill','booking still unverified','sunset is a planning target'])assert.match(plan,new RegExp(part),'Preserve qualifications');
+ assert.doesNotMatch(ctx.guideVisitPlan('20 minutes strolling; return time unknown.'),/<ol/,'No invented clock or stage');
+ ctx.document.documentElement.lang='en';
+ assert.equal(ctx.widgetHeading('Clock Tower → West Street (钟楼→西街)'), 'Clock Tower → West Street');
+ assert.equal(ctx.widgetHeading('Clock Tower → West Street (钟楼→'), 'Clock Tower → West Street');
+ assert.equal(ctx.widgetHeading('Gong Lane → hotel bags'),'Gong Lane → Hotel bags');
+ assert.equal(ctx.widgetHeading('hotel bags → Fuzhou Station'),'Hotel bags → Fuzhou Station');
+ assert.equal(ctx.widgetHeading('JI Hotel Dongjiekou → No. 2 Aiguo Road'),'JI Hotel Dongjiekou → No. 2 Aiguo Road');
+ assert.match(html,/\.overview-row \.row-copy>strong\{[^}]*white-space:nowrap;[^}]*text-overflow:ellipsis/,'Overview titles stay on one line without shrinking text');
+ assert.match(sourceForFunction('updateScheduleDraftStatus'),/button\.hasAttribute\('data-schedule-unavailable'\)/,'Status updates preserve disabled reasons');
+ for(const native of [false,true]){
+  ctx.appManagedEndpoint=()=>native?'/native-runtime':'';
+  ctx.activeTrip={key:'sample'};
+  const stop={sourceId:'stable-visit',title:['Garden','花园'],type:'Visit',timing:{start:'15:00',minutes:30}};
+  const tools=ctx.scheduleStopActions(stop,'2099-01-01',{traffic:true});
+  assert.equal((tools.match(/disabled data-schedule-unavailable/g)||[]).length,2,'Unavailable edit and skip remain visible and disabled');
+  const card=ctx.timedStop('Garden','15:00','<p>Useful visitor note</p>',{type:'Visit',editorStop:stop,editorDate:'2099-01-01'});
+  assert.match(card,/data-attraction-expand aria-expanded="false"/,'Expansion remains independently enabled');
+  assert.doesNotMatch(card,/<button[^>]*disabled[^>]*data-attraction-expand/);
+ }
+}
+
+// Archive and route copy stays readable without rewriting source records.
+{
+ const date='2099-01-02',image='example-retained-gallery';
+ const data={images:{[image]:{path:'/images/example.webp'}},sections:{route:{},planning:{items:[
+  {id:'older-a',name:['Example University','示例大学'],status:'deferred',proposedDate:date,reason:['Replaced by the current plan. ['+image+']','已由当前安排替代。 ['+image+']']},
+  {id:'older-b',name:['Example University','示例大学'],status:'deferred',proposedDate:date,reason:['Retained primary image: '+image+' Reservation remains unverified.','保留主图引用：'+image+' 预约仍未核实。']}
+ ]}}};
+ const before=JSON.stringify(data);
+ const ctx=renderer(['planningItems','planningReason','readableParagraph','formatTimes','sourceLinks','externalUrl','timelineIcon'],{tripData:data});
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;
+  const out=ctx.planningItems(date);
+  assert.equal((out.match(/<li><strong>/g)||[]).length,1,'Same named deferred option/day renders once across distinct historical IDs');
+  assert.doesNotMatch(out,/Pending itinerary decisions|待决定的行程|example-retained-gallery|Retained primary image:/);
+  assert.match(out,lang==='en'?/Itinerary history/:/行程历史/);
+  assert.match(out,lang==='en'?/Reservation remains unverified/:/预约仍未核实/);
+  assert.equal(JSON.stringify(data),before,'All historical source identities/captions remain intact');
+  const links=ctx.sourceLinks([{url:'https://example.org/a',label:['example.org','example.org']},{url:'https://example.org/b',label:['example.org','example.org']}]);
+  assert.match(links,lang==='en'?/Reference 1/:/参考资料 1/);
+  assert.match(links,lang==='en'?/Reference 2/:/参考资料 2/);
+ }
+ assert.equal(ctx.timelineIcon(['HSR target']),'train','HSR uses train icon without inferring a route from station names');
 }
