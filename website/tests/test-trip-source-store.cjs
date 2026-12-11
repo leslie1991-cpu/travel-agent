@@ -25,6 +25,23 @@ let passed=0;
  await test('private evidence/source stay out of explicit public projection',async(s)=>{
   const p=payload('original',trip,{privateEvidence:{originalReference:'synthetic-secret-ref',notes:'never-public'}}),saved=await s.commit(trip,null,p,{operationId:op(1)}),publicData=storeModule.projectPublic(saved.payload,trip);assert.match(JSON.stringify(saved.payload),/synthetic-secret-ref/);assert.ok(!JSON.stringify(publicData).includes('synthetic-secret-ref'));assert.ok(!JSON.stringify(publicData).includes('private-metadata'));assert.ok(JSON.stringify(saved.payload.packet).includes('private-metadata'));assert.deepEqual(publicData,entity.compile(p.packet).public);
  });
+ await test('public projection compiles the verified snapshot once and returns fresh mutable isolated data',async()=>{
+  const p=payload(),before=copy(p),expected=entity.compile(p.packet).public,compile=entity.compile;let calls=0;
+  entity.compile=function(...args){calls++;return compile.apply(this,args);};
+  let projected;try{projected=storeModule.projectPublic(p,trip);assert.equal(calls,1,'Full payload verification and projection share their own fresh compilation');}finally{entity.compile=compile;}
+  assert.deepEqual(projected,expected);assert.equal(digest(projected),p.digests.public);assert.deepEqual(p,before);
+  projected.trips[trip].days[0].city='Caller-only change';assert.equal(Object.isFrozen(projected),false);assert.deepEqual(p,before);
+  assert.deepEqual(storeModule.projectPublic(p,trip),expected,'A mutated prior output must not affect the next projection');
+  p.packet.tables.Days[0][0]='mutated after first valid projection';assert.throws(()=>storeModule.projectPublic(p,trip),/trip_source_invalid/);
+ });
+ await test('projection retains full payload, provenance, privacy and exact asset-capability validation on every call',async()=>{
+  for(const mutate of [p=>p.digest='0'.repeat(64),p=>p.digests.public='0'.repeat(64),p=>p.provenance.evidenceDigest='0'.repeat(64),p=>p.policy.includePublicFlightDetails=false,p=>p.extra=true]){const p=payload();mutate(p);assert.throws(()=>storeModule.projectPublic(p,trip));}
+  const p=payload(),paths=Object.freeze(['/images/jp3/uji-osaka-banner.webp','/images/jp3/temple-1.webp','/images/jp3/kobe-1.webp','/images/jp3/kobe-2.webp']),capability={storedAssetPaths:paths};
+  const projected=storeModule.projectPublic(p,trip,capability);assert.equal(digest(projected),p.digests.public);
+  assert.throws(()=>storeModule.projectPublic(p,trip,{storedAssetPaths:Object.freeze([])}),/trip_source_invalid/);
+  assert.throws(()=>storeModule.projectPublic(p,'another',capability),/trip_source_invalid/);
+  const proof=p.provenance;proof.capturedAt='2026-12-11T14:00:00.000Z';assert.throws(()=>storeModule.projectPublic(p,trip,capability),/trip_source_invalid/);
+ });
  await test('stale head/wrong expected digest never overwrite and original versions remain',async(s,db)=>{
   const a=await s.commit(trip,null,payload(),{operationId:op(1)});await assert.rejects(s.commit(trip,null,payload('new'),{operationId:op(2)}),/trip_source_stale/);await assert.rejects(s.commit(trip,{...expected(a),digest:'0'.repeat(64)},payload('new'),{operationId:op(2)}),/trip_source_stale/);const b=await s.commit(trip,expected(a),payload('new'),{operationId:op(2)});await assert.rejects(s.commit(trip,expected(a),payload('third'),{operationId:op(3)}),/trip_source_stale/);assert.equal((await s.load(trip)).version,b.version);assert.deepEqual((await s.loadVersion(trip,a.version)).payload,a.payload);assert.equal(count(db,'trip_source_versions'),2);
  });

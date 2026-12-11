@@ -75,17 +75,19 @@ function provenance(v,trip,packet){
  // Additional plain JSON provenance is retained exactly, never interpreted as
  // authentication, approval, evidence validity, or an authority activation.
 }
-function prepare(packet,options,compilerOptions={}){
+function prepareWithCompilation(packet,options,compilerOptions={}){
  const capability=compilerCapability(compilerOptions);
  const input=snapshot({packet,options}).value;exact(input.options,['trip','provenance','includePublicFlightDetails']);
  const {trip,provenance:proof,includePublicFlightDetails:policy}=input.options;check(slug(trip)&&typeof policy==='boolean');provenance(proof,trip,input.packet);
  const compiled=compile(input.packet,trip,policy,capability),body={v:1,scope:'private-trip-source',trip,packet:input.packet,provenance:proof,policy:{includePublicFlightDetails:policy},digests:{packet:digest(input.packet),manifest:digest(input.packet.manifest),source:compiled.sourceDigest,public:compiled.publicDigest,provenance:digest(proof)}};
- return snapshot({...body,digest:digest(body)}).value;
+ return {payload:snapshot({...body,digest:digest(body)}).value,compiled};
 }
-function verify(payload,trip,compilerOptions={}){
+function prepare(packet,options,compilerOptions={}){return prepareWithCompilation(packet,options,compilerOptions).payload;}
+function verifyWithCompilation(payload,trip,compilerOptions={}){
  const v=snapshot(payload).value;exact(v,['v','scope','trip','packet','provenance','policy','digests','digest']);check(v.v===1&&v.scope==='private-trip-source'&&slug(trip)&&v.trip===trip);exact(v.policy,['includePublicFlightDetails']);
- const expected=prepare(v.packet,{trip,provenance:v.provenance,includePublicFlightDetails:v.policy.includePublicFlightDetails},compilerOptions);check(digest(v)===digest(expected));return v;
+ const expected=prepareWithCompilation(v.packet,{trip,provenance:v.provenance,includePublicFlightDetails:v.policy.includePublicFlightDetails},compilerOptions);check(digest(v)===digest(expected.payload));return {payload:v,compiled:expected.compiled};
 }
+function verify(payload,trip,compilerOptions={}){return verifyWithCompilation(payload,trip,compilerOptions).payload;}
 function expectedValue(v){if(v===null)return;exact(v,['revision','digest']);check(rev(v.revision)&&hex(v.digest));}
 function split(raw){const bytes=Buffer.from(raw),decoder=new TextDecoder('utf-8',{fatal:true}),parts=[];for(let start=0;start<bytes.length;){let end=Math.min(start+CHUNK_BYTES,bytes.length);while(end<bytes.length&&(bytes[end]&192)===128)end--;parts.push(decoder.decode(bytes.subarray(start,end)));start=end;}return parts;}
 /** Requires a real native transactional db.batch. NEVER pass a sequential SQL
@@ -149,5 +151,8 @@ function createTripSourceStore(db,compilerOptions={}){
 }
 function validOperation(v){return typeof v==='string'&&/^[a-z0-9][a-z0-9._:-]{7,127}$/.test(v);}
 function operationId(v){check(validOperation(v));}
-function projectPublic(payload,trip,compilerOptions={}){const capability=compilerCapability(compilerOptions),v=verify(payload,trip,capability);return compile(v.packet,trip,v.policy.includePublicFlightDetails,capability).public;}
+// Verification already compiled this freshly snapshotted packet with this exact
+// capability and checked every persisted digest. Reuse only that within-call
+// result; no caller-supplied compilation or cross-request state is trusted.
+function projectPublic(payload,trip,compilerOptions={}){const capability=compilerCapability(compilerOptions);return verifyWithCompilation(payload,trip,capability).compiled.public;}
 module.exports={MAX_BYTES,CHUNK_BYTES,schema,prepare,verify,createTripSourceStore,projectPublic};
