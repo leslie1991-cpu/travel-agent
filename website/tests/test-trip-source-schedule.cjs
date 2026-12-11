@@ -140,4 +140,25 @@ test('portable v2 planning skip/Revert preserves slots across reordered referenc
   assert.equal(current.scheduling.records.length,4);assert.equal(touched,0);
  }finally{fs.existsSync=exists;}
 });
+test('within-call public projections equal fresh baseline compilations without caller trust or aliasing',()=>{
+ const entity=require('../scripts/entity-sheet-source.cjs'),wire=v=>JSON.parse(JSON.stringify(v)),r=request(packet),frozen=structuredClone(packet);
+ const old=adapter.prepare(packet,r,context),result=adapter.prepareWithPublicProjection(packet,r,{...context,beforePublic:{fake:true},afterPublic:{fake:true},compiled:{fake:true}});
+ assert.deepEqual(result.proposal,old,'Existing proposal output shape and bytes stay unchanged');
+ const before=wire(entity.compile(packet).public.trips.example),after=wire(entity.compile(old.packet).public.trips.example);
+ assert.deepEqual(result.beforePublic,before);assert.deepEqual(result.afterPublic,after);
+ result.beforePublic.days[0].title='Caller mutation';result.afterPublic.days[0].stops[0].note='Caller mutation';result.proposal.packet.tables.Plan[1][0]='Caller mutation';
+ assert.deepEqual(packet,frozen);const fresh=adapter.prepareWithPublicProjection(packet,r,context);assert.deepEqual(fresh.beforePublic,before);assert.deepEqual(fresh.afterPublic,after);assert.deepEqual(fresh.proposal,old);
+ const idle=adapter.prepareWithPublicProjection(packet,request(packet,'restore'),context);assert.equal(idle.proposal.status,'unchanged');assert.deepEqual(idle.beforePublic,idle.afterPublic);assert.notEqual(idle.beforePublic,idle.afterPublic);idle.beforePublic.days[0].title='No-op mutation';assert.notEqual(idle.beforePublic.days[0].title,idle.afterPublic.days[0].title);
+});
+test('typed reconciliation reuses original before/after validations while preserving exact merge payload',()=>{
+ const entity=require('../scripts/entity-sheet-source.cjs'),managed=require('../scripts/managed-catalog-source.cjs'),reconcile=require('../scripts/managed-catalog-reconcile.cjs'),wire=v=>JSON.parse(JSON.stringify(v)),r=request(packet);
+ const runtime=wire(entity.compile(packet).public.trips.example),head={v:1,trip:'example',mode:'active',revision:3,payload:managed.prepareManagedPayload(runtime,{trip:'example',includePublicFlightDetails:true})};
+ const compile=entity.compile;let calls=0;entity.compile=(...args)=>{calls++;return compile(...args);};let result;
+ try{result=reconcile.prepareScheduledCatalog(packet,r,context,head);}finally{entity.compile=compile;}
+ assert.equal(calls,2,'Both original native compilations retained; reconciliation adds none');
+ const after=wire(entity.compile(result.proposal.packet).public.trips.example),review={...reconcile.describeManagedReconciliation(runtime,after,head,{trip:'example'}),evidenceDigest:'e'.repeat(64),reviewDigest:'f'.repeat(64)};
+ const baseline=reconcile.reconcileManagedCatalog(runtime,after,head,{trip:'example',review});assert.deepEqual(result.payload,baseline.payload);assert.deepEqual(result.delta,baseline.delta);assert.deepEqual(result.expected,baseline.expected);
+ calls=0;entity.compile=(...args)=>{calls++;return compile(...args);};try{const idle=reconcile.prepareScheduledCatalog(packet,request(packet,'restore'),context,head);assert.equal(idle.proposal.status,'unchanged');assert.deepEqual(idle.payload,head.payload);}finally{entity.compile=compile;}assert.equal(calls,1,'No-op keeps its original native validation without duplicate compilation');
+ const bad={...r,before:'0'.repeat(64)};assert.throws(()=>reconcile.prepareScheduledCatalog(packet,bad,context,head),/source changed/);
+});
 console.log(`${count} native packet scheduling proof journeys passed (no writer/activation).`);

@@ -87,10 +87,7 @@ function reconcilePrepared(before,after,current,p,{trip,reviewDigest,checklistSo
 // This policy accepts no asserted approval or after-runtime. It derives the only
 // permitted change from the existing constrained scheduling engine itself.
 function prepareScheduledCatalog(beforePacket,command,context,currentHead){
- const proposal=require('./trip-source-schedule.cjs').prepare(beforePacket,command,context);
- const entity=require('./entity-sheet-source.cjs'),options={includePublicFlightDetails:context.publicFlightDetails===true,storedAssetPaths:context.storedAssetPaths};
- const before=JSON.parse(JSON.stringify(entity.compile(beforePacket,options).public.trips[command.trip]));
- const after=JSON.parse(JSON.stringify(entity.compile(proposal.packet,options).public.trips[command.trip]));
+ const {proposal,beforePublic:before,afterPublic:after}=require('./trip-source-schedule.cjs').prepareWithPublicProjection(beforePacket,command,context);
  assert.deepEqual(after.sections.bookingChecklist,before.sections.bookingChecklist,'Scheduling changed booking checklist');
  const current=snapshot(currentHead),p=prepared(before,after,current,command.trip);
  return {...reconcilePrepared(before,after,current,p,{trip:command.trip}),proposal};

@@ -32,13 +32,16 @@ function physicalEnvelope(packet,context){
   manifestTable:reader.manifestTable(packet.manifest),tabs:clone(packet.tables),
   registryTrips:clone(context.registryTrips),sharedProfiles:clone(packet.sharedProfiles),linkedFinance:clone(packet.linkedFinance)};
 }
-function prepare(input,request,context){
+function prepareInternal(input,request,context,includeProjections){
  const r=command(request),packet=clone(input),before=digest(packet);
  assert.equal(r.trip,packet.manifest.trip,'Wrong native scheduling trip');assert.equal(r.before,before,'Native source changed; reload before saving');
  assert.ok(Number.isFinite(context?.now),'Trusted scheduling time required');
  assert.match(context.actor??'',/^[a-f0-9]{64}$/);assert.ok(Array.isArray(context.allowedActors)&&context.allowedActors.includes(context.actor),'Trusted scheduling capability required');
  const options={now:context.now,publicFlightDetails:context.publicFlightDetails===true,storedAssetPaths:context.storedAssetPaths};
  const original=entity.compile(packet,{includePublicFlightDetails:options.publicFlightDetails,storedAssetPaths:options.storedAssetPaths});
+ // Reuse only compilations owned by this synchronous preparation. Callers
+ // cannot supply a compiled model or cache. Wire projections are fresh copies.
+ const finish=(proposal,afterCompilation=original)=>includeProjections?{proposal,beforePublic:JSON.parse(JSON.stringify(original.public.trips[r.trip])),afterPublic:JSON.parse(JSON.stringify(afterCompilation.public.trips[r.trip]))}:proposal;
  const journal=packet.scheduling??{rootManifest:digest(packet.manifest),records:[],actors:clone(context.allowedActors)};
  authority.validate(journal,packet.manifest);
  assert.ok(journal.actors.includes(context.actor),'Actor not authorized by retained scheduling history');
@@ -51,7 +54,7 @@ function prepare(input,request,context){
  const wanted=r.operation.kind==='skip';
  if(stop.skipped===wanted){
   require('./schedule-flex.cjs').factory(r.trip,options.publicFlightDetails,context.now,{storedAssetPaths:options.storedAssetPaths}).prepare(reader.compile(packet.manifest,packet.tables,{sharedProfiles:packet.sharedProfiles,linkedFinance:packet.linkedFinance,storedAssetPaths:options.storedAssetPaths}).rows,[r.operation]);
-  return {v:1,trip:r.trip,status:'unchanged',writesEnabled:false,before,after:before,packet,record:null};
+  return finish({v:1,trip:r.trip,status:'unchanged',writesEnabled:false,before,after:before,packet,record:null});
  }
  const nativeRequest={v:1,trip:r.trip,attempt:r.attempt,before:model.sourceRevision,action:{kind:'apply',operations:[r.operation]}};
  const proposed=tx.prepare(envelope,nativeRequest,context.actor,journal.records,options);
@@ -72,6 +75,8 @@ function prepare(input,request,context){
  for(const key of ['registryAuthority','bookingAuthority','bookingWorkbook','sharedProfiles','linkedFinance'])assert.deepEqual(next[key],packet[key],'Protected native authority changed');
  for(const key of ['bookings','finances','stays','bookingChecklist','quiz'])assert.deepEqual(compiled.source.sections[key],original.source.sections[key],'Protected effective content changed');
  assert.deepEqual(compiled.source.images,original.source.images,'Native media changed');
- return {v:1,trip:r.trip,status:'proposed',writesEnabled:false,before,after:digest(next),packet:next,record};
+ return finish({v:1,trip:r.trip,status:'proposed',writesEnabled:false,before,after:digest(next),packet:next,record},compiled);
 }
-module.exports={prepare};
+function prepare(input,request,context){return prepareInternal(input,request,context,false);}
+function prepareWithPublicProjection(input,request,context){return prepareInternal(input,request,context,true);}
+module.exports={prepare,prepareWithPublicProjection};
