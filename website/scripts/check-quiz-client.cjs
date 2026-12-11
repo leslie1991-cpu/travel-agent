@@ -223,7 +223,7 @@ async function check({ modelUrl, origin, fetchImpl = fetch }) {
     } catch (error) {
       result.findings.push(error.message === 'page_trip_mismatch' ? 'page_trip_mismatch' : 'page_request_failed');
     }
-    let discovery, catalog, sameOriginResults = false, apiCorsAllowed = true;
+    let discovery, catalog, sameOriginResults = false, apiCorsAllowed = true, discoveryAccepted = false;
     try {
       const url = new URL('/api/sync/config', target); url.searchParams.set('trip', trip); url.searchParams.set('v', '2');
       const response = await readResponse(url, { fetchImpl, origin: browserOrigin, service: true, sameOrigin: true, allow404: true, timeoutMs: discoveryTimeoutMs, maxBytes: 4096 });
@@ -231,8 +231,12 @@ async function check({ modelUrl, origin, fetchImpl = fetch }) {
       if (response.status === 404) {
         if (/^\s*[\[{]/.test(response.content) || /application\/json/i.test(response.contentType)) throw Error('invalid_discovery');
       } else discovery = discoveryContract(JSON.parse(response.content), trip);
-      if (discovery) {
-        sameOriginResults = discovery.services.quiz;
+      discoveryAccepted = true;
+      sameOriginResults = discovery?.services.quiz === true;
+      // Catalog preparation is independent in the served client, even when
+      // discovery reports a supported legacy HTML404. An active catalog itself
+      // selects the native result route; only its exact inactive reply permits legacy.
+      {
         const response = await readResponse(new URL('/api/trips/' + trip + '/quiz-catalog', target),
           { fetchImpl, origin: browserOrigin, service: true, sameOrigin: true, allow404: true, timeoutMs: catalogTimeoutMs, maxBytes: 524288 });
         apiCorsAllowed &&= response.corsAllowed;
@@ -241,11 +245,12 @@ async function check({ modelUrl, origin, fetchImpl = fetch }) {
         } else {
           if (!privateNoStore(response.cacheControl)) throw Error('invalid_catalog');
           catalog = JSON.parse(response.content);
+          if (!object(catalog)) throw Error('invalid_catalog');
           sameOriginResults = true; // The actual client routes active catalog results directly to D1.
         }
       }
     } catch (_) {
-      result.findings.push(discovery ? 'quiz_catalog_request_failed' : 'quiz_discovery_request_failed');
+      result.findings.push(discoveryAccepted ? 'quiz_catalog_request_failed' : 'quiz_discovery_request_failed');
       continue; // Never bless a Google fallback after an unavailable D1 discovery/catalog.
     }
     result.authority = catalog ? 'd1-catalog' : sameOriginResults ? 'd1-results' : 'legacy';
