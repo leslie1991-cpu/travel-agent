@@ -47,13 +47,12 @@ function prepareInternal(input,request,context,includeProjections){
  assert.ok(journal.actors.includes(context.actor),'Actor not authorized by retained scheduling history');
  assert.ok(!journal.records.some(record=>record.state==='prepared'),'Recover pending scheduling transaction first');
  assert.ok(!journal.records.some(record=>record.id===r.attempt),'Scheduling attempt already exists; reconcile its owner receipt');
- const envelope=physicalEnvelope(packet,context),model=planner.describe(envelope,options),stop=model.plan.find(stop=>stop.id===r.operation.id);
+ const envelope=physicalEnvelope(packet,context),model=planner.describeWithNoopValidation(envelope,r.operation,options),stop=model.plan.find(stop=>stop.id===r.operation.id);
  assert.ok(stop,'Unknown scheduling identity');assert.ok(!stop.unscheduled,'Same-slot restore requires a retained timed slot');
  // Even a no-op must pass the existing constraint engine, including fixed,
  // meal and transport protections. A no-op adds no journal or source revision.
  const wanted=r.operation.kind==='skip';
  if(stop.skipped===wanted){
-  require('./schedule-flex.cjs').factory(r.trip,options.publicFlightDetails,context.now,{storedAssetPaths:options.storedAssetPaths}).prepare(reader.compile(packet.manifest,packet.tables,{sharedProfiles:packet.sharedProfiles,linkedFinance:packet.linkedFinance,storedAssetPaths:options.storedAssetPaths}).rows,[r.operation]);
   return finish({v:1,trip:r.trip,status:'unchanged',writesEnabled:false,before,after:before,packet,record:null});
  }
  const nativeRequest={v:1,trip:r.trip,attempt:r.attempt,before:model.sourceRevision,action:{kind:'apply',operations:[r.operation]}};

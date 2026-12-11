@@ -17,6 +17,16 @@ test('no-op preserves exact packet and creates no history or proposal',()=>{
  const frozen=structuredClone(packet),result=adapter.prepare(packet,request(packet,'restore'),context);
  assert.equal(result.status,'unchanged');assert.equal(result.writesEnabled,false);assert.equal(result.record,null);assert.equal(result.before,result.after);assert.deepEqual(result.packet,packet);assert.deepEqual(packet,frozen);assert.ok(!result.packet.scheduling);
 });
+test('no-op reuses only owned physical compilation and still checks protected operations',()=>{
+ const compile=reader.compile;let calls=0;
+ reader.compile=(...args)=>{calls++;return compile(...args);};
+ try{
+  const frozen=structuredClone(packet),result=adapter.prepare(packet,request(packet,'restore'),{...context,compiled:{rows:[]},model:{plan:[]}});
+  assert.equal(result.status,'unchanged');assert.deepEqual(result.packet,frozen);assert.deepEqual(packet,frozen);
+  assert.equal(calls,2,'One full native validation plus one independently owned physical load');
+  assert.throws(()=>adapter.prepare(packet,request(packet,'restore','stop-0-1'),context),/meal|Meal|read-only|Fixed/);
+ }finally{reader.compile=compile;}
+});
 test('skip and same-slot Revert preserve root and append nonempty journal repeatedly',()=>{
  let current=packet;const root=digest(packet.manifest),records=[];
  for(const kind of ['skip','restore','skip','restore']){

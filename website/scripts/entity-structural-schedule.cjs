@@ -14,9 +14,19 @@ function load(envelope,{now=Date.now(),publicFlightDetails=false,storedAssetPath
  const adapter=flexible.factory(envelope.trip,publicFlightDetails,now,{storedAssetPaths});
  return {current,manifest,source,adapter};
 }
-function describe(envelope,options){
- const value=load(envelope,options),model=value.adapter.describe(value.source.rows);
+function description(value){
+ const model=value.adapter.describe(value.source.rows);
  return {...model,sourceRevision:value.current.sourceRevision,publicRevision:value.current.revision,sourceFormat:feed.format,mode:'compact_structural_candidate',writesEnabled:false};
+}
+function describe(envelope,options){return description(load(envelope,options));}
+// Describe and validate an unchanged skip/restore using the same privately
+// compiled physical rows. No caller compilation, cache or approval is accepted.
+function describeWithNoopValidation(envelope,operation,options){
+ assert.ok(operation&&Object.keys(operation).sort().join()==='id,kind'&&typeof operation.id==='string'&&['skip','restore'].includes(operation.kind),'Invalid skip/restore operation');
+ const value=load(envelope,options),model=description(value),stop=model.plan.find(stop=>stop.id===operation.id);
+ assert.ok(stop,'Unknown scheduling identity');assert.ok(!stop.unscheduled,'Same-slot restore requires a retained timed slot');
+ if(stop.skipped===(operation.kind==='skip'))value.adapter.prepare(value.source.rows,[operation]);
+ return model;
 }
 function choices(envelope,id,minutes,options){
  assert.equal(options?.storedAssetPaths,undefined,'Portable time-choice planning requires separate reviewed support');
@@ -89,4 +99,4 @@ function verify(before,request,candidate,options){
  assert.equal(candidate.manifestDigest,expected.transition.afterManifest,'Structural candidate layout changed');
  return {trip:expected.trip,transition:expected.transition,changedTables:expected.changedTables};
 }
-module.exports={describe,choices,plan,verify};
+module.exports={describe,describeWithNoopValidation,choices,plan,verify};
