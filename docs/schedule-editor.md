@@ -22,6 +22,29 @@ Full time/day/reorder editing is
 separate from this narrow skip/same-slot restore path. Route tests alone do not
 prove service activation, acknowledged saves or browser interaction.
 
+The typed POST accepts exactly
+`{v:1,trip,attempt,base:{revision,version,publicDigest},operation:{id,kind}}`,
+where `kind` is `skip` or `restore` to the same retained timed slot. It accepts
+one action, never a packet, inverse, actor, target time, profile credential or
+asserted review. The server derives the family actor and current private source,
+then runs the constrained planner and preserves managed manual values through
+the existing merge. Source, catalog, provenance and binding commit together in
+one native D1 transaction. Every acknowledgement checks the current active
+Registry routing and coherent source/catalog in a combined snapshot. Private
+owner writes continue to require their separate external evidence and review;
+family scheduling records honestly identify machine scheduling provenance.
+
+The browser persists one immutable attempt before explicit Refresh, then stores
+its matching acknowledgement before fetching the confirming native runtime.
+It clears the draft only after exact source identity and held-slot state agree.
+Lost responses retry the same committed attempt; a different command under that
+committed ID conflicts. A constrained unchanged no-op performs zero writes and
+does not create a durable attempt receipt. Unsupported old timing, untimed or
+multi-stop drafts remain intact. Background refresh never submits edits; equal
+status retains its existing live-announcement node. A verified external restore
+or timing change retires stale confirmed gap metadata while keeping pending
+drafts. This describes implementation, not deployment or browser verification.
+
 ## Local drafts and explicit batch sync — 7 December 2026
 
 Leslie replaced per-click Google saves with local-first editing. Pencil opens a

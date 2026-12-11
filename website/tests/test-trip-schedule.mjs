@@ -1,6 +1,6 @@
 // Typed public family scheduling synthetic integration proof only. The callbacks below stand in for trusted
 // external authorization/review; no digest in this test is real user approval.
-// No routes, browser capability, production writes or activation are exercised.
+// Default routing is exercised locally; no production writes or activation.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
@@ -11,6 +11,7 @@ import {handleExpenses} from '../worker/expenses.mjs';
 import createLedger from '../src/shared-expenses.js';
 import {createTripScheduleWriter,createTripSourceOwner} from '../worker/trip-source-owner.mjs';
 import {handleTripSchedule} from '../worker/trip-schedule.mjs';
+import {createRuntime} from '../worker/index.mjs';
 import {createManagedCatalogStore} from '../worker/managed-catalog.mjs';
 import {createRegistryOwner,registryDigest} from '../worker/registry.mjs';
 import {createTripRuntimeBinding,tripRuntimeBindingSchema} from '../worker/trip-runtime-binding.mjs';
@@ -135,5 +136,17 @@ try{
  const last=await source.load(trip),proof=structuredClone(last.payload.provenance);proof.schedule.command.operation.kind='skip';assert.throws(()=>sourceTools.prepare(last.payload.packet,{trip,provenance:proof,includePublicFlightDetails:true}),/trip_source_invalid/);
  const human=structuredClone(last.payload.provenance);human.evidenceDigest='1'.repeat(64);human.reviewDigest='2'.repeat(64);assert.throws(()=>sourceTools.prepare(last.payload.packet,{trip,provenance:human,includePublicFlightDetails:true}),/trip_source_invalid/);passed++;
 
+ // Exercise the real root dispatch and default module loader, without injecting
+ // a schedule handler or filesystem capability. Freeze only the fixture clock.
+ const clock=Date.now;Date.now=()=>now;
+ try{
+  const runtime=createRuntime(),env={TRAVEL_DB:db,TRIP_RUNTIME_D1:JSON.stringify({v:1,trips:{[trip]:'active'}}),TRIP_SCHEDULE_D1:JSON.stringify({v:1,trips:{[trip]:{mode:'active',ids:[firstId]}},historicalTrips:[trip]}),ASSETS:{fetch:()=>assert.fail('Static/Google fallback forbidden')}};
+  const routed=await command('skip'),count=db.batches.length;
+  const response=await runtime(http(routed,{Origin:'https://synthetic.invalid'}),env);
+  assert.equal(response.status,200);const ack=await response.json();assert.equal(ack.status,'saved');assert.equal(ack.attempt,routed.attempt);assert.deepEqual(ack.operation,routed.operation);assert.equal(db.batches.length,count+1);await checkRetained();
+  const retry=await runtime(http(routed,{Origin:'https://synthetic.invalid'}),env);assert.equal(retry.status,200);assert.equal((await retry.json()).replayed,true);assert.equal(db.batches.length,count+1);
+  assert.equal((await runtime(http(await command('restore')),env)).status,403);assert.equal(db.batches.length,count+1);
+ }finally{Date.now=clock;}
+ passed++;
  console.log(JSON.stringify({suite:'trip-schedule',passed,network:false,remoteWrites:false,syntheticSQLite:true}));
 }finally{globalThis.fetch=network;db.close();}
