@@ -91,6 +91,62 @@ test('background native refresh still fetches a changed runtime after the quiet 
  }finally{await f.close();}
 });
 
+test('native failed refresh warns once, preserves the view and recovers quietly on the same verified identity',async()=>{
+ for(const language of ['en','zh-Hans']){
+  const f=open({mode:'runtime',raw:nativePeople(source()),registry:currentRoster(),language});
+  try{
+   await until(f.ready);await f.ev('managedContentBootJob');await tick();await tick();f.ev('about()');
+   const status=f.d.getElementById('trip-feed-status'),panel=f.d.getElementById('itinerary'),model=f.ev('tripData'),children=[...panel.children];
+   assert(status);assert.equal(status.textContent,'');
+   const mutations=[],observer=new f.w.MutationObserver(rows=>mutations.push(...rows));observer.observe(status,{childList:true,characterData:true,subtree:true});
+   f.status=503;
+   const refresh=()=>f.ev('mountManagedContent(scheduleDraftContext().base,activeTrip.key,{force:true})');
+   await refresh();await tick();
+   assert.match(status.textContent,language==='en'?/refresh unavailable; showing last verified plan/:/刷新暂不可用，显示上次验证的行程/);
+   assert.equal(f.ready(),true);assert.equal(f.ev('tripData'),model);assert.deepEqual([...panel.children],children);assert.equal(mutations.length,1);
+   await refresh();await tick();assert.equal(mutations.length,1,'unchanged failures do not repeat a status announcement');assert.deepEqual([...panel.children],children);
+   f.status=200;await refresh();await tick();
+   assert.equal(status.textContent,'');assert.equal(mutations.length,2,'same-identity success clears the warning once');assert.equal(f.ev('tripData'),model);assert.deepEqual([...panel.children],children);
+   await refresh();await tick();assert.equal(mutations.length,2,'unchanged success does not rewrite the status node');
+   observer.disconnect();assert.deepEqual(f.errors,[]);
+  }finally{await f.close();}
+ }
+});
+
+test('native pending refresh uses the existing status until safe adoption and clears it afterwards',async()=>{
+ for(const language of ['en','zh-Hans']){
+  const f=open({mode:'runtime',raw:nativePeople(source()),registry:currentRoster(),language});
+  try{
+   await until(f.ready);await f.ev('managedContentBootJob');await tick();f.ev('about()');
+   const control=f.d.querySelector('#itinerary button');assert(control);control.focus();
+   const next=newer(f.raw);next.sections.route[next.days[0].date].stops[0].guide.about[0]='New native content held for interaction';
+   f.content={...runtimePacket(next,4),version:'34567890-1234-4234-8234-123456789abc'};
+   await f.ev('mountManagedContent(scheduleDraftContext().base,activeTrip.key,{force:true})');
+   assert(control.isConnected);assert.match(f.d.getElementById('trip-feed-status').textContent,language==='en'?/update ready/:/更新已就绪/);
+   assert.notEqual(f.ev(firstGuide('tripData')),'New native content held for interaction');
+   control.blur();await tick();assert.equal(f.ev(firstGuide('tripData')),'New native content held for interaction');
+   assert.equal(f.d.getElementById('trip-feed-status').textContent,'');assert.deepEqual(f.errors,[]);
+  }finally{await f.close();}
+ }
+});
+
+test('native initial failure never claims a last verified plan, and a late other-trip failure cannot change current status',async()=>{
+ for(const language of ['en','zh-Hans']){
+  const f=open({mode:'runtime',contentStatus:503,language});
+  try{
+   await f.ev('managedContentBootJob');assert.equal(f.ready(),false);
+   assert.match(f.d.getElementById('itinerary').textContent,language==='en'?/Trip content unavailable/:/行程内容暂不可用/);
+   assert.equal(f.ev('feedStatus()'),'');
+   f.status=200;await f.ev('mountManagedContent(scheduleDraftContext().base,activeTrip.key,{force:true})');assert.equal(f.ready(),true);f.ev('about()');
+   const release=f.hold(),late=f.ev('mountManagedContent(scheduleDraftContext().base,activeTrip.key,{force:true})');
+   await until(()=>f.calls.filter(u=>u.endsWith('/runtime')).length>=3);
+   const node=f.d.getElementById('trip-feed-status');node.textContent='Current other-trip status';
+   f.ev('activeTrip={...activeTrip,key:"other"};');release(new Response('',{status:503}));await late;
+   assert.equal(node.textContent,'Current other-trip status');assert.equal(f.ev('managedContentState("other").error'),false);assert.deepEqual(f.errors,[]);
+  }finally{await f.close();}
+ }
+});
+
 test('focus during cold discovery never starts an archived Google read for a native trip',async()=>{
  const f=open({mode:'runtime',raw:nativePeople(source({feedEnabled:true})),registry:currentRoster(),held:true});
  let released=false;

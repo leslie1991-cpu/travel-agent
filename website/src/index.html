@@ -2881,7 +2881,7 @@ function flushManagedContent(){
  const {raw,tripKey,entry}=pending,draft=scheduleDraftContext();
  if(activeTrip.key!==tripKey||draft?.base!==raw||managedContentState(tripKey).views.get(raw)!==entry){managedContentPending=null;return;}
  try{if(managedContentViewBase(raw)!==entry.data){managedContentPending=null;return;}}catch{managedContentPending=null;if(view!=='expenses')managedContentNotice(true);return;}
- if(managedContentDisplay?.raw===raw&&managedContentDisplay.data===entry.data&&managedContentAdoptedBase(raw)&&!draft.nativeNeedsRender){managedContentPending=null;return;}
+ if(managedContentDisplay?.raw===raw&&managedContentDisplay.data===entry.data&&managedContentAdoptedBase(raw)&&!draft.nativeNeedsRender){managedContentPending=null;updateFeedStatus();return;}
  if(managedContentInteractionHeld())return;
  const old=tripData,oldTrip=trip,oldDisplay=managedContentDisplay,date=trip[selectedDay]?.date,oldSelected=selectedDay,scroll=window.scrollY,oldRegistry=registryView,oldActiveTrip=activeTrip;
  const opened=new Set([...panel.querySelectorAll('details[open]')].map(managedContentDisclosureKey));
@@ -2889,7 +2889,7 @@ function flushManagedContent(){
   tripData=projectScheduleDrafts(entry.data,draft.operations,draft.slots);trip=tripData.days;selectedDay=Math.max(0,trip.findIndex(day=>day.date===date));adoptManagedDirectory(entry);
   if(view==='day')show(selectedDay);else if(view==='bookings')bookings(false);else if(view==='about')about();else if(view==='expenses')expenses();else overview();
   panel.querySelectorAll('details').forEach(node=>{if(opened.has(managedContentDisclosureKey(node)))node.open=true;});window.scrollTo(0,scroll??0);
-  managedContentDisplay={raw,data:entry.data,entry};managedContentPending=null;draft.nativeNeedsRender=false;updateScheduleDraftStatus();
+  managedContentDisplay={raw,data:entry.data,entry};managedContentPending=null;draft.nativeNeedsRender=false;updateScheduleDraftStatus();updateFeedStatus();
   document.querySelector('.bottom-nav').hidden=false;document.getElementById('itinerary-fallback').hidden=true;
   // The first mount already verified discovery, runtime and Registry. Start
   // ancillary reads without forcing that complete startup sequence again.
@@ -2901,6 +2901,7 @@ async function mountManagedContent(raw,tripKey,{force=false}={}){
   const entry=await prepareManagedContent(raw,tripKey,{force});if(!entry)return;
   managedContentPending={raw,tripKey,entry};flushManagedContent();
  }catch{if(activeTrip.key===tripKey&&!managedContentReady()&&view!=='expenses')managedContentNotice(true);}
+ finally{if(activeTrip.key===tripKey)updateFeedStatus();}
 }
 async function prepareManagedTripFeed(c,reply,{force=false}={}){
  const raw=reply.data??scheduleDraftContext()?.base;if(!raw||activeTrip.key!==c.trip||tripFeedContext()?.endpoint!==c.endpoint)return null;
@@ -2919,12 +2920,14 @@ function tripFeedContext(){
  return {trip:activeTrip.key,endpoint,state:tripFeedStates.get(key)};
 }
 function feedStatus(){
- const state=tripFeedContext()?.state;if(!state)return '';
- return state.status==='offline'?local(' · refresh unavailable; showing last verified plan',' · 刷新暂不可用，显示上次验证的行程'):
- state.status==='blocked'?local(' · Sheet update needs review; showing last verified plan',' · 表格更新需检查，显示上次验证的行程'):
- state.pending?local(' · update ready',' · 更新已就绪'):'';
+ const native=Boolean(appManagedEndpoint(activeTrip.key,'runtime')),state=native?managedContentState(activeTrip.key):tripFeedContext()?.state;
+ if(!state||native&&!managedContentReady())return '';
+ const pending=native?managedContentPending?.tripKey===activeTrip.key&&managedContentPending.raw===scheduleDraftContext()?.base:state.pending;
+ return (native?state.error:state.status==='offline')?local(' · refresh unavailable; showing last verified plan',' · 刷新暂不可用，显示上次验证的行程'):
+ !native&&state.status==='blocked'?local(' · Sheet update needs review; showing last verified plan',' · 表格更新需检查，显示上次验证的行程'):
+ pending?local(' · update ready',' · 更新已就绪'):'';
 }
-function updateFeedStatus(){const node=document.getElementById('trip-feed-status');if(node)node.textContent=feedStatus();}
+function updateFeedStatus(){const node=document.getElementById('trip-feed-status'),status=feedStatus();if(node&&node.textContent!==status)node.textContent=status;}
 async function tripFeedDigest(value){
  const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
  if(!globalThis.crypto?.subtle)throw Error('offline');
@@ -4454,7 +4457,7 @@ async function syncDinnerVotes(dinner,date){
    }
   }
  }catch(error){if(error.message==='reset_required'){try{state.records=dinnerReply(await dinnerTransport(c),c);state.loaded=true;}catch{state.error='offline';}}else{state.error=['source_changed','revision_conflict','request_conflict','invalid_reply'].includes(error.message)?error.message:'offline';if(state.error==='source_changed')state.loaded=false;}}
- finally{state.busy=false;dinnerPersist(c);mountDinnerVotes(dinner,date);}
+ finally{state.busy=false;dinnerPersist(c);mountDinnerVotes(dinner,date,c);}
 }
 async function castDinnerVote(dinner,date,choice){
  const c=dinnerVoteContext(dinner,date);if(!c||!dinnerCanVote(c)||!c.choices.includes(choice))return;
@@ -4464,7 +4467,14 @@ async function castDinnerVote(dinner,date,choice){
   await syncDinnerVotes(dinner,date);
  }else{state.records[c.player]={choice:value,revision:(existing?.revision??0)+1};dinnerPersist(c);mountDinnerVotes(dinner,date);}
 }
-function mountDinnerVotes(dinner,date){
+function mountDinnerVotes(dinner,date,originalContext=null){
+ // A completed save still belongs in its original durable state. Its old
+ // catalog must not repaint a replacement ballot or a different trip's card.
+ if(originalContext){
+  if(activeTrip.key!==originalContext.trip)return;
+  dinner=tripData.sections.route?.[date]?.[originalContext.meal];
+  if(!dinner||dinnerVoteContext(dinner,date)?.key!==originalContext.key)return;
+ }
  const c=dinnerVoteContext(dinner,date);if(!c)return;const ballotKey=foodBallotKey(dinner,date),root=panel.querySelector('[data-dinner-ballot="'+ballotKey+'"]');if(!root)return;
  const state=c.state,cast=Object.values(state.records).filter(row=>dinnerSelections(row.choice).length>0).length;
  let status=c.endpoint?(state.loaded?local('Shared votes','共享投票'):local('Shared votes not loaded','尚未读取共享投票')):(state.storage?local('Saved in this browser','保存在此浏览器'):local('For this visit only','仅本次访问有效'));
