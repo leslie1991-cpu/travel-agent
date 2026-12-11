@@ -85,6 +85,15 @@ assert.ok(auditBilingual(data, broken).findings.some(item => item.trip === 'exam
   'Audit must catch language-dependent duplicate flight cards');
 assert.throws(() => auditBilingual(data, template.replace('const title=dayTitle(entry,true);', 'const title=day.title;')),
   /Configured title absent/, 'Audit must catch the overview discarding configured title translations');
+const attributedTitles=template.replace('<strong title="', '<strong class="overview-day-title" title="');
+assert.notEqual(attributedTitles,template);
+assert.equal(auditBilingual(data,attributedTitles).findings.length,0,'Valid heading attributes do not hide the visible configured title');
+const tooltipOnlyTitle=template.replace("esc(title)+(now?", "esc(day.title)+(now?");
+assert.notEqual(tooltipOnlyTitle,template);
+assert.throws(()=>auditBilingual(data,tooltipOnlyTitle),/Configured title absent/,'A configured tooltip cannot substitute for the visible day title');
+const swappedDayTitles=template.replace('const title=dayTitle(entry,true);','const title=dayTitle(trip[(i+1)%trip.length],true);');
+assert.notEqual(swappedDayTitles,template);
+assert.throws(()=>auditBilingual(data,swappedDayTitles),/Configured title absent/,'Each configured title belongs to its own overview day row');
 const brokenTimes = template.replace("label=String(label??'').trim().split(/([–-])/).map(clock).join('');", '');
 assert.notEqual(brokenTimes, template);
 assert.ok(auditBilingual(data, brokenTimes).findings.length, 'Audit must catch 12/24-hour language-dependent time-pill structure');

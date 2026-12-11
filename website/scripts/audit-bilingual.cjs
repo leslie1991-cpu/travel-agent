@@ -107,7 +107,13 @@ function auditBilingual(data, template) {
           const config = trip.sections.arrival?.[day.date] ?? trip.sections.route?.[day.date];
           const pair = (item.name === 'overview' ? config?.overviewTitle : undefined) ?? config?.title ?? [day.title, day.titleZh];
           const expected = escape(pair[language]);
-          assert.ok(markup().includes(item.day ? '<h2>' + expected + '</h2>' : '<strong>' + expected),
+          // Attributes such as the one-line heading tooltip are not visible
+          // title content. Scope overview checks to the corresponding day row
+          // so another day's text or a correct tooltip cannot hide a bad title.
+          const titleMarkup = item.day ? element('day-heading').innerHTML :
+            markup().match(new RegExp('<button\\b[^>]*\\sdata-index="' + trip.days.indexOf(day) + '"[^>]*>([\\s\\S]*?)<\\/button>'))?.[1] ?? '';
+          const visible = titleMarkup.match(item.day ? /<h2\b[^>]*>([\s\S]*?)<\/h2>/ : /<strong\b[^>]*>([\s\S]*?)<\/strong>/)?.[1].replace(/<[^>]*>/g, '');
+          assert.ok(visible === expected || !item.day && visible === expected + (language ? ' · 今天' : ' · Today'),
             'Configured title absent from rendered ' + item.name + ': ' + slug);
           if (item.day) {
             const guides = [config?.cityGuide, config?.regionGuide, ...(config?.topicGuides ?? [])].filter(Boolean);
