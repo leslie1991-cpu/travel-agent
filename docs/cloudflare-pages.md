@@ -46,8 +46,11 @@ coordinated branch-setting change described below.
 
 ## Data and build
 
-`node website/scripts/build-cloudflare.cjs` fetches the public Registry catalog
-and each registered trip from the existing read-only Google feed. No Google
+The production command, `node website/scripts/build-cloudflare.cjs --native-china`,
+fetches the public Registry catalog and Japan/Penang projections through the
+existing read-only Google feed, and China through its active D1 runtime. The
+Google reader uses its independently activated D1 Registry and typed booking
+authorities; the build flag does not activate them. No Google
 credentials, raw Sheet exports or private preservation baselines belong in the
 Cloudflare environment. The Google feed retains its independent full-source
 schema, privacy and preservation checks in restricted Google storage.
@@ -74,11 +77,19 @@ configs. Re-enabling previews can expose retained older Worker versions and thei
 versioned credentials, so it requires an explicit security review. A successful
 upload alone does not establish production deployment or live verification.
 
-The builder also supports an opt-in programmatic `tripRuntimeAuthorities` map.
-This is implementation capability, not an active production setting. No trip,
-Worker flag, environment variable, source schema or global Registry authority is
-changed by adding this option. Current activation/deployment receipts in
-`docs/current-status.md` supersede the historical setup statements above.
+The checked-in Wrangler build command selects `--native-china`. This accepts no
+endpoint argument: it pins China to
+`https://go.emilie-travel.workers.dev/api/trips/china/runtime` through the existing
+validated `tripRuntimeAuthorities` option. An unavailable or invalid native runtime
+blocks the build without reading China's archived Google content or editor.
+Use this production command for manual builds too. Calling the builder without
+arguments retains its legacy Google-only behavior for compatibility; it is not
+the production command after China's authority cutover. This selection does not
+change Worker flags, secrets, source data or server authority.
+
+The same builder supports an explicit programmatic `tripRuntimeAuthorities` map.
+Current activation/deployment receipts in `docs/current-status.md` remain the
+authority for what has actually been activated and published.
 
 ```js
 await build({

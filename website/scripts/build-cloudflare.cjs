@@ -47,6 +47,10 @@ function runtimeAuthorities(input){
  }
  return Object.freeze(result);
 }
+function buildSelection(args){
+ assert.ok(Array.isArray(args)&&(args.length===0||args.length===1&&args[0]==='--native-china'),'Expected only --native-china for a production build');
+ return args.length?{tripRuntimeAuthorities:runtimeAuthorities({china:'https://go.emilie-travel.workers.dev/api/trips/china/runtime'})}:{};
+}
 
 async function load(url,{fetchImpl=fetch,timeoutMs=180000,onStage=()=>{},delayImpl=ms=>new Promise(resolve=>setTimeout(resolve,ms)),tripRuntimeAuthorities={}}={}){
  const authorities=runtimeAuthorities(tripRuntimeAuthorities),base=endpoint(url);
@@ -318,7 +322,7 @@ function preflightToolchain({directory=path.join(root,'release-toolchain'),run=c
  return result;
 }
 if(require.main===module){
- if(process.argv.length>2){
+ if(process.argv.length>2&&process.argv[2]!=='--native-china'){
   (async()=>{
    const args=process.argv.slice(2),values={};
    const preflight=args[0]==='--preflight';if(preflight)args.shift();
@@ -336,7 +340,7 @@ if(require.main===module){
  const finishStage=passed=>{
   const now=performance.now();console.log(JSON.stringify({timing:'cloudflare-stage',stage,passed,elapsedMs:Math.round(now-stageStarted),totalMs:Math.round(now-started)}));stageStarted=now;
  };
- build({onStage:value=>{finishStage(true);stage=value;console.log('Cloudflare build: '+stage);}}).then(r=>{
+ Promise.resolve().then(()=>build({...buildSelection(process.argv.slice(2)),onStage:value=>{finishStage(true);stage=value;console.log('Cloudflare build: '+stage);}})).then(r=>{
   finishStage(true);console.log(JSON.stringify({built:true,trips:r.trips,files:r.fileCount,sourceAuthority:r.sourceAuthority,elapsedMs:Math.round(performance.now()-started)}));
  }).catch(error=>{
   finishStage(false);
@@ -345,4 +349,4 @@ if(require.main===module){
  });
  }
 }
-module.exports={load,write,build,validateTrip,verifyPublication,preflightToolchain};
+module.exports={load,write,build,buildSelection,validateTrip,verifyPublication,preflightToolchain};
