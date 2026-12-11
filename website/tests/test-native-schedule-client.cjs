@@ -10,7 +10,7 @@ const uuid=n=>'12345678-1234-4234-8234-'+String(n).padStart(12,'0');
 function server(data=source()){
  let model=copy(data),revision=1;const receipts=new Map();
  const packet=()=>({v:1,ok:true,trip:'example',mode:'active',authority:'d1',revision,version:uuid(revision),stored:{checksum:'a'.repeat(64),runtimeChecksum:digest(model)},runtime:model,source:{revision,version:uuid(100+revision),publicDigest:digest(model)}});
- return {initial:data,receipts,packet,get data(){return model;},apply(body){const old=receipts.get(body.attempt);if(old)return {...old,replayed:true};const next=copy(model);for(const route of Object.values(next.sections.route))for(const stop of route.stops)if(stop.sourceId===body.operation.id)stop.scheduleState={...(stop.scheduleState??{}),skipped:body.operation.kind==='skip'};model=next;revision++;const ack={v:1,ok:true,trip:'example',attempt:body.attempt,status:'saved',replayed:false,source:packet().source,operation:copy(body.operation)};receipts.set(body.attempt,ack);return ack;},advance(){revision++;}};
+ return {initial:data,receipts,packet,get data(){return model;},apply(body){const old=receipts.get(body.attempt);if(old)return {...old,replayed:true};const next=copy(model);for(const route of Object.values(next.sections.route))for(const stop of route.stops)if(stop.sourceId===body.operation.id)stop.scheduleState={...(stop.scheduleState??{}),skipped:body.operation.kind==='skip'};model=next;revision++;const ack={v:1,ok:true,trip:'example',attempt:body.attempt,status:'saved',replayed:false,source:packet().source,operation:copy(body.operation)};receipts.set(body.attempt,ack);return ack;},advance(){revision++;},retime(id,start){model=copy(model);for(const route of Object.values(model.sections.route))for(const stop of route.stops)if(stop.sourceId===id)stop.timing.start=start;revision++;}};
 }
 async function open({storage=new Map(),remote=server(),language='en',capability=true,behavior='normal'}={}){
  const raw=remote.initial,id=raw.days[0].stops[0].id,errors=[],calls=[],posts=[],runtimeReads=[],console=new VirtualConsole();let failing=false,remainingBehavior=behavior;
@@ -82,4 +82,12 @@ test('durable ACK reload accepts equivalent field order, then only reads the exa
  const storage=new Map(),remote=server();let h=await open({storage,remote,behavior:'stale-runtime'});
  try{h.control('skip').click();await h.refresh();const saved=h.draft(),ack=saved.attempt.ack;assert(ack);saved.attempt.ack.operation={kind:ack.operation.kind,id:ack.operation.id};saved.attempt.ack.source={publicDigest:ack.source.publicDigest,version:ack.source.version,revision:ack.source.revision};storage.set(key,JSON.stringify(saved));}finally{await h.close();}
  remote.restore();h=await open({storage,remote});try{assert.equal(h.ev('scheduleDraftContext().storage'),true);assert.equal(h.draft().attempt,null,'Verified runtime on reload confirms already durable ACK');assert.equal(h.posts.length,0);assert.equal(h.draft().operations.length,0);}finally{await h.close();}
+});
+
+test('verified external restore or changed skipped timing clears stale confirmed gaps without a write',async()=>{
+ for(const change of ['restore','retime']){const h=await open();try{h.control('skip').click();await h.refresh();assert.equal(h.draft().confirmedSlots.length,1);
+  if(change==='restore')h.remote.apply({attempt:'synthetic-other-device-0001',operation:{id:h.id,kind:'restore'}});else h.remote.retime(h.id,'10:15');
+  await h.ev('refreshSharedData(true)');await h.ev('managedContentBootJob');assert.equal(h.posts.length,1,'External revision adoption never sends an edit');assert.equal(h.draft().slots.length,0);assert.equal(h.draft().confirmedSlots.length,0);assert.equal(h.draft().confirmedSlotSources.length,0);
+  if(change==='retime'){assert.equal(h.ev('scheduleDraftRecord(tripData,'+JSON.stringify(h.id)+').start'),'10:15');h.control('restore').click();assert.equal(h.draft().operations[0].start,'10:15','Same-slot Revert uses the current retained source slot after stale metadata is retired');}
+ }finally{await h.close();}}
 });

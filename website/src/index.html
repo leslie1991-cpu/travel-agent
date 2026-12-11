@@ -2239,6 +2239,13 @@ function completeNativeScheduleDraftSync(state,entry){
  const next={...state,operations:[],originals:[],undo:[],slots,confirmedSlots:slots,confirmedSlotSources,attempt:null};
  if(!persistScheduleDraft(state,next))return false;Object.assign(state,{operations:[],originals:[],undo:[],slots,confirmedSlots:slots,confirmedSlotSources,attempt:null,status:'synced',error:'',nativeNeedsRender:true});return true;
 }
+function reconcileNativeScheduleSlots(state,entry){
+ if(!state||state.attempt||!state.storage)return;
+ const keep=slot=>{if(state.operations.some(op=>op.id===slot.id))return true;const record=scheduleDraftRecord(entry.data,slot.id),anchor=state.confirmedSlotSources.find(item=>item.id===slot.id);return record?.skipped&&(!anchor||JSON.stringify(scheduleDraftOriginal(record))===JSON.stringify(anchor));};
+ const slots=state.slots.filter(keep),confirmedSlots=state.confirmedSlots.filter(keep),confirmedSlotSources=state.confirmedSlotSources.filter(source=>confirmedSlots.some(slot=>slot.id===source.id));
+ if(slots.length===state.slots.length&&confirmedSlots.length===state.confirmedSlots.length&&confirmedSlotSources.length===state.confirmedSlotSources.length)return;
+ const next={...state,slots,confirmedSlots,confirmedSlotSources};if(persistScheduleDraft(state,next))Object.assign(state,{slots,confirmedSlots,confirmedSlotSources,nativeNeedsRender:true});
+}
 async function syncNativeScheduleDrafts(state){
  if(state.status==='syncing')return;
  if(!state.operations.length||state.attempt?.ack){document.activeElement?.blur?.();await mountManagedContent(state.base,state.trip,{force:true});updateScheduleDraftStatus();return;}
@@ -2810,7 +2817,7 @@ async function prepareManagedContent(raw,tripKey,{force=false}={}){
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
   const previous=state.views.get(raw);
   if(previous&&previous.authority===entry.authority&&Boolean(previous.fullRuntime)===Boolean(entry.fullRuntime)&&previous.runtimeIdentity===entry.runtimeIdentity&&previous.revision===entry.revision&&previous.version===entry.version&&previous.registryRevision===entry.registryRevision&&previous.registryIdentity===entry.registryIdentity&&previous.quizCatalogDigest===entry.quizCatalogDigest)entry={...entry,data:previous.data};
-  if(entry.fullRuntime)completeNativeScheduleDraftSync(scheduleDraftContext(),entry);
+  if(entry.fullRuntime){const draft=scheduleDraftContext();completeNativeScheduleDraftSync(draft,entry);reconcileNativeScheduleSlots(draft,entry);}
   state.views.set(raw,entry);state.stale=entry.stale;state.error=false;return entry;
  }catch{
   if(activeTrip.key!==tripKey||state.generation!==generation)return null;
