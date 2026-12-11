@@ -64,8 +64,8 @@ export function createTripRuntimeBinding(db){
   const binding={v:1,trip,source:{trip,revision:r.source_revision,version:r.source_version,digest:r.source_digest,publicDigest:r.source_public_digest},
    catalog:{mode:r.mode,revision:r.catalog_revision,version:r.catalog_version,checksum:r.catalog_checksum,runtimeChecksum:r.runtime_checksum,source:{revision:r.catalog_source_revision,digest:r.catalog_source_digest},managed:{revision:r.managed_revision,digest:r.managed_digest}},provenance:proof};
   if(!withRegistry)return binding;
-  check(r.registry_mode==='active'&&rev(r.registry_revision)&&rev(r.snapshot_revision)&&
-   (r.previous_revision===null||rev(r.previous_revision))&&
+  check(r.registry_mode==='active'&&rev(r.registry_revision)&&rev(r.snapshot_revision)&&r.snapshot_revision<=r.registry_revision&&
+   (r.previous_revision===null||rev(r.previous_revision)&&r.previous_revision<r.snapshot_revision)&&
    ['registry_source_hash','registry_archive_hash','registry_projection_hash','registry_discovery_hash','registry_digest'].every(name=>hex(r[name])));
   const registry={mode:r.registry_mode,revision:r.registry_revision,snapshotRevision:r.snapshot_revision,previousRevision:r.previous_revision,
    sourceHash:r.registry_source_hash,archiveHash:r.registry_archive_hash,projectionHash:r.registry_projection_hash,discoveryHash:r.registry_discovery_hash,digest:r.registry_digest};
