@@ -50,6 +50,26 @@ try{
  try{assert.throws(()=>helper.inputContext(root,head),/dependency version differs/);}finally{fs.readFileSync=originalRead;}
  delete process.env.GITHUB_RUN_ATTEMPT;assert.throws(()=>helper.inputContext(root,head),/run attempt/);checks+=4;}
  finally{if(oldId===undefined)delete process.env.GITHUB_RUN_ID;else process.env.GITHUB_RUN_ID=oldId;if(oldAttempt===undefined)delete process.env.GITHUB_RUN_ATTEMPT;else process.env.GITHUB_RUN_ATTEMPT=oldAttempt;}
+ // Pure future-publisher adoption uses raw REST run/jobs plus downloaded files.
+ // CI Node deliberately differs from this local runtime: never relabel it.
+ const expected={codeSha:context.codeSha,runId:context.runId,runAttempt:context.runAttempt,repository:'example/travel',workflowId:'42',workflowPath:'.github/workflows/website-ci.yml',dependencyDigest:context.dependencyDigest};
+ const runUrl='https://github.com/'+expected.repository+'/actions/runs/'+expected.runId,ciNode='v24.22.3';
+ const ciReports=structuredClone(reports);for(const report of ciReports){report.node=ciNode;report.inputContext.node=ciNode;}
+ const ciContext={...context,node:ciNode},aggregate=helper.aggregateCI(ciReports,{tests,context:ciContext});
+ const ok={status:'completed',conclusion:'success'},common=['Run actions/checkout@v4','Run actions/setup-node@v4','Run npm ci --ignore-scripts --no-fund --no-audit'];
+ const ci={run:{...ok,id:123,run_attempt:1,head_sha:expected.codeSha,repository:{full_name:expected.repository},workflow_id:42,path:expected.workflowPath,html_url:runUrl},jobs:[],reports:ciReports,downloadedAggregate:aggregate};
+ for(let index=1;index<=6;index++){
+  const final=index===6,required=final?['Require every shard job','Run actions/download-artifact@v4','Verify complete exact-candidate regression coverage','Retain aggregate regression timings']:['Run node scripts/test-website.cjs --shard '+index+'/5 --timings "$RUNNER_TEMP/website-timings-'+index+'.json"',"Run if git ls-files -- 'dist/index.html' 'dist/*/index.html' 'dist/trips.json' '.private/**' '.env*' | grep -q .; then",'Retain regression timings'];
+  ci.jobs.push({...ok,id:100+index,run_id:123,run_attempt:1,head_sha:expected.codeSha,html_url:runUrl+'/job/'+(100+index),name:final?'regression':'regression-shard ('+index+')',steps:[...common,...required].map((name,i)=>({...ok,name,number:i+1}))});
+ }
+ const adopted=helper.validateCI(ci,{tests,expected});assert.equal(adopted.node,ciNode);assert.equal(adopted.jobCount,6);assert.equal(adopted.tests,6);checks++;
+ function rejectCI(mutate,options={tests,expected}){const value=structuredClone(ci);mutate(value);assert.throws(()=>helper.validateCI(value,options));checks++;}
+ for(const [key,value] of [['id',124],['run_attempt',2],['head_sha','c'.repeat(40)],['workflow_id',43],['path','.github/workflows/other.yml'],['html_url',runUrl+'/attempts/1'],['status','in_progress'],['conclusion','failure']])rejectCI(v=>v.run[key]=value);
+ rejectCI(v=>v.run.repository.full_name='other/travel');rejectCI(v=>v.jobs.pop());rejectCI(v=>v.jobs=[v.jobs[5]]);rejectCI(v=>v.jobs.push(v.jobs[0]));rejectCI(v=>v.jobs[1]=structuredClone(v.jobs[0]));
+ for(const [key,value] of [['status','in_progress'],['conclusion','failure'],['run_id',124],['run_attempt',2],['head_sha','c'.repeat(40)],['html_url',runUrl+'/job/999'],['name','other'],['id',undefined]])rejectCI(v=>v.jobs[0][key]=value);
+ rejectCI(v=>v.jobs[0].steps.splice(3,1));rejectCI(v=>v.jobs[0].steps.splice(4,1));rejectCI(v=>v.jobs[5].steps.splice(5,1));rejectCI(v=>v.jobs[5].steps.splice(3,1));rejectCI(v=>v.jobs[0].conclusion='skipped');rejectCI(v=>v.jobs[0].steps[3].conclusion='skipped');rejectCI(v=>v.jobs[5].steps[5].status='in_progress');rejectCI(v=>v.jobs[0].steps.push(v.jobs[0].steps[0]));
+ rejectCI(v=>v.reports[0].releaseWrapper=null);rejectCI(v=>v.reports[0].tests[0].passed=false);rejectCI(v=>v.reports.pop());rejectCI(v=>v.reports[0].passed=false);rejectCI(v=>v.reports[0].inputContext.runAttempt='2');rejectCI(v=>v.reports[0].inputContext.dependencyDigest='c'.repeat(64));rejectCI(v=>v.reports[0].node='v22.0.0');rejectCI(v=>v.reports[1].node='v24.13.0');rejectCI(v=>v.downloadedAggregate.tests.pop());rejectCI(v=>v.downloadedAggregate.sharding.releaseWrappers.pop());rejectCI(v=>v.downloadedAggregate.passed=false);rejectCI(v=>v.downloadedAggregate.extra='asserted');
+ rejectCI(()=>{}, {tests:[...tests,'test-new.cjs'].sort(),expected});rejectCI(()=>{}, {tests,expected:{...expected,dependencyDigest:undefined}});
  const empty=path.join(scratch,'empty-reports');fs.mkdirSync(empty);
  for(const [args,pattern] of [[['--shard','0/5'],/shard/],...['3','4','6'].map(count=>[['--shard','1/'+count],/CI shard count/]),[['--verify-shards',empty],/five named shard reports/]]){
   const file=path.join(scratch,'failed-'+checks+'.json'),result=spawnSync(process.execPath,[path.join(root,'scripts/test-website.cjs'),...args,'--timings',file],{encoding:'utf8'});

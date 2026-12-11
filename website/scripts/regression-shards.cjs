@@ -43,4 +43,28 @@ function aggregate(reports,{tests,context,shardCount=3,selectTests=select}){
  return{v:1,startedAt:reports.map(report=>report.startedAt).sort()[0],node:context.node,codeSha:context.codeSha,mode:'regression',passed:true,discoveredTests:tests.length,tests:combined,releaseWrapper:{passed:true,elapsedMs:Math.max(...wrappers.map(wrapper=>wrapper.elapsedMs))},elapsedMs:Math.max(...reports.map(report=>report.elapsedMs)),sharding:{count:shardCount,coverageDigest:hash(JSON.stringify(tests)),inputContext:context,releaseWrappers:wrappers.sort((a,b)=>a.shard-b.shard),timingMeaning:'Maximum shard process elapsed time; excludes job queues, setup and aggregate verification'}};
 }
 function aggregateCI(reports,{tests,context}){assert.ok(tests.includes(CI_HEAVY_TEST),'Expected heavy regression is missing or renamed');return aggregate(reports,{tests,context,shardCount:CI_SHARD_COUNT,selectTests:selectCI});}
-module.exports={CI_SHARD_COUNT,CI_HEAVY_TEST,discover,parseShard,select,selectCI,inputContext,aggregate,aggregateCI};
+// Pure publisher adoption check. Inputs are actual REST receipts; this function
+// does not fetch, publish, retry or replace any source/runtime/browser gate.
+function validateCI({run,jobs,reports,downloadedAggregate},{tests,expected}){
+ validateTests(tests);assert.match(expected.codeSha??'',/^[a-f0-9]{40}$/,'Expected exact CI commit required');
+ for(const key of ['runId','runAttempt','workflowId'])assert.match(String(expected[key]??''),/^[1-9]\d*$/,'Expected CI '+key+' required');
+ assert.match(expected.repository??'',/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/,'Expected repository required');assert.match(expected.workflowPath??'',/^\.github\/workflows\/[^/]+\.ya?ml$/,'Expected workflow path required');assert.match(expected.dependencyDigest??'',/^[a-f0-9]{64}$/,'Independent dependency digest required');
+ const runUrl='https://github.com/'+expected.repository+'/actions/runs/'+expected.runId;
+ assert.equal(String(run.id),String(expected.runId),'CI run identity differs');assert.equal(String(run.run_attempt),String(expected.runAttempt),'CI run attempt differs');assert.equal(run.head_sha,expected.codeSha,'CI run commit differs');assert.equal(run.repository?.full_name,expected.repository,'CI repository differs');assert.equal(String(run.workflow_id),String(expected.workflowId),'CI workflow identity differs');assert.equal(run.path,expected.workflowPath,'CI workflow path differs');assert.equal(run.html_url,runUrl,'CI run URL differs');
+ const success=value=>{assert.equal(value.status,'completed','CI execution not completed');assert.equal(value.conclusion,'success','CI execution did not succeed');};success(run);
+ assert.ok(Array.isArray(jobs)&&jobs.length===CI_SHARD_COUNT+1,'Expected five shard jobs and final regression job');
+ const names=Array.from({length:CI_SHARD_COUNT},(_,i)=>'regression-shard ('+(i+1)+')').concat('regression').sort();assert.deepEqual(jobs.map(job=>job.name).sort(),names,'CI job set differs');const ids=new Set();
+ for(const job of jobs){
+  success(job);assert.match(String(job.id??''),/^[1-9]\d*$/,'Missing CI job identity');assert.ok(!ids.has(String(job.id)),'Duplicate CI job identity');ids.add(String(job.id));assert.equal(String(job.run_id),String(expected.runId),'CI job run differs');assert.equal(String(job.run_attempt),String(expected.runAttempt),'CI job attempt differs');assert.equal(job.head_sha,expected.codeSha,'CI job commit differs');assert.equal(job.html_url,runUrl+'/job/'+job.id,'CI job URL differs');
+  assert.ok(Array.isArray(job.steps)&&job.steps.length>0,'Missing CI steps');const stepNames=new Set(),numbers=new Set();for(const step of job.steps){success(step);assert.ok(!stepNames.has(step.name)&&!numbers.has(step.number),'Duplicate CI step');stepNames.add(step.name);numbers.add(step.number);}
+  const required=['Run actions/checkout@v4','Run actions/setup-node@v4','Run npm ci --ignore-scripts --no-fund --no-audit'];
+  if(job.name==='regression')required.push('Require every shard job','Run actions/download-artifact@v4','Verify complete exact-candidate regression coverage','Retain aggregate regression timings');
+  else{const index=Number(/\((\d+)\)$/.exec(job.name)[1]);required.push('Run node scripts/test-website.cjs --shard '+index+'/'+CI_SHARD_COUNT+' --timings "$RUNNER_TEMP/website-timings-'+index+'.json"',"Run if git ls-files -- 'dist/index.html' 'dist/*/index.html' 'dist/trips.json' '.private/**' '.env*' | grep -q .; then",'Retain regression timings');}
+  for(const name of required)assert.ok(stepNames.has(name),'Required CI step missing: '+name);
+ }
+ assert.ok(Array.isArray(reports)&&reports.length===CI_SHARD_COUNT,'Missing CI shard artifacts');const node=reports[0]?.node;assert.match(node??'',/^v24\.\d+\.\d+$/,'Actual CI Node 24 cohort required');
+ const context={codeSha:expected.codeSha,runId:String(expected.runId),runAttempt:String(expected.runAttempt),node,dependencyDigest:expected.dependencyDigest};
+ const verified=aggregateCI(reports,{tests,context});assert.deepEqual(downloadedAggregate,verified,'Downloaded aggregate differs from independently verified coverage');
+ return{codeSha:expected.codeSha,runId:context.runId,runAttempt:context.runAttempt,repository:expected.repository,workflowId:String(expected.workflowId),workflowPath:expected.workflowPath,node,dependencyDigest:expected.dependencyDigest,jobCount:jobs.length,tests:tests.length,coverageDigest:verified.sharding.coverageDigest};
+}
+module.exports={CI_SHARD_COUNT,CI_HEAVY_TEST,discover,parseShard,select,selectCI,inputContext,aggregate,aggregateCI,validateCI};

@@ -447,6 +447,41 @@ not certify the complete suite. Historical single-job receipts remain historical
 they must not be relabelled as aggregate execution. This CI-only change does not
 modify or relax any frozen application's existing publication gate.
 
+A future publisher can explicitly adopt this shape with the existing pure
+`validateCI` export in `website/scripts/regression-shards.cjs`. It accepts one
+shape only: the unmodified GitHub REST run object, the jobs array from the
+attempt-specific REST jobs response, the five parsed downloaded shard files,
+and the parsed downloaded aggregate. It does not fetch or mutate anything:
+
+```js
+const gate = require('./website/scripts/regression-shards.cjs');
+const evidence = gate.validateCI(
+  { run, jobs, reports, downloadedAggregate },
+  { tests: gate.discover(exactCheckoutWebsite), expected: {
+    codeSha, runId, runAttempt, repository, workflowId,
+    workflowPath: '.github/workflows/website-ci.yml', dependencyDigest
+  } }
+);
+```
+
+Pin the expected SHA, run/attempt, repository and numeric workflow identity from
+trusted publisher inputs. Discover test names in the exact candidate checkout;
+compute the dependency digest independently against its committed lock and
+verified installed packages, using the same `inputContext` recipe. Do not copy
+those expectations from downloaded assertions. Capture REST run and
+`/actions/runs/<runId>/attempts/<attempt>/jobs` responses completely; pagination
+must not hide jobs. The helper requires exactly five successful matrix jobs and
+the stable final job, their actual test/privacy/coverage and artifact steps,
+matching commit/run/attempt identities, every wrapper and full coverage. It
+recomputes the aggregate and compares the entire downloaded aggregate.
+
+The returned Node version is the actual consistent Node 24 version recorded by
+CI artifacts; a local Node 24.13 check must not be represented as CI 24.22.
+This check does not adopt the gate into any frozen old publisher automatically,
+certify publication, permit write retries, or replace source, runtime, settings,
+privacy, asset or browser acceptance checks. Missing or stale evidence blocks
+this CI check only; it is not permission to rerun an uncertain deployment.
+
 The initial three-shard run passed all 249 files, three real release wrappers
 and the aggregate, but took 344 seconds end to end. Its largest test took
 178 seconds and shared a shard with 134 seconds of other tests. Repartitioning
