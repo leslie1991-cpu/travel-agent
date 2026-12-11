@@ -5,6 +5,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {createMockD1} from './helpers/mock-d1.mjs';
+import {createD1Store} from '../worker/d1-store.mjs';
+import {handleQuiz,handleVotes} from '../worker/results.mjs';
+import {handleExpenses} from '../worker/expenses.mjs';
+import createLedger from '../src/shared-expenses.js';
 import {createTripSourceOwner} from '../worker/trip-source-owner.mjs';
 import {createManagedCatalogStore} from '../worker/managed-catalog.mjs';
 import {createRegistryOwner,registryDigest} from '../worker/registry.mjs';
@@ -42,10 +46,25 @@ const projection={trips:[record],users:[{id:'owner',name:'Current owner',nameZh:
 const archive={projection:structuredClone(projection)},snapshot={v:1,source:{registryId,digest:await registryDigest(archive)},archive,projection};
 const registryOwner=createRegistryOwner(db,{authorizeOwner:async()=>true,validateSnapshot:async()=>true});
 await registryOwner.prepare(snapshot,{expectedRevision:null});await registryOwner.transition({from:'prepared',to:'active',expectedRevision:0});
-// Independent existing typed-booking and results rows are retained sentinels;
-// they are not used to claim typed-booking reader correctness or real scores.
+// The separate typed-booking head remains a retention sentinel only; it does
+// not establish typed-booking reader correctness.
 db.sqlite.prepare('INSERT INTO booking_heads VALUES (?,?,?,?,?,?)').run(trip,'active',3,initial.bookingAuthority.version,initial.bookingAuthority.bookingDigest,initial.bookingAuthority.publicDigest);
-for(const scope of ['quiz','expenses','votes-lunch','votes-dinner'])db.sqlite.prepare('INSERT INTO app_state_heads VALUES (?,?,?,?,?,?,?)').run(scope,trip,2,'untouched-'+scope,'b'.repeat(64),1,1);
+// Generate real nonempty synthetic result documents through existing service
+// validators and D1 chunk storage. Store revision is not a results/reset epoch.
+const resultStore=createD1Store(db),resultDate='2099-01-01',questions=Array.from({length:10},(_,i)=>({id:'question-'+i,answer:i%4,question:['Synthetic question '+i,'示例问题'+i],options:[['A','甲'],['B','乙'],['C','丙'],['D','丁']]}));
+const meal=kind=>({...kind==='lunch'?{meal:'lunch'}:{},groups:[[['Synthetic choices','示例选择'],[{id:'synthetic-option',name:'Synthetic option',source:'https://example.invalid/option'}]]]});
+const resultConfig={sections:{overview:{participants:[{id:'owner'}],quiz:{id:'synthetic-quiz',title:['Synthetic quiz','示例问答'],resultsEpoch:2,questions}},route:{[resultDate]:{lunch:meal('lunch'),dinner:meal('dinner')}}}};
+const serviceRequest=(name,body)=>new Request('https://synthetic.invalid/api/trips/'+trip+'/'+name,body===undefined?undefined:{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(body)});
+await resultStore.commit('quiz',trip,null,{v:1,rows:[],resultsEpoch:2});
+const quizContext={trip,config:resultConfig,store:resultStore},quizCatalog=await(await handleQuiz(serviceRequest('quiz?v=2&trip='+trip),quizContext)).json();assert.equal(quizCatalog.ok,true);
+const quizSaved=await(await handleQuiz(serviceRequest('quiz',{v:2,trip,player:'owner',quiz:'synthetic-quiz',fingerprint:quizCatalog.catalog[0].fingerprint,attempt:crypto.randomUUID(),revision:1,answers:questions.map(q=>q.answer),submitted:10}),quizContext)).json();assert.equal(quizSaved.ok,true);assert.equal(quizSaved.rows[0].best,10);
+for(const kind of ['lunch','dinner']){const context={trip,meal:kind,config:resultConfig,store:resultStore},catalog=await(await handleVotes(serviceRequest('votes/'+kind+'?v=2&trip='+trip+'&meal='+kind),context)).json();assert.equal(catalog.ok,true);const saved=await(await handleVotes(serviceRequest('votes/'+kind,{v:2,trip,meal:kind,date:resultDate,player:'owner',fingerprint:catalog.catalog[0].fingerprint,choice:['synthetic-option'],before:0,request:crypto.randomUUID()}),context)).json();assert.equal(saved.ok,true);assert.deepEqual(saved.votes[0].choice,['synthetic-option']);}
+const ledgerApi=createLedger(),people=[{id:'owner',name:['Synthetic owner','示例主人']}],ledger={...ledgerApi.initial(trip,people),resetEpoch:2};ledgerApi.validate(ledger);await resultStore.commit('expenses',trip,null,{ledger,migration:null});
+const expenseContext={trip,config:{people,currency:'SGD',currencies:['SGD']},store:resultStore},expenseSaved=await(await handleExpenses(serviceRequest('expenses',{v:1,trip,request:{id:'synthetic-expense-request',revision:0,resetEpoch:2,type:'expense',payload:{id:'synthetic-expense',description:'Synthetic meal',note:'Fixture only',currency:'SGD',total:100,date:resultDate,payers:[{personId:'owner',amount:100}],split:{mode:'equal',basis:'person',entries:[{personId:'owner',value:1}]}}}}),expenseContext)).json();assert.equal(expenseSaved.ok,true);assert.equal(expenseSaved.state.expenses.length,1);
+const resultScopes=['quiz','expenses','votes-lunch','votes-dinner'],retainedResults=Object.fromEntries(await Promise.all(resultScopes.map(async scope=>[scope,await resultStore.load(scope,trip)])));
+assert.equal(retainedResults.quiz.state.resultsEpoch,2);assert.equal(retainedResults.quiz.state.rows.length,1);assert.equal(retainedResults.quiz.revision,1,'Independent storage revision differs from quiz epoch2');assert.equal(retainedResults.expenses.state.ledger.resetEpoch,2);assert.equal(retainedResults.expenses.state.ledger.expenses.length,1);assert.ok(retainedResults.expenses.state.ledger.audit.length>0);
+for(const scope of ['votes-lunch','votes-dinner']){assert.equal(retainedResults[scope].state.rows.length,1);assert.equal(Object.hasOwn(retainedResults[scope].state,'resultsEpoch'),false,'Vote schema has no quiz epoch');}
+assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM app_state_chunks').get().n,4,'Every result scope has real nonempty immutable chunks');
 const retainedTables=['registry_head','registry_snapshots','registry_archive_chunks','registry_records','registry_record_index','registry_memberships','booking_heads','booking_versions','booking_chunks','booking_guards','app_state_heads','app_state_chunks','app_state_guards'];
 const tableSnapshot=names=>Object.fromEntries(names.map(name=>[name,db.sqlite.prepare('SELECT * FROM '+name+' ORDER BY rowid').all().map(row=>({...row}))]));
 const retained=tableSnapshot(retainedTables),syntheticProofs=new Set(),authPhases=[];
@@ -54,7 +73,7 @@ async function request(packet,id){const s=await source.load(trip),c=await catalo
 const commit=r=>owner.commit(r,{context:'SYNTHETIC owner'});
 let passed=0,sequence=0;
 function proposal(packet,kind){return adapter.prepare(packet,{v:1,trip,attempt:'synthetic-integration-'+String(++sequence).padStart(6,'0'),before:digest(packet),operation:{id:firstId,kind}},context);}
-async function checkBound(packet){const s=await source.load(trip),c=await catalog.load(trip),b=await binding.readBindingSnapshot(trip);assert.deepEqual(s.payload.packet,packet);assert.equal(b.source.version,s.version);assert.equal(b.source.digest,s.digest);assert.equal(b.catalog.version,c.version);assert.equal(b.catalog.checksum,c.checksum);assert.deepEqual(c.payload.runtime,JSON.parse(JSON.stringify(sourceTools.projectPublic(s.payload,trip).trips[trip])));assert.deepEqual(tableSnapshot(retainedTables),retained);for(const key of ['registryAuthority','bookingAuthority','bookingWorkbook','sharedProfiles','linkedFinance'])assert.deepEqual(packet[key],initial[key]);const compiled=entity.compile(packet);for(const key of ['bookings','stays','bookingChecklist','finances'])assert.deepEqual(compiled.source.sections[key],original.source.sections[key]);assert.deepEqual(compiled.source.images,original.source.images);assert.ok(!JSON.stringify(c.payload.runtime).includes('SYNTHETIC private payment evidence'));return{s,c,b};}
+async function checkBound(packet){const s=await source.load(trip),c=await catalog.load(trip),b=await binding.readBindingSnapshot(trip);assert.deepEqual(s.payload.packet,packet);assert.equal(b.source.version,s.version);assert.equal(b.source.digest,s.digest);assert.equal(b.catalog.version,c.version);assert.equal(b.catalog.checksum,c.checksum);assert.deepEqual(c.payload.runtime,JSON.parse(JSON.stringify(sourceTools.projectPublic(s.payload,trip).trips[trip])));assert.deepEqual(tableSnapshot(retainedTables),retained);for(const scope of resultScopes)assert.deepEqual(await resultStore.load(scope,trip),retainedResults[scope],'Exact decoded result document/epoch/rows retained');for(const key of ['registryAuthority','bookingAuthority','bookingWorkbook','sharedProfiles','linkedFinance'])assert.deepEqual(packet[key],initial[key]);const compiled=entity.compile(packet);for(const key of ['bookings','stays','bookingChecklist','finances'])assert.deepEqual(compiled.source.sections[key],original.source.sections[key]);assert.deepEqual(compiled.source.images,original.source.images);assert.ok(!JSON.stringify(c.payload.runtime).includes('SYNTHETIC private payment evidence'));return{s,c,b};}
 const network=globalThis.fetch;globalThis.fetch=()=>{throw Error('Network forbidden in native skip owner proof');};
 try{
  await commit(await request(initial,'synthetic-native-bootstrap'));await checkBound(initial);passed++;
@@ -75,13 +94,15 @@ try{
  // The stale request cannot claim a source/catalog boundary it did not read.
  for(const part of ['source','catalog']){const p=proposal(current,'restore'),r=await request(p.packet,'synthetic-stale-'+part);r.expected[part][part==='source'?'digest':'checksum']='0'.repeat(64);syntheticProofs.add(digest(r));const n=db.batches.length;await assert.rejects(commit(r),/trip_source_owner_stale/);assert.equal(db.batches.length,n);await checkBound(current);}passed++;
  // Real SQLite guards run inside the same native transaction as all writes.
- // Inject concurrent head changes immediately before batch, then retain those
- // external winners while proving this proposal wrote no partial data.
+ // Manually advance one head immediately before the SQL batch to simulate
+ // guard conflict/rollback, not an actual competing owner save. Assert that
+ // exact injected head survives rejection before restoring this local fixture.
  for(const race of ['source','catalog','Registry']){
-  const p=proposal(current,'restore'),r=await request(p.packet,'synthetic-cas-'+race.toLowerCase()),prior=await checkBound(current),atomicTables=['trip_source_versions','trip_source_chunks','managed_catalog_versions','managed_catalog_chunks','managed_catalog_provenance','trip_runtime_bindings'],atomicBefore=tableSnapshot(atomicTables),batch=db.batch;
+  const p=proposal(current,'restore'),r=await request(p.packet,'synthetic-cas-'+race.toLowerCase()),prior=await checkBound(current),atomicTables=['trip_source_versions','trip_source_chunks','managed_catalog_versions','managed_catalog_chunks','managed_catalog_provenance','trip_runtime_bindings'],atomicBefore=tableSnapshot(atomicTables),headTable=race==='source'?'trip_source_heads':race==='catalog'?'managed_catalog_heads':'registry_head',headBefore=tableSnapshot([headTable])[headTable],advancedHead=headBefore.map(row=>({...row,revision:row.revision+1})),batch=db.batch;
   db.batch=async statements=>{if(race==='source')db.sqlite.exec('UPDATE trip_source_heads SET revision=revision+1');else if(race==='catalog')db.sqlite.exec('UPDATE managed_catalog_heads SET revision=revision+1');else db.sqlite.exec('UPDATE registry_head SET revision=revision+1');return batch(statements);};
   try{await assert.rejects(commit(r),/trip_source_owner_stale/);}finally{db.batch=batch;}
   assert.deepEqual(tableSnapshot(atomicTables),atomicBefore,'A stale guard rolls back every source/catalog/provenance/binding change');
+  assert.deepEqual(tableSnapshot([headTable])[headTable],advancedHead,'Exact manually advanced head survives failed proposal before fixture restoration');
   if(race!=='Registry')await assert.rejects(binding.readBindingSnapshot(trip),/trip_runtime_binding_invalid/,'Coherent reader rejects the independently advanced head');
   if(race==='source')db.sqlite.prepare('UPDATE trip_source_heads SET revision=?').run(prior.s.revision);else if(race==='catalog')db.sqlite.prepare('UPDATE managed_catalog_heads SET revision=?').run(prior.c.revision);else db.sqlite.exec('UPDATE registry_head SET revision=1');
   await checkBound(current);
