@@ -43,7 +43,12 @@ The placeholder is presentation only; leave the source value absent.
 Every heading uses flight number · departure → arrival in both languages.
 Normalize prepared arrow/Chinese flight separators and terminal punctuation for
 presentation; insert a recorded departure terminal beside the origin only once.
-Preserve destination terminals and original Sheet values; never infer a terminal.
+Use compact T1/T2/T1A notation for recorded numbered terminals, including source
+forms such as “Terminal 2”. Generic “International Terminal” / “国际航站楼” labels
+belong in the expanded departure/arrival terminal fields, not the heading. Keep
+them available without repeating the whole route. Preserve other identifying
+terminal names, destination terminal numbers and original source values; never
+infer a missing terminal. Apply the same rule to every trip and flight view.
 Prepared routes must contain exactly two nonempty endpoints separated by `→`,
 `->`, `飞往` or `飞` in each language. A recorded numeric terminal (including an
 uppercase letter suffix) renders as T1/T1A; a prepared named terminal renders

@@ -1209,23 +1209,23 @@ function hotelCard(hotel){
   {name:hotel.name,nameZh:hotel.nameZh,address:[hotel.address,hotel.addressZh].filter(Boolean),bookingHotel:true};
  return accommodationWidget(stay,lineIcon('bed')+esc(stayName(stay))+stayAmenities(stay.amenities),{context:'standalone'});
 }
-function flightRoute(flight){
+function flightRoute(flight,{compact=false}={}){
  const route=String(bilingual(flight.route,flight.routeZh)??'');
  const parts=route.split(/\s*(?:→|->|飞往|飞)\s*/);
- const normalize=value=>value.trim().replace(/\s*[（(]\s*T\s*(\d+[A-Z]?)\s*[）)]/gi,' (T$1)');
+ const normalize=value=>value.trim().replace(/\s*[（(]\s*(?:T(?:erminal)?\s*)([1-9]\d*[A-Z]?)\s*[）)]/gi,(_,code)=>' (T'+code.toUpperCase()+')');
  let heading=normalize(route);
  if(parts.length===2&&parts.every(part=>part.trim())){
   const [origin,destination]=parts.map(normalize);
-  const recorded=String(flight.departureTerminal??'').trim(),numeric=/^[1-9]\d*[A-Z]?$/.test(recorded);
-  const terminalLabel=numeric?'T'+recorded:recorded;
+  const recorded=String(flight.departureTerminal??'').trim(),code=recorded.match(/^(?:T(?:erminal)?\s*)?([1-9]\d*[A-Z]?)$/i),numeric=!!code;
+  const terminalLabel=code?'T'+code[1].toUpperCase():recorded;
   const hasTerminal=/\(T\d+[A-Z]?\)/i.test(origin)||!numeric&&recorded&&origin.toLocaleLowerCase().includes(terminalLabel.toLocaleLowerCase());
   const terminal=recorded&&!hasTerminal?' ('+terminalLabel+')':'';
   heading=origin+terminal+' → '+destination;
  }
- return heading;
+ return compact?heading.replace(/\s*[（(]\s*(?:International\s+Terminal|Intl\.?\s+Terminal|国际航站楼|国际候机楼)\s*[）)]/giu,''):heading;
 }
 function flightHeading(flight){
- return esc(flight.number)+' · '+esc(widgetHeading(flightRoute(flight)));
+ return esc(flight.number)+' · '+esc(widgetHeading(flightRoute(flight,{compact:true})));
 }
 function flightTime(flight){
  const date = new Intl.DateTimeFormat('zh-CN',{dateStyle:'long',timeZone:'UTC'}).format(new Date(flight.date));
@@ -1437,8 +1437,13 @@ function flightCards(date,number,extra='',{includePreTrip=false,includePostTrip=
  return flights.filter(flight=>(!date||flight.date===date||(includePreTrip&&flight.scope==='pre-trip'&&flight.date<date)||(includePostTrip&&flight.scope==='post-trip'&&flight.date>date))&&(!number||flight.number===number)&&!(excludeTimelineBound&&flight.date===date&&flightTimelineStop(flight)))
  .sort((a,b)=>includePreTrip||includePostTrip?a.date.localeCompare(b.date):0).map(flight=>{
   const flightIndex=flights.indexOf(flight);
-  const fullRoute=flightRoute(flight);
-  const supplement=(widgetHeading(fullRoute)!==fullRoute?'<p class="widget-location-details">'+esc(fullRoute)+'</p>':'')+extra+(includeStopNotes?flightStopNotes(flight):'');
+  const fullRoute=flightRoute(flight),compactRoute=flightRoute(flight,{compact:true});
+  const fullLocation=widgetHeading(compactRoute)!==compactRoute;
+  const terminalDetails=fullLocation?'':fullRoute.split(' → ').map((endpoint,index)=>{
+   const terminal=endpoint.match(/[（(]\s*(International\s+Terminal|Intl\.?\s+Terminal|国际航站楼|国际候机楼)\s*[）)]/iu)?.[1];
+   return terminal?'<p class="widget-location-details">'+esc(index===0?local('Departure terminal','出发航站楼'):local('Arrival terminal','抵达航站楼'))+': '+esc(terminal)+'</p>':'';
+  }).join('');
+  const supplement=(fullLocation?'<p class="widget-location-details">'+esc(fullRoute)+'</p>':terminalDetails)+extra+(includeStopNotes?flightStopNotes(flight):'');
   const parties=new Map();
   for(const passenger of (flight.travellers??[]).filter(person=>[person.en,person.zh,person.seat,person.bookingCode,person.ticket].some(Boolean))){
    const key=passenger.bookingCode?.trim().toUpperCase()||'';

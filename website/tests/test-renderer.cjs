@@ -920,7 +920,7 @@ function checkFlightFinanceAndJourneys() {
     assert.equal(ctx.flightHeading({...headingFixture,route:'Origin → Destination',routeZh:'起点飞终点',departureTerminal:'3'}),lang==='en'?'XY101 · Origin (T3) → Destination':'XY101 · 起点 (T3) → 终点');
     for(const departureTerminal of ['1A','International Terminal','国际航站楼']){
      const named={number:'XY101',route:'Origin -> Destination (T2)',routeZh:'起点飞往终点（T2）',departureTerminal},before=JSON.stringify(named),label=departureTerminal==='1A'?'T1A':departureTerminal;
-     assert.equal(ctx.flightHeading(named),lang==='en'?'XY101 · Origin'+(departureTerminal==='国际航站楼'?'':' ('+label+')')+' → Destination (T2)':'XY101 · 起点 ('+label+') → 终点 (T2)');
+     assert.equal(ctx.flightHeading(named),lang==='en'?'XY101 · Origin'+(departureTerminal==='1A'?' (T1A)':'')+' → Destination (T2)':'XY101 · 起点'+(departureTerminal==='1A'?' (T1A)':'')+' → 终点 (T2)');
      assert.doesNotMatch(ctx.flightHeading(named),/TInternational|T国际/);assert.equal(JSON.stringify(named),before);
      const headingContext=renderer(['flightCards','flightPassenger','flightCabin','flightHeading','flightTime','formatTimes','lineIcon','externalUrl'],{tripData:{sections:{bookings:{flights:[{...flight,...named}]}}},panel:{addEventListener(){}},documentLink:()=>''},lang);
      const headingMarkup=headingContext.flightCards();assert.ok(headingMarkup.includes(ctx.flightHeading(named)),'Shared flight disclosure uses the compact heading and preserves the full terminal in details');assert.doesNotMatch(headingMarkup,/TInternational|T国际/);assert.ok(headingMarkup.includes(label),'Full terminal information remains in the widget');
@@ -928,6 +928,12 @@ function checkFlightFinanceAndJourneys() {
      const existing={...named,route:'Origin ('+label+') -> Destination',routeZh:'起点（'+label+'）飞往终点'};
      assert.equal(ctx.flightRoute(existing).split(label).length-1,1,'Recorded terminal already beside origin appears once');
     }
+    for(const terminal of ['2','T2','Terminal 2'])assert.equal(ctx.flightHeading({...headingFixture,route:'Origin → Destination',routeZh:'起点飞往终点',departureTerminal:terminal}),lang==='en'?'XY101 · Origin (T2) → Destination':'XY101 · 起点 (T2) → 终点','Recorded numbered terminal formats share one compact label');
+    const genericTerminal={...flight,number:'XY202',route:'Origin (International Terminal) → Destination (International Terminal)',routeZh:'起点（国际航站楼）飞往终点（国际航站楼）',departureTerminal:'International Terminal'};
+    const genericContext=renderer(['flightCards','flightPassenger','flightCabin','flightHeading','flightTime','formatTimes','lineIcon','externalUrl'],{tripData:{sections:{bookings:{flights:[genericTerminal]}}},panel:{addEventListener(){}},documentLink:()=>''},lang),genericMarkup=genericContext.flightCards();
+    assert.equal(genericContext.flightHeading(genericTerminal),lang==='en'?'XY202 · Origin → Destination':'XY202 · 起点 → 终点');
+    assert.match(genericMarkup,lang==='en'?/Departure terminal: International Terminal/:/出发航站楼: 国际航站楼/);assert.match(genericMarkup,lang==='en'?/Arrival terminal: International Terminal/:/抵达航站楼: 国际航站楼/);
+    assert.equal(ctx.flightHeading({...headingFixture,route:'Origin → Destination',routeZh:'起点飞往终点',departureTerminal:undefined}),lang==='en'?'XY101 · Origin → Destination':'XY101 · 起点 → 终点','Never infer a missing terminal');
     assert.equal(JSON.stringify(headingFixture),headingBefore,'Heading formatting preserves prepared flight data');
     assert.match(cards, /<details class="travel-doc flight-card">/);
     assert.doesNotMatch(cards, /<details[^>]*\bopen/);
