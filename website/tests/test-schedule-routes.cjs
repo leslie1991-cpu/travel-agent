@@ -15,7 +15,11 @@ assert.throws(()=>routes.validate(templates,{rules:verified}),/fields/,'Verified
 routes.validate(templates,{rules:planning});
 const invalid=clone(planning);delete invalid.preparedAt;
 assert.throws(()=>routes.validate(templates,{rules:invalid}),/fields/,'A v2 label alone cannot relax map validation');
-for(const map of [null,undefined,'','http://example.org/map','https://user:secret@example.org/map']){
+const blank=clone(templates);blank[0].journey.legs[0].map='';
+routes.validate(blank,{rules:planning});
+assert.equal(blank[0].journey.legs[0].map,'','Planning preserves an explicitly missing map without inventing a URL');
+assert.throws(()=>routes.validate(blank,{rules:verified}),undefined,'Verified v1 still rejects a blank required map');
+for(const map of [null,undefined,' ','http://example.org/map','https://user:secret@example.org/map',['https://example.org/map']]){
  const malformed=clone(templates);malformed[0].journey.legs[0].map=map;
  assert.throws(()=>routes.validate(malformed,{rules:planning}),undefined,'Present malformed maps are rejected');
 }
@@ -38,4 +42,4 @@ for(const row of next)if(/^route /.test(row[11]??'')){
 }
 projectExport({trips:{example:importTrip(next,'example')}});
 require('../scripts/schedule-flex.cjs').factory('example',true,Date.parse('2026-12-02T00:00:00Z')).describe(next);
-console.log('PASS: planning-only absent maps preserve retained journeys; verified/malformed/context/source checks remain strict.');
+console.log('PASS: planning-only absent/blank maps preserve retained journeys; verified/malformed/context/source checks remain strict.');
