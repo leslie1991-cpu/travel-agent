@@ -22,7 +22,7 @@ console.log('Journey-meal structural scheduling passed: retained before/after me
 
 // Explicit contained lunch keeps its physical after-train journey ownership.
 // No clock/prose inference, new public field or split/parallel party is used.
-function containedFixture(){
+function containedFixture({certainty='unknown',destinationStart='14:00',retainedStart}={}){
  const data=fixture(),configRow=data.find(r=>r[11]==='itineraryRules'),config=JSON.parse(configRow[12]),rules=config.scheduling,day=rules.days[0],routeRow=data.find(r=>r[11]==='route '+day.date),route=JSON.parse(routeRow[12]);
  rules.v=2;rules.mode='planning';rules.preparedAt=rules.verifiedAt;delete rules.verifiedAt;rules.stops.forEach(r=>r.availability='unknown');rules.links.forEach(l=>l.certainty='verified');
  const train=data.find(r=>r[10]==='stop-0-0');train[6]=train[28]='11:30–13:30';train[8]='Transit (Scheduled)';train[29]='定时交通';train[7]='Synthetic fixed train';train[20]='示例固定列车';route.stops[0].timing={start:'11:30',minutes:120};rules.stops.find(r=>r.id==='stop-0-0').kind='transfer';
@@ -30,7 +30,8 @@ function containedFixture(){
  rules.containedMeals=[{v:1,date:day.date,transport:'stop-0-0',meal:'stop-0-1',journey:owner.journey.id}];
  config.schedulingRoutes=config.schedulingRoutes.filter(t=>t===owner||!(t.date===day.date&&(t.from===owner.from&&t.to===owner.to||t.journey.meals?.some(m=>m.id==='stop-0-1'))));
  const incoming=config.schedulingRoutes.find(t=>t.date===day.date&&t.from===day.startPoint&&t.to==='stop-0-0'&&!t.through);incoming.coversStops=['stop-0-0'];
- const link=rules.links.find(l=>l.date===day.date&&l.from===owner.from&&l.to===owner.to);link.minutes=null;link.certainty='unknown';
+ const link=rules.links.find(l=>l.date===day.date&&l.from===owner.from&&l.to===owner.to);link.minutes=certainty==='unknown'?null:10;link.certainty=certainty;
+ const destination=data.find(r=>r[10]===owner.to);destination[6]=destination[28]=destinationStart;route.stops.find(s=>s.sourceId===owner.to).timing.start=destinationStart;route.stops.find(s=>s.sourceId===owner.to).time=[destinationStart,destinationStart];
  const optional=structuredClone(data.find(r=>r[10]==='fixed-anchor-0'));optional[10]='synthetic-optional-temple';optional[5]=3;optional[6]=optional[28]='16:00';optional[7]='Optional temple';optional[20]='可选寺庙';optional[8]='Attraction - Optional';optional[29]='可选景点';data.splice(data.indexOf(train)+2,0,optional);
  const overlay=structuredClone(route.stops[1]);overlay.sourceId=optional[10];overlay.sourceOrder=3;overlay.timing={start:'16:00',minutes:30};overlay.time=['16:00','16:00'];overlay.optional=true;route.stops.push(overlay);
  rules.stops.push({...structuredClone(rules.stops.find(r=>r.id==='fixed-anchor-0')),id:optional[10],kind:'flexible',minimumMinutes:30});
@@ -41,11 +42,13 @@ function containedFixture(){
   const ms=r.journey.flatMap(g=>g.meals??[]).map(m=>m.id==='stop-0-1'?owner.journey.meals[0]:m);
   return [...r.stops.map(s=>({id:s.sourceId,timing:s.timing})),...ms].map(s=>({id:s.id,date:d.date,start:s.timing.start,minutes:s.timing.minutes,skipped:false}));
  });
+ if(retainedStart)owner.sourceTiming={suggestedStart:retainedStart,plan:[owner.from,owner.to].map(id=>{const s=plan.find(s=>s.id===id);return {id:s.id,start:s.start,minutes:s.minutes};})};
  const groups=require('../scripts/schedule-routes.cjs').journeys(plan,rules,config.schedulingRoutes,{journeyMeals:plan.filter(s=>['stop-0-1','stop-0-2','stop-1-1','stop-1-2'].includes(s.id)).map(s=>s.id)});
  for(const rr of data.filter(r=>String(r[11]).startsWith('route '))){const r=rr===routeRow?route:JSON.parse(rr[12]);r.journey=groups.get(rr[11].slice(6));rr[12]=JSON.stringify(r);}configRow[12]=JSON.stringify(config);return data;
 }
-{
- const data=containedFixture(),retained=structuredClone(data),f=flex.factory('example',true,options.now),info=f.describe(data),child=info.plan.find(s=>s.id==='stop-0-1'),parent=info.plan.find(s=>s.id==='stop-0-0');
+for(const travel of [{certainty:'unknown'},{certainty:'verified'},{certainty:'estimated'},{certainty:'estimated',destinationStart:'14:30',retainedStart:'13:30'}]){
+ const data=containedFixture(travel),retained=structuredClone(data),f=flex.factory('example',true,options.now),info=f.describe(data),child=info.plan.find(s=>s.id==='stop-0-1'),parent=info.plan.find(s=>s.id==='stop-0-0');
+ assert.equal(section(data,child.date).journey.find(g=>g.meals?.some(m=>m.id===child.id)).suggestedStart,'13:30','Both known and unknown links depart at immutable transport end');
  assert.equal(child.minutes,40);assert.equal(parent.minutes,120);assert.equal(info.stops.find(s=>s.id===child.id).canEdit,false);
  for(const id of [child.id,parent.id])for(const kind of ['skip','restore','unschedule','time'])assert.throws(()=>f.prepare(data,[{id,kind,...(kind==='time'?{date:child.date,start:'12:35',minutes:40}:{})}]),/fixed|Fixed/);
  assert.throws(()=>require('../scripts/schedule-flex-choices.cjs').choices(data,'example',child.id,40,options),/read-only/);
@@ -61,6 +64,7 @@ function containedFixture(){
  mutate((rows,c)=>{c.scheduling.containedMeals.push(structuredClone(c.scheduling.containedMeals[0]));});
  mutate((rows,c)=>{const rr=rows.find(r=>r[11]==='route '+child.date),r=JSON.parse(rr[12]);r.journey.find(g=>g.meals?.some(m=>m.id===child.id)).meals=[];rr[12]=JSON.stringify(r);});
  mutate((rows,c)=>{const rr=rows.find(r=>r[11]==='route '+child.date),r=JSON.parse(rr[12]);r.stops.find(s=>s.sourceId===parent.id).timing.minutes=50;rr[12]=JSON.stringify(r);});
+ mutate((rows,c)=>{const owner=c.schedulingRoutes.find(t=>t.journey.id===c.scheduling.containedMeals[0].journey);owner.sourceTiming={suggestedStart:'13:50',plan:[owner.from,owner.to].map(id=>{const s=info.plan.find(s=>s.id===id);return {id:s.id,start:s.start,minutes:s.minutes};})};});
  const kernel=require('../scripts/schedule-constraints.cjs'),rules=JSON.parse(data.find(r=>r[11]==='itineraryRules')[12]).scheduling,overlap=structuredClone(info.plan);overlap.find(s=>s.id==='synthetic-optional-temple').start='12:45';rules.links.push({date:child.date,from:parent.id,to:'synthetic-optional-temple',certainty:'unknown',minutes:null});assert.throws(()=>kernel.validatePlan(overlap,rules,options.now),/overlap/);
  const outside=structuredClone(info.plan);outside.find(s=>s.id===child.id).start='13:00';assert.throws(()=>kernel.validatePlan(outside,rules,options.now),/outside fixed transport/);
  assert.throws(()=>kernel.validatePlan(null,rules,options.now),/complete scheduling plan/);
@@ -72,7 +76,7 @@ function containedFixture(){
  assert.throws(()=>native.prepareWithPublicProjection(skipped.proposal.packet,{v:2,trip:'example',attempt:'synthetic-contained-undo-0001',before:diff.digest(skipped.proposal.packet),action:{kind:'undo',transaction:skipped.proposal.record.id}},ctx),/Only retained time-batch Undo/,'Native timing wire must not widen to saved Skip Undo');
  const saved=skipped.proposal.packet,current={...base,manifestDigest:diff.digest(saved.manifest),manifestTable:reader.manifestTable(saved.manifest),tabs:saved.tables},transaction=require('../scripts/entity-structural-transactions.cjs').prepare(current,{v:1,trip:'example',attempt:'synthetic-contained-trusted-undo-0001',before:feed.read(current,options).sourceRevision,action:{kind:'undo',transaction:skipped.proposal.record.id}},ctx.actor,saved.scheduling.records,options),undo={afterPublic:feed.read(transaction.candidate,options).data,proposal:transaction};
  const slots=runtime=>[...runtime.sections.route[child.date].stops.map(s=>({id:s.sourceId,timing:s.timing})),...runtime.sections.route[child.date].journey.flatMap(g=>(g.meals??[]).map(m=>({id:m.id,timing:m.timing})))].filter(s=>[parent.id,child.id].includes(s.id));
- for(const result of [skipped,restored,undo]){assert.deepEqual(slots(result.afterPublic),slots(skipped.beforePublic));const owner=r=>r.sections.route[child.date].journey.find(g=>g.meals?.some(m=>m.id===child.id));assert.deepEqual(owner(result.afterPublic),owner(skipped.beforePublic),'Exact contained meal public group and content survive');}
+ for(const result of [skipped,restored,undo]){assert.deepEqual(slots(result.afterPublic),slots(skipped.beforePublic));const owner=r=>r.sections.route[child.date].journey.find(g=>g.meals?.some(m=>m.id===child.id));assert.deepEqual(owner(result.afterPublic),owner(skipped.beforePublic),'Exact contained meal public group and content survive');assert.equal(owner(result.afterPublic).suggestedStart,'13:30','Skip/Revert/Undo retain fixed transport end departure');}
  assert.equal(undo.proposal.record.undoOf,skipped.proposal.record.id);assert.deepEqual(data,retained);assert.equal(skipped.proposal.packet.tables['Journey Meals'].length,packet.tables['Journey Meals'].length);assert.ok(!skipped.afterPublic.sections.itineraryRules?.scheduling);
- console.log('Contained transport meal: exact source/compile/Skip/Revert/trusted Undo, fixed clocks, source nesting, unrelated overlap and legacy guard passed.');
+ console.log('Contained transport meal '+JSON.stringify(travel)+' travel: exact source/compile/Skip/Revert/trusted Undo, fixed parent-end departure/clocks, source nesting, unrelated overlap and legacy guard passed.');
 }

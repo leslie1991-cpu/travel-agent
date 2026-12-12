@@ -139,8 +139,8 @@ function journeys(plan,rules,templates,{separateDinners=[],fixedParts={},journey
     const departFrom=before.at(-1)?.id??template.from,departTo=after[0]?.id??template.to,end=next===points.length-1,start=index===0;
     const source=plan.find(stop=>stop.id===departFrom),destination=plan.find(stop=>stop.id===departTo);
     const covered=template.coversStops?.length?plan.find(stop=>stop.id===template.coversStops[0]):null;
-    const departLink=link(departFrom,covered?.id??departTo),unknownDeparture=planning&&departLink.certainty==='unknown';
-    const departure=covered?(unknownDeparture?minutes(covered.start):minutes(covered.start)-departLink.minutes):departTo===day.endPoint||unknownDeparture?(source?minutes(source.start)+source.minutes:minutes(day.start)):minutes(destination.start)-departLink.minutes;
+    const departLink=link(departFrom,covered?.id??departTo),unknownDeparture=planning&&departLink.certainty==='unknown',containedOwner=(rules.containedMeals??[]).some(b=>b.date===day.date&&b.transport===template.from&&b.journey===template.journey.id);
+    const departure=containedOwner?minutes(source.start)+source.minutes:covered?(unknownDeparture?minutes(covered.start):minutes(covered.start)-departLink.minutes):departTo===day.endPoint||unknownDeparture?(source?minutes(source.start)+source.minutes:minutes(day.start)):minutes(destination.start)-departLink.minutes;
     if(covered)assert.ok(departure>=(source?minutes(source.start)+source.minutes:minutes(day.start)),'Co-referenced transport planning departure overlaps its predecessor');
     if(after.length&&!end)assert.ok(sameLocationOrUnknown(link(after.at(-1).id,template.to)),'Nonterminal after-meal transport needs a separate prepared journey');
     const dinner=!end&&separateDinners.includes(template.to),coveredOrder=covered?all.findIndex(stop=>stop.id===covered.id)+1:null;
@@ -153,6 +153,7 @@ function journeys(plan,rules,templates,{separateDinners=[],fixedParts={},journey
      if(current.length===saved.plan.length&&current.every(stop=>stop.date===template.date&&!inactive(stop)&&saved.plan.some(previous=>['id','start','minutes'].every(field=>stop[field]===previous[field])))){
       assert.ok(minutes(saved.suggestedStart)>=(source?minutes(source.start)+source.minutes:minutes(day.start)),'Retained source journey overlaps its predecessor');
       if(!unknownDeparture&&(covered||destination))assert.ok(minutes(saved.suggestedStart)+departLink.minutes<=minutes((covered??destination).start),'Retained source departure misses its known connection');
+      if(containedOwner)assert.equal(saved.suggestedStart,clock(departure),'Contained meal departure must equal fixed transport end');
       group.suggestedStart=saved.suggestedStart;
       if(end&&!covered&&saved.suggestedArrival!==undefined){const last=plan.find(stop=>stop.id===points.at(-2)),allowance=link(last.id,day.endPoint);assert.ok(minutes(saved.suggestedArrival)>=minutes(last.start)+last.minutes&&minutes(saved.suggestedArrival)<=minutes(day.end),'Retained source arrival falls outside its endpoint window');if(allowance.certainty!=='unknown')assert.ok(minutes(saved.suggestedArrival)>=minutes(saved.suggestedStart)+allowance.minutes,'Retained source arrival omits its known travel allowance');group.suggestedArrival=saved.suggestedArrival;}
      }
