@@ -29,6 +29,64 @@ for(const mutate of [
 const missingOptional=clone(moved),target=missingOptional.find(row=>row[11]==='route '+other.date),targetRoute=JSON.parse(target[12]);targetRoute.walkingPlan.optionalSourceOrders=[];target[12]=JSON.stringify(targetRoute);assert.throws(()=>adapter.validate(moved,missingOptional),/immutable|source content/,'Optional estimate membership cannot be silently removed');
 assert.deepEqual(rows,frozen,'Binding preparation does not mutate the source');
 
+// A touched day does not grant permission to normalize every retained alias.
+const sameDay=clone(rows),sameEstimateRow=sameDay.find(row=>row[11]==='estimatedSteps'),sameEstimates=JSON.parse(sameEstimateRow[12]),dinner=model.plan.find(stop=>stop.date===first.date&&stop.id!==first.id&&stop.id!==lunch.id);
+sameEstimates.perStopByDate[first.date]=[{sourceId:dinner.id,sourceOrder:9,steps:901,parallelGroup:'dinner-branch'},{sourceOrder:1,steps:1234},{sourceId:lunch.id,steps:567}];sameEstimateRow[12]=JSON.stringify(sameEstimates);
+const sameRouteRow=sameDay.find(row=>row[11]==='route '+first.date),sameRoute=JSON.parse(sameRouteRow[12]);sameRoute.walkingPlan.optionalSourceOrders=[3,1];sameRouteRow[12]=JSON.stringify(sameRoute);
+const sameFrozen=clone(sameDay),timed=apply(sameDay,[{id:first.id,kind:'time',date:first.date,start:'09:30',minutes:first.minutes}]);
+assert.deepEqual(section(timed),sameEstimates,'Timing-only changes preserve exact entry order, legacy alias, order-only/sourceId-only shapes and aggregate metadata');
+assert.deepEqual(source(timed).sections.route[first.date].walkingPlan,sameRoute.walkingPlan,'Timing-only edits preserve an unsorted optional array');
+const sameReordered=apply(sameDay,[{id:first.id,kind:'time',date:first.date,start:'15:00',minutes:first.minutes}]),sameReorderedEntries=section(sameReordered).perStopByDate[first.date];
+assert.deepEqual(sameReorderedEntries,[sameEstimates.perStopByDate[first.date][0],{sourceId:first.id,sourceOrder:2,steps:1234},{sourceId:lunch.id,steps:567}],'Only displaced identities rebind; unchanged stale aliases and sourceOrder omission stay exact');
+assert.deepEqual(source(sameReordered).sections.route[first.date].walkingPlan.optionalSourceOrders,[2,3],'Changed optional identities update their actual positions');
+const sameCompensated=apply(sameReordered,[{id:first.id,kind:'time',date:first.date,start:first.start,minutes:first.minutes}]);
+adapter.validate(sameCompensated,sameDay);adapter.validateUndo(sameReordered,sameDay);
+assert.deepEqual(section(sameCompensated).perStopByDate[first.date][0],sameEstimates.perStopByDate[first.date][0],'Compensating moves never normalize an unchanged neighbor');
+assert.deepEqual(sameDay,sameFrozen);
+
+// Put a flexible card last, then skip/restore without changing any primary rank.
+const last=apply(sameDay,[{id:first.id,kind:'time',date:first.date,start:'20:00',minutes:first.minutes}]),lastSection=section(last),lastWalking=source(last).sections.route[first.date].walkingPlan;
+const lastSkipped=apply(last,[{id:first.id,kind:'skip'}]),lastRestored=apply(lastSkipped,[{id:first.id,kind:'restore'}]);
+for(const prepared of [lastSkipped,lastRestored]){
+ assert.deepEqual(section(prepared),lastSection,'Last-card skip/restore preserves same-day legacy aliases and every entry exactly');
+ assert.deepEqual(source(prepared).sections.route[first.date].walkingPlan,lastWalking,'Last-card skip/restore preserves optional order representation');
+}
+const planning=clone(sameReordered),planningRuleRow=planning.find(row=>row[11]==='itineraryRules'),planningRules=JSON.parse(planningRuleRow[12]);
+planningRules.scheduling.v=2;planningRules.scheduling.mode='planning';planningRules.scheduling.preparedAt=planningRules.scheduling.verifiedAt;delete planningRules.scheduling.verifiedAt;planningRules.scheduling.links.forEach(link=>link.certainty='verified');planningRules.scheduling.stops.forEach(stop=>stop.availability='unknown');planningRuleRow[12]=JSON.stringify(planningRules);
+const planningSkipped=apply(planning,[{id:first.id,kind:'skip'}]),planningRestored=apply(planningSkipped,[{id:first.id,kind:'restore'}]);
+for(const [prepared,expectedOrder]of [[planningSkipped,3],[planningRestored,2]]){
+ const entries=section(prepared).perStopByDate[first.date];assert.equal(entries.find(entry=>entry.sourceId===first.id).sourceOrder,expectedOrder,'Planning skip/restore rebinds an actually reordered primary');
+ assert.equal(entries.find(entry=>entry.sourceId===dinner.id).sourceOrder,expectedOrder===3?2:3,'Displaced planning neighbor rebinds despite no direct operation');
+ assert.deepEqual(entries.find(entry=>entry.sourceId===lunch.id),{sourceId:lunch.id,steps:567},'Unchanged planning meal retains its absent sourceOrder');
+}
+adapter.validate(planningRestored,planning);adapter.validateUndo(planningSkipped,planning);
+
+// Swapping two nonoptional middle cards must not sort optional endpoints.
+const middle=clone(moved),middleDay=source(middle).days.find(day=>day.date===other.date),middleIds=middleDay.stops.map(stop=>stop.id),middleRouteRow=middle.find(row=>row[11]==='route '+other.date),middleRoute=JSON.parse(middleRouteRow[12]);
+assert.equal(middleIds[2],first.id);middleRoute.walkingPlan.optionalSourceOrders=[4,1];middleRouteRow[12]=JSON.stringify(middleRoute);
+const middleEstimateRow=middle.find(row=>row[11]==='estimatedSteps'),middleEstimates=JSON.parse(middleEstimateRow[12]);middleEstimates.perStopByDate[other.date]=[{sourceId:middleIds[0],sourceOrder:8,steps:111},{sourceOrder:2,steps:222},{sourceId:first.id,steps:333},{sourceId:middleIds[3],sourceOrder:9,steps:444}];middleEstimateRow[12]=JSON.stringify(middleEstimates);
+const middleReordered=apply(middle,[{id:first.id,kind:'time',date:other.date,start:'10:30',minutes:60}]);
+assert.deepEqual(source(middleReordered).sections.route[other.date].walkingPlan,middleRoute.walkingPlan,'Only changed optional identities may reconcile an optional array');
+assert.deepEqual(section(middleReordered).perStopByDate[other.date],[middleEstimates.perStopByDate[other.date][0],{sourceId:middleIds[1],sourceOrder:3,steps:222},{sourceId:first.id,steps:333},middleEstimates.perStopByDate[other.date][3]],'Nonoptional middle reorder preserves endpoint aliases and all entry metadata');
+
+// Date changes still rebind when the numeric primary rank is unchanged.
+const equalRank=apply(sameDay,[{id:first.id,kind:'time',date:other.date,start:'08:10',minutes:first.minutes},{id:other.id,kind:'time',date:other.date,start:'09:20',minutes:other.minutes}]);
+assert.deepEqual(section(equalRank).perStopByDate[other.date].find(entry=>entry.sourceId===first.id),{sourceId:first.id,sourceOrder:1,steps:1234});
+assert.ok(!section(equalRank).perStopByDate[first.date].some(entry=>entry.sourceId===first.id));
+assert.deepEqual(source(equalRank).sections.route[first.date].walkingPlan.optionalSourceOrders,[2]);
+assert.deepEqual(source(equalRank).sections.route[other.date].walkingPlan.optionalSourceOrders,[1]);
+for(const corrupt of [
+ value=>value.splice(value.findIndex(row=>row[10]===first.id),1),
+ value=>{const row=value.find(row=>row[11]==='route '+first.date),route=JSON.parse(row[12]);route.stops[0].sourceId='substituted-primary';row[12]=JSON.stringify(route);}
+]){const invalid=clone(rows);corrupt(invalid);assert.throws(()=>apply(invalid,[{id:other.id,kind:'time',date:other.date,start:'09:30',minutes:60}]),/source|binding|identity|record|stop order/i,'Missing or substituted primary identities cannot reach successful preparation');}
+
+const split=require('./fixtures/fixed-split-schedule.cjs').fixture(),splitEstimateRow=Array(32).fill('');splitEstimateRow[11]='estimatedSteps';
+// The mover is still on the other day until prepare resolves the BEFORE bindings.
+splitEstimateRow[12]=JSON.stringify({perStopByDate:{[first.date]:[{sourceId:first.id,sourceOrder:8,steps:100},{sourceOrder:2,steps:200}],[other.date]:[{sourceId:other.id,steps:300}]}});split.push(splitEstimateRow);
+const splitMoved=apply(split,[{id:other.id,kind:'time',date:first.date,start:'15:00',minutes:60}]),splitEntries=section(splitMoved).perStopByDate[first.date];
+assert.deepEqual(splitEntries,[{sourceId:first.id,sourceOrder:8,steps:100},{sourceOrder:2,steps:200},{sourceId:other.id,steps:300}],'Split display parts neither inflate primary orders nor normalize unchanged primary bindings');
+assert.equal(source(splitMoved).days.find(day=>day.date===first.date).stops.findIndex(stop=>stop.id===other.id)+1,3);
+
 // A second supported date is still untouched by a first-date skip/restore.
 const twoSupported=clone(rows),untouchedEstimateRow=twoSupported.find(row=>row[11]==='estimatedSteps'),untouchedEstimates=JSON.parse(untouchedEstimateRow[12]);
 untouchedEstimates.perStopByDate[other.date]=[{sourceId:other.id,sourceOrder:2,steps:890,parallelGroup:'retained-other-branch'},{sourceOrder:2,steps:777}];untouchedEstimateRow[12]=JSON.stringify(untouchedEstimates);
