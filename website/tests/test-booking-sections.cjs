@@ -238,6 +238,7 @@ for(const lang of ['en','zh-Hans']){
   assert.equal(ctx.bookingStayNote(uncertainty,record),uncertainty,'Conflicting clocks, qualifiers and uncertain facts remain exact');
   const known=lang==='en'?'Check-in from 14:00. Check-out by 12:00.':'14:00起入住，12:00前退房。';
   delete stay.checkIn;delete stay.checkOut;assert.equal(ctx.bookingStayNote(known,record),known,'Absent displayed fields cannot hide notes');stay.checkIn='14:00';stay.checkOut='12:00';
+  const conditional=lang==='en'?'If confirmed, prepaid. Pending supplier confirmation, four nights. If approved, check-in from 14:00. Subject to availability, four nights. Not confirmed, prepaid.':'若确认，已预付。待确认，四晚。如果获批，14:00起入住。视供应而定，四晚。未保证，已预付。';assert.equal(ctx.bookingStayNote(conditional,record),conditional,'A sentence-level condition or uncertainty must not lose its scoped fact');
   const wrongNights=lang==='en'?'Three nights.':'三晚。';assert.equal(ctx.bookingStayNote(wrongNights,record),wrongNights,'A different duration is not discarded');
   stay.cost={currency:'SGD',totalMinor:-1,travellers:4,nights:4};const payment=lang==='en'?'Prepaid.':'已预付。';assert.equal(ctx.bookingStayNote(payment,record),payment,'Invalid cost suppresses the shared payment line, so retain its note');delete stay.cost;
   const unknownPayment={...record,period:{...record.period,first:{...first,lodging:'Example Hotel'}}};assert.equal(ctx.bookingStayNote(payment,unknownPayment),payment,'Unknown payment cannot establish duplication');

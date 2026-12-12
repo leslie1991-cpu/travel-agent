@@ -1862,6 +1862,7 @@ function bookingStayNote(notes,record){
  // Remove only whole, independently punctuated facts. Mixed clauses, qualifiers,
  // dates, channels and unknown/conflicting values keep their original wording.
  return (String(notes??'').match(/[\s\S]*?(?:。|\.(?=\s|$)|$)/g)??[]).filter(Boolean).map(sentence=>{
+  if(/(?:^\s*(?:if\b|unless\b|provided\b|subject to\b|如|若|如果)|\b(?:pending|unconfirmed|unknown|not confirmed|not guaranteed)\b|尚未确认|待确认|视.*而定|未保证)/i.test(sentence))return sentence.trim();
   const ending=sentence.match(/[。.]$/)?.[0]??'',body=ending?sentence.slice(0,-1):sentence;
   const parts=body.split(/([,，;；])/),kept=[];
   for(let index=0;index<parts.length;index+=2){const clause=parts[index].trim();if(clause&&!redundant(clause))kept.push({clause,separator:parts[index+1]??''});}
