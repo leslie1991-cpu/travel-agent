@@ -176,4 +176,96 @@ test('typed reconciliation reuses original before/after validations while preser
  calls=0;entity.compile=(...args)=>{calls++;return compile(...args);};try{const idle=reconcile.prepareScheduledCatalog(packet,request(packet,'restore'),context,head);assert.equal(idle.proposal.status,'unchanged');assert.deepEqual(idle.payload,head.payload);}finally{entity.compile=compile;}assert.equal(calls,1,'No-op keeps its original native validation without duplicate compilation');
  const bad={...r,before:'0'.repeat(64)};assert.throws(()=>reconcile.prepareScheduledCatalog(packet,bad,context,head),/source changed/);
 });
+const timeRequest=(p,operations=[{id:first.id,kind:'time',date:first.date,start:'15:00',minutes:first.minutes}])=>({v:2,trip:'example',attempt:'synthetic-native-time-'+String(++sequence).padStart(6,'0'),before:digest(p),action:{kind:'time-batch',operations}});
+const undoRequest=(p,transaction)=>({...timeRequest(p),action:{kind:'undo',transaction}});
+const nativeEnvelope=p=>({...envelope,manifestDigest:digest(p.manifest),manifestTable:reader.manifestTable(p.manifest),tabs:p.tables});
+const sorted=items=>items.slice().sort((a,b)=>a.id.localeCompare(b.id));
+test('typed same-day time batch returns exact pure public preview and owned planner warnings',()=>{
+ const entity=require('../scripts/entity-sheet-source.cjs'),wire=v=>JSON.parse(JSON.stringify(v)),lunch=model.plan.find(stop=>stop.id==='stop-0-1');
+ const operations=[{id:first.id,kind:'time',date:first.date,start:'15:00',minutes:60},{id:lunch.id,kind:'time',date:lunch.date,start:'12:30',minutes:90}],r=timeRequest(packet,operations),frozen=structuredClone(packet),frozenRequest=structuredClone(r);
+ const result=adapter.prepareWithPublicProjection(packet,r,{...context,model:{plan:[]},inverse:[],warnings:[]}),proposal=result.proposal;
+ assert.equal(proposal.v,2);assert.equal(proposal.status,'proposed');assert.equal(proposal.writesEnabled,false);assert.deepEqual(proposal.record.operations,operations);
+ const after=planner.describe(nativeEnvelope(proposal.packet),{now,publicFlightDetails:true});
+ assert.deepEqual(sorted(after.plan),sorted(model.plan.map(stop=>{const op=operations.find(op=>op.id===stop.id);return op?{...stop,start:op.start,minutes:op.minutes}:stop;})));
+ assert.deepEqual(proposal.preview,{evidenceMode:after.evidenceMode,warnings:after.warnings});
+ assert.deepEqual(result.beforePublic,wire(entity.compile(packet).public.trips.example));assert.deepEqual(result.afterPublic,wire(entity.compile(proposal.packet).public.trips.example));
+ assert.deepEqual(packet,frozen);assert.deepEqual(r,frozenRequest);assert.equal(proposal.packet.scheduling.rootManifest,digest(packet.manifest));
+ for(const key of ['Media','Participants'])assert.deepEqual(proposal.packet.tables[key],packet.tables[key]);
+ proposal.preview.warnings.push({caller:true});result.afterPublic.days[0].title='Caller mutation';assert.deepEqual(packet,frozen);assert.deepEqual(r,frozenRequest);
+});
+test('typed time Undo uses only retained server history and roundtrips active slots',()=>{
+ const forward=adapter.prepare(packet,timeRequest(packet),context),r=undoRequest(forward.packet,forward.record.id),frozen=structuredClone(forward.packet),undo=adapter.prepare(forward.packet,r,{...context,inverse:[{id:first.id,kind:'time',date:first.date,start:'01:00',minutes:1}]});
+ assert.equal(undo.v,2);assert.equal(undo.record.undoOf,forward.record.id);assert.deepEqual(undo.record.operations,forward.record.inverse);
+ assert.deepEqual(undo.record.inverse,forward.record.operations);assert.deepEqual(sorted(planner.describe(nativeEnvelope(undo.packet),{now,publicFlightDetails:true}).plan),sorted(model.plan));
+ assert.deepEqual(undo.packet.scheduling.records.slice(0,-1),forward.packet.scheduling.records);assert.deepEqual(forward.packet,frozen);authority.validate(undo.packet.scheduling,undo.packet.manifest);
+ assert.throws(()=>adapter.prepare(undo.packet,undoRequest(undo.packet,forward.record.id),context),/already undone/);
+ assert.throws(()=>adapter.prepare(undo.packet,undoRequest(undo.packet,undo.record.id),context),/time-batch Undo unavailable/);
+ const skipped=adapter.prepare(packet,request(packet),context);assert.throws(()=>adapter.prepare(skipped.packet,undoRequest(skipped.packet,skipped.record.id),context),/time-batch Undo supported/);
+});
+test('typed commands reject unknown versions, client inverses and malformed time batches before planning',()=>{
+ const valid=timeRequest(packet),operation=valid.action.operations[0];
+ for(const mutate of [
+  r=>({...r,v:3}),r=>({...r,operation:{id:first.id,kind:'skip'}}),r=>({...r,inverse:[]}),r=>({...r,packet}),r=>({...r,action:{...r.action,inverse:[]}}),
+  r=>({...r,action:{kind:'apply',operations:[operation]}}),r=>({...r,action:{kind:'time-batch',operations:[]}}),r=>({...r,action:{kind:'time-batch',operations:[operation,operation]}}),
+  r=>({...r,action:{kind:'time-batch',operations:[{...operation,kind:'restore'}]}}),r=>({...r,action:{kind:'time-batch',operations:[{...operation,date:'2099-02-30'}]}}),
+  r=>({...r,action:{kind:'time-batch',operations:[{...operation,start:'24:00'}]}}),r=>({...r,action:{kind:'time-batch',operations:[{...operation,minutes:1.5}]}}),
+  r=>({...r,action:{kind:'time-batch',operations:[{...operation,source:{}}]}}),r=>({...r,action:{kind:'undo',transaction:'missing',inverse:[]}})
+ ])assert.throws(()=>adapter.prepare(packet,mutate(valid),context));
+ let touched=false;const getter=timeRequest(packet);Object.defineProperty(getter.action.operations[0],'start',{enumerable:true,get(){touched=true;return '15:00';}});assert.throws(()=>adapter.prepare(packet,getter,context),/accessors/);assert.equal(touched,false);
+ const list=timeRequest(packet);Object.defineProperty(list.action.operations,'0',{enumerable:true,get(){touched=true;return operation;}});assert.throws(()=>adapter.prepare(packet,list,context),/accessors/);assert.equal(touched,false);
+ assert.throws(()=>adapter.prepare(packet,{...valid,before:'0'.repeat(64)},context),/source changed/);
+ assert.throws(()=>adapter.prepare(packet,valid,{...context,actor:'b'.repeat(64)}),/capability/);
+});
+test('typed same-day scope retains meal, fixed, date, active-slot and timing constraints',()=>{
+ const operation=timeRequest(packet).action.operations[0],other=model.plan.find(stop=>stop.date!==first.date);
+ assert.throws(()=>adapter.prepare(packet,timeRequest(packet,[operation,{id:other.id,kind:'time',date:other.date,start:'15:00',minutes:60}]),context),/one retained day/);
+ assert.throws(()=>adapter.prepare(packet,timeRequest(packet,[{...operation,date:other.date}]),context),/retained dates/);
+ assert.throws(()=>adapter.prepare(packet,timeRequest(packet,[{...operation,id:'stop-0-1',date:other.date}]),context),/retained dates/);
+ assert.throws(()=>adapter.prepare(packet,timeRequest(packet,[{...operation,start:'12:15'}]),context),/overlap|Travel|travel|conflict/);
+ assert.throws(()=>adapter.prepare(packet,timeRequest(packet,[{...operation,id:'stop-0-1',start:'12:00',minutes:1}]),context),/minimum|Minimum|short/);
+ const skipped=adapter.prepare(packet,request(packet),context);assert.throws(()=>adapter.prepare(skipped.packet,timeRequest(skipped.packet),context),/active editable timed/);
+ const fixedRows=structuredClone(rows),config=fixedRows.find(row=>row[11]==='itineraryRules'),rules=JSON.parse(config[12]);rules.scheduling.stops.find(stop=>stop.id===first.id).kind='fixed';config[12]=JSON.stringify(rules);
+ const prepared=reader.prepare(fixedRows,'example',Object.fromEntries(Object.keys(stages).map(name=>[name,families[name].prepare(fixedRows,'example')]))),packed=compact.pack(prepared.tables),fixed={...packet,manifest:{...prepared.manifest,physical:packed.physical},tables:prepared.tables};
+ assert.throws(()=>adapter.prepare(fixed,timeRequest(fixed),context),/active editable timed/);
+});
+test('typed guarded Undo preserves unrelated newer dependencies and rejects changed affected tables',()=>{
+ const forward=adapter.prepare(packet,timeRequest(packet),context),second=adapter.prepare(forward.packet,timeRequest(forward.packet,[{id:first.id,kind:'time',date:first.date,start:'15:30',minutes:60}]),context);
+ assert.throws(()=>adapter.prepare(second.packet,undoRequest(second.packet,forward.record.id),context),/affected table/);
+ const unrelated=structuredClone(forward.packet);unrelated.sharedProfiles.Users.push(['synthetic-other','Other owner','另一人','']);
+ const undo=adapter.prepare(unrelated,undoRequest(unrelated,forward.record.id),context);assert.deepEqual(undo.packet.sharedProfiles,unrelated.sharedProfiles);
+ const corrupt=structuredClone(forward.packet);corrupt.scheduling.records[0].inverse[0].start='01:00';assert.throws(()=>adapter.prepare(corrupt,undoRequest(corrupt,forward.record.id),context),/integrity/);
+ const constrained=structuredClone(forward.packet),fields=constrained.tables['Schedule fields'],path=fields[0].indexOf('Field path'),value=fields[0].indexOf('Value'),window=fields.find(row=>row[path]==='/scheduling/stops/0/windows/0/start');
+ assert.ok(window);window[value]='10:00';assert.throws(()=>adapter.prepare(constrained,undoRequest(constrained,forward.record.id),context),/outside verified availability/,'Undo revalidates current source constraints rather than trusting an old inverse');
+ assert.throws(()=>adapter.prepare(packet,undoRequest(packet,'synthetic-unknown-transaction'),context),/Undo unavailable/);
+});
+test('typed preview retains planning uncertainty without claiming verified availability',()=>{
+ const planningRows=structuredClone(rows),config=planningRows.find(row=>row[11]==='itineraryRules'),rules=JSON.parse(config[12]);
+ rules.scheduling.v=2;rules.scheduling.mode='planning';rules.scheduling.preparedAt=rules.scheduling.verifiedAt;delete rules.scheduling.verifiedAt;
+ rules.scheduling.stops.forEach(stop=>stop.availability='unknown');rules.scheduling.links.forEach(link=>link.certainty='verified');config[12]=JSON.stringify(rules);
+ const prepared=reader.prepare(planningRows,'example',Object.fromEntries(Object.keys(stages).map(name=>[name,families[name].prepare(planningRows,'example')]))),packed=compact.pack(prepared.tables),planning={...packet,manifest:{...prepared.manifest,physical:packed.physical},tables:prepared.tables};
+ const result=adapter.prepareWithPublicProjection(planning,timeRequest(planning),context),actual=planner.describe(nativeEnvelope(result.proposal.packet),{now,publicFlightDetails:true});
+ assert.equal(result.proposal.preview.evidenceMode,'planning');assert.ok(actual.warnings.length>0);assert.deepEqual(result.proposal.preview.warnings,actual.warnings);
+ const compiled=require('../scripts/entity-sheet-source.cjs').compile(result.proposal.packet);assert.equal(compiled.source.sections.itineraryRules.scheduling.stops[0].availability,'unknown');
+});
+test('typed candidate cannot smuggle a changed slot or unrelated full-source content through its preview',()=>{
+ const tx=require('../scripts/entity-structural-transactions.cjs'),prepare=tx.prepare;
+ try{
+  tx.prepare=(...args)=>{const result=prepare(...args);result.candidate.tabs.Plan[1][result.candidate.tabs.Plan[0].indexOf('Note')]='Unrequested source prose';return result;};
+  assert.throws(()=>adapter.prepare(packet,timeRequest(packet),context),/differs from/);
+  tx.prepare=(...args)=>{const result=prepare(...args);result.candidate.tabs.Media[1][2]='Changed image alternative';return result;};
+  assert.throws(()=>adapter.prepare(packet,timeRequest(packet),context),/differs from|media|image|Image/);
+  tx.prepare=(...args)=>{const result=prepare(...args);result.afterPlan=structuredClone(result.afterPlan);result.afterPlan.find(stop=>stop.id!=='stop-0-0').start='01:00';return result;};
+  assert.throws(()=>adapter.prepare(packet,timeRequest(packet),context),/another retained slot/);
+ }finally{tx.prepare=prepare;}
+});
+test('typed native time and Undo retain Registry booking authority and managed content boundaries',()=>{
+ const native=typedPacket,entity=require('../scripts/entity-sheet-source.cjs'),before=entity.compile(native),forward=adapter.prepare(native,timeRequest(native),context),undo=adapter.prepare(forward.packet,undoRequest(forward.packet,forward.record.id),context),after=entity.compile(undo.packet);
+ for(const proposal of [forward,undo]){
+  for(const key of ['registryAuthority','bookingAuthority','bookingWorkbook','sharedProfiles','linkedFinance'])assert.deepEqual(proposal.packet[key],native[key]);
+  assert.deepEqual(proposal.packet.tables.Media,native.tables.Media);assert.deepEqual(proposal.packet.tables.Participants,native.tables.Participants);
+ }
+ for(const key of ['bookings','finances','stays','bookingChecklist','quiz'])assert.deepEqual(after.source.sections[key],before.source.sections[key]);
+ const portable={...context,storedAssetPaths:Object.freeze(['/images/jp3/uji-osaka-banner.webp','/images/jp3/temple-1.webp','/images/jp3/kobe-1.webp','/images/jp3/kobe-2.webp'])};
+ assert.throws(()=>adapter.prepare(native,timeRequest(native),portable),/Portable booking authority composition requires separate reviewed support/);
+});
 console.log(`${count} native packet scheduling proof journeys passed (no writer/activation).`);
