@@ -101,6 +101,18 @@ assert.deepEqual(retainedOptions.slice().sort(routes.orderFor({v:1})).map(stop=>
  }
  const multiple=structuredClone(missing);multiple.journey.legs.push({...multiple.journey.legs[0]});assert.throws(()=>routes.validate([multiple],{rules:prepared}),/one explicit/);
  const through=structuredClone(missing);through.through=[next.id];assert.throws(()=>routes.validate([through],{rules:prepared}));
+ // Exact blank maps are existing source missing values, preserved only in planning v2.
+ const blank=structuredClone(inbound);blank.journey.legs[0].map='';const retainedBlank=structuredClone(blank);
+ routes.validate([blank],{rules:prepared});schema.journey([{...blank.journey,placement:'start'}],'synthetic/blank-map',0,'google',context);
+ assert.deepEqual(blank,retainedBlank,'Blank map validation preserves the exact original source field');
+ const blankTemplates=rules.schedulingRoutes.map(t=>t===inbound?blank:t),blankGroup=routes.journeys(plan,prepared,blankTemplates).get(day.date).find(g=>g.id===blank.journey.id);
+ assert.equal(Object.hasOwn(blankGroup.legs[0],'map'),true);assert.equal(blankGroup.legs[0].map,'','Route reconstruction retains the blank map without inventing a URL');
+ for(const bad of [' ','\t','not-a-url','http://www.google.com/maps',null,7,[]]){
+  const value=structuredClone(blank);value.journey.legs[0].map=bad;
+  assert.throws(()=>routes.validate([value],{rules:prepared}),'Malformed nonempty maps stay invalid');
+ }
+ assert.throws(()=>routes.validate([blank],{rules:rules.scheduling}),'Verified v1 rejects a blank required map');
+ const noMap=structuredClone(inbound);delete noMap.journey.legs[0].map;assert.throws(()=>routes.validate([noMap],{rules:rules.scheduling}),/missing prepared route fields/,'Verified v1 still requires map');
  // Full verified source routes retain their original strict field requirements.
  routes.validate([inbound],{rules:rules.scheduling});schema.journey([{...inbound.journey,placement:'start'}],'synthetic/verified',0);
 }

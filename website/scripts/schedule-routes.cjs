@@ -40,7 +40,7 @@ function validate(value,{rules}={}){
    }
    exact(leg,['from','to',...['mode','duration'].filter(key=>!missing.includes(key)),...(planning?[]:['map'])],['note',...(planning?['map']:[])]);
    for(const key of ['from','to','mode','duration'].filter(key=>!missing.includes(key)))pair(leg[key]);
-   if(leg.note!==undefined)pair(leg.note);if(Object.hasOwn(leg,'map'))https(leg.map);
+   if(leg.note!==undefined)pair(leg.note);if(Object.hasOwn(leg,'map')&&!(planning&&leg.map===''))https(leg.map);
   }
   for(let i=1;i<group.legs.length;i++)assert.deepEqual(group.legs[i-1].to,group.legs[i].from,'Prepared route legs do not connect');
  }
