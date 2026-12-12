@@ -232,12 +232,21 @@ async function check({ modelUrl, origin, fetchImpl = fetch }) {
     }
     let discovery, catalog, sameOriginResults = false, apiCorsAllowed = true, discoveryAccepted = false;
     try {
-      const url = new URL('/api/sync/config', target); url.searchParams.set('trip', trip); url.searchParams.set('v', '2');
+      const url = new URL('/api/sync/config', target); url.searchParams.set('trip', trip); url.searchParams.set('v', '3');
       const response = await readResponse(url, { fetchImpl, origin: browserOrigin, service: true, sameOrigin: true, allow404: true, timeoutMs: discoveryTimeoutMs, maxBytes: 4096 });
       apiCorsAllowed &&= response.corsAllowed;
       if (response.status === 404) {
         if (/^\s*[\[{]/.test(response.content) || /application\/json/i.test(response.contentType)) throw Error('invalid_discovery');
-      } else discovery = discoveryContract(JSON.parse(response.content), trip);
+      } else {
+        discovery = discoveryContract(JSON.parse(response.content), trip);
+        // Old installed clients still negotiate v2 and require the original
+        // exact v1 schedule capability; verify that compatibility separately.
+        url.searchParams.set('v', '2');
+        const legacyResponse = await readResponse(url, { fetchImpl, origin: browserOrigin, service: true, sameOrigin: true, timeoutMs: discoveryTimeoutMs, maxBytes: 4096 });
+        apiCorsAllowed &&= legacyResponse.corsAllowed;
+        const legacy = discoveryContract(JSON.parse(legacyResponse.content), trip);
+        if (legacy.capabilities?.schedule && legacy.capabilities.schedule.v !== 1 || canonical(legacy.services) !== canonical(discovery.services)) throw Error('invalid_discovery');
+      }
       discoveryAccepted = true;
       sameOriginResults = discovery?.services.quiz === true;
       // Catalog preparation is independent in the served client, even when

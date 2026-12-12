@@ -100,7 +100,7 @@ function d1Harness(options = {}) {
       if (options.legacyDiscovery) return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain' } });
       if (options.discoveryOversize) return new Response(' '.repeat(4097), { headers });
       const trip = parsed.searchParams.get('trip'), value = { v: 1, ok: true, trip, services: { expenses: true, quiz: true, lunch: true, dinner: true }, capabilities: { registry: false, content: false, preferences: false, rates: true, weather: false } };
-      return new Response(JSON.stringify(options.discovery ? options.discovery(value) : value), { status: options.discoveryStatus ?? 200, headers });
+      return new Response(JSON.stringify(options.discovery ? options.discovery(value, parsed) : value), { status: options.discoveryStatus ?? 200, headers });
     }
     const trip = parsed.pathname.split('/')[3]; assert.ok(Object.hasOwn(model.trips, trip));
     if (parsed.pathname.endsWith('/quiz-catalog')) {
@@ -320,7 +320,7 @@ async function main() {
   const d1 = d1Harness(); report = await d1.run();
   assert.equal(report.readyForSaveTest, true, JSON.stringify(report));
   assert.ok(report.trips.every(trip => trip.authority === 'd1-catalog' && trip.quizConfigured && trip.quizCount === 6 && trip.catalogMatches && trip.serviceProtocolValid && trip.corsAllowed));
-  assert.equal(d1.requests.length, 9, 'Each trip checks its actual HTML, discovery, independent catalog and results');
+  assert.equal(d1.requests.length, 11, 'Each trip checks its actual HTML, v3 and legacy v2 discovery, independent catalog and results');
   assert.ok(d1.requests.every(request => new URL(request.url).origin === origin));
   assert.doesNotMatch(JSON.stringify(report), /Catalog participant|catalog-question|catalog-theme|beta|"rows"|fingerprint|https?:/,
     'D1 reports only aggregate findings, never catalog contents, personal results, fingerprints or endpoints');
@@ -378,6 +378,11 @@ async function main() {
   const scheduleCapability = trip => ({v:1,mode:'active',endpoint:'/api/trips/'+trip+'/schedule',ids:['synthetic-attraction']});
   report = await d1Harness({ discovery: value => ({...value,capabilities:{...value.capabilities,runtime:true,schedule:scheduleCapability(value.trip)}}) }).run();
   assert.equal(report.readyForSaveTest,true,'The live browser accepts a typed native skip/Revert capability alongside quiz discovery');
+  const timingCapability = trip => ({...scheduleCapability(trip),v:2,time:{v:1,ids:['synthetic-attraction'],maxOperations:16,choices:true,preview:true,undo:true}});
+  const negotiated = d1Harness({discovery:(value,url)=>({...value,capabilities:{...value.capabilities,runtime:true,schedule:url.searchParams.get('v')==='3'?timingCapability(value.trip):scheduleCapability(value.trip)}})});
+  report = await negotiated.run();assert.equal(report.readyForSaveTest,true,'v3 timing negotiates independently while old v2 clients retain exact v1');
+  assert(negotiated.requests.some(request=>new URL(request.url).pathname==='/api/sync/config'&&new URL(request.url).searchParams.get('v')==='3'));assert(negotiated.requests.some(request=>new URL(request.url).pathname==='/api/sync/config'&&new URL(request.url).searchParams.get('v')==='2'));
+  report = await d1Harness({discovery:value=>({...value,capabilities:{...value.capabilities,runtime:true,schedule:timingCapability(value.trip)}})}).run();assert.equal(report.readyForSaveTest,false,'A server leaking the v2 timing capability to legacy v2 discovery fails the prerequisite check');
   for(const change of [s=>true,s=>null,s=>({...s,v:2}),s=>({...s,mode:'inactive'}),s=>({...s,endpoint:'/api/trips/wrong/schedule'}),s=>({...s,endpoint:'https://foreign.invalid/schedule'}),s=>({...s,ids:[]}),s=>({...s,ids:['same','same']}),s=>({...s,ids:['bad_id']}),s=>({...s,extra:true})]){
     report = await d1Harness({ discovery: value => ({...value,capabilities:{...value.capabilities,runtime:true,schedule:change(scheduleCapability(value.trip))}}) }).run();
     assert.equal(report.readyForSaveTest,false,'Malformed scheduling metadata still blocks discovery; no legacy fallback');
