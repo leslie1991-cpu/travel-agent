@@ -41,7 +41,7 @@ async function main() {
     // A version-only edit invalidates the preview, without editing repository files.
     const releaseFile = path.resolve(__dirname, '../app-release.json');
     const releaseBytes = fs.readFileSync(releaseFile), readFile = fs.readFileSync;
-    const changedRelease = Buffer.from(JSON.stringify({ version: JSON.parse(releaseBytes).version === '9.4' ? '9.5' : '9.4' }));
+    const changedRelease = Buffer.from(JSON.stringify({ version: JSON.parse(releaseBytes).version === '9.4.0' ? '9.5.0' : '9.4.0' }));
     try {
       fs.readFileSync = function(file, ...args) {
         if (file === releaseFile) return typeof args[0] === 'string' ? changedRelease.toString(args[0]) : changedRelease;
