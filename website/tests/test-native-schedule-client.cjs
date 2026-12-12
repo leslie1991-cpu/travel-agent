@@ -12,7 +12,7 @@ function server(data=source()){
  const packet=()=>({v:1,ok:true,trip:'example',mode:'active',authority:'d1',revision,version:uuid(revision),stored:{checksum:'a'.repeat(64),runtimeChecksum:digest(model)},runtime:model,source:{revision,version:uuid(100+revision),publicDigest:digest(model)}});
  return {initial:data,receipts,packet,get data(){return model;},apply(body){const old=receipts.get(body.attempt);if(old)return {...old,replayed:true};const next=copy(model);for(const route of Object.values(next.sections.route))for(const stop of route.stops)if(stop.sourceId===body.operation.id)stop.scheduleState={...(stop.scheduleState??{}),skipped:body.operation.kind==='skip'};model=next;revision++;const ack={v:1,ok:true,trip:'example',attempt:body.attempt,status:'saved',replayed:false,source:packet().source,operation:copy(body.operation)};receipts.set(body.attempt,ack);return ack;},advance(){revision++;},retime(id,start){model=copy(model);for(const route of Object.values(model.sections.route))for(const stop of route.stops)if(stop.sourceId===id)stop.timing.start=start;revision++;}};
 }
-async function open({storage=new Map(),remote=server(),language='en',capability=true,behavior='normal'}={}){
+async function open({storage=new Map(),remote=server(),language='en',capability=true,behavior='normal',runtime=true,discoveryGate=null,discoveryFailure=false}={}){
  const raw=remote.initial,id=raw.days[0].stops[0].id,errors=[],calls=[],posts=[],runtimeReads=[],console=new VirtualConsole();let failing=false,remainingBehavior=behavior,runtimeFailure=false,runtimeGate=null,postGate=null,failReadback=false,corruptNextRead=false;
  console.on('jsdomError',error=>{if(error.type==='unhandled exception')errors.push(error.message);});
  const data={updated:new Date().toISOString(),registry:[{key:'example',code:'EX',name:'Example',nameZh:'示例',flag:'',timezone:'Asia/Singapore',href:'/example/'}],pastTrips:[],trips:{example:raw}},html=[...renderPages(data,template).values()][0];
@@ -21,7 +21,11 @@ async function open({storage=new Map(),remote=server(),language='en',capability=
   Object.defineProperty(w,'localStorage',{value:{getItem:k=>{if(k===key&&corruptNextRead){corruptNextRead=false;return 'unconfirmed-readback';}return storage.get(k)??null;},setItem(k,v){if(failing&&k===key)throw Error('Device storage full');storage.set(k,String(v));if(failReadback&&k===key){failReadback=false;corruptNextRead=true;}},removeItem:k=>storage.delete(k)}});storage.set('travel-language',language);
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
   w.fetch=async(url,options={})=>{const target=new URL(url,'https://synthetic.invalid');calls.push({url:target.href,method:options.method??'GET'});
-   if(target.pathname==='/api/sync/config')return Response.json({v:1,ok:true,trip:'example',services:{expenses:false,quiz:false,lunch:false,dinner:false},capabilities:{registry:false,content:false,preferences:false,rates:false,weather:false,runtime:true,...(capability?{schedule:capability===true?{v:1,mode:'active',endpoint,ids:[id]}:capability}:{})}});
+   if(target.pathname==='/api/sync/config'){if(discoveryGate)await discoveryGate;if(discoveryFailure)throw Error('Discovery offline');return Response.json({v:1,ok:true,trip:'example',services:{expenses:false,quiz:false,lunch:false,dinner:false},capabilities:{registry:false,content:false,preferences:false,rates:false,weather:false,runtime,...(capability?{schedule:capability===true?{v:1,mode:'active',endpoint,ids:[id]}:capability}:{})}});}
+   if(target.pathname==='/schedule-options.json'){
+    const engine=require('../src/schedule-options.js'),model={publicRevision:digest(raw),evidenceMode:'planning',fixed:[],stops:engine.records(raw).map(record=>({id:record.id,canEdit:true,kind:record.meal??'flexible',minimumMinutes:1,windows:raw.days.map(day=>({date:day.date,start:'07:00',end:'23:00'}))}))};
+    return Response.json({v:1,trips:{example:engine.project(model,raw,'example',digest(raw),digest(engine.identity(raw)))}});
+   }
    if(target.pathname==='/api/trips/example/runtime'){if(runtimeGate){const gate=runtimeGate;runtimeGate=null;await gate;}if(runtimeFailure)throw Error('Runtime offline');runtimeReads.push({ack:JSON.parse(storage.get(key)??'null')?.attempt?.ack??null});return Response.json(remote.packet());}
    if(target.pathname===endpoint){assert.equal(options.method,'POST');assert.equal(options.redirect,'error');assert.equal(options.credentials,'same-origin');const body=JSON.parse(options.body);assert.deepEqual(JSON.parse(storage.get(key)).attempt.body,body,'Immutable attempt is durable BEFORE POST');posts.push(options.body);if(postGate){const gate=postGate;postGate=null;await gate;}
     if(remainingBehavior==='committed-superseded-conflict'){remote.apply(body);remote.retime(id,'10:30');remainingBehavior='conflict';}
@@ -36,7 +40,7 @@ async function open({storage=new Map(),remote=server(),language='en',capability=
    }
    throw Error('Provider not part of native scheduling fixture');
   };
- }}),w=dom.window,d=w.document,ev=code=>w.eval(code);await until(()=>ev('managedContentReady()'));await ev('managedContentBootJob');await tick();ev('show(0)');
+ }}),w=dom.window,d=w.document,ev=code=>w.eval(code);if(discoveryGate)return {w,d,ev,calls,errors,close:()=>w.close()};await until(()=>ev('managedContentReady()'));await ev('managedContentBootJob');await tick();ev('show(0)');
  return {w,d,ev,id,storage,remote,calls,posts,runtimeReads,errors,setCapability:value=>{capability=value;},control:intent=>d.querySelector('[data-schedule-stop="'+id+'"][data-schedule-intent="'+intent+'"]'),draft:()=>JSON.parse(storage.get(key)??'null'),refresh:()=>ev('syncScheduleDrafts()'),failStorage:()=>{failing=true;},failNextReadback:()=>{failReadback=true;},setRuntimeFailure:value=>{runtimeFailure=value;},holdNextRuntime(){let release;runtimeGate=new Promise(resolve=>{release=resolve;});return release;},holdNextPost(){let release;postGate=new Promise(resolve=>{release=resolve;});return release;},async close(){await ev('managedContentBootJob');w.close();}};
 }
 
@@ -139,4 +143,31 @@ test('malformed kept-recovery records fail closed on reload without modifying sa
 test('failed background verification removes old use-latest availability; failed archive readback keeps active projection',async()=>{
  const h=await open({behavior:'conflict'});try{h.control('skip').click();await h.refresh();assert(h.d.querySelector('[data-draft-use-latest]'));const pending=copy(h.draft()),view=h.ev('tripData');h.setRuntimeFailure(true);await h.ev('refreshSharedData(true)');await h.ev('managedContentBootJob');assert(!h.d.querySelector('[data-draft-use-latest]'));assert.deepEqual(h.draft(),pending);assert.equal(h.ev('tripData'),view);assert.equal(h.posts.length,1);}finally{await h.close();}
  const failed=await open({behavior:'conflict'});try{failed.control('skip').click();await failed.refresh();const pending=copy(failed.draft()),view=failed.ev('tripData');failed.failNextReadback();assert.equal(await failed.ev('useLatestNativeSchedule()'),false);assert.equal(failed.ev('tripData'),view);assert.deepEqual(JSON.parse(failed.ev('JSON.stringify(scheduleDraftContext().attempt)')),pending.attempt);assert.equal(failed.ev('scheduleDraftContext().storage'),false);assert.deepEqual(failed.draft().recoveries[0].attempt,pending.attempt,'Even if the write succeeded but acknowledgement failed, its exact attempt is retained in that archived write');assert.equal(failed.posts.length,1);}finally{await failed.close();}
+});
+
+
+test('options loader skips native boot GET, reuses discovery, and retains legacy boot binding/deduplication',async()=>{
+ for(const runtime of [true,false]){const h=await open({runtime});try{
+  await h.ev('loadScheduleOptions()');await h.ev('loadScheduleOptions()');
+  assert.equal(h.calls.filter(call=>new URL(call.url).pathname==='/api/sync/config').length,1,'Options and content mount reuse existing discovery');
+  assert.equal(h.calls.filter(call=>new URL(call.url).pathname==='/schedule-options.json').length,runtime?0:1,'Only the legacy boot loads static options, once');
+  assert.equal(h.ev('scheduleOptionStates.has("example")'),!runtime);
+  if(!runtime)assert.equal(h.ev('scheduleOptionContext().status'),'ready','Legacy options still bind to their exact public source');
+  assert.equal(h.posts.length,0);assert.deepEqual(h.errors,[]);
+ }finally{await h.close();}}
+});
+
+test('options guard holds only its own work through discovery and fences a changed trip',async()=>{
+ let release;const gate=new Promise(resolve=>{release=resolve;}),h=await open({discoveryGate:gate});
+ try{
+  assert.equal(h.calls.filter(call=>new URL(call.url).pathname==='/api/sync/config').length,1,'Content mount starts and shares discovery while options await it');
+  assert.equal(h.calls.filter(call=>new URL(call.url).pathname==='/schedule-options.json').length,0);
+  const loader=h.ev('loadScheduleOptions()');h.ev('activeTrip={...activeTrip,key:"another-trip"}');release();await loader;await h.ev('managedContentBootJob');
+  assert.equal(h.calls.filter(call=>new URL(call.url).pathname==='/schedule-options.json').length,0,'A late discovery cannot bind options for a different active trip');assert.deepEqual(h.errors,[]);
+ }finally{release();h.close();}
+});
+
+test('failed discovery keeps known native authority and never loads archived options',async()=>{
+ let release;const gate=new Promise(resolve=>{release=resolve;}),storage=new Map([['emilie-app-managed:v1:example:runtime','1']]),h=await open({storage,discoveryGate:gate,discoveryFailure:true});
+ try{const loader=h.ev('loadScheduleOptions()');release();await loader;await h.ev('managedContentBootJob');assert.equal(h.calls.filter(call=>new URL(call.url).pathname==='/schedule-options.json').length,0);assert(!h.calls.some(call=>new URL(call.url).hostname.endsWith('google.com')));assert.deepEqual(h.errors,[]);}finally{release();h.close();}
 });

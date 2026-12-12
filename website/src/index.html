@@ -2455,6 +2455,8 @@ async function bindScheduleOptions(){
 }
 async function loadScheduleOptions(){
  if(!tripData?.sections.overview?.scheduleEditor||!globalThis.scheduleOptionsEngine)return;
+ const tripKey=activeTrip.key;await discoverAppSync(tripKey);
+ if(activeTrip.key!==tripKey||appManagedEndpoint(tripKey,'runtime'))return;
  const context=scheduleOptionContext();if(context.promise)return context.promise;
  context.promise=(async()=>{try{
   const response=await fetch('/schedule-options.json',{credentials:'omit',headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error();
