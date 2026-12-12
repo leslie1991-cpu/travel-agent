@@ -1,6 +1,12 @@
 const assert=require('node:assert/strict'),flex=require('../scripts/schedule-flex.cjs'),{choices}=require('../scripts/schedule-flex-choices.cjs'),{fixture}=require('./test-schedule-flex.cjs');
 const clone=value=>JSON.parse(JSON.stringify(value)),now=Date.parse('2026-12-02T00:00:00Z'),rows=fixture(),adapter=flex.factory('example',true,now),original=adapter.describe(rows),visit=original.plan[0],target=original.plan.find(stop=>stop.date!==visit.date).date;
 const config=rows.find(row=>row[11]==='itineraryRules'),rules=JSON.parse(config[12]);
+// Unknown travel does not derive an arrival. Retain only each active baseline
+// return's authored clocks, bound to its unchanged source path.
+for(const template of rules.schedulingRoutes){
+ const route=JSON.parse(rows.find(row=>row[11]==='route '+template.date)[12]),group=route.journey.find(group=>group.id===template.journey.id&&group.placement==='end');
+ if(group)template.sourceTiming={suggestedStart:group.suggestedStart,suggestedArrival:group.suggestedArrival,plan:[template.from,...(template.through??[]),template.to].map(id=>original.plan.find(stop=>stop.id===id)).filter(Boolean).map(({id,start,minutes})=>({id,start,minutes}))};
+}
 rules.scheduling={...rules.scheduling,v:2,mode:'planning',preparedAt:rules.scheduling.verifiedAt};delete rules.scheduling.verifiedAt;
 for(const stop of rules.scheduling.stops){stop.availability='unknown';for(const window of stop.windows)window.end='23:00';}
 for(const link of rules.scheduling.links){link.certainty='unknown';link.minutes=null;}

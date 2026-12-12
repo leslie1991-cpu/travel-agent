@@ -32,13 +32,20 @@ const untimed=apply(skipped,[{id:'stop-0-0',kind:'unschedule'}]);parity('Untimed
 parity('Shared attraction among parallel fixed appointments',require('./fixtures/fixed-parallel-schedule.cjs').fixture(),'stop-1-0');
 parity('Shared attraction among fixed split appointments',require('./fixtures/fixed-split-schedule.cjs').fixture(),'stop-1-0');
 const planned=fixture(),configRow=planned.find(row=>row[11]==='itineraryRules'),config=JSON.parse(configRow[12]),rules=config.scheduling;
+const plan=flexible.factory('example',true,now).describe(planned).plan;
+// Preserve the fixture's authored baseline return times before making travel
+// unknown; changed paths must still lose these source-bound estimates.
+for(const template of config.schedulingRoutes){
+ const route=JSON.parse(planned.find(row=>row[11]==='route '+template.date)[12]),group=route.journey.find(group=>group.id===template.journey.id&&group.placement==='end');
+ if(group)template.sourceTiming={suggestedStart:group.suggestedStart,suggestedArrival:group.suggestedArrival,plan:[template.from,...(template.through??[]),template.to].map(id=>plan.find(stop=>stop.id===id)).filter(Boolean).map(({id,start,minutes})=>({id,start,minutes}))};
+}
 rules.v=2;rules.mode='planning';rules.preparedAt=rules.verifiedAt;delete rules.verifiedAt;
 for(const rule of rules.stops){rule.availability='unknown';if(rule.id==='stop-0-0')rule.windows=rules.days.flatMap(day=>[
  {date:day.date,start:'00:00',end:'10:00'},{date:day.date,start:'10:00',end:'11:00'},
  {date:day.date,start:'14:00',end:'17:30'},{date:day.date,start:'15:00',end:'17:30'},
  {date:day.date,start:'21:30',end:'23:59'}]);}
 for(const link of rules.links){link.certainty='unknown';link.minutes=null;}configRow[12]=JSON.stringify(config);
-const plan=flexible.factory('example',true,now).describe(rows).plan,groups=flexible.journeys(plan,rules,config.schedulingRoutes);
+const groups=flexible.journeys(plan,rules,config.schedulingRoutes);
 for(const row of planned.filter(row=>String(row[11]).startsWith('route '))){const route=JSON.parse(row[12]);route.journey=groups.get(row[11].slice(6));row[12]=JSON.stringify(route);}
 const planning=parity('Unknown travel, adjacent/overlapping windows and day bounds',planned);
 assert.ok(!planning.actual.result.dates[0].times.includes('09:10'),'Adjacent source windows cannot be joined to fit a visit across their boundary');
