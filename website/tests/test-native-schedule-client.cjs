@@ -224,3 +224,18 @@ test('v2 read decoder rejects private extras and response limits while accepting
 test('capability changes retire an in-flight preview and local Undo remains device-only',async()=>{
  const h=await open({capability:'timing'});try{const record=h.ev('scheduleDraftRecord(tripData,'+JSON.stringify(h.id)+')'),release=h.holdNextTimingRead(),pending=h.ev('readNativeTiming('+JSON.stringify({kind:'choices',id:h.id,date:record.date,minutes:record.minutes,draftOperations:[]})+')');await tick();h.setCapability(true);await h.ev('discoverAppSync("example",{force:true})');release();await assert.rejects(pending,/schedule_conflict/);assert.equal(h.posts.length,0);h.setCapability('timing');await h.ev('discoverAppSync("example",{force:true})');h.ev('stageScheduleDraft('+JSON.stringify({id:h.id,kind:'time',date:record.date,start:'15:00',minutes:record.minutes})+')');h.d.querySelector('[data-draft-undo]').click();assert.equal(h.draft().operations.length,0);assert.equal(h.posts.length,0);assert.equal(h.draft().lastNativeTransaction,undefined);assert.deepEqual(h.errors,[]);}finally{await h.close();}
 });
+
+test('preview identifies public journey and meal endpoints and shows only changed clocks with bilingual labels',async()=>{
+ for(const language of ['en','zh-Hans']){const h=await open({capability:'timing',language});try{
+  const value=h.ev('(()=>{const data=nativeScheduleContext().entry.data,date=data.days[0].date,route=data.sections.route[date];return {date,end:route.journey.find(group=>group.placement==="end").id,start:route.journey.find(group=>group.placement==="start").id,meal:data.days[0].stops[1].id};})()');
+  const change=(id,kind,before,after)=>({id,date:value.date,kind,before,after}),changes=[
+   change(value.end,'hotel-arrival',{start:'20:30',minutes:null,arrival:'20:45'},{start:'20:30',minutes:null,arrival:'21:00'}),
+   change(value.start,'journey',{start:'08:30',minutes:null,arrival:'08:40'},{start:'09:00',minutes:null,arrival:'08:40'}),
+   change(value.meal,'meal',{start:'12:00',minutes:60,arrival:null},{start:'12:00',minutes:45,arrival:null}),
+   change(value.meal,'meal',{start:'12:00',minutes:60,arrival:null},{start:'12:00',minutes:60,arrival:null})
+  ];const rows=h.ev('(()=>{const previewUI={preview:document.createElement("ul"),list:document.createElement("ul"),warnings:document.createElement("details")};renderNativeTimingPreview(previewUI,'+JSON.stringify({changes,warnings:[]})+',scheduleDraftContext());return [...previewUI.preview.children].map(node=>node.textContent);})()');assert.equal(rows.length,3,'No redundant unchanged row');
+  assert.match(rows[0],language==='en'?/Example Dinner → Example Hotel/:/示例晚餐 → 示例酒店/);assert.match(rows[0],language==='en'?/Arrival 20:45 → 21:00/:/抵达 20:45 → 21:00/);assert.doesNotMatch(rows[0],/20:30|Departure|出发/,'Unchanged departure cannot mask arrival or add a redundant field');
+  assert.match(rows[1],language==='en'?/Example Hotel → Example Garden/:/示例酒店 → 示例花园/);assert.match(rows[1],language==='en'?/Departure 08:30 → 09:00/:/出发 08:30 → 09:00/);assert.doesNotMatch(rows[1],/08:40|Arrival|抵达/);
+  assert.match(rows[2],language==='en'?/Example Lunch/:/示例午餐/);assert.match(rows[2],language==='en'?/Duration 60 min → 45 min/:/时长 60分钟 → 45分钟/);assert.doesNotMatch(rows[2],/12:00|Start|开始/);assert.equal(h.posts.length,0);assert.deepEqual(h.errors,[]);
+ }finally{await h.close();}}
+});

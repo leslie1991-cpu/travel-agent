@@ -2547,10 +2547,23 @@ function nativeTimingDialog(title){
  const note=document.createElement('p');note.className='schedule-quick-status';note.setAttribute('role','status');const actions=document.createElement('div');actions.className='schedule-quick-actions';const cancel=document.createElement('button'),save=document.createElement('button');cancel.type='button';cancel.textContent=local('Cancel','取消');cancel.onclick=()=>dialog.close();save.type='submit';save.textContent=local('Save','保存');save.disabled=true;actions.append(cancel,save);body.append(preview,warnings,note);form.append(heading,body,actions);dialog.append(form);
  const viewport=window.visualViewport,fit=()=>{if(viewport){dialog.style.setProperty('--schedule-viewport-height',viewport.height+'px');dialog.style.setProperty('--schedule-viewport-top',viewport.offsetTop+'px');}};fit();viewport?.addEventListener('resize',fit);viewport?.addEventListener('scroll',fit);dialog.addEventListener('close',()=>{viewport?.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit);dialog.remove();},{once:true});document.body.append(dialog);dialog.showModal();heading.focus();return {dialog,form,heading,body,preview,warnings,list,note,save};
 }
+function nativeTimingChangeLabel(change,state){
+ const data=nativeScheduleContext(state)?.entry.data??state.base,record=scheduleDraftRecord(data,change.id);if(record)return text(record.title);
+ const route=data.sections.route?.[change.date]??data.sections.arrival?.[change.date],group=route?.journey?.find(group=>group.id===change.id);
+ if(group){const first=group.legs?.[0],last=group.legs?.at(-1);if(first&&last)return widgetHeading(text(first.from))+' → '+widgetHeading(text(last.to));if(text(group.title))return text(group.title);}
+ const meal=[route?.lunch,route?.dinner,...(route?.journey??[]).flatMap(group=>group.meals??[])].find(meal=>meal?.id===change.id);if(meal&&text(meal.title))return text(meal.title);
+ return ({meal:local('Meal','用餐'),journey:local('Journey · Route missing','交通 · 路线缺失'),'hotel-arrival':local('Hotel arrival · Route missing','抵达酒店 · 路线缺失')})[change.kind]??local('Visit','活动');
+}
 function renderNativeTimingPreview(ui,value,state){
  ui.preview.replaceChildren();ui.list.replaceChildren();
- const clock=part=>part.start??part.arrival??local('Missing','缺失');
- for(const change of value.changes){const li=document.createElement('li'),record=scheduleDraftRecord(state.base,change.id),label=record?text(record.title):({meal:local('Meal','用餐'),journey:local('Journey','交通'), 'hotel-arrival':local('Hotel arrival','抵达酒店')})[change.kind]??local('Visit','活动');li.textContent=label+' · '+clock(change.before)+' → '+clock(change.after)+(change.before.minutes!==change.after.minutes?' · '+(change.after.minutes??local('Missing','缺失'))+local(' min','分钟'):'');ui.preview.append(li);}
+ const clock=value=>value??local('Missing','缺失'),duration=value=>value===null?local('Missing','缺失'):value+local(' min','分钟');
+ for(const change of value.changes){
+  const fields=[];
+  if(change.before.start!==change.after.start)fields.push((['journey','hotel-arrival'].includes(change.kind)?local('Departure','出发'):local('Start','开始'))+' '+clock(change.before.start)+' → '+clock(change.after.start));
+  if(change.before.arrival!==change.after.arrival)fields.push(local('Arrival','抵达')+' '+clock(change.before.arrival)+' → '+clock(change.after.arrival));
+  if(change.before.minutes!==change.after.minutes)fields.push(local('Duration','时长')+' '+duration(change.before.minutes)+' → '+duration(change.after.minutes));
+  if(!fields.length)continue;const li=document.createElement('li');li.textContent=nativeTimingChangeLabel(change,state)+' · '+fields.join(' · ');ui.preview.append(li);
+ }
  const labels={planning_mode:['Planning estimate','规划估算'],unverified_opening_hours:['Opening availability unverified','开放情况尚未核实'],estimated_opening_hours:['Estimated opening hours','开放时间为估算'],short_lunch:['Shorter lunch allowance','午餐预留时间较短'],short_dinner:['Shorter dinner allowance','晚餐预留时间较短'],relaxed_lunch:['Time for a relaxed lunch','可安排悠闲午餐'],relaxed_dinner:['Time for a relaxed dinner','可安排悠闲晚餐'],unknown_travel_time:['Travel time missing','交通用时缺失'],estimated_travel_time:['Travel time estimated','交通用时为估算']};
  for(const warning of value.warnings){const li=document.createElement('li');li.textContent=local(...labels[warning.code]);ui.list.append(li);}ui.warnings.hidden=!ui.list.childElementCount;
 }
