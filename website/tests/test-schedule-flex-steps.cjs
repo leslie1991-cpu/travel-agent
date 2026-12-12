@@ -29,6 +29,19 @@ for(const mutate of [
 const missingOptional=clone(moved),target=missingOptional.find(row=>row[11]==='route '+other.date),targetRoute=JSON.parse(target[12]);targetRoute.walkingPlan.optionalSourceOrders=[];target[12]=JSON.stringify(targetRoute);assert.throws(()=>adapter.validate(moved,missingOptional),/immutable|source content/,'Optional estimate membership cannot be silently removed');
 assert.deepEqual(rows,frozen,'Binding preparation does not mutate the source');
 
+// A second supported date is still untouched by a first-date skip/restore.
+const twoSupported=clone(rows),untouchedEstimateRow=twoSupported.find(row=>row[11]==='estimatedSteps'),untouchedEstimates=JSON.parse(untouchedEstimateRow[12]);
+untouchedEstimates.perStopByDate[other.date]=[{sourceId:other.id,sourceOrder:2,steps:890,parallelGroup:'retained-other-branch'},{sourceOrder:2,steps:777}];untouchedEstimateRow[12]=JSON.stringify(untouchedEstimates);
+const untouchedRouteRow=twoSupported.find(row=>row[11]==='route '+other.date),untouchedRoute=JSON.parse(untouchedRouteRow[12]);untouchedRoute.walkingPlan={method:['Retained second-day advice','保留次日建议'],totalSteps:5432,optionalSourceOrders:[2,1]};untouchedRouteRow[12]=JSON.stringify(untouchedRoute);
+assert.equal(adapter.describe(twoSupported).protectedDates,undefined,'Both dates are supported for this regression');
+const twoSkipped=apply(twoSupported,[{id:first.id,kind:'skip'}]),twoRestored=apply(twoSkipped,[{id:first.id,kind:'restore'}]);
+for(const prepared of [twoSkipped,twoRestored]){
+ assert.equal(JSON.stringify(section(prepared).perStopByDate[other.date]),JSON.stringify(untouchedEstimates.perStopByDate[other.date]),'Untouched supported date preserves stale sourceId alias, order-only identity, array order and all estimate metadata exactly');
+ assert.deepEqual(source(prepared).sections.route[other.date].walkingPlan,untouchedRoute.walkingPlan,'Untouched optional orders and advice stay exact');
+ for(const field of ['byDate','baselineStopCountByDate','method'])assert.deepEqual(section(prepared)[field],untouchedEstimates[field]);
+ const changed=section(prepared).perStopByDate[first.date].find(entry=>entry.sourceId===first.id),currentDay=source(prepared).days.find(day=>day.date===first.date);assert.equal(changed.sourceOrder,currentDay.stops.findIndex(stop=>stop.id===first.id)+1,'Touched-date aliases still reconcile');assert.equal(changed.steps,1234);
+}
+
 // A bounded scope must not canonicalize stale aliases on retained read-only days.
 const scoped=clone(rows),scopedRuleRow=scoped.find(row=>row[11]==='itineraryRules'),scopedRules=JSON.parse(scopedRuleRow[12]);
 const supportedIds=new Set(source(scoped).days.find(day=>day.date===first.date).stops.map(stop=>stop.id));
