@@ -12,9 +12,9 @@ function fixture(){return {days:[{date,lodging:'Example Hotel — PREPAID',stops
  {id:'optional',category:'attraction',date,status:'on_site',name:pair('Garden'),notes:pair('Buy on site')},
  {id:'cancelled',category:'hotel',status:'cancelled',name:pair('Older booking'),notes:pair('Cancelled record')}
  ]}}};}
-const functions=['widgetHeading','bookingCategory','bookingStayPeriods','bookingWindowWaiting','bookingRecordState','bookingToday','compareBookingRecords','bookingModel','bookingStateLabel','bookingDate','bookingRequirementDetails','bookingStayCard','bookingRecordCard','bookingUi','captureBookingState','bookingSectionsMarkup','restoreBookingState'];
+const functions=['widgetHeading','bookingCategory','bookingStayPeriods','bookingWindowWaiting','bookingRecordState','bookingToday','compareBookingRecords','bookingModel','bookingStateLabel','bookingDate','bookingStayNote','bookingRequirementDetails','bookingStayCard','bookingRecordCard','bookingUi','captureBookingState','bookingSectionsMarkup','restoreBookingState'];
 const ctx=vm.createContext({Intl,Date,Map,Set,JSON,tripData:fixture(),trip:fixture().days,activeTrip:{key:'example'},localDate:'2098-12-01',document:{documentElement:{lang:'en'}},view:'bookings',panel:{querySelectorAll:()=>[]},
- local:(en,zh)=>ctx.document.documentElement.lang==='en'?en:zh,text:value=>Array.isArray(value)?ctx.document.documentElement.lang==='en'?value[0]:value[1]:value,
+ bilingual:(en,zh)=>ctx.local(en,zh||en),local:(en,zh)=>ctx.document.documentElement.lang==='en'?en:zh,text:value=>Array.isArray(value)?ctx.document.documentElement.lang==='en'?value[0]:value[1]:value,
  esc:value=>String(value??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;'),
  lineIcon:name=>'<i data-icon="'+name+'"></i>',formatTimes:v=>v,readableParagraph:v=>'<p>'+String(Array.isArray(v)?ctx.text(v):v??'')+'</p>',documentLink:(name,url)=>url?'<a href="'+url+'">'+name+'</a>':'',guideRestaurants:()=>'',
  flightCards:(d,n,extra)=>'<details class="flight-card"><summary>'+n+'</summary>'+extra+'</details>',
@@ -211,6 +211,42 @@ for(const lang of ['en','zh-Hans']){
  const ui={onlyAttention:false,initialized:false,openCategories:new Set(),details:new Map()};
  const category=ctx.bookingSectionsMarkup({records:[record],other:[],history:[],findings:[]},ui).split('data-booking-category="accommodation"')[1].split('</details></div></details>')[0];
  assert.equal((category.match(/data-icon="bed"/g)||[]).length,1,'Accommodation supplies one bed icon for its nested stays');
+}
+// Whole-clause dedup keeps the room, cancellation, access and supplier conditions.
+{
+ const savedStayFor=ctx.stayFor,savedTripData=ctx.tripData;
+ const first={date:'2099-01-01',lodging:'Example Hotel — PREPAID'},last={date:'2099-01-04',lodging:first.lodging};
+ const stay={checkIn:'14:00',checkOut:'12:00'};
+ ctx.tripData={sections:{stays:{},bookings:{}}};ctx.stayFor=()=>stay;
+ const record={kind:'hotel',period:{first,last},items:[]};
+ const examples=[
+  ['Two Superior Queen rooms, prepaid, 1–2 Jan. Check-in from 14:00, checkout by 12:00. No meals included. Free cancellation before 18:00 on 31 Dec, local time. Confirm elevator access with the hotel. Confirm13:45 luggage drop; check in only if a room is ready, standard check-in14:00.',
+   '两间高级大床房，已预付。14:00后入住，12:00前退房，不含餐。12月31日18:00前可免费取消；请与酒店确认电梯。确认13:45可寄存行李；有房再办理入住，标准入住14:00。'],
+  ['1–5 Jan · two Business Queen rooms prepaid via Trip.com. Check in from 14:00; check out by 12:00. Free cancellation before 18:00 on 31 Dec. High floor, near lift and adjacent rooms requested, subject to availability. Two 3GB/5-day mainland China eSIMs included.',
+   '两间商务大床房，已在Trip.com预付。14:00起入住，12:00前退房。12月31日18:00前可免费取消。已申请高楼层、近电梯及相邻房间，视供应而定。含两份中国大陆3GB／5天eSIM。'],
+  ['Two Cozy Queen rooms, four nights, prepaid. Two 3GB/5-day mainland China eSIMs included. Window, near lift and adjacent rooms requested, not guaranteed.',
+   '两间舒适大床房，四晚，已预付。含两份中国大陆3GB/5天eSIM。已申请有窗、近电梯及相邻房间，未保证。']
+ ];
+ const sourceBefore=JSON.stringify({record,stay,examples});
+ for(const lang of ['en','zh-Hans']){
+  ctx.document.documentElement.lang=lang;const language=lang==='en'?0:1;
+  const outputs=examples.map(note=>ctx.bookingStayNote(note[language],record));
+  assert.doesNotMatch(outputs.join(' '),/14:00|12:00|four nights|四晚|(?:^|[,， ])prepaid[,。.]|，已预付/,'Standalone displayed timing, payment and exact night facts render once');
+  for(const [index,expected]of [lang==='en'?['Superior Queen rooms','No meals included','Confirm elevator access','Confirm13:45 luggage drop','check in only if a room is ready']:['高级大床房','不含餐','确认电梯','13:45可寄存行李','有房再办理入住'],lang==='en'?['Business Queen rooms prepaid via Trip.com','18:00 on 31 Dec','High floor, near lift and adjacent rooms requested, subject to availability','Two 3GB/5-day mainland China eSIMs included']:['商务大床房','已在Trip.com预付','18:00前可免费取消','高楼层、近电梯及相邻房间，视供应而定','3GB／5天eSIM'],lang==='en'?['Cozy Queen rooms','3GB/5-day','Window, near lift and adjacent rooms requested, not guaranteed']:['舒适大床房','3GB/5天','有窗、近电梯及相邻房间，未保证']].entries())for(const fact of expected)assert.ok(outputs[index].includes(fact),'Retain '+fact);
+  assert.doesNotMatch(outputs.join(' '),/[,，;；][。.]|[,，;；]$/,'Removing final fact clauses leaves clean punctuation');
+  const uncertainty=lang==='en'?'Check-in from 15:00. Check-out by 11:00. Prepaid status is unconfirmed. Four nights requested. Check-in from 14:00 subject to availability.':'15:00起入住，11:00前退房。预付状态尚未确认。四晚待确认。14:00起入住须视供应而定。';
+  assert.equal(ctx.bookingStayNote(uncertainty,record),uncertainty,'Conflicting clocks, qualifiers and uncertain facts remain exact');
+  const known=lang==='en'?'Check-in from 14:00. Check-out by 12:00.':'14:00起入住，12:00前退房。';
+  delete stay.checkIn;delete stay.checkOut;assert.equal(ctx.bookingStayNote(known,record),known,'Absent displayed fields cannot hide notes');stay.checkIn='14:00';stay.checkOut='12:00';
+  const wrongNights=lang==='en'?'Three nights.':'三晚。';assert.equal(ctx.bookingStayNote(wrongNights,record),wrongNights,'A different duration is not discarded');
+  stay.cost={currency:'SGD',totalMinor:-1,travellers:4,nights:4};const payment=lang==='en'?'Prepaid.':'已预付。';assert.equal(ctx.bookingStayNote(payment,record),payment,'Invalid cost suppresses the shared payment line, so retain its note');delete stay.cost;
+  const unknownPayment={...record,period:{...record.period,first:{...first,lodging:'Example Hotel'}}};assert.equal(ctx.bookingStayNote(payment,unknownPayment),payment,'Unknown payment cannot establish duplication');
+  stay.bookingHotel=true;ctx.tripData.sections.bookings.hotel={checkIn:'1 Jan 2099 · from 15:00',checkInZh:'2099年1月1日 · 15:00起',checkOut:'5 Jan 2099 · by 11:00',checkOutZh:'2099年1月5日 · 11:00前'};
+  assert.equal(ctx.bookingStayNote(known,record),known,'Linked hotel timing overrides stay timing exactly as the shared widget does');delete stay.bookingHotel;
+  assert.equal(ctx.bookingStayNote(known,{kind:'requirement'}),known,'Unlinked requirements keep their notes');
+ }
+ assert.equal(JSON.stringify({record,stay,examples}),sourceBefore,'Rendering does not alter any source clause or standard field');
+ ctx.stayFor=savedStayFor;ctx.tripData=savedTripData;
 }
 assert.match(html,/\.booking-requirement-notes:empty\{display:none\}/,'Empty note wrapper leaves no separator or vertical gap');
 // Persist category, nested card, secondary and filter state across re-renders/trips.

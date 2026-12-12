@@ -1835,6 +1835,39 @@ function bookingStateLabel(state){
 function bookingDate(value){
  return value?new Intl.DateTimeFormat(local('en-GB','zh-CN'),{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value)):'';
 }
+function bookingStayNote(notes,record){
+ if(record.kind!=='hotel')return notes;
+ const stay=stayFor(record.period.first),hotel=stay.bookingHotel?tripData.sections.bookings?.hotel:stay;
+ const clock=key=>String(bilingual(hotel?.[key],hotel?.[key+'Zh'])??'').match(/\b(?:[01]?\d|2[0-3]):[0-5]\d(?:\s*[ap]m)?\b/i)?.[0];
+ const normalize=value=>{
+  const match=String(value??'').trim().match(/^(\d{1,2}):(\d{2})(?:\s*(am|pm))?$/i);
+  if(!match)return null;
+  let hour=Number(match[1]);if(match[3])hour=hour%12+(/pm/i.test(match[3])?12:0);
+  return hour<24&&Number(match[2])<60?hour*60+Number(match[2]):null;
+ };
+ const start=normalize(clock('checkIn')),end=normalize(clock('checkOut'));
+ const cost=stay.cost,paymentVisible=!cost||Intl.supportedValuesOf('currency').includes(cost.currency)&&Number.isSafeInteger(cost.totalMinor)&&cost.totalMinor>=0&&Number.isSafeInteger(cost.travellers)&&cost.travellers>0&&Number.isSafeInteger(cost.nights)&&cost.nights>0;
+ const prepaid=/\bPREPAID\b/i.test(record.period.first.lodging??'')&&paymentVisible;
+ const nights=Math.round((Date.parse(record.period.last.date)-Date.parse(record.period.first.date))/86400000)+1;
+ const numbers={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,'一':1,'两':2,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10};
+ const redundant=clause=>{
+  if(prepaid&&/^(?:prepaid|已预付|Itinerary explicitly states prepaid|行程注明已预付)$/i.test(clause))return true;
+  const count=clause.match(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) nights?$/i)??clause.match(/^(\d+|[一两二三四五六七八九十])晚$/);
+  if(count&&(numbers[count[1].toLowerCase()]??Number(count[1]))===nights)return true;
+  const checkIn=clause.match(/^(?:check[ -]?in from\s*|standard check[ -]?in\s*)(\d{1,2}:\d{2}(?:\s*[ap]m)?)$/i)??clause.match(/^(\d{1,2}:\d{2})(?:后|起)入住$/)??clause.match(/^标准入住(\d{1,2}:\d{2})$/);
+  if(checkIn&&start!==null&&normalize(checkIn[1])===start)return true;
+  const checkOut=clause.match(/^check[ -]?out by\s*(\d{1,2}:\d{2}(?:\s*[ap]m)?)$/i)??clause.match(/^(\d{1,2}:\d{2})前退房$/);
+  return Boolean(checkOut&&end!==null&&normalize(checkOut[1])===end);
+ };
+ // Remove only whole, independently punctuated facts. Mixed clauses, qualifiers,
+ // dates, channels and unknown/conflicting values keep their original wording.
+ return (String(notes??'').match(/[\s\S]*?(?:。|\.(?=\s|$)|$)/g)??[]).filter(Boolean).map(sentence=>{
+  const ending=sentence.match(/[。.]$/)?.[0]??'',body=ending?sentence.slice(0,-1):sentence;
+  const parts=body.split(/([,，;；])/),kept=[];
+  for(let index=0;index<parts.length;index+=2){const clause=parts[index].trim();if(clause&&!redundant(clause))kept.push({clause,separator:parts[index+1]??''});}
+  return kept.map((part,index)=>part.clause+(index===kept.length-1?ending:part.separator+(/[，；]/.test(part.separator)?'':' '))).join('');
+ }).filter(Boolean).join(local(' ',''));
+}
 function bookingRequirementDetails(item,record){
  const config=tripData.sections.bookingChecklist??{},linked=record.kind!=='requirement';
  const time=item.releaseTime?[formatTimes(item.releaseTime),item.releaseTimeZone].filter(Boolean).join(' '):'';
@@ -1848,15 +1881,11 @@ function bookingRequirementDetails(item,record){
  const payment=item.paymentStatus&&(!linked||['partial','unpaid'].includes(item.paymentStatus))?'<p>'+local('Payment','付款')+' · '+esc(text({paid:['Paid','已付款'],unpaid:['Unpaid','未付款'],partial:['Part paid','部分付款'],unknown:['Check status','核实状态'],not_required:['Not required','无需付款']}[item.paymentStatus]??['Check status','核实状态']))+'</p>':'';
  const existing=new Set((record.flight?.travellers??record.train?.travellers??[]).map(p=>p.ticket).filter(Boolean));
  const documents=(item.documents??[]).filter(doc=>!existing.has(doc.url)).map(doc=>doc.status==='missing'||!doc.url?'<span class="booking-document-missing">'+esc(text(doc.name))+' · '+local('Missing','缺失')+'</span>':documentLink(text(doc.name),doc.url)).join('');
- const notes=text(item.notes)??'';
- // Suppress only a complete, redundant payment sentence when the linked stay already records it.
- // Mixed notes, uncertainty, deadlines and all source content remain intact.
- const repeatedPayment=record.kind==='hotel'&&/\bPREPAID\b/i.test(record.period.first.lodging??'')&&
-  /^(?:Itinerary explicitly states prepaid[.]?|行程注明已预付[。]?)$/i.test(notes.trim());
+ const notes=record.kind==='hotel'?bookingStayNote(text(item.notes)??'',record):text(item.notes)??'';
  const actions=documentLink(local('Booking site','预订网站'),item.bookingUrl)+documentLink(local('Release rules','开售规则'),item.releaseSource)+documentLink(local('Release time','开售时间'),item.releaseTimeLookup)+documents;
  return '<div class="booking-requirement-notes" data-booking-requirement="'+esc(item.id)+'">'+
   (record.items.length>1?'<h4>'+esc(text(item.name))+'</h4>':'')+
-  people+opening+deadline+reference+payment+paymentDue+(repeatedPayment?'':readableParagraph(item.notes))+(actions?'<div class="doc-actions">'+actions+'</div>':'')+guideRestaurants(item.restaurantOptions)+'</div>';
+  people+opening+deadline+reference+payment+paymentDue+(notes?readableParagraph(notes):'')+(actions?'<div class="doc-actions">'+actions+'</div>':'')+guideRestaurants(item.restaurantOptions)+'</div>';
 }
 function bookingStayCard(record,extra){
  const {first,last}=record.period,stay=stayFor(first);
