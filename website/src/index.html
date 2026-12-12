@@ -3032,8 +3032,8 @@ function refreshSharedData(force=false,{refreshContent=true}={}){
     if(view==='expenses')track(()=>expenseController?.refreshShared?.());
    })]);
    await Promise.allSettled(tasks);
-   // An explicit force/content upgrade gets one stronger follow-up. Equal
-   // requests simply join; they cannot create an unbounded refresh queue.
+   // Stronger force/content flags each upgrade at most once. Equal requests
+   // simply join; even staggered upgrades cannot create an unbounded queue.
    if(!(state.force&&!runForce||state.content&&!runContent))return;
    runForce ||= state.force;runContent ||= state.content;
   }

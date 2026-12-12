@@ -21,6 +21,10 @@ function fixture(){
  const g=fixture(),slow=deferred();g.runtime.push(slow);const weak=g.c.refreshSharedData();await flush();assert.equal(g.c.refreshSharedData(true),weak);assert.equal(g.c.refreshSharedData(true),weak);slow.resolve();await weak;
  assert.deepEqual(g.calls.filter(v=>v[0]==='runtime').map(v=>v[2]),[false,true],'Repeated force requests create one stronger follow-up');
  const h=fixture(),wait=deferred();h.discovery.push(wait);const quiet=h.c.refreshSharedData(false,{refreshContent:false});assert.equal(h.c.refreshSharedData(),quiet);wait.resolve();await quiet;assert.equal(h.count('runtime'),1,'A content upgrade is preserved after a quiet ancillary refresh');
+ const split=fixture(),initial=deferred(),promoted=deferred();split.finance.push(initial,promoted);
+ const splitJob=split.c.refreshSharedData(false,{refreshContent:false});await flush();split.c.refreshSharedData(true,{refreshContent:false});initial.resolve();await flush();
+ split.c.refreshSharedData(true);promoted.resolve();await splitJob;
+ assert.equal(split.count('finance'),3,'Separate force/content promotions are bounded by the two monotonic flags');assert.equal(split.count('runtime'),1);
  const away=fixture(),pending=deferred();away.discovery.push(pending);const stale=away.c.refreshSharedData();await flush();away.c.activeTrip={key:'second'};pending.resolve();await stale;assert.equal(away.count('runtime'),0);assert.equal(away.count('quiz'),0,'Late old-trip discovery cannot refresh the new trip');
  const hidden=fixture();hidden.c.document.hidden=true;assert.equal(hidden.c.refreshSharedData(),undefined);assert.equal(hidden.calls.length,0);
  const fail=fixture(),broken=deferred();fail.runtime.push(broken);const attempt=fail.c.refreshSharedData();await flush();broken.reject(Error('offline'));await attempt;await fail.c.refreshSharedData();assert.equal(fail.count('runtime'),2,'A failed read releases the coordinator for reconnect');
