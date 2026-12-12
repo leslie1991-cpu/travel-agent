@@ -9,7 +9,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const entity=require('./entity-sheet-source.cjs'),reader=require('./workbook-normalized-reader.cjs');
-const planner=require('./entity-structural-schedule.cjs');
+const planner=require('./entity-structural-schedule.cjs'),flexible=require('./schedule-flex.cjs'),feed=require('./entity-table-feed.cjs');
 const tx=require('./entity-structural-transactions.cjs'),authority=require('./entity-schedule-authority.cjs');
 const {digest}=require('./itinerary-diff.cjs');
 const clone=structuredClone;
@@ -90,7 +90,13 @@ function prepareInternal(input,request,context,includeProjections){
  assert.ok(journal.actors.includes(context.actor),'Actor not authorized by retained scheduling history');
  assert.ok(!journal.records.some(record=>record.state==='prepared'),'Recover pending scheduling transaction first');
  assert.ok(!journal.records.some(record=>record.id===r.attempt),'Scheduling attempt already exists; reconcile its owner receipt');
- const envelope=physicalEnvelope(packet,context),model=r.v===1?planner.describeWithNoopValidation(envelope,r.operation,options):planner.describe(envelope,options);
+ const envelope=physicalEnvelope(packet,context);
+ // Reuse only this invocation's full, freshly validated physical compilation.
+ // Projected authorities retain the independent physical-envelope reader: an
+ // effective booking/Registry projection must never become planner input.
+ const unprojected=packet.registryAuthority===undefined&&packet.bookingAuthority===undefined;
+ const describeOwned=compilation=>flexible.factory(r.trip,options.publicFlightDetails,options.now,{storedAssetPaths:options.storedAssetPaths}).describe(compilation.rows);
+ const model=r.v===1?planner.describeWithNoopValidation(envelope,r.operation,options):unprojected?describeOwned(original):planner.describe(envelope,options);
  const stop=r.v===1?model.plan.find(stop=>stop.id===r.operation.id):null;
  const timeOperations=r.v===2?sameDayOperations(r,journal,model):null;
  if(r.v===1){assert.ok(stop,'Unknown scheduling identity');assert.ok(!stop.unscheduled,'Same-slot restore requires a retained timed slot');}
@@ -101,7 +107,7 @@ function prepareInternal(input,request,context,includeProjections){
   return finish({v:1,trip:r.trip,status:'unchanged',writesEnabled:false,before,after:before,packet,record:null});
  }
  const action=r.v===1?{kind:'apply',operations:[r.operation]}:r.action.kind==='undo'?r.action:{kind:'apply',operations:r.action.operations};
- const nativeRequest={v:1,trip:r.trip,attempt:r.attempt,before:model.sourceRevision,action};
+ const nativeRequest={v:1,trip:r.trip,attempt:r.attempt,before:r.v===2&&unprojected?feed.physicalSourceRevision(envelope,original.source):model.sourceRevision,action};
  const proposed=tx.prepare(envelope,nativeRequest,context.actor,journal.records,options);
  const record={...proposed.record,state:'committed'};
  // This state is prospective evidence only. No commit has happened. The native
@@ -115,6 +121,7 @@ function prepareInternal(input,request,context,includeProjections){
   assert.equal(new Set(items.map(item=>item.id)).size,items.length,'Duplicate retained scheduling identity');
   return items.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
  };
+ const compiled=entity.compile(next,{includePublicFlightDetails:options.publicFlightDetails,storedAssetPaths:options.storedAssetPaths});
  let preview;
  if(r.v===1)assert.deepEqual(slotsById(afterModel),slotsById(model.plan.map(item=>item.id===stop.id?{...item,skipped:wanted}:item)),'Skip/restore changed a retained slot');
  else{
@@ -124,11 +131,10 @@ function prepareInternal(input,request,context,includeProjections){
   // Independently recompute the canonical whole-source candidate. A matching
   // plan alone cannot authorize changed prose, routes, source or public content.
   planner.verify(envelope,proposed.planning,proposed.candidate,options);
-  const afterDescription=planner.describe(proposed.candidate,options);
+  const afterDescription=unprojected?describeOwned(compiled):planner.describe(proposed.candidate,options);
   assert.deepEqual(slotsById(afterDescription.plan),slotsById(expected),'Time candidate differs from exact permitted delta');
   preview={evidenceMode:afterDescription.evidenceMode,warnings:clone(afterDescription.warnings)};
  }
- const compiled=entity.compile(next,{includePublicFlightDetails:options.publicFlightDetails,storedAssetPaths:options.storedAssetPaths});
  for(const key of ['registryAuthority','bookingAuthority','bookingWorkbook','sharedProfiles','linkedFinance'])assert.deepEqual(next[key],packet[key],'Protected native authority changed');
  for(const key of ['bookings','finances','stays','bookingChecklist','quiz'])assert.deepEqual(compiled.source.sections[key],original.source.sections[key],'Protected effective content changed');
  assert.deepEqual(compiled.source.images,original.source.images,'Native media changed');

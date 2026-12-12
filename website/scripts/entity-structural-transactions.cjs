@@ -60,7 +60,10 @@ function inverse(before,after,ops){
  });
 }
 function prepare(envelope,request,actor,history=[],options={}){
- command(request);revision(actor);assert.equal(request.trip,envelope.trip);assert.equal(feed.read(envelope,options).sourceRevision,request.before,'Source changed; reload before saving');
+ command(request);revision(actor);assert.equal(request.trip,envelope.trip);
+ // planWithPlans independently validates this same exact before revision while
+ // loading its owned physical compilation. A preliminary feed read would
+ // compile it again without adding a different source or validation fence.
  let ops=request.action.operations;
  if(request.action.kind==='undo'){
   const original=history.find(r=>r.v===2&&r.id===request.action.transaction&&r.trip===request.trip&&r.state==='committed');assert.ok(original,'Committed structural Undo unavailable');validRecord(original);

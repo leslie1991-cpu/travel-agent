@@ -100,6 +100,17 @@ function equivalentPreparation(envelope,r,history=[],settings=options){
  assert.deepEqual(prepared.beforePlan,beforePlan);assert.deepEqual(prepared.afterPlan,afterPlan);assert.deepEqual(h.state.source,retained);
  assert.throws(()=>tx.prepare(h.state.source,{...r,before:'0'.repeat(64)},actor,[],{...options,model:bogus,beforePlan:model.plan,afterPlan:model.plan}),/Source changed/);
 }
+{
+ // The former preliminary feed validation and the planner's owned load check
+ // the identical source revision. Reintroduce it only as an independent
+ // baseline, proving byte parity and exactly one removed compilation.
+ const h=harness(),r=request(h,[move]),compile=reader.compile,retained=clone(h.state.source);
+ const measured=run=>{let calls=0;reader.compile=(...args)=>{calls++;return compile(...args);};try{return{value:run(),calls};}finally{reader.compile=compile;}};
+ const current=measured(()=>tx.prepare(h.state.source,r,actor,[],options)),old=measured(()=>{assert.equal(feed.read(h.state.source,options).sourceRevision,r.before);return tx.prepare(h.state.source,r,actor,[],options);});
+ assert.deepEqual(current.value,old.value);assert.equal(JSON.stringify(current.value),JSON.stringify(old.value));assert.equal(old.calls-current.calls,1);assert.equal(current.calls,2);assert.deepEqual(h.state.source,retained);
+ assert.throws(()=>tx.prepare(h.state.source,{...r,before:'0'.repeat(64)},actor,[],options),/Source changed/);
+ const invalid=clone(h.state.source);invalid.workbook='synthetic-wrong-workbook-123456';assert.throws(()=>tx.prepare(invalid,r,actor,[],options),/Registry workbook mapping/);
+}
 for(const operation of [move,{id:first.id,kind:'skip'}]){
  const h=harness(),r=request(h,[operation]),ack=tx.run(h.storage,r,actor,options);
  assert.equal(ack.status,'committed');assert.equal(h.state.commits,1);assert.equal(ack.currentRevision,feed.read(h.state.source,options).sourceRevision);

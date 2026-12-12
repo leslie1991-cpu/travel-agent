@@ -268,4 +268,21 @@ test('typed native time and Undo retain Registry booking authority and managed c
  const portable={...context,storedAssetPaths:Object.freeze(['/images/jp3/uji-osaka-banner.webp','/images/jp3/temple-1.webp','/images/jp3/kobe-1.webp','/images/jp3/kobe-2.webp'])};
  assert.throws(()=>adapter.prepare(native,timeRequest(native),portable),/Portable booking authority composition requires separate reviewed support/);
 });
+test('owned timing descriptions retain exact baseline bytes with seven physical compilations',()=>{
+ // Frozen585cca5 golden hashes include packet, journal/proof and both complete
+ // public projections. They are independent old-implementation outputs.
+ const sha=value=>require('node:crypto').createHash('sha256').update(JSON.stringify(value)).digest('hex'),entity=require('../scripts/entity-sheet-source.cjs');
+ const compile=reader.compile,nativeCompile=entity.compile,verify=planner.verify,describe=planner.describe;
+ const measured=(p,r)=>{const counts={physical:0,native:0,canonical:0,descriptions:0};reader.compile=(...args)=>{counts.physical++;return compile(...args);};entity.compile=(...args)=>{counts.native++;return nativeCompile(...args);};planner.verify=(...args)=>{counts.canonical++;return verify(...args);};planner.describe=(...args)=>{counts.descriptions++;return describe(...args);};try{return{result:adapter.prepareWithPublicProjection(p,r,{...context,compiled:{rows:[]},model:{plan:[]},beforePlan:[]}),counts};}finally{reader.compile=compile;entity.compile=nativeCompile;planner.verify=verify;planner.describe=describe;}};
+ const timing={v:2,trip:'example',attempt:'synthetic-owned-time-parity-0001',before:digest(packet),action:{kind:'time-batch',operations:[{id:first.id,kind:'time',date:first.date,start:'15:00',minutes:60}]}},time=measured(packet,timing);
+ assert.equal(sha(time.result),'c08570d456d09c5d121e5a14b527e7dd63894a8a349c1df6f7b467f049f2d4de');assert.deepEqual(time.counts,{physical:7,native:2,canonical:1,descriptions:0});
+ const undo=measured(time.result.proposal.packet,{v:2,trip:'example',attempt:'synthetic-owned-undo-parity-0001',before:digest(time.result.proposal.packet),action:{kind:'undo',transaction:timing.attempt}});
+ assert.equal(sha(undo.result),'ae305235b8b515e9456cbaa499c6a79a8e3ef005fc2fbeb380d3fb68cc184223');assert.deepEqual(undo.counts,time.counts);
+ const legacy=measured(packet,{v:1,trip:'example',attempt:'synthetic-owned-skip-parity-0001',before:digest(packet),operation:{id:first.id,kind:'skip'}});assert.equal(sha(legacy.result),'81c438b700ad59dd1ad8df8ad28a19d689b6719b34dd8959309cbca3d6925b73');assert.deepEqual(legacy.counts,{physical:5,native:2,canonical:0,descriptions:0});
+});
+test('owned reuse keeps projected authority fallback and rejects source context mismatches',()=>{
+ const describe=planner.describe;let calls=0;planner.describe=(...args)=>{calls++;return describe(...args);};try{adapter.prepareWithPublicProjection(typedPacket,{...timeRequest(typedPacket),attempt:'synthetic-projected-fallback-0001'},context);}finally{planner.describe=describe;}assert.equal(calls,2,'Effective projections retain both independent physical descriptions');
+ for(const mutate of [p=>{p.registryAuthority.route.workbook='synthetic-wrong-workbook-123456';},p=>{p.bookingAuthority.publicDigest='0'.repeat(64);},p=>{p.registryAuthority.sharedProfiles.Users[1][1]='Altered owner';}]){const bad=structuredClone(typedPacket);mutate(bad);assert.throws(()=>adapter.prepare(bad,timeRequest(bad),context));}
+ assert.throws(()=>adapter.prepare(packet,timeRequest(packet),{...context,workbook:'synthetic-wrong-workbook-123456'}),/Registry workbook mapping/,'The retained planner still validates Registry/source routing before proposing');
+});
 console.log(`${count} native packet scheduling proof journeys passed (no writer/activation).`);

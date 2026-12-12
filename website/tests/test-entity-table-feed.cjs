@@ -6,6 +6,12 @@ const rows=(()=>{const value=tripRows(0),art=value.find(r=>r[24]==='example-art'
 const registryTrips=[registry.headers,['EX','Example','示例','2099-01-01','2099-01-03','Upcoming','Sheet linked',bookId,'','example','🇯🇵','Asia/Tokyo','','trip']],sharedProfiles={Users:[profiles.headers.Users],'Profile media':[profiles.headers['Profile media']]},finance=JSON.parse(rows.find(row=>row[11]==='finances')[12]);
 const now=Date.parse('2026-12-03T10:00:02Z'),options={now,publicFlightDetails:true};
 const first={v:2,sourceFormat:feed.format,trip:'example',workbook:bookId,retrievedAt:'2026-12-03T10:00:00Z',manifestDigest:digest(prepared.manifest),manifestTable,tabs:prepared.tables,registryTrips,sharedProfiles,linkedFinance:finance},second={...clone(first),retrievedAt:'2026-12-03T10:00:01Z'},baseline=feed.read(first,options),candidate=feed.prepare(first,second,baseline,options);
+// Digest composition shares exactly the ordinary feed source descriptor, but
+// cannot certify a supplied model or replace the independently validated read.
+assert.equal(feed.physicalSourceRevision(first,baseline.source.tripSource.trips.example),baseline.sourceRevision);
+const invented=clone(baseline.source.tripSource.trips.example);invented.days[0].title='Unvalidated caller model';const forgedIdentity=feed.physicalSourceRevision(first,invented);assert.notEqual(forgedIdentity,baseline.sourceRevision);assert.equal(feed.read(first,options).sourceRevision,baseline.sourceRevision);
+assert.throws(()=>feed.physicalSourceRevision({...first,registryAuthority:{}},baseline.source.tripSource.trips.example),/unprojected/);
+assert.throws(()=>feed.physicalSourceRevision({...first,bookingAuthority:{}},baseline.source.tripSource.trips.example),/unprojected/);
 // Count real full compiles, with fixed ambient time only for deterministic tests.
 function countedPrepare(a,b,base=baseline,settings=options,clock=()=>settings.now){
  const original=reader.compile,oldClock=Date.now;let count=0;
