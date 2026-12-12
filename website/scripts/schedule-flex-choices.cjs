@@ -22,6 +22,7 @@ function choices(rows,trip,id,minutes,{now=Date.now(),publicFlightDetails=false,
  assert.ok(rule&&original&&!kernel.contained(state.rules).has(id)&&!['fixed','transfer'].includes(rule.kind),'Fixed arrangement or unprepared stop is read-only');
  assert.ok(Number.isSafeInteger(minutes)&&minutes>0&&minutes<1440,'Enter a positive whole-minute duration');
  const validateCandidate=kernel.validator(state.rules,now);
+ let validateUnknownArrival;
  const warnings=new Map(state.warnings.map(warning=>[JSON.stringify(warning),warning]));
  const dates=state.rules.days.filter(day=>rule.kind==='flexible'||day.date===original.date).map(day=>{
   const windows=rule.windows.filter(window=>window.date===day.date),times=[];
@@ -41,15 +42,23 @@ function choices(rows,trip,id,minutes,{now=Date.now(),publicFlightDetails=false,
     const groups=flexible.journeys(plan,state.rules,state.templates,{separateDinners:state.separateDinners,fixedParts:state.fixedParts,journeyMeals:state.journeyMeals});
     // Missing unknown links may legitimately omit a travel widget in planning
     // mode, but Apply still requires each lodging day to render its endpoint.
+    let needsFullApply=false;
     for(const day of state.imported.days.filter(day=>state.scope.supportedDates.includes(day.date))){
      const rendered=groups.get(day.date)??[];assert.ok(rendered.length,'Missing rendered journey');
      if(!day.lodging)continue;
      const lanes=[...new Set(plan.filter(stop=>stop.date===day.date&&!stop.skipped&&!stop.unscheduled).map(stop=>state.rules.stops.find(rule=>rule.id===stop.id).parallelGroup).filter(Boolean))];
      for(const lane of lanes.length?lanes:[null]){
       const end=rendered.filter(group=>group.placement==='end'&&(!group.parallelGroup||group.parallelGroup===lane)).at(-1);
-      assert.ok(end&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(end.suggestedArrival??''),'Missing hotel return');
+      assert.ok(end,'Missing hotel return');
+      if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(end.suggestedArrival??'')){
+       assert.ok(kernel.planning(state.rules)&&end.suggestedArrival===undefined,'Missing hotel return');
+       needsFullApply=true;
+      }
      }
     }
+    // An untimed return needs the actual adjusted-route schema and preservation
+    // checks, including its retained bilingual note. Preparing never writes.
+    if(needsFullApply)(validateUnknownArrival??=flexible.factory(trip,publicFlightDetails,now,{storedAssetPaths}).choiceValidator(rows))([{id,kind:'time',date:day.date,start:stop.start,minutes}]);
     candidateWarnings.forEach(warning=>warnings.set(JSON.stringify(warning),warning));
     times.push(stop.start);
    }catch(error){if(error.code!=='ERR_ASSERTION')throw error;}

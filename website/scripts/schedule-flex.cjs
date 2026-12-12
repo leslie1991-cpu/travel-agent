@@ -32,7 +32,20 @@ function withoutOptionalBindings(value){
  return value;
 }
 function preservationSource(state){
- const source=copy(state.source);for(const trip of Object.values(source.trips))for(const route of Object.values(trip.sections.route??{}))withoutOptionalBindings(route);return source;
+ const source=copy(state.source);
+ for(const trip of Object.values(source.trips))for(const [date,route]of Object.entries(trip.sections.route??{})){
+  withoutOptionalBindings(route);
+  const rules=trip.sections.itineraryRules?.scheduling;if(!kernel.planning(rules))continue;
+  const day=rules.days.find(day=>day.date===date);
+  for(const group of route.journey??[]){
+   if(group.placement!=='end'||group.suggestedArrival===undefined)continue;
+   const template=trip.sections.itineraryRules.schedulingRoutes?.find(item=>item.date===date&&item.journey.id===group.id),path=template&&require('./schedule-routes.cjs').path(template),link=path&&rules.links.find(link=>link.date===date&&link.from===path.at(-2)&&link.to===path.at(-1));
+   // A changed path may invalidate this displayed estimate. Its exact original
+   // clock and path must remain in the immutable prepared source catalog.
+   if(template?.to===day?.endPoint&&link?.certainty==='unknown'&&link.minutes===null&&template.sourceTiming?.suggestedArrival===group.suggestedArrival&&digest(require('./schedule-routes.cjs').content(group))===digest(require('./schedule-routes.cjs').content(template.journey)))delete group.suggestedArrival;
+  }
+ }
+ return source;
 }
 function load(rows,trip,policy,now,{storedAssetPaths}={}){
  const imported=importTrip(rows,trip,{storedAssetPaths}),source={trips:{[trip]:imported}};
@@ -127,8 +140,11 @@ function semantic(state){
   stops:state.records.filter(record=>!record.separateDinner).map(record=>({id:record.id,origin:record.origin,raw:record.splitPart||record.journeyMeal?[]:stopColumns.filter(column=>![6,28].includes(column)).map(column=>literal(record.row,column)),overlay:overlayCore(record.overlay)})).sort((a,b)=>a.id.localeCompare(b.id))};
 }
 function factory(trip,policy=false,now=Date.now(),{storedAssetPaths}={}){
+ return createAdapter(null);
+ function createAdapter(choicesBaseline){
+ const baseline=rows=>choicesBaseline?.rows===rows?choicesBaseline.state:null;
  function validate(before,after){
-  const old=load(before,trip,policy,now,{storedAssetPaths}),next=load(after,trip,policy,now,{storedAssetPaths});
+  const old=baseline(before)??load(before,trip,policy,now,{storedAssetPaths}),next=load(after,trip,policy,now,{storedAssetPaths});
   scopeTools.assertImmutable(before,old.imported,after,next.imported,old.scope);
   assert.equal(digest(semantic(old)),digest(semantic(next)),'Flexible scheduling changed immutable itinerary or source content');
   for(const stop of old.plan){const current=next.plan.find(item=>item.id===stop.id),kind=old.rules.stops.find(rule=>rule.id===stop.id).kind;
@@ -138,10 +154,10 @@ function factory(trip,policy=false,now=Date.now(),{storedAssetPaths}={}){
   }
   enforcePreservation(compareItineraries(preservationSource(old),preservationSource(next)));
  }
- return {describe(rows){const state=load(rows,trip,policy,now,{storedAssetPaths});return {v:1,mode:'flexible',evidenceMode:kernel.planning(state.rules)?'planning':'verified',sourceRevision:digest(rows),...(state.scope.scoped?{supportedDates:state.scope.supportedDates,protectedDates:state.scope.protectedDates}:{}),plan:state.plan,warnings:state.warnings,
+ const adapter={describe(rows){const state=load(rows,trip,policy,now,{storedAssetPaths});return {v:1,mode:'flexible',evidenceMode:kernel.planning(state.rules)?'planning':'verified',sourceRevision:digest(rows),...(state.scope.scoped?{supportedDates:state.scope.supportedDates,protectedDates:state.scope.protectedDates}:{}),plan:state.plan,warnings:state.warnings,
   stops:state.records.map(record=>{const rule=state.rules.stops.find(rule=>rule.id===record.id);return {id:record.id,date:record.date,originDate:record.origin,title:record.separateDinner?['Dinner','晚餐']:Array.isArray(record.overlay.title)?record.overlay.title:typeof record.overlay.title==='string'?[record.overlay.title,record.overlay.title]:[record.row[7],record.row[20]],kind:rule.kind,canEdit:!['fixed','transfer'].includes(rule.kind)&&!kernel.contained(state.rules).has(record.id),minimumMinutes:rule.minimumMinutes,mealException:rule.mealException,windows:rule.windows};}),fixed:state.rules.stops.filter(rule=>['fixed','transfer'].includes(rule.kind)).map(rule=>rule.id)};},
   prepare(rows,operations){
-   const state=load(rows,trip,policy,now,{storedAssetPaths});scopeTools.assertOperations(state.scope,operations);
+   const retained=baseline(rows),state=retained?{...copy({...retained,days:undefined}),days:new Map([...retained.days].map(([date,value])=>[date,copy(value)]))}:load(rows,trip,policy,now,{storedAssetPaths});scopeTools.assertOperations(state.scope,operations);
    const result=kernel.prepare(state.plan,state.rules,{v:1,before:digest({plan:state.plan,rules:state.rules}),operations},now),next=copy(rows);
    const groups=journeys(result.plan,state.rules,state.templates,{separateDinners:state.separateDinners,fixedParts:state.fixedParts,journeyMeals:state.journeyMeals}),ordered=[];
    const beforeTargets=new Map(state.imported.days.flatMap(day=>day.stops.map((stop,index)=>[stop.id,{date:day.date,order:index+1}])));
@@ -199,7 +215,14 @@ function factory(trip,policy=false,now=Date.now(),{storedAssetPaths}={}){
    validate(rows,next);
    const writes=[];for(let r=0;r<rows.length;r++)for(let c=0;c<Math.max(rows[r].length,next[r].length);c++)if(digest(rows[r][c]??'')!==digest(next[r][c]??''))writes.push({row:r,column:c,before:rows[r][c]??'',value:next[r][c]??''});
    return {writes};
+  },choiceValidator(rows){
+   // Owned only by one choices request. Callers cannot mutate the retained
+   // source, and every candidate still loads and validates its complete result.
+   const ownedRows=copy(rows),ownedAdapter=createAdapter({rows:ownedRows,state:load(ownedRows,trip,policy,now,{storedAssetPaths})});
+   return operations=>ownedAdapter.prepare(ownedRows,operations);
   },validate,validateUndo(before,after){validate(before,after);}
  };
+ return adapter;
+ }
 }
 module.exports={factory,journeys,core,readState:load,preservationSource};
