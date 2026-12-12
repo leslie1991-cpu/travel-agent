@@ -13,6 +13,25 @@ function source(label='original',key=trip){
  return JSON.parse(JSON.stringify({sourceFormat:'normalized-entity-tables-v1',manifest,tables,sharedProfiles:null,linkedFinance:JSON.parse(rows.find(r=>r[11]==='finances')[12])}));
 }
 function payload(label='original',key=trip,extra={}){const packet=source(label,key);return storeModule.prepare(packet,{trip:key,provenance:{v:1,trip:key,capturedAt:'2026-12-10T14:00:00.000Z',sourceBinding:{workbook:'synthetic-workbook',manifestDigest:digest(packet.manifest)},evidenceDigest:digest('synthetic evidence'),reviewDigest:digest('synthetic review'),...extra},includePublicFlightDetails:true});}
+const wireBase={revision:0,version:'11111111-1111-4111-8111-111111111111',publicDigest:digest('synthetic public before')};
+const timeOperation={id:'stop-0-0',kind:'time',date:'2099-01-01',start:'15:00',minutes:60};
+const timeCommand=()=>({v:2,trip,attempt:'synthetic-time-schedule-000001',base:copy(wireBase),action:{kind:'time-batch',operations:[copy(timeOperation)]}});
+function schedulingPayload(packet,command,extra={}){
+ return storeModule.prepare(packet,{trip,provenance:{v:1,trip,capturedAt:'2026-12-10T14:00:00.000Z',sourceBinding:{workbook:'synthetic-workbook',manifestDigest:digest(packet.manifest)},schedule:{v:1,actor:'a'.repeat(64),requestDigest:digest(command),command},...extra},includePublicFlightDetails:true});
+}
+function retainedTimePackets(){
+ // Existing pure structural planner, not a native HTTP writer or cf12 import.
+ const base=require('./fixtures/entity-schedule.cjs').fixture().e,rows=require('./test-schedule-flex.cjs').fixture(),families=reader.defaultFamilies(),compact=require('../scripts/workbook-compact.cjs'),tx=require('../scripts/entity-structural-transactions.cjs'),authority=require('../scripts/entity-schedule-authority.cjs'),now=Date.parse('2026-12-04T01:00:00Z');
+ const stages=Object.fromEntries(Object.keys(reader.readManifest(base.manifestTable).families).map(name=>[name,families[name].prepare(rows,trip)])),prepared=reader.prepare(rows,trip,stages),packed=compact.pack(prepared.tables),manifest={...prepared.manifest,physical:packed.physical};
+ const initial={sourceFormat:base.sourceFormat,manifest,tables:prepared.tables,sharedProfiles:base.sharedProfiles,linkedFinance:base.linkedFinance},actor='a'.repeat(64),root=digest(manifest);
+ const envelope=p=>({...base,manifestDigest:digest(p.manifest),manifestTable:reader.manifestTable(p.manifest),tabs:p.tables});
+ function apply(packet,attempt,action){
+  const e=envelope(packet),before=require('../scripts/entity-table-feed.cjs').read(e,{publicFlightDetails:true}).sourceRevision,history=packet.scheduling?.records??[],result=tx.prepare(e,{v:1,trip,attempt,before,action},actor,history,{now,publicFlightDetails:true}),manifest=reader.readManifest(result.candidate.manifestTable),record={...result.record,state:'committed'};
+  return {...packet,manifest,tables:result.candidate.tabs,scheduling:authority.packet(root,manifest,[...history,record],trip,[actor])};
+ }
+ const forward=apply(initial,'synthetic-time-schedule-000001',{kind:'apply',operations:[copy(timeOperation)]}),undo=apply(forward,'synthetic-time-schedule-000002',{kind:'undo',transaction:'synthetic-time-schedule-000001'});
+ return {initial,forward,undo};
+}
 const expected=s=>({revision:s.revision,digest:s.digest});
 const count=(db,name)=>Number(db.sqlite.prepare('SELECT COUNT(*) AS n FROM '+name).get().n);
 let passed=0;
@@ -156,6 +175,50 @@ let passed=0;
  await test('malformed mutable duplicate or incomplete asset capabilities reject before database writes',async(_s,db)=>{
   for(const storedAssetPaths of [[],Object.freeze(['/images/jp3/temple-1.webp','/images/jp3/temple-1.webp']),Object.freeze(['../private.webp']),Object.freeze([null])])assert.throws(()=>storeModule.createTripSourceStore(db,{storedAssetPaths}));
   const s=storeModule.createTripSourceStore(db,{storedAssetPaths:Object.freeze([])});await assert.rejects(s.commit(trip,null,payload(),{operationId:op(1)}),/trip_source_invalid/);assert.equal(db.batches.length,0);
+ });
+ await test('historical v1 scheduling provenance retains baseline exact bytes and digests',async(s,db)=>{
+  const packet=source(),command={v:1,trip,attempt:'synthetic-legacy-schedule-000001',base:copy(wireBase),operation:{id:'stop-0-0',kind:'skip'}},p=schedulingPayload(packet,command);
+  // Pins captured from unmodified base 6d2899a before this parser extension.
+  assert.equal(p.digest,'ee95217984d6b7b71d100253d34dc80fa9dbdf0bdb27f03ecc62ab5bf52a6c00');assert.equal(p.digests.provenance,'9bff76c36e7a33441c43691a404cd6bf408f7e66d3721076db9e33a59cd72794');
+  const bytes=JSON.stringify(p);assert.equal(Buffer.byteLength(bytes),76829);assert.equal(createHash('sha256').update(bytes).digest('hex'),'d64f909368f776096a0d13af7d43091683cb4848b2ab8200964ac62390027c5d');
+  const saved=await s.commit(trip,null,p,{operationId:op('legacy-scheduling')}),n=db.batches.length;
+  assert.equal(JSON.stringify((await s.loadVersion(trip,saved.version)).payload),bytes);assert.deepEqual((await s.load(trip)).payload,p);assert.equal((await s.commit(trip,null,p,{operationId:op('legacy-scheduling')})).replayed,true);assert.equal(db.batches.length,n);
+ });
+ await test('strict v2 time and retained Undo provenance survive exact packet load reload and retry',async(s,db)=>{
+  const packets=retainedTimePackets(),original=copy(packets),proof={v:1,trip,capturedAt:'2026-12-10T14:00:00.000Z',sourceBinding:{workbook:'synthetic-workbook',manifestDigest:digest(packets.initial.manifest)},evidenceDigest:digest('synthetic evidence'),reviewDigest:digest('synthetic review')};
+  let head=await s.commit(trip,null,storeModule.prepare(packets.initial,{trip,provenance:proof,includePublicFlightDetails:true}),{operationId:op('scheduled-baseline')});const saved=[head];
+  for(const [packet,command]of [[packets.forward,timeCommand()],[packets.undo,{...timeCommand(),attempt:'synthetic-time-schedule-000002',action:{kind:'undo',transaction:'synthetic-time-schedule-000001'}}]]){
+   command.base={revision:head.revision,version:head.version,publicDigest:head.payload.digests.public};const p=schedulingPayload(packet,command,{scheduleIntake:{v:1,requestDigest:digest('synthetic internal request')}}),frozen=copy(p),id=op(command.attempt),wanted=expected(head);
+   head=await s.commit(trip,wanted,p,{operationId:id});saved.push(head);const loaded=await s.load(trip),n=db.batches.length;
+   assert.deepEqual(loaded.payload,p);assert.deepEqual(storeModule.verify(loaded.payload,trip),p);assert.deepEqual(p,frozen);assert.deepEqual(loaded.payload.provenance.schedule.command,command);assert.equal(loaded.payload.provenance.schedule.v,1);assert.equal(loaded.payload.digests.provenance,digest(p.provenance));assert.equal(loaded.payload.digests.packet,digest(packet));
+   assert.deepEqual(storeModule.projectPublic(loaded.payload,trip),entity.compile(packet).public);assert.equal((await s.commit(trip,wanted,p,{operationId:id})).version,head.version);assert.equal(db.batches.length,n);
+   const privateWire=JSON.stringify(loaded.payload.provenance),publicWire=JSON.stringify(storeModule.projectPublic(loaded.payload,trip));assert.ok(privateWire.includes(command.attempt));assert.ok(!publicWire.includes(command.attempt));
+  }
+  for(const item of saved)assert.deepEqual((await s.loadVersion(trip,item.version)).payload,item.payload);assert.deepEqual(packets,original);assert.equal(count(db,'trip_source_versions'),3);
+ });
+ await test('v2 provenance syntax rejects read actions private input malformed time dates kinds and bounds before DB access',async(s,db)=>{
+  const packet=source(),valid=timeCommand();
+  const mutations=[
+   c=>({...c,v:3}),c=>({...c,trip:'another'}),c=>({...c,attempt:'short'}),c=>({...c,before:'0'.repeat(64)}),c=>({...c,operation:{id:'stop-0-0',kind:'skip'}}),c=>({...c,inverse:[]}),c=>({...c,packet}),c=>({...c,actor:'a'.repeat(64)}),
+   c=>({...c,base:{...c.base,extra:true}}),c=>({...c,base:{...c.base,revision:-1}}),c=>({...c,base:{...c.base,version:'bad'}}),c=>({...c,base:{...c.base,publicDigest:'bad'}}),
+   ...['choices','preview','preview-undo','apply','skip'].map(kind=>c=>({...c,action:{...c.action,kind}})),
+   c=>({...c,action:{...c.action,inverse:[]}}),c=>({...c,action:{kind:'time-batch',operations:[]}}),c=>({...c,action:{kind:'time-batch',operations:Array.from({length:17},(_,i)=>({...timeOperation,id:'stop-'+i}))}}),
+   c=>({...c,action:{kind:'time-batch',operations:[timeOperation,timeOperation]}}),c=>({...c,action:{kind:'time-batch',operations:[timeOperation,{...timeOperation,id:'second',date:'2099-01-02'}]}}),
+   ...[{kind:'restore'},{kind:'skip'},{date:'2099-02-30'},{date:'not-a-date'},{date:20990101},{start:'24:00'},{start:'9:00'},{minutes:0},{minutes:1440},{minutes:1.5},{id:'constructor'},{inverse:[]}].map(fields=>c=>({...c,action:{kind:'time-batch',operations:[{...timeOperation,...fields}]}})),
+   c=>({...c,action:{kind:'undo',transaction:'short'}}),c=>({...c,action:{kind:'undo',transaction:'x'.repeat(81)}}),c=>({...c,action:{kind:'undo',transaction:'synthetic-time-schedule-000001',inverse:[]}})
+  ];
+  for(const mutate of mutations)assert.throws(()=>schedulingPayload(packet,mutate(copy(valid))),/trip_source_invalid/);
+  const max=timeCommand();max.action.operations=Array.from({length:16},(_,i)=>({...timeOperation,id:'stop-'+i}));assert.deepEqual(schedulingPayload(packet,max).provenance.schedule.command,max,'Syntax retention does not claim these IDs or operations are authorized');
+  const good=schedulingPayload(packet,valid);good.provenance.schedule.command.action.operations[0].start='16:00';await assert.rejects(s.commit(trip,null,good,{operationId:op('changed-provenance')}),/trip_source_invalid/);
+  assert.equal(db.queries.length,0);assert.equal(db.batches.length,0);
+ });
+ await test('v2 retention preserves source policy journal integrity provenance exclusions and accessor rejection',async(s,db)=>{
+  const {forward}=retainedTimePackets(),command=timeCommand(),p=schedulingPayload(forward,command);
+  for(const extra of [{evidenceDigest:digest('forbidden')},{reviewDigest:digest('forbidden')},{ownerIntake:{v:1,requestDigest:digest('forbidden')}}])assert.throws(()=>schedulingPayload(forward,command,extra),/trip_source_invalid/);
+  for(const mutate of [p=>p.provenance.schedule.requestDigest='0'.repeat(64),p=>p.provenance.schedule.actor='invalid',p=>p.policy.includePublicFlightDetails=false,p=>p.packet.scheduling.records[0].inverse[0].start='01:00']){const bad=copy(p);mutate(bad);await assert.rejects(s.commit(trip,null,bad,{operationId:op('bad-v2')}),/trip_source_invalid/);}
+  const corrupt=copy(forward);corrupt.scheduling.records[0].inverse[0].start='01:00';assert.throws(()=>schedulingPayload(corrupt,command),/trip_source_invalid/,'A syntactically valid v2 command cannot validate corrupt retained history');
+  let invoked=false;const proof=copy(p.provenance);Object.defineProperty(proof.schedule.command.action.operations[0],'start',{enumerable:true,get(){invoked=true;return '15:00';}});assert.throws(()=>storeModule.prepare(forward,{trip,provenance:proof,includePublicFlightDetails:true}),/trip_source_invalid/);assert.equal(invoked,false);
+  assert.equal(db.queries.length,0);assert.equal(db.batches.length,0);
  });
  console.log(JSON.stringify({suite:'trip-source-store',passed,syntheticOnly:true,inactive:true,network:false,remoteWrites:false}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

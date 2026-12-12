@@ -66,9 +66,29 @@ function provenance(v,trip,packet){
   // owner review. Never mint evidence/review hashes to impersonate that path.
   check(!Object.hasOwn(v,'evidenceDigest')&&!Object.hasOwn(v,'reviewDigest')&&!Object.hasOwn(v,'ownerIntake'));
   const s=v.schedule;exact(s,['v','actor','requestDigest','command']);check(s.v===1&&hex(s.actor)&&hex(s.requestDigest));
-  const c=s.command;exact(c,['v','trip','attempt','base','operation']);check(c.v===1&&c.trip===trip&&typeof c.attempt==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(c.attempt));
-  exact(c.base,['revision','version','publicDigest']);check(rev(c.base.revision)&&uuid(c.base.version)&&hex(c.base.publicDigest));
-  exact(c.operation,['id','kind']);check(slug(c.operation.id)&&['skip','restore'].includes(c.operation.kind));
+  const c=s.command;
+  if(c?.v===2){
+   // Persistence syntax only. No transport or permission is enabled here;
+   // the trusted planner/writer still owns constraints, history and commit.
+   exact(c,['v','trip','attempt','base','action']);check(c.trip===trip&&typeof c.attempt==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(c.attempt));
+   exact(c.base,['revision','version','publicDigest']);check(rev(c.base.revision)&&uuid(c.base.version)&&hex(c.base.publicDigest));
+   if(c.action?.kind==='undo'){
+    exact(c.action,['kind','transaction']);check(typeof c.action.transaction==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(c.action.transaction));
+   }else{
+    exact(c.action,['kind','operations']);check(c.action.kind==='time-batch');const operations=c.action.operations;
+    check(Array.isArray(operations)&&operations.length>0&&operations.length<=16);const ids=new Set();let date;
+    for(const item of operations){
+     exact(item,['id','kind','date','start','minutes']);check(slug(item.id)&&!ids.has(item.id)&&item.kind==='time');ids.add(item.id);
+     check(typeof item.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(item.date)&&Number.isFinite(Date.parse(item.date))&&new Date(item.date).toISOString().slice(0,10)===item.date);
+     check(date===undefined||date===item.date);date=item.date;
+     check(typeof item.start==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item.start)&&Number.isSafeInteger(item.minutes)&&item.minutes>0&&item.minutes<1440);
+    }
+   }
+  }else{
+   exact(c,['v','trip','attempt','base','operation']);check(c.v===1&&c.trip===trip&&typeof c.attempt==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(c.attempt));
+   exact(c.base,['revision','version','publicDigest']);check(rev(c.base.revision)&&uuid(c.base.version)&&hex(c.base.publicDigest));
+   exact(c.operation,['id','kind']);check(slug(c.operation.id)&&['skip','restore'].includes(c.operation.kind));
+  }
   check(s.requestDigest===digest(c));
   if(Object.hasOwn(v,'scheduleIntake')){exact(v.scheduleIntake,['v','requestDigest']);check(v.scheduleIntake.v===1&&hex(v.scheduleIntake.requestDigest));}
  }else check(hex(v.evidenceDigest)&&hex(v.reviewDigest));
