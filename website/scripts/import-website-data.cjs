@@ -587,7 +587,7 @@ function renderPages(data, template, { appReleaseVersion } = {}) {
   // The branded web release is maintained separately from build/source identities.
   const { root, output } = localFilesystemPaths();
   // Local metadata must not become a dependency of the portable Apps Script bundle.
-  appReleaseVersion ??= read(path.join(root, 'app-release.json')).version;
+  if (appReleaseVersion === undefined) appReleaseVersion = read(path.join(root, 'app-release.json')).version;
   assert.match(appReleaseVersion, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/, 'Invalid app release version');
   template = template.replace('<!--APP_RELEASE_VERSION-->', () => escapeHtml(appReleaseVersion));
   template = inlineExpenseScripts(template);
