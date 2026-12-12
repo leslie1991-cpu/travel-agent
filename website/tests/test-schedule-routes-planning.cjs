@@ -107,7 +107,7 @@ assert.deepEqual(retainedOptions.slice().sort(routes.orderFor({v:1})).map(stop=>
  assert.deepEqual(blank,retainedBlank,'Blank map validation preserves the exact original source field');
  const blankTemplates=rules.schedulingRoutes.map(t=>t===inbound?blank:t),blankGroup=routes.journeys(plan,prepared,blankTemplates).get(day.date).find(g=>g.id===blank.journey.id);
  assert.equal(Object.hasOwn(blankGroup.legs[0],'map'),true);assert.equal(blankGroup.legs[0].map,'','Route reconstruction retains the blank map without inventing a URL');
- for(const bad of [' ','\t','not-a-url','http://www.google.com/maps',null,7,[]]){
+ for(const bad of [' ','\t','not-a-url','http://www.google.com/maps',null,7,[],['https://www.google.com/maps']]){
   const value=structuredClone(blank);value.journey.legs[0].map=bad;
   assert.throws(()=>routes.validate([value],{rules:prepared}),'Malformed nonempty maps stay invalid');
  }
