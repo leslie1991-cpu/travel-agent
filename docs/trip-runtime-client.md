@@ -70,8 +70,14 @@ this public packet. The client cannot prove private provenance from public bytes
 
 The page's first successful mount starts finance, results and any verified legacy
 itinerary refresh without forcing another discovery/runtime/Registry mount.
+The parsed embedded directory is frozen in place before use; display/draft
+projections retain their own copy-on-change isolation. Startup does not allocate
+a second complete embedded directory just to freeze it.
 Normal focus, visibility, periodic and explicit refreshes retain their existing
-refresh paths. A background refresh waits for successful service discovery before
+refresh paths. Overlapping events share one per-trip cycle through completion of
+all its child reads. A stronger force/content request gets at most one stronger
+follow-up; equal events do not queue more cycles. Late old-trip or hidden-page
+work cannot start another read, and a failed read releases the cycle for retry. A background refresh waits for successful service discovery before
 selecting a legacy itinerary feed: unknown or failed discovery cannot start an
 archived Google request while a native trip's authority is being resolved.
 

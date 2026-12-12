@@ -3001,21 +3001,44 @@ async function refreshTripFeed(force=false){
  }catch(error){state.status=error.message==='blocked'?'blocked':'offline';state.failures++;state.next=Date.now()+Math.min(900000,30000*2**Math.min(5,state.failures));}
  finally{state.busy=false;finish();updateFeedStatus();}
 }
+const sharedRefreshJobs=new Map();
 function refreshSharedData(force=false,{refreshContent=true}={}){
  if(document.hidden)return;
- refreshFinance(force);
- const contentTrip=activeTrip.key;
- return discoverAppSync(contentTrip,{force:force&&refreshContent}).then(()=>{
-  if(activeTrip.key!==contentTrip)return;
-  // Cold focus/visibility events must learn the authority before selecting a
-  // legacy feed; native trips must never start their archived Google reader.
-  const ownership=appSyncState(contentTrip);
-  if(!ownership.error&&(ownership.verified||ownership.legacy404))refreshTripFeed(force);
-  if(refreshContent&&(!managedContentReady()||!tripFeedContext()))managedContentBootJob=mountManagedContent(scheduleDraftContext().base,contentTrip,{force});
-  quizSyncRefresh();
-  for(const day of trip??[])for(const meal of ['lunch','dinner']){const dinner=tripData.sections.route?.[day.date]?.[meal];if(dinner)syncDinnerVotes(dinner,day.date);}
-  if(view==='expenses')expenseController?.refreshShared?.();
- });
+ const contentTrip=activeTrip.key,existing=sharedRefreshJobs.get(contentTrip);
+ if(existing){
+  existing.force ||= force;existing.content ||= refreshContent;
+  return existing.job;
+ }
+ const state={force,content:refreshContent,job:null};
+ sharedRefreshJobs.set(contentTrip,state);
+ state.job=Promise.resolve().then(async()=>{
+  let runForce=force,runContent=refreshContent;
+  for(;;){
+   if(document.hidden||activeTrip.key!==contentTrip)return;
+   const tasks=[],track=run=>tasks.push(Promise.resolve().then(()=>!document.hidden&&activeTrip.key===contentTrip?run():undefined).catch(()=>{}));
+   track(()=>refreshFinance(runForce));
+   // Start finance alongside discovery, but keep every read in this cycle so
+   // focus/visibility/timer events share it until the actual work finishes.
+   await Promise.allSettled([discoverAppSync(contentTrip,{force:runForce&&runContent}).then(()=>{
+    if(document.hidden||activeTrip.key!==contentTrip)return;
+    // Unknown/failed discovery must never select a native trip's old feed.
+    const ownership=appSyncState(contentTrip);
+    if(!ownership.error&&(ownership.verified||ownership.legacy404))track(()=>refreshTripFeed(runForce));
+    if(runContent&&(!managedContentReady()||!tripFeedContext())){
+     track(()=>{managedContentBootJob=mountManagedContent(scheduleDraftContext().base,contentTrip,{force:runForce});return managedContentBootJob;});
+    }
+    track(()=>quizSyncRefresh());
+    for(const day of trip??[])for(const meal of ['lunch','dinner']){const dinner=tripData.sections.route?.[day.date]?.[meal];if(dinner)track(()=>syncDinnerVotes(dinner,day.date));}
+    if(view==='expenses')track(()=>expenseController?.refreshShared?.());
+   })]);
+   await Promise.allSettled(tasks);
+   // An explicit force/content upgrade gets one stronger follow-up. Equal
+   // requests simply join; they cannot create an unbounded refresh queue.
+   if(!(state.force&&!runForce||state.content&&!runContent))return;
+   runForce ||= state.force;runContent ||= state.content;
+  }
+ }).finally(()=>{if(sharedRefreshJobs.get(contentTrip)===state)sharedRefreshJobs.delete(contentTrip);});
+ return state.job;
 }
 let appResultPollJob=null;
 async function pollAppResults(){
@@ -5687,7 +5710,7 @@ function init(){
  try{
   const data=JSON.parse(document.getElementById('trip-data').textContent);
   const freezeEmbedded=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freezeEmbedded);Object.freeze(value);}return value;};
-  managedContentEmbedded=freezeEmbedded(structuredClone(data));
+  managedContentEmbedded=freezeEmbedded(data);
   document.getElementById('itinerary-fallback').hidden=true;
   hideRegistryAuthority();
   activeTrip=pageTrip(data,{pathname:location.pathname,search:location.search,trip:document.body.dataset.trip});

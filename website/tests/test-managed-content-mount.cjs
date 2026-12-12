@@ -20,11 +20,12 @@ function runtimePacket(model,revision=3){return {ok:true,v:1,trip,mode:'active',
 function newer(model){const value=copy(model);value.sections.route[value.days[0].date].stops[0].guide.about=['Verified D1 museum fact','D1博物馆知识'];return value;}
 function open({mode='active',raw=source(),held=false,content,contentStatus=200,language='en',registry=null,quizCatalogInactive=false}={}){
  let discoveryMode=mode,releaseDiscovery,payload=content||(mode==='runtime'?runtimePacket(newer(raw)):packet(newer(raw))),status=contentStatus,holdContent=null,registryState=registry;
+ let fullDirectoryClones=0;
  const calls=[],requests=[],errors=[],console=new VirtualConsole();console.on('jsdomError',error=>{if(error.type==='unhandled exception')errors.push(error.message);});
  const data={updated:new Date().toISOString(),registry:[{key:trip,code:'EX',name:'Example',nameZh:'示例',flag:'',timezone:'Asia/Singapore',href:'/example/'}],pastTrips:[],trips:{example:raw}},html=[...renderPages(data,template).values()][0];
  const discovery=()=>{if(discoveryMode==='error')throw Error('Offline discovery');if(discoveryMode==='inactive')return new Response('',{status:404});return Response.json({v:1,ok:true,trip,services:{expenses:false,quiz:false,lunch:false,dinner:false},capabilities:{registry:Boolean(registryState),content:discoveryMode!=='runtime',preferences:false,rates:false,weather:false,...(discoveryMode==='runtime'?{runtime:true}:{})}});};
  const dom=new JSDOM(html,{url:'https://synthetic.invalid/example/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:console,beforeParse(w){
-  w.structuredClone=structuredClone;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.Uint8Array=Uint8Array;w.AbortController=AbortController;w.AbortSignal=AbortSignal;Object.defineProperty(w.crypto,'subtle',{value:crypto.webcrypto.subtle});
+  w.structuredClone=value=>{if(value?.registry&&value?.trips)fullDirectoryClones++;return structuredClone(value);};w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.Uint8Array=Uint8Array;w.AbortController=AbortController;w.AbortSignal=AbortSignal;Object.defineProperty(w.crypto,'subtle',{value:crypto.webcrypto.subtle});
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});w.setInterval=()=>1;w.scrollTo=()=>{};w.localStorage.setItem('travel-language',language);
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
   w.fetch=async(url,options={})=>{const u=new URL(url,'https://synthetic.invalid');calls.push(u.href);
@@ -37,7 +38,7 @@ function open({mode='active',raw=source(),held=false,content,contentStatus=200,l
    throw Error('Unrelated provider is off');
   };
  }}),w=dom.window,d=w.document,ev=code=>w.eval(code);
- return {dom,w,d,ev,raw,calls,requests,errors,ready:()=>ev('managedContentReady()'),get registry(){return registryState;},set registry(v){registryState=v;},get content(){return payload;},set content(v){payload=v;},set status(v){status=v;},set mode(v){discoveryMode=v;},release(){releaseDiscovery();},hold(){let release;holdContent=new Promise(resolve=>release=resolve);return release;},async replyFeed(value){await until(()=>requests.length);const pending=requests.shift(),now=new Date().toISOString();pending.resolve(browserReply(w,{v:1,ok:true,contract:1,trip,revision:digest(value),checkedAt:now,changedAt:now,data:value}));await ev('tripFeedContext().state.finished');},async close(){await ev('managedContentBootJob');await tick();await tick();w.eval('expenseController?.destroy();');w.close();}};
+ return {dom,w,d,ev,raw,calls,requests,errors,get fullDirectoryClones(){return fullDirectoryClones;},ready:()=>ev('managedContentReady()'),get registry(){return registryState;},set registry(v){registryState=v;},get content(){return payload;},set content(v){payload=v;},set status(v){status=v;},set mode(v){discoveryMode=v;},release(){releaseDiscovery();},hold(){let release;holdContent=new Promise(resolve=>release=resolve);return release;},async replyFeed(value){await until(()=>requests.length);const pending=requests.shift(),now=new Date().toISOString();pending.resolve(browserReply(w,{v:1,ok:true,contract:1,trip,revision:digest(value),checkedAt:now,changedAt:now,data:value}));await ev('tripFeedContext().state.finished');},async close(){await ev('managedContentBootJob');await tick();await tick();w.eval('expenseController?.destroy();');w.close();}};
 }
 const firstGuide=expr=>expr+'.sections.route['+expr+'.days[0].date].stops[0].guide.about[0]';
 
@@ -60,6 +61,20 @@ test('cold Registry verification overlaps held runtime and the latest mount comp
  }finally{if(!released)releaseRuntime(Response.json(f.content));await f.close();}
 });
 
+test('startup freezes the parsed dataset without a second whole-directory clone',async()=>{
+ const f=open({held:true});
+ try{
+  assert.equal(f.fullDirectoryClones,0,'Freshly parsed embedded JSON needs no duplicate whole-directory allocation');
+  assert.equal(f.ev('managedContentEmbedded.trips.example===scheduleDraftContext().base'),true);
+  assert.equal(f.ev('Object.isFrozen(scheduleDraftContext().base.sections.route)'),true);
+  const before=JSON.stringify(f.raw);
+  f.release();await until(f.ready);await f.ev('managedContentBootJob');
+  assert.equal(JSON.stringify(f.raw),before,'Source fixture and immutable raw base survive display overlays');
+  assert.equal(f.ev('managedContentEmbedded.trips.example.days[0].titleZh'),f.raw.days[0].titleZh);
+  assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}
+});
+
 test('native startup verifies once without a forced second mount, while finance still starts',async()=>{
  for(const language of ['en','zh-Hans']){
   const f=open({mode:'runtime',raw:nativePeople(source({feedEnabled:true})),registry:currentRoster(),quizCatalogInactive:true,language});
@@ -76,6 +91,24 @@ test('native startup verifies once without a forced second mount, while finance 
    assert.deepEqual(f.errors,[]);
   }finally{await f.close();}
  }
+});
+
+test('focus and visibility share one complete native refresh without replacing unchanged controls',async()=>{
+ const f=open({mode:'runtime',raw:nativePeople(source()),registry:currentRoster()});
+ let release;
+ try{
+  await until(f.ready);await f.ev('managedContentBootJob');await tick();await tick();
+  const count=()=>f.calls.filter(url=>new URL(url).pathname==='/api/trips/example/runtime').length;
+  const before=count(),model=f.ev('tripData');f.ev('about()');
+  const children=[...f.d.getElementById('itinerary').children];release=f.hold();
+  const first=f.ev('refreshSharedData()');await until(()=>count()===before+1);
+  f.w.dispatchEvent(new f.w.Event('focus'));f.d.dispatchEvent(new f.w.Event('visibilitychange'));
+  assert.equal(f.ev('refreshSharedData()'),first,'Lifecycle events join the outstanding native/Registry cycle');
+  release(Response.json(f.content));release=null;await first;await tick();
+  assert.equal(count(),before+1,'Only one native download for overlapping events');
+  assert.equal(f.ev('tripData'),model);assert.deepEqual([...f.d.getElementById('itinerary').children],children);
+  assert.deepEqual(f.errors,[]);
+ }finally{if(release)release(Response.json(f.content));await f.close();}
 });
 
 test('background native refresh still fetches a changed runtime after the quiet bootstrap',async()=>{
