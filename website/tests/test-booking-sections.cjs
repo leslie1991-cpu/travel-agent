@@ -231,7 +231,10 @@ for(const lang of ['en','zh-Hans']){
  for(const lang of ['en','zh-Hans']){
   ctx.document.documentElement.lang=lang;const language=lang==='en'?0:1;
   const outputs=examples.map(note=>ctx.bookingStayNote(note[language],record));
-  assert.doesNotMatch(outputs.join(' '),/14:00|12:00|four nights|四晚|(?:^|[,， ])prepaid[,。.]|，已预付/,'Standalone displayed timing, payment and exact night facts render once');
+  assert.doesNotMatch(outputs[1],/14:00|12:00/,'A fact-only timing sentence is removed in both languages');
+  assert.equal(outputs[2],examples[2][language],'Mixed room/night/payment sentences remain whole');
+  const pure=lang==='en'?'Check-in from 14:00, check-out by 12:00. Four nights, prepaid.':'14:00起入住，12:00前退房。四晚，已预付。';assert.equal(ctx.bookingStayNote(pure,record),'','Sentences containing only matching independent facts are removed');
+  const unknown=lang==='en'?'Once the desk agrees, check-in from 14:00. Subject to confirmation, check-in from 14:00. A new unknown qualifier, prepaid.':'柜台同意后，14:00起入住。须再次核实，14:00起入住。新的未知条件，已预付。';assert.equal(ctx.bookingStayNote(unknown,record),unknown,'Unknown qualifiers cannot leave orphan clauses');
   for(const [index,expected]of [lang==='en'?['Superior Queen rooms','No meals included','Confirm elevator access','Confirm13:45 luggage drop','check in only if a room is ready']:['高级大床房','不含餐','确认电梯','13:45可寄存行李','有房再办理入住'],lang==='en'?['Business Queen rooms prepaid via Trip.com','18:00 on 31 Dec','High floor, near lift and adjacent rooms requested, subject to availability','Two 3GB/5-day mainland China eSIMs included']:['商务大床房','已在Trip.com预付','18:00前可免费取消','高楼层、近电梯及相邻房间，视供应而定','3GB／5天eSIM'],lang==='en'?['Cozy Queen rooms','3GB/5-day','Window, near lift and adjacent rooms requested, not guaranteed']:['舒适大床房','3GB/5天','有窗、近电梯及相邻房间，未保证']].entries())for(const fact of expected)assert.ok(outputs[index].includes(fact),'Retain '+fact);
   assert.doesNotMatch(outputs.join(' '),/[,，;；][。.]|[,，;；]$/,'Removing final fact clauses leaves clean punctuation');
   const uncertainty=lang==='en'?'Check-in from 15:00. Check-out by 11:00. Prepaid status is unconfirmed. Four nights requested. Check-in from 14:00 subject to availability.':'15:00起入住，11:00前退房。预付状态尚未确认。四晚待确认。14:00起入住须视供应而定。';

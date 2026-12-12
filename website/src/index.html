@@ -1859,15 +1859,14 @@ function bookingStayNote(notes,record){
   const checkOut=clause.match(/^check[ -]?out by\s*(\d{1,2}:\d{2}(?:\s*[ap]m)?)$/i)??clause.match(/^(\d{1,2}:\d{2})前退房$/);
   return Boolean(checkOut&&end!==null&&normalize(checkOut[1])===end);
  };
- // Remove only whole, independently punctuated facts. Mixed clauses, qualifiers,
- // dates, channels and unknown/conflicting values keep their original wording.
- return (String(notes??'').match(/[\s\S]*?(?:。|\.(?=\s|$)|$)/g)??[]).filter(Boolean).map(sentence=>{
-  if(/(?:^\s*(?:if\b|unless\b|provided\b|subject to\b|如|若|如果)|\b(?:pending|unconfirmed|unknown|not confirmed|not guaranteed)\b|尚未确认|待确认|视.*而定|未保证)/i.test(sentence))return sentence.trim();
-  const ending=sentence.match(/[。.]$/)?.[0]??'',body=ending?sentence.slice(0,-1):sentence;
-  const parts=body.split(/([,，;；])/),kept=[];
-  for(let index=0;index<parts.length;index+=2){const clause=parts[index].trim();if(clause&&!redundant(clause))kept.push({clause,separator:parts[index+1]??''});}
-  return kept.map((part,index)=>part.clause+(index===kept.length-1?ending:part.separator+(/[，；]/.test(part.separator)?'':' '))).join('');
- }).filter(Boolean).join(local(' ',''));
+ // A mixed sentence may scope every later clause with an unknown condition.
+ // Remove only whole sentences whose every clause is a displayed fact.
+ const sentences=(String(notes??'').match(/[\s\S]*?(?:。|\.(?=\s|$)|$)/g)??[]).filter(Boolean);
+ const kept=sentences.filter(sentence=>{
+  const clauses=sentence.replace(/[。.]$/,'').split(/[,，;；]/).map(clause=>clause.trim()).filter(Boolean);
+  return !clauses.length||!clauses.every(redundant);
+ });
+ return kept.length===sentences.length?notes:kept.join('').trim();
 }
 function bookingRequirementDetails(item,record){
  const config=tripData.sections.bookingChecklist??{},linked=record.kind!=='requirement';
