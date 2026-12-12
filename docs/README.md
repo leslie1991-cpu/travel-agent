@@ -69,6 +69,7 @@ status notices everywhere.
 ## Validation and publication
 
 - [Release handover contract](release-handover-contract.md)
+- [ATLAS release version hook and update notice](app-release-updates.md)
 - [Integration acceptance matrix](sync-acceptance-matrix.md)
 - [Three-trip quality review — 4 December 2026](trip-quality-review-2026-12-04.md)
 - [Emilie Travel development and release](website-migration.md)
