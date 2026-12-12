@@ -11,7 +11,9 @@ function select(tests,shard){validateTests(tests);if(!shard)return tests.slice()
 function selectCI(tests,shard){
  validateTests(tests);validateShard(shard);assert.equal(shard.count,CI_SHARD_COUNT,'Unexpected CI shard count');assert.ok(tests.includes(CI_HEAVY_TEST),'Expected heavy regression is missing or renamed');
  if(shard.index===1)return[CI_HEAVY_TEST];
- const remaining=tests.filter(test=>test!==CI_HEAVY_TEST),chosen=remaining.filter((_,index)=>index%(CI_SHARD_COUNT-1)===shard.index-2);assert.ok(chosen.length,'Regression shard must not be empty');return chosen;
+ // Keep the named test in the modulo index array so every other assignment
+ // stays unchanged. All other discovered tests retain the existing fallback.
+ const remaining=tests.filter(test=>test!==CI_HEAVY_TEST),chosen=remaining.filter((test,index)=>test==='test-trip-schedule.mjs'?shard.index===4:index%(CI_SHARD_COUNT-1)===shard.index-2);assert.ok(chosen.length,'Regression shard must not be empty');return chosen;
 }
 
 function inputContext(root,codeSha){

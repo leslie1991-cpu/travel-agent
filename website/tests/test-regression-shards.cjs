@@ -22,6 +22,21 @@ try{
  const workflow=fs.readFileSync(path.join(root,'../.github/workflows/website-ci.yml'),'utf8');assert.match(workflow,/shard: \[1, 2, 3, 4, 5\]/);assert.ok(workflow.includes('--shard ${{ matrix.shard }}/5'));
  assert.equal(helper.CI_SHARD_COUNT,5);assert.deepEqual(helper.select(tests,null),tests);
  const punctuation=['test-a-b.cjs','test-a.cjs','test-z.cjs'];assert.deepEqual(helper.select(punctuation,null),punctuation);
+ // Literal assignments detect filtering the affinity test out of the modulo
+ // array, which would silently reshuffle every later discovered test.
+ const affinityNames=[helper.CI_HEAVY_TEST,'test-a.cjs','test-b.cjs','test-c.cjs','test-d.cjs','test-e.cjs','test-trip-schedule.mjs','test-u.cjs','test-v.cjs','test-w.cjs','test-z.cjs'].sort();
+ const affinityExpected=[[helper.CI_HEAVY_TEST],['test-a.cjs','test-e.cjs','test-w.cjs'],['test-b.cjs','test-z.cjs'],['test-c.cjs','test-trip-schedule.mjs','test-u.cjs'],['test-d.cjs','test-v.cjs']];
+ const assignments=names=>Array.from({length:5},(_,i)=>helper.selectCI(names,{index:i+1,count:5}));
+ assert.deepEqual(assignments(affinityNames),affinityExpected);assert.deepEqual(assignments(affinityNames).flat().sort(),affinityNames);checks+=2;
+ const absent=affinityNames.filter(name=>name!=='test-trip-schedule.mjs');assert.deepEqual(assignments(absent),[[helper.CI_HEAVY_TEST],['test-a.cjs','test-e.cjs','test-z.cjs'],['test-b.cjs','test-u.cjs'],['test-c.cjs','test-v.cjs'],['test-d.cjs','test-w.cjs']]);checks++;
+ const withUnknown=[...affinityNames,'test-y-new.mjs'].sort();assert.deepEqual(assignments(withUnknown),[[helper.CI_HEAVY_TEST],['test-a.cjs','test-e.cjs','test-w.cjs'],['test-b.cjs','test-y-new.mjs'],['test-c.cjs','test-trip-schedule.mjs','test-u.cjs','test-z.cjs'],['test-d.cjs','test-v.cjs']]);assert.deepEqual(assignments(withUnknown).flat().sort(),withUnknown);checks+=2;
+ // Selection/aggregation fixtures only; these asserted reports do not represent
+ // execution of the production suite. Existing child-process checks follow.
+ const affinityReports=affinityExpected.map((selected,index)=>({v:1,startedAt:new Date().toISOString(),node:context.node,codeSha:context.codeSha,mode:'regression',passed:true,discoveredTests:affinityNames.length,discoveredNames:affinityNames,selectedTests:selected,inputContext:context,shard:{index:index+1,count:5},tests:selected.map(test=>({test,passed:true,elapsedMs:0})),releaseWrapper:{passed:true,elapsedMs:0},elapsedMs:0}));
+ assert.deepEqual(helper.aggregateCI(affinityReports,{tests:affinityNames,context}).tests.map(test=>test.test),affinityNames);checks++;
+ for(const mutate of [r=>{const item=r[3].tests.find(t=>t.test==='test-trip-schedule.mjs');r[3].tests=r[3].tests.filter(t=>t!==item);r[3].selectedTests=r[3].selectedTests.filter(t=>t!==item.test);r[2].tests.push(item);r[2].selectedTests.push(item.test);},r=>{r[3].tests.push(r[3].tests[0]);r[3].selectedTests.push(r[3].selectedTests[0]);},r=>{r[3].tests.pop();r[3].selectedTests.pop();},r=>{r[3].tests.push({test:'test-not-discovered.cjs',passed:true,elapsedMs:0});r[3].selectedTests.push('test-not-discovered.cjs');}]){const bad=structuredClone(affinityReports);mutate(bad);assert.throws(()=>helper.aggregateCI(bad,{tests:affinityNames,context}));checks++;}
+ const discovered=helper.discover(root),remaining=discovered.filter(name=>name!==helper.CI_HEAVY_TEST),actual=assignments(discovered);assert.deepEqual(actual[0],[helper.CI_HEAVY_TEST]);assert.deepEqual(actual.flat().sort(),discovered);
+ for(const[index,name]of remaining.entries())assert.equal(actual.findIndex(selected=>selected.includes(name))+1,name==='test-trip-schedule.mjs'?4:index%4+2,'Only the named affinity may differ from existing modulo indices: '+name);checks++;
  reports.push(...fixtureReports('five',5,helper.selectCI));
  const result=helper.aggregateCI(reports,{tests,context});assert.equal(result.passed,true);assert.equal(result.tests.length,6);assert.deepEqual(result.tests.map(test=>test.test),tests);assert.equal(result.sharding.releaseWrappers.length,5);assert.deepEqual(reports[0].selectedTests,[helper.CI_HEAVY_TEST]);assert.equal(result.tests.filter(test=>test.test===helper.CI_HEAVY_TEST).length,1);checks++;
  // Legacy generic three-way reports remain verifiable as historical evidence;
