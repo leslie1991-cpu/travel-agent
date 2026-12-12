@@ -251,6 +251,47 @@ failed, retime expired source observations, skip required CI, or retry a write
 with an uncertain acknowledgement. This is a shorter execution order, not an
 exception to preservation, privacy, review or source freshness.
 
+### Check local release integration before a fresh source capture
+
+For an app-code release, reuse the existing native tool probe and four short local
+checks before opening the source window:
+
+```sh
+node website/scripts/build-cloudflare.cjs --preflight-release --toolchain-dir /private/tools --previous-version /private/verified-predecessor-version.json --receipt /private/release/prechecks-1.json
+```
+
+The predecessor is the existing successful management version GET receipt, already
+matched to the verified live deployment by the sole publisher. This command reads
+that private receipt locally; it neither contacts Cloudflare nor establishes that
+an arbitrary file is the current deployment. It accepts the management response
+with `success:true` and `result.resources.script_runtime`. Keep it outside Git.
+
+After the unchanged native tool checks, this mode compares both raw and parsed
+asset headers with the builder's generated header contract. A known header change
+(such as adding `/build-info.json` `Cache-Control: no-store`) blocks early with
+`generated_headers_changed`; malformed or unsupported shapes block with
+`invalid_or_missing`. The digest of the complete expected runtime retains every
+other setting. Review the exact header delta and update the owner's strict
+comparison before capture/upload; never normalize away unknown differences or
+retry an uncertain upload. This check does not replace the actual old/new version,
+settings, bindings, source and deployment checks after upload.
+
+It then runs the existing documentation checker, results-poll, native-selection
+and static-publication journeys, in order. These catch the stale assertions and
+unindexed documentation that delayed the prior release. Each subprocess is
+limited to ten seconds, receives no inherited credentials or Node options, and
+stops the sequence on failure without repair or retry. The receipt records stage,
+outcome, timing and digests, excluding process output and private runtime values.
+Plain `--preflight` remains the native tool probe only.
+
+A pass is an early integration observation, **not** full CI or release approval.
+Run required exact-candidate CI and reviews as usual. Supported source-only
+refreshes with identical application/dependency bytes may reuse their valid code
+test evidence under the existing handover rules; do not add this extra test run to
+every content save or repeat it after a pass unless code, dependencies or the
+verified predecessor changed. Source acceptance and actual publication checks
+must still be fresh.
+
 ### Dispatch an approved small release without avoidable gaps
 
 The existing builder exports two offline helpers for inspecting a prepared

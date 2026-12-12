@@ -13,6 +13,33 @@ const schema=require('./website-schema.cjs');
 const {renderPages}=require('./import-website-data.cjs');
 const {prepareAppRelease,validateAppRelease,appReleaseFingerprint}=require('./prepare-app-release.cjs');
 const root=path.resolve(__dirname,'..');
+// The generated header contract is checked before source capture as well as
+// written to the artifact. No management response is rewritten or normalized.
+function publicationHeaders(){
+ return {raw:'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/build-info.json\n  Cache-Control: no-store\n/trips.json\n  Cache-Control: no-cache\n/schedule-options.json\n  Cache-Control: no-cache\n',parsed:{version:2,rules:{
+  '/*':{set:{'referrer-policy':'strict-origin-when-cross-origin','x-content-type-options':'nosniff'},unset:[]},
+  '/build-info.json':{set:{'cache-control':'no-store'},unset:[]},
+  '/trips.json':{set:{'cache-control':'no-cache'},unset:[]},
+  '/schedule-options.json':{set:{'cache-control':'no-cache'},unset:[]}
+ }}};
+}
+function preflightAssetHeaders(previousRuntime){
+ const result={stage:'asset-runtime-headers',outcome:'invalid_or_missing'};
+ try{
+  const {isDeepStrictEqual}=require('node:util'),current=publicationHeaders(),legacy=publicationHeaders();
+  legacy.raw=legacy.raw.replace('/build-info.json\n  Cache-Control: no-store\n','');delete legacy.parsed.rules['/build-info.json'];
+  const assets=previousRuntime?.assets;
+  assert.ok(assets&&typeof assets==='object'&&!Array.isArray(assets));
+  const prior=[current,legacy].find(candidate=>candidate.raw===assets.raw_headers&&isDeepStrictEqual(candidate.parsed,assets.headers));
+  assert.ok(prior,'Unknown raw/parsed asset-header contract');
+  result.previousRuntimeSHA256=digest(previousRuntime);
+  const expected={...previousRuntime,assets:{...assets,raw_headers:current.raw,headers:current.parsed}};
+  result.expectedRuntimeSHA256=digest(expected);
+  result.outcome=prior.raw===current.raw?'matches':'generated_headers_changed';
+ }catch{}
+ return result;
+}
+
 const GOOGLE_AUTHORITY='validated-public-google-feed',MIXED_AUTHORITY='validated-public-mixed-trip-authorities';
 const builderAuthority=value=>[GOOGLE_AUTHORITY,MIXED_AUTHORITY].includes(value);
 function fresh(value,now=Date.now()){
@@ -149,7 +176,7 @@ function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{appRelease,pr
   fs.writeFileSync(path.join(stage,'trips.json'),JSON.stringify(data));
   assert.ok(Object.keys(scheduleOptions).sort().join()==='trips,v'&&scheduleOptions.v===1&&scheduleOptions.trips&&Object.keys(scheduleOptions.trips).every(key=>data.trips[key]&&require('../src/schedule-options.js').validate(scheduleOptions.trips[key],data.trips[key],key)),'Invalid scheduling options projection');
   fs.writeFileSync(path.join(stage,'schedule-options.json'),JSON.stringify(scheduleOptions));
-  fs.writeFileSync(path.join(stage,'_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/build-info.json\n  Cache-Control: no-store\n/trips.json\n  Cache-Control: no-cache\n/schedule-options.json\n  Cache-Control: no-cache\n');
+  fs.writeFileSync(path.join(stage,'_headers'),publicationHeaders().raw);
   const files=[];const visit=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())visit(file);else{assert.ok(entry.isFile(),'Non-file static output');assert.ok(fs.statSync(file).size<=25*1024*1024,'Static asset exceeds Pages Free size limit');files.push(file);}}};visit(stage);
   assert.ok(files.length+1<=20000,'Static output exceeds Pages Free file limit');
   for(const trip of Object.values(data.trips))for(const asset of Object.values(trip.images))if(asset.path.startsWith('/')){
@@ -375,16 +402,43 @@ function preflightToolchain({directory=path.join(root,'release-toolchain'),run=c
  }catch{result.checks.push({stage,outcome:'invalid_or_missing'});}
  return result;
 }
+// Small fixed local journeys that caught the last release's integration
+// failures. This is an early check, never a replacement for exact-candidate CI.
+function preflightRelease({previousRuntime,directory,run=cp.spawnSync,nodeVersion=process.versions.node,timeoutMs=10000}={}){
+ const started=performance.now(),result={v:1,scope:'local-release-prechecks',checkedAt:new Date().toISOString(),state:'blocked',checks:[],remoteWrites:0,releaseCertified:false};
+ const finish=()=>({...result,elapsedMs:Math.round(performance.now()-started)});
+ const tools=preflightToolchain({directory,run,nodeVersion,timeoutMs});result.toolchain=tools;
+ if(tools.state!=='ready')return finish();
+ const headers=preflightAssetHeaders(previousRuntime);result.checks.push(headers);
+ if(headers.outcome!=='matches')return finish();
+ const checks=[['repository-docs',path.join(root,'../scripts/check-repository-docs.cjs')],['result-poll',path.join(root,'tests/test-app-result-poll.cjs')],['native-selection',path.join(root,'tests/test-cloudflare-native-selection.cjs')],['static-publication',path.join(root,'tests/test-cloudflare-publication.cjs')]];
+ const env=Object.fromEntries(['PATH','TMPDIR','TEMP','TMP','SYSTEMROOT','WINDIR'].filter(key=>process.env[key]!==undefined).map(key=>[key,process.env[key]]));
+ for(const [stage,file]of checks){
+  const start=performance.now();let probe;
+  try{probe=run(process.execPath,[file],{cwd:path.dirname(root),env,encoding:'utf8',timeout:timeoutMs,maxBuffer:65536,stdio:['ignore','pipe','pipe']});}catch{probe={status:1};}
+  const outcome=probe.error?.code==='ETIMEDOUT'?'timed_out':probe.signal?'process_killed':probe.error||probe.status!==0?'process_failed':'matches';
+  result.checks.push({stage,outcome,elapsedMs:Math.round(performance.now()-start)});
+  if(outcome!=='matches')return finish();
+ }
+ result.state='ready';return finish();
+}
 if(require.main===module){
  if(process.argv.length>2&&process.argv[2]!=='--native-china'){
   (async()=>{
    const args=process.argv.slice(2),values={};
-   const preflight=args[0]==='--preflight';if(preflight)args.shift();
+   const releasePreflight=args[0]==='--preflight-release',preflight=releasePreflight||args[0]==='--preflight';if(preflight)args.shift();
    assert.ok(args.length%2===0,'Expected --verify-live <origin> --output <candidate> [--receipt <private-file>]');
-   for(let i=0;i<args.length;i+=2){assert.ok((preflight?['--receipt','--toolchain-dir']:['--verify-live','--output','--receipt']).includes(args[i])&&!Object.hasOwn(values,args[i]),'Unknown or duplicate publication argument');values[args[i]]=args[i+1];}
+   for(let i=0;i<args.length;i+=2){assert.ok((preflight?['--receipt','--toolchain-dir',...(releasePreflight?['--previous-version']:[])]:['--verify-live','--output','--receipt']).includes(args[i])&&!Object.hasOwn(values,args[i]),'Unknown or duplicate publication argument');values[args[i]]=args[i+1];}
    assert.ok(preflight||values['--verify-live']&&values['--output'],'Expected live origin and exact prepared output');
    const receipt=values['--receipt']?receiptTarget(values['--receipt']):null;
-   const result=preflight?preflightToolchain({...(values['--toolchain-dir']?{directory:values['--toolchain-dir']}:{})}):await verifyPublication({url:values['--verify-live'],output:values['--output']});
+   let previousRuntime;
+   if(releasePreflight){
+    assert.ok(values['--previous-version'],'Verified predecessor version receipt required');
+    const previous=JSON.parse(fs.readFileSync(values['--previous-version'],'utf8'));
+    assert.ok(previous?.success===true&&previous.result?.resources?.script_runtime,'Expected existing management version GET receipt');previousRuntime=previous.result.resources.script_runtime;
+   }
+   const toolOptions={...(values['--toolchain-dir']?{directory:values['--toolchain-dir']}:{})};
+   const result=releasePreflight?preflightRelease({...toolOptions,previousRuntime}):preflight?preflightToolchain(toolOptions):await verifyPublication({url:values['--verify-live'],output:values['--output']});
    if(receipt)fs.writeFileSync(receipt,JSON.stringify(result,null,2)+'\n',{mode:0o600,flag:'wx'});
    console.log(JSON.stringify(result));if(result.state!==(preflight?'ready':'live_verified'))process.exitCode=1;
   })().catch(()=>{console.error('Release check did not complete. Check arguments, candidate files and private receipt destination. No remote writes performed.');process.exitCode=1;});
@@ -403,4 +457,4 @@ if(require.main===module){
  });
  }
 }
-module.exports={load,write,build,buildSelection,validateTrip,inspectPreparedBuild,comparePublicModels,verifyPublication,preflightToolchain};
+module.exports={load,write,build,buildSelection,validateTrip,inspectPreparedBuild,comparePublicModels,verifyPublication,preflightToolchain,preflightRelease,preflightAssetHeaders};
