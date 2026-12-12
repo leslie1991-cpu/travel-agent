@@ -1,5 +1,6 @@
 // Read-only availability for the same constrained plan and route graph used by
-// flexible Apply. Load/compile once; never rebuild a workbook for each minute.
+// flexible Apply. Known arrivals use the fast path; untimed returns require
+// full Apply validation against a request-owned baseline.
 const assert=require('node:assert/strict');
 const flexible=require('./schedule-flex.cjs'),kernel=require('./schedule-constraints.cjs');
 const {digest}=require('./itinerary-diff.cjs');
@@ -58,7 +59,10 @@ function choices(rows,trip,id,minutes,{now=Date.now(),publicFlightDetails=false,
     }
     // An untimed return needs the actual adjusted-route schema and preservation
     // checks, including its retained bilingual note. Preparing never writes.
-    if(needsFullApply)(validateUnknownArrival??=flexible.factory(trip,publicFlightDetails,now,{storedAssetPaths}).choiceValidator(rows))([{id,kind:'time',date:day.date,start:stop.start,minutes}]);
+    if(needsFullApply){
+     if(!validateUnknownArrival)validateUnknownArrival=flexible.factory(trip,publicFlightDetails,now,{storedAssetPaths}).choiceValidator(rows);
+     validateUnknownArrival([{id,kind:'time',date:day.date,start:stop.start,minutes}]);
+    }
     candidateWarnings.forEach(warning=>warnings.set(JSON.stringify(warning),warning));
     times.push(stop.start);
    }catch(error){if(error.code!=='ERR_ASSERTION')throw error;}
