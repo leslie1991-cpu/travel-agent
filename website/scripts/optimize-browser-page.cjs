@@ -8,7 +8,7 @@ function optimizeBrowserPage(html){
  assert.equal(typeof html,'string');
  return html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,(tag,attributes,source)=>{
   // Preserve data, external dependencies and any future typed scripts exactly.
-  if(attributes.trim())return tag;
+  if(!['','data-shared-expenses'].includes(attributes.trim()))return tag;
   if(!cache.has(source)){
    const result=transformSync(source,{loader:'js',target:'es2022',minify:true,treeShaking:false,legalComments:'inline',charset:'utf8'});
    assert.ok(result.code&&!/<\/script\b/i.test(result.code),'Unsafe optimized script');
