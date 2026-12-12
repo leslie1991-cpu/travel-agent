@@ -43,6 +43,7 @@ status notices everywhere.
 - [Emilie Travel design quality](design-quality.md)
 - [Day timeline standard](day-timeline-standard.md)
 - [Flight widget standard](flight-widget-standard.md)
+- [Train widget standard](train-widget-standard.md)
 - [Hotel widget standard](hotel-widget-standard.md)
 - [Booking tab standard — Option B](booking-tab-standard.md)
 - [Attraction guide reading flow](attraction-guide-standard.md)
