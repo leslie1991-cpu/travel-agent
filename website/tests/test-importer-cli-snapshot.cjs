@@ -34,6 +34,7 @@ try {
   };
   const app = path.join(scratch, 'website');
   fs.cpSync(path.join(root, 'scripts'), path.join(app, 'scripts'), { recursive: true });
+  fs.copyFileSync(path.join(root, 'app-release.json'), path.join(app, 'app-release.json'));
   fs.mkdirSync(path.join(app, 'src'), { recursive: true });
   fs.copyFileSync(path.join(root, 'src/index.html'), path.join(app, 'src/index.html'));
   for (const image of rows.slice(1).map(row => row[25]).filter(Boolean)) {

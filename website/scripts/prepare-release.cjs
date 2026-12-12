@@ -59,6 +59,7 @@ try {
       }
     });
   }
+  fs.copyFileSync(path.join(root, 'app-release.json'), path.join(candidate, 'app-release.json'));
   // The browser bundle reuses the assertion adapter from this pure build-time
   // module. Stage that dependency without copying owner settings/packages.
   fs.mkdirSync(path.join(candidate,'itinerary-editor'),{recursive:true});

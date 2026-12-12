@@ -38,6 +38,19 @@ async function main() {
     assert.equal((await syncOnce(options)).status, 'unchanged');
     assert.equal(JSON.parse(fs.readFileSync(statusFile)).lastSuccess.builtAt, firstState.lastSuccess.builtAt,
       'Unchanged check cannot claim a new verified build');
+    // A version-only edit invalidates the preview, without editing repository files.
+    const releaseFile = path.resolve(__dirname, '../app-release.json');
+    const releaseBytes = fs.readFileSync(releaseFile), readFile = fs.readFileSync;
+    const changedRelease = Buffer.from(JSON.stringify({ version: JSON.parse(releaseBytes).version === '9.4' ? '9.5' : '9.4' }));
+    try {
+      fs.readFileSync = function(file, ...args) {
+        if (file === releaseFile) return typeof args[0] === 'string' ? changedRelease.toString(args[0]) : changedRelease;
+        return readFile.call(this, file, ...args);
+      };
+      assert.equal((await syncOnce(options)).status, 'updated', 'Version-only changes rebuild unchanged trip data');
+    } finally { fs.readFileSync = readFile; }
+    assert.deepEqual(fs.readFileSync(releaseFile), releaseBytes, 'Version invalidation leaves the real release source unchanged');
+    assert.equal((await syncOnce(options)).status, 'updated', 'Restoring the version source also invalidates the preview');
     // A Sheet-only bilingual edit flows into generated JSON and HTML with no renderer edit.
     const changed = structuredClone(fixture);
     changed.example[1][9] = 'Updated synthetic garden detail.';

@@ -59,6 +59,7 @@ function codeDigest() {
     }
   }
   // A code/artwork change must rebuild even if the Sheet is unchanged.
+  digest.update('app-release.json'); digest.update(fs.readFileSync(path.join(root, 'app-release.json')));
   walk(path.join(root, 'src')); walk(path.join(root, 'scripts'));
   function assets(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {

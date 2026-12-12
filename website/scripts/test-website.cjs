@@ -169,6 +169,7 @@ async function checkReleaseWrapper() {
           }
         });
       }
+      fs.copyFileSync(path.join(root, 'app-release.json'), path.join(app, 'app-release.json'));
       fs.mkdirSync(path.join(app,'itinerary-editor'),{recursive:true});
       fs.copyFileSync(path.join(root,'itinerary-editor/runtime.cjs'),path.join(app,'itinerary-editor/runtime.cjs'));
       const sourceData = { registry: fixture.registry.slice(1).map(([key]) => ({ key })),

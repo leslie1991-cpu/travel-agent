@@ -313,6 +313,7 @@ function testImportAndRelease() {
   try {
     const app = path.join(scratch, 'website');
     for (const part of ['src', 'scripts']) fs.cpSync(path.join(__dirname, '..', part), path.join(app, part), { recursive: true });
+    fs.writeFileSync(path.join(app, 'app-release.json'), JSON.stringify({ version: '9.4' }));
     fs.mkdirSync(path.join(app,'itinerary-editor'),{recursive:true});
     fs.copyFileSync(path.join(__dirname,'../itinerary-editor/runtime.cjs'),path.join(app,'itinerary-editor/runtime.cjs'));
     fs.mkdirSync(path.join(app, 'dist'), { recursive: true });
@@ -340,6 +341,8 @@ function testImportAndRelease() {
     assert.equal(result.status, 0, result.stderr);
     const original = fs.readFileSync(path.join(app, 'dist/trips.json'));
     const originalHtml = fs.readFileSync(path.join(app, 'dist/index.html'));
+    assert.ok(originalHtml.includes('ATLAS · v9.4 · made by LIFTNEST'), 'Staged release preserves its configured app version');
+    assert.ok(!originalHtml.includes('<!--APP_RELEASE_VERSION-->'), 'Staged release resolves the version placeholder');
     const unchanged = () => {
       assert.deepEqual(fs.readFileSync(path.join(app, 'dist/trips.json')), original);
       assert.deepEqual(fs.readFileSync(path.join(app, 'dist/index.html')), originalHtml);
