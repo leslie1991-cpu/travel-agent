@@ -381,3 +381,7 @@ fresh Planning reads have no Schedule fields, and arrival/split/parallel source 
 integration. Complete actual configured-account writes/read-back, expiry/conflict/retry/
 Undo, host refresh and browser checks before enabling users. These configuration
 names and code tests do not establish a completed integration release.
+
+## Contained meals in fixed transport
+
+An optional private planning-v2 `scheduling.containedMeals` array binds exact `{v:1,date,transport,meal,journey}` identities. On a day without parallel branches, one lunch/dinner may remain wholly inside one immutable primary transport (`transfer` constraint). Its source card type must match the bounded transport aliases; titles, prose and overlapping clocks never establish containment. Both records remain in the complete plan, with unchanged dates, clocks, duration, source nesting and meal protection. Only the outer chronology omits the validated child; the parent occupies its full interval against every other activity. Ordinary meals keep their existing time flexibility. Verified-v1 rules reject this field.

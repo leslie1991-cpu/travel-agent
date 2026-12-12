@@ -763,3 +763,7 @@ deferred updates after Undo or failures. Rendering failures restore the last goo
 state. Refresh errors use the existing feed status. Node/VM tests cover these
 contracts; real Google deployment, save/read-back, browser interaction and Sites
 publication remain separate evidence in current status.
+
+## Contained transport meals remain read-only
+
+A source-prepared contained meal and its fixed transport cannot be edited, skipped or rescheduled through family requests, choices or trusted Undo. Other meals retain existing behavior. This source-only binding adds no public fields, request fields or writer scope. China native readers must be compatible before a separate reviewed source migration; this code does not update Google readers, JP3/PNG7 sources or activation configuration. A whole-day candidate must preserve every identity, booking, meal, hotel endpoint and source/history before any new date can become editable.

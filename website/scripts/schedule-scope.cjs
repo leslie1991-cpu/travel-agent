@@ -41,6 +41,7 @@ function derive(imported,{rules,plan,templates}){
  assertCoverage(imported,rules);
  const supported=new Set(scope.supportedDates),protectedIds=new Set(scope.protectedIds),activePlan=plan.filter(stop=>supported.has(stop.date)),activeIds=new Set(activePlan.map(stop=>stop.id));
  for(const stop of plan){assert.ok(supported.has(stop.date)||scope.protectedDates.includes(stop.date),'Plan outside scheduling scope');assert.ok(!supported.has(stop.date)||!protectedIds.has(stop.id),'Protected stop appears on an editable date');if(!supported.has(stop.date))assert.ok(protectedIds.has(stop.id),'Unknown protected plan identity');}
+ for(const b of rules.containedMeals??[])assert.ok(scope.supportedDates.includes(b.date)&&activeIds.has(b.transport)&&activeIds.has(b.meal)&&!protectedIds.has(b.transport)&&!protectedIds.has(b.meal),'Contained meal crosses protected scheduling scope');
  const bounded=imported.sections.itineraryRules.schedulingScope.v===2;
  for(const rule of rules.stops){assert.ok(activeIds.has(rule.id)||!bounded&&protectedIds.has(rule.id),'Constraint identity has no supported or protected source record');if(bounded)assert.ok(rule.windows.every(window=>supported.has(window.date)),'Constraints reference a read-only date');}
  if(bounded){

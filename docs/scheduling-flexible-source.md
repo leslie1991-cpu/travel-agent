@@ -302,3 +302,7 @@ slots say “Possible times · estimates”; the save action says “Save plan�
 acknowledgement proves source read-back, not verified opening/travel facts.
 Source-owned route alternatives still retain unique original guidance and must
 represent changed connections honestly; missing travel is never silently removed.
+
+## Private contained-meal binding
+
+The native structural adapter supports the optional planning-v2 binding documented in scheduling-transactions.md. Its declared meal must occur exactly once in the existing journey, before its transfer to the next destination. A prepared route from the transport to that destination retains this meal as display-owned content, excluding it from sequential `through` and departure arithmetic. The immutable transport end governs departure; no `coversStops`, split-card or parallel-party exemption is permitted. Unknown ordinary travel remains explicit `certainty:"unknown", minutes:null`; it does not permit undeclared overlaps. The legacy same-day adapter rejects this new metadata.

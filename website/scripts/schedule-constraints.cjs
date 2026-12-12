@@ -17,7 +17,7 @@ function inCity(day,city){return day.city===city||(planningDay(day)&&day.allowed
 function planningDay(day){return Array.isArray(day.allowedCities);}
 function validate(rules){
   const planned=planning(rules);
-  exact(rules,planned?['v','mode','preparedAt','validUntil','sources','days','stops','links']:['v','verifiedAt','validUntil','sources','days','stops','links']);assert.ok(planned||rules.v===1,'Unknown scheduling contract');
+  exact(rules,planned?['v','mode','preparedAt','validUntil','sources','days','stops','links',...(Object.hasOwn(rules,'containedMeals')?['containedMeals']:[])]:['v','verifiedAt','validUntil','sources','days','stops','links']);assert.ok(planned||rules.v===1,'Unknown scheduling contract');
   timestamp(referenceAt(rules));timestamp(rules.validUntil);assert.ok(Date.parse(rules.validUntil)>Date.parse(referenceAt(rules)),'Invalid scheduling evidence window');
   assert.ok(Array.isArray(rules.sources)&&rules.sources.length>0&&rules.sources.length<=100,'Scheduling needs source evidence');
   for(const source of rules.sources){const url=new URL(source);assert.ok(url.protocol==='https:'&&!url.username&&!url.password,'Expected HTTPS scheduling source');}
@@ -41,7 +41,37 @@ function validate(rules){
     const day=rules.days.find(day=>day.date===link.date);assert.ok(day,'Travel link outside trip');
     const points=new Set([day.startPoint,day.endPoint,...rules.stops.map(stop=>stop.id)]);assert.ok(points.has(link.from)&&points.has(link.to),'Unknown travel link endpoint');
   }
-  return rules;
+  contained(rules);return rules;
+}
+// Explicit private planning evidence, never inferred from overlapping clocks.
+function contained(rules,plan){
+ const bindings=rules.containedMeals??[];assert.ok(Array.isArray(bindings)&&bindings.length<=100,'Invalid contained meals');
+ if(Object.hasOwn(rules,'containedMeals'))assert.ok(planning(rules)&&bindings.length>0,'Contained meals require explicit planning mode');
+ const parents=new Set(),children=new Set(),owners=new Set();
+ for(const b of bindings){
+  exact(b,['v','date','transport','meal','journey']);assert.equal(b.v,1,'Unknown contained meal version');date(b.date);[b.transport,b.meal,b.journey].forEach(id);
+  assert.ok(b.transport!==b.meal&&!parents.has(b.transport)&&!children.has(b.meal)&&!owners.has(b.journey),'Duplicate contained meal');parents.add(b.transport);children.add(b.meal);owners.add(b.journey);
+  const parent=rules.stops.find(s=>s.id===b.transport),child=rules.stops.find(s=>s.id===b.meal);
+  assert.ok(rules.days.some(d=>d.date===b.date)&&parent?.kind==='transfer'&&['lunch','dinner'].includes(child?.kind)&&!parent.parallelGroup&&!child.parallelGroup,'Contained meal needs nonparallel transport and meal');
+  if(plan){
+   assert.ok(!plan.some(s=>s.date===b.date&&rules.stops.find(r=>r.id===s.id)?.parallelGroup),'Contained meals require a nonparallel day');
+   const p=plan.find(s=>s.id===b.transport),m=plan.find(s=>s.id===b.meal);
+   assert.ok(p&&m&&p.date===b.date&&m.date===b.date&&!p.skipped&&!p.unscheduled&&!m.skipped&&!m.unscheduled,'Contained records must remain active on their prepared day');
+   assert.ok(clock(p.start)<=clock(m.start)&&clock(m.start)+m.minutes<=clock(p.start)+p.minutes,'Meal lies outside fixed transport');
+  }
+ }
+ assert.ok([...children].every(child=>!parents.has(child)),'Nested contained meals are unsupported');return children;
+}
+function containedSource(trip){
+ const rules=trip.sections.itineraryRules?.scheduling;if(!rules?.containedMeals)return;
+ contained(rules);
+ for(const b of rules.containedMeals){
+  const route=trip.sections.route?.[b.date],cards=route?.stops?.filter(s=>s.sourceId===b.transport)??[],source=trip.days.find(d=>d.date===b.date)?.stops.find(s=>s.id===b.transport);
+  const transportType=value=>typeof value==='string'&&/^(?:transit(?: \((?:scheduled|on demand|private driver)\))?|transfer|transport|train|定时交通|交通|接送)$/i.test(value.trim());
+  assert.ok(cards.length===1&&!cards[0].sourcePart&&!cards[0].parallelGroup&&transportType(source?.type)&&(cards[0].type===undefined||(Array.isArray(cards[0].type)?cards[0].type:[cards[0].type]).every(transportType)),'Contained parent must be one primary physical transport');
+  const meals=Object.values(trip.sections.route??{}).flatMap(r=>(r.journey??[]).flatMap(g=>(g.meals??[]).filter(m=>m.id===b.meal).map(m=>({g,m}))));
+  assert.ok(meals.length===1&&route.journey.includes(meals[0].g)&&meals[0].g.id===b.journey&&!meals[0].g.parallelGroup&&meals[0].m.placement==='before'&&meals[0].m.kind===rules.stops.find(s=>s.id===b.meal).kind,'Contained meal must retain its declared physical journey');
+ }
 }
 function indexes(rules){return {days:new Map(rules.days.map(day=>[day.date,day])),stops:new Map(rules.stops.map(stop=>[stop.id,stop])),links:new Map(rules.links.map(link=>[link.date+'/'+link.from+'/'+link.to,link]))};}
 function validatePlan(plan,rules,now=Date.now()){validate(rules);return checkPlan(plan,rules,now,indexes(rules));}
@@ -49,6 +79,8 @@ function validatePlan(plan,rules,now=Date.now()){validate(rules);return checkPla
 // flag that could bypass the public contract or mutate validated constraints.
 function validator(rules,now=Date.now()){const prepared=clone(rules);validate(prepared);const preparedIndexes=indexes(prepared);return plan=>checkPlan(plan,prepared,now,preparedIndexes);}
 function checkPlan(plan,rules,now,index){
+  assert.ok(Array.isArray(plan),'Expected complete scheduling plan');
+  const containedIds=contained(rules,plan);
   const planned=planning(rules);assert.ok(Date.parse(referenceAt(rules))<=now&&Date.parse(rules.validUntil)>=now,'Scheduling evidence is unavailable or expired');
   assert.ok(Array.isArray(plan)&&plan.length===rules.stops.length,'Every scheduling record must be retained');unique(plan,stop=>stop.id);
   const warnings=planned?[{code:'planning_mode'}]:[];
@@ -70,8 +102,8 @@ function checkPlan(plan,rules,now,index){
   for(const day of rules.days){
     const all=plan.filter(stop=>stop.date===day.date&&!stop.skipped&&!stop.unscheduled),groups=[...new Set(plan.filter(stop=>stop.date===day.date).map(stop=>index.stops.get(stop.id).parallelGroup).filter(Boolean))];
     for(const group of groups.length?groups:[null]){
-    const active=all.filter(stop=>{const lane=index.stops.get(stop.id).parallelGroup;return !lane||lane===group;}).sort((a,b)=>clock(a.start)-clock(b.start));
-    for(const meal of ['lunch','dinner'])assert.ok(active.some(stop=>index.stops.get(stop.id).kind===meal),'Missing daily '+meal);
+    const active=all.filter(stop=>!containedIds.has(stop.id)).filter(stop=>{const lane=index.stops.get(stop.id).parallelGroup;return !lane||lane===group;}).sort((a,b)=>clock(a.start)-clock(b.start));
+    for(const meal of ['lunch','dinner'])assert.ok(all.filter(stop=>{const lane=index.stops.get(stop.id).parallelGroup;return !lane||lane===group;}).some(stop=>index.stops.get(stop.id).kind===meal),'Missing daily '+meal);
     let from=day.startPoint,end=clock(day.start);
     for(const stop of active){
       const link=index.links.get(day.date+'/'+from+'/'+stop.id);
@@ -95,6 +127,7 @@ function prepare(plan,rules,request,now=Date.now()){
   unique(request.operations,operation=>operation.id);const after=clone(plan);
   for(const operation of request.operations){
     const stop=after.find(stop=>stop.id===operation.id),constraint=rules.stops.find(stop=>stop.id===operation.id);assert.ok(stop&&constraint,'Unknown scheduling identity');
+    assert.ok(!contained(rules).has(operation.id),'Contained meal clocks are fixed');
     assert.ok(!['fixed','transfer'].includes(constraint.kind),'Fixed booking or essential transfer cannot change');
     if(['skip','restore','unschedule'].includes(operation.kind)){
       // Complete skip targets are used by the trusted structural Undo inverse.
@@ -128,4 +161,4 @@ function validateJourneys(value){
   }
   return value;
 }
-module.exports={validate,validatePlan,prepare,undo,validateJourneys,planning,referenceAt,validator};
+module.exports={contained,containedSource,validate,validatePlan,prepare,undo,validateJourneys,planning,referenceAt,validator};

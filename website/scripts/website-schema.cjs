@@ -692,6 +692,7 @@ function timing(value, label) {
 }
 function clockMinutes(value) { return Number(value.slice(0, 2)) * 60 + Number(value.slice(3)); }
 function timelineTiming(trip, label) {
+  require('./schedule-constraints.cjs').containedSource(trip);
   if (trip.sections.overview?.timelineTiming !== 'planned') return;
   for (const [dayIndex, day] of trip.days.entries()) {
     const at = label + '/route ' + day.date, route = trip.sections.route[day.date];

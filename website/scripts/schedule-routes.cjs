@@ -20,7 +20,7 @@ function validate(value,{rules}={}){
    assert.ok(Array.isArray(item.coversStops)&&item.coversStops.length>0&&item.coversStops.length<=20,'Expected bounded co-referenced transport identities');item.coversStops.forEach(id);
    assert.ok(JSON.stringify(item.coversStops)===JSON.stringify(item.through??[])||JSON.stringify(item.coversStops)===JSON.stringify([...(item.through??[]),item.to]),'Co-referenced transport path differs from retained stops');
    assert.equal(group.meals,undefined,'Co-referenced transport cannot conceal a meal path');
-  }else assert.deepEqual(item.through??[],[...(group.meals??[]).filter(meal=>meal.placement==='before'),...(group.meals??[]).filter(meal=>meal.placement==='after')].map(meal=>meal.id),'Prepared meal path differs from source presentation');
+  }else assert.deepEqual(item.through??[],[...(group.meals??[]).filter(meal=>!rules?.containedMeals?.some(b=>b.meal===meal.id&&b.journey===group.id&&b.date===item.date)).filter(meal=>meal.placement==='before'),...(group.meals??[]).filter(meal=>!rules?.containedMeals?.some(b=>b.meal===meal.id&&b.journey===group.id&&b.date===item.date)).filter(meal=>meal.placement==='after')].map(meal=>meal.id),'Prepared meal path differs from source presentation');
   if(item.sourceTiming!==undefined){
    const timing=item.sourceTiming;exact(timing,['suggestedStart','plan'],['suggestedArrival']);
    for(const field of ['suggestedStart',...(timing.suggestedArrival===undefined?[]:['suggestedArrival'])])assert.match(timing[field]??'',/^(?:[01]\d|2[0-3]):[0-5]\d$/,'Invalid retained source journey clock');
@@ -90,7 +90,8 @@ function validateParts(plan,rules,parts){
 function content(group){const {placement,sourceOrder,suggestedStart,suggestedArrival,...value}=copy(group);for(const meal of value.meals??[])delete meal.timing;return value;}
 const path=item=>[item.from,...(item.through??[]),item.to];
 function journeys(plan,rules,templates,{separateDinners=[],fixedParts={},journeyMeals=[]}={}){
- const planning=rules.v===2&&rules.mode==='planning';
+ const planning=rules.v===2&&rules.mode==='planning',containedIds=require('./schedule-constraints.cjs').contained(rules,plan);
+ for(const b of rules.containedMeals??[]){const owners=templates.filter(t=>t.date===b.date&&t.journey.id===b.journey&&t.from===b.transport&&!t.through&&!t.coversStops&&!t.journey.parallelGroup&&t.journey.meals?.length===1&&t.journey.meals[0].id===b.meal&&t.journey.meals[0].placement==='before');assert.equal(owners.length,1,'Contained meal route owner missing or changed');assert.ok(journeyMeals.includes(b.meal),'Contained meal physical record missing');}
  assert.ok(planning||templates.every(template=>template.sourceTiming===undefined),'Retained planning clocks require explicit planning mode');
  for(const template of templates)if(template.sourceTiming){const records=path(template).filter(id=>plan.some(stop=>stop.id===id));assert.ok(records.length===template.sourceTiming.plan.length&&records.every(id=>template.sourceTiming.plan.some(stop=>stop.id===id)),'Retained source timing must cover every path record');}
  for(const template of templates)if(template.coversStops){
@@ -113,7 +114,7 @@ function journeys(plan,rules,templates,{separateDinners=[],fixedParts={},journey
   const laneFor=id=>rules.stops.find(stop=>stop.id===id)?.parallelGroup;
   const lanes=[...new Set(plan.filter(stop=>stop.date===day.date).map(stop=>laneFor(stop.id)).filter(Boolean))].sort(),groups=[],shared=new Map();
   for(const lane of lanes.length?lanes:[null]){
-   const active=plan.filter(stop=>stop.date===day.date&&!inactive(stop)&&(!laneFor(stop.id)||laneFor(stop.id)===lane)).sort(orderFor(rules)),points=[day.startPoint,...active.map(stop=>stop.id),day.endPoint];
+   const active=plan.filter(stop=>!containedIds.has(stop.id)&&stop.date===day.date&&!inactive(stop)&&(!laneFor(stop.id)||laneFor(stop.id)===lane)).sort(orderFor(rules)),points=[day.startPoint,...active.map(stop=>stop.id),day.endPoint];
    const link=(from,to)=>{const value=rules.links.find(item=>item.date===day.date&&item.from===from&&item.to===to);assert.ok(value,'Replacement travel allowance is unknown');
     if(planning&&value.certainty==='unknown')assert.equal(value.minutes,null,'Unknown travel must not contain an invented numeric allowance');
     else assert.ok(Number.isSafeInteger(value.minutes)&&value.minutes>=0&&value.minutes<1440,'Numeric travel allowance is required');
@@ -132,7 +133,7 @@ function journeys(plan,rules,templates,{separateDinners=[],fixedParts={},journey
     assert.equal(candidates.length,1,candidates.length?'Ambiguous prepared journey path':'Replacement journey is not prepared for this change');
     const template=candidates[0],steps=path(template),next=index+steps.length-1;
     for(let i=1;i<steps.length;i++)link(steps[i-1],steps[i]);
-    const before=(template.journey.meals??[]).filter(meal=>meal.placement==='before'),after=(template.journey.meals??[]).filter(meal=>meal.placement==='after');
+    const before=(template.journey.meals??[]).filter(meal=>!containedIds.has(meal.id)&&meal.placement==='before'),after=(template.journey.meals??[]).filter(meal=>meal.placement==='after');
     const sameLocationOrUnknown=allowance=>allowance.minutes===0||planning&&allowance.certainty==='unknown'&&allowance.minutes===null;
     let previous=template.from;for(const meal of before){assert.ok(sameLocationOrUnknown(link(previous,meal.id)),'Before-journey meal transport needs separate integration');previous=meal.id;}
     const departFrom=before.at(-1)?.id??template.from,departTo=after[0]?.id??template.to,end=next===points.length-1,start=index===0;

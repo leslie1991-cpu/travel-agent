@@ -19,7 +19,7 @@ function candidateStarts(state,rule,day,windows,minutes,id){
 }
 function choices(rows,trip,id,minutes,{now=Date.now(),publicFlightDetails=false,storedAssetPaths}={}){
  const state=flexible.readState(rows,trip,publicFlightDetails,now,{storedAssetPaths}),rule=state.rules.stops.find(stop=>stop.id===id),original=state.plan.find(stop=>stop.id===id);
- assert.ok(rule&&original&&!['fixed','transfer'].includes(rule.kind),'Fixed arrangement or unprepared stop is read-only');
+ assert.ok(rule&&original&&!kernel.contained(state.rules).has(id)&&!['fixed','transfer'].includes(rule.kind),'Fixed arrangement or unprepared stop is read-only');
  assert.ok(Number.isSafeInteger(minutes)&&minutes>0&&minutes<1440,'Enter a positive whole-minute duration');
  const validateCandidate=kernel.validator(state.rules,now);
  const warnings=new Map(state.warnings.map(warning=>[JSON.stringify(warning),warning]));

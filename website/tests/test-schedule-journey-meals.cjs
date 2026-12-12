@@ -19,3 +19,60 @@ const historical=source(changed);delete historical.trips.example.sections.itiner
 const reader=require('../scripts/workbook-normalized-reader.cjs'),compact=require('../scripts/workbook-compact.cjs'),feed=require('../scripts/entity-table-feed.cjs'),planner=require('../scripts/entity-structural-schedule.cjs'),base=require('./fixtures/entity-schedule.cjs').fixture().e,families=reader.defaultFamilies(),stages=Object.fromEntries(Object.keys(reader.readManifest(base.manifestTable).families).map(name=>[name,families[name].prepare(rows,'example')])),prepared=reader.prepare(rows,'example',stages),packed=compact.pack(prepared.tables),manifest={...prepared.manifest,physical:packed.physical},envelope={...base,manifestDigest:diff.digest(manifest),manifestTable:reader.manifestTable(manifest),tabs:prepared.tables},options={now:Date.parse('2026-12-04T00:00:00Z'),publicFlightDetails:true};
 const candidate=planner.plan(envelope,{v:1,before:feed.read(envelope,options).sourceRevision,operations:[{id:'stop-0-0',kind:'time',date:other,start:'15:30',minutes:60}]},options);assert.deepEqual(compact.split(reader.readManifest(candidate.candidate.manifestTable),candidate.physical),candidate.candidate.tabs);assert.equal(candidate.comparison.changes.filter(change=>change.destructive).length,0);assert.equal(require('../scripts/entity-schedule-readiness.cjs').inspect(candidate.candidate,options).remainingCode.length,0);assert.equal(feed.read(candidate.candidate,options).data.sections.route[other].journey.flatMap(group=>group.meals??[]).length,2);
 console.log('Journey-meal structural scheduling passed: retained before/after meals and provenance, composite hotel return, one-minute meals, linked clocks, neighbor moves/skips/restores, archival after timing edits, active meal-loss protection and complete compact reconstruction.');
+
+// Explicit contained lunch keeps its physical after-train journey ownership.
+// No clock/prose inference, new public field or split/parallel party is used.
+function containedFixture(){
+ const data=fixture(),configRow=data.find(r=>r[11]==='itineraryRules'),config=JSON.parse(configRow[12]),rules=config.scheduling,day=rules.days[0],routeRow=data.find(r=>r[11]==='route '+day.date),route=JSON.parse(routeRow[12]);
+ rules.v=2;rules.mode='planning';rules.preparedAt=rules.verifiedAt;delete rules.verifiedAt;rules.stops.forEach(r=>r.availability='unknown');rules.links.forEach(l=>l.certainty='verified');
+ const train=data.find(r=>r[10]==='stop-0-0');train[6]=train[28]='11:30–13:30';train[8]='Transit (Scheduled)';train[29]='定时交通';train[7]='Synthetic fixed train';train[20]='示例固定列车';route.stops[0].timing={start:'11:30',minutes:120};rules.stops.find(r=>r.id==='stop-0-0').kind='transfer';
+ const owner=config.schedulingRoutes.find(t=>t.date===day.date&&t.from==='stop-0-0'&&t.to==='fixed-anchor-0'&&t.journey.meals?.[0]?.kind==='lunch');delete owner.through;owner.journey.meals[0].placement='before';owner.journey.meals[0].timing={start:'12:35',minutes:40};
+ rules.containedMeals=[{v:1,date:day.date,transport:'stop-0-0',meal:'stop-0-1',journey:owner.journey.id}];
+ config.schedulingRoutes=config.schedulingRoutes.filter(t=>t===owner||!(t.date===day.date&&(t.from===owner.from&&t.to===owner.to||t.journey.meals?.some(m=>m.id==='stop-0-1'))));
+ const incoming=config.schedulingRoutes.find(t=>t.date===day.date&&t.from===day.startPoint&&t.to==='stop-0-0'&&!t.through);incoming.coversStops=['stop-0-0'];
+ const link=rules.links.find(l=>l.date===day.date&&l.from===owner.from&&l.to===owner.to);link.minutes=null;link.certainty='unknown';
+ const optional=structuredClone(data.find(r=>r[10]==='fixed-anchor-0'));optional[10]='synthetic-optional-temple';optional[5]=3;optional[6]=optional[28]='16:00';optional[7]='Optional temple';optional[20]='可选寺庙';optional[8]='Attraction - Optional';optional[29]='可选景点';data.splice(data.indexOf(train)+2,0,optional);
+ const overlay=structuredClone(route.stops[1]);overlay.sourceId=optional[10];overlay.sourceOrder=3;overlay.timing={start:'16:00',minutes:30};overlay.time=['16:00','16:00'];overlay.optional=true;route.stops.push(overlay);
+ rules.stops.push({...structuredClone(rules.stops.find(r=>r.id==='fixed-anchor-0')),id:optional[10],kind:'flexible',minimumMinutes:30});
+ for(const [from,to]of [['fixed-anchor-0',optional[10]],[optional[10],'stop-0-2']])rules.links.push({date:day.date,from,to,minutes:null,certainty:'unknown'});
+ const returned=structuredClone(config.schedulingRoutes.find(t=>t.date===day.date&&t.from==='fixed-anchor-0'&&t.to===day.endPoint&&t.journey.meals?.[0]?.kind==='dinner'));returned.from=optional[10];returned.journey.id='contained-optional-return';config.schedulingRoutes.push(returned);
+ const plan=rules.days.flatMap(d=>{
+  const r=d.date===day.date?route:JSON.parse(data.find(row=>row[11]==='route '+d.date)[12]);
+  const ms=r.journey.flatMap(g=>g.meals??[]).map(m=>m.id==='stop-0-1'?owner.journey.meals[0]:m);
+  return [...r.stops.map(s=>({id:s.sourceId,timing:s.timing})),...ms].map(s=>({id:s.id,date:d.date,start:s.timing.start,minutes:s.timing.minutes,skipped:false}));
+ });
+ const groups=require('../scripts/schedule-routes.cjs').journeys(plan,rules,config.schedulingRoutes,{journeyMeals:plan.filter(s=>['stop-0-1','stop-0-2','stop-1-1','stop-1-2'].includes(s.id)).map(s=>s.id)});
+ for(const rr of data.filter(r=>String(r[11]).startsWith('route '))){const r=rr===routeRow?route:JSON.parse(rr[12]);r.journey=groups.get(rr[11].slice(6));rr[12]=JSON.stringify(r);}configRow[12]=JSON.stringify(config);return data;
+}
+{
+ const data=containedFixture(),retained=structuredClone(data),f=flex.factory('example',true,options.now),info=f.describe(data),child=info.plan.find(s=>s.id==='stop-0-1'),parent=info.plan.find(s=>s.id==='stop-0-0');
+ assert.equal(child.minutes,40);assert.equal(parent.minutes,120);assert.equal(info.stops.find(s=>s.id===child.id).canEdit,false);
+ for(const id of [child.id,parent.id])for(const kind of ['skip','restore','unschedule','time'])assert.throws(()=>f.prepare(data,[{id,kind,...(kind==='time'?{date:child.date,start:'12:35',minutes:40}:{})}]),/fixed|Fixed/);
+ assert.throws(()=>require('../scripts/schedule-flex-choices.cjs').choices(data,'example',child.id,40,options),/read-only/);
+ const mutate=(change)=>{const rows=structuredClone(data),cr=rows.find(r=>r[11]==='itineraryRules'),rules=JSON.parse(cr[12]);change(rows,rules);cr[12]=JSON.stringify(rules);assert.throws(()=>f.describe(rows));};
+ mutate((rows,c)=>{delete c.scheduling.containedMeals;});
+ mutate((rows,c)=>{c.scheduling.containedMeals[0].journey='missing-owner';});
+ mutate((rows,c)=>{c.scheduling.stops.find(s=>s.id===parent.id).kind='fixed';});
+ mutate((rows,c)=>{c.scheduling.stops.find(s=>s.id===child.id).parallelGroup='forged-party';});
+ mutate((rows,c)=>{rows.find(r=>r[10]===parent.id)[8]='Attraction';});
+ mutate((rows,c)=>{c.scheduling.containedMeals[0].date=c.scheduling.days[1].date;});
+ mutate((rows,c)=>{c.scheduling.containedMeals[0].inverse=[];});
+ mutate((rows,c)=>{c.scheduling.stops.find(s=>s.id==='synthetic-optional-temple').parallelGroup='forged-other-party';});
+ mutate((rows,c)=>{c.scheduling.containedMeals.push(structuredClone(c.scheduling.containedMeals[0]));});
+ mutate((rows,c)=>{const rr=rows.find(r=>r[11]==='route '+child.date),r=JSON.parse(rr[12]);r.journey.find(g=>g.meals?.some(m=>m.id===child.id)).meals=[];rr[12]=JSON.stringify(r);});
+ mutate((rows,c)=>{const rr=rows.find(r=>r[11]==='route '+child.date),r=JSON.parse(rr[12]);r.stops.find(s=>s.sourceId===parent.id).timing.minutes=50;rr[12]=JSON.stringify(r);});
+ const kernel=require('../scripts/schedule-constraints.cjs'),rules=JSON.parse(data.find(r=>r[11]==='itineraryRules')[12]).scheduling,overlap=structuredClone(info.plan);overlap.find(s=>s.id==='synthetic-optional-temple').start='12:45';rules.links.push({date:child.date,from:parent.id,to:'synthetic-optional-temple',certainty:'unknown',minutes:null});assert.throws(()=>kernel.validatePlan(overlap,rules,options.now),/overlap/);
+ const outside=structuredClone(info.plan);outside.find(s=>s.id===child.id).start='13:00';assert.throws(()=>kernel.validatePlan(outside,rules,options.now),/outside fixed transport/);
+ assert.throws(()=>kernel.validatePlan(null,rules,options.now),/complete scheduling plan/);
+ const legacy=structuredClone(rules);legacy.v=1;delete legacy.mode;legacy.verifiedAt=legacy.preparedAt;delete legacy.preparedAt;assert.throws(()=>kernel.validate(legacy),/Unexpected/);
+ assert.throws(()=>require('../scripts/schedule-source.cjs').factory('example',true,options.now).describe(data),/structural adapter/);
+ // Entire native entity pipeline + canonical verification and trusted journal Undo.
+ const stages=Object.fromEntries(Object.keys(reader.readManifest(base.manifestTable).families).map(name=>[name,families[name].prepare(data,'example')])),p=reader.prepare(data,'example',stages),pack=compact.pack(p.tables),manifest={...p.manifest,physical:pack.physical},packet={sourceFormat:base.sourceFormat,manifest,tables:p.tables,sharedProfiles:base.sharedProfiles,linkedFinance:base.linkedFinance},native=require('../scripts/trip-source-schedule.cjs'),ctx={...options,workbook:base.workbook,registryTrips:base.registryTrips,actor:'a'.repeat(64),allowedActors:['a'.repeat(64)]};
+ const command=(packet,kind)=>({v:1,trip:'example',attempt:'synthetic-contained-'+kind+'-0001',before:diff.digest(packet),operation:{id:'synthetic-optional-temple',kind}}),skipped=native.prepareWithPublicProjection(packet,command(packet,'skip'),ctx),restored=native.prepareWithPublicProjection(skipped.proposal.packet,command(skipped.proposal.packet,'restore'),ctx);
+ assert.throws(()=>native.prepareWithPublicProjection(skipped.proposal.packet,{v:2,trip:'example',attempt:'synthetic-contained-undo-0001',before:diff.digest(skipped.proposal.packet),action:{kind:'undo',transaction:skipped.proposal.record.id}},ctx),/Only retained time-batch Undo/,'Native timing wire must not widen to saved Skip Undo');
+ const saved=skipped.proposal.packet,current={...base,manifestDigest:diff.digest(saved.manifest),manifestTable:reader.manifestTable(saved.manifest),tabs:saved.tables},transaction=require('../scripts/entity-structural-transactions.cjs').prepare(current,{v:1,trip:'example',attempt:'synthetic-contained-trusted-undo-0001',before:feed.read(current,options).sourceRevision,action:{kind:'undo',transaction:skipped.proposal.record.id}},ctx.actor,saved.scheduling.records,options),undo={afterPublic:feed.read(transaction.candidate,options).data,proposal:transaction};
+ const slots=runtime=>[...runtime.sections.route[child.date].stops.map(s=>({id:s.sourceId,timing:s.timing})),...runtime.sections.route[child.date].journey.flatMap(g=>(g.meals??[]).map(m=>({id:m.id,timing:m.timing})))].filter(s=>[parent.id,child.id].includes(s.id));
+ for(const result of [skipped,restored,undo]){assert.deepEqual(slots(result.afterPublic),slots(skipped.beforePublic));const owner=r=>r.sections.route[child.date].journey.find(g=>g.meals?.some(m=>m.id===child.id));assert.deepEqual(owner(result.afterPublic),owner(skipped.beforePublic),'Exact contained meal public group and content survive');}
+ assert.equal(undo.proposal.record.undoOf,skipped.proposal.record.id);assert.deepEqual(data,retained);assert.equal(skipped.proposal.packet.tables['Journey Meals'].length,packet.tables['Journey Meals'].length);assert.ok(!skipped.afterPublic.sections.itineraryRules?.scheduling);
+ console.log('Contained transport meal: exact source/compile/Skip/Revert/trusted Undo, fixed clocks, source nesting, unrelated overlap and legacy guard passed.');
+}
