@@ -50,7 +50,7 @@ function source({fail=false,corrupt=false}={}){
    assert.deepEqual(fs.readFileSync(path.join(output,'trips.json')),previous,'Unavailable or corrupt native runtime preserves last successful build');
   }
   const invalid=cp.spawnSync(process.execPath,[path.resolve(__dirname,'../scripts/build-cloudflare.cjs'),'--native-china','--verify-live','https://other.invalid'],{encoding:'utf8',env:{...process.env,EMILIE_FEED_ENDPOINT:'invalid'}});
-  assert.equal(invalid.status,1);assert.match(invalid.stderr,/checking feed configuration/);
+  assert.equal(invalid.status,1);assert.match(invalid.stderr,/checking app release preparation/);
  }finally{fs.rmSync(directory,{recursive:true,force:true});}
  console.log('Production native China selection: fixed CLI/hosting route, unchanged Japan feed, no China Google/editor fallback, strict checksum validation and retained output pass. No remote writes.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

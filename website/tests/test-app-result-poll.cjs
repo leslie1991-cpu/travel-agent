@@ -1,7 +1,11 @@
 // Virtual ticks exercise automatic results refresh without real timers or writes.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),source=html.slice(html.indexOf('let appResultPollJob='),html.indexOf('function snapshotAge('));
-assert.match(html,/setInterval\(\(\)=>pollAppResults\(\),1000\)/);
+const tick=html.match(/setInterval\(\(\)=>\{([^{}]*)\},1000\)/);
+assert.ok(tick,'Result polling remains on its one-second timer');
+const tickCalls=[];
+vm.runInNewContext(tick[1],{pollAppResults:()=>tickCalls.push('results'),paintAppUpdate:()=>tickCalls.push('update-notice')});
+assert.deepEqual(tickCalls,['results','update-notice'],'The shared tick refreshes results and repaints the update hold without changing its cadence');
 assert.match(html,/setInterval\(\(\)=>refreshSharedData\(\),60000\)/,'Existing content refresh remains independent');
 let passed=0;
 async function test(name,run){try{await run();passed++;}catch(error){error.message=name+': '+error.message;throw error;}}
