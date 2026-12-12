@@ -9,7 +9,7 @@ const unknown=(from,to)=>{const link=planning.links.find(link=>link.date===day.d
 unknown(day.startPoint,first.id);unknown(last.id,day.endPoint);
 const unverified=routes.journeys(plan,planning,rules.schedulingRoutes).get(day.date);
 assert.equal(unverified[0].suggestedStart,day.start,'Unknown incoming travel uses the explicit day planning start, not destination minus coerced null');
-assert.equal(unverified.at(-1).suggestedArrival,day.end,'Unknown terminal travel retains the explicit planning endpoint, not an invented zero-minute arrival');
+assert.equal(Object.hasOwn(unverified.at(-1),'suggestedArrival'),false,'An unknown return never turns its latest day boundary into an arrival estimate');
 const retained=clone(rules.schedulingRoutes);
 for(const template of retained.filter(template=>template.date===day.date)){
  const originalGroup=original.get(day.date).find(group=>group.id===template.journey.id);
@@ -18,7 +18,31 @@ for(const template of retained.filter(template=>template.date===day.date)){
 routes.validate(retained);
 assert.deepEqual(routes.journeys(plan,planning,retained).get(day.date),original.get(day.date),'Untouched path records retain their exact source-authored journey clocks');
 const shortened=clone(plan);shortened.find(stop=>stop.id===last.id).minutes--;
-assert.equal(routes.journeys(shortened,planning,retained).get(day.date).at(-1).suggestedArrival,day.end,'Changed path timing never reuses an old arrival estimate');
+assert.equal(Object.hasOwn(routes.journeys(shortened,planning,retained).get(day.date).at(-1),'suggestedArrival'),false,'Changed path timing never reuses an old arrival estimate or substitutes the day boundary');
+// The normal import/projection accepts an untimed revised return only with
+// its retained bilingual explanation, and still requires clocks on ordinary days.
+{
+ const schema=require('../scripts/website-schema.cjs'),{importTrip}=require('../scripts/import-website-data.cjs'),{projectExport}=require('../scripts/export-policy.cjs');
+ const revised=clone(rows),routeRow=revised.find(row=>row[11]==='route '+day.date),route=JSON.parse(routeRow[12]);
+ const revisedConfig=JSON.parse(revised.find(row=>row[11]==='itineraryRules')[12]);revisedConfig.scheduling=clone(planning);revisedConfig.scheduling.preparedAt=revisedConfig.scheduling.verifiedAt;delete revisedConfig.scheduling.verifiedAt;revisedConfig.scheduling.stops.forEach(stop=>stop.availability='unknown');revised.find(row=>row[11]==='itineraryRules')[12]=JSON.stringify(revisedConfig);
+ route.scheduleAdjusted=true;route.journey=unverified;routeRow[12]=JSON.stringify(route);
+ const imported=importTrip(revised,'example'),projected=projectExport({trips:{example:imported}}).trips.example;
+ schema.timelineTiming(projected,'unknown-terminal/revised');
+ assert.equal(Object.hasOwn(projected.sections.route[day.date].journey.at(-1),'suggestedArrival'),false,'Projection preserves the absent clock');
+ const noExplanation=clone(projected);delete noExplanation.sections.route[day.date].journey.at(-1).note;
+ assert.throws(()=>schema.timelineTiming(noExplanation,'unknown-terminal/unexplained'),/unknownArrivalNote/,'An unexplained missing arrival fails closed');
+ const ordinary=clone(projected);delete ordinary.sections.route[day.date].scheduleAdjusted;
+ assert.throws(()=>schema.timelineTiming(ordinary,'unknown-terminal/ordinary'),/hotelArrival/,'Ordinary planned returns still require their source clock');
+ const skippedLast=clone(plan);skippedLast.find(stop=>stop.id===last.id).skipped=true;
+ const previous=skippedLast.filter(stop=>stop.date===day.date&&!stop.skipped).at(-1),skipRules=clone(planning);
+ const skipLink=skipRules.links.find(link=>link.date===day.date&&link.from===previous.id&&link.to===day.endPoint);skipLink.minutes=null;skipLink.certainty='unknown';
+ const oldTerminal=retained.find(template=>template.date===day.date&&template.to===day.endPoint),direct={date:day.date,from:previous.id,to:day.endPoint,journey:{...clone(oldTerminal.journey),id:'unknown-direct-return'}};
+ const skippedGroups=routes.journeys(skippedLast,skipRules,[...retained.filter(template=>!(template.date===day.date&&template.from===previous.id&&template.to===day.endPoint)),direct]).get(day.date);
+ assert.equal(Object.hasOwn(skippedGroups.at(-1),'suggestedArrival'),false,'Skipping the last stop never borrows the old path arrival or day boundary');
+ const knownRules=clone(planning),knownReturn=knownRules.links.find(link=>link.date===day.date&&link.from===last.id&&link.to===day.endPoint);
+ knownReturn.certainty='estimated';knownReturn.minutes=10;
+ assert.equal(routes.journeys(plan,knownRules,rules.schedulingRoutes).get(day.date).at(-1).suggestedArrival,original.get(day.date).at(-1).suggestedArrival,'Known prepared return allowances retain their calculated arrival');
+}
 const missingSnapshot=clone(retained);missingSnapshot.find(template=>template.sourceTiming).sourceTiming.plan=[];
 assert.throws(()=>routes.journeys(plan,planning,missingSnapshot),/every path record/,'Timing retention requires all source path participants');
 const sparse=rules.schedulingRoutes.filter(template=>!(template.date===day.date&&template.from===day.startPoint&&template.to===first.id));

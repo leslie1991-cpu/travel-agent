@@ -147,7 +147,9 @@ function journeys(plan,rules,templates,{separateDinners=[],fixedParts={},journey
     if(covered)assert.ok(coveredOrder>0,'Co-referenced transport must begin at a primary source card');
     const group={...copy(template.journey),placement:covered?'before':start?'start':end?'end':dinner?'dinner':'before',...(covered?{sourceOrder:coveredOrder}:!start&&!end&&!dinner?{sourceOrder:all.findIndex(stop=>stop.id===template.to)+1}:{}),suggestedStart:clock(departure)};
     if(group.meals)for(const meal of group.meals){const current=plan.find(stop=>stop.id===meal.id);meal.timing={start:current.start,minutes:current.minutes};}
-    if(end&&!covered){const last=plan.find(stop=>stop.id===points.at(-2)),returnLink=link(last.id,day.endPoint);group.suggestedArrival=planning&&returnLink.certainty==='unknown'?day.end:clock(minutes(last.start)+last.minutes+returnLink.minutes);}
+    // The day boundary limits arrival; it is not an ETA for unknown return travel.
+    // A matching sourceTiming below may retain an explicitly prepared target.
+    if(end&&!covered){const last=plan.find(stop=>stop.id===points.at(-2)),returnLink=link(last.id,day.endPoint);if(!(planning&&returnLink.certainty==='unknown'))group.suggestedArrival=clock(minutes(last.start)+last.minutes+returnLink.minutes);}
     if(planning&&template.sourceTiming){
      const current=steps.map(id=>plan.find(stop=>stop.id===id)).filter(Boolean),saved=template.sourceTiming;
      if(current.length===saved.plan.length&&current.every(stop=>stop.date===template.date&&!inactive(stop)&&saved.plan.some(previous=>['id','start','minutes'].every(field=>stop[field]===previous[field])))){
