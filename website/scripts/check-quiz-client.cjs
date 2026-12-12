@@ -20,6 +20,8 @@ function clientFunction(name, input = template) {
   return source;
 }
 const clientSource = ['quizVersions', 'quizFingerprint', 'quizSyncDecode'].map(name => clientFunction(name)).join('\n');
+// Reuse the actual trusted browser decoder for this structured capability.
+const validNativeScheduleCapability = vm.runInNewContext('(' + clientFunction('validNativeScheduleCapability') + ')');
 const discoveryTimeoutMs = Number(clientFunction('discoverAppSync').match(/AbortSignal\.timeout\((\d+)\)/)?.[1]);
 const catalogTimeoutMs = Number(clientFunction('prepareQuizCatalog').match(/AbortSignal\.timeout\((\d+)\)/)?.[1]);
 if (![discoveryTimeoutMs, catalogTimeoutMs].every(n => Number.isSafeInteger(n) && n > 0 && n <= 120000)) throw Error('client_transport_contract_unavailable');
@@ -176,8 +178,9 @@ function discoveryContract(value, trip) {
   if (!object(value) || Object.keys(value).sort().join() !== (value.capabilities === undefined ? 'ok,services,trip,v' : 'capabilities,ok,services,trip,v') ||
       value.v !== 1 || value.ok !== true || value.trip !== trip || !object(value.services) ||
       Object.keys(value.services).sort().join() !== services.sort().join() || !services.every(key => typeof value.services[key] === 'boolean') ||
-      value.capabilities !== undefined && (!object(value.capabilities) || ![capabilities.slice().sort().join(), [...capabilities, 'runtime'].sort().join()].includes(Object.keys(value.capabilities).sort().join()) ||
-        !Object.keys(value.capabilities).every(key => typeof value.capabilities[key] === 'boolean'))) throw Error('invalid_discovery');
+      value.capabilities !== undefined && (!object(value.capabilities) || ![capabilities.slice().sort().join(), [...capabilities, 'runtime'].sort().join()].includes(Object.keys(value.capabilities).filter(key => key !== 'schedule').sort().join()) ||
+        !Object.keys(value.capabilities).filter(key => key !== 'schedule').every(key => typeof value.capabilities[key] === 'boolean') ||
+        value.capabilities.schedule !== undefined && !validNativeScheduleCapability(value.capabilities.schedule, trip))) throw Error('invalid_discovery');
   return value;
 }
 async function d1Contracts(trip, data, catalog, origin) {

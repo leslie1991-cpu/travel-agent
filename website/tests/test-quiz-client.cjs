@@ -375,6 +375,14 @@ async function main() {
     assert.equal(report.readyForSaveTest, true, 'The actual client accepts the optional native whole-trip runtime capability');
     assert.ok(report.trips.every(trip => trip.authority === 'd1-catalog'));
   }
+  const scheduleCapability = trip => ({v:1,mode:'active',endpoint:'/api/trips/'+trip+'/schedule',ids:['synthetic-attraction']});
+  report = await d1Harness({ discovery: value => ({...value,capabilities:{...value.capabilities,runtime:true,schedule:scheduleCapability(value.trip)}}) }).run();
+  assert.equal(report.readyForSaveTest,true,'The live browser accepts a typed native skip/Revert capability alongside quiz discovery');
+  for(const change of [s=>true,s=>null,s=>({...s,v:2}),s=>({...s,mode:'inactive'}),s=>({...s,endpoint:'/api/trips/wrong/schedule'}),s=>({...s,endpoint:'https://foreign.invalid/schedule'}),s=>({...s,ids:[]}),s=>({...s,ids:['same','same']}),s=>({...s,ids:['bad_id']}),s=>({...s,extra:true})]){
+    report = await d1Harness({ discovery: value => ({...value,capabilities:{...value.capabilities,runtime:true,schedule:change(scheduleCapability(value.trip))}}) }).run();
+    assert.equal(report.readyForSaveTest,false,'Malformed scheduling metadata still blocks discovery; no legacy fallback');
+    assert.ok(report.trips.every(trip=>trip.findings.includes('quiz_discovery_request_failed')));
+  }
   for (const options of [{ discovery: value => ({ ...value, capabilities: { ...value.capabilities, runtime: 'active' } }) },
     { discovery: value => ({ ...value, capabilities: { ...value.capabilities, booking: true } }) },
     { discovery: value => ({ ...value, unexpected: true }) }, { discovery: value => ({ ...value, services: { quiz: true } }) },
