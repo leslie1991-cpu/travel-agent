@@ -482,6 +482,26 @@ Workers Git project. See [custom builds](https://developers.cloudflare.com/worke
 
 ## Exact-candidate regression shards
 
+### Published JavaScript size
+
+The Cloudflare static writer optimizes only the two executable inline script
+bodies after the portable renderer has finished. The pinned build-only
+`esbuild-wasm` dependency avoids introducing another native executable into this
+step. It preserves script order, attributes, top-level globals, legal comments,
+embedded trip JSON, HTML and CSS; it adds no startup requests or browser dependency.
+Readable source and the portable Apps Script renderer remain unchanged. A failed
+transformation stops before the atomic output swap, retaining the prior build.
+All Cloudflare builds use this same deterministic transformation; there is no
+publisher-only optional variant with the same release identity.
+
+The quiz prerequisite checker compares the complete served script sequence with
+either exact locally derived readable output or exact locally derived optimized
+output. It never optimizes or executes remote scripts to make them match. An
+altered or mixed sequence still fails. `test-browser-page-optimization.cjs`
+executes an actual static-writer artifact with synthetic data, alongside the
+strict client and publication checks. Size/Node measurements do not establish
+phone rendering speed or real-user save acceptance.
+
 The default `node website/scripts/test-website.cjs` remains the complete sequential
 local regression suite followed by the release wrapper. GitHub CI divides the
 same dynamically discovered files into five deterministic shards using

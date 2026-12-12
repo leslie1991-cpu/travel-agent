@@ -11,6 +11,7 @@ const {checkPrivacy}=require('./privacy-check.cjs');
 const {validatePublic}=require('./workbook-normalized-reader.cjs');
 const schema=require('./website-schema.cjs');
 const {renderPages}=require('./import-website-data.cjs');
+const {optimizeBrowserPage}=require('./optimize-browser-page.cjs');
 const {prepareAppRelease,validateAppRelease,appReleaseFingerprint}=require('./prepare-app-release.cjs');
 const root=path.resolve(__dirname,'..');
 // The generated header contract is checked before source capture as well as
@@ -171,7 +172,7 @@ function write({data,reads,scheduleOptions={v:1,trips:{}}},output,{appRelease,pr
   }
   for(const [file,html]of renderPages(data,template.replace('<!--APP_BUILD_IDENTITY-->',()=>'<meta name="app-code-sha" content="'+commit+'">'),{appReleaseVersion:appRelease.version})){
    const relative=path.relative(path.join(root,'dist'),file);assert.ok(relative&&!relative.startsWith('..')&&!path.isAbsolute(relative),'Unsafe generated page path');
-   const target=path.join(stage,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,html);
+   const target=path.join(stage,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,optimizeBrowserPage(html));
   }
   fs.writeFileSync(path.join(stage,'trips.json'),JSON.stringify(data));
   assert.ok(Object.keys(scheduleOptions).sort().join()==='trips,v'&&scheduleOptions.v===1&&scheduleOptions.trips&&Object.keys(scheduleOptions.trips).every(key=>data.trips[key]&&require('../src/schedule-options.js').validate(scheduleOptions.trips[key],data.trips[key],key)),'Invalid scheduling options projection');

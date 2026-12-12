@@ -328,6 +328,13 @@ async function main() {
   report = await d1Harness({ mutateHtml: html => html.replace('function createExpenseRates() {', 'function createExpenseRates() { /* unrelated module release */') }).run();
   assert.equal(report.readyForSaveTest, false, 'D1 routing keeps exact inert full-script parity; unrelated served code changes need the matching trusted checkout');
   assert.ok(report.trips.every(trip => trip.findings.includes('served_client_mismatch')));
+  const optimize = require('../scripts/optimize-browser-page.cjs').optimizeBrowserPage;
+  report = await d1Harness({ mutateHtml: optimize }).run();
+  assert.equal(report.readyForSaveTest, true, 'Optimized publisher retains exact locally-derived full-script parity');
+  report = await d1Harness({ mutateHtml: html => optimize(html).replace('<script>', '<script>/* foreign code */') }).run();
+  assert.equal(report.readyForSaveTest, false, 'Even a comment added to an optimized script is an untrusted release');
+  report = await d1Harness({ mutateHtml: html => html.replace(/<script>[\s\S]*?<\/script>/, tag => optimize(tag)) }).run();
+  assert.equal(report.readyForSaveTest, false, 'Mixed readable/optimized script sequences are not a supported publication');
   const legacyDiscoveryNativeCatalog = d1Harness({ legacyDiscovery: true });
   report = await legacyDiscoveryNativeCatalog.run();
   assert.equal(report.readyForSaveTest, true, 'Independent active D1 catalog overrides accepted HTML404 discovery exactly as the served browser does');

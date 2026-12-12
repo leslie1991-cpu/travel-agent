@@ -35,6 +35,9 @@ function scripts(html) {
   return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].map(([, attributes, content]) => ({ attributes, content }));
 }
 const trustedScripts = scripts(inlineExpenseScripts(template)).filter(script => !/\bid\s*=\s*["']trip-data["']/i.test(script.attributes));
+// Both supported publishers retain exact locally derived executable bytes.
+// Never transform or evaluate a remote script to make it pass this comparison.
+const optimizedTrustedScripts = scripts(require('./optimize-browser-page.cjs').optimizeBrowserPage(inlineExpenseScripts(template))).filter(script => !/\bid\s*=\s*["']trip-data["']/i.test(script.attributes));
 function pageTargets(model, target) {
   if (!Array.isArray(model.registry) || model.registry.length !== Object.keys(model.trips).length) throw Error('invalid_registry');
   const routes = new Map(), used = new Set();
@@ -59,7 +62,8 @@ function checkPage(html, trip, data, route, target) {
   const bodyTrips = [...body.matchAll(/\bdata-trip\s*=\s*(["'])(.*?)\1/gi)];
   if (bodyTrips.length !== 1 || bodyTrips[0][2] !== trip) throw Error('page_trip_mismatch');
   const allScripts = scripts(html), inert = allScripts.filter(script => /\bid\s*=\s*["']trip-data["']/i.test(script.attributes));
-  const clientMatches = canonical(allScripts.filter(script => !inert.includes(script))) === canonical(trustedScripts);
+  const actualScripts = canonical(allScripts.filter(script => !inert.includes(script)));
+  const clientMatches = actualScripts === canonical(trustedScripts) || actualScripts === canonical(optimizedTrustedScripts);
   let embeddedModelMatches = false, embeddedTrip;
   if (inert.length === 1 && /^\s+id=["']trip-data["']\s+type=["']application\/json["']\s*$/i.test(inert[0].attributes)) {
     try {
