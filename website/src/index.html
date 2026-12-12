@@ -1526,7 +1526,11 @@ function trainForJourney(date,group){return (tripData.sections.bookings?.trains?
 function trainForStop(date,stop){return (tripData.sections.bookings?.trains??[]).find(train=>train.date===date&&train.sourceId&&(stop.sourceId??stop.id)===train.sourceId);}
 function trainJourneyDetails(train){
  const group=((tripData.sections.route?.[train.date]??tripData.sections.arrival?.[train.date])?.journey??[]).find(g=>g.id===train.journeyId);if(!group)return '';
- return '<div class="train-journey-details">'+readableParagraph(group.note)+'<ol>'+group.legs.map(leg=>'<li>'+esc(text(leg.from))+' → '+esc(text(leg.to))+readableParagraph(leg.mode)+readableParagraph(leg.duration)+readableParagraph(leg.note)+mapsButton(local('Map','地图'),leg.map?externalUrl(leg.map):undefined)+'</li>').join('')+'</ol>'+sourceLinks(group.sources)+'</div>';
+ const heading=bilingual(train.route,train.routeZh);
+ return '<div class="train-journey-details">'+(text(group.title)===heading?'':readableParagraph(group.title))+readableParagraph(group.note)+'<ol>'+group.legs.map(leg=>{
+  const endpoints=text(leg.from)+' → '+text(leg.to);
+  return '<li>'+(endpoints===heading?'':esc(endpoints))+readableParagraph(leg.mode)+readableParagraph(leg.duration)+readableParagraph(leg.note)+mapsButton(local('Map','地图'),leg.map?externalUrl(leg.map):undefined)+'</li>';
+ }).join('')+'</ol>'+sourceLinks(group.sources)+'</div>';
 }
 function trainCards(date,id,extra=''){
  const trains=tripData.sections.bookings?.trains??[];
@@ -5236,7 +5240,7 @@ function routeStop(stop,index,day,{flightNotesOnly=false}={}){
  const inactive=Boolean(stop.scheduleState?.skipped||stop.scheduleState?.unscheduled);
  const groups=(!inactive||route?.localDraft)&&first?journeyGroups(route,'before',stop.sourceOrder,journeyCoversTransfer?body:''):'';
  const train=(tripData.sections.bookings?.trains??[]).length?trainForStop(day.date,stop):null;
- if(train&&!train.journeyId)return groups+'<div class="stop timed-stop">'+timelineMarker('train')+trainCards(train.date,train.id,journeyCoversTransfer?'':body)+'</div>';
+ if(train&&!train.journeyId)return groups+(groups?'':routeLeg(stop.leg))+'<div class="stop timed-stop">'+timelineMarker('train')+trainCards(train.date,train.id,journeyCoversTransfer?'':body)+'</div>';
  if(journeyCoversTransfer)return groups;
  if(flight){
   const binding=flightTimelineStop(flight);if(!binding||binding.index!==index)return groups;
