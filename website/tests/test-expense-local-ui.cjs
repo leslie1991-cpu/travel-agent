@@ -41,7 +41,7 @@ function clock() {
 function backend(initial = api.initial(tripId, people)) {
   let state = copy(initial);
   const server = {
-    calls: [], offline: false, holdPosts: false, loseReply: false, held: [],
+    calls: [], offline: false, busy: false, holdPosts: false, loseReply: false, held: [],
     get state() { return copy(state); },
     reset() { state = {...api.initial(tripId, people), revision: state.revision + 1, resetEpoch: Date.now()}; },
     change(type, payload) { state = api.apply(state, {id: 'external-' + (server.calls.length + state.revision), revision: state.revision, type, payload}); },
@@ -49,6 +49,7 @@ function backend(initial = api.initial(tripId, people)) {
     async fetch(url, options) {
       server.calls.push({url, options: {...options}});
       const response = value => ({ok: true, text: async () => JSON.stringify(value)});
+      if (server.busy) return response({v: 1, ok: false, error: 'busy'});
       if (server.offline) throw Error('Synthetic offline');
       if (options.method === 'GET') return response({v: 1, ok: true, state, currency: 'SGD', currencies: ['SGD', 'JPY']});
       const body = JSON.parse(options.body);
@@ -133,6 +134,14 @@ async function test(name, run) {
   catch (error) { error.message = name + ': ' + error.message; throw error; }
 }
 (async () => {
+  for(const language of ['en','zh-Hans'])for(const theme of ['light','dark'])await test('busy service is distinct from offline with cached and pending entries: '+language+'/'+theme,async()=>{
+    const f=await fixture({language,theme,sourceLabel:'app'});try{
+      f.server.busy=true;await f.controllerRefresh();assert.equal(f.status().dataset.expenseSync,'busy');assert.match(f.status().textContent,language==='en'?/Server busy · showing saved entries/:/服务器繁忙 · 显示已保存记录/);assert.doesNotMatch(f.status().textContent,/Offline|离线|Not saved|尚未保存/);
+      await f.add('Retained while busy');await f.adapter.syncNow();assert.equal(f.status().dataset.expenseSync,'busy');assert.match(f.status().textContent,language==='en'?/Saved on device · server busy · will retry.*1 pending/:/已保存在设备 · 服务器繁忙 · 将重试.*1条待同步/);assert.match(f.root.textContent,/Retained while busy/);assert.equal(f.server.posts().length,0);
+      f.server.busy=false;await f.adapter.syncNow();await settle();assert.equal(f.status().dataset.expenseSync,'saved');assert.equal(f.server.state.expenses.length,1);assert.equal(f.adapter.status.pending,0);assert.deepEqual(f.errors,[]);
+    }finally{f.destroy();}
+  });
+
   for(const language of ['en','zh-Hans'])for(const theme of ['light','dark'])await test('quiet checks retain DOM and live status while external revisions still render: '+language+'/'+theme,async()=>{
     const f=await fixture({language,theme,sourceLabel:'app'});let observer;try{
       await f.add('Acknowledged expense');await f.adapter.syncNow();await settle();

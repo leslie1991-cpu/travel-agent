@@ -85,7 +85,7 @@ function createExpenseLocalSync(options) {
  }
  function status(){
   const entries=record?.entries||[];let current=phase;
-  if(entries.some(e=>e.status==='review'))current='review';else if(sending&&entries.length)current='syncing';else if(entries.length&&current!=='offline'&&current!=='unavailable')current='device';else if(!entries.length&&record?.base&&current!=='offline'&&current!=='unavailable'&&current!=='loading')current='saved';
+  if(entries.some(e=>e.status==='review'))current='review';else if(sending&&entries.length)current='syncing';else if(entries.length&&current!=='offline'&&current!=='unavailable'&&current!=='busy')current='device';else if(!entries.length&&record?.base&&current!=='offline'&&current!=='unavailable'&&current!=='busy'&&current!=='loading')current='saved';
   return {phase:current,pending:entries.length,error,syncedAt:record?.syncedAt||null};
  }
  function emit(broadcast=true){
@@ -124,7 +124,7 @@ function createExpenseLocalSync(options) {
   try{
    await adoptFresh(await remote.load());
    phase=record.entries.some(entry=>entry.status==='review')?'review':record.entries.length?'device':'saved';error=phase==='review'?record.entries.find(entry=>entry.status==='review')?.error:null;retries=0;retryNotBefore=0;
-  }catch(cause){phase=/^local_storage_/.test(cause.message)?'unavailable':'offline';error=cause.message;}
+  }catch(cause){phase=/^local_storage_/.test(cause.message)?'unavailable':cause.message==='busy'?'busy':'offline';error=cause.message;}
   emit();schedule();
  }
  async function processBatch(){
@@ -136,7 +136,7 @@ function createExpenseLocalSync(options) {
   try{
    if(!await acquire()){
     record=await read();if(!record.entries.length){await pollEmpty();return;}
-    if(phase!=='offline'&&phase!=='unavailable'){phase='device';error=null;}
+    if(phase!=='offline'&&phase!=='unavailable'&&phase!=='busy'){phase='device';error=null;}
     emit(false);arm(3000);return;
    }
   }catch(cause){phase='unavailable';error=cause.message;emit();return;}
@@ -189,11 +189,11 @@ function createExpenseLocalSync(options) {
    }
    phase=record.entries.some(e=>e.status==='review')?'review':record.entries.length?'device':'saved';error=phase==='review'?record.entries.find(e=>e.status==='review')?.error:null;retries=0;retryNotBefore=0;
   }catch(cause){
-   phase=/^local_storage_/.test(cause.message)?'unavailable':'offline';error=cause.message;
+   phase=/^local_storage_/.test(cause.message)?'unavailable':cause.message==='busy'?'busy':'offline';error=cause.message;
    if(!destroyed&&record?.entries.some(e=>e.status!=='review')){const delay=retryDelays[Math.min(retries++,retryDelays.length-1)];retryNotBefore=clock()+delay;arm(delay);}
   }finally{
    sending=false;if(heartbeat!==null){cancel(heartbeat);heartbeat=null;}try{await release();}catch(cause){phase='unavailable';error=cause.message;}
-   emit();if(!destroyed&&phase!=='offline'&&phase!=='unavailable'&&(forceAgain||record?.entries.some(e=>e.status!=='review'))){forceAgain=false;schedule();}
+   emit();if(!destroyed&&phase!=='offline'&&phase!=='unavailable'&&phase!=='busy'&&(forceAgain||record?.entries.some(e=>e.status!=='review'))){forceAgain=false;schedule();}
   }
  }
  async function initialize(){
