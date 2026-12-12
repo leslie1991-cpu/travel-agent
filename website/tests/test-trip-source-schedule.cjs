@@ -97,6 +97,7 @@ test('immutable explicitly pinned asset capability allows no-op and repeated ski
  // Independently specified fixture asset inventory, never derived from a
  // request, packet Media table or a browser-provided path.
  const storedAssetPaths=Object.freeze(['/images/jp3/uji-osaka-banner.webp','/images/jp3/temple-1.webp','/images/jp3/kobe-1.webp','/images/jp3/kobe-2.webp']);
+ const options={now,publicFlightDetails:true},legacyChoices=planner.choices(envelope,first.id,first.minutes,options),frozenEnvelope=structuredClone(envelope),frozenPaths=storedAssetPaths.slice();
  const fs=require('node:fs'),exists=fs.existsSync,portable={...context,storedAssetPaths};let touched=0;
  fs.existsSync=()=>{touched++;throw Error('Filesystem asset access forbidden');};
  try{
@@ -115,7 +116,11 @@ test('immutable explicitly pinned asset capability allows no-op and repeated ski
   assert.throws(()=>adapter.prepare(packet,request(packet),{...portable,storedAssetPaths:storedAssetPaths.slice()}),/Immutable stored asset/);
   assert.throws(()=>adapter.prepare(packet,request(packet),{...portable,storedAssetPaths:Object.freeze(storedAssetPaths.filter(path=>!path.endsWith('temple-1.webp')))}),/outside trusted asset/);
   assert.throws(()=>adapter.prepare(typedPacket,request(typedPacket),portable),/Portable booking authority composition requires separate reviewed support/);
-  assert.throws(()=>planner.choices(envelope,first.id,first.minutes,{now,publicFlightDetails:true,storedAssetPaths}),/Portable time-choice planning requires separate reviewed support/);
+  assert.deepEqual(planner.choices(envelope,first.id,first.minutes,{...options,storedAssetPaths}),legacyChoices,'Portable choices retain every available time, warning and whole-source revision');
+  assert.throws(()=>planner.choices(envelope,first.id,first.minutes,{...options,storedAssetPaths:storedAssetPaths.slice()}),/Immutable stored asset/);
+  assert.throws(()=>planner.choices(envelope,first.id,first.minutes,{...options,storedAssetPaths:Object.freeze(storedAssetPaths.filter(path=>!path.endsWith('temple-1.webp')))}),/outside trusted asset/);
+  assert.throws(()=>planner.choices(envelope,first.id,first.minutes,{...options,storedAssetPaths:Object.freeze([...storedAssetPaths,'/images/../secret.webp'])}),/Invalid or duplicate stored asset/);
+  assert.deepEqual(envelope,frozenEnvelope);assert.deepEqual(storedAssetPaths,frozenPaths);
   assert.equal(touched,0,'Capability paths never query filesystem');
   assert.throws(()=>adapter.prepare(packet,request(packet),context),/Filesystem asset access forbidden/,'Absent capability retains existing filesystem validation');
   assert.equal(touched,1);

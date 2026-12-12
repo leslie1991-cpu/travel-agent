@@ -29,7 +29,6 @@ function describeWithNoopValidation(envelope,operation,options){
  return model;
 }
 function choices(envelope,id,minutes,options){
- assert.equal(options?.storedAssetPaths,undefined,'Portable time-choice planning requires separate reviewed support');
  const value=load(envelope,options);
  const result=require('./schedule-flex-choices.cjs').choices(value.source.rows,envelope.trip,id,minutes,options);
  return {...result,sourceRevision:value.current.sourceRevision};

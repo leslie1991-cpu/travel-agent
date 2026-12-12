@@ -15,3 +15,22 @@ assert.ok(available.times.includes('15:00'),'A valid gap retains the original la
 assert.doesNotThrow(()=>adapter.prepare(rows,[{...late,start:'15:00'}]),'The still-advertised gap remains applicable');
 assert.deepEqual(rows,frozen,'Endpoint checks do not modify the source or create a return route');
 console.log('Flexible choices endpoint parity passed: missing hotel return excluded, existing middle gap retained, Apply agreement and no fabricated endpoint.');
+
+// Portable choices use the same trusted asset capability as Apply/describe.
+{
+ const fs=require('node:fs'),exists=fs.existsSync,storedAssetPaths=Object.freeze(['/images/jp3/uji-osaka-banner.webp','/images/jp3/temple-1.webp','/images/jp3/kobe-1.webp','/images/jp3/kobe-2.webp']);
+ const options={now,publicFlightDetails:true,storedAssetPaths},frozenPaths=storedAssetPaths.slice();let reads=0;
+ const cases=[[visit.id,60],['stop-0-1',90],[visit.id,30]];
+ const baseline=cases.map(([id,minutes])=>choices(rows,'example',id,minutes,{now,publicFlightDetails:true}));
+ fs.existsSync=()=>{reads++;throw Error('Filesystem asset access forbidden');};
+ try{
+  for(const [index,[id,minutes]] of cases.entries())assert.deepEqual(choices(rows,'example',id,minutes,options),baseline[index],'Portable choices retain routes, endpoints, meals, duration blockers and source revision');
+  for(const capability of [null,{},storedAssetPaths.slice()])assert.throws(()=>choices(rows,'example',visit.id,60,{...options,storedAssetPaths:capability}),/Immutable stored asset/);
+  for(const capability of [Object.freeze(['/images/../secret.webp']),Object.freeze([...storedAssetPaths,storedAssetPaths[0]]),Object.freeze([...storedAssetPaths,123])])assert.throws(()=>choices(rows,'example',visit.id,60,{...options,storedAssetPaths:capability}),/Invalid or duplicate stored asset/);
+  assert.throws(()=>choices(rows,'example',visit.id,60,{...options,storedAssetPaths:Object.freeze(storedAssetPaths.filter(path=>!path.endsWith('temple-1.webp')))}),/outside trusted asset/);
+  assert.deepEqual(rows,frozen);assert.deepEqual(storedAssetPaths,frozenPaths);assert.equal(reads,0,'No valid or rejected capability path queries asset files');
+  assert.throws(()=>choices(rows,'example',visit.id,60,{now,publicFlightDetails:true}),/Filesystem asset access forbidden/,'Omitted capability retains Node asset validation');
+  assert.equal(reads,1);
+ }finally{fs.existsSync=exists;}
+}
+console.log('Portable choices passed: exact legacy parity, endpoint/meal/duration protections, strict immutable asset capability, no filesystem reads and unchanged source.');
