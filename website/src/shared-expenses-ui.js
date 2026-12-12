@@ -43,6 +43,10 @@ function createExpenseUI(options) {
  function syncLabel(phase=syncPhase,at=lastSyncedAt){
   const labels={loading:['Checking trip sheet…','正在检查行程表…'],saving:['Saving to trip sheet…','正在保存至行程表…'],checked:['Trip sheet checked','已检查行程表'],saved:localFirst?['Saved to Sheets','已保存至表格']:['Saved to trip sheet','已保存至行程表'],device:['Saved on device','已保存在设备'],syncing:['Syncing…','正在同步…'],offline:['Saved on device · sync will retry','已保存在设备 · 将重试同步'],review:['Review entry · ledger refreshed','请检查输入 · 账本已刷新'],unknown:['Save unconfirmed · retry unchanged','保存尚未确认 · 请原样重试'],stale:['Changed elsewhere · refresh','其他设备已更改 · 请刷新'],error:['Not saved · retry','尚未保存 · 请重试'],unavailable:['Cannot connect','无法连接']};
   if(appShared())Object.assign(labels,{loading:['Checking shared expenses…','正在检查共享分账…'],saving:['Saving shared expenses…','正在保存共享分账…'],checked:['Shared expenses checked','已检查共享分账'],saved:['Saved in app','已保存至应用']});
+  if(localFirst&&phase==='offline'&&localStatus?.error==='busy'){
+   if(!localStatus.pending)return tr('Server busy · showing saved entries','服务器繁忙 · 显示已保存记录');
+   labels.offline=['Saved on device · server busy, will retry','已保存在设备 · 服务器繁忙，将重试同步'];
+  }
   if(localFirst&&phase==='offline'&&!localStatus?.pending)return tr('Offline · showing saved entries','离线 · 显示已保存记录');
   const label=localFirst&&phase==='review'?tr('Saved on device · review sync','已保存在设备 · 同步需检查'):text(labels[phase]||labels.error),count=localFirst&&localStatus?.pending?' · '+localStatus.pending+tr(' pending','条待同步'):'';return label+count+(at&&!localFirst&&['checked','saved'].includes(phase)?' · '+at.toLocaleTimeString(tr('en-SG','zh-SG'),{hour:'2-digit',minute:'2-digit',hour12:false}):'');
  }
