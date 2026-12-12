@@ -21,6 +21,12 @@ function privateFields(data, { includePublicFlightDetails = false } = {}) {
       });
       const flightParty = /^dataset\.trips\.[^.]+\.sections\.bookings\.flights\[\d+\]\.travellers$/.test(path);
       const flightPerson = /^dataset\.trips\.[^.]+\.sections\.bookings\.flights\[\d+\]\.travellers\[\d+\]$/.test(location);
+      const trainParty = /^dataset\.trips\.[^.]+\.sections\.bookings\.trains\[\d+\]\.travellers$/.test(path);
+      const trainPerson = /^dataset\.trips\.[^.]+\.sections\.bookings\.trains\[\d+\]\.travellers\[\d+\]$/.test(location);
+      if(includePublicFlightDetails&&trainPerson){
+        if(!['id','en','zh','seat','carriage','bookingCode','ticket','cabin','status','portrait'].includes(key)||(entry!==null&&typeof entry==='object'))fields.add(path);
+        if(typeof entry==='string'&&['en','zh','seat','carriage','bookingCode','ticket'].includes(key))continue;
+      }
       // This opt-in exempts exactly the public flight fields. Other fields still recurse.
       if (includePublicFlightDetails && flightPerson) {
         if (!['id', 'en', 'zh', 'seat', 'bookingCode', 'ticket', 'cabin', 'baggage', 'status', 'portrait'].includes(key) ||
@@ -28,7 +34,7 @@ function privateFields(data, { includePublicFlightDetails = false } = {}) {
         if (typeof entry === 'string' && ['en', 'zh', 'seat', 'bookingCode', 'ticket'].includes(key)) continue;
       }
       // Names and assigned seats are private even when a reference or document is absent.
-      if (/^(?:travellers|passengers)$/i.test(key) && Array.isArray(entry) && entry.length && !(includePublicFlightDetails && flightParty)) fields.add(path);
+      if (/^(?:travellers|passengers)$/i.test(key) && Array.isArray(entry) && entry.length && !(includePublicFlightDetails && (flightParty||trainParty))) fields.add(path);
       if (typeof entry === 'string' && entry.trim()) {
         if (/^(?:bookingCode|confirmationReference|passportNumber|policyNumber|ticket|voucher|insuranceDocument)$/i.test(key)) fields.add(path);
         if (/^https?:\/\//i.test(entry)) {

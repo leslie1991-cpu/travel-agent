@@ -32,12 +32,12 @@ const shapes = {
   'estimatedSteps.aggregationRules': 'parallel splitDisplayStops newStopFallback roundTo',
   'estimatedSteps.perStopByDate.*[]': 'parallelGroup sourceId sourceOrder steps',
   finances: 'currency byCategory',
-  bookings: 'hotel flights documents',
+  bookings: 'hotel flights documents trains',
   'bookings.documents[]': 'name url status category',
   bookingChecklist: 'asOf windowDatesAreEstimates releaseRulesChecked items categoryOrder completionRules recordLinks',
   'bookingChecklist.completionRules': 'exclude separate confirmed',
   'bookingChecklist.items[]': 'id category name date status bookingOpens notes bookingUrl releaseRule releaseTimeZone releaseTime releaseTimeSingapore releaseRuleVerified releaseSource releaseTimeLookup bookingRequired passengerCount travellers deadline paymentStatus confirmationReference documents paymentDue restaurantOptions record',
-  'bookingChecklist.items[].record': 'kind date number stay',
+  'bookingChecklist.items[].record': 'kind date number stay id',
   'bookingChecklist.items[].documents[]': 'name url status',
   'bookings.hotel': 'address addressZh breakfast breakfastZh cancellation cancellationZh checkIn checkInZh checkOut checkOutZh dates name nameZh phone phoneHref voucher',
   'bookings.flights[]': 'date departureTerminal label number route routeZh time travellers scope aircraftLayout checkInUrl',
@@ -74,6 +74,7 @@ const shapes = {
   'itineraryRules.dayZero': 'date longHaulRedEye reason source',
   'route.stops[].guide.visitorInfo': 'checked notes referenceAdultAdmissionCNY source status referenceAdultAdmissionJPY referenceTotalJPY hours payment admission closureStart closureEnd affected'
 };
+Object.assign(shapes,require('./train-bookings.cjs').shapes);
 shapes['bookingChecklist.items[].restaurantOptions[]'] = shapes['route.stops[].guide.restaurants[]'];
 
 for (const section of ['arrival', 'route']) {
@@ -335,6 +336,7 @@ function historicalText(value, historicalBaseline) {
 
 function sectionKeys(sections, trip, options) {
   const historicalBaseline = options?.historicalBaseline;
+  require('./train-bookings.cjs').validate(sections.bookings?.trains,sections,trip+'/bookings.trains');
   require('./reading-bindings.cjs').validate(sections.overview?.readingBindings,sections);
   quizVersions(sections, trip);
   for (const [index, flight] of (sections.bookings?.flights ?? []).entries()) {
@@ -861,6 +863,10 @@ function participantImages(trip, label, { release = false } = {}) {
         'Unlinked flight traveller: ' + at + ' requires an exact overview participant ID or explicit portrait image key');
     }
   }
+  for(const train of trip.sections.bookings?.trains??[])for(const person of train.travellers){
+    if(person.portrait!==undefined)assert.ok(Object.hasOwn(trip.images??{},person.portrait),'Unknown train portrait image key: '+label+'/'+train.id);
+    if(required&&participants.length)assert.ok(participantIds.has(person.id)||person.portrait!==undefined,'Unlinked train traveller: '+label+'/'+train.id);
+  }
 }
 module.exports.participantImages = participantImages;
 
@@ -890,7 +896,7 @@ function bookingRecords(trip, label, { release = false } = {}) {
   if(!config)return;
   if(release&&(config.items??[]).some(item=>item.status!=='cancelled'&&/^(?:flights?|hotels?|stays?|accom.*)$/i.test(item.category)))assert.equal(config.recordLinks,'required','Release requires explicit booking record links: '+label);
   if(config.recordLinks!==undefined)assert.equal(config.recordLinks,'required','Unsupported booking record-link policy: '+label);
-  const flights=trip.sections.bookings?.flights??[],stays=trip.sections.stays??{};
+  const flights=trip.sections.bookings?.flights??[],trains=trip.sections.bookings?.trains??[],stays=trip.sections.stays??{};
   const periods=[];
   for(const day of trip.days){
     if(!day.lodging)continue;
@@ -903,15 +909,16 @@ function bookingRecords(trip, label, { release = false } = {}) {
   for(const item of config.items??[]){
     const at=label+'/bookingChecklist.items/'+item.id;
     const category=String(item.category).toLowerCase();
-    const kind=/^flights?$/.test(category)?'flight':/^(?:hotels?|stays?|accom.*)$/.test(category)?'stay':null;
-    if(!item.record){assert.ok(config.recordLinks!=='required'||!kind||item.status==='cancelled','Missing booking record link: '+at);continue;}
+    const kind=/^flights?$/.test(category)?'flight':/^(?:trains?|rail)$/.test(category)?'train':/^(?:hotels?|stays?|accom.*)$/.test(category)?'stay':null;
+    if(!item.record){assert.ok(config.recordLinks!=='required'||!kind||kind==='train'||item.status==='cancelled','Missing booking record link: '+at);continue;}
     const record=item.record;
     assert.ok(record&&typeof record==='object'&&!Array.isArray(record),'Expected booking record link: '+at);
-    assert.ok(['flight','stay'].includes(record.kind)&&record.kind===kind,'Booking record category mismatch: '+at);
+    assert.ok(['flight','stay','train'].includes(record.kind)&&record.kind===kind,'Booking record category mismatch: '+at);
     date(record.date,at+'.record.date');
     assert.ok(!item.date||item.date===record.date,'Booking requirement/link dates disagree: '+at);
-    assert.deepEqual(Object.keys(record).sort(),(record.kind==='flight'?['kind','date','number']:['kind','date','stay']).sort(),'Unexpected/incomplete booking record fields: '+at);
+    assert.deepEqual(Object.keys(record).sort(),(record.kind==='flight'?['kind','date','number']:record.kind==='train'?['kind','date','id']:['kind','date','stay']).sort(),'Unexpected/incomplete booking record fields: '+at);
     if(record.kind==='flight')assert.equal(flights.filter(f=>f.date===record.date&&f.number===record.number).length,1,'Unknown/ambiguous linked flight: '+at);
+    else if(record.kind==='train')assert.equal(trains.filter(t=>t.date===record.date&&t.id===record.id).length,1,'Unknown/ambiguous linked train: '+at);
     else assert.ok(Object.hasOwn(stays,record.stay)&&periods.some(p=>p.stay===record.stay&&p.date===record.date),'Unknown linked stay period: '+at);
   }
 }

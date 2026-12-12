@@ -1239,6 +1239,8 @@ function flightTime(flight){
 panel.addEventListener('click',async event=>{
  const seatButton=event.target.closest('[data-seat-flight]');
  if(seatButton){openFlightSeats(Number(seatButton.dataset.seatFlight),Number(seatButton.dataset.seatPassenger));return;}
+ const trainSeatButton=event.target.closest('[data-seat-train]');
+ if(trainSeatButton){openTrainSeats(Number(trainSeatButton.dataset.seatTrain),Number(trainSeatButton.dataset.seatPassenger));return;}
  const button=event.target.closest('.copy-address');
  if(!button)return;
  const row=button.closest('.address-line');
@@ -1463,6 +1465,79 @@ function flightCards(date,number,extra='',{includePreTrip=false,includePostTrip=
      local('Booking reference not on file','尚未收录预订编号'))+'</p>'+
     passengers.map(person=>flightPassenger(person,{flightIndex,passengerIndex:flight.travellers.indexOf(person)})).join('')+'</div>';
    }).join('')+'</div>'+supplement+'</details>';
+ }).join('');
+}
+// TRAIN: one prepared record, shared by its exact day binding and Bookings.
+function trainCabin(value){
+ const raw=String(value??'').trim();
+ if(/^(?:first(?: class)?|一等(?:座)?)$/i.test(raw))return local('First','一等座');
+ if(/^(?:second(?: class)?|二等(?:座)?)$/i.test(raw))return local('Second','二等座');
+ if(/^(?:business(?: class)?|商务(?:座)?)$/i.test(raw))return local('Business','商务座');
+ return raw;
+}
+function trainStatus(value){return text(({issued:['Ticket issued','已出票'],ticketed:['Ticket issued','已出票'],reserved:['Reserved · awaiting issue','已预约 · 待出票'],confirmed:['Confirmed','已确认'],pending:['Pending','待确认'],cancelled:['Cancelled','已取消']})[value])||String(value??'');}
+function trainSeat(value){
+ const match=String(value??'').replace(/\s/g,'').toUpperCase().match(/^0*([1-9]\d{0,2})([A-Z])$/);
+ return match?{row:String(Number(match[1])),letter:match[2]}:null;
+}
+function trainCarriage(value){return /^\d{1,3}$/.test(String(value??''))?String(Number(value)):null;}
+function trainPassenger(person,{trainIndex,passengerIndex}){
+ const missing=label=>'<span class="flight-missing" title="'+esc(label)+'">'+local('Missing','缺失')+'</span>';
+ const recordedSeat=String(person.seat??'').trim(),carriage=String(person.carriage??'').trim(),cabin=trainCabin(person.cabin);
+ return '<div class="flight-passenger train-passenger"><strong>'+travellerIdentity(person.id,bilingual(person.en,person.zh)||local('Passenger name missing','旅客姓名缺失'),person.portrait)+'</strong>'+
+  '<span class="flight-cabin train-carriage" aria-label="'+esc(local('Carriage ','车厢 ')+(carriage||local('missing','缺失')))+'">'+lineIcon('train')+(carriage?esc(carriage):missing(local('Carriage missing','车厢缺失')))+'</span>'+
+  (recordedSeat?'<button type="button" class="flight-seat" data-seat-train="'+trainIndex+'" data-seat-passenger="'+passengerIndex+'" aria-haspopup="dialog" aria-label="'+esc(local('View seating · Carriage ','查看座位 · 车厢 ')+(carriage||local('missing','缺失'))+local(' · Seat ',' · 座位 ')+recordedSeat)+'">'+lineIcon('seat')+esc(recordedSeat)+'</button>':'<span class="flight-seat" role="img" aria-label="'+local('Seat missing','座位缺失')+'">'+lineIcon('seat')+missing(local('Seat missing','座位缺失'))+'</span>')+
+  '<span class="flight-cabin" aria-label="'+esc(local('Cabin ','席别 ')+(person.cabin||local('missing','缺失')))+'">'+lineIcon('cabin')+(cabin?esc(cabin):missing(local('Cabin missing','席别缺失')))+'</span>'+
+  (person.ticket?documentLink(local('E-ticket','电子车票'),person.ticket):'<button type="button" class="action" data-missing="true" disabled aria-label="'+local('E-ticket missing','电子车票缺失')+'">'+local('E-ticket','电子车票')+'</button>')+'</div>';
+}
+function trainSeatLayout(train,passengerIndex){
+ const selected=train?.travellers?.[passengerIndex],carriage=trainCarriage(selected?.carriage),cabin=trainCabin(selected?.cabin),groups=train?.seatLayout?.seatGroups;
+ if(!selected||carriage===null||![local('First','一等座'),local('Second','二等座'),local('Business','商务座')].includes(cabin)||!groups?.length||new Set((train.travellers??[]).map(p=>trainCabin(p.cabin))).size!==1)return null;
+ if(groups.some(g=>!Array.isArray(g)||!g.length))return null;
+ const letters=groups.flat();if(letters.some(l=>typeof l!=='string'||!/^[A-Z]$/.test(l))||new Set(letters).size!==letters.length)return null;
+ const rows=new Map(),assigned=new Set();
+ for(const person of train.travellers.filter(p=>trainCarriage(p.carriage)===carriage&&trainCabin(p.cabin)===cabin)){
+  if(!person.seat)continue;const parsed=trainSeat(person.seat);if(!parsed||!letters.includes(parsed.letter))return null;
+  const key=parsed.row+parsed.letter;if(assigned.has(key))return null;assigned.add(key);
+  if(!rows.has(parsed.row))rows.set(parsed.row,new Map());rows.get(parsed.row).set(parsed.letter,person);
+ }
+ return rows.size?{groups,rows:[...rows].sort(([a],[b])=>Number(a)-Number(b)),carriage:selected.carriage,cabin}:null;
+}
+function trainSeatContent(train,passengerIndex){
+ const selected=train?.travellers?.[passengerIndex];if(!selected?.seat)return '';
+ const carriage=trainCarriage(selected.carriage),cabin=trainCabin(selected.cabin),layout=trainSeatLayout(train,passengerIndex);
+ const people=train.travellers.filter(p=>trainCarriage(p.carriage)===carriage&&trainCabin(p.cabin)===cabin);
+ const heading=[train.number||local('Train number missing','车次缺失'),local('Carriage ','车厢 ')+(selected.carriage||local('missing','缺失')),cabin].filter(Boolean).join(' · ');
+ return '<div class="seat-popup-content"><header class="seat-popup-header"><div><h2 id="train-seats-title">'+esc(heading)+'</h2><p>'+esc(bookingDate(train.date))+' · '+esc(bilingual(train.route,train.routeZh))+'</p></div><button type="button" class="seat-popup-close" data-close-seats aria-label="'+local('Close seat overview','关闭座位概览')+'">×</button></header><p class="seat-popup-caption">'+local('Assigned seats','已分配座位')+'</p>'+
+  (layout?layout.rows.map(([row,occupants])=>'<section class="seat-row"><h3>'+esc(local('Carriage ','车厢 ')+layout.carriage+local(' · Row ',' · 第 ')+row+local('',' 排'))+'</h3><div class="seat-layout">'+layout.groups.map(group=>'<div class="seat-group" style="--seat-count:'+group.length+'">'+group.map(letter=>{
+   const person=occupants.get(letter),seat=row+letter;
+   return '<div class="seat-person'+(person?' is-assigned':' is-unassigned')+'" data-carriage="'+esc(layout.carriage)+'" data-seat="'+esc(seat)+'" data-assigned="'+Boolean(person)+'"><div class="seat-shape" role="img" aria-label="'+esc(local('Carriage ','车厢 ')+layout.carriage+local(' · Seat ',' · 座位 ')+seat+(!person?local(' · no assignment recorded',' · 未记录分配'):''))+'"><span class="seat-headrest" aria-hidden="true"></span><strong>'+esc(seat)+'</strong></div>'+(person?'<strong class="seat-person-name">'+travellerIdentity(person.id,bilingual(person.en,person.zh),person.portrait)+'</strong>':'')+'</div>';
+  }).join('')+'</div>').join('<span class="seat-aisle">'+local('Aisle','过道')+'</span>')+'</div></section>').join(''):'<p class="seat-popup-caption">'+local('Seat diagram unavailable · layout not verified.','座位图暂不可用 · 布局尚未核实。')+'</p><ul class="seat-assignment-list">'+people.filter(p=>p.seat).map(p=>'<li>'+travellerIdentity(p.id,bilingual(p.en,p.zh),p.portrait)+'<strong>'+esc(p.seat)+'</strong></li>').join('')+'</ul>')+'</div>';
+}
+function openTrainSeats(index,passengerIndex){
+ const train=tripData.sections.bookings?.trains?.[index],content=trainSeatContent(train,passengerIndex);if(!content)return;
+ const previous=document.activeElement,dialog=document.createElement('dialog');dialog.addEventListener('error',participantImageFallback,true);
+ dialog.className='flight-seats-dialog train-seats-dialog';dialog.setAttribute('aria-labelledby','train-seats-title');dialog.innerHTML=content;
+ dialog.querySelector('[data-close-seats]').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();});
+ dialog.addEventListener('close',()=>{dialog.remove();previous?.focus();},{once:true});document.body.append(dialog);dialog.showModal();
+}
+function trainForJourney(date,group){return (tripData.sections.bookings?.trains??[]).find(train=>train.date===date&&train.journeyId===group.id);}
+function trainForStop(date,stop){return (tripData.sections.bookings?.trains??[]).find(train=>train.date===date&&train.sourceId&&(stop.sourceId??stop.id)===train.sourceId);}
+function trainJourneyDetails(train){
+ const group=((tripData.sections.route?.[train.date]??tripData.sections.arrival?.[train.date])?.journey??[]).find(g=>g.id===train.journeyId);if(!group)return '';
+ return '<div class="train-journey-details">'+readableParagraph(group.note)+'<ol>'+group.legs.map(leg=>'<li>'+esc(text(leg.from))+' → '+esc(text(leg.to))+readableParagraph(leg.mode)+readableParagraph(leg.duration)+readableParagraph(leg.note)+mapsButton(local('Map','地图'),leg.map?externalUrl(leg.map):undefined)+'</li>').join('')+'</ol>'+sourceLinks(group.sources)+'</div>';
+}
+function trainCards(date,id,extra=''){
+ const trains=tripData.sections.bookings?.trains??[];
+ return trains.filter(train=>(!date||train.date===date)&&(!id||train.id===id)).map(train=>{
+  const index=trains.indexOf(train),parties=new Map();
+  for(const person of train.travellers??[]){const ref=person.bookingCode?.trim()||'';if(!parties.has(ref))parties.set(ref,[]);parties.get(ref).push(person);}
+  const heading=(train.number?esc(train.number):'<span class="flight-missing">'+local('Train number missing','车次缺失')+'</span>')+' · '+esc(widgetHeading(bilingual(train.route,train.routeZh)));
+  const time=esc(train.label||bookingDate(train.date))+' · '+(train.time?esc(formatTimes(train.time)):'<span class="flight-missing">'+local('Time missing','时间缺失')+'</span>');
+  return '<details class="travel-doc flight-card train-card" data-train-id="'+esc(train.id)+'"><summary class="compact-row"><span><span class="flight-heading">'+heading+'</span><span class="flight-time">'+time+'</span></span></summary>'+
+   (parties.size?'<div class="flight-passengers train-passengers">'+[...parties].map(([ref,people])=>'<div class="flight-party"><p>'+(ref?'<strong aria-label="'+esc(local('Booking reference ','预订编号 ')+ref)+'">'+esc(ref)+'</strong>':local('Booking reference not on file','尚未收录预订编号'))+'</p>'+people.map(person=>trainPassenger(person,{trainIndex:index,passengerIndex:train.travellers.indexOf(person)})).join('')+'</div>').join('')+'</div>':'<p class="flight-missing">'+local('Passenger details missing','旅客资料缺失')+'</p>')+
+   (train.status?'<p>'+local('Status','状态')+' · '+esc(trainStatus(train.status))+'</p>':'')+(train.travellers??[]).filter(p=>p.status&&trainStatus(p.status)!==trainStatus(train.status)).map(p=>'<p>'+esc(bilingual(p.en,p.zh))+' · '+esc(trainStatus(p.status))+'</p>').join('')+readableParagraph(train.notes)+trainJourneyDetails(train)+extra+'</details>';
  }).join('');
 }
 function accommodationCards(){
@@ -1697,7 +1772,7 @@ function bookingToday(){
 function compareBookingRecords(a,b){
  const date=record=>record.date||'9999-12-31';
  const departure=record=>{
-  const match=record.flight?.time?.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+  const match=(record.flight?.time??record.train?.time)?.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?/i);
   if(!match)return null;
   let hour=Number(match[1]);
   if(match[3])hour=hour%12+(match[3].toLowerCase()==='pm'?12:0);
@@ -1714,6 +1789,10 @@ function bookingModel(data=tripData,today=bookingToday(),now=new Date()){
   if(byId.has(record.id))findings.push({kind:'ambiguous-flight',id:record.id});
   else {records.push(record);byId.set(record.id,record);}
  }
+ for(const [index,train]of (data.sections.bookings?.trains??[]).entries()){
+  const record={id:'train:'+train.date+':'+train.id,kind:'train',category:'transport',date:train.date,index,train,items:[]};
+  if(byId.has(record.id))findings.push({kind:'ambiguous-train',id:record.id});else{records.push(record);byId.set(record.id,record);}
+ }
  for(const period of bookingStayPeriods(data)){
   const record={id:'stay:'+period.first.date+':'+period.name,kind:'hotel',category:'accommodation',date:period.first.date,period,items:[]};
   records.push(record);byId.set(record.id,record);
@@ -1727,7 +1806,7 @@ function bookingModel(data=tripData,today=bookingToday(),now=new Date()){
  for(const item of items){
   if(item.status==='cancelled'){history.push(item);continue;}
   const link=item.record;
-  const target=link?byId.get((link.kind==='flight'?'flight:':'stay:')+link.date+':'+(link.kind==='flight'?link.number:link.stay)):null;
+  const target=link?byId.get((link.kind==='flight'?'flight:':link.kind==='train'?'train:':'stay:')+link.date+':'+(link.kind==='flight'?link.number:link.kind==='train'?link.id:link.stay)):null;
   if(target){target.items.push(item);continue;}
   const category=bookingCategory(item.category),record={id:'requirement:'+item.id,kind:'requirement',category,date:item.date??'',items:[item]};
   if(link||['flights','accommodation'].includes(category)){
@@ -1739,6 +1818,7 @@ function bookingModel(data=tripData,today=bookingToday(),now=new Date()){
   Object.assign(record,bookingRecordState(record.items,record.kind,today,now));
   // A prepared flight without a linked checklist task does not create a status-check task.
   if(record.kind==='flight'&&!record.items.length)record.attention=null;
+  if(record.kind==='train'&&!record.items.length){if(record.train.status)Object.assign(record,bookingRecordState([{status:({issued:'confirmed',ticketed:'confirmed',reserved:'pending_confirmation'})[record.train.status]??record.train.status,bookingRequired:true}],'train',today,now));else record.attention=null;}
   if(record.linkGap){record.state='link';record.attention='review';}
  }
  records.sort(compareBookingRecords);other.sort(compareBookingRecords);
@@ -1757,12 +1837,12 @@ function bookingRequirementDetails(item,record){
  const singapore=item.releaseTimeSingapore?' ('+formatTimes(item.releaseTimeSingapore)+local(' Singapore time',' 新加坡时间')+')':'';
  const opening=item.bookingOpens?'<p>'+local(config.windowDatesAreEstimates?'Expected opening':'Booking opens',config.windowDatesAreEstimates?'预计开售':'开售时间')+' · '+esc([bookingDate(item.bookingOpens),time].filter(Boolean).join(' · ')+singapore)+'</p>':'';
  const count=item.passengerCount??item.travellers;
- const people=Number.isInteger(count)&&(!linked||record.kind==='flight'&&count!==(record.flight.travellers??[]).length)?'<p>'+count+local(' travellers','位旅客')+'</p>':'';
+ const people=Number.isInteger(count)&&(!linked||record.kind==='flight'&&count!==(record.flight.travellers??[]).length||record.kind==='train'&&count!==(record.train.travellers??[]).length)?'<p>'+count+local(' travellers','位旅客')+'</p>':'';
  const deadline=item.deadline?'<p>'+local('Deadline','截止日期')+' · '+esc(bookingDate(item.deadline))+'</p>':'';
- const reference=item.confirmationReference&&(!linked||record.kind==='flight'&&!(record.flight.travellers??[]).some(p=>p.bookingCode===item.confirmationReference))?'<p>'+local('Reference','编号')+' · '+esc(item.confirmationReference)+'</p>':'';
+ const reference=item.confirmationReference&&(!linked||record.kind==='flight'&&!(record.flight.travellers??[]).some(p=>p.bookingCode===item.confirmationReference)||record.kind==='train'&&!(record.train.travellers??[]).some(p=>p.bookingCode===item.confirmationReference))?'<p>'+local('Reference','编号')+' · '+esc(item.confirmationReference)+'</p>':'';
  const paymentDue=item.paymentDue?readableParagraph(item.paymentDue):'';
  const payment=item.paymentStatus&&(!linked||['partial','unpaid'].includes(item.paymentStatus))?'<p>'+local('Payment','付款')+' · '+esc(text({paid:['Paid','已付款'],unpaid:['Unpaid','未付款'],partial:['Part paid','部分付款'],unknown:['Check status','核实状态'],not_required:['Not required','无需付款']}[item.paymentStatus]??['Check status','核实状态']))+'</p>':'';
- const existing=new Set((record.flight?.travellers??[]).map(p=>p.ticket).filter(Boolean));
+ const existing=new Set((record.flight?.travellers??record.train?.travellers??[]).map(p=>p.ticket).filter(Boolean));
  const documents=(item.documents??[]).filter(doc=>!existing.has(doc.url)).map(doc=>doc.status==='missing'||!doc.url?'<span class="booking-document-missing">'+esc(text(doc.name))+' · '+local('Missing','缺失')+'</span>':documentLink(text(doc.name),doc.url)).join('');
  const notes=text(item.notes)??'';
  // Suppress only a complete, redundant payment sentence when the linked stay already records it.
@@ -1786,6 +1866,7 @@ function bookingRecordCard(record){
  const extra=record.items.map(item=>bookingRequirementDetails(item,record)).join('');
  let content='';
  if(record.kind==='flight')content=flightCards(record.date,record.flight.number,extra+(record.attention?'<p class="booking-record-state">'+esc(bookingStateLabel(record.state))+'</p>':''));
+ else if(record.kind==='train')content=trainCards(record.date,record.train.id,extra+(record.attention?'<p class="booking-record-state">'+esc(bookingStateLabel(record.state))+'</p>':''));
  else if(record.kind==='hotel')content=bookingStayCard(record,extra);
  else if(record.kind==='coverage')content='<details class="booking-reservation"><summary class="compact-row">'+lineIcon('bed')+'<span class="booking-record-copy"><strong>'+local('Overnight arrangement','过夜安排')+'</strong><small>'+esc(bookingDate(record.date))+' · '+local('Check status','核实状态')+'</small></span><span class="booking-chevron" aria-hidden="true"></span></summary><div class="booking-record-body"><p>'+local('Stay or overnight travel not recorded for this date.','此日期尚未记录住宿或夜间交通安排。')+'</p></div></details>';
  else {
@@ -5154,6 +5235,8 @@ function routeStop(stop,index,day,{flightNotesOnly=false}={}){
  if(flightNotesOnly)return flight?body:'';
  const inactive=Boolean(stop.scheduleState?.skipped||stop.scheduleState?.unscheduled);
  const groups=(!inactive||route?.localDraft)&&first?journeyGroups(route,'before',stop.sourceOrder,journeyCoversTransfer?body:''):'';
+ const train=(tripData.sections.bookings?.trains??[]).length?trainForStop(day.date,stop):null;
+ if(train&&!train.journeyId)return groups+'<div class="stop timed-stop">'+timelineMarker('train')+trainCards(train.date,train.id,journeyCoversTransfer?'':body)+'</div>';
  if(journeyCoversTransfer)return groups;
  if(flight){
   const binding=flightTimelineStop(flight);if(!binding||binding.index!==index)return groups;
@@ -5286,6 +5369,8 @@ function journeyGroups(config,placement,sourceOrder,supplementalBody=''){
  return (config?.journey??[]).filter(group=>group.placement===placement&&
   (placement!=='before'||group.sourceOrder===sourceOrder)).map((group,index)=>{
   if(group.localDraft)return journeyMeals(group,'before',date)+'<div class="journey-stop"><details class="journey-group"><summary>'+local('Previous route · ','原路线 · ')+esc(widgetHeading(text(group.title)))+'</summary>'+readableParagraph(group.note)+(index===0?supplementalBody:'')+'<ol>'+group.legs.map(leg=>'<li>'+esc(text(leg.from))+' → '+esc(text(leg.to))+(modeLabel(leg)?' · '+esc(modeLabel(leg)):'')+readableParagraph(leg.note)+'</li>').join('')+'</ol></details></div>'+journeyMeals(group,'after',date);
+  const train=(tripData.sections.bookings?.trains??[]).length?trainForJourney(date,group):null;
+  if(train)return journeyMeals(group,'before',date)+'<div class="journey-stop'+(group.suggestedStart?' has-suggested-start':'')+'">'+timelineMarker('train')+timelineTime(group.suggestedStart,null,true)+trainCards(date,train.id,index===0?supplementalBody:'')+'</div>'+journeyMeals(group,'after',date);
   const priorMeal=(group.meals??[]).filter(meal=>meal.placement==='before'&&['lunch','dinner'].includes(meal.kind)).at(-1);
   // Meals describe a preceding activity; only prepared leg endpoints locate travel.
   const origin=leg=>text(leg.from);

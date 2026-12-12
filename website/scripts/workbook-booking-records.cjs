@@ -42,11 +42,11 @@ const kind=v=>v===null?'null':Array.isArray(v)?'array':typeof v;
 const types=obj=>Object.fromEntries(Object.entries(obj).map(([key,value])=>[key,kind(value)]));
 function coverage(){
  const exact=(actual,expected)=>assert.ok(isDeepStrictEqual(actual.slice().sort(),expected.split(' ').sort()),'Review explicit booking entity field coverage');
- exact(['hotel','flights','documents'],shapes.bookings);
+ exact(['hotel','flights','documents','trains'],shapes.bookings);
  exact(Object.keys(maps['Booking Hotel']),shapes['bookings.hotel']);
  exact([...Object.keys(maps['Hotel Private']),'specialRequests'],Object.keys(sourceFields['bookings.hotel']).join(' '));
  exact(['paymentReceipts'],Object.keys(sourceFields.bookings).join(' '));
- for(const [table,path,children]of [['Booking Documents','bookings.documents[]',[]],['Checklist','bookingChecklist',['items','categoryOrder','completionRules']],['Checklist Items','bookingChecklist.items[]',['record','documents','restaurantOptions']],['Checklist Records','bookingChecklist.items[].record',[]],['Checklist Documents','bookingChecklist.items[].documents[]',[]],['Checklist Restaurants','bookingChecklist.items[].restaurantOptions[]',[]],['Planning Items','planning.items[]',['sources']],['Deferred Items','route.pendingAlternatives[]',['sources']]])exact([...Object.keys(maps[table]),...children],shapes[path]);
+ for(const [table,path,children]of [['Booking Documents','bookings.documents[]',[]],['Checklist','bookingChecklist',['items','categoryOrder','completionRules']],['Checklist Items','bookingChecklist.items[]',['record','documents','restaurantOptions']],['Checklist Records','bookingChecklist.items[].record',['id']],['Checklist Documents','bookingChecklist.items[].documents[]',[]],['Checklist Restaurants','bookingChecklist.items[].restaurantOptions[]',[]],['Planning Items','planning.items[]',['sources']],['Deferred Items','route.pendingAlternatives[]',['sources']]])exact([...Object.keys(maps[table]),...children],shapes[path]);
  exact(['exclude','separate','confirmed'],shapes['bookingChecklist.completionRules']);exact(['items'],shapes.planning);
 }
 function encode(obj,map){return Object.entries(map).flatMap(([key,{type}])=>{
@@ -94,13 +94,15 @@ function prepare(rows,trip,{storedAssetPaths}={}){
    for(const [i,item]of (config[field]??[]).entries()){const id=(deferred?'deferred-':'planning-')+digest([section,item.id]).slice(0,16);add(table,id,deferred?[id,date,i+1]:[id,i+1],item,{section,order:i+1});strings(sources,item.sources,id,'URL');}
   }
  }
+ const trains=require('./workbook-trains.cjs').prepare(rows);if(trains){bindings.trains=trains.binding;Object.assign(tables,trains.tables);}
  return {version:1,scope:'booking-record-table-staging',trip,sourceRevision:digest(rows),bindings,tables};
 }
 // Explicitly returns only owned section fields; flights, stays and finance never
 // enter this decoder. It can be reused by a standalone normalized source reader.
 function decodeTables(stage){
  assert.ok(stage&&stage.version===1&&stage.scope==='booking-record-table-staging','Unsupported booking source contract');
- assert.ok(isDeepStrictEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort()),'Unexpected booking tables');
+ const trainHeaders=stage.bindings.trains?require('./workbook-trains.cjs').headers:{},allHeaders={...headers,...trainHeaders},trainData=stage.bindings.trains?require('./workbook-trains.cjs').decode(stage.bindings.trains,stage.tables):null;
+ assert.ok(isDeepStrictEqual(Object.keys(stage.tables).sort(),Object.keys(allHeaders).sort()),'Unexpected booking tables');
  assert.ok(isDeepStrictEqual(Object.keys(stage.bindings.tables).sort(),Object.keys(headers).sort()),'Unexpected booking entity bindings');
  const data={},original={};for(const [table,header]of Object.entries(headers)){
   const values=stage.tables[table];assert.ok(Array.isArray(values)&&values.length<=20000,'Invalid booking table');assert.ok(isDeepStrictEqual(values[0],header),'Unexpected booking columns');const seen=new Set();
@@ -123,12 +125,13 @@ function decodeTables(stage){
   if(section==='bookings'){
    const hotel=original['Booking Hotel'].get('hotel');if(hotel){output.hotel={...obj('Booking Hotel',hotel),...obj('Hotel Private',original['Hotel Private'].get('hotel'))};preserve(output.hotel,'specialRequests',list('Hotel Requests',undefined,undefined,'Request'),stage.bindings.tables['Hotel Private'].hotel.fields);}else if(Object.hasOwn(fields,'hotel'))output.hotel=null;
    preserve(output,'documents',rows('Booking Documents').map(r=>obj('Booking Documents',r)),fields);
+   if(trainData?.present)output.trains=trainData.trains;
    preserve(output,'paymentReceipts',rows('Booking Receipts').map(r=>{const id=r['Receipt row ID'],receipt=obj('Booking Receipts',r),fields=stage.bindings.tables['Booking Receipts'][id].fields;preserve(receipt,'approvedPayments',rows('Receipt Payments',id,'Receipt row ID').map(r=>number(r.Amount)),fields);preserve(receipt,'includes',list('Receipt Inclusions',id,'Receipt row ID','Description'),fields);return receipt;}),fields);
   }else if(section==='bookingChecklist'){
    Object.assign(output,obj('Checklist',original.Checklist.get('checklist')));
    preserve(output,'categoryOrder',list('Checklist Categories',undefined,undefined,'Category'),fields);
    if(Object.hasOwn(fields,'completionRules')){if(fields.completionRules==='null')output.completionRules=null;else{output.completionRules={};for(const rule of ['exclude','separate','confirmed'])preserve(output.completionRules,rule,data['Checklist Rules'].filter(r=>r.Rule===rule).sort((a,b)=>Number(a.Order)-Number(b.Order)).map(r=>r.Status),binding.completionRules);}}
-   output.items=rows('Checklist Items').map(r=>{const id=r['Item row ID'],item=obj('Checklist Items',r),fields=stage.bindings.tables['Checklist Items'][id].fields,record=original['Checklist Records'].get(id);if(record)item.record=obj('Checklist Records',record);else if(Object.hasOwn(fields,'record'))item.record=null;preserve(item,'documents',rows('Checklist Documents',id,'Item row ID').map(r=>obj('Checklist Documents',r)),fields);preserve(item,'restaurantOptions',rows('Checklist Restaurants',id,'Item row ID').map(r=>obj('Checklist Restaurants',r)),fields);return item;});
+   output.items=rows('Checklist Items').map(r=>{const id=r['Item row ID'],item=obj('Checklist Items',r),fields=stage.bindings.tables['Checklist Items'][id].fields,record=original['Checklist Records'].get(id);if(record){item.record=obj('Checklist Records',record);if(item.record.kind==='train'){assert.ok(trainData&&Object.hasOwn(trainData.links,id),'Missing train checklist identity');item.record.id=trainData.links[id];}}else if(Object.hasOwn(fields,'record'))item.record=null;preserve(item,'documents',rows('Checklist Documents',id,'Item row ID').map(r=>obj('Checklist Documents',r)),fields);preserve(item,'restaurantOptions',rows('Checklist Restaurants',id,'Item row ID').map(r=>obj('Checklist Restaurants',r)),fields);return item;});
   }else{const deferred=section.startsWith('route '),table=deferred?'Deferred Items':'Planning Items',sourceTable=deferred?'Deferred Sources':'Planning Sources',key=deferred?'pendingAlternatives':'items';const items=rows(table).filter(r=>stage.bindings.tables[table][r[headers[table][0]]].section===section).map(r=>{const id=r[headers[table][0]],item=obj(table,r),fields=stage.bindings.tables[table][id].fields;preserve(item,'sources',list(sourceTable,id,headers[sourceTable][1],'URL'),fields);return item;});preserve(output,key,items,fields);}
   result[section]=output;
  }
@@ -136,12 +139,13 @@ function decodeTables(stage){
 }
 function compile(stage,rows,trip){
  assert.ok(isDeepStrictEqual(Object.keys(stage).sort(),['version','scope','trip','sourceRevision','bindings','tables'].sort()),'Unexpected booking envelope');assert.equal(stage.version,1);assert.equal(stage.scope,'booking-record-table-staging');assert.equal(stage.trip,trip,'Wrong trip');assert.equal(stage.sourceRevision,digest(rows),'Source changed since booking staging');
- const baseline=prepare(rows,trip);assert.ok(isDeepStrictEqual(stage.bindings,baseline.bindings),'Booking bindings changed');assert.ok(isDeepStrictEqual(Object.keys(stage.tables).sort(),Object.keys(headers).sort()),'Unexpected booking tables');
+ const baseline=prepare(rows,trip);assert.ok(isDeepStrictEqual(stage.bindings,baseline.bindings),'Booking bindings changed');assert.ok(isDeepStrictEqual(Object.keys(stage.tables).sort(),Object.keys(baseline.tables).sort()),'Unexpected booking tables');
  // Lock actual source identities, record references and day anchors. Readable
  // status/prose/links can change; references cannot silently strand bookings.
  for(const [table,fields]of [['Booking Hotel',['Hotel name']],['Booking Receipts',['Booking reference']],['Checklist Items',['Item key','Date']],['Checklist Records',['Kind','Date','Flight number','Stay key']],['Planning Items',['Planning key','Source stop ID']],['Deferred Items',['Deferred key','Source stop ID']]]){
   const header=headers[table],original=new Map(baseline.tables[table].slice(1).map(r=>[r[0],r]));for(const row of stage.tables[table].slice(1)){const prior=original.get(row[0]);if(!prior)continue;for(const field of fields)assert.ok(isDeepStrictEqual(row[header.indexOf(field)]??'',prior[header.indexOf(field)]??''),'Booking identity/anchor changes require coordinated references');}
  }
+ if(stage.bindings.trains){const header=require('./workbook-trains.cjs').headers['Train Records'],original=new Map(baseline.tables['Train Records'].slice(1).map(r=>[r[0],r]));for(const row of stage.tables['Train Records'].slice(1)){const prior=original.get(row[0]);if(prior)for(const field of ['id','date','journeyId','sourceId'])assert.equal(row[header.indexOf(field)]??'',prior[header.indexOf(field)]??'','Train identity/anchor changes require coordinated references');}}
  const decoded=decodeTables(stage),next=structuredClone(rows);
  for(const [section,patch]of Object.entries(decoded)){const r=stage.bindings.sections[section].row,config=JSON.parse(rows[r][12]),before=structuredClone(config);Object.assign(config,patch);if(!isDeepStrictEqual(before,config))next[r][12]=JSON.stringify(config);}
  inventory(next,trip,{includePublicFlightDetails:true});return next;
@@ -152,6 +156,6 @@ function patches(stage){
 function structure(stage){
  // Only presence/type/reference metadata and headers survive; every editable
  // booking value must be supplied from its authoritative content table.
- const out=structuredClone(stage);out.tables=Object.fromEntries(Object.entries(headers).map(([name,header])=>[name,[header.slice()]]));return out;
+ const out=structuredClone(stage);out.tables=Object.fromEntries(Object.entries({...headers,...(stage.bindings.trains?require('./workbook-trains.cjs').headers:{})}).map(([name,header])=>[name,[header.slice()]]));return out;
 }
 module.exports={prepare,compile,decode:decodeTables,decodeTables,patches,structure,coverage,headers};
