@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {tripSchedulePolicy,tripScheduleCapability} from '../worker/trip-schedule-policy.mjs';
+import {tripSchedulePolicy,tripScheduleTimingPolicy,tripScheduleCapability} from '../worker/trip-schedule-policy.mjs';
 import {createRuntime} from '../worker/index.mjs';
 import {createMockD1} from './helpers/mock-d1.mjs';
 
@@ -17,6 +17,13 @@ for(const invalid of [null,{}, {...flag,extra:true}, {...flag,historicalTrips:[]
 const disabled=structuredClone(flag);disabled.trips[trip].mode='inactive';
 assert.deepEqual(tripSchedulePolicy({TRIP_SCHEDULE_D1:JSON.stringify(disabled)}).historicalTrips,[trip],'Disabling new writes retains historical trip trust');
 
+const timing=tripScheduleTimingPolicy({TRIP_SCHEDULE_TIMING_D1:JSON.stringify(flag)});
+assert.ok(Object.isFrozen(timing.trips[trip].ids));
+assert.deepEqual(tripScheduleTimingPolicy({}),{v:1,trips:{},historicalTrips:[]});
+for(const raw of ['{','null','{}',JSON.stringify({...flag,historicalTrips:[]})])assert.deepEqual(tripScheduleTimingPolicy({TRIP_SCHEDULE_TIMING_D1:raw}),{v:1,trips:{},historicalTrips:[]});
+assert.equal(tripScheduleCapability(policy,trip,true).v,1);
+const v2=tripScheduleCapability(policy,trip,true,timing);assert.deepEqual(v2,{v:2,mode:'active',endpoint:'/api/trips/'+trip+'/schedule',ids:[id],time:{v:1,ids:[id],maxOperations:16,choices:true,preview:true,undo:true}});
+v2.time.ids.push('changed');assert.deepEqual(timing.trips[trip].ids,[id]);
 const db=createMockD1();
 try{
  db.sqlite.exec(readFileSync(new URL('../worker/migrations/0002_sync_services.sql',import.meta.url),'utf8'));
@@ -43,6 +50,15 @@ try{
  response=await discovery();assert.equal(response.status,200);assert.deepEqual((await response.json()).capabilities.schedule,{v:1,mode:'active',endpoint:'/api/trips/'+trip+'/schedule',ids:[id]});
  nativeActive=false;assert.equal(Object.hasOwn((await(await discovery()).json()).capabilities,'schedule'),false);
  nativeActive=true;delete env.TRIP_SCHEDULE_D1;assert.equal(Object.hasOwn((await(await discovery()).json()).capabilities,'schedule'),false);
- assert.equal(db.batches.length,0);assert.equal(calls,1);
+ env.TRIP_SCHEDULE_D1=JSON.stringify(flag);
+ const discover3=()=>handler(new Request(origin+'/api/sync/config?trip='+trip+'&v=3'),env);
+ assert.equal((await(await discover3()).json()).capabilities.schedule.v,1,'v3 alone never activates timing');
+ env.TRIP_SCHEDULE_TIMING_D1=JSON.stringify(flag);
+ assert.equal((await(await discovery()).json()).capabilities.schedule.v,1,'Old negotiated discovery remains exact v1');
+ assert.deepEqual((await(await discover3()).json()).capabilities.schedule.time,{v:1,ids:[id],maxOperations:16,choices:true,preview:true,undo:true});
+ await send();assert.deepEqual(last.timingPolicy,timing);
+ env.TRIP_SCHEDULE_TIMING_D1='{}';assert.equal((await(await discover3()).json()).capabilities.schedule.v,1,'Malformed optional policy fails timing closed');
+ assert.equal((await handler(new Request(origin+'/api/sync/config?trip='+trip+'&v=4'),env)).status,400);
+ assert.equal(db.batches.length,0);assert.equal(calls,2);
  console.log('Native schedule routing: strict scope, native activation, CSRF, immutable capability and read-only discovery passed. No cloud writes.');
 }finally{db.close();}

@@ -15,7 +15,7 @@ import {createMealCatalog,mealCatalogFlag} from './meal-catalog.mjs';
 import {createTripRuntime,createNativeTripCatalogReader} from './trip-runtime.mjs';
 import {createTripRuntimeBinding} from './trip-runtime-binding.mjs';
 import {handleTripSourceOwner} from './trip-source-http.mjs';
-import {tripSchedulePolicy,tripScheduleCapability} from './trip-schedule-policy.mjs';
+import {tripSchedulePolicy,tripScheduleTimingPolicy,tripScheduleCapability} from './trip-schedule-policy.mjs';
 
 const scopes={expenses:'expenses',quiz:'quiz',lunch:'votes-lunch',dinner:'votes-dinner'};
 const slug=value=>typeof value==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(value);
@@ -77,7 +77,7 @@ return async function handleRuntime(request,env){
    if(url.search||url.hash)return denied('invalid_request',400);
    const trip=schedulePath[1],policy=tripSchedulePolicy(env),capability=tripScheduleCapability(policy,trip,fullRuntime?.capability(trip).mode==='active');
    if(!capability)return denied('schedule_unavailable',404);
-   return await tripScheduleHandler(request,{trip,db:session(env),enabledTrips:Object.keys(policy.trips).filter(key=>policy.trips[key].mode==='active'),historicalTrips:policy.historicalTrips,allowedIds:capability.ids});
+   return await tripScheduleHandler(request,{trip,db:session(env),enabledTrips:Object.keys(policy.trips).filter(key=>policy.trips[key].mode==='active'),historicalTrips:policy.historicalTrips,allowedIds:capability.ids,timingPolicy:tripScheduleTimingPolicy(env)});
   }
   if(runtimePath){
    if(request.method!=='GET'||url.search||url.hash)return denied('invalid_request',400);
@@ -139,7 +139,8 @@ return async function handleRuntime(request,env){
   if(!discovery&&!match)return denied('not_found',404);
   const trip=discovery?url.searchParams.get('trip'):match[1];
   if(!slug(trip))return denied('invalid_request',400);
-  const extended=discovery&&url.searchParams.get('v')==='2';
+  const extended=discovery&&['2','3'].includes(url.searchParams.get('v'));
+  const timingNegotiated=extended&&url.searchParams.get('v')==='3';
   if(discovery&&(request.method!=='GET'||[...url.searchParams.keys()].sort().join(',')!==(extended?'trip,v':'trip')))return denied('invalid_request',400);
   let entry,data,quizRuntime,mealRuntime;
   const quizRequest=quizOwned&&match?.[2]==='quiz',mealRequest=mealOwned&&['lunch','dinner'].includes(match?.[3]);
@@ -163,7 +164,7 @@ return async function handleRuntime(request,env){
   }
   const db=session(env),rows=await serviceRows(db,trip);
   if(discovery){
-   const schedule=extended?tripScheduleCapability(tripSchedulePolicy(env),trip,fullRuntime?.capability(trip).mode==='active'):null;
+   const schedule=extended?tripScheduleCapability(tripSchedulePolicy(env),trip,fullRuntime?.capability(trip).mode==='active',timingNegotiated?tripScheduleTimingPolicy(env):null):null;
    return json({v:1,ok:true,trip,services:Object.fromEntries(Object.entries(scopes).map(([name,scope])=>[name,rows.some(row=>row.scope===scope&&['active','paused'].includes(row.mode))])),...(extended?{capabilities:{...Object.fromEntries(Object.entries({registry:'REGISTRY_D1',content:'MANAGED_CONTENT_D1',preferences:'PREFERENCES_D1',rates:'RATES_D1',weather:'WEATHER_D1'}).map(([key,flag])=>[key,app?.flags[flag]===true])),...(fullRuntime?{runtime:fullRuntime.capability(trip).mode==='active'}:{}),...(schedule?{schedule}:{})}}:{})});
   }
   const feature=match[3]||match[2],scope=scopes[feature],setting=rows.find(row=>row.scope===scope);

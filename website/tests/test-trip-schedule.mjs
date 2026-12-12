@@ -29,6 +29,8 @@ overview.participants=[{id:'owner',name:['Archived owner','归档主人']}];
 overview.places=['Synthetic reading','示例文章'];overview.quiz={id:'example-quiz',title:['Original quiz','原始问答'],resultsEpoch:2,questions:Array.from({length:10},(_,i)=>({id:'quiz-q-'+i,prompt:['Question '+i,'问题'+i],options:[['A','甲'],['B','乙'],['C','丙'],['D','丁']],answer:i%4,explanation:['Useful explanation','有用的解释'],source:{section:'overview',path:'/places',label:['Reading','文章']}}))};overviewRow[12]=JSON.stringify(overview);
 const bookingRow=rows.find(row=>row[11]==='bookings'),oldBooking=JSON.parse(bookingRow[12]);
 oldBooking.hotel.paymentMethod='SYNTHETIC private payment evidence';bookingRow[12]=JSON.stringify(oldBooking);
+const timingRulesRow=rows.find(row=>row[11]==='itineraryRules'),timingRules=JSON.parse(timingRulesRow[12]);
+const shortMealRule=timingRules.scheduling.stops.find(stop=>stop.id==='stop-0-1');shortMealRule.minimumMinutes=60;shortMealRule.mealException=['SYNTHETIC private meal reason','私密依据'];timingRulesRow[12]=JSON.stringify(timingRules);
 const stages=Object.fromEntries(Object.keys(families).filter(name=>name!=='reading').map(name=>[name,families[name].prepare(rows,trip)]));
 const prepared=reader.prepare(rows,trip,stages),packed=compact.pack(prepared.tables),manifest={...prepared.manifest,physical:packed.physical};
 const initial={sourceFormat:base.e.sourceFormat,manifest,tables:prepared.tables,sharedProfiles:{Users:[profiles.headers.Users,['owner','Current owner','现主人','']],'Profile media':[profiles.headers['Profile media']]},linkedFinance:base.e.linkedFinance};
@@ -159,5 +161,48 @@ try{
   assert.equal((await runtime(http(await command('restore')),env)).status,403);assert.equal(db.batches.length,count+1);
  }finally{Date.now=clock;}
  passed++;
+ { // Timing transport is explicitly scoped and never activated by legacy policy.
+ await service.apply(await command('restore'));
+ const timeIds=[firstId,'stop-0-1'],timingPolicy={v:1,trips:{[trip]:{mode:'active',ids:timeIds}},historicalTrips:[trip]};
+ const timed=createTripScheduleWriter(db,{enabledTrips:[trip],historicalTrips:[trip],allowedIds:[firstId],timingPolicy,now:()=>now});
+ const baseIdentity=async()=>{const s=await source.load(trip);return{revision:s.revision,version:s.version,publicDigest:s.payload.digests.public};};
+ const timings={};let started;
+ const timeOp={id:firstId,kind:'time',date:'2099-01-01',start:'15:00',minutes:60};
+ const timeCommand=async(action,read=false)=>({v:2,trip,...(read?{}:{attempt:crypto.randomUUID()}),base:await baseIdentity(),action});
+ const readChoice=await timeCommand({kind:'choices',id:firstId,date:timeOp.date,minutes:60,draftOperations:[]},true);
+ let count=db.batches.length;const beforeRead=tableSnapshot(['trip_source_heads','trip_source_versions','managed_catalog_heads','managed_catalog_versions','trip_runtime_bindings']);
+ await assert.rejects(service.apply(readChoice),/schedule_unavailable/);
+ started=performance.now();const choices=await timed.apply(readChoice);timings.choicesMs=Math.round(performance.now()-started);assert.equal(choices.status,'choices');assert.equal(choices.requestDigest,digest(readChoice));assert.deepEqual(choices.source,readChoice.base);assert.ok(choices.times.includes('15:00'));
+ assert.ok(choices.warnings.every(w=>Object.keys(w).sort().join()==='code,date,ids,minutes'));
+ assert.equal(Object.hasOwn(choices,'dates'),false);assert.equal(Object.hasOwn(choices,'sourceRevision'),false);
+ const previewCommand=await timeCommand({kind:'preview',operations:[timeOp]},true);started=performance.now();const preview=await timed.apply(previewCommand);timings.previewMs=Math.round(performance.now()-started);
+ assert.equal(preview.status,'preview');assert.equal(preview.requestDigest,digest(previewCommand));assert.deepEqual(preview.result,[{id:firstId,date:timeOp.date,start:'15:00',minutes:60,skipped:false,unscheduled:false}]);assert.ok(preview.changes.some(c=>c.id===firstId&&c.after.start==='15:00'));
+ assert.ok(preview.changes.every(c=>Object.keys(c.before).sort().join()==='arrival,minutes,start'));assert.ok(preview.changes.some(c=>c.kind==='journey'&&Object.values(c.before).every(v=>v===null)));assert.ok(preview.changes.some(c=>c.kind==='journey'&&Object.values(c.after).every(v=>v===null)));
+ assert.ok(!JSON.stringify(preview).includes('SYNTHETIC private'));assert.equal(db.batches.length,count);assert.deepEqual(tableSnapshot(Object.keys(beforeRead)),beforeRead);await checkRetained();passed++;
+ // Pending operations are privately re-planned before availability is computed.
+ started=performance.now();const pending=await timed.apply(await timeCommand({kind:'choices',id:'stop-0-1',date:timeOp.date,minutes:90,draftOperations:[timeOp]},true));timings.draftChoicesMs=Math.round(performance.now()-started);assert.ok(pending.times.includes('12:30'));assert.equal(db.batches.length,count);passed++;
+ const shortMeal=await timed.apply(await timeCommand({kind:'preview',operations:[{id:'stop-0-1',kind:'time',date:timeOp.date,start:'12:30',minutes:60}]},true));assert.ok(shortMeal.warnings.some(w=>w.code==='short_lunch'));assert.ok(!JSON.stringify(shortMeal).includes('private meal reason'));assert.ok(!JSON.stringify(shortMeal).includes('私密依据'));assert.equal(db.batches.length,count);passed++;
+ for(const invalid of [null,[],2])await assert.rejects(timed.apply(invalid),/schedule_invalid/);
+ for(const change of [r=>({...r,attempt:crypto.randomUUID()}),r=>({...r,packet:{}}),r=>({...r,action:{...r.action,inverse:[]}}),r=>({...r,action:{kind:'preview',operations:Array.from({length:17},(_,i)=>({...timeOp,id:'stop-'+i}))}}),r=>({...r,action:{kind:'preview',operations:[timeOp,timeOp]}}),r=>({...r,action:{kind:'preview',operations:[{...timeOp,date:'2099-02-31'}]}})])await assert.rejects(timed.apply(change(previewCommand)),/schedule_invalid/);
+ await assert.rejects(timed.apply(await timeCommand({kind:'preview',operations:[{...timeOp,id:'stop-1-0',date:'2099-01-02'}]},true)),/schedule_unavailable/);
+ await assert.rejects(timed.apply(await timeCommand({kind:'preview',operations:[{...timeOp,id:'stop-0-1',start:'12:00',minutes:1}]},true)),/schedule_conflict/);
+ assert.equal(db.batches.length,count);passed++;
+ const applyTime=await timeCommand({kind:'time-batch',operations:[timeOp]});db.afterBatch=()=>{throw Error('Synthetic lost v2 ACK');};try{await assert.rejects(timed.apply(applyTime),/schedule_recovery/);}finally{db.afterBatch=null;}const timeSaved=await timed.apply(applyTime);assert.equal(timeSaved.replayed,true);assert.equal(timeSaved.v,2);assert.equal(timeSaved.transaction,applyTime.attempt);assert.equal(timeSaved.undoOf,'');assert.equal(timeSaved.commandDigest,digest(applyTime));assert.deepEqual(timeSaved.result,preview.result);assert.equal(db.batches.length,count+1);await checkRetained();
+ assert.equal((await timed.apply(applyTime)).replayed,true);assert.equal((await service.apply(applyTime)).replayed,true,'Disabled timing still reconciles an exact committed retry');assert.equal(db.batches.length,count+1);
+ await assert.rejects(service.apply(await timeCommand({kind:'time-batch',operations:[{...timeOp,start:'15:30'}]})),/schedule_unavailable/);
+ await assert.rejects(timed.apply(previewCommand),/schedule_conflict/);passed++;
+ const undoPreviewRequest=await timeCommand({kind:'preview-undo',transaction:timeSaved.transaction},true),undoPreview=await timed.apply(undoPreviewRequest);assert.equal(undoPreview.result[0].start,'09:00');assert.equal(db.batches.length,count+1);
+ const undoRequest=await timeCommand({kind:'undo',transaction:timeSaved.transaction}),undone=await timed.apply(undoRequest);assert.equal(undone.undoOf,timeSaved.transaction);assert.equal(undone.transaction,undoRequest.attempt);assert.deepEqual(undone.result,undoPreview.result);assert.equal((await service.apply(undoRequest)).replayed,true);assert.equal(db.batches.length,count+2);await checkRetained();
+ await assert.rejects(timed.apply(await timeCommand({kind:'preview-undo',transaction:undone.transaction},true)),/schedule_conflict/);await assert.rejects(timed.apply(applyTime),/schedule_conflict/);passed++;
+ // Source, catalog and Registry changes during a read cannot return a preview.
+ const race=await timeCommand({kind:'preview',operations:[timeOp]},true);let fenceReads=0;db.beforeRead=sql=>{if(sql.includes('FROM trip_runtime_bindings b')&&sql.includes('CROSS JOIN registry_head r')&&++fenceReads===3)db.sqlite.exec("UPDATE registry_head SET mode='paused'");};
+ try{await assert.rejects(timed.apply(race),/schedule_conflict/);}finally{db.beforeRead=null;db.sqlite.exec("UPDATE registry_head SET mode='active'");}assert.equal(db.batches.length,count+2);await checkRetained();passed++;
+ for(const table of ['trip_source_heads','managed_catalog_heads']){
+  const originalRevision=db.sqlite.prepare('SELECT revision FROM '+table+' WHERE trip=?').get(trip).revision;let reads=0;
+  db.beforeRead=sql=>{if(sql.includes('FROM trip_runtime_bindings b')&&sql.includes('CROSS JOIN registry_head r')&&++reads===3)db.sqlite.prepare('UPDATE '+table+' SET revision=revision+1 WHERE trip=?').run(trip);};
+  try{await assert.rejects(timed.apply(await timeCommand({kind:'preview',operations:[timeOp]},true)),/schedule_conflict/);}finally{db.beforeRead=null;db.sqlite.prepare('UPDATE '+table+' SET revision=? WHERE trip=?').run(originalRevision,trip);}assert.equal(db.batches.length,count+2);await checkRetained();
+ }passed++;
+ console.log(JSON.stringify({timingTransportSyntheticMs:timings,realSourcePerformance:'unmeasured',activation:false}));
+ }
  console.log(JSON.stringify({suite:'trip-schedule',passed,network:false,remoteWrites:false,syntheticSQLite:true}));
 }finally{globalThis.fetch=network;db.close();}

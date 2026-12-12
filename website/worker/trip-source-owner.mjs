@@ -3,6 +3,9 @@
 // proof pinning does not activate global Registry authority.
 import sourceTools from'../scripts/trip-source-store.cjs';
 import scheduleAuthority from'../scripts/entity-schedule-authority.cjs';
+import nativeSchedule from'../scripts/trip-source-schedule.cjs';
+import structuralSchedule from'../scripts/entity-structural-schedule.cjs';
+import normalizedReader from'../scripts/workbook-normalized-reader.cjs';
 import registryRows from'../scripts/registry-trips.cjs';
 import itineraryDiff from'../scripts/itinerary-diff.cjs';
 import {createRegistryStore} from './registry.mjs';
@@ -53,7 +56,7 @@ function createSourceWriter(db,{authorizeOwner,validateEvidence,storedAssetPaths
  async function commit(input,{context}={}){
   try{
    const request=freeze(copy(input));if(!schedulePolicy)validateRequest(request);const{trip,operationId}=request,requestDigest=await managedCatalogDigest(request);
-   async function authorize(operation,phase){if(schedulePolicy){check(operation!=='setMode'&&requestDigest===schedulePolicy.requestDigest&&trip===schedulePolicy.trip&&operationId===schedulePolicy.operationId&&schedulePolicy.enabledTrips.includes(trip)&&schedulePolicy.historicalTrips.includes(trip)&&schedulePolicy.allowedIds.includes(schedulePolicy.command.operation.id),'trip_source_owner_unauthorized');}else{check(await authorizeOwner(context,{operation,trip,operationId})===true,'trip_source_owner_unauthorized');check(await validateEvidence(request.evidence,{requestDigest,request,operation,phase})===true,'trip_source_owner_evidence_required');}}
+   async function authorize(operation,phase){if(schedulePolicy){check(operation!=='setMode'&&requestDigest===schedulePolicy.requestDigest&&trip===schedulePolicy.trip&&operationId===schedulePolicy.operationId&&schedulePolicy.enabledTrips.includes(trip)&&schedulePolicy.historicalTrips.includes(trip)&&(schedulePolicy.command.v===1?schedulePolicy.allowedIds.includes(schedulePolicy.command.operation.id):schedulePolicy.affectedIds.length>0&&schedulePolicy.affectedIds.every(id=>schedulePolicy.allowedIds.includes(id))),'trip_source_owner_unauthorized');}else{check(await authorizeOwner(context,{operation,trip,operationId})===true,'trip_source_owner_unauthorized');check(await validateEvidence(request.evidence,{requestDigest,request,operation,phase})===true,'trip_source_owner_evidence_required');}}
    await authorize('commit','before-read');
    const sourcePayload=sourceTools.prepare(request.packet,{trip,provenance:{...request.sourceProvenance,...(schedulePolicy?{scheduleIntake:{v:1,requestDigest}}:{ownerIntake:{v:1,requestDigest}})},includePublicFlightDetails:request.includePublicFlightDetails},capability);
    const opted=Object.hasOwn(request,'catalogProvenance'),registryRevision=request.catalogProvenance?.registryRevision;
@@ -164,18 +167,60 @@ function createSourceWriter(db,{authorizeOwner,validateEvidence,storedAssetPaths
 
 // This is a typed family-link policy boundary, not the private owner transport.
 // It never accepts a packet, actor, inverse or asserted review from a browser.
-export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],allowedIds=[],storedAssetPaths,now=Date.now}={}){
+export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],allowedIds=[],timingPolicy={v:1,trips:{},historicalTrips:[]},storedAssetPaths,now=Date.now}={}){
  const enabled=freeze(copy(enabledTrips)),historical=freeze(copy(historicalTrips)),ids=freeze(copy(allowedIds));
  scheduleAuthority.familyHistoryTrips(enabled);scheduleAuthority.familyHistoryTrips(historical);
  check(enabled.every(t=>historical.includes(t))&&ids.length<=100&&new Set(ids).size===ids.length&&ids.every(slug));
  sourceImporter.validateStoredAssetPaths(storedAssetPaths);
+ const timing=freeze(copy(timingPolicy));
  const binding=createTripRuntimeBinding(db),catalog=createManagedCatalogStore(db,{validateRuntime:managedTools.verifyManagedRuntime});
  const digest=itineraryDiff.digest;
+ const isDate=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+ const attemptId=v=>typeof v==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(v);
+ function operations(items,empty=false){
+  check(Array.isArray(items)&&items.length>=(empty?0:1)&&items.length<=16,'schedule_invalid');
+  const found=new Set();for(const op of items){check(exact(op,['id','kind','date','start','minutes'])&&slug(op.id)&&op.kind==='time'&&isDate(op.date)&&typeof op.start==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(op.start)&&Number.isSafeInteger(op.minutes)&&op.minutes>0&&op.minutes<1440&&!found.has(op.id),'schedule_invalid');found.add(op.id);}
+  check(new Set(items.map(op=>op.date)).size<=1,'schedule_invalid');
+ }
  function validate(command){
-  check(exact(command,['v','trip','attempt','base','operation'])&&command.v===1&&slug(command.trip)&&typeof command.attempt==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(command.attempt),'schedule_invalid');
-  check(exact(command.base,['revision','version','publicDigest'])&&rev(command.base.revision)&&uuid(command.base.version)&&hex(command.base.publicDigest),'schedule_invalid');
-  check(exact(command.operation,['id','kind'])&&slug(command.operation.id)&&['skip','restore'].includes(command.operation.kind),'schedule_invalid');
-  check(enabled.includes(command.trip)&&historical.includes(command.trip)&&ids.includes(command.operation.id),'schedule_unavailable');
+  check(object(command),'schedule_invalid');
+  if(command.v===1){
+   check(exact(command,['v','trip','attempt','base','operation'])&&attemptId(command.attempt),'schedule_invalid');
+   check(exact(command.operation,['id','kind'])&&slug(command.operation.id)&&['skip','restore'].includes(command.operation.kind),'schedule_invalid');
+   check(ids.includes(command.operation.id),'schedule_unavailable');
+  }else{
+   check(command.v===2&&object(command.action),'schedule_invalid');const a=command.action,read=['choices','preview','preview-undo'].includes(a.kind);
+   check(exact(command,read?['v','trip','base','action']:['v','trip','attempt','base','action'])&&(read||attemptId(command.attempt)),'schedule_invalid');
+   if(a.kind==='choices'){check(exact(a,['kind','id','date','minutes','draftOperations'])&&slug(a.id)&&isDate(a.date)&&Number.isSafeInteger(a.minutes)&&a.minutes>0&&a.minutes<1440,'schedule_invalid');operations(a.draftOperations,true);check(a.draftOperations.every(op=>op.date===a.date),'schedule_invalid');}
+   else if(['preview','time-batch'].includes(a.kind)){check(exact(a,['kind','operations']),'schedule_invalid');operations(a.operations);}
+   else{check(['preview-undo','undo'].includes(a.kind)&&exact(a,['kind','transaction'])&&attemptId(a.transaction),'schedule_invalid');}
+  }
+  check(slug(command.trip)&&exact(command.base,['revision','version','publicDigest'])&&rev(command.base.revision)&&uuid(command.base.version)&&hex(command.base.publicDigest),'schedule_invalid');
+  check(enabled.includes(command.trip)&&historical.includes(command.trip),'schedule_unavailable');
+ }
+ function timeScope(trip,affected){const scope=timing.trips?.[trip];check(scope?.mode==='active'&&timing.historicalTrips.includes(trip)&&affected.length>0&&affected.every(id=>scope.ids.includes(id)),'schedule_unavailable');return scope.ids;}
+ function timeOperations(command,packet){
+  const a=command.action;if(a.operations)return a.operations;if(a.draftOperations)return a.draftOperations;
+  const record=packet.scheduling?.records.find(r=>r.id===a.transaction&&r.v===2&&r.state==='committed'&&r.trip===command.trip&&r.request.action.kind==='apply'&&!r.undoOf);
+  check(record&&record.operations.every(op=>op.kind==='time')&&record.inverse.every(op=>op.kind==='time'),'schedule_conflict');operations(record.inverse);return record.inverse;
+ }
+ function envelope(packet,context){return{v:2,sourceFormat:packet.sourceFormat,trip:packet.manifest.trip,workbook:context.workbook,retrievedAt:new Date(context.now).toISOString(),manifestDigest:digest(packet.manifest),manifestTable:normalizedReader.manifestTable(packet.manifest),tabs:copy(packet.tables),registryTrips:copy(context.registryTrips),sharedProfiles:copy(packet.sharedProfiles),linkedFinance:copy(packet.linkedFinance)};}
+ // Public projections are the only input to transport clocks and slot results.
+ function clocks(runtime){
+  const values=[];const put=(node,date,kind)=>{const id=node?.sourceId?node.sourceId+(node.sourcePart?'-part-'+node.sourcePart:''):node?.id;if(!slug(id))return;const t=node.timing;values.push({id,date,kind,clock:{start:t?.start??node.suggestedStart??null,minutes:t?.minutes??null,arrival:node.suggestedArrival??null},slot:t?{id,date,start:t.start,minutes:t.minutes,skipped:node.scheduleState?.skipped===true,unscheduled:node.scheduleState?.unscheduled===true}:null});};
+  for(const[date,route]of Object.entries(runtime.sections?.route??{})){
+   for(const stop of route.stops??[])put(stop,date,stop.meal?'meal':'stop');
+   put(route.dinner,date,'meal');for(const journey of route.journey??[]){put(journey,date,journey.placement==='end'?'hotel-arrival':'journey');for(const meal of journey.meals??[])put(meal,date,'meal');}
+  }
+  check(new Set(values.map(v=>v.date+':'+v.id)).size===values.length,'schedule_conflict');return values;
+ }
+ function results(runtime,affected){const values=clocks(runtime),result=affected.map(id=>values.find(v=>v.id===id)?.slot);check(result.length<=100&&result.every(Boolean),'schedule_conflict');return result;}
+ function changes(before,after){const old=clocks(before),next=clocks(after),empty={start:null,minutes:null,arrival:null},keys=[...new Set([...old,...next].map(item=>item.date+':'+item.id))];const value=keys.flatMap(key=>{const prior=old.find(v=>v.date+':'+v.id===key),item=next.find(v=>v.date+':'+v.id===key),b=prior?.clock??empty,a=item?.clock??empty,identity=item??prior;return same(b,a)?[]:[{id:identity.id,date:identity.date,kind:identity.kind,before:b,after:a}];});check(value.length<=256,'schedule_conflict');return value;}
+ function warnings(items,runtime){const publicIds=new Set(clocks(runtime).map(v=>v.id)),allowed=['planning_mode','unverified_opening_hours','estimated_opening_hours','short_lunch','short_dinner','relaxed_lunch','relaxed_dinner','unknown_travel_time','estimated_travel_time'];const value=[...new Map((items??[]).filter(w=>allowed.includes(w.code)).map(w=>{const clean={code:w.code,ids:[...new Set([w.id,w.from,w.to].filter(id=>publicIds.has(id)))],date:isDate(w.date)?w.date:null,minutes:Number.isSafeInteger(w.minutes)&&w.minutes>0&&w.minutes<1440?w.minutes:null};return[digest(clean),clean];})).values()];check(value.length<=100,'schedule_conflict');return value;}
+ function acknowledgement(command,saved,replayed,capability){
+  const record=saved.payload.packet.scheduling?.records.find(r=>r.id===command.attempt);check(record?.v===2&&record.state==='committed','schedule_conflict');
+  const runtime=sourceTools.projectPublic(saved.payload,command.trip,capability).trips[command.trip];
+  return{v:2,ok:true,trip:command.trip,attempt:command.attempt,status:'saved',replayed,source:publicSource(saved),commandDigest:digest(command),transaction:record.id,undoOf:record.undoOf??'',result:results(runtime,record.operations.map(op=>op.id))};
  }
  const publicSource=s=>({revision:s.revision,version:s.version,publicDigest:s.payload.digests.public});
  async function registryFence(trip){try{return await binding.readRegistryBindingSnapshot(trip);}catch{throw Error('schedule_conflict');}}
@@ -186,7 +231,7 @@ export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],
  }
  async function apply(input){
   const command=freeze(copy(input));validate(command);
-  const{trip,attempt,operation}=command;
+  const{trip,operation}=command,read=command.v===2&&['choices','preview','preview-undo'].includes(command.action.kind),attempt=read?'preview-'+digest(command).slice(0,64):command.attempt;
   const currentCatalog=await catalog.load(trip);check(currentCatalog,'schedule_unavailable');
   // Both retry and no-op acknowledgements depend on a current, active Registry
   // route; the final combined query fences it with both source/catalog heads.
@@ -197,7 +242,7 @@ export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],
   const actor=scheduleAuthority.familyActor(trip),commandDigest=digest(command),operationId='family-schedule:'+digest({trip,attempt});
   // Reconcile BEFORE proposal: a committed journal already contains this ID,
   // and its packet digest necessarily differs from the original command base.
-  const prior=await db.prepare('SELECT version FROM trip_source_versions WHERE trip=? AND operation_id=?').bind(trip,operationId).all();
+  const prior=read?{success:true,results:[]}:await db.prepare('SELECT version FROM trip_source_versions WHERE trip=? AND operation_id=?').bind(trip,operationId).all();
   check(prior?.success===true&&Array.isArray(prior.results)&&prior.results.length<=1,'schedule_recovery');
   if(prior.results.length){
    const saved=await source.loadVersion(trip,prior.results[0].version),proof=saved?.payload.provenance.schedule;
@@ -205,7 +250,7 @@ export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],
    const current=await source.load(trip),c=currentCatalog;check(current&&c&&current.version===saved.version&&current.digest===saved.digest,'schedule_conflict');
    check(registry.route.workbook===saved.payload.provenance.sourceBinding.workbook,'schedule_conflict');
    const b=await coherent(trip,current,c,boundary.registry);check(same(await registryFence(trip),b),'schedule_conflict');
-   return{v:1,ok:true,trip,attempt,status:'saved',replayed:true,source:publicSource(saved),operation:copy(operation)};
+   return command.v===2?acknowledgement(command,saved,true,capability):{v:1,ok:true,trip,attempt,status:'saved',replayed:true,source:publicSource(saved),operation:copy(operation)};
   }
   const current=await source.load(trip),c=currentCatalog;check(current&&c,'schedule_unavailable');
   const b=await coherent(trip,current,c,boundary.registry);check(same(publicSource(current),command.base),'schedule_conflict');
@@ -216,7 +261,28 @@ export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],
   const r=a.record,rows=[registryRows.headers,[r.code,r.name,r.nameZh,r.start,r.end,r.status,r.websiteState,r.spreadsheet,r.filename,r.key,r.flag,r.timezone,r.month,r.recordType]];
   const instant=now();check(Number.isFinite(instant),'schedule_unavailable');
   const context={workbook:a.route.workbook,registryTrips:rows,now:instant,actor,allowedActors,publicFlightDetails:current.payload.policy.includePublicFlightDetails,...capability};
-  let prepared;try{prepared=managedReconciliation.prepareScheduledCatalog(packet,{v:1,trip,attempt,before:digest(packet),operation},context,c);}catch{throw Error('schedule_conflict');}
+  let affectedIds,scopeIds=ids,pureCommand={v:1,trip,attempt,before:digest(packet),operation};
+  if(command.v===2){const ops=timeOperations(command,packet);affectedIds=ops.map(op=>op.id);scopeIds=timeScope(trip,command.action.kind==='choices'?[command.action.id,...affectedIds]:affectedIds);pureCommand={v:2,trip,attempt,before:digest(packet),action:['undo','preview-undo'].includes(command.action.kind)?{kind:'undo',transaction:command.action.transaction}:{kind:'time-batch',operations:ops}};}
+  if(read){
+   let response;try{
+    let candidate=packet;
+    if(command.action.kind==='choices'){
+     if(command.action.draftOperations.length)candidate=nativeSchedule.prepare(packet,pureCommand,context).packet;
+     const model=structuralSchedule.describe(envelope(candidate,context),context),stop=model.plan.find(s=>s.id===command.action.id),rule=model.stops.find(s=>s.id===command.action.id);
+     check(stop&&rule?.canEdit&&!stop.skipped&&!stop.unscheduled&&stop.date===command.action.date,'schedule_conflict');
+     const choice=structuralSchedule.choices(envelope(candidate,context),command.action.id,command.action.minutes,context),times=choice.dates.find(d=>d.date===command.action.date)?.times??[];
+     check(times.length<=1440,'schedule_conflict');
+     const runtime=sourceTools.projectPublic(current.payload,trip,capability).trips[trip];
+     response={v:2,ok:true,trip,source:publicSource(current),requestDigest:commandDigest,status:'choices',id:command.action.id,date:command.action.date,minutes:command.action.minutes,times,evidenceMode:choice.evidenceMode,warnings:warnings(choice.warnings,runtime)};
+    }else{
+     const preview=nativeSchedule.prepareWithPublicProjection(packet,pureCommand,context);
+     response={v:2,ok:true,trip,source:publicSource(current),requestDigest:commandDigest,status:'preview',changes:changes(preview.beforePublic,preview.afterPublic),result:results(preview.afterPublic,affectedIds),evidenceMode:preview.proposal.preview.evidenceMode,warnings:warnings(preview.proposal.preview.warnings,preview.afterPublic)};
+    }
+   }catch(error){throw Error(error.message==='schedule_unavailable'?'schedule_unavailable':'schedule_conflict');}
+   const latest=await source.load(trip),latestCatalog=await catalog.load(trip);check(latest&&latestCatalog&&same(publicSource(latest),command.base)&&latest.digest===current.digest&&latestCatalog.version===c.version&&latestCatalog.checksum===c.checksum,'schedule_conflict');
+   const final=await coherent(trip,latest,latestCatalog,boundary.registry);check(same(final,b)&&same(await registryFence(trip),b),'schedule_conflict');return response;
+  }
+  let prepared;try{prepared=managedReconciliation.prepareScheduledCatalog(packet,pureCommand,context,c);}catch{throw Error('schedule_conflict');}
   check(same(await registryFence(trip),b),'schedule_conflict');
   // Zero-write no-op: this ACK is not a durable attempt receipt. Committed
   // attempts have immutable identity; clients retire an acknowledged no-op ID.
@@ -225,12 +291,12 @@ export function createTripScheduleWriter(db,{enabledTrips=[],historicalTrips=[],
   const request={v:1,trip,operationId,expected:{source:{revision:current.revision,digest:current.digest},catalog:expectedCatalog(c)},packet:next,
    sourceProvenance:{v:1,trip,capturedAt:stamp,sourceBinding:{workbook:a.route.workbook,manifestDigest:digest(next.manifest)},schedule:{v:1,actor,requestDigest:commandDigest,command}},
    publicProvenance:{feedRevision:digest(prepared.payload.runtime),checkedAt:stamp,changedAt:stamp},managed:{},includePublicFlightDetails:current.payload.policy.includePublicFlightDetails,catalogProvenance:{registryRevision:registry.revision}};
-  const policy=freeze({trip,operationId,command,enabledTrips:enabled,historicalTrips:historical,allowedIds:ids,managedPayload:prepared.payload,requestDigest:await managedCatalogDigest(request)});
+  const policy=freeze({trip,operationId,command,enabledTrips:enabled,historicalTrips:historical,allowedIds:scopeIds,...(affectedIds?{affectedIds}:{}),managedPayload:prepared.payload,requestDigest:await managedCatalogDigest(request)});
   const writer=createSourceWriter(db,{...capability,schedulePolicy:policy});
   try{await writer.commit(request);}catch(error){throw Error(/stale|superseded|idempotency/.test(error.message)?'schedule_conflict':error.message==='trip_source_owner_save_unknown'?'schedule_recovery':'schedule_unavailable');}
   const saved=await source.load(trip),latest=await catalog.load(trip);check(saved&&latest&&saved.operationId===operationId,'schedule_conflict');
   const final=await coherent(trip,saved,latest,boundary.registry);check(same(await registryFence(trip),final),'schedule_conflict');
-  return{v:1,ok:true,trip,attempt,status:'saved',replayed:false,source:publicSource(saved),operation:copy(operation)};
+  return command.v===2?acknowledgement(command,saved,false,capability):{v:1,ok:true,trip,attempt,status:'saved',replayed:false,source:publicSource(saved),operation:copy(operation)};
  }
  return{apply};
 }

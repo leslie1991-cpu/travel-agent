@@ -5,9 +5,9 @@ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,keys)=>object(v)&&Object.keys(v).sort().join()===keys.slice().sort().join();
 const check=v=>{if(!v)throw Error('trip_schedule_not_configured');};
 const freeze=v=>{if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
-export function tripSchedulePolicy(env){
- if(env.TRIP_SCHEDULE_D1===undefined)return freeze({v:1,trips:{},historicalTrips:[]});
- let value;try{value=JSON.parse(env.TRIP_SCHEDULE_D1);}catch{check(false);}
+function parsePolicy(raw){
+ if(raw===undefined)return freeze({v:1,trips:{},historicalTrips:[]});
+ let value;try{value=JSON.parse(raw);}catch{check(false);}
  check(exact(value,['v','trips','historicalTrips'])&&value.v===1&&object(value.trips));
  check(Object.keys(value.trips).length<=20&&Object.keys(value.trips).every(slug));
  const historical=value.historicalTrips;
@@ -18,7 +18,12 @@ export function tripSchedulePolicy(env){
  }
  return freeze(value);
 }
-export function tripScheduleCapability(policy,trip,nativeActive){
+export const tripSchedulePolicy=env=>parsePolicy(env.TRIP_SCHEDULE_D1);
+// Malformed optional timing configuration fails closed without changing v1.
+export function tripScheduleTimingPolicy(env){try{return parsePolicy(env.TRIP_SCHEDULE_TIMING_D1);}catch{return parsePolicy(undefined);}}
+export function tripScheduleCapability(policy,trip,nativeActive,timingPolicy=null){
  const scope=Object.hasOwn(policy.trips,trip)?policy.trips[trip]:null;
- return nativeActive===true&&scope?.mode==='active'?{v:1,mode:'active',endpoint:'/api/trips/'+trip+'/schedule',ids:scope.ids.slice()}:null;
+ if(nativeActive!==true||scope?.mode!=='active')return null;
+ const timing=timingPolicy?.trips?.[trip];
+ return{v:timing?.mode==='active'?2:1,mode:'active',endpoint:'/api/trips/'+trip+'/schedule',ids:scope.ids.slice(),...(timing?.mode==='active'?{time:{v:1,ids:timing.ids.slice(),maxOperations:16,choices:true,preview:true,undo:true}}:{})};
 }
