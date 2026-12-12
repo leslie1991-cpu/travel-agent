@@ -44,6 +44,19 @@ await test('empty queue does not announce device-only state when another tab own
   assert.equal((await store.read()).lease.owner,'other-tab','Read-only poll does not renew or release another sender lease');
  }finally{f.client.destroy();}
 });
+await test('busy reads retain cached state without offline or false saved pulses',async()=>{
+ const f=fixture(),events=[];try{await f.client.load();const load=f.remote.load,syncedAt=f.client.status.syncedAt;f.client.subscribe(e=>events.push(e));events.length=0;
+  f.remote.load=async()=>{throw Error('busy');};await f.client.syncNow();assert.equal(f.client.status.phase,'busy');assert.equal(f.client.status.pending,0);assert.equal(f.client.status.error,'busy');assert.equal(f.client.status.syncedAt,syncedAt);assert.deepEqual(events.map(e=>e.status.phase),['busy']);events.length=0;
+  await f.client.syncNow();assert.deepEqual(events,[]);f.remote.load=load;await f.client.syncNow();assert.deepEqual(events.map(e=>e.status.phase),['saved']);assert.equal(f.client.status.error,null);
+ }finally{f.client.destroy();}
+});
+await test('busy saves retain frozen requests and existing retry delay without duplicates',async()=>{
+ const f=fixture();try{await f.client.load();await f.client.save(expense('busy-save'));const save=f.remote.save;let attempts=[];f.remote.save=async request=>{attempts.push(clone(request));throw Error('busy');};
+  await f.client.syncNow();assert.equal(f.client.status.phase,'busy');assert.equal(f.client.status.pending,1);const frozen=clone(f.client.pendingChanges[0]);assert.ok(frozen.attempt);assert.equal(f.remote.state.expenses.length,0);const retryAt=Math.min(...f.clock.tasks.map(t=>t.at));assert.ok(retryAt>f.clock.now());
+  await f.clock.tick(retryAt-f.clock.now()-1);assert.equal(attempts.length,1,'No early retry');f.remote.save=async(request,settings)=>{attempts.push(clone(request));return save(request,settings);};await f.clock.tick(1);await until(()=>f.client.status.pending===0);
+  assert.deepEqual(attempts,[frozen.attempt,frozen.attempt]);assert.equal(f.client.status.phase,'saved');assert.equal(f.remote.state.expenses.length,1);assert.equal(f.remote.state.requests.filter(r=>r.id===frozen.id).length,1);
+ }finally{f.client.destroy();}
+});
 await test('empty failed reads stay offline without saved pulses and recover once',async()=>{
  const f=fixture(),events=[];try{await f.client.load();f.client.subscribe(event=>events.push(event));events.length=0;const syncedAt=f.client.status.syncedAt;f.remote.failRead=true;
   await f.client.syncNow();assert.deepEqual(events.map(e=>e.status.phase),['offline']);assert.equal(events[0].status.error,'ledger');events.length=0;
