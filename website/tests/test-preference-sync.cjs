@@ -21,7 +21,7 @@ test('malformed receipts, stale same-revision values, oversized payloads and ext
 test('corrupt metadata is retained read-only; unsafe cache is not migrated or fabricated',async()=>{const b=backend(),s=storage(),c=instance(b,s);s.setItem(c.metadataKey,'{bad json');const bad=instance(b,s);assert.equal(bad.snapshot().phase,'blocked');await assert.rejects(()=>bad.load(),/storage_invalid/);assert.equal(s.getItem(c.metadataKey),'{bad json');assert.equal(b.calls.length,0);const invalid=storage();invalid.setItem(c.cacheKey,'{"v":99}');const broken=instance(b,invalid);assert.equal(broken.snapshot().preferences,null);await assert.rejects(()=>broken.migrateLocalDefaults());assert.equal(b.calls.filter(v=>v.method==='POST').length,0);});
 test('storage failure before queue sends no POST and never claims durable save',async()=>{const b=backend(),s=storage(),c=instance(b,s);await c.load();s.fail=true;await assert.rejects(()=>c.save(defaults('0')),/storage/);assert.equal(b.calls.filter(v=>v.method==='POST').length,0);assert.equal(c.snapshot().durable,false);assert.equal(c.snapshot().phase,'blocked');assert.equal(c.snapshot().pending.preferences.fee,'0');});
 test('storage failure after remote ACK preserves frozen pending intent and does not claim saved',async()=>{const b=backend(),s=storage(),c=instance(b,s,{fetchImpl:async(url,o)=>{const r=await b.fetch(url,o);if(o.method==='POST')s.fail=true;return r;}});await c.load();await assert.rejects(()=>c.save(defaults('0')),/storage/);assert(c.snapshot().pending);assert.equal(c.snapshot().phase,'blocked');assert.equal(c.snapshot().durable,false);});
-test('other-tab metadata change blocks overwriting retained outbox/cache',async()=>{const b=backend(),s=storage(),a=instance(b,s),other=instance(b,s);await a.load();const saved=s.getItem(a.metadataKey);await assert.rejects(()=>other.load(),/storage_conflict/);assert.equal(s.getItem(a.metadataKey),saved);});
+test('other-tab pending intent blocks overwriting retained outbox/cache',async()=>{const b=backend(),s=storage(),a=instance(b,s),other=instance(b,s);await a.load();b.lose=true;await assert.rejects(()=>a.save(defaults('1')),/save_unknown/);const saved=s.getItem(a.metadataKey),cached=s.getItem(a.cacheKey);await assert.rejects(()=>other.load(),/storage_conflict/);assert.equal(s.getItem(a.metadataKey),saved);assert.equal(s.getItem(a.cacheKey),cached);assert.equal(other.snapshot().phase,'blocked');});
 test('paused/unavailable mode keeps frozen request and retries without new ID/revision',async()=>{const b=backend();let paused=true;const c=instance(b,storage(),{fetchImpl:async(url,o)=>o.method==='POST'&&paused?new Response(JSON.stringify({v:1,ok:false,error:'migration_paused'}),{status:503}):b.fetch(url,o)});await c.load();await assert.rejects(()=>c.save(defaults('0')),/migration_paused/);const body=c.snapshot().pending.body;paused=false;await c.retry();assert.equal(b.calls.filter(v=>v.method==='POST').at(-1).body,body);assert.equal(c.snapshot().phase,'saved');});
 test('snapshots/callbacks are isolated; injected validation and zero string fee survive',async()=>{const b=backend(),c=instance(b);let observed;c.subscribe(value=>{observed=value;value.profile='other';if(value.preferences)value.preferences.fee='99';});await c.load();const input=defaults('0');await c.save(input);input.fee='88';assert.equal(c.snapshot().preferences.fee,'0');assert.equal(c.snapshot().profile,'alex');assert.equal(observed.profile,'other');const snap=c.snapshot();snap.head.preferences.fee='10';assert.equal(c.snapshot().head.preferences.fee,'0');});
 
@@ -41,3 +41,37 @@ test('queued GET persistence cannot drop newly frozen intent or resurrect acknow
 
 // Reload must be held even before a save's durable outbox has been written.
 test('read-only busy status covers preparation before pending metadata exists',async()=>{const b=backend(),c=instance(b);await c.load();assert.equal(c.busy,false);const saving=c.save(defaults('1'));assert.equal(c.busy,true);assert.equal(c.snapshot().pending,null);await saving;assert.equal(c.busy,false);assert.equal(c.snapshot().pending,null);});
+
+test('two already-open tabs can read the same verified head without a permanent storage conflict',async()=>{
+ const b=backend(),s=storage(),a=instance(b,s),other=instance(b,s,{createId:()=> 'other-tab-request'});
+ await a.load();const before=s.getItem(a.metadataKey);await other.load();
+ assert.equal(other.snapshot().durable,true);assert.equal(other.snapshot().phase,'checked');assert.equal(s.getItem(a.metadataKey),before);
+ await a.save(defaults('1'));await other.load();assert.equal(other.snapshot().preferences.fee,'1');
+ b.lose=true;await assert.rejects(()=>other.save(defaults('2')),/save_unknown/);const body=other.snapshot().pending.body;
+ const reopened=instance(b,s);await reopened.retry();assert.equal(reopened.snapshot().phase,'saved');assert.equal(reopened.snapshot().pending,null);
+ assert.equal(b.calls.filter(v=>v.method==='POST').at(-1).body,body);assert.equal(b.heads.get('example|alex').revision,1);
+ assert.equal(new Set(b.calls.filter(v=>v.method==='POST').map(v=>JSON.parse(v.body).id)).size,2,'Reload/reconnect never creates another request');
+});
+
+test('concurrent passive tabs converge without POSTs or overwriting another tab cache',async()=>{
+ const b=backend(),s=storage(),a=instance(b,s),other=instance(b,s);b.heads.set('example|alex',{revision:4,preferences:defaults('4')});
+ await Promise.all([a.load(),other.load()]);assert.equal(a.snapshot().head.revision,4);assert.equal(other.snapshot().head.revision,4);
+ assert.equal(a.snapshot().durable,true);assert.equal(other.snapshot().durable,true);assert.equal(b.calls.filter(v=>v.method==='POST').length,0);
+ assert.equal(JSON.parse(s.getItem(a.metadataKey)).head.revision,4);assert.equal(JSON.parse(s.getItem(a.cacheKey)).fee,'4');
+});
+
+test('read-only tab can recover after another tab reconciles its interrupted save',async()=>{
+ const b=backend(),s=storage(),a=instance(b,s),other=instance(b,s);await a.load();b.lose=true;await assert.rejects(()=>a.save(defaults('1')),/save_unknown/);
+ const frozen=a.snapshot().pending.body;await assert.rejects(()=>other.load(),/storage_conflict/);assert.equal(other.snapshot().durable,false);
+ await a.retry();assert.equal(b.calls.filter(v=>v.method==='POST').at(-1).body,frozen);
+ await other.load();assert.equal(other.snapshot().durable,true);assert.equal(other.snapshot().phase,'checked');assert.equal(other.snapshot().preferences.fee,'1');assert.equal(other.snapshot().pending,null);
+ assert.equal(b.heads.get('example|alex').revision,0,'Reconciliation and passive recovery never duplicate the save');
+});
+
+test('same metadata with a conflicting or malformed cache never qualifies as an identical read',async()=>{
+ for(const value of [JSON.stringify(defaults('9')),'{bad json']){
+  const b=backend(),s=storage(),a=instance(b,s),other=instance(b,s);b.heads.set('example|alex',{revision:0,preferences:defaults('1')});await a.load();
+  s.setItem(a.cacheKey,value);const saved=s.getItem(a.metadataKey);await assert.rejects(()=>other.load(),/storage/);
+  assert.equal(s.getItem(a.metadataKey),saved);assert.equal(s.getItem(a.cacheKey),value);assert.equal(b.calls.filter(v=>v.method==='POST').length,0);
+ }
+});

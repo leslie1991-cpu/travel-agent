@@ -29,15 +29,24 @@ function createPreferenceSync(options) {
  const currentPreferences=()=>record.pending?.preferences??record.head?.preferences??cache;
  function snapshot(){return copy({trip,profile,head:record.head,preferences:currentPreferences(),pending:record.pending,phase,error,durable});}
  function emit(){for(const listener of listeners)try{listener(snapshot());}catch{}}
- async function persist(change){
+ async function persist(change,readOnly=false){
   check(!blocked,'preferences_storage_invalid');
   try{
-   check(durable&&storage&&locks&&typeof locks.request==='function','preferences_storage_unavailable');
+   check((durable||readOnly&&error==='preferences_storage_conflict')&&storage&&locks&&typeof locks.request==='function','preferences_storage_unavailable');
    return await locks.request(lockName,()=>{
-    check(storage.getItem(metadataKey)===raw&&storage.getItem(cacheKey)===cacheRaw,'preferences_storage_conflict');
+    const latestRaw=storage.getItem(metadataKey),latestCache=storage.getItem(cacheKey);
+    if(latestRaw!==raw||latestCache!==cacheRaw){
+     // Another tab's identical verified read is not a competing edit. Refresh
+     // only the CAS baseline; a pending or differing intent still fails closed.
+     check(readOnly&&!record.pending&&!preparing&&!sending&&typeof latestRaw==='string'&&bytes(latestRaw)<=32768,'preferences_storage_conflict');
+     check(same(metadata(JSON.parse(latestRaw)),record),'preferences_storage_conflict');
+     check(latestCache===null||typeof latestCache==='string'&&bytes(latestCache)<=4096,'preferences_storage_conflict');
+     const value=latestCache===null?null:defaults(JSON.parse(latestCache));
+     check(same(value,currentPreferences()),'preferences_storage_conflict');raw=latestRaw;cacheRaw=latestCache;cache=copy(value);
+    }
     const next=metadata(change(copy(record)));
     const nextRaw=JSON.stringify(next);storage.setItem(metadataKey,nextRaw);check(storage.getItem(metadataKey)===nextRaw,'preferences_storage_write_failed');raw=nextRaw;
-    const value=next.pending?.preferences??next.head?.preferences??cache;if(value!==null){const nextCache=JSON.stringify(value);if(nextCache!==cacheRaw){storage.setItem(cacheKey,nextCache);check(storage.getItem(cacheKey)===nextCache,'preferences_storage_write_failed');cacheRaw=nextCache;}cache=copy(value);}record=copy(next);
+    const value=next.pending?.preferences??next.head?.preferences??cache;if(value!==null){const nextCache=JSON.stringify(value);if(nextCache!==cacheRaw){storage.setItem(cacheKey,nextCache);check(storage.getItem(cacheKey)===nextCache,'preferences_storage_write_failed');cacheRaw=nextCache;}cache=copy(value);}record=copy(next);durable=true;
    });
   }catch(cause){durable=false;phase='blocked';error=/^preferences_storage_/.test(cause.message)?cause.message:'preferences_storage_write_failed';emit();throw Error(error);}
  }
@@ -68,7 +77,7 @@ function createPreferenceSync(options) {
  }
  async function load(){
   check(!blocked,'preferences_storage_invalid');
-  try{const next=await transport();adopt(next);await persist(current=>current);phase=record.pending?record.pending.status==='review'?'review':'pending':'checked';error=null;emit();return snapshot();}
+  try{const next=await transport();adopt(next);await persist(current=>current,true);phase=record.pending?record.pending.status==='review'?'review':'pending':'checked';error=null;emit();return snapshot();}
   catch(cause){if(phase!=='blocked'){phase=record.pending?.status==='review'?'review':'offline';error=cause.message;emit();}throw cause;}
  }
  async function freeze(value,kind){
